@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/direction-provider/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-direction-provider",
+          "attributes": [
+            {
+              "name": "direction",
+              "fieldName": "direction",
+              "type": {
+                "text": "\"ltr\" | \"rtl\""
+              },
+              "default": "\"ltr\"",
+              "description": "The reading direction of the text"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "direction",
+              "type": {
+                "text": "\"ltr\" | \"rtl\""
+              },
+              "default": "\"ltr\"",
+              "description": "The reading direction of the text",
+              "attribute": "direction",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-direction-provider",
+          "declaration": {
+            "name": "Root",
+            "module": "src/direction-provider/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

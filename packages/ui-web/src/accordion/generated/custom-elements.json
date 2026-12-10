@@ -1,0 +1,164 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/accordion/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-accordion",
+          "attributes": [
+            {
+              "name": "hidden-until-found",
+              "fieldName": "hiddenUntilFound",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Allows the browser's built-in page search to find and expand the panel contents."
+            },
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether to keep the element in the DOM while the panel is closed."
+            },
+            {
+              "name": "loop-focus",
+              "fieldName": "loopFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Deprecated: no longer affects keyboard focus behavior."
+            },
+            {
+              "name": "multiple",
+              "fieldName": "multiple",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether multiple items can be open at the same time."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "orientation",
+              "fieldName": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"vertical\"",
+              "description": "Deprecated: no longer affects keyboard focus behavior."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The controlled value of the item(s) that should be expanded."
+            },
+            {
+              "kind": "field",
+              "name": "hiddenUntilFound",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Allows the browser's built-in page search to find and expand the panel contents.",
+              "attribute": "hidden-until-found",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether to keep the element in the DOM while the panel is closed.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "loopFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Deprecated: no longer affects keyboard focus behavior.",
+              "attribute": "loop-focus",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "multiple",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether multiple items can be open at the same time.",
+              "attribute": "multiple",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"vertical\"",
+              "description": "Deprecated: no longer affects keyboard focus behavior.",
+              "attribute": "orientation",
+              "reflects": true
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-accordion",
+          "declaration": {
+            "name": "Root",
+            "module": "src/accordion/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

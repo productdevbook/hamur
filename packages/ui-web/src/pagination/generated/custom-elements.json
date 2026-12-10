@@ -1,0 +1,647 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/pagination/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-pagination",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The default of `value`."
+            },
+            {
+              "name": "page-size",
+              "fieldName": "pageSize",
+              "type": {
+                "text": "number"
+              },
+              "default": "10",
+              "description": "The default of `pageSize`."
+            },
+            {
+              "name": "total-pages",
+              "fieldName": "totalPages",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of pages. Wins over `itemCount`."
+            },
+            {
+              "name": "item-count",
+              "fieldName": "itemCount",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of items."
+            },
+            {
+              "name": "sibling-count",
+              "fieldName": "siblingCount",
+              "type": {
+                "text": "number"
+              },
+              "default": "1"
+            },
+            {
+              "name": "boundary-count",
+              "fieldName": "boundaryCount",
+              "type": {
+                "text": "number"
+              },
+              "default": "1"
+            },
+            {
+              "name": "fixed-items",
+              "fieldName": "fixedItems",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "has-next-page",
+              "fieldName": "hasNextPage",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "focus-mode",
+              "fieldName": "focusMode",
+              "type": {
+                "text": "\"tab\" | \"roving\""
+              },
+              "default": "\"tab\""
+            },
+            {
+              "name": "orientation",
+              "fieldName": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\""
+            },
+            {
+              "name": "loop-focus",
+              "fieldName": "loopFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The current value; a write changes it with no `valuechange` event. The current page, 1-based."
+            },
+            {
+              "kind": "field",
+              "name": "pageSize",
+              "type": {
+                "text": "number"
+              },
+              "default": "10",
+              "description": "The current value; a write changes it with no `pagesizechange` event. The number of items per page."
+            },
+            {
+              "kind": "field",
+              "name": "totalPages",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of pages. Wins over `itemCount`.",
+              "attribute": "total-pages",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "itemCount",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of items.",
+              "attribute": "item-count",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "siblingCount",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "attribute": "sibling-count",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "boundaryCount",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "attribute": "boundary-count",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "fixedItems",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "fixed-items",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "hasNextPage",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "has-next-page",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "getPageHref",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusMode",
+              "type": {
+                "text": "\"tab\" | \"roving\""
+              },
+              "default": "\"tab\"",
+              "attribute": "focus-mode",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "attribute": "orientation",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "loopFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "loop-focus",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: number; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "pagesizechange",
+              "type": {
+                "text": "CustomEvent<{ value: number; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `pageSize` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-pagination-item",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "number"
+              },
+              "description": "The page the item goes to, 1-based."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "number"
+              },
+              "description": "The page the item goes to, 1-based.",
+              "attribute": "value",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "First",
+          "tagName": "hamur-pagination-first",
+          "attributes": [
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the control stays focusable when it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the control stays focusable when it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Previous",
+          "tagName": "hamur-pagination-previous",
+          "attributes": [
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the control stays focusable when it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the control stays focusable when it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Next",
+          "tagName": "hamur-pagination-next",
+          "attributes": [
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the control stays focusable when it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the control stays focusable when it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Last",
+          "tagName": "hamur-pagination-last",
+          "attributes": [
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the control stays focusable when it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the control stays focusable when it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Ellipsis",
+          "tagName": "hamur-pagination-ellipsis",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Value",
+          "tagName": "hamur-pagination-value",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-pagination-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "PageSize",
+          "tagName": "hamur-pagination-page-size",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "options",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The sizes to choose from. The current page size is added when it is missing.\nDefaults to `[10, 20, 50, 100]`."
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-pagination",
+          "declaration": {
+            "name": "Root",
+            "module": "src/pagination/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-pagination-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/pagination/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-pagination-first",
+          "declaration": {
+            "name": "First",
+            "module": "src/pagination/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-pagination-previous",
+          "declaration": {
+            "name": "Previous",
+            "module": "src/pagination/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-pagination-next",
+          "declaration": {
+            "name": "Next",
+            "module": "src/pagination/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-pagination-last",
+          "declaration": {
+            "name": "Last",
+            "module": "src/pagination/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-pagination-ellipsis",
+          "declaration": {
+            "name": "Ellipsis",
+            "module": "src/pagination/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-pagination-value",
+          "declaration": {
+            "name": "Value",
+            "module": "src/pagination/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-pagination-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/pagination/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-pagination-page-size",
+          "declaration": {
+            "name": "PageSize",
+            "module": "src/pagination/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

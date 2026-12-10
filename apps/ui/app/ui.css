@@ -1,0 +1,493 @@
+/* The pages' shared parts, in the docs shell (shell.css has the tokens). Prefixed `u-`. */
+.u-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.u-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.u-mt {
+  margin-top: 16px;
+}
+.u-meta {
+  font: 11px var(--font-mono);
+  color: var(--muted);
+}
+.u-eyebrow {
+  margin: 0 0 12px;
+  flex-wrap: wrap;
+  font: 12px/16px var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.u-eyebrow [aria-hidden],
+.u-sep {
+  color: var(--line-strong);
+}
+.u-eyebrow b {
+  font-weight: 400;
+  color: var(--fg);
+}
+.u-h1 {
+  margin: 0;
+  font: 600 36px/44px var(--font-sans);
+  letter-spacing: -0.02em;
+}
+.u-h1[data-size='big'] {
+  font-size: 40px;
+  line-height: 46px;
+  letter-spacing: -0.03em;
+}
+.u-lead {
+  margin: 10px 0 0;
+  font: 18px/28px var(--font-sans);
+  color: var(--muted);
+}
+.u-lead[data-wide] {
+  max-width: 660px;
+  margin-top: 14px;
+  line-height: 29px;
+}
+.ds .u-more a {
+  color: var(--fg2);
+}
+/* More room above a heading than below it, so it reads as the start of what follows. */
+.u-h2 {
+  margin: 48px 0 10px;
+  font: 600 22px/30px var(--font-sans);
+  letter-spacing: -0.01em;
+  scroll-margin-top: 16px;
+}
+.u-h3 {
+  margin: 0;
+  font: 600 15px/24px var(--font-sans);
+}
+.u-p {
+  margin: 0 0 12px;
+  font: 15px/24px var(--font-sans);
+  color: var(--muted);
+}
+.u-note {
+  margin: 10px 0 0;
+  font: 13px/20px var(--font-sans);
+  color: var(--muted);
+}
+.u-p code,
+.u-note code,
+.u-tbl code,
+.u-mono {
+  font: 13px var(--font-mono);
+}
+.u-more {
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+.u-actions {
+  margin: 20px 0 0;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.u-eyebrow :is(.ds-dot, .ds-live),
+.u-tab .ds-dot,
+.u-tbl .ds-dot,
+.u-rendered .ds-live {
+  width: 7px;
+  height: 7px;
+  box-shadow: none;
+}
+/* Buttons: plain, primary, ghost and link. */
+.u-btn,
+.u-input,
+.u-field {
+  box-sizing: border-box;
+  height: 36px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+}
+.u-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 14px;
+  font: 500 14px var(--font-sans);
+  text-decoration: none;
+}
+.u-btn:not([data-variant]):is(:hover, [data-popup-open]) {
+  background: var(--raise);
+}
+.u-btn[data-size='lg'] {
+  height: 44px;
+  padding: 0 18px;
+}
+.u-btn[data-variant='primary'] {
+  height: 44px;
+  padding: 0 20px;
+  border-color: var(--fg);
+  border-radius: 8px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 15px;
+}
+.u-btn[aria-disabled='true'] {
+  opacity: 0.7;
+  cursor: progress;
+}
+.u-btn[data-variant='ghost'] {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--fg2);
+  font: 13px var(--font-sans);
+}
+.u-btn[data-variant='ghost']:hover {
+  background: var(--line-soft);
+  color: var(--fg);
+}
+.u-btn[data-variant='ghost']:disabled {
+  background: transparent;
+  color: var(--muted2);
+  cursor: default;
+}
+.u-btn[data-variant='link'] {
+  display: inline;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline 1px;
+  text-underline-offset: 4px;
+}
+.u-btn[data-variant='link']:hover {
+  color: var(--muted);
+}
+/* The thick framework tabs; Tabs.Indicator draws the line under the selected one. */
+.u-tabs {
+  position: relative;
+  display: flex;
+  gap: 22px;
+  height: 49px;
+  padding: 0 16px;
+  background: var(--bg);
+  box-shadow: inset 0 -1px var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.u-tab {
+  flex: 0 0 auto;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--fg2);
+  font: 500 14px var(--font-sans);
+  white-space: nowrap;
+}
+.ds .u-tab:focus-visible {
+  outline-offset: -2px;
+}
+.u-tab[data-active] {
+  color: var(--fg);
+  font-weight: 600;
+}
+.u-tabs-indicator {
+  position: absolute;
+  left: var(--active-tab-left);
+  bottom: 0;
+  width: var(--active-tab-width);
+  height: 3px;
+  background: var(--fg);
+}
+/* Cards, boxes and the stat row. */
+.u-card,
+.u-box {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.u-box {
+  border-radius: 8px;
+}
+.u-scroll {
+  overflow-x: auto;
+}
+.u-box > li + li {
+  border-top: 1px solid var(--line-soft);
+}
+.u-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.u-stat {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px;
+}
+.u-stat + .u-stat {
+  border-left: 1px solid var(--line-soft);
+}
+.u-stat-v {
+  font: 600 26px/32px var(--font-sans);
+  letter-spacing: -0.02em;
+}
+.u-stat-v[data-mono] {
+  overflow: hidden;
+  font: 15px/32px var(--font-mono);
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.u-stat-k {
+  margin-top: 2px;
+  font: 12px/18px var(--font-sans);
+  color: var(--muted);
+}
+@media (max-width: 640px) {
+  .u-stats[data-stack] {
+    grid-template-columns: 1fr;
+  }
+  .u-stats[data-stack] .u-stat + .u-stat {
+    border-left: 0;
+    border-top: 1px solid var(--line-soft);
+  }
+}
+/* Definition rows: a title, then its text. */
+.u-defs {
+  margin: 0;
+  border-top: 1px solid var(--line-soft);
+}
+.u-defs > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.u-defs > div > :first-child {
+  flex: 0 0 210px;
+  margin: 0;
+  font: 600 15px var(--font-sans);
+}
+.u-defs > div > :last-child {
+  flex: 1 1 320px;
+  margin: 0;
+  font: 15px/24px var(--font-sans);
+  color: var(--muted);
+}
+.u-callout {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--subtle);
+  font: 14px/21px var(--font-sans);
+  color: var(--fg2);
+}
+.u-callout p {
+  flex: 1 1 280px;
+  margin: 0;
+}
+.u-callout b {
+  font-weight: 600;
+  color: var(--fg);
+}
+/* Fields: an input, or a bordered box around an icon or affix and an input. */
+.u-input,
+.u-field {
+  padding: 0 12px;
+  font: 14px var(--font-sans);
+}
+.u-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+.u-input[data-size='lg'],
+.u-field {
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 8px;
+}
+.u-field {
+  gap: 10px;
+  color: var(--muted);
+}
+.u-field[data-affix] {
+  gap: 2px;
+  font: 13px var(--font-mono);
+}
+.u-field[data-variant='sunk'] {
+  border-color: var(--line);
+  background: var(--subtle);
+}
+.u-field:focus-within {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+.u-field input,
+.ds-pick-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  outline: none;
+}
+.ds .u-field input:focus-visible {
+  outline: none;
+}
+.u-input::placeholder,
+.u-field input::placeholder,
+.ds-pick-search input::placeholder {
+  color: var(--muted2);
+}
+.u-input[aria-invalid='true'],
+.u-field:has([aria-invalid='true']) {
+  border-color: var(--danger);
+}
+.u-install {
+  box-sizing: border-box;
+  max-width: 100%;
+  gap: 12px;
+  height: 46px;
+  padding: 0 8px 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--subtle);
+}
+.u-install code {
+  min-width: 0;
+  overflow-x: auto;
+  font: 13px var(--font-mono);
+  white-space: nowrap;
+}
+.u-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--subtle) radial-gradient(var(--line-strong) 1px, transparent 1px) 0 0 / 18px 18px;
+}
+.ds :is(.u-stage, .u-code):focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: -2px;
+}
+.u-rendered {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  margin: 0;
+  gap: 7px;
+  font: 12px var(--font-sans);
+  color: var(--muted);
+}
+.u-rendered b {
+  font-weight: 600;
+  color: var(--fg);
+}
+/* Highlighted code, both themes (Shiki's `--shiki-light` and `--shiki-dark`). */
+.u-code {
+  background: var(--code);
+}
+.u-code pre {
+  margin: 0;
+  padding: 16px 20px;
+  overflow-x: auto;
+  background: transparent !important;
+  font: 13px/21px var(--font-mono);
+  color: var(--fg);
+  tab-size: 2;
+}
+.u-code pre code {
+  font-family: inherit;
+}
+.u-code .shiki span {
+  color: light-dark(var(--shiki-light, var(--fg)), var(--shiki-dark, var(--fg)));
+}
+/* vitesse-black's #6872ab is 4.15:1 on the dark code ground. */
+.u-code .shiki span[style*='#6872ab' i] {
+  color: light-dark(var(--shiki-light), #8089c4);
+}
+/* vitesse-black's punctuation greys and comments sit under 4.5:1 on the dark page; lift them. */
+.u-code .shiki span:is([style*='#444444' i], [style*='#555555' i], [style*='#666666' i]) {
+  color: light-dark(var(--shiki-light), #8a8a8a);
+}
+.u-code .shiki span[style*='#758575' i] {
+  color: light-dark(#5a636e, #8f9f8f);
+}
+.u-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.u-tbl th,
+.u-tbl td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+  vertical-align: top;
+  color: var(--fg);
+}
+.u-tbl thead th {
+  border-bottom-color: var(--line);
+  font: 500 13px var(--font-sans);
+  color: var(--muted);
+}
+.u-tbl th {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.u-tbl tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.u-tbl tr[data-current] > * {
+  background: var(--subtle);
+  font-weight: 600;
+}
+.u-pager {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.ds .u-pager a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font: 500 15px var(--font-sans);
+  text-decoration: none;
+}
+.ds .u-pager a:hover {
+  text-decoration: underline;
+}
+.u-pager span {
+  font: 13px var(--font-sans);
+  color: var(--muted2);
+}
+.ds .u-pager [rel='next'] {
+  text-align: right;
+  align-items: flex-end;
+}
+@media (max-width: 819.98px) {
+  .u-h1,
+  .u-h1[data-size='big'] {
+    font-size: 30px;
+    line-height: 38px;
+  }
+}

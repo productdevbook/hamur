@@ -1,0 +1,551 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/data-table/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-data-table",
+          "attributes": [
+            {
+              "name": "grid",
+              "fieldName": "grid",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the table is an interactive grid: `role=\"grid\"`, cell focus, the grid keys and one tab stop. A native table otherwise."
+            },
+            {
+              "name": "allow-unsorted",
+              "fieldName": "allowUnsorted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the sort cycle returns to unsorted after the second direction."
+            },
+            {
+              "name": "selectable",
+              "fieldName": "selectable",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether rows can be selected at all."
+            },
+            {
+              "name": "multiple",
+              "fieldName": "multiple",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether several rows can be selected."
+            },
+            {
+              "name": "disallow-empty-selection",
+              "fieldName": "disallowEmptySelection",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the gesture that would clear the last selected row is refused."
+            },
+            {
+              "name": "select-on-press",
+              "fieldName": "selectOnPress",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether a press on a selectable row outside its controls selects it."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "virtualized",
+              "fieldName": "virtualized",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the app renders only some body rows (a virtualizer), each with its `index`."
+            },
+            {
+              "name": "column-count",
+              "fieldName": "columnCount",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of columns the table has, rendered or not."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "grid",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the table is an interactive grid: `role=\"grid\"`, cell focus, the grid keys and one tab stop. A native table otherwise.",
+              "attribute": "grid",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "sort",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `sortchange` event. The current sort: a column and its direction, or `null`. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "allowUnsorted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the sort cycle returns to unsorted after the second direction.",
+              "attribute": "allow-unsorted",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The selected rows. Use when controlled.\nAn array when `multiple` is `true`."
+            },
+            {
+              "kind": "field",
+              "name": "selectable",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether rows can be selected at all.",
+              "attribute": "selectable",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "multiple",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether several rows can be selected.",
+              "attribute": "multiple",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disallowEmptySelection",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the gesture that would clear the last selected row is refused.",
+              "attribute": "disallow-empty-selection",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "selectOnPress",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether a press on a selectable row outside its controls selects it.",
+              "attribute": "select-on-press",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "isRowEqualToValue",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Custom comparison logic used to determine if a row value matches a selected value."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "rows",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Every body row's value in order, rendered or not."
+            },
+            {
+              "kind": "field",
+              "name": "virtualized",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the app renders only some body rows (a virtualizer), each with its `index`.",
+              "attribute": "virtualized",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "isRowDisabled",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether a value of `rows` is disabled, for rows that are not rendered."
+            },
+            {
+              "kind": "field",
+              "name": "onRowHighlighted",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Virtualized grid only: called when a key targets a row that is not rendered."
+            },
+            {
+              "kind": "field",
+              "name": "columnCount",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of columns the table has, rendered or not.",
+              "attribute": "column-count",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts of the status region and the checkboxes."
+            }
+          ],
+          "events": [
+            {
+              "name": "sortchange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `sort` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "SortTrigger",
+          "tagName": "hamur-data-table-sort-trigger",
+          "attributes": [
+            {
+              "name": "first-direction",
+              "fieldName": "firstDirection",
+              "type": {
+                "text": "\"ascending\" | \"descending\""
+              },
+              "default": "\"ascending\"",
+              "description": "The direction of the first press on an unsorted column."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "firstDirection",
+              "type": {
+                "text": "\"ascending\" | \"descending\""
+              },
+              "default": "\"ascending\"",
+              "description": "The direction of the first press on an unsorted column.",
+              "attribute": "first-direction",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "SortIndicator",
+          "tagName": "hamur-data-table-sort-indicator",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "RowCheckbox",
+          "tagName": "hamur-data-table-row-checkbox",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "SelectAllCheckbox",
+          "tagName": "hamur-data-table-select-all-checkbox",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "CheckboxIndicator",
+          "tagName": "hamur-data-table-checkbox-indicator",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM while the checkbox is unchecked."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM while the checkbox is unchecked.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-data-table-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-data-table",
+          "declaration": {
+            "name": "Root",
+            "module": "src/data-table/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-data-table-sort-trigger",
+          "declaration": {
+            "name": "SortTrigger",
+            "module": "src/data-table/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-data-table-sort-indicator",
+          "declaration": {
+            "name": "SortIndicator",
+            "module": "src/data-table/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-data-table-row-checkbox",
+          "declaration": {
+            "name": "RowCheckbox",
+            "module": "src/data-table/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-data-table-select-all-checkbox",
+          "declaration": {
+            "name": "SelectAllCheckbox",
+            "module": "src/data-table/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-data-table-checkbox-indicator",
+          "declaration": {
+            "name": "CheckboxIndicator",
+            "module": "src/data-table/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-data-table-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/data-table/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

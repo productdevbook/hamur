@@ -1,0 +1,187 @@
+{
+  "component": "VisuallyHidden",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "primitive": "packages/ui-core/src/visually-hidden.ts"
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/visually-hidden/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/visually-hidden/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/visually-hidden/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/visually-hidden/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/visually-hidden/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "VisuallyHidden",
+      "export": "VisuallyHidden",
+      "description": "Content that is not painted and takes no room in the layout, and stays in the accessibility tree.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: VisuallyHiddenState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: VisuallyHiddenState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, VisuallyHiddenState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-visually-hidden",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [
+    {
+      "name": "visuallyHiddenCssText",
+      "description": "`visuallyHiddenStyle` as declarations, for a `style` attribute string or a stylesheet class."
+    },
+    {
+      "name": "visuallyHiddenStyle",
+      "description": "Hides content from sight and layout and keeps it in the accessibility tree."
+    }
+  ],
+  "parity": [],
+  "upstream": []
+}

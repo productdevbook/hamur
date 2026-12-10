@@ -1,0 +1,417 @@
+{
+  "tolerance": {
+    "timing": 0.25,
+    "keypress": 0.25,
+    "heap": 0.02,
+    "heapFloorMiB": 0.05
+  },
+  "values": {
+    "react-next": {
+      "mount.commit": {
+        "old": 0.973,
+        "ceiling": 0.825,
+        "owner": "BN-581"
+      },
+      "menu.open": {
+        "old": 1.015,
+        "ceiling": 1.049,
+        "owner": "BN-581"
+      },
+      "dialog.open": {
+        "old": 0.972,
+        "ceiling": 1.115,
+        "owner": "BN-581"
+      },
+      "menu.keypress": {
+        "old": 0.967,
+        "ceiling": 0.772,
+        "owner": "BN-581"
+      },
+      "switches.heap": {
+        "old": 36.02,
+        "ceiling": 31.065,
+        "owner": "BN-581"
+      },
+      "switches.nodes": {
+        "old": 4027,
+        "ceiling": 4031,
+        "owner": "BN-581"
+      },
+      "switches.listeners": {
+        "old": 9158,
+        "ceiling": 9158,
+        "owner": "BN-581"
+      },
+      "menu.heap": {
+        "old": 3.947,
+        "ceiling": 4.341,
+        "owner": "BN-581"
+      },
+      "menu.nodes": {
+        "old": 633,
+        "ceiling": 33,
+        "owner": "BN-581"
+      },
+      "menu.listeners": {
+        "old": 503,
+        "ceiling": 312,
+        "owner": "BN-581"
+      },
+      "menu.heapGrowth": {
+        "old": 1.017,
+        "ceiling": 1.014,
+        "owner": "BN-581"
+      }
+    },
+    "vue": {
+      "mount.commit": {
+        "old": 1.029,
+        "ceiling": 1.115,
+        "owner": "BN-581"
+      },
+      "menu.open": {
+        "old": 1.374,
+        "ceiling": 1.286,
+        "owner": "BN-581"
+      },
+      "dialog.open": {
+        "old": 1.111,
+        "ceiling": 1.13,
+        "owner": "BN-581"
+      },
+      "menu.keypress": {
+        "old": 1.088,
+        "ceiling": 0.667,
+        "owner": "BN-581"
+      },
+      "switches.heap": {
+        "old": 43.224,
+        "ceiling": 40.133,
+        "owner": "BN-581"
+      },
+      "switches.nodes": {
+        "old": 7031,
+        "ceiling": 7029,
+        "owner": "BN-581"
+      },
+      "switches.listeners": {
+        "old": 10013,
+        "ceiling": 10013,
+        "owner": "BN-581"
+      },
+      "menu.heap": {
+        "old": 5.295,
+        "ceiling": 4.142,
+        "owner": "BN-581"
+      },
+      "menu.nodes": {
+        "old": 465,
+        "ceiling": 37,
+        "owner": "BN-581"
+      },
+      "menu.listeners": {
+        "old": 2035,
+        "ceiling": 24,
+        "owner": "BN-581"
+      },
+      "menu.heapGrowth": {
+        "old": 1.28,
+        "ceiling": 1.257,
+        "owner": "BN-581"
+      }
+    },
+    "svelte": {
+      "mount.commit": {
+        "old": 1.571,
+        "ceiling": 2.007,
+        "owner": "BN-581"
+      },
+      "menu.open": {
+        "old": 1.723,
+        "ceiling": 1.731,
+        "owner": "BN-581"
+      },
+      "dialog.open": {
+        "old": 1.167,
+        "ceiling": 1.125,
+        "owner": "BN-581"
+      },
+      "menu.keypress": {
+        "old": 0.712,
+        "ceiling": 0.702,
+        "owner": "BN-583"
+      },
+      "switches.heap": {
+        "old": 62.154,
+        "ceiling": 58.624,
+        "owner": "BN-581"
+      },
+      "switches.nodes": {
+        "old": 36047,
+        "ceiling": 30043,
+        "owner": "BN-581"
+      },
+      "switches.listeners": {
+        "old": 10013,
+        "ceiling": 10013,
+        "owner": "BN-581"
+      },
+      "menu.heap": {
+        "old": 4.994,
+        "ceiling": 3.96,
+        "owner": "BN-581"
+      },
+      "menu.nodes": {
+        "old": 1538,
+        "ceiling": 1497,
+        "owner": "BN-581"
+      },
+      "menu.listeners": {
+        "old": 640,
+        "ceiling": 45,
+        "owner": "BN-581"
+      },
+      "menu.heapGrowth": {
+        "old": 1.118,
+        "ceiling": 1.065,
+        "owner": "BN-581"
+      }
+    },
+    "angular": {
+      "mount.commit": {
+        "old": 1.525,
+        "ceiling": 1.696,
+        "owner": "BN-581"
+      },
+      "menu.open": {
+        "old": 1.551,
+        "ceiling": 1.743,
+        "owner": "BN-581"
+      },
+      "dialog.open": {
+        "old": 0.944,
+        "ceiling": 1.187,
+        "owner": "BN-581"
+      },
+      "menu.keypress": {
+        "old": 6.119,
+        "ceiling": 1.246,
+        "owner": "BN-581"
+      },
+      "switches.heap": {
+        "old": 57.972,
+        "ceiling": 56.266,
+        "owner": "BN-581"
+      },
+      "switches.nodes": {
+        "old": 4031,
+        "ceiling": 4027,
+        "owner": "BN-581"
+      },
+      "switches.listeners": {
+        "old": 22013,
+        "ceiling": 18013,
+        "owner": "BN-582"
+      },
+      "menu.heap": {
+        "old": 4.142,
+        "ceiling": 5.032,
+        "owner": "BN-581"
+      },
+      "menu.nodes": {
+        "old": 638,
+        "ceiling": 31,
+        "owner": "BN-581"
+      },
+      "menu.listeners": {
+        "old": 37,
+        "ceiling": 40,
+        "owner": "BN-582"
+      },
+      "menu.heapGrowth": {
+        "old": 1.249,
+        "ceiling": 1.24,
+        "owner": "BN-581"
+      }
+    },
+    "solid": {
+      "mount.commit": {
+        "old": 1.573,
+        "ceiling": 1.855,
+        "owner": "BN-581"
+      },
+      "menu.open": {
+        "old": 1.156,
+        "ceiling": 1.881,
+        "owner": "BN-581"
+      },
+      "dialog.open": {
+        "old": 1,
+        "ceiling": 1.15,
+        "owner": "BN-581"
+      },
+      "menu.keypress": {
+        "old": 0.719,
+        "ceiling": 0.684,
+        "owner": "BN-581"
+      },
+      "switches.heap": {
+        "old": 74.882,
+        "ceiling": 76.006,
+        "owner": "BN-581"
+      },
+      "switches.nodes": {
+        "old": 4030,
+        "ceiling": 4030,
+        "owner": "BN-581"
+      },
+      "switches.listeners": {
+        "old": 10014,
+        "ceiling": 10015,
+        "owner": "BN-581"
+      },
+      "menu.heap": {
+        "old": 4.087,
+        "ceiling": 3.923,
+        "owner": "BN-581"
+      },
+      "menu.nodes": {
+        "old": 648,
+        "ceiling": 38,
+        "owner": "BN-581"
+      },
+      "menu.listeners": {
+        "old": 25,
+        "ceiling": 35,
+        "owner": "BN-581"
+      },
+      "menu.heapGrowth": {
+        "old": 1.24,
+        "ceiling": 1.069,
+        "owner": "BN-581"
+      }
+    }
+  },
+  "accepted": [
+    {
+      "decision": "194",
+      "value": "vue/menu.keypress",
+      "from": 0.509,
+      "to": 0.889
+    },
+    {
+      "decision": "195",
+      "value": "react-next/menu.keypress",
+      "from": 0.735,
+      "to": 0.772
+    },
+    {
+      "decision": "195",
+      "value": "svelte/menu.keypress",
+      "from": 0.586,
+      "to": 0.702
+    },
+    {
+      "decision": "195",
+      "value": "angular/menu.keypress",
+      "from": 1.175,
+      "to": 1.246
+    },
+    {
+      "decision": "195",
+      "value": "solid/menu.keypress",
+      "from": 0.603,
+      "to": 0.684
+    },
+    {
+      "decision": "196",
+      "value": "angular/menu.heapGrowth",
+      "from": 1.436,
+      "to": 1.488
+    },
+    {
+      "decision": "198",
+      "value": "angular/menu.heapGrowth",
+      "from": 1.488,
+      "to": 1.24
+    },
+    {
+      "decision": "207",
+      "value": "react-next/dialog.open",
+      "from": 1.015,
+      "to": 1.115
+    },
+    {
+      "decision": "208",
+      "value": "vue/dialog.open",
+      "from": 1.124,
+      "to": 1.13
+    },
+    {
+      "decision": "208",
+      "value": "svelte/dialog.open",
+      "from": 1.127,
+      "to": 1.125
+    },
+    {
+      "decision": "208",
+      "value": "angular/dialog.open",
+      "from": 1.201,
+      "to": 1.187
+    },
+    {
+      "decision": "208",
+      "value": "solid/dialog.open",
+      "from": 1.098,
+      "to": 1.15
+    },
+    {
+      "decision": "208",
+      "value": "react-next/menu.open",
+      "from": 0.972,
+      "to": 1.049
+    },
+    {
+      "decision": "208",
+      "value": "vue/menu.open",
+      "from": 1.246,
+      "to": 1.286
+    },
+    {
+      "decision": "208",
+      "value": "svelte/menu.open",
+      "from": 1.995,
+      "to": 1.731
+    },
+    {
+      "decision": "208",
+      "value": "angular/menu.open",
+      "from": 1.815,
+      "to": 1.743
+    },
+    {
+      "decision": "208",
+      "value": "solid/menu.open",
+      "from": 1.838,
+      "to": 1.881
+    },
+    {
+      "decision": "216",
+      "value": "solid/switches.listeners",
+      "from": 10014,
+      "to": 10015
+    },
+    {
+      "decision": "216",
+      "value": "solid/menu.listeners",
+      "from": 31,
+      "to": 35
+    },
+    {
+      "decision": "217",
+      "value": "react-next/switches.heap",
+      "from": 30.388,
+      "to": 31.065
+    }
+  ]
+}

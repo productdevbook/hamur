@@ -1,0 +1,829 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/file-upload/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-file-upload",
+          "attributes": [
+            {
+              "name": "accept",
+              "fieldName": "accept",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "multiple",
+              "fieldName": "multiple",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "max-files",
+              "fieldName": "maxFiles",
+              "type": {
+                "text": "number"
+              }
+            },
+            {
+              "name": "max-size",
+              "fieldName": "maxSize",
+              "type": {
+                "text": "number"
+              }
+            },
+            {
+              "name": "min-size",
+              "fieldName": "minSize",
+              "type": {
+                "text": "number"
+              },
+              "default": "0"
+            },
+            {
+              "name": "directory",
+              "fieldName": "directory",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "allow-drop",
+              "fieldName": "allowDrop",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "allow-paste",
+              "fieldName": "allowPaste",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "prevent-document-drop",
+              "fieldName": "preventDocumentDrop",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "id",
+              "fieldName": "id",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event."
+            },
+            {
+              "kind": "field",
+              "name": "onFileReject",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "accept",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "accept",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "multiple",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "multiple",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "maxFiles",
+              "type": {
+                "text": "number"
+              },
+              "attribute": "max-files",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "maxSize",
+              "type": {
+                "text": "number"
+              },
+              "attribute": "max-size",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "minSize",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "attribute": "min-size",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "validate",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "directory",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "directory",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "capture",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "allowDrop",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "allow-drop",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "allowPaste",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "allow-paste",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "preventDocumentDrop",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "prevent-document-drop",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "required",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "id",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "id",
+              "reflects": true
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Dropzone",
+          "tagName": "hamur-file-upload-dropzone",
+          "attributes": [
+            {
+              "name": "id",
+              "fieldName": "id",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "id",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "id",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "openOnPress",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Trigger",
+          "tagName": "hamur-file-upload-trigger",
+          "attributes": [
+            {
+              "name": "id",
+              "fieldName": "id",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "id",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "id",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "List",
+          "tagName": "hamur-file-upload-list",
+          "attributes": [
+            {
+              "name": "rejected",
+              "fieldName": "rejected",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "rejected",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "rejected",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-file-upload-item",
+          "attributes": [
+            {
+              "name": "status",
+              "fieldName": "status",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "file",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "status",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "status",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ItemPreview",
+          "tagName": "hamur-file-upload-item-preview",
+          "attributes": [
+            {
+              "name": "alt",
+              "fieldName": "alt",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "alt",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "attribute": "alt",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ItemName",
+          "tagName": "hamur-file-upload-item-name",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ItemSize",
+          "tagName": "hamur-file-upload-item-size",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ItemError",
+          "tagName": "hamur-file-upload-item-error",
+          "attributes": [
+            {
+              "name": "id",
+              "fieldName": "id",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "id",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "id",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ItemRemove",
+          "tagName": "hamur-file-upload-item-remove",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "aria-label",
+              "fieldName": "aria-label",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "aria-labelledby",
+              "fieldName": "aria-labelledby",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "aria-label",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "aria-label",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "aria-labelledby",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "aria-labelledby",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Clear",
+          "tagName": "hamur-file-upload-clear",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "aria-label",
+              "fieldName": "aria-label",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "aria-labelledby",
+              "fieldName": "aria-labelledby",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "aria-label",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "aria-label",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "aria-labelledby",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "aria-labelledby",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Input",
+          "tagName": "hamur-file-upload-input",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-file-upload-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-file-upload",
+          "declaration": {
+            "name": "Root",
+            "module": "src/file-upload/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-file-upload-dropzone",
+          "declaration": {
+            "name": "Dropzone",
+            "module": "src/file-upload/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-file-upload-trigger",
+          "declaration": {
+            "name": "Trigger",
+            "module": "src/file-upload/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-file-upload-list",
+          "declaration": {
+            "name": "List",
+            "module": "src/file-upload/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-file-upload-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/file-upload/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-file-upload-item-preview",
+          "declaration": {
+            "name": "ItemPreview",
+            "module": "src/file-upload/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-file-upload-item-name",
+          "declaration": {
+            "name": "ItemName",
+            "module": "src/file-upload/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-file-upload-item-size",
+          "declaration": {
+            "name": "ItemSize",
+            "module": "src/file-upload/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-file-upload-item-error",
+          "declaration": {
+            "name": "ItemError",
+            "module": "src/file-upload/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-file-upload-item-remove",
+          "declaration": {
+            "name": "ItemRemove",
+            "module": "src/file-upload/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-file-upload-clear",
+          "declaration": {
+            "name": "Clear",
+            "module": "src/file-upload/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-file-upload-input",
+          "declaration": {
+            "name": "Input",
+            "module": "src/file-upload/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-file-upload-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/file-upload/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

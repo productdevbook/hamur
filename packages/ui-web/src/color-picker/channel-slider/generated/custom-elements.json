@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/color-picker/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-color-picker-channel-slider",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "channel",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The channel the slider changes."
+            },
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "\"horizontal\"",
+              "description": "The slider's orientation. A vertical slider reads from the bottom."
+            },
+            {
+              "kind": "field",
+              "name": "step",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The step of the arrow keys and the pointer."
+            },
+            {
+              "kind": "field",
+              "name": "largeStep",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The step with Shift and Page Up or Page Down."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Thumb",
+          "tagName": "hamur-color-picker-channel-slider-thumb",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Input",
+          "tagName": "hamur-color-picker-channel-slider-input",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "getAriaValueText",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Replaces the value text: `channel` is the channel, `color` the working color."
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-color-picker-channel-slider",
+          "declaration": {
+            "name": "Root",
+            "module": "src/color-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-color-picker-channel-slider-thumb",
+          "declaration": {
+            "name": "Thumb",
+            "module": "src/color-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-color-picker-channel-slider-input",
+          "declaration": {
+            "name": "Input",
+            "module": "src/color-picker/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

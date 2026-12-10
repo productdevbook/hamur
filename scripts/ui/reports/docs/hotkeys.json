@@ -1,0 +1,52 @@
+{
+  "component": "Hotkeys",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/hotkeys/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/hotkeys/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/hotkeys/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/hotkeys/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/hotkeys/index.ts"
+    },
+    "web": {
+      "status": "notPorted"
+    }
+  },
+  "parts": [],
+  "otherExports": [
+    {
+      "name": "getHotkeyKeys",
+      "description": "The tokens of each alternative in display order, `Mod` resolved for the detected platform."
+    },
+    {
+      "name": "isValidHotkey",
+      "description": "Whether `hotkey` is a valid hotkey string."
+    },
+    {
+      "name": "matchesHotkey",
+      "description": "Whether a `keydown` matches `hotkey`, `apple` defaulting to the detected platform."
+    },
+    {
+      "name": "registerHotkey",
+      "description": "Runs `callback` when `hotkey` is pressed; returns the function that removes it."
+    }
+  ],
+  "parity": [],
+  "upstream": []
+}

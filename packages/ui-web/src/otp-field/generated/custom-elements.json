@@ -1,0 +1,337 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/otp-field/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-otp-field",
+          "attributes": [
+            {
+              "name": "length",
+              "fieldName": "length",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of OTP input slots."
+            },
+            {
+              "name": "auto-complete",
+              "fieldName": "autoComplete",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"one-time-code\"",
+              "description": "The input autocomplete attribute. Applied to the first slot and hidden validation input."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "A string specifying the `form` element with which the hidden input is associated."
+            },
+            {
+              "name": "auto-submit",
+              "fieldName": "autoSubmit",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to submit the owning form when the OTP becomes complete."
+            },
+            {
+              "name": "mask",
+              "fieldName": "mask",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the slot inputs should mask entered characters."
+            },
+            {
+              "name": "input-mode",
+              "fieldName": "inputMode",
+              "type": {
+                "text": "string"
+              },
+              "description": "The virtual keyboard hint applied to the slot inputs and hidden validation input."
+            },
+            {
+              "name": "validation-type",
+              "fieldName": "validationType",
+              "type": {
+                "text": "\"numeric\" | \"alpha\" | \"alphanumeric\" | \"none\""
+              },
+              "default": "\"numeric\"",
+              "description": "The type of input validation to apply to the OTP value."
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must enter a value before submitting a form."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the field value."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the first input element."
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "\"\"",
+              "description": "The current value; a write changes it with no `valuechange` event. The OTP value."
+            },
+            {
+              "kind": "field",
+              "name": "length",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of OTP input slots.",
+              "attribute": "length",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoComplete",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"one-time-code\"",
+              "description": "The input autocomplete attribute. Applied to the first slot and hidden validation input.",
+              "attribute": "auto-complete",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "A string specifying the `form` element with which the hidden input is associated.",
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoSubmit",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to submit the owning form when the OTP becomes complete.",
+              "attribute": "auto-submit",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "mask",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the slot inputs should mask entered characters.",
+              "attribute": "mask",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "inputMode",
+              "type": {
+                "text": "string"
+              },
+              "description": "The virtual keyboard hint applied to the slot inputs and hidden validation input.",
+              "attribute": "input-mode",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "validationType",
+              "type": {
+                "text": "\"numeric\" | \"alpha\" | \"alphanumeric\" | \"none\""
+              },
+              "default": "\"numeric\"",
+              "description": "The type of input validation to apply to the OTP value.",
+              "attribute": "validation-type",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "normalizeValue",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Function that normalizes the OTP value after whitespace and `validationType` filtering."
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must enter a value before submitting a form.",
+              "attribute": "required",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the field value.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onValueInvalid",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired when entered text contains characters that are rejected by validation or normalization."
+            },
+            {
+              "kind": "field",
+              "name": "onValueComplete",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback function that is fired when the OTP value becomes complete."
+            },
+            {
+              "kind": "field",
+              "name": "renderer",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Slot",
+          "tagName": "hamur-otp-field-slot",
+          "attributes": [
+            {
+              "name": "aria-label",
+              "fieldName": "aria-label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The input label; ignored on the first input, which the field label names."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "aria-label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The input label; ignored on the first input, which the field label names.",
+              "attribute": "aria-label",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-otp-field",
+          "declaration": {
+            "name": "Root",
+            "module": "src/otp-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-otp-field-slot",
+          "declaration": {
+            "name": "Slot",
+            "module": "src/otp-field/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,158 @@
+{
+  "neutral-vue/chromium": {
+    "passed": 8977,
+    "failed": 0,
+    "skipped": 413
+  },
+  "neutral-vue/jsdom": {
+    "passed": 7650,
+    "failed": 0,
+    "skipped": 1710
+  },
+  "neutral-svelte/jsdom": {
+    "passed": 7654,
+    "failed": 0,
+    "skipped": 1706
+  },
+  "vue/chromium": {
+    "passed": 2119,
+    "failed": 0,
+    "skipped": 108
+  },
+  "svelte/chromium": {
+    "passed": 1845,
+    "failed": 0,
+    "skipped": 99
+  },
+  "angular/chromium": {
+    "passed": 469,
+    "failed": 0,
+    "skipped": 6
+  },
+  "react-next-upstream/chromium": {
+    "passed": 9576,
+    "failed": 0,
+    "skipped": 213
+  },
+  "neutral-angular/chromium": {
+    "passed": 7697,
+    "failed": 0,
+    "skipped": 1693
+  },
+  "vue/jsdom": {
+    "passed": 1986,
+    "failed": 0,
+    "skipped": 434
+  },
+  "svelte/jsdom": {
+    "passed": 1511,
+    "failed": 0,
+    "skipped": 433
+  },
+  "angular/jsdom": {
+    "passed": 776,
+    "failed": 0,
+    "skipped": 45
+  },
+  "react-next-upstream/jsdom": {
+    "passed": 8217,
+    "failed": 0,
+    "skipped": 1542
+  },
+  "neutral-angular/jsdom": {
+    "passed": 6418,
+    "failed": 0,
+    "skipped": 2942
+  },
+  "neutral-svelte/chromium": {
+    "passed": 8996,
+    "failed": 0,
+    "skipped": 394
+  },
+  "core/jsdom": {
+    "passed": 401,
+    "failed": 0,
+    "skipped": 0
+  },
+  "dom/jsdom": {
+    "passed": 221,
+    "failed": 0,
+    "skipped": 0
+  },
+  "angular/build": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0
+  },
+  "core/build": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0
+  },
+  "dom/build": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0
+  },
+  "react-next/build": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0
+  },
+  "svelte/build": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0
+  },
+  "vue/build": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0
+  },
+  "solid/chromium": {
+    "passed": 241,
+    "failed": 0,
+    "skipped": 0
+  },
+  "solid/jsdom": {
+    "passed": 657,
+    "failed": 0,
+    "skipped": 1
+  },
+  "neutral-solid/chromium": {
+    "passed": 8929,
+    "failed": 0,
+    "skipped": 560
+  },
+  "neutral-solid/jsdom": {
+    "passed": 7642,
+    "failed": 0,
+    "skipped": 1832
+  },
+  "solid/build": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0
+  },
+  "docs/check": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "outcome": "passed",
+    "seconds": 5
+  },
+  "logic-budget/check": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "outcome": "passed",
+    "seconds": 0
+  },
+  "ui/registry": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "outcome": "passed",
+    "seconds": 3
+  }
+}

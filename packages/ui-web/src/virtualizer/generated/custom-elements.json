@@ -1,0 +1,539 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/virtualizer/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-virtualizer",
+          "attributes": [
+            {
+              "name": "item-height",
+              "fieldName": "itemHeight",
+              "type": {
+                "text": "number"
+              },
+              "description": "The height of every row, in px."
+            },
+            {
+              "name": "item-width",
+              "fieldName": "itemWidth",
+              "type": {
+                "text": "number"
+              },
+              "description": "The width of every item of a horizontal list."
+            },
+            {
+              "name": "orientation",
+              "fieldName": "orientation",
+              "type": {
+                "text": "\"vertical\" | \"horizontal\""
+              },
+              "default": "\"vertical\"",
+              "description": "The scroll axis."
+            },
+            {
+              "name": "layout",
+              "fieldName": "layout",
+              "type": {
+                "text": "\"list\" | \"table\" | \"grid\""
+              },
+              "default": "\"list\"",
+              "description": "How the rows are rendered."
+            },
+            {
+              "name": "columns",
+              "fieldName": "columns",
+              "type": {
+                "text": "number"
+              },
+              "description": "Items per row in the grid layout."
+            },
+            {
+              "name": "column-count",
+              "fieldName": "columnCount",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of columns, which windows them."
+            },
+            {
+              "name": "column-overscan-px",
+              "fieldName": "columnOverscanPx",
+              "type": {
+                "text": "number"
+              },
+              "description": "The px rendered beyond the columns shown."
+            },
+            {
+              "name": "overscan-px",
+              "fieldName": "overscanPx",
+              "type": {
+                "text": "number"
+              },
+              "description": "The px rendered beyond the rows shown."
+            },
+            {
+              "name": "total-items",
+              "fieldName": "totalItems",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of items there are in all."
+            },
+            {
+              "name": "end-reached-threshold",
+              "fieldName": "endReachedThreshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The distance, in px, from the end that calls `onEndReached`."
+            },
+            {
+              "name": "start-reached-threshold",
+              "fieldName": "startReachedThreshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The distance, in px, from the start that calls `onStartReached`."
+            },
+            {
+              "name": "anchor",
+              "fieldName": "anchor",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"start\"",
+              "description": "The edge the scroll position stays at as items change."
+            },
+            {
+              "name": "initial-index",
+              "fieldName": "initialIndex",
+              "type": {
+                "text": "number"
+              },
+              "description": "The item scrolled to on mount."
+            },
+            {
+              "name": "initial-item-count",
+              "fieldName": "initialItemCount",
+              "type": {
+                "text": "number"
+              },
+              "default": "15",
+              "description": "The rows rendered on the server and before mount."
+            },
+            {
+              "name": "enabled",
+              "fieldName": "enabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the rows are windowed."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "items",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The items, flat or as groups of `{ items }`."
+            },
+            {
+              "kind": "field",
+              "name": "getItemKey",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Returns a stable key for an item."
+            },
+            {
+              "kind": "field",
+              "name": "itemHeight",
+              "type": {
+                "text": "number"
+              },
+              "description": "The height of every row, in px.",
+              "attribute": "item-height",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "itemWidth",
+              "type": {
+                "text": "number"
+              },
+              "description": "The width of every item of a horizontal list.",
+              "attribute": "item-width",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "estimatedItemHeight",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The height of a row before it is measured."
+            },
+            {
+              "kind": "field",
+              "name": "estimatedItemWidth",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The width of an item of a horizontal list before it is measured."
+            },
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": {
+                "text": "\"vertical\" | \"horizontal\""
+              },
+              "default": "\"vertical\"",
+              "description": "The scroll axis.",
+              "attribute": "orientation",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "layout",
+              "type": {
+                "text": "\"list\" | \"table\" | \"grid\""
+              },
+              "default": "\"list\"",
+              "description": "How the rows are rendered.",
+              "attribute": "layout",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "columns",
+              "type": {
+                "text": "number"
+              },
+              "description": "Items per row in the grid layout.",
+              "attribute": "columns",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "columnCount",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of columns, which windows them.",
+              "attribute": "column-count",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "columnWidth",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The width of every column, in px, or a function of the column index."
+            },
+            {
+              "kind": "field",
+              "name": "estimatedColumnWidth",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "120",
+              "description": "The width of a column, in px, without `columnWidth`."
+            },
+            {
+              "kind": "field",
+              "name": "columnOverscanPx",
+              "type": {
+                "text": "number"
+              },
+              "description": "The px rendered beyond the columns shown.",
+              "attribute": "column-overscan-px",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "overscanPx",
+              "type": {
+                "text": "number"
+              },
+              "description": "The px rendered beyond the rows shown.",
+              "attribute": "overscan-px",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "activeIndex",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The active item, kept mounted and scrolled to."
+            },
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Indexes kept mounted outside the window."
+            },
+            {
+              "kind": "field",
+              "name": "totalItems",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of items there are in all.",
+              "attribute": "total-items",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "itemAria",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The ARIA the rows get: `set`, `row` or none."
+            },
+            {
+              "kind": "field",
+              "name": "onEndReached",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Called when the end comes within `endReachedThreshold`."
+            },
+            {
+              "kind": "field",
+              "name": "endReachedThreshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The distance, in px, from the end that calls `onEndReached`.",
+              "attribute": "end-reached-threshold",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onStartReached",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Called when the start comes within `startReachedThreshold`."
+            },
+            {
+              "kind": "field",
+              "name": "startReachedThreshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The distance, in px, from the start that calls `onStartReached`.",
+              "attribute": "start-reached-threshold",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "anchor",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"start\"",
+              "description": "The edge the scroll position stays at as items change.",
+              "attribute": "anchor",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "scrollElement",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "\"self\"",
+              "description": "The scroller: the Virtualizer itself, the window, an element, or the nearest ancestor."
+            },
+            {
+              "kind": "field",
+              "name": "initialIndex",
+              "type": {
+                "text": "number"
+              },
+              "description": "The item scrolled to on mount.",
+              "attribute": "initial-index",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "initialItemCount",
+              "type": {
+                "text": "number"
+              },
+              "default": "15",
+              "description": "The rows rendered on the server and before mount.",
+              "attribute": "initial-item-count",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "initialSnapshot",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A snapshot from `actions.getSnapshot()` restored on mount."
+            },
+            {
+              "kind": "field",
+              "name": "onRangeChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Called when the rendered range changes."
+            },
+            {
+              "kind": "field",
+              "name": "getGroupKey",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Returns a stable key for a group."
+            },
+            {
+              "kind": "field",
+              "name": "estimatedGroupHeaderHeight",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The height of a group header before it is measured."
+            },
+            {
+              "kind": "field",
+              "name": "enabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the rows are windowed.",
+              "attribute": "enabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Spacer",
+          "tagName": "hamur-virtualizer-spacer",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Window",
+          "tagName": "hamur-virtualizer-window",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Row",
+          "tagName": "hamur-virtualizer-row",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Group",
+          "tagName": "hamur-virtualizer-group",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Trailing",
+          "tagName": "hamur-virtualizer-trailing",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-virtualizer",
+          "declaration": {
+            "name": "Root",
+            "module": "src/virtualizer/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-virtualizer-spacer",
+          "declaration": {
+            "name": "Spacer",
+            "module": "src/virtualizer/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-virtualizer-window",
+          "declaration": {
+            "name": "Window",
+            "module": "src/virtualizer/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-virtualizer-row",
+          "declaration": {
+            "name": "Row",
+            "module": "src/virtualizer/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-virtualizer-group",
+          "declaration": {
+            "name": "Group",
+            "module": "src/virtualizer/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-virtualizer-trailing",
+          "declaration": {
+            "name": "Trailing",
+            "module": "src/virtualizer/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

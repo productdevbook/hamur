@@ -1,0 +1,5 @@
+export { AccordionRoot as Root } from './AccordionRoot'
+export { AccordionItem as Item } from './AccordionItem'
+export { AccordionHeader as Header } from './AccordionHeader'
+export { AccordionTrigger as Trigger } from './AccordionTrigger'
+export { AccordionPanel as Panel } from './AccordionPanel'

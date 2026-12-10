@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
 import { FIRST_PARTY_ADAPTERS, UNPUBLISHED_ADAPTERS } from "../packages/hamur/src/adapter/load.ts"
 import { exitOnRootProblems, rootProblems } from "./lib/roots.ts"
+import { isUiFolder } from "./lib/source.ts"
 import { jsxOf, mask } from "../packages/hamur/src/build/source-scan.ts"
 
 export interface Violation {
@@ -73,7 +74,7 @@ function moduleEntryPoints(root: string): EntryPoint[] {
   if (!existsSync(base)) return []
   const entries: EntryPoint[] = []
   for (const dir of readdirSync(base).sort()) {
-    if (dir === "hamur" || ADAPTER_DIRS.has(dir)) continue
+    if (dir === "hamur" || ADAPTER_DIRS.has(dir) || isUiFolder(join(base, dir))) continue
     const manifest = join(base, dir, "package.json")
     if (!existsSync(manifest)) continue
     const { name, exports: exportsMap } = JSON.parse(readFileSync(manifest, "utf8")) as {
@@ -150,6 +151,7 @@ function checkExports(root: string): Violation[] {
   const violations: Violation[] = []
   const seen = new Set<string>()
   for (const dir of readdirSync(packages).sort()) {
+    if (isUiFolder(join(packages, dir))) continue
     const manifest = join(packages, dir, "package.json")
     if (!existsSync(manifest)) continue
     const { name, exports: exportsMap } = JSON.parse(readFileSync(manifest, "utf8")) as {

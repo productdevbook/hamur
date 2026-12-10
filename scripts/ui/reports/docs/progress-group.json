@@ -1,0 +1,1559 @@
+{
+  "component": "ProgressGroup",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "primitive": "packages/ui-dom/src/progress-group.ts"
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/progress-group/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/progress-group/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/progress-group/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/progress-group/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/progress-group/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Indicator",
+      "export": "ProgressGroupIndicator",
+      "description": "Draws the segment of one value along the track; no size while indeterminate.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "index",
+          "type": "number",
+          "default": null,
+          "required": true,
+          "description": "The position in `value` of the amount this segment draws.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "index",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "index",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "index",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "index",
+              "via": "input"
+            },
+            "solid": {
+              "name": "index",
+              "via": "prop"
+            },
+            "web": {
+              "name": "index",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: ProgressGroupIndicatorState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: ProgressGroupIndicatorState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ProgressGroupIndicatorState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-progress-group-indicator",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Item",
+      "export": "ProgressGroupItem",
+      "description": "The progress bar of one value, named by its item label: the group's legend entry.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "index",
+          "type": "number",
+          "default": null,
+          "required": true,
+          "description": "The position in `value` of the amount this progress bar reads.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "index",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "index",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "index",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "index",
+              "via": "input"
+            },
+            "solid": {
+              "name": "index",
+              "via": "prop"
+            },
+            "web": {
+              "name": "index",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "aria-valuetext",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "A string value that provides a user-friendly name for `aria-valuenow`, the current value of\nthis item. Wins over the root's `getAriaValueText`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "aria-valuetext",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "aria-valuetext",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "aria-valuetext",
+              "via": "attribute"
+            },
+            "angular": {
+              "name": "aria-valuetext",
+              "via": "host attribute"
+            },
+            "solid": {
+              "name": "aria-valuetext",
+              "via": "attribute"
+            },
+            "web": {
+              "name": "aria-valuetext",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: ProgressGroupItemState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: ProgressGroupItemState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ProgressGroupItemState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-progress-group-item",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "ItemLabel",
+      "export": "ProgressGroupItemLabel",
+      "description": "An accessible label for the progress bar.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: ProgressGroupItemLabelState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: ProgressGroupItemLabelState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ProgressGroupItemLabelState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-progress-group-item-label",
+      "dataAttributes": [
+        {
+          "name": "data-complete",
+          "description": "Present when the progress has completed."
+        },
+        {
+          "name": "data-indeterminate",
+          "description": "Present when the progress is in indeterminate state."
+        },
+        {
+          "name": "data-progressing",
+          "description": "Present while the progress is progressing."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "ItemValue",
+      "export": "ProgressGroupItemValue",
+      "description": "A text element displaying the current value.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "children",
+          "type": "((formattedValue: string | null, value: number | null) => React.ReactNode) | null",
+          "default": null,
+          "required": false,
+          "description": "",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: ProgressGroupItemValueState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: ProgressGroupItemValueState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ProgressGroupItemValueState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
+      "element": "hamur-progress-group-item-value",
+      "dataAttributes": [
+        {
+          "name": "data-complete",
+          "description": "Present when the progress has completed."
+        },
+        {
+          "name": "data-indeterminate",
+          "description": "Present when the progress is in indeterminate state."
+        },
+        {
+          "name": "data-progressing",
+          "description": "Present while the progress is progressing."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Label",
+      "export": "ProgressGroupLabel",
+      "description": "An accessible label for the group.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: ProgressGroupLabelState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: ProgressGroupLabelState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ProgressGroupLabelState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-progress-group-label",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "ProgressGroupRoot",
+      "description": "Groups the progress bars of the parts of one task, named by its label.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "value",
+          "type": "readonly number[] | null",
+          "default": null,
+          "required": true,
+          "description": "The amounts, in segment order. The group is indeterminate when value is `null`. An entry that\nis not a finite number, or is negative, counts as `0`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "default": "100",
+          "required": false,
+          "description": "The amount the task completes at.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "max",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "max",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "max",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "max",
+              "via": "input"
+            },
+            "solid": {
+              "name": "max",
+              "via": "prop"
+            },
+            "web": {
+              "name": "max",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "format",
+          "type": "Intl.NumberFormatOptions",
+          "default": null,
+          "required": false,
+          "description": "Options to format each value and the total.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "format",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "format",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "format",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "format",
+              "via": "input"
+            },
+            "solid": {
+              "name": "format",
+              "via": "prop"
+            },
+            "web": {
+              "name": "format",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "locale",
+          "type": "Intl.LocalesArgument",
+          "default": null,
+          "required": false,
+          "description": "The locale used by `Intl.NumberFormat` when formatting the values.\nDefaults to the user's runtime locale.\nWhen server rendering, `en-US` is used until hydration.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "locale",
+              "via": "input"
+            },
+            "solid": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "web": {
+              "name": "locale",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "getAriaValueText",
+          "type": "ProgressGroupGetAriaValueText",
+          "default": null,
+          "required": false,
+          "description": "A function that returns the `aria-valuetext` of each item, from its formatted value, its entry\nin `value` (`null` while indeterminate) and its index.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "getAriaValueText",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "getAriaValueText",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "getAriaValueText",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "getAriaValueText",
+              "via": "input"
+            },
+            "solid": {
+              "name": "getAriaValueText",
+              "via": "prop"
+            },
+            "web": {
+              "name": "getAriaValueText",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: ProgressGroupRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: ProgressGroupRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ProgressGroupRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-progress-group",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Track",
+      "export": "ProgressGroupTrack",
+      "description": "Contains the indicators and represents the whole capacity.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: ProgressGroupTrackState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: ProgressGroupTrackState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ProgressGroupTrackState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-progress-group-track",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Value",
+      "export": "ProgressGroupValue",
+      "description": "A text element displaying the total of the values.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "children",
+          "type": "((formattedValue: string | null, value: number | null) => React.ReactNode) | null",
+          "default": null,
+          "required": false,
+          "description": "",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: ProgressGroupValueState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: ProgressGroupValueState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ProgressGroupValueState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
+      "element": "hamur-progress-group-value",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [],
+  "upstream": []
+}

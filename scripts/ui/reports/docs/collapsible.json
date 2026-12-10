@@ -1,0 +1,802 @@
+{
+  "component": "Collapsible",
+  "origin": "upstream",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "primitive": "packages/ui-dom/src/collapsible.ts"
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/collapsible/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/collapsible/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/collapsible/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/collapsible/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/collapsible/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Panel",
+      "export": "CollapsiblePanel",
+      "description": "A panel with the collapsible contents.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "hiddenUntilFound",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Allows the browser's built-in page search to find and expand the panel contents.\n\nOverrides the `keepMounted` prop and uses `hidden=\"until-found\"`\nto hide the element without removing it from the DOM.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "hiddenUntilFound",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "hiddenUntilFound",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "hiddenUntilFound",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "hiddenUntilFound",
+              "via": "input"
+            },
+            "solid": {
+              "name": "hiddenUntilFound",
+              "via": "prop"
+            },
+            "web": {
+              "name": "hidden-until-found",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "keepMounted",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to keep the element in the DOM while the panel is hidden.\nThis prop is ignored when `hiddenUntilFound` is used.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "keepMounted",
+              "via": "input"
+            },
+            "solid": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "keep-mounted",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: CollapsiblePanelState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CollapsiblePanelState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CollapsiblePanelState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-collapsible-panel",
+      "dataAttributes": [
+        {
+          "name": "data-open",
+          "description": "Present when the collapsible panel is open."
+        },
+        {
+          "name": "data-closed",
+          "description": "Present when the collapsible panel is closed."
+        },
+        {
+          "name": "data-starting-style",
+          "description": "Present when the panel begins animating in."
+        },
+        {
+          "name": "data-ending-style",
+          "description": "Present when the panel is animating out."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": [
+        {
+          "name": "--collapsible-panel-height",
+          "description": "The collapsible panel's height.",
+          "type": "number"
+        },
+        {
+          "name": "--collapsible-panel-width",
+          "description": "The collapsible panel's width.",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "name": "Root",
+      "export": "CollapsibleRoot",
+      "description": "Groups all parts of the collapsible.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the collapsible panel is currently open.\n\nTo render an uncontrolled collapsible, use the `defaultOpen` prop instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "open",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "open",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "open",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "open",
+              "via": "input"
+            },
+            "solid": {
+              "name": "open",
+              "via": "prop"
+            },
+            "web": {
+              "name": "open",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "defaultOpen",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the collapsible panel is initially open.\n\nTo render a controlled collapsible, use the `open` prop instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultOpen",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "web": {
+              "name": "open",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onOpenChange",
+          "type": "((open: boolean, eventDetails: CollapsibleRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the panel is opened or closed.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "openChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "openChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "openchange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: CollapsibleRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CollapsibleRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CollapsibleRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:open",
+            "reason": "v-model of `open`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-collapsible",
+      "dataAttributes": [
+        {
+          "name": "data-open",
+          "description": "Present when the collapsible is open."
+        },
+        {
+          "name": "data-closed",
+          "description": "Present when the collapsible is closed."
+        },
+        {
+          "name": "data-starting-style",
+          "description": "Present when the collapsible begins animating in."
+        },
+        {
+          "name": "data-ending-style",
+          "description": "Present when the collapsible is animating out."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Trigger",
+      "export": "CollapsibleTrigger",
+      "description": "A button that opens and closes the collapsible panel.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: CollapsibleTriggerState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CollapsibleTriggerState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CollapsibleTriggerState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "web": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-collapsible-trigger",
+      "dataAttributes": [
+        {
+          "name": "data-panel-open",
+          "description": "Present when the collapsible panel is open."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the trigger or the collapsible is disabled."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "web:Root:renderer:extra",
+      "message": "web Root declares `renderer`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

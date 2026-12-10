@@ -1,0 +1,15 @@
+export * as TagsInput from './index.parts'
+
+export type * from './root/TagsInputRoot'
+export type * from './list/TagsInputList'
+export type * from './tag/TagsInputTag'
+export type * from './tag-content/TagsInputTagContent'
+export type * from './tag-text/TagsInputTagText'
+export type * from './tag-remove/TagsInputTagRemove'
+export type * from './tag-edit-input/TagsInputTagEditInput'
+export type * from './input/TagsInputInput'
+export type * from './clear/TagsInputClear'
+
+export * as TagsInputRootDataAttributes from './root/TagsInputRootDataAttributes'
+export * as TagsInputTagDataAttributes from './tag/TagsInputTagDataAttributes'
+export * as TagsInputInputDataAttributes from './input/TagsInputInputDataAttributes'

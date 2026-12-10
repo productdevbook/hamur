@@ -1,0 +1,80 @@
+# @hamur/ui-behavior-tests
+
+The neutral test layer: upstream Base UI's tests run unchanged against the Vue, Svelte, Angular
+and Solid adapters through stand-ins for `#test-utils` and `@mui/internal-test-utils`
+(`docs/design/04-verification.md`). Private to this workspace and never packed.
+
+An adapter implements `@hamur/ui-behavior-tests/adapter` (`packages/<fw>/test/neutral/`) and
+declares its project with `neutralProject` (`vitest.neutral.mts`). `@base-ui/react/<id>` resolves
+to `<sourceDir>/<id>/index.ts` when the adapter has that file and to `shims/unported.tsx`
+otherwise, so a file that imports an unported component still loads. `exclude` lists test files a
+project does not run yet, `include` adds the adapter's own test files, and an empty
+`NEUTRAL_COMPONENTS` runs no upstream file.
+
+Components upstream does not have keep their suites here, in `src/<id>/` with a `fixtures.tsx`;
+the helpers more than one suite uses are in `src/neutral/` (`timing.ts` for frames, fake-timer
+ticks and spy readers, `media.ts`, `click.ts`). A suite written before its component exists
+(`transfer-list`, `masked-input`, `currency-input`, `textarea-autosize`, `week-calendar`,
+`week-picker`, `sortable-list`, `json-tree-view`, `infinite-scroll`, `overflow-list`, `visually-hidden`, `skip-nav-link`, `live-announcer`, `hotkeys`, `presence`, `popconfirm`) reads the
+component from the module's namespace and skips while it is missing. `currency-input` takes its input-event helpers
+from Masked Input's `fixtures.tsx`, `week-picker` its grid and text helpers from Week Calendar's,
+`sortable-list` its pointer, key and time helpers from Scheduler's and its form and listener helpers
+from Transfer List's, `json-tree-view` its clipboard stubs from Clipboard's, and `infinite-scroll`
+its key and time helpers from Scheduler's and its scroll and Virtualizer helpers from the
+Virtualizer's, and `overflow-list` has fixtures of its own (a Root of set size, Items of 50 px, an
+Indicator that grows with its count, and Toolbar, Tabs and Breadcrumb compositions; most of its
+cases read layout and run in Chromium only), and `visually-hidden` has fixtures of its own (the part,
+an icon button, a link with a hidden suffix, labels, a positioned scroller; its geometry cases run in
+Chromium only), and `skip-nav-link` has fixtures of its own (a page frame with the part first, a
+header and a `main`; targets that are a heading, a control, a disabled button, added or replaced
+later; two links; a scrolling page with a sticky header; a shadow host; the scroll cases, the focus
+ring and the inert and hidden targets run in Chromium only), and `live-announcer` has fixtures of its
+own (a lone part; a root part and a part in a section with a button; two parts in sibling sections; a
+part in a native `<dialog>`; a modal Dialog; a part in an open shadow root; it runs on a fake clock,
+and only the `showModal()` case runs in Chromium alone), and `hotkeys` has fixtures of its own (no
+part: it reads `registerHotkey`, `matchesHotkey`, `isValidHotkey` and `getHotkeyKeys` from the
+module's namespace; a page with a control of each kind the key rules name, a host that registers in
+the framework's mount effect, an open Menu, a modal Dialog, plain elements outside the framework for
+the `control` and shadow root cases; `Mod` is stood in for by mocking `platform.os.apple`, and the
+native `showModal()` case runs in Chromium alone), and `presence` has fixtures of its own (a Presence
+holding a text, a button and an optional input, next to a button of the page; one inside a
+`display: none` ancestor; one inside another; one a page button toggles, for hydration; a
+`MutationObserver` log that records the part's attributes after each batch of writes, and a sampler
+that records them at each frame, so "in one commit" and "no frame without" are asserted on records;
+the frame cases run on a fake clock, and the cases that need real transitions, keyframes and Web
+Animations run in Chromium only, pausing and finishing the animation themselves), and `popconfirm`
+has fixtures of its own (a Popconfirm between two buttons; one in a Dialog, one in a Menu item, one
+that a handle opens from three row Triggers and a confirm removes; wrappers that close it from the
+app and remove it from the tree; a deferred promise and a thenable the test settles; trackers for the
+unhandled rejections, the uncaught errors and the warnings, which keep the runner from reporting
+what the case expects; Popover's shared popup, positioner, focus and detached-trigger suites run on
+it, the multi-trigger one non-modal; the menu case runs in Chromium alone). The
+month and year family (`month-calendar`, `month-range-calendar`, `year-calendar`,
+`year-range-calendar`, `month-field`, `year-field`, `month-picker`, `month-range-picker`,
+`year-picker`, `year-range-picker`, and `calendar-views` and `date-picker-views` for the views the
+Calendar and DatePicker gain) is written the same way and shares its fixtures, text formatters and
+two shared groups through `src/neutral/calendarUnitSuite.tsx`.
+
+`menu` also has `src/menu/MenuFilterReorder.test.tsx` (BN-618): a reorder of the items under an empty filter
+query clears the highlight, the case of dom's `bindList` observer.
+
+`knownDivergences` skips the tests an adapter's API cannot express. `UPSTREAM_BROWSER_RACES`
+skips, in every adapter's browser runs and in `react-next-upstream`'s, the upstream tests that
+race the browser themselves (each entry names its race; jsdom still runs them).
+`packages/ui-react/vitest.config.mts` adds the ones only React's act warnings make racy.
+
+A test that lists an element's attributes exactly reads them through `renderedAttributeNames`
+(`src/neutral/hydration.ts`), which leaves out the hydration keys a server renderer adds (Solid's
+`_hk`, `data-hk`).
+
+`src/primitive/DataSlot.test.tsx` checks the `data-slot` of each part (decision 90) in the five
+frameworks. A part the default tree of `src/ssr-html/builders.tsx` renders is read there (`UNSHOWN`
+lists the ones it leaves out); each of the others is shown by a scene in `src/primitive/scenes.tsx`
+(a builder with props, or a tree of its own, with an `act` step for what needs a typed key or a
+click, and `browser: true` for what only a browser lays out) and read in that scene, or listed in
+`UNREACHED` with the reason a scene cannot show its value (a part that renders no `data-slot`, which
+the docs rows still name).
+
+This package is a port of [Base UI](https://github.com/mui/base-ui) and is not affiliated with or
+endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
+that notice and adds its own in [`LICENSE`](./LICENSE).

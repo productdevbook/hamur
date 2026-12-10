@@ -1,0 +1,1209 @@
+{
+  "component": "SegmentGroup",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/segment-group/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/segment-group/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/segment-group/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/segment-group/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/segment-group/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/segment-group/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Indicator",
+      "export": "SegmentGroupIndicator",
+      "description": "A visual indicator that can be styled to match the position of the checked segment.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SegmentGroupIndicatorState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SegmentGroupIndicatorState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SegmentGroupIndicatorState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "renderBeforeHydration",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to render itself before React hydrates.\nThis minimizes the time that the indicator isn't visible after server-side rendering.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "renderBeforeHydration",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "renderBeforeHydration",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "renderBeforeHydration",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "renderBeforeHydration",
+              "via": "input"
+            },
+            "solid": {
+              "name": "renderBeforeHydration",
+              "via": "prop"
+            },
+            "web": {
+              "name": "render-before-hydration",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-segment-group-indicator",
+      "dataAttributes": [
+        {
+          "name": "data-orientation",
+          "description": "Indicates the layout direction of the segments."
+        },
+        {
+          "name": "data-activation-direction",
+          "description": "Indicates the direction of the last move (based on the previously checked segment)."
+        },
+        {
+          "name": "data-resizing",
+          "description": "Present from a re-measure that is not a change of value (a resize) until the next animation\nframe, so a transition can be turned off while it is present."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": [
+        {
+          "name": "--active-segment-left",
+          "description": "The distance from the left edge of the Root's padding box to the checked segment.",
+          "type": "number"
+        },
+        {
+          "name": "--active-segment-right",
+          "description": "The distance from the checked segment to the right edge of the Root's padding box.",
+          "type": "number"
+        },
+        {
+          "name": "--active-segment-top",
+          "description": "The distance from the top edge of the Root's padding box to the checked segment.",
+          "type": "number"
+        },
+        {
+          "name": "--active-segment-bottom",
+          "description": "The distance from the checked segment to the bottom edge of the Root's padding box.",
+          "type": "number"
+        },
+        {
+          "name": "--active-segment-width",
+          "description": "The width of the checked segment.",
+          "type": "number"
+        },
+        {
+          "name": "--active-segment-height",
+          "description": "The height of the checked segment.",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "name": "Item",
+      "export": "SegmentGroupItem",
+      "description": "A segment of the group: a radio with its text as its name.\nRenders a `<span>` element and a hidden `<input>` beside.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SegmentGroupItemState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SegmentGroupItemState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SegmentGroupItemState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `true` if the rendered element is a native button.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "TValue",
+          "default": null,
+          "required": true,
+          "description": "The unique identifying value of the segment in the group.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "readOnly",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user should be unable to check the segment.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "readOnly",
+              "via": "input"
+            },
+            "solid": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "web": {
+              "name": "read-only",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user must choose a value before submitting a form.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "required",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "required",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "required",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "required",
+              "via": "input"
+            },
+            "solid": {
+              "name": "required",
+              "via": "prop"
+            },
+            "web": {
+              "name": "required",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "inputRef",
+          "type": "React.Ref<HTMLInputElement>",
+          "default": null,
+          "required": false,
+          "description": "A ref to access the hidden input element.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "inputRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "web": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-segment-group-item",
+      "dataAttributes": [
+        {
+          "name": "data-orientation",
+          "description": "Indicates the layout direction of the segments."
+        },
+        {
+          "name": "data-checked",
+          "description": "Present when the segment is checked."
+        },
+        {
+          "name": "data-unchecked",
+          "description": "Present when the segment is not checked."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the segment is disabled."
+        },
+        {
+          "name": "data-readonly",
+          "description": "Present when the segment is readonly."
+        },
+        {
+          "name": "data-required",
+          "description": "Present when the segment is required."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the segment is in a valid state (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the segment is in an invalid state (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the segment has been touched (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the segment's value has changed (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when the segment is checked (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the segment is focused (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "SegmentGroupRoot",
+      "description": "Groups the segments of a single-choice bar and measures the checked one for the Indicator.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SegmentGroupRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SegmentGroupRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SegmentGroupRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "TValue | null",
+          "default": null,
+          "required": false,
+          "description": "The controlled value of the checked segment, or `null` for none.\n\nTo render an uncontrolled segment group, use the `defaultValue` prop instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultValue",
+          "type": "TValue | null",
+          "default": null,
+          "required": false,
+          "description": "The uncontrolled value of the segment checked when the component is initially rendered, and\nthe value a form reset brings back.\n\nTo render a controlled segment group, use the `value` prop instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: TValue, eventDetails: { reason: \"none\"; event: Event; cancel: () => void; allowPropagation: () => void; isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element | undefined; }) => void)",
+          "default": null,
+          "required": false,
+          "description": "Callback fired when the value changes.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valuechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "orientation",
+          "type": "SegmentGroupOrientation",
+          "default": "'horizontal'",
+          "required": false,
+          "description": "The layout direction of the segments.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "orientation",
+              "via": "input"
+            },
+            "solid": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "web": {
+              "name": "orientation",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "readOnly",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user should be unable to check a different segment.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "readOnly",
+              "via": "input"
+            },
+            "solid": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "web": {
+              "name": "read-only",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user must choose a value before submitting a form.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "required",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "required",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "required",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "required",
+              "via": "input"
+            },
+            "solid": {
+              "name": "required",
+              "via": "prop"
+            },
+            "web": {
+              "name": "required",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the field when a form is submitted.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "name",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "name",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "name",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "name",
+              "via": "input"
+            },
+            "solid": {
+              "name": "name",
+              "via": "prop"
+            },
+            "web": {
+              "name": "name",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "form",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the form that owns the hidden inputs.\nUseful when the segment group is rendered outside the form.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "form",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "form",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "form",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "form",
+              "via": "input"
+            },
+            "solid": {
+              "name": "form",
+              "via": "prop"
+            },
+            "web": {
+              "name": "form",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "inputRef",
+          "type": "React.Ref<HTMLInputElement>",
+          "default": null,
+          "required": false,
+          "description": "A ref to access the hidden input element.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "inputRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "web": {
+              "name": "inputRef",
+              "via": "property"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:value",
+            "reason": "v-model of `value`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-segment-group",
+      "dataAttributes": [
+        {
+          "name": "data-orientation",
+          "description": "Indicates the layout direction of the segments."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the segment group is disabled."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the segment group is in a valid state (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the segment group is in an invalid state (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the segment group has been touched (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the segment group's value has changed (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when a segment is checked (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when a segment is focused (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "web:Item:inputRef:missing",
+      "message": "web Item lacks `inputRef`",
+      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

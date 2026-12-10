@@ -1,0 +1,30 @@
+{
+  "name": "@hamur/ui-mcp",
+  "version": "0.0.0",
+  "private": true,
+  "description": "An MCP server over stdio for the docs data: list_components and get_component(id, framework).",
+  "license": "MIT",
+  "author": "productdevbook",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/productdevbook/hamur.git",
+    "directory": "packages/ui-mcp"
+  },
+  "bin": {
+    "hamur-mcp": "./src/bin.ts"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "start": "bun src/bin.ts",
+    "test": "bun test test/server.test.ts",
+    "smoke": "bun scripts/smoke.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "typescript": "npm:@typescript/typescript6@6.0.2"
+  }
+}

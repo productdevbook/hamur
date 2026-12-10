@@ -1,0 +1,373 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/currency-input/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-currency-input",
+          "attributes": [
+            {
+              "name": "currency",
+              "fieldName": "currency",
+              "type": {
+                "text": "string"
+              },
+              "description": "The ISO 4217 currency code, such as `USD`."
+            },
+            {
+              "name": "currency-placement",
+              "fieldName": "currencyPlacement",
+              "type": {
+                "text": "\"inline\" | \"outside\""
+              },
+              "default": "\"inline\"",
+              "description": "Where the currency is shown: in the input text, or in `CurrencyInput.Symbol`."
+            },
+            {
+              "name": "format-on-blur",
+              "fieldName": "formatOnBlur",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the input shows the amount unformatted while focused."
+            },
+            {
+              "name": "fixed-decimal-entry",
+              "fieldName": "fixedDecimalEntry",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether typed digits fill the amount from the smallest unit."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `id` of the `form` element the hidden input belongs to."
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must enter a value before submitting a form."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the value."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "currency",
+              "type": {
+                "text": "string"
+              },
+              "description": "The ISO 4217 currency code, such as `USD`.",
+              "attribute": "currency",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The locale the amount is formatted in."
+            },
+            {
+              "kind": "field",
+              "name": "format",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Options of `Intl.NumberFormat` for the amount."
+            },
+            {
+              "kind": "field",
+              "name": "currencyPlacement",
+              "type": {
+                "text": "\"inline\" | \"outside\""
+              },
+              "default": "\"inline\"",
+              "description": "Where the currency is shown: in the input text, or in `CurrencyInput.Symbol`.",
+              "attribute": "currency-placement",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The amount as a canonical decimal string, `null` when empty."
+            },
+            {
+              "kind": "field",
+              "name": "onValueCommitted",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired when the amount is committed: on blur, and when it is cleared."
+            },
+            {
+              "kind": "field",
+              "name": "onValueInvalid",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired when typed or pasted text has characters the field rejects."
+            },
+            {
+              "kind": "field",
+              "name": "min",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The minimum amount."
+            },
+            {
+              "kind": "field",
+              "name": "max",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The maximum amount."
+            },
+            {
+              "kind": "field",
+              "name": "formatOnBlur",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the input shows the amount unformatted while focused.",
+              "attribute": "format-on-blur",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "fixedDecimalEntry",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether typed digits fill the amount from the smallest unit.",
+              "attribute": "fixed-decimal-entry",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `id` of the `form` element the hidden input belongs to.",
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must enter a value before submitting a form.",
+              "attribute": "required",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the value.",
+              "attribute": "read-only",
+              "reflects": true
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Control",
+          "tagName": "hamur-currency-input-control",
+          "attributes": [
+            {
+              "name": "input-mode",
+              "fieldName": "inputMode",
+              "type": {
+                "text": "string"
+              },
+              "description": "The virtual keyboard to show."
+            },
+            {
+              "name": "auto-complete",
+              "fieldName": "autoComplete",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"off\"",
+              "description": "The `autocomplete` hint, such as `transaction-amount`."
+            },
+            {
+              "name": "auto-correct",
+              "fieldName": "autoCorrect",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"off\"",
+              "description": "The `autocorrect` hint for virtual keyboards."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "inputMode",
+              "type": {
+                "text": "string"
+              },
+              "description": "The virtual keyboard to show.",
+              "attribute": "input-mode",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoComplete",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"off\"",
+              "description": "The `autocomplete` hint, such as `transaction-amount`.",
+              "attribute": "auto-complete",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoCorrect",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"off\"",
+              "description": "The `autocorrect` hint for virtual keyboards.",
+              "attribute": "auto-correct",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "spellCheck",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "false",
+              "description": "Whether the browser checks the spelling of the value."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Symbol",
+          "tagName": "hamur-currency-input-symbol",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-currency-input",
+          "declaration": {
+            "name": "Root",
+            "module": "src/currency-input/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-currency-input-control",
+          "declaration": {
+            "name": "Control",
+            "module": "src/currency-input/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-currency-input-symbol",
+          "declaration": {
+            "name": "Symbol",
+            "module": "src/currency-input/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

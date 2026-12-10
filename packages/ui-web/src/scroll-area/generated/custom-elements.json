@@ -1,0 +1,174 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/scroll-area/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-scroll-area",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "overflowEdgeThreshold",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "0",
+              "description": "The threshold in pixels that must be passed before the overflow edge attributes are applied.\nAccepts a single number for all edges or an object to configure them individually."
+            },
+            {
+              "kind": "field",
+              "name": "renderer",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Viewport",
+          "tagName": "hamur-scroll-area-viewport",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Content",
+          "tagName": "hamur-scroll-area-content",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Scrollbar",
+          "tagName": "hamur-scroll-area-scrollbar",
+          "attributes": [
+            {
+              "name": "orientation",
+              "fieldName": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"vertical\"",
+              "description": "Whether the scrollbar controls vertical or horizontal scroll."
+            },
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the HTML element in the DOM when the viewport isn't scrollable."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"vertical\"",
+              "description": "Whether the scrollbar controls vertical or horizontal scroll.",
+              "attribute": "orientation",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the HTML element in the DOM when the viewport isn't scrollable.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Thumb",
+          "tagName": "hamur-scroll-area-thumb",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Corner",
+          "tagName": "hamur-scroll-area-corner",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scroll-area",
+          "declaration": {
+            "name": "Root",
+            "module": "src/scroll-area/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scroll-area-viewport",
+          "declaration": {
+            "name": "Viewport",
+            "module": "src/scroll-area/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scroll-area-content",
+          "declaration": {
+            "name": "Content",
+            "module": "src/scroll-area/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scroll-area-scrollbar",
+          "declaration": {
+            "name": "Scrollbar",
+            "module": "src/scroll-area/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scroll-area-thumb",
+          "declaration": {
+            "name": "Thumb",
+            "module": "src/scroll-area/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scroll-area-corner",
+          "declaration": {
+            "name": "Corner",
+            "module": "src/scroll-area/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

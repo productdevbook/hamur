@@ -1,0 +1,1776 @@
+{
+  "component": "TagGroup",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/tag-group/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/tag-group/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/tag-group/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/tag-group/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/tag-group/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/tag-group/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Empty",
+      "export": "TagGroupEmpty",
+      "description": "Content shown while the group has no tags. Renders nothing otherwise. It has no ARIA role.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TagGroupEmptyState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TagGroupEmptyState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TagGroupEmptyState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-tag-group-empty",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "TagGroupRoot",
+      "description": "Groups the tags the app shows: a grid with one row per tag, a group while there are none, with\nremoval through `onRemove` and Grid List's selection. Renders a `<div>` element, followed by\nthe status region.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TagGroupRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TagGroupRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TagGroupRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "TagGroupInputValue<Value, Multiple> | null",
+          "default": null,
+          "required": false,
+          "description": "The selected value. Use when controlled.\nAn array when `multiple` is `true`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultValue",
+          "type": "TagGroupInputValue<Value, Multiple> | null",
+          "default": null,
+          "required": false,
+          "description": "The uncontrolled selected value when the group is initially rendered.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: TagGroupOutputValue<Value, Multiple>, eventDetails: TagGroupRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the selection changes, once per gesture.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valuechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "selectable",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether tags can be selected.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "selectable",
+              "via": "input"
+            },
+            "solid": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "web": {
+              "name": "selectable",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "multiple",
+          "type": "Multiple",
+          "default": "false",
+          "required": false,
+          "description": "Whether several tags can be selected.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "multiple",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "multiple",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "multiple",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "multiple",
+              "via": "input"
+            },
+            "solid": {
+              "name": "multiple",
+              "via": "prop"
+            },
+            "web": {
+              "name": "multiple",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disallowEmptySelection",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the last selected tag of a `multiple` group cannot be deselected.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disallowEmptySelection",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disallow-empty-selection",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "selectOnPress",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether a press on a selectable tag selects it. With `false`, a press runs the tag's\n`onAction`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "selectOnPress",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "selectOnPress",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "selectOnPress",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "selectOnPress",
+              "via": "input"
+            },
+            "solid": {
+              "name": "selectOnPress",
+              "via": "prop"
+            },
+            "web": {
+              "name": "select-on-press",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "isItemEqualToValue",
+          "type": "((itemValue: Value, value: Value) => boolean)",
+          "default": null,
+          "required": false,
+          "description": "Custom comparison logic used to determine if a tag value matches the current value.\nDefaults to `Object.is` comparison.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "isItemEqualToValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "isItemEqualToValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "isItemEqualToValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "isItemEqualToValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "isItemEqualToValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "isItemEqualToValue",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onRemove",
+          "type": "((values: Value[], eventDetails: TagGroupRootRemoveEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called with the values of the tags to remove, in document order: a removal\nkey on a tag (every selected tag when it is selected) or a press on `TagGroup.TagRemove`.\nRemove them from the tags you render. Without it, nothing is removed.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onRemove",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "remove",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onRemove",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onRemove",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onRemove",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "allowMove",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether tags can be moved by dragging and with Ctrl/Cmd+X then Ctrl/Cmd+V. The app applies\nthe move in `onItemMove`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "allowMove",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "allowMove",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "allowMove",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "allowMove",
+              "via": "input"
+            },
+            "solid": {
+              "name": "allowMove",
+              "via": "prop"
+            },
+            "web": {
+              "name": "allow-move",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "canMove",
+          "type": "((details: GridListMoveDetails<Value>) => boolean)",
+          "default": null,
+          "required": false,
+          "description": "Whether a move may happen.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "canMove",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "canMove",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "canMove",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "canMove",
+              "via": "input"
+            },
+            "solid": {
+              "name": "canMove",
+              "via": "prop"
+            },
+            "web": {
+              "name": "canMove",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onItemMove",
+          "type": "((details: GridListMoveDetails<Value>, eventDetails: TagGroupRootItemMoveEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Called with a move. Reorder the tags; the group does not reorder itself.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onItemMove",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "itemMove",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onItemMove",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "itemMove",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onItemMove",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onItemMove",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "loopFocus",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the arrow keys wrap from the last tag to the first and back.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "loopFocus",
+              "via": "input"
+            },
+            "solid": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "web": {
+              "name": "loop-focus",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<TagGroupLabels>",
+          "default": null,
+          "required": false,
+          "description": "The texts of the status region. `{name}`, `{count}` and `{target}` are replaced; an empty\ntext is not announced.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:value",
+            "reason": "v-model of `value`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "onRemove",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-tag-group",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when the group is disabled."
+        },
+        {
+          "name": "data-empty",
+          "description": "Present when the group has no tags."
+        },
+        {
+          "name": "data-selectable",
+          "description": "Present when tags can be selected."
+        },
+        {
+          "name": "data-multiple",
+          "description": "Present when several tags can be selected."
+        },
+        {
+          "name": "data-moving",
+          "description": "Present while a move is pending."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Tag",
+      "export": "TagGroupTag",
+      "description": "A tag: a row of the group with its one cell (`TagGroup.TagContent`).\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TagGroupTagState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TagGroupTagState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TagGroupTagState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode",
+          "default": null,
+          "required": false,
+          "description": "",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "any",
+          "default": null,
+          "required": true,
+          "description": "A unique value that identifies this tag.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The name the announcements and typeahead read. By default the text of `TagGroup.TagText`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "label",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "label",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "label",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "label",
+              "via": "input"
+            },
+            "solid": {
+              "name": "label",
+              "via": "prop"
+            },
+            "web": {
+              "name": "label",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the tag should ignore user interaction. It stays focusable and is never removed,\nmoved or selected.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "removable",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the tag can be removed by a key or by `TagGroup.TagRemove`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "removable",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "removable",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "removable",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "removable",
+              "via": "input"
+            },
+            "solid": {
+              "name": "removable",
+              "via": "prop"
+            },
+            "web": {
+              "name": "removable",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "selectable",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the tag can be selected, in a group that is `selectable`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "selectable",
+              "via": "input"
+            },
+            "solid": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "web": {
+              "name": "selectable",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onAction",
+          "type": "((eventDetails: GridListActionDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Called when the tag is activated: Enter, or a press on a tag that does not select.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onAction",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onAction",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onAction",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onAction",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onAction",
+              "via": "property"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "onAction",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-tag-group-tag",
+      "dataAttributes": [
+        {
+          "name": "data-selected",
+          "description": "Present when the tag is selected."
+        },
+        {
+          "name": "data-highlighted",
+          "description": "Present when focus is on the tag or inside it."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the tag is disabled."
+        },
+        {
+          "name": "data-removable",
+          "description": "Present when the tag can be removed."
+        },
+        {
+          "name": "data-moving",
+          "description": "Present while the tag is being moved."
+        },
+        {
+          "name": "data-drop-target",
+          "description": "Where a dragged tag would land relative to this one."
+        },
+        {
+          "name": "data-dragging",
+          "description": "Present while the tag is being dragged."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "TagContent",
+      "export": "TagGroupTagContent",
+      "description": "The one cell of a tag: its text and its remove button.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TagGroupTagContentState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TagGroupTagContentState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TagGroupTagContentState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-tag-group-tag-content",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "TagRemove",
+      "export": "TagGroupTagRemove",
+      "description": "A button that removes its tag. Named \"Remove\" and the tag's text.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TagGroupTagRemoveState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TagGroupTagRemoveState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TagGroupTagRemoveState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-tag-group-tag-remove",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "TagText",
+      "export": "TagGroupTagText",
+      "description": "The text of a tag: it names the tag. Renders `String(value)` when it has no children.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TagGroupTagTextState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TagGroupTagTextState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TagGroupTagTextState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-tag-group-tag-text",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "angular:Root:onRemove:missing",
+      "message": "angular Root lacks `onRemove` (expected `remove`)",
+      "allowed": "`onRemove` is a function input in Angular, not a `remove` output: whether it is given decides whether Delete, Backspace and TagRemove remove a tag, and an output cannot tell whether anything listens.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Tag:onAction:missing",
+      "message": "angular Tag lacks `onAction` (expected `action`)",
+      "allowed": "A Tag's `onAction` is a function input in Angular, not an `action` output: whether a tag has an action decides what Enter does, and an output cannot tell whether anything listens.",
+      "tracked": null
+    },
+    {
+      "id": "web:Status:extra",
+      "message": "web has a Status part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

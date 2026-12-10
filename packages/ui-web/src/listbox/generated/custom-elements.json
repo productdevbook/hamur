@@ -1,0 +1,561 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/listbox/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-listbox",
+          "attributes": [
+            {
+              "name": "multiple",
+              "fieldName": "multiple",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether multiple items can be selected."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the selection.\nItems can still be focused and navigated."
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must choose a value before submitting a form."
+            },
+            {
+              "name": "disallow-empty-selection",
+              "fieldName": "disallowEmptySelection",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the last selected item of a `multiple` listbox cannot be deselected, so the listbox\nis never empty once an item is selected. Select All then does not clear the selection either.\nOnly has an effect with `multiple`: a single listbox never deselects on a repeated press, like\na native `<select>`."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden input.\nUseful when the listbox is rendered outside the form."
+            },
+            {
+              "name": "orientation",
+              "fieldName": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"vertical\"",
+              "description": "The orientation of the listbox. Arrow keys follow it."
+            },
+            {
+              "name": "loop-focus",
+              "fieldName": "loopFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether to loop keyboard focus back to the first item when the end of the list is reached\nwhile using the arrow keys."
+            },
+            {
+              "name": "virtualized",
+              "fieldName": "virtualized",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the items are rendered by an external virtualizer, so only some of `items` are\nmounted. Needs `items`. Give each `Listbox.Item` its `index`; `aria-posinset` and\n`aria-setsize` follow from it."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The value of the listbox. Use when controlled.\nAn array when `multiple` is `true`."
+            },
+            {
+              "kind": "field",
+              "name": "multiple",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether multiple items can be selected.",
+              "attribute": "multiple",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the selection.\nItems can still be focused and navigated.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must choose a value before submitting a form.",
+              "attribute": "required",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disallowEmptySelection",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the last selected item of a `multiple` listbox cannot be deselected, so the listbox\nis never empty once an item is selected. Select All then does not clear the selection either.\nOnly has an effect with `multiple`: a single listbox never deselects on a repeated press, like\na native `<select>`.",
+              "attribute": "disallow-empty-selection",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "highlightedValue",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The value of the highlighted item (the one that holds focus). When it changes while focus is\ninside the listbox, focus moves to that item. It never moves focus into the listbox."
+            },
+            {
+              "kind": "field",
+              "name": "onHighlightChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the highlighted item changes. `null` when focus leaves the listbox."
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden input.\nUseful when the listbox is rendered outside the form.",
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"vertical\"",
+              "description": "The orientation of the listbox. Arrow keys follow it.",
+              "attribute": "orientation",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "loopFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether to loop keyboard focus back to the first item when the end of the list is reached\nwhile using the arrow keys.",
+              "attribute": "loop-focus",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "isItemEqualToValue",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Custom comparison logic used to determine if an item value matches the current value.\nUseful when item values are objects without matching referentially.\nDefaults to `Object.is` comparison."
+            },
+            {
+              "kind": "field",
+              "name": "itemToStringValue",
+              "type": {
+                "text": "Function"
+              },
+              "description": "When the item values are objects, this function converts the object value to a string\nrepresentation for form submission."
+            },
+            {
+              "kind": "field",
+              "name": "items",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Every item of the list, mounted or not. Read when `virtualized`: Home, End, Page Up, Page\nDown, `loopFocus`, typeahead, Shift ranges and Select All then work on `items` by index.\nItems are the item `value`s (strings, numbers or objects)."
+            },
+            {
+              "kind": "field",
+              "name": "virtualized",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the items are rendered by an external virtualizer, so only some of `items` are\nmounted. Needs `items`. Give each `Listbox.Item` its `index`; `aria-posinset` and\n`aria-setsize` follow from it.",
+              "attribute": "virtualized",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "itemToStringLabel",
+              "type": {
+                "text": "Function"
+              },
+              "description": "When the items are objects, converts an item to the text typeahead matches. Strings and\nnumbers are matched as they are. Only used with `virtualized`."
+            },
+            {
+              "kind": "field",
+              "name": "isItemDisabled",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether an item of `items` is disabled, for items that are not mounted. A mounted\n`Listbox.Item` uses its own `disabled`. Only used with `virtualized`."
+            },
+            {
+              "kind": "field",
+              "name": "onItemHighlighted",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Virtualized only: called when keyboard navigation (or `highlightedValue`) is about to move\nfocus to the item at `details.index`, which may not be mounted. Scroll it into view; focus\nmoves to it as soon as its `Listbox.Item` mounts. Works like `onItemHighlighted` of Combobox."
+            },
+            {
+              "kind": "field",
+              "name": "inputRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to access the hidden input element."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-listbox-item",
+          "attributes": [
+            {
+              "name": "label",
+              "fieldName": "label",
+              "type": {
+                "text": "string"
+              },
+              "description": "Overrides the text that typeahead matches. By default the item's text content."
+            },
+            {
+              "name": "index",
+              "fieldName": "index",
+              "type": {
+                "text": "number"
+              },
+              "description": "The zero-based position of the item in the full list. Set it when only some items are\nrendered (a virtualized list): it becomes `aria-posinset` and tells the listbox which item\nthis is. Without it a virtualized list finds the position by value in `items`."
+            },
+            {
+              "name": "count",
+              "fieldName": "count",
+              "type": {
+                "text": "number"
+              },
+              "description": "The size of the full list, for `aria-setsize`. A virtualized list takes it from `items`."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A unique value that identifies this item. Compared with the listbox value."
+            },
+            {
+              "kind": "field",
+              "name": "label",
+              "type": {
+                "text": "string"
+              },
+              "description": "Overrides the text that typeahead matches. By default the item's text content.",
+              "attribute": "label",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "index",
+              "type": {
+                "text": "number"
+              },
+              "description": "The zero-based position of the item in the full list. Set it when only some items are\nrendered (a virtualized list): it becomes `aria-posinset` and tells the listbox which item\nthis is. Without it a virtualized list finds the position by value in `items`.",
+              "attribute": "index",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "count",
+              "type": {
+                "text": "number"
+              },
+              "description": "The size of the full list, for `aria-setsize`. A virtualized list takes it from `items`.",
+              "attribute": "count",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ItemIndicator",
+          "tagName": "hamur-listbox-item-indicator",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether to keep the HTML element in the DOM when the item is not selected."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether to keep the HTML element in the DOM when the item is not selected.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ItemText",
+          "tagName": "hamur-listbox-item-text",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Group",
+          "tagName": "hamur-listbox-group",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "GroupLabel",
+          "tagName": "hamur-listbox-group-label",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Separator",
+          "tagName": "hamur-listbox-separator",
+          "attributes": [
+            {
+              "name": "orientation",
+              "fieldName": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "description": "The orientation of the separator."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "description": "The orientation of the separator.",
+              "attribute": "orientation",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Empty",
+          "tagName": "hamur-listbox-empty",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-listbox",
+          "declaration": {
+            "name": "Root",
+            "module": "src/listbox/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-listbox-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/listbox/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-listbox-item-indicator",
+          "declaration": {
+            "name": "ItemIndicator",
+            "module": "src/listbox/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-listbox-item-text",
+          "declaration": {
+            "name": "ItemText",
+            "module": "src/listbox/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-listbox-group",
+          "declaration": {
+            "name": "Group",
+            "module": "src/listbox/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-listbox-group-label",
+          "declaration": {
+            "name": "GroupLabel",
+            "module": "src/listbox/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-listbox-separator",
+          "declaration": {
+            "name": "Separator",
+            "module": "src/listbox/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-listbox-empty",
+          "declaration": {
+            "name": "Empty",
+            "module": "src/listbox/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

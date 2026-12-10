@@ -1,0 +1,25 @@
+/** The component sets of `page-size.ts` and `page-modules.ts`, by subpath id. */
+export const PAGE_SETS: Record<string, string[]> = {
+  page: [
+    'checkbox',
+    'radio',
+    'radio-group',
+    'field',
+    'number-field',
+    'slider',
+    'switch',
+    'tooltip',
+    'popover',
+    'dialog',
+    'drawer',
+    'toast',
+    'toggle-group',
+    'toolbar',
+    'tabs',
+    'accordion',
+    'select',
+    'menu',
+  ],
+  form: ['field', 'checkbox', 'radio-group', 'number-field', 'select'],
+  dialog: ['dialog'],
+}

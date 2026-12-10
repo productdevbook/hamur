@@ -1,0 +1,356 @@
+/* The blog (prefix `bl-`): the index's ledger and a post's article. Tokens are shell.css's, the
+   shared parts ui.css's; text is Inter, and dates, labels, tags and code are Paper Mono. */
+
+/* The index: a year's label over its rows. */
+.bl-index {
+  max-width: 820px;
+}
+.bl-year {
+  margin: 44px 0 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  font: 12px/16px var(--font-mono);
+  letter-spacing: 0.04em;
+  color: var(--muted2);
+  scroll-margin-top: 16px;
+}
+/* A row: the date and reading time in a narrow column, then the post. The title's link covers
+   the row, so all of it opens the post. */
+.bl-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  gap: 6px 24px;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.bl-row-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding-top: 5px;
+  font: 12px/18px var(--font-mono);
+  color: var(--muted);
+}
+.bl-row-meta time {
+  color: var(--fg2);
+}
+.bl-row-title {
+  margin: 0;
+  font: 600 20px/28px var(--font-sans);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.bl-row[data-latest] .bl-row-title {
+  font-size: 26px;
+  line-height: 34px;
+  letter-spacing: -0.02em;
+}
+.bl-row[data-latest] .bl-row-meta {
+  padding-top: 10px;
+}
+.ds .bl-row-title a {
+  text-decoration: none;
+}
+.bl-row-title a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.ds .bl-row:hover .bl-row-title a {
+  text-decoration: underline 2px;
+  text-underline-offset: 5px;
+}
+.bl-row-desc {
+  max-width: 600px;
+  margin: 8px 0 0;
+  font: 15px/24px var(--font-sans);
+  color: var(--muted);
+}
+.bl-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 14px;
+  font: 11px/16px var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted2);
+}
+
+/* A post: its head. */
+.bl-post {
+  max-width: 720px;
+}
+.ds .bl-crumb {
+  color: inherit;
+  text-decoration: none;
+}
+.ds .bl-crumb:hover {
+  text-decoration: underline 1px;
+}
+.bl-title {
+  text-wrap: balance;
+}
+/* Author, date and length: a label in Paper Mono over its value, between two hairlines. */
+.bl-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+  margin: 28px 0 0;
+  padding: 14px 0;
+  border-block: 1px solid var(--line-soft);
+}
+.bl-meta div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bl-meta dt {
+  font: 11px/16px var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted2);
+}
+.bl-meta dd {
+  margin: 0;
+  font: 500 14px/20px var(--font-sans);
+  color: var(--fg);
+}
+
+/* The article. Text keeps a reading measure of 640px (about 75 characters at 17px); code,
+   tables and figures may use the article's full 720px. */
+.bl-prose {
+  margin-top: 40px;
+  font: 17px/29px var(--font-sans);
+  color: var(--fg2);
+  overflow-wrap: break-word;
+}
+.bl-prose > :is(p, ul, ol, blockquote, h2, h3) {
+  max-width: 640px;
+}
+.bl-prose > :first-child {
+  margin-top: 0;
+}
+.bl-prose p {
+  margin: 0 0 20px;
+}
+/* More room above a heading than below it, as on every page of the site. */
+.bl-prose :is(h2, h3) {
+  color: var(--fg);
+  text-wrap: balance;
+  scroll-margin-top: 16px;
+}
+.bl-prose h2 {
+  margin: 56px 0 14px;
+  font: 600 24px/32px var(--font-sans);
+  letter-spacing: -0.015em;
+}
+.bl-prose h3 {
+  margin: 36px 0 10px;
+  font: 600 18px/26px var(--font-sans);
+  letter-spacing: -0.01em;
+}
+.bl-prose h2 + h3 {
+  margin-top: 20px;
+}
+.bl-prose strong {
+  font-weight: 600;
+  color: var(--fg);
+}
+/* A link keeps its color: the underline is thin and grey at rest, thick and dark on hover. */
+.ds .bl-prose a {
+  text-decoration: underline 1px var(--muted2);
+  text-underline-offset: 3px;
+}
+.ds .bl-prose a:hover {
+  text-decoration: underline 2px currentColor;
+}
+.bl-prose :not(pre) > code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--raise);
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.bl-prose :is(ul, ol) {
+  margin: 0 0 20px;
+  padding-left: 24px;
+}
+.bl-prose li {
+  margin: 6px 0;
+  padding-left: 4px;
+}
+.bl-prose li::marker {
+  color: var(--muted2);
+}
+.bl-prose ol > li::marker {
+  font: 13px var(--font-mono);
+}
+.bl-prose li > :is(ul, ol) {
+  margin: 6px 0 0;
+}
+.bl-prose li > p {
+  margin: 10px 0 0;
+}
+/* A quote is set larger and darker, behind a 2px bar of the text color. */
+.bl-prose blockquote {
+  margin: 28px 0;
+  padding: 2px 0 2px 20px;
+  border-left: 2px solid var(--fg);
+  font-size: 19px;
+  line-height: 30px;
+  letter-spacing: -0.005em;
+  color: var(--fg);
+}
+.bl-prose blockquote > :last-child {
+  margin-bottom: 0;
+}
+.bl-prose hr {
+  margin: 44px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+/* A code block: the site's code panel (ui.css `u-code`) under a bar with its name and Copy. */
+.bl-code,
+.bl-table,
+.bl-figure {
+  margin: 28px 0;
+}
+.bl-code {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.bl-code-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 6px 0 18px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--subtle);
+  font: 12px/16px var(--font-mono);
+  color: var(--muted);
+}
+.bl-code .u-code pre {
+  padding: 16px 18px;
+}
+/* A table: ui.css `u-tbl` in a box that scrolls sideways when the page is narrower than it. */
+.bl-table .u-tbl {
+  min-width: 520px;
+  font-size: 14px;
+  line-height: 22px;
+}
+.bl-table .u-tbl td {
+  color: var(--fg2);
+}
+.bl-table .u-tbl td:first-child {
+  font-weight: 500;
+  color: var(--fg);
+}
+.bl-table .u-tbl [data-num] {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.bl-table .u-tbl td[data-num] {
+  font: 13px/22px var(--font-mono);
+}
+.ds .bl-table:focus-visible {
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+.bl-figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--subtle);
+}
+.bl-figure figcaption {
+  margin-top: 10px;
+  font: 12px/18px var(--font-mono);
+  color: var(--muted);
+}
+
+/* The end of a post: its tags and the way back, then the older and newer post (ui.css pager). */
+.bl-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line-soft);
+}
+.bl-end .bl-tags {
+  margin-top: 0;
+}
+.ds .bl-back {
+  font: 500 14px/20px var(--font-sans);
+  color: var(--fg2);
+  text-decoration: none;
+}
+.ds .bl-back:hover {
+  text-decoration: underline 1px;
+}
+.bl-pager {
+  max-width: 720px;
+}
+.bl-pager a {
+  max-width: 46%;
+  text-wrap: balance;
+}
+
+/* Under 820px the top bar is sticky: a heading reached from a link stops below it. */
+@media (max-width: 819.98px) {
+  .bl-prose :is(h2, h3),
+  .bl-year {
+    scroll-margin-top: 68px;
+  }
+  .bl-prose {
+    margin-top: 32px;
+  }
+  .bl-prose h2 {
+    margin-top: 44px;
+    font-size: 22px;
+    line-height: 30px;
+  }
+}
+/* Narrow: a row's date and reading time go on one line above its title. */
+@media (max-width: 640px) {
+  .bl-row {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px 0;
+  }
+  .bl-row-meta,
+  .bl-row[data-latest] .bl-row-meta {
+    flex-direction: row;
+    gap: 14px;
+    padding-top: 0;
+  }
+  .bl-row[data-latest] .bl-row-title {
+    font-size: 22px;
+    line-height: 30px;
+  }
+  .bl-prose {
+    font-size: 16px;
+    line-height: 27px;
+  }
+  .bl-prose blockquote {
+    padding-left: 16px;
+    font-size: 17px;
+    line-height: 28px;
+  }
+  .bl-code .u-code pre {
+    padding: 14px;
+    font-size: 12.5px;
+  }
+}

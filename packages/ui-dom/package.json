@@ -1,0 +1,34 @@
+{
+  "name": "@hamur/ui-dom",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "author": "productdevbook",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/productdevbook/hamur.git",
+    "directory": "packages/ui-dom"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts",
+    "./popups/*": "./src/popups/*.ts"
+  },
+  "scripts": {
+    "build": "tsdown && bun ../../scripts/ui/release/finalize.ts"
+  },
+  "dependencies": {
+    "@base-ui/utils": "workspace:*",
+    "@floating-ui/dom": "^1.8.0",
+    "@floating-ui/utils": "^0.2.12",
+    "@hamur/ui-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@floating-ui/react-dom": "^2.1.9",
+    "@types/node": "26.6.5",
+    "tsdown": "latest",
+    "typescript": "npm:@typescript/typescript6@6.0.2"
+  }
+}

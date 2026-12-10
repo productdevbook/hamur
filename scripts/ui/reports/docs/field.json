@@ -1,0 +1,1755 @@
+{
+  "component": "Field",
+  "origin": "upstream",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "primitive": "packages/ui-dom/src/field.ts"
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/field/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/field/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/field/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/field/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/field/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Control",
+      "export": "FieldControl",
+      "description": "The form control to label and validate.\nRenders an `<input>` element.\n\nYou can omit this part and use any Base UI input component instead. For example,\n[Input](https://base-ui.com/react/components/input), [Checkbox](https://base-ui.com/react/components/checkbox),\nor [Select](https://base-ui.com/react/components/select), among others, will work with Field out of the box.",
+      "props": [
+        {
+          "name": "defaultValue",
+          "type": "string | number | readonly string[]",
+          "default": null,
+          "required": false,
+          "description": "",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: string, eventDetails: { reason: \"none\"; event: Event; cancel: () => void; allowPropagation: () => void; isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element | undefined; }) => void)",
+          "default": null,
+          "required": false,
+          "description": "Callback fired when the `value` changes. Use when controlled.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: FieldControlState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: FieldControlState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, FieldControlState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "value",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "update:value",
+            "reason": "v-model of `value`"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "name",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "name",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "value",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "autofocus",
+            "reason": "HTML attribute `autoFocus`, in the framework's case"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "name",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "value",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "autoFocus",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "name",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "value",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "autoFocus",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when the field is disabled."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the field is in a valid state."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the field is in an invalid state."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the field has been touched."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the field's value has changed."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when the field is filled."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the field control is focused."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Description",
+      "export": "FieldDescription",
+      "description": "A paragraph with additional information about the field.\nRenders a `<p>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: FieldDescriptionState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: FieldDescriptionState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, FieldDescriptionState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "web": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-field-description",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when the field is disabled."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the field is in a valid state."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the field is in an invalid state."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the field has been touched."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the field's value has changed."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when the field is filled."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the field control is focused."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Error",
+      "export": "FieldError",
+      "description": "An error message displayed if the field control fails validation.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "match",
+          "type": "boolean | keyof ValidityState",
+          "default": null,
+          "required": false,
+          "description": "Determines whether to show the error message according to the field's\n[ValidityState](https://developer.mozilla.org/en-US/docs/Web/API/ValidityState).\nSpecifying `true` will always show the error message, and lets external libraries\ncontrol the visibility.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "match",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "match",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "match",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "match",
+              "via": "input"
+            },
+            "solid": {
+              "name": "match",
+              "via": "prop"
+            },
+            "web": {
+              "name": "match",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: FieldErrorState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: FieldErrorState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, FieldErrorState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "web": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-field-error",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when the field is disabled."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the field is in a valid state."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the field is in an invalid state."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the field has been touched."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the field's value has changed."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when the field is filled."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the field control is focused."
+        },
+        {
+          "name": "data-starting-style",
+          "description": "Present when the error message begins animating in."
+        },
+        {
+          "name": "data-ending-style",
+          "description": "Present when the error message is animating out."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Item",
+      "export": "FieldItem",
+      "description": "Groups individual items in a checkbox group or radio group with a label and description.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the wrapped control should ignore user interaction.\nThe `disabled` prop on `<Field.Root>` takes precedence over this.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: FieldItemState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: FieldItemState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, FieldItemState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-field-item",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when the field is disabled."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the field is in a valid state."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the field is in an invalid state."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the field has been touched."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the field's value has changed."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when the field is filled."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the field control is focused."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Label",
+      "export": "FieldLabel",
+      "description": "An accessible label that is automatically associated with the field control.\nRenders a `<label>` element.",
+      "props": [
+        {
+          "name": "nativeLabel",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<label>` element when replacing it via the `render` prop.\nSet to `false` if the rendered element is not a label (for example, `<div>`).\n\nThis is useful to avoid inheriting label behaviors on `<button>` controls (such as `<Select.Trigger>` and `<Combobox.Trigger>`), including avoiding `:hover` on the button when hovering the label, and preventing clicks on the label from firing on the button.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeLabel",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeLabel",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeLabel",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeLabel",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeLabel",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-label",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: FieldLabelState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: FieldLabelState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, FieldLabelState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "web": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-field-label",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when the field is disabled."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the field is in a valid state."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the field is in an invalid state."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the field has been touched."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the field's value has changed."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when the field is filled."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the field control is focused."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "FieldRoot",
+      "description": "Groups all parts of the field.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.\nTakes precedence over the `disabled` prop on the `<Field.Control>` component.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the field when a form is submitted.\nTakes precedence over the `name` prop on the `<Field.Control>` component.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "name",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "name",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "name",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "name",
+              "via": "input"
+            },
+            "solid": {
+              "name": "name",
+              "via": "prop"
+            },
+            "web": {
+              "name": "name",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "validate",
+          "type": "((value: unknown, formValues: Record<string, any>) => string | void | string[] | Promise<string | void | string[] | null> | null)",
+          "default": null,
+          "required": false,
+          "description": "A function for custom validation. Return a string or an array of strings with\nthe error message(s) if the value is invalid. Returning nothing, `null`, an empty\nstring, or an empty array means the value is valid.\nAsynchronous functions are supported, but they do not prevent form submission\nwhen using `validationMode=\"onSubmit\"`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "validate",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "validate",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "validate",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "validate",
+              "via": "input"
+            },
+            "solid": {
+              "name": "validate",
+              "via": "prop"
+            },
+            "web": {
+              "name": "validate",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "validationMode",
+          "type": "FormValidationMode",
+          "default": "'onSubmit'",
+          "required": false,
+          "description": "Determines when the field should be validated.\nThis takes precedence over the `validationMode` prop on `<Form>`.\n\n- `onSubmit`: triggers validation when the form is submitted, and re-validates on change after submission.\n- `onBlur`: triggers validation when the control loses focus.\n- `onChange`: triggers validation on every change to the control value.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "validationMode",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "validationMode",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "validationMode",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "validationMode",
+              "via": "input"
+            },
+            "solid": {
+              "name": "validationMode",
+              "via": "prop"
+            },
+            "web": {
+              "name": "validation-mode",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "validationDebounceTime",
+          "type": "number",
+          "default": "0",
+          "required": false,
+          "description": "How long to wait between `validate` callbacks if\n`validationMode=\"onChange\"` is used. Specified in milliseconds.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "validationDebounceTime",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "validationDebounceTime",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "validationDebounceTime",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "validationDebounceTime",
+              "via": "input"
+            },
+            "solid": {
+              "name": "validationDebounceTime",
+              "via": "prop"
+            },
+            "web": {
+              "name": "validation-debounce-time",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "invalid",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the field is invalid.\nUseful when the field state is controlled by an external library.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "invalid",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "invalid",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "invalid",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "invalid",
+              "via": "input"
+            },
+            "solid": {
+              "name": "invalid",
+              "via": "prop"
+            },
+            "web": {
+              "name": "invalid",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "dirty",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the field's value has been changed from its initial value.\nUseful when the field state is controlled by an external library.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "dirty",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "dirty",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "dirty",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "dirty",
+              "via": "input"
+            },
+            "solid": {
+              "name": "dirty",
+              "via": "prop"
+            },
+            "web": {
+              "name": "dirty",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "touched",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the field has been touched.\nUseful when the field state is controlled by an external library.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "touched",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "touched",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "touched",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "touched",
+              "via": "input"
+            },
+            "solid": {
+              "name": "touched",
+              "via": "prop"
+            },
+            "web": {
+              "name": "touched",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.RefObject<FieldRootActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions.\n- `validate`: Validates the field when called.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: FieldRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: FieldRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, FieldRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-field",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when the field is disabled."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the field has been touched."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the field's value has changed."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the field is valid."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the field is invalid."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when the field is filled."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the field control is focused."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Validity",
+      "export": "FieldValidity",
+      "description": "Used to display a custom message based on the field's validity.\nRequires `children` to be a function that accepts field validity state as an argument.",
+      "props": [
+        {
+          "name": "children",
+          "type": "(state: FieldValidityState) => React.ReactNode",
+          "default": null,
+          "required": true,
+          "description": "A function that accepts the field validity state as an argument.\n\n```jsx\n<Field.Validity>\n  {(validity) => {\n    return <div>...</div>\n  }}\n</Field.Validity>\n```",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": null,
+      "dataAttributes": [],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [
+    {
+      "name": "unstable_useHasFieldRoot",
+      "description": "Whether a `Field.Root` is above. Unstable: lets a styled part that Base UI's field requires\nrender without one (the `ui` registry's `FieldDescription`)."
+    }
+  ],
+  "parity": [
+    {
+      "id": "web:Control",
+      "message": "web has no Control part",
+      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:actionsRef:missing",
+      "message": "web Root lacks `actionsRef`",
+      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+      "tracked": null
+    },
+    {
+      "id": "web:Validity",
+      "message": "web has no Validity part",
+      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

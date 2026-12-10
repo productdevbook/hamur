@@ -1,0 +1,570 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/infinite-scroll/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-infinite-scroll",
+          "attributes": [
+            {
+              "name": "has-more",
+              "fieldName": "hasMore",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the end side has more to load."
+            },
+            {
+              "name": "has-more-start",
+              "fieldName": "hasMoreStart",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the start side has more to load."
+            },
+            {
+              "name": "mode",
+              "fieldName": "mode",
+              "type": {
+                "text": "\"auto\" | \"manual\""
+              },
+              "default": "\"auto\"",
+              "description": "Whether a side loads when the user nears it or only from a Trigger."
+            },
+            {
+              "name": "threshold",
+              "fieldName": "threshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "300",
+              "description": "How close, in px, a Sentinel comes to the scroller's visible edge before its side loads."
+            },
+            {
+              "name": "max-auto-loads",
+              "fieldName": "maxAutoLoads",
+              "type": {
+                "text": "number"
+              },
+              "default": "null",
+              "description": "The automatic loads per side after which the side loads only from its Trigger."
+            },
+            {
+              "name": "item-count",
+              "fieldName": "itemCount",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of loaded items."
+            },
+            {
+              "name": "total-count",
+              "fieldName": "totalCount",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of items there are in all."
+            },
+            {
+              "name": "orientation",
+              "fieldName": "orientation",
+              "type": {
+                "text": "\"vertical\" | \"horizontal\""
+              },
+              "default": "\"vertical\"",
+              "description": "The axis the content scrolls along."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether no load starts."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "onLoadMore",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Called when a side should load more."
+            },
+            {
+              "kind": "field",
+              "name": "hasMore",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the end side has more to load.",
+              "attribute": "has-more",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "loading",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Whether the end side is loading; derived from the promise `onLoadMore` returns when omitted."
+            },
+            {
+              "kind": "field",
+              "name": "error",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Whether the end side's last load failed; derived from the promise when omitted."
+            },
+            {
+              "kind": "field",
+              "name": "hasMoreStart",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the start side has more to load.",
+              "attribute": "has-more-start",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "loadingStart",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Whether the start side is loading."
+            },
+            {
+              "kind": "field",
+              "name": "errorStart",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Whether the start side's last load failed."
+            },
+            {
+              "kind": "field",
+              "name": "mode",
+              "type": {
+                "text": "\"auto\" | \"manual\""
+              },
+              "default": "\"auto\"",
+              "description": "Whether a side loads when the user nears it or only from a Trigger.",
+              "attribute": "mode",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "threshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "300",
+              "description": "How close, in px, a Sentinel comes to the scroller's visible edge before its side loads.",
+              "attribute": "threshold",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "maxAutoLoads",
+              "type": {
+                "text": "number"
+              },
+              "default": "null",
+              "description": "The automatic loads per side after which the side loads only from its Trigger.",
+              "attribute": "max-auto-loads",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "itemCount",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of loaded items.",
+              "attribute": "item-count",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "totalCount",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of items there are in all.",
+              "attribute": "total-count",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": {
+                "text": "\"vertical\" | \"horizontal\""
+              },
+              "default": "\"vertical\"",
+              "description": "The axis the content scrolls along.",
+              "attribute": "orientation",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether no load starts.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts of the status messages."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `loadMore(side)` and `reset()`."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Feed",
+          "tagName": "hamur-infinite-scroll-feed",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Article",
+          "tagName": "hamur-infinite-scroll-article",
+          "attributes": [
+            {
+              "name": "index",
+              "fieldName": "index",
+              "type": {
+                "text": "number"
+              },
+              "description": "The Article's index in the whole list, when not every item is mounted."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "index",
+              "type": {
+                "text": "number"
+              },
+              "description": "The Article's index in the whole list, when not every item is mounted.",
+              "attribute": "index",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Sentinel",
+          "tagName": "hamur-infinite-scroll-sentinel",
+          "attributes": [
+            {
+              "name": "side",
+              "fieldName": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side the part shows; a Sentinel gives its own to the parts inside it."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side the part shows; a Sentinel gives its own to the parts inside it.",
+              "attribute": "side",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Trigger",
+          "tagName": "hamur-infinite-scroll-trigger",
+          "attributes": [
+            {
+              "name": "side",
+              "fieldName": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side the part shows; a Sentinel gives its own to the parts inside it."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while its side loads or the Root is disabled."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side the part shows; a Sentinel gives its own to the parts inside it.",
+              "attribute": "side",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element.",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while its side loads or the Root is disabled.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Loading",
+          "tagName": "hamur-infinite-scroll-loading",
+          "attributes": [
+            {
+              "name": "side",
+              "fieldName": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side the part shows; a Sentinel gives its own to the parts inside it."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side the part shows; a Sentinel gives its own to the parts inside it.",
+              "attribute": "side",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Error",
+          "tagName": "hamur-infinite-scroll-error",
+          "attributes": [
+            {
+              "name": "side",
+              "fieldName": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side the part shows; a Sentinel gives its own to the parts inside it."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side the part shows; a Sentinel gives its own to the parts inside it.",
+              "attribute": "side",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "End",
+          "tagName": "hamur-infinite-scroll-end",
+          "attributes": [
+            {
+              "name": "side",
+              "fieldName": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side the part shows; a Sentinel gives its own to the parts inside it."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side the part shows; a Sentinel gives its own to the parts inside it.",
+              "attribute": "side",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-infinite-scroll-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-infinite-scroll",
+          "declaration": {
+            "name": "Root",
+            "module": "src/infinite-scroll/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-infinite-scroll-feed",
+          "declaration": {
+            "name": "Feed",
+            "module": "src/infinite-scroll/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-infinite-scroll-article",
+          "declaration": {
+            "name": "Article",
+            "module": "src/infinite-scroll/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-infinite-scroll-sentinel",
+          "declaration": {
+            "name": "Sentinel",
+            "module": "src/infinite-scroll/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-infinite-scroll-trigger",
+          "declaration": {
+            "name": "Trigger",
+            "module": "src/infinite-scroll/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-infinite-scroll-loading",
+          "declaration": {
+            "name": "Loading",
+            "module": "src/infinite-scroll/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-infinite-scroll-error",
+          "declaration": {
+            "name": "Error",
+            "module": "src/infinite-scroll/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-infinite-scroll-end",
+          "declaration": {
+            "name": "End",
+            "module": "src/infinite-scroll/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-infinite-scroll-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/infinite-scroll/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

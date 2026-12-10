@@ -1,0 +1,2098 @@
+{
+  "component": "Dialog",
+  "origin": "upstream",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/dialog/index.ts",
+    "react": "tests/ui-upstream/react/src/dialog/index.ts",
+    "react reference": "tests/ui-upstream/react-reference/components/dialog/types.md"
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/dialog/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/dialog/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/dialog/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/dialog/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/dialog/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Backdrop",
+      "export": "DialogBackdrop",
+      "description": "An overlay displayed beneath the popup.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "forceRender",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the backdrop is forced to render even when nested.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "forceRender",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "forceRender",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "forceRender",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "forceRender",
+              "via": "input"
+            },
+            "solid": {
+              "name": "forceRender",
+              "via": "prop"
+            },
+            "web": {
+              "name": "force-render",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: DialogBackdropState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: DialogBackdropState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, DialogBackdropState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-dialog-backdrop",
+      "dataAttributes": [
+        {
+          "name": "data-open",
+          "description": "Present when the dialog is open."
+        },
+        {
+          "name": "data-closed",
+          "description": "Present when the dialog is closed."
+        },
+        {
+          "name": "data-starting-style",
+          "description": "Present when the dialog begins animating in."
+        },
+        {
+          "name": "data-ending-style",
+          "description": "Present when the dialog is animating out."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Close",
+      "export": "DialogClose",
+      "description": "A button that closes the dialog.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: DialogCloseState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: DialogCloseState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, DialogCloseState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "web": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-dialog-close",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when the button is disabled."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Description",
+      "export": "DialogDescription",
+      "description": "A paragraph with additional information about the dialog.\nRenders a `<p>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: DialogDescriptionState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: DialogDescriptionState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, DialogDescriptionState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-dialog-description",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Popup",
+      "export": "DialogPopup",
+      "description": "A container for the dialog contents.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "initialFocus",
+          "type": "boolean | React.RefObject<HTMLElement | null> | ((openType: InteractionType) => boolean | void | HTMLElement | null)",
+          "default": null,
+          "required": false,
+          "description": "Determines the element to focus when the dialog is opened.\nBy default, focus moves to the first tabbable element inside the popup, except when the dialog\nis opened by touch — then the popup itself is focused to avoid opening the virtual keyboard.\n\n- `false`: Do not move focus.\n- `true`: Move focus based on the default behavior (first tabbable element or popup).\n- `RefObject`: Move focus to the ref element.\n- `function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).\n  Return an element to focus, `true` to use the default behavior, `null` to fall back to the default behavior, or `false`/`undefined` to do nothing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "initialFocus",
+              "via": "input"
+            },
+            "solid": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "web": {
+              "name": "initialFocus",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "finalFocus",
+          "type": "boolean | React.RefObject<HTMLElement | null> | ((closeType: InteractionType) => boolean | void | HTMLElement | null)",
+          "default": null,
+          "required": false,
+          "description": "Determines the element to focus when the dialog is closed.\n\n- `false`: Do not move focus.\n- `true`: Move focus based on the default behavior (trigger or previously focused element).\n- `RefObject`: Move focus to the ref element.\n- `function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).\n  Return an element to focus, `true` to use the default behavior, `null` to fall back to the default behavior, or `false`/`undefined` to do nothing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "finalFocus",
+              "via": "input"
+            },
+            "solid": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "web": {
+              "name": "finalFocus",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: DialogPopupState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: DialogPopupState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, DialogPopupState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-dialog-popup",
+      "dataAttributes": [
+        {
+          "name": "data-open",
+          "description": "Present when the dialog is open."
+        },
+        {
+          "name": "data-closed",
+          "description": "Present when the dialog is closed."
+        },
+        {
+          "name": "data-starting-style",
+          "description": "Present when the dialog begins animating in."
+        },
+        {
+          "name": "data-ending-style",
+          "description": "Present when the dialog is animating out."
+        },
+        {
+          "name": "data-nested",
+          "description": "Present when the dialog is nested within another dialog."
+        },
+        {
+          "name": "data-nested-dialog-open",
+          "description": "Present when the dialog has other open dialogs nested within it."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": [
+        {
+          "name": "--nested-dialogs",
+          "description": "Indicates how many dialogs are nested within.",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "name": "Portal",
+      "export": "DialogPortal",
+      "description": "A portal element that moves the popup to a different part of the DOM.\nBy default, the portal element is appended to `<body>`.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "container",
+          "type": "HTMLElement | ShadowRoot | React.RefObject<HTMLElement | ShadowRoot | null> | null",
+          "default": null,
+          "required": false,
+          "description": "A parent element to render the portal element into.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "container",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "container",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "container",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "container",
+              "via": "input"
+            },
+            "solid": {
+              "name": "container",
+              "via": "prop"
+            },
+            "web": {
+              "name": "container",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: DialogPortalState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: DialogPortalState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "keepMounted",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to keep the portal mounted in the DOM while the popup is hidden.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "keepMounted",
+              "via": "input"
+            },
+            "solid": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "keep-mounted",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, DialogPortalState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "attrs",
+            "reason": "attributes of the portal element, which an `ng-template` cannot carry"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-dialog-portal",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "DialogRoot",
+      "description": "Groups all parts of the dialog.\nDoesn't render its own HTML element.",
+      "props": [
+        {
+          "name": "defaultOpen",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the dialog is initially open.\n\nTo render a controlled dialog, use the `open` prop instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultOpen",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "web": {
+              "name": "default-open",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "open",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the dialog is currently open.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "open",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "open",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "open",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "open",
+              "via": "input"
+            },
+            "solid": {
+              "name": "open",
+              "via": "prop"
+            },
+            "web": {
+              "name": "open",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onOpenChange",
+          "type": "((open: boolean, eventDetails: DialogRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the dialog is opened or closed.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "openChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "openChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onOpenChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.RefObject<DialogRootActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions.\n- `unmount`: Ends the closing phase of the dialog after an externally controlled closing animation finishes.\nCall `preventUnmountOnClose()` in `onOpenChange` first, otherwise the dialog completes closing on its own.\nWhether it leaves the DOM is decided by `keepMounted` on the portal.\n- `close`: Closes the dialog imperatively when called.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultTriggerId",
+          "type": "string | null",
+          "default": null,
+          "required": false,
+          "description": "ID of the trigger that the dialog is associated with.\nThis is useful in conjunction with the `defaultOpen` prop to create an initially open dialog.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultTriggerId",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultTriggerId",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultTriggerId",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultTriggerId",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultTriggerId",
+              "via": "prop"
+            },
+            "web": {
+              "name": "defaultTriggerId",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "disablePointerDismissal",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to prevent the dialog from closing on outside presses.\nFor non-modal dialogs, this also prevents the dialog from closing when focus moves outside of it.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disablePointerDismissal",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disablePointerDismissal",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disablePointerDismissal",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disablePointerDismissal",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disablePointerDismissal",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disable-pointer-dismissal",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "handle",
+          "type": "DialogHandle<Payload>",
+          "default": null,
+          "required": false,
+          "description": "A handle to associate the dialog with a trigger.\nIf specified, allows external triggers to control the dialog's open state.\nCan be created with the Dialog.createHandle() method.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "handle",
+              "via": "input"
+            },
+            "solid": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "web": {
+              "name": "handle",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "modal",
+          "type": "boolean | \"trap-focus\"",
+          "default": "true",
+          "required": false,
+          "description": "Determines if the dialog enters a modal state when open.\n- `true`: user interaction is limited to just the dialog: focus is trapped, document page scroll is locked, and pointer interactions on outside elements are disabled.\n- `false`: user interaction with the rest of the document is allowed.\n- `'trap-focus'`: focus is trapped inside the dialog, but document page scroll is not locked and pointer interactions outside of it remain enabled.\n\nWhen `modal` is `true` or `'trap-focus'`, render `<Dialog.Close>` inside `<Dialog.Popup>` so\ntouch screen readers can escape the popup.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "modal",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "modal",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "modal",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "modal",
+              "via": "input"
+            },
+            "solid": {
+              "name": "modal",
+              "via": "prop"
+            },
+            "web": {
+              "name": "modal",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onOpenChangeComplete",
+          "type": "((open: boolean) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called after any animations complete when the dialog is opened or closed.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onOpenChangeComplete",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "openChangeComplete",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onOpenChangeComplete",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "openChangeComplete",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onOpenChangeComplete",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onOpenChangeComplete",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "triggerId",
+          "type": "string | null",
+          "default": null,
+          "required": false,
+          "description": "ID of the trigger that the dialog is associated with.\nThis is useful in conjunction with the `open` prop to create a controlled dialog.\nThere's no need to specify this prop when the dialog is uncontrolled (that is, when the `open` prop is not set).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "triggerId",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "triggerId",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "triggerId",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "triggerId",
+              "via": "input"
+            },
+            "solid": {
+              "name": "triggerId",
+              "via": "prop"
+            },
+            "web": {
+              "name": "triggerId",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode | PayloadChildRenderFunction<Payload>",
+          "default": null,
+          "required": false,
+          "description": "The content of the dialog.\nThis can be a regular React node or a render function that receives the `payload` of the active trigger.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:open",
+            "reason": "v-model of `open`"
+          }
+        ]
+      },
+      "element": "hamur-dialog",
+      "dataAttributes": [],
+      "cssVariables": []
+    },
+    {
+      "name": "Title",
+      "export": "DialogTitle",
+      "description": "A heading that labels the dialog.\nRenders an `<h2>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: DialogTitleState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: DialogTitleState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, DialogTitleState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-dialog-title",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Trigger",
+      "export": "DialogTrigger",
+      "description": "A button that opens the dialog.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "handle",
+          "type": "DialogHandle<Payload>",
+          "default": null,
+          "required": false,
+          "description": "A handle to associate the trigger with a dialog.\nCan be created with the Dialog.createHandle() method.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "handle",
+              "via": "input"
+            },
+            "solid": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "web": {
+              "name": "handle",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "payload",
+          "type": "Payload",
+          "default": null,
+          "required": false,
+          "description": "A payload to pass to the dialog when it is opened.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "payload",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "payload",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "payload",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "payload",
+              "via": "input"
+            },
+            "solid": {
+              "name": "payload",
+              "via": "prop"
+            },
+            "web": {
+              "name": "payload",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "ID of the trigger. In addition to being forwarded to the rendered element,\nit is also used to specify the active trigger for the dialog in controlled mode (with the DialogRoot `triggerId` prop).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "id",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "id",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "id",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "id",
+              "via": "input"
+            },
+            "solid": {
+              "name": "id",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: DialogTriggerState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: DialogTriggerState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, DialogTriggerState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "web": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "key",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-dialog-trigger",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when the trigger is disabled."
+        },
+        {
+          "name": "data-popup-open",
+          "description": "Present when the corresponding dialog is open."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Viewport",
+      "export": "DialogViewport",
+      "description": "A positioning container for the dialog popup that can be made scrollable.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: DialogViewportState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: DialogViewportState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, DialogViewportState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-dialog-viewport",
+      "dataAttributes": [
+        {
+          "name": "data-open",
+          "description": "Present when the dialog is open."
+        },
+        {
+          "name": "data-closed",
+          "description": "Present when the dialog is closed."
+        },
+        {
+          "name": "data-starting-style",
+          "description": "Present when the dialog begins animating in."
+        },
+        {
+          "name": "data-ending-style",
+          "description": "Present when the dialog is animating out."
+        },
+        {
+          "name": "data-nested",
+          "description": "Present when the dialog is nested within another dialog."
+        },
+        {
+          "name": "data-nested-dialog-open",
+          "description": "Present when the dialog has other open dialogs nested within it."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [
+    {
+      "name": "createHandle",
+      "description": "Creates a new handle to connect a Dialog.Root with detached Dialog.Trigger components."
+    },
+    {
+      "name": "Handle",
+      "description": "Controls a Dialog imperatively and associates detached `Dialog.Trigger` components with a\n`Dialog.Root`. Create one with `Dialog.createHandle()` and pass it to the `handle` prop of the\nroot and of any triggers rendered outside of it.\n\nThe imperative methods take effect only while a root using this handle is mounted; calls made\nbefore a root attaches (or after it unmounts) are ignored."
+    }
+  ],
+  "parity": [
+    {
+      "id": "web:Trigger:id:missing",
+      "message": "web Trigger lacks `id`",
+      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

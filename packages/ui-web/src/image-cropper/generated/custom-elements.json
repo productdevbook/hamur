@@ -1,0 +1,776 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/image-cropper/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-image-cropper",
+          "attributes": [
+            {
+              "name": "zoom",
+              "fieldName": "zoom",
+              "type": {
+                "text": "number"
+              },
+              "description": "The zoom. Use when controlled."
+            },
+            {
+              "name": "default-zoom",
+              "fieldName": "defaultZoom",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The zoom when the component is initially rendered."
+            },
+            {
+              "name": "min-zoom",
+              "fieldName": "minZoom",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The smallest zoom."
+            },
+            {
+              "name": "max-zoom",
+              "fieldName": "maxZoom",
+              "type": {
+                "text": "number"
+              },
+              "default": "5",
+              "description": "The largest zoom."
+            },
+            {
+              "name": "zoom-step",
+              "fieldName": "zoomStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.1",
+              "description": "The zoom a key adds or removes."
+            },
+            {
+              "name": "rotation",
+              "fieldName": "rotation",
+              "type": {
+                "text": "number"
+              },
+              "description": "The rotation in degrees. Use when controlled."
+            },
+            {
+              "name": "default-rotation",
+              "fieldName": "defaultRotation",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The rotation when the component is initially rendered."
+            },
+            {
+              "name": "shape",
+              "fieldName": "shape",
+              "type": {
+                "text": "\"rectangle\" | \"circle\""
+              },
+              "default": "\"rectangle\"",
+              "description": "The shape of the crop."
+            },
+            {
+              "name": "fixed-area",
+              "fieldName": "fixedArea",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the crop area is fixed in the centre and the image moves under it."
+            },
+            {
+              "name": "min-width",
+              "fieldName": "minWidth",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The smallest width."
+            },
+            {
+              "name": "min-height",
+              "fieldName": "minHeight",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The smallest height."
+            },
+            {
+              "name": "max-width",
+              "fieldName": "maxWidth",
+              "type": {
+                "text": "number"
+              },
+              "default": "null",
+              "description": "The largest width."
+            },
+            {
+              "name": "max-height",
+              "fieldName": "maxHeight",
+              "type": {
+                "text": "number"
+              },
+              "default": "null",
+              "description": "The largest height."
+            },
+            {
+              "name": "restrict-to-image",
+              "fieldName": "restrictToImage",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the crop must stay inside the rotated image."
+            },
+            {
+              "name": "initial-coverage",
+              "fieldName": "initialCoverage",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.8",
+              "description": "The share of each side of the image the automatic crop covers."
+            },
+            {
+              "name": "step",
+              "fieldName": "step",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The distance an arrow key moves."
+            },
+            {
+              "name": "large-step",
+              "fieldName": "largeStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "10",
+              "description": "The distance Shift with an arrow key moves."
+            },
+            {
+              "name": "wheel-zoom",
+              "fieldName": "wheelZoom",
+              "type": {
+                "text": "\"ctrl\" | \"always\" | \"never\""
+              },
+              "default": "\"ctrl\"",
+              "description": "When the wheel zooms."
+            },
+            {
+              "name": "pinch-zoom",
+              "fieldName": "pinchZoom",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether two pointers on the viewport zoom the image."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the crop."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "id",
+              "fieldName": "id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The Root's id."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The crop. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The crop when the component is initially rendered. Use when uncontrolled."
+            },
+            {
+              "kind": "field",
+              "name": "onValueChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the crop changes."
+            },
+            {
+              "kind": "field",
+              "name": "onValueCommitted",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when an interaction ends."
+            },
+            {
+              "kind": "field",
+              "name": "zoom",
+              "type": {
+                "text": "number"
+              },
+              "description": "The zoom. Use when controlled.",
+              "attribute": "zoom",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "defaultZoom",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The zoom when the component is initially rendered.",
+              "attribute": "default-zoom",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onZoomChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the zoom changes."
+            },
+            {
+              "kind": "field",
+              "name": "minZoom",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The smallest zoom.",
+              "attribute": "min-zoom",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "maxZoom",
+              "type": {
+                "text": "number"
+              },
+              "default": "5",
+              "description": "The largest zoom.",
+              "attribute": "max-zoom",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "zoomStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.1",
+              "description": "The zoom a key adds or removes.",
+              "attribute": "zoom-step",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "rotation",
+              "type": {
+                "text": "number"
+              },
+              "description": "The rotation in degrees. Use when controlled.",
+              "attribute": "rotation",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "defaultRotation",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The rotation when the component is initially rendered.",
+              "attribute": "default-rotation",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onRotationChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the rotation changes."
+            },
+            {
+              "kind": "field",
+              "name": "flip",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The flip. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "defaultFlip",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "\"none\"",
+              "description": "The flip when the component is initially rendered."
+            },
+            {
+              "kind": "field",
+              "name": "onFlipChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the flip changes."
+            },
+            {
+              "kind": "field",
+              "name": "aspectRatio",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The width / height ratio of the crop."
+            },
+            {
+              "kind": "field",
+              "name": "shape",
+              "type": {
+                "text": "\"rectangle\" | \"circle\""
+              },
+              "default": "\"rectangle\"",
+              "description": "The shape of the crop.",
+              "attribute": "shape",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "fixedArea",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the crop area is fixed in the centre and the image moves under it.",
+              "attribute": "fixed-area",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "minWidth",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The smallest width.",
+              "attribute": "min-width",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "minHeight",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The smallest height.",
+              "attribute": "min-height",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "maxWidth",
+              "type": {
+                "text": "number"
+              },
+              "default": "null",
+              "description": "The largest width.",
+              "attribute": "max-width",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "maxHeight",
+              "type": {
+                "text": "number"
+              },
+              "default": "null",
+              "description": "The largest height.",
+              "attribute": "max-height",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "restrictToImage",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the crop must stay inside the rotated image.",
+              "attribute": "restrict-to-image",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "initialCoverage",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.8",
+              "description": "The share of each side of the image the automatic crop covers.",
+              "attribute": "initial-coverage",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "step",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The distance an arrow key moves.",
+              "attribute": "step",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "largeStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "10",
+              "description": "The distance Shift with an arrow key moves.",
+              "attribute": "large-step",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "wheelZoom",
+              "type": {
+                "text": "\"ctrl\" | \"always\" | \"never\""
+              },
+              "default": "\"ctrl\"",
+              "description": "When the wheel zooms.",
+              "attribute": "wheel-zoom",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "pinchZoom",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether two pointers on the viewport zoom the image.",
+              "attribute": "pinch-zoom",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the crop.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts."
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The locale of the numbers."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions."
+            },
+            {
+              "kind": "field",
+              "name": "id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The Root's id.",
+              "attribute": "id",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Viewport",
+          "tagName": "hamur-image-cropper-viewport",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Image",
+          "tagName": "hamur-image-cropper-image",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "src",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The image: a URL, or a `Blob` or `File` shown through an object URL."
+            },
+            {
+              "kind": "field",
+              "name": "onLoadingStatusChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired when the loading status changes."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Area",
+          "tagName": "hamur-image-cropper-area",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Instructions",
+          "tagName": "hamur-image-cropper-instructions",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Handle",
+          "tagName": "hamur-image-cropper-handle",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "position",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The edge or corner the handle resizes from, physical."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Grid",
+          "tagName": "hamur-image-cropper-grid",
+          "attributes": [
+            {
+              "name": "rows",
+              "fieldName": "rows",
+              "type": {
+                "text": "number"
+              },
+              "default": "3",
+              "description": "The number of rows, written to `--grid-rows`."
+            },
+            {
+              "name": "columns",
+              "fieldName": "columns",
+              "type": {
+                "text": "number"
+              },
+              "default": "3",
+              "description": "The number of columns, written to `--grid-columns`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "rows",
+              "type": {
+                "text": "number"
+              },
+              "default": "3",
+              "description": "The number of rows, written to `--grid-rows`.",
+              "attribute": "rows",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "columns",
+              "type": {
+                "text": "number"
+              },
+              "default": "3",
+              "description": "The number of columns, written to `--grid-columns`.",
+              "attribute": "columns",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-image-cropper-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-image-cropper",
+          "declaration": {
+            "name": "Root",
+            "module": "src/image-cropper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-image-cropper-viewport",
+          "declaration": {
+            "name": "Viewport",
+            "module": "src/image-cropper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-image-cropper-image",
+          "declaration": {
+            "name": "Image",
+            "module": "src/image-cropper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-image-cropper-area",
+          "declaration": {
+            "name": "Area",
+            "module": "src/image-cropper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-image-cropper-instructions",
+          "declaration": {
+            "name": "Instructions",
+            "module": "src/image-cropper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-image-cropper-handle",
+          "declaration": {
+            "name": "Handle",
+            "module": "src/image-cropper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-image-cropper-grid",
+          "declaration": {
+            "name": "Grid",
+            "module": "src/image-cropper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-image-cropper-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/image-cropper/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

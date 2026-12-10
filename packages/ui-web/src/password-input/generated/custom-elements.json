@@ -1,0 +1,142 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/password-input/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-password-input",
+          "attributes": [
+            {
+              "name": "visible",
+              "fieldName": "visible",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "The default of `visible`."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the input and the toggle should ignore user interaction."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "visible",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "The current value; a write changes it with no `visiblechange` event. Whether the password is shown as text."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the input and the toggle should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts of the password input."
+            }
+          ],
+          "events": [
+            {
+              "name": "visiblechange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `visible` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Toggle",
+          "tagName": "hamur-password-input-toggle",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Indicator",
+          "tagName": "hamur-password-input-indicator",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-password-input",
+          "declaration": {
+            "name": "Root",
+            "module": "src/password-input/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-password-input-toggle",
+          "declaration": {
+            "name": "Toggle",
+            "module": "src/password-input/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-password-input-indicator",
+          "declaration": {
+            "name": "Indicator",
+            "module": "src/password-input/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,709 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/carousel/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-carousel",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The default of `value`."
+            },
+            {
+              "name": "orientation",
+              "fieldName": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "description": "The axis the slides scroll on."
+            },
+            {
+              "name": "align",
+              "fieldName": "align",
+              "type": {
+                "text": "\"start\" | \"center\" | \"end\""
+              },
+              "default": "\"start\"",
+              "description": "Where a slide snaps in the Viewport."
+            },
+            {
+              "name": "snap-type",
+              "fieldName": "snapType",
+              "type": {
+                "text": "\"mandatory\" | \"proximity\""
+              },
+              "default": "\"mandatory\"",
+              "description": "The CSS scroll snap strictness."
+            },
+            {
+              "name": "loop",
+              "fieldName": "loop",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether Previous on the first page goes to the last page and Next on the last to the first."
+            },
+            {
+              "name": "autoplay",
+              "fieldName": "autoplay",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the slides rotate automatically."
+            },
+            {
+              "name": "autoplay-interval",
+              "fieldName": "autoplayInterval",
+              "type": {
+                "text": "number"
+              },
+              "default": "5000",
+              "description": "The time each page is shown while rotating, in milliseconds."
+            },
+            {
+              "name": "playing",
+              "fieldName": "playing",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The default of `playing`."
+            },
+            {
+              "name": "mouse-drag",
+              "fieldName": "mouseDrag",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether a mouse drag scrolls the Viewport. Touch, pen and trackpads scroll it natively."
+            },
+            {
+              "name": "offscreen-slides",
+              "fieldName": "offscreenSlides",
+              "type": {
+                "text": "\"inert\" | \"interactive\""
+              },
+              "default": "\"inert\"",
+              "description": "Whether a slide with no part in view is `inert`."
+            },
+            {
+              "name": "scroll-behavior",
+              "fieldName": "scrollBehavior",
+              "type": {
+                "text": "\"smooth\" | \"instant\""
+              },
+              "default": "\"smooth\"",
+              "description": "How the component's own scrolls move: always `'instant'` under\n`prefers-reduced-motion: reduce`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The current value; a write changes it with no `valuechange` event. The index of the current slide, 0-based. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "onValueChangeComplete",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the scroll that brought the value has settled."
+            },
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "description": "The axis the slides scroll on.",
+              "attribute": "orientation",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "align",
+              "type": {
+                "text": "\"start\" | \"center\" | \"end\""
+              },
+              "default": "\"start\"",
+              "description": "Where a slide snaps in the Viewport.",
+              "attribute": "align",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "slidesPerMove",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "\"auto\"",
+              "description": "How far Previous and Next move: `'auto'` by a page (the slides in view), or a number of\nslides, which also makes only every Nth slide a snap position."
+            },
+            {
+              "kind": "field",
+              "name": "snapType",
+              "type": {
+                "text": "\"mandatory\" | \"proximity\""
+              },
+              "default": "\"mandatory\"",
+              "description": "The CSS scroll snap strictness.",
+              "attribute": "snap-type",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "loop",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether Previous on the first page goes to the last page and Next on the last to the first.",
+              "attribute": "loop",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoplay",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the slides rotate automatically.",
+              "attribute": "autoplay",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoplayInterval",
+              "type": {
+                "text": "number"
+              },
+              "default": "5000",
+              "description": "The time each page is shown while rotating, in milliseconds.",
+              "attribute": "autoplay-interval",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "playing",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The current value; a write changes it with no `playingchange` event. Whether rotation runs. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "mouseDrag",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether a mouse drag scrolls the Viewport. Touch, pen and trackpads scroll it natively.",
+              "attribute": "mouse-drag",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "offscreenSlides",
+              "type": {
+                "text": "\"inert\" | \"interactive\""
+              },
+              "default": "\"inert\"",
+              "description": "Whether a slide with no part in view is `inert`.",
+              "attribute": "offscreen-slides",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "scrollBehavior",
+              "type": {
+                "text": "\"smooth\" | \"instant\""
+              },
+              "default": "\"smooth\"",
+              "description": "How the component's own scrolls move: always `'instant'` under\n`prefers-reduced-motion: reduce`.",
+              "attribute": "scroll-behavior",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts, in English by default. `{index}`, `{count}`, `{start}`, `{end}`, `{page}` and\n`{pageCount}` are replaced with 1-based numbers."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `scrollTo(index)`, `next()`, `previous()`, `play()` and `stop()`."
+            },
+            {
+              "kind": "field",
+              "name": "renderer",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: number; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "playingchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `playing` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Viewport",
+          "tagName": "hamur-carousel-viewport",
+          "attributes": [
+            {
+              "name": "render-before-hydration",
+              "fieldName": "renderBeforeHydration",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to render an inline script that scrolls to the initial slide before React hydrates,\nso server-rendered HTML shows it at once."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "renderBeforeHydration",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to render an inline script that scrolls to the initial slide before React hydrates,\nso server-rendered HTML shows it at once.",
+              "attribute": "render-before-hydration",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Slide",
+          "tagName": "hamur-carousel-slide",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Previous",
+          "tagName": "hamur-carousel-previous",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the control should ignore user interaction."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the control stays focusable when it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the control should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the control stays focusable when it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Next",
+          "tagName": "hamur-carousel-next",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the control should ignore user interaction."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the control stays focusable when it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the control should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the control stays focusable when it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "AutoplayControl",
+          "tagName": "hamur-carousel-autoplay-control",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "TabList",
+          "tagName": "hamur-carousel-tab-list",
+          "attributes": [
+            {
+              "name": "activate-on-focus",
+              "fieldName": "activateOnFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether moving focus with the arrow keys also selects the page.\nOtherwise, a page is selected with <kbd>Enter</kbd> or <kbd>Space</kbd>."
+            },
+            {
+              "name": "loop-focus",
+              "fieldName": "loopFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the arrow keys move focus from the last tab to the first and back."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "activateOnFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether moving focus with the arrow keys also selects the page.\nOtherwise, a page is selected with <kbd>Enter</kbd> or <kbd>Space</kbd>.",
+              "attribute": "activate-on-focus",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "loopFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the arrow keys move focus from the last tab to the first and back.",
+              "attribute": "loop-focus",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Tab",
+          "tagName": "hamur-carousel-tab",
+          "attributes": [
+            {
+              "name": "page",
+              "fieldName": "page",
+              "type": {
+                "text": "number"
+              },
+              "description": "The page the tab selects, 0-based."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the tab should ignore user interaction."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "page",
+              "type": {
+                "text": "number"
+              },
+              "description": "The page the tab selects, 0-based.",
+              "attribute": "page",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the tab should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Value",
+          "tagName": "hamur-carousel-value",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-carousel",
+          "declaration": {
+            "name": "Root",
+            "module": "src/carousel/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-carousel-viewport",
+          "declaration": {
+            "name": "Viewport",
+            "module": "src/carousel/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-carousel-slide",
+          "declaration": {
+            "name": "Slide",
+            "module": "src/carousel/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-carousel-previous",
+          "declaration": {
+            "name": "Previous",
+            "module": "src/carousel/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-carousel-next",
+          "declaration": {
+            "name": "Next",
+            "module": "src/carousel/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-carousel-autoplay-control",
+          "declaration": {
+            "name": "AutoplayControl",
+            "module": "src/carousel/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-carousel-tab-list",
+          "declaration": {
+            "name": "TabList",
+            "module": "src/carousel/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-carousel-tab",
+          "declaration": {
+            "name": "Tab",
+            "module": "src/carousel/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-carousel-value",
+          "declaration": {
+            "name": "Value",
+            "module": "src/carousel/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

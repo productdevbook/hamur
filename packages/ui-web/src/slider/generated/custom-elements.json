@@ -1,0 +1,501 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/slider/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-slider",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the slider should ignore user interaction."
+            },
+            {
+              "name": "max",
+              "fieldName": "max",
+              "type": {
+                "text": "number"
+              },
+              "default": "100",
+              "description": "The maximum allowed value of the slider."
+            },
+            {
+              "name": "min",
+              "fieldName": "min",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The minimum allowed value of the slider."
+            },
+            {
+              "name": "min-steps-between-values",
+              "fieldName": "minStepsBetweenValues",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The minimum steps between values in a range slider."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the slider inputs."
+            },
+            {
+              "name": "orientation",
+              "fieldName": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "description": "The component orientation."
+            },
+            {
+              "name": "step",
+              "fieldName": "step",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The granularity with which the slider can step through values."
+            },
+            {
+              "name": "large-step",
+              "fieldName": "largeStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "10",
+              "description": "The granularity with which the slider can step through values when using Page Up/Page Down or Shift + Arrow Up/Arrow Down."
+            },
+            {
+              "name": "thumb-alignment",
+              "fieldName": "thumbAlignment",
+              "type": {
+                "text": "\"center\" | \"edge\" | \"edge-client-only\""
+              },
+              "default": "\"center\"",
+              "description": "How the thumb(s) are aligned relative to `Slider.Control` when the value is at `min` or `max`."
+            },
+            {
+              "name": "thumb-collision-behavior",
+              "fieldName": "thumbCollisionBehavior",
+              "type": {
+                "text": "\"push\" | \"swap\" | \"none\""
+              },
+              "default": "\"push\"",
+              "description": "Controls how thumbs behave when they collide during pointer interactions."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The value of the slider. For range sliders, provide an array with one value per thumb."
+            },
+            {
+              "kind": "field",
+              "name": "onValueCommitted",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback function that is fired when a value change is committed."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the slider should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "format",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Options to format the value."
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The locale used by `Intl.NumberFormat` when formatting the value."
+            },
+            {
+              "kind": "field",
+              "name": "max",
+              "type": {
+                "text": "number"
+              },
+              "default": "100",
+              "description": "The maximum allowed value of the slider.",
+              "attribute": "max",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "min",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The minimum allowed value of the slider.",
+              "attribute": "min",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "minStepsBetweenValues",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The minimum steps between values in a range slider.",
+              "attribute": "min-steps-between-values",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the slider inputs.",
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "description": "The component orientation.",
+              "attribute": "orientation",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "step",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The granularity with which the slider can step through values.",
+              "attribute": "step",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "largeStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "10",
+              "description": "The granularity with which the slider can step through values when using Page Up/Page Down or Shift + Arrow Up/Arrow Down.",
+              "attribute": "large-step",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "thumbAlignment",
+              "type": {
+                "text": "\"center\" | \"edge\" | \"edge-client-only\""
+              },
+              "default": "\"center\"",
+              "description": "How the thumb(s) are aligned relative to `Slider.Control` when the value is at `min` or `max`.",
+              "attribute": "thumb-alignment",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "thumbCollisionBehavior",
+              "type": {
+                "text": "\"push\" | \"swap\" | \"none\""
+              },
+              "default": "\"push\"",
+              "description": "Controls how thumbs behave when they collide during pointer interactions.",
+              "attribute": "thumb-collision-behavior",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the root element."
+            },
+            {
+              "kind": "field",
+              "name": "renderer",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Label",
+          "tagName": "hamur-slider-label",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Value",
+          "tagName": "hamur-slider-value",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Control",
+          "tagName": "hamur-slider-control",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Track",
+          "tagName": "hamur-slider-track",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Thumb",
+          "tagName": "hamur-slider-thumb",
+          "attributes": [
+            {
+              "name": "index",
+              "fieldName": "index",
+              "type": {
+                "text": "number"
+              },
+              "description": "The index of the thumb which corresponds to the index of its value in the `value` or `defaultValue` array."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the thumb should ignore user interaction."
+            },
+            {
+              "name": "aria-label",
+              "fieldName": "aria-label",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "aria-valuetext",
+              "fieldName": "aria-valuetext",
+              "type": {
+                "text": "string"
+              },
+              "description": "A string value forwarded to the `aria-valuetext` attribute of the `input`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "key",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "index",
+              "type": {
+                "text": "number"
+              },
+              "description": "The index of the thumb which corresponds to the index of its value in the `value` or `defaultValue` array.",
+              "attribute": "index",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the thumb should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "aria-label",
+              "type": {
+                "text": "string"
+              },
+              "attribute": "aria-label",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "getAriaLabel",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "aria-valuetext",
+              "type": {
+                "text": "string"
+              },
+              "description": "A string value forwarded to the `aria-valuetext` attribute of the `input`.",
+              "attribute": "aria-valuetext",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "getAriaValueText",
+              "type": {
+                "text": "Function"
+              },
+              "description": "A function which returns a string value for the `aria-valuetext` attribute of the `input`."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Indicator",
+          "tagName": "hamur-slider-indicator",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-slider",
+          "declaration": {
+            "name": "Root",
+            "module": "src/slider/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-slider-label",
+          "declaration": {
+            "name": "Label",
+            "module": "src/slider/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-slider-value",
+          "declaration": {
+            "name": "Value",
+            "module": "src/slider/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-slider-control",
+          "declaration": {
+            "name": "Control",
+            "module": "src/slider/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-slider-track",
+          "declaration": {
+            "name": "Track",
+            "module": "src/slider/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-slider-thumb",
+          "declaration": {
+            "name": "Thumb",
+            "module": "src/slider/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-slider-indicator",
+          "declaration": {
+            "name": "Indicator",
+            "module": "src/slider/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

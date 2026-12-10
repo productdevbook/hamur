@@ -1,0 +1,37 @@
+export * as TagsInput from './parts/index.parts'
+export type {
+  TagsInputRootProps,
+  TagsInputRootState,
+  TagsInputRootActions,
+  TagsInputRootChangeEventReason,
+  TagsInputRootChangeEventDetails,
+  TagsInputRootInputValueChangeEventReason,
+  TagsInputRootInputValueChangeEventDetails,
+  TagsInputRootRejectEventReason,
+  TagsInputRootRejectEventDetails,
+  TagsInputRootLabels,
+  TagsInputRootRejection,
+  TagsInputRootValidate,
+  TagsInputListProps,
+  TagsInputListState,
+  TagsInputTagProps,
+  TagsInputTagState,
+  TagsInputTagContentProps,
+  TagsInputTagContentState,
+  TagsInputTagTextProps,
+  TagsInputTagTextState,
+  TagsInputTagRemoveProps,
+  TagsInputTagRemoveState,
+  TagsInputTagEditInputProps,
+  TagsInputTagEditInputState,
+  TagsInputInputProps,
+  TagsInputInputState,
+  TagsInputClearProps,
+  TagsInputClearState,
+} from './types'
+
+export {
+  TagsInputRootDataAttributes,
+  TagsInputTagDataAttributes,
+  TagsInputInputDataAttributes,
+} from './dataAttributes'

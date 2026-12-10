@@ -1,0 +1,11 @@
+{
+  "name": "@hamur/release",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "tsdown": "latest",
+    "typescript": "npm:@typescript/typescript6@6.0.2"
+  }
+}

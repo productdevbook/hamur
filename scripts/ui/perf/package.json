@@ -1,0 +1,36 @@
+{
+  "name": "@hamur/perf",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "perf": "bun run.ts"
+  },
+  "dependencies": {
+    "@angular/compiler": "22.2.4",
+    "@angular/core": "22.2.4",
+    "@angular/platform-browser": "22.2.4",
+    "@hamur/ui-angular": "workspace:*",
+    "@hamur/ui-react": "workspace:*",
+    "@hamur/ui-solid": "workspace:*",
+    "@hamur/ui-svelte": "workspace:*",
+    "@hamur/ui-vue": "workspace:*",
+    "@hamur/ui-web": "workspace:*",
+    "@solidjs/web": "2.0.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "solid-js": "2.0.4",
+    "svelte": "5.57.2",
+    "vue": "3.5.44"
+  },
+  "devDependencies": {
+    "@analogjs/vite-plugin-angular": "2.9.2",
+    "@angular/build": "22.2.5",
+    "@solidjs/vite-plugin": "3.0.1",
+    "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "@types/node": "26.6.5",
+    "@vitejs/plugin-react": "*",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "vite": "*"
+  }
+}

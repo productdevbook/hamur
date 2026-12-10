@@ -1,0 +1,35 @@
+<script lang="ts">
+  import type { ComponentProps } from 'svelte'
+  import type { ClassValue } from 'svelte/elements'
+  import { DatePicker as DatePickerPrimitive } from '@hamur/ui-svelte/date-picker'
+  import type { DatePickerCalendarProps } from '@hamur/ui-svelte/date-picker'
+  import { calendarClassName } from '../../styles/calendar.ts'
+  import { cn } from '../../styles/utils.ts'
+  import { CalendarContent } from '../calendar'
+
+  let {
+    ref = $bindable(null),
+    class: className,
+    children,
+    months,
+    buttonVariant,
+    showOutsideDays,
+    ...restProps
+  }: DatePickerCalendarProps &
+    ComponentProps<typeof CalendarContent> & {
+      class?: ClassValue
+    } = $props()
+</script>
+
+<DatePickerPrimitive.Calendar
+  bind:ref
+  data-slot="date-picker-calendar"
+  class={cn(calendarClassName, className)}
+  {...restProps}
+>
+  {#if children}
+    {@render children()}
+  {:else}
+    <CalendarContent {months} {buttonVariant} {showOutsideDays} />
+  {/if}
+</DatePickerPrimitive.Calendar>

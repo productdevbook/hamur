@@ -1,0 +1,33 @@
+/*
+ * The /ui previews' stylesheet (10 · Docs): Tailwind CSS v4 with the styled layer's theme from
+ * `packages/ui/tokens`, compiled for the class strings of `packages/ui` and the previews. Fitted
+ * into the site by `ui-vite.ts` after Tailwind: the tokens become `--ui-*`, `.dark` the site's dark
+ * theme, and the base layer reaches only the styled parts and `.ui-surface`. No preflight: the
+ * reset below covers the styled parts (`[data-slot]`) alone, so the site's own pages keep theirs.
+ */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@import './ui-reset.css' layer(base);
+@import '../../../../packages/ui/tokens/base.css';
+@import '../../../../packages/ui/tokens/themes/neutral.css';
+
+@source '../../../../packages/ui/styles';
+@source '../../../../packages/ui/react';
+@source '../../../../packages/ui/vue';
+@source '../../../../packages/ui/svelte';
+@source '../../../../packages/ui/angular';
+@source '../../../../packages/ui/solid';
+@source '../ui-examples';
+@source '../ui-themes';
+@source '../routes/ui';
+
+/* The site's own rules for its links and focus ring stop at the preview: its parts keep theirs. */
+.ds .ui-surface a {
+  color: revert-layer;
+}
+.ds .ui-surface :focus-visible {
+  outline: revert-layer;
+  outline-offset: revert-layer;
+  border-radius: revert-layer;
+}

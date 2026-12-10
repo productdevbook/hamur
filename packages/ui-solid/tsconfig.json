@@ -1,0 +1,20 @@
+{
+  "extends": "../../tsconfig/ui-base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "types": ["node", "vitest/globals"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web",
+    "isolatedDeclarations": false,
+    "declaration": false,
+    "declarationMap": false,
+    "skipLibCheck": true,
+    "verbatimModuleSyntax": true
+  },
+  "include": ["src", "test"],
+  // Neutral JSX (React-style), typed by nothing here; the neutral run checks it.
+  "exclude": ["test/neutral/**/*.test.tsx"]
+}

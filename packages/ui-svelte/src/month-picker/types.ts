@@ -1,0 +1,77 @@
+import type { CalendarPageBehavior, MonthString } from '@hamur/ui-core'
+import type {
+  DatePickerRootOpenChangeEventDetails,
+  DatePickerRootOpenChangeEventReason,
+  DatePickerUnitChangeEventDetails,
+  DatePickerUnitChangeEventReason,
+  DatePickerUnitRootBaseProps,
+  DatePickerViewChangeEventDetails,
+  DatePickerVisibleYearChangeEventDetails,
+} from '../date-picker/types'
+
+export type MonthPickerRootOpenChangeEventReason = DatePickerRootOpenChangeEventReason
+export type MonthPickerRootOpenChangeEventDetails = DatePickerRootOpenChangeEventDetails
+export type MonthPickerRootChangeEventReason = DatePickerUnitChangeEventReason
+export type MonthPickerRootChangeEventDetails = DatePickerUnitChangeEventDetails
+export type MonthPickerRootViewChangeEventDetails = DatePickerViewChangeEventDetails
+export type MonthPickerRootVisibleYearChangeEventDetails = DatePickerVisibleYearChangeEventDetails
+
+/** The props the month pickers add to the month and year pickers' shared ones. */
+export interface MonthPickerRootUnitProps extends DatePickerUnitRootBaseProps {
+  /**
+   * Whether a month cannot be chosen but can hold focus. `anchor` is the pending start of a
+   * range, `null` otherwise. A typed month for which it returns `true` is invalid.
+   */
+  isMonthUnavailable?: ((month: MonthString, anchor: MonthString | null) => boolean) | undefined
+  /** Whether a month is skipped by navigation and cannot be chosen. */
+  isMonthDisabled?: ((month: MonthString) => boolean) | undefined
+  /**
+   * The number of years shown side by side.
+   * @default 1
+   */
+  visibleYears?: number | undefined
+  /**
+   * Whether Previous and Next move by every visible year or by one.
+   * @default 'visible'
+   */
+  pageBehavior?: CalendarPageBehavior | undefined
+  /** The view the calendar shows. Use when controlled. */
+  view?: 'month' | 'year' | undefined
+  /**
+   * The view the calendar shows when the popup opens, and returns to after it closes. Use when
+   * uncontrolled.
+   * @default 'month'
+   */
+  defaultView?: 'month' | 'year' | undefined
+  /**
+   * Event handler called when the view changes: a ViewTrigger press, a press on a year, or the
+   * return to `defaultView` after the popup closed (reason `'none'`).
+   */
+  onViewChange?:
+    | ((view: 'month' | 'year', details: DatePickerViewChangeEventDetails) => void)
+    | undefined
+  /** The views the user can reach, in any order. It must contain `'month'`. */
+  views?: readonly ('month' | 'year')[] | undefined
+}
+
+export interface MonthPickerRootProps extends MonthPickerRootUnitProps {
+  /** The month, `null` for none. Use when controlled. */
+  value?: MonthString | null | undefined
+  /** The month when initially rendered. Use when uncontrolled. */
+  defaultValue?: MonthString | null | undefined
+  /**
+   * Event handler called when the month changes: a complete month, or `null`. Called for the
+   * field (`type`, `step`, `paste`, `clear`, `blur`, and `none` for the form's reset), the
+   * calendar (`pointer`, `keyboard`) and a preset (`item-press`). Never called with a partial
+   * value.
+   */
+  onValueChange?:
+    | ((value: MonthString | null, details: DatePickerUnitChangeEventDetails) => void)
+    | undefined
+  /**
+   * `'bday'` gives the segments the `bday-month` and `bday-year` autocomplete tokens, `'cc-exp'`
+   * the `cc-exp-month` and `cc-exp-year` ones.
+   * @default 'off'
+   */
+  autoComplete?: 'off' | 'bday' | 'cc-exp' | undefined
+}

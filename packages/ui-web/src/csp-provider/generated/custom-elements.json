@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/csp-provider/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-csp-provider",
+          "attributes": [
+            {
+              "name": "nonce",
+              "fieldName": "nonce",
+              "type": {
+                "text": "string"
+              },
+              "description": "The nonce value to apply to inline `<style>` and `<script>` tags."
+            },
+            {
+              "name": "disable-style-elements",
+              "fieldName": "disableStyleElements",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether inline `<style>` elements created by Base UI components should not be rendered. Instead, components must specify the CSS styles via custom class names or other methods."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nonce",
+              "type": {
+                "text": "string"
+              },
+              "description": "The nonce value to apply to inline `<style>` and `<script>` tags.",
+              "attribute": "nonce",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disableStyleElements",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether inline `<style>` elements created by Base UI components should not be rendered. Instead, components must specify the CSS styles via custom class names or other methods.",
+              "attribute": "disable-style-elements",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-csp-provider",
+          "declaration": {
+            "name": "Root",
+            "module": "src/csp-provider/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

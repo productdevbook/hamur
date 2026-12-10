@@ -1,0 +1,138 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/focus-trap/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-focus-trap",
+          "attributes": [
+            {
+              "name": "active",
+              "fieldName": "active",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The default of `active`."
+            },
+            {
+              "name": "modal",
+              "fieldName": "modal",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the rest of the page is `inert` while the trap is active."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "active",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The current value; a write changes it with no `activechange` event. Whether the trap is active. To render an uncontrolled trap, use `defaultActive` instead."
+            },
+            {
+              "kind": "field",
+              "name": "modal",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the rest of the page is `inert` while the trap is active.",
+              "attribute": "modal",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "inside",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Elements that belong to the trap though they are outside its element."
+            },
+            {
+              "kind": "field",
+              "name": "initialFocus",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "true",
+              "description": "Determines the element to focus when the trap activates."
+            },
+            {
+              "kind": "field",
+              "name": "finalFocus",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "true",
+              "description": "Determines the element to focus when the trap deactivates."
+            }
+          ],
+          "events": [
+            {
+              "name": "activechange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `active` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "BeforeGuard",
+          "tagName": "hamur-focus-trap-before-guard",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "AfterGuard",
+          "tagName": "hamur-focus-trap-after-guard",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-focus-trap",
+          "declaration": {
+            "name": "Root",
+            "module": "src/focus-trap/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-focus-trap-before-guard",
+          "declaration": {
+            "name": "BeforeGuard",
+            "module": "src/focus-trap/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-focus-trap-after-guard",
+          "declaration": {
+            "name": "AfterGuard",
+            "module": "src/focus-trap/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

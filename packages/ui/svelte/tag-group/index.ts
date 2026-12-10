@@ -1,0 +1,6 @@
+export { default as TagGroup } from './tag-group.svelte'
+export { default as TagGroupEmpty } from './tag-group-empty.svelte'
+export { default as TagGroupTag } from './tag-group-tag.svelte'
+export { default as TagGroupTagContent } from './tag-group-tag-content.svelte'
+export { default as TagGroupTagRemove } from './tag-group-tag-remove.svelte'
+export { default as TagGroupTagText } from './tag-group-tag-text.svelte'

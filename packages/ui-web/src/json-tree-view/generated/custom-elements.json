@@ -1,0 +1,412 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/json-tree-view/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-json-tree-view",
+          "attributes": [
+            {
+              "name": "default-expanded-depth",
+              "fieldName": "defaultExpandedDepth",
+              "type": {
+                "text": "number"
+              },
+              "default": "1"
+            },
+            {
+              "name": "range-threshold",
+              "fieldName": "rangeThreshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "100"
+            },
+            {
+              "name": "query",
+              "fieldName": "query",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "name": "query-target",
+              "fieldName": "queryTarget",
+              "type": {
+                "text": "\"all\" | \"keys\" | \"values\""
+              },
+              "default": "\"all\""
+            },
+            {
+              "name": "copyable",
+              "fieldName": "copyable",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "name": "virtualized",
+              "fieldName": "virtualized",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "name": "loop-focus",
+              "fieldName": "loopFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "expanded",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `expandedchange` event."
+            },
+            {
+              "kind": "field",
+              "name": "defaultExpandedDepth",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "attribute": "default-expanded-depth",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "sortKeys",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "rangeThreshold",
+              "type": {
+                "text": "number"
+              },
+              "default": "100",
+              "attribute": "range-threshold",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "query",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "attribute": "query",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "queryTarget",
+              "type": {
+                "text": "\"all\" | \"keys\" | \"values\""
+              },
+              "default": "\"all\"",
+              "attribute": "query-target",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onMatchCountChange",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "copyable",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "attribute": "copyable",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "getCopyText",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onItemCopy",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "onHighlightChange",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "virtualized",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "virtualized",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onItemHighlighted",
+              "type": {
+                "text": "Function"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "loopFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "loop-focus",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": [
+            {
+              "name": "expandedchange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `expanded` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-json-tree-view-item",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "node",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ItemContent",
+          "tagName": "hamur-json-tree-view-item-content",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ItemToggle",
+          "tagName": "hamur-json-tree-view-item-toggle",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "keep-mounted",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Key",
+          "tagName": "hamur-json-tree-view-key",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Value",
+          "tagName": "hamur-json-tree-view-value",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Count",
+          "tagName": "hamur-json-tree-view-count",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Empty",
+          "tagName": "hamur-json-tree-view-empty",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-json-tree-view-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Descriptions",
+          "tagName": "hamur-json-tree-view-descriptions",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-json-tree-view",
+          "declaration": {
+            "name": "Root",
+            "module": "src/json-tree-view/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-json-tree-view-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/json-tree-view/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-json-tree-view-item-content",
+          "declaration": {
+            "name": "ItemContent",
+            "module": "src/json-tree-view/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-json-tree-view-item-toggle",
+          "declaration": {
+            "name": "ItemToggle",
+            "module": "src/json-tree-view/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-json-tree-view-key",
+          "declaration": {
+            "name": "Key",
+            "module": "src/json-tree-view/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-json-tree-view-value",
+          "declaration": {
+            "name": "Value",
+            "module": "src/json-tree-view/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-json-tree-view-count",
+          "declaration": {
+            "name": "Count",
+            "module": "src/json-tree-view/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-json-tree-view-empty",
+          "declaration": {
+            "name": "Empty",
+            "module": "src/json-tree-view/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-json-tree-view-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/json-tree-view/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-json-tree-view-descriptions",
+          "declaration": {
+            "name": "Descriptions",
+            "module": "src/json-tree-view/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

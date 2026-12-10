@@ -1,0 +1,159 @@
+import {
+  getListboxRangeValue,
+  getListboxToggleAllValue,
+  getListboxValueAfterPress,
+  isListboxItemSelected,
+} from '@hamur/ui-core'
+import type { ItemEqualityComparer } from '@hamur/ui-core'
+
+/**
+ * Row selection shared by Grid List and Data Table: the anchor, the toggle of one row, the range
+ * from the anchor and select-all, over an index view of the rows. The widget commits the value
+ * and turns the events into its own announcements.
+ */
+
+/** The rows a range or select-all works on, in order. */
+export interface RowSelectionView {
+  count: number
+  value(index: number): unknown
+  /** Whether a range or select-all takes the row. */
+  selectable(index: number): boolean
+  indexOf(value: unknown): number
+}
+
+/** What a selection gesture did, for the widget's announcement. */
+export type RowSelectionEvent =
+  | { type: 'selected'; value: unknown }
+  | { type: 'deselected'; value: unknown }
+  | { type: 'selectedCount'; count: number }
+  | { type: 'selectedAll'; count: number }
+  | { type: 'clearedAll' }
+
+export interface RowSelectionParams<Reason> {
+  multiple: boolean
+  disallowEmptySelection: boolean
+  comparer: ItemEqualityComparer
+  getValue(): unknown
+  /** Reports a new value; returns whether it was applied (not canceled). */
+  commit(value: unknown, reason: Reason, event: Event): boolean
+  /** Called after an applied change. */
+  announce(event: RowSelectionEvent): void
+}
+
+export class RowSelection<Reason> {
+  private anchor: { value: unknown; baseValue: unknown[] } | null = null
+
+  constructor(private readonly getParams: () => RowSelectionParams<Reason>) {}
+
+  /** Whether a range has a starting row. */
+  get hasAnchor() {
+    return this.anchor != null
+  }
+
+  clearAnchor() {
+    this.anchor = null
+  }
+
+  /** Makes `value` the anchor unless there is one, with the current selection as the base. */
+  ensureAnchor(value: unknown) {
+    if (!this.anchor) {
+      this.anchor = { value, baseValue: toArray(this.getParams().getValue()) }
+    }
+  }
+
+  isSelected(value: unknown) {
+    const params = this.getParams()
+    return isListboxItemSelected(params.getValue(), value, params.multiple, params.comparer)
+  }
+
+  /**
+   * Selects or toggles one row and makes it the anchor. `silent` skips the announcement;
+   * `clearSingle` lets a single selection be cleared by toggling its selected row.
+   */
+  toggle(
+    value: unknown,
+    reason: Reason,
+    event: Event,
+    options: { silent?: boolean; clearSingle?: boolean } = {},
+  ) {
+    const params = this.getParams()
+    const result = getListboxValueAfterPress({
+      multiple: params.multiple,
+      value: params.getValue(),
+      itemValue: value,
+      comparer: params.comparer,
+    })
+    if (
+      result &&
+      params.multiple &&
+      params.disallowEmptySelection &&
+      Array.isArray(result.value) &&
+      result.value.length === 0
+    ) {
+      return
+    }
+    this.anchor = {
+      value,
+      baseValue: Array.isArray(result?.value) ? result.value : toArray(params.getValue()),
+    }
+    const next =
+      result ??
+      (options.clearSingle && !params.multiple && !params.disallowEmptySelection
+        ? { value: null }
+        : undefined)
+    if (!next) {
+      return
+    }
+    const wasSelected = this.isSelected(value)
+    if (params.commit(next.value, reason, event) && !options.silent) {
+      params.announce(wasSelected ? { type: 'deselected', value } : { type: 'selected', value })
+    }
+  }
+
+  /** Selects the base selection plus every selectable row from the anchor to `targetIndex`. */
+  selectRange(view: RowSelectionView, targetIndex: number, reason: Reason, event: Event) {
+    const params = this.getParams()
+    this.ensureAnchor(view.value(targetIndex))
+    const anchor = this.anchor!
+    const anchorIndex = view.indexOf(anchor.value)
+    const next = getListboxRangeValue({
+      baseValue: anchor.baseValue,
+      itemValues: Array.from({ length: view.count }, (_, index) => view.value(index)),
+      disabled: Array.from({ length: view.count }, (_, index) => !view.selectable(index)),
+      anchorIndex: anchorIndex === -1 ? targetIndex : anchorIndex,
+      targetIndex,
+      comparer: params.comparer,
+    })
+    if (params.commit(next, reason, event)) {
+      params.announce({ type: 'selectedCount', count: next.length })
+    }
+  }
+
+  /** Selects every selectable row, or clears them when all are selected; others keep their state. */
+  selectAll(view: RowSelectionView, reason: Reason, event: Event) {
+    const params = this.getParams()
+    const value = toArray(params.getValue())
+    const next = getListboxToggleAllValue({
+      value,
+      itemValues: Array.from({ length: view.count }, (_, index) => view.value(index)),
+      disabled: Array.from({ length: view.count }, (_, index) => !view.selectable(index)),
+      comparer: params.comparer,
+    })
+    if (params.disallowEmptySelection && next.length === 0) {
+      return
+    }
+    this.anchor = null
+    if (!params.commit(next, reason, event)) {
+      return
+    }
+    if (next.length < value.length || next.length === 0) {
+      params.announce({ type: 'clearedAll' })
+    } else {
+      params.announce({ type: 'selectedAll', count: next.length })
+    }
+  }
+}
+
+function toArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : []
+}

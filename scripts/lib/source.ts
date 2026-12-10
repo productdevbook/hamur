@@ -4,6 +4,13 @@ import { mask } from "../../packages/hamur/src/build/source-scan.ts"
 
 const SOURCE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/
 
+/** `ui` and `ui-*` under `packages/`, `apps/`, `tests/` and `scripts/` are the UI libraries, with their own tooling (`scripts/ui/`) and no part in the checks of the server packages or in their releases. */
+export const UI_FOLDER = /(?:^|[\\/])(?:packages|apps|tests|scripts)[\\/]ui(?:-[^\\/]+)?$/
+
+export function isUiFolder(path: string): boolean {
+  return UI_FOLDER.test(path)
+}
+
 export function sourceFiles(dir: string, pattern: RegExp = SOURCE_FILE): string[] {
   let entries: string[]
   try {
@@ -15,6 +22,7 @@ export function sourceFiles(dir: string, pattern: RegExp = SOURCE_FILE): string[
   for (const name of entries.sort()) {
     if (name === "node_modules") continue
     const path = join(dir, name)
+    if (isUiFolder(path)) continue
     if (statSync(path).isDirectory()) out.push(...sourceFiles(path, pattern))
     else if (pattern.test(name)) out.push(path)
   }
@@ -32,7 +40,7 @@ export function packageDirs(root: string): string[] {
   return names
     .sort()
     .map((name) => join(base, name))
-    .filter((dir) => statSync(dir).isDirectory())
+    .filter((dir) => statSync(dir).isDirectory() && !isUiFolder(dir))
 }
 
 export function packageSourceFiles(packageDir: string): string[] {

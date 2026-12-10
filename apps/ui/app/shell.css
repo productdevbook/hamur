@@ -1,0 +1,684 @@
+/* The docs shell (prefix `ds-`) and its tokens, light and dark through `light-dark()`: root.tsx
+   sets `data-theme` before the first paint, else the system's scheme applies. */
+@font-face {
+  font-family: 'Paper Mono';
+  src: url('/fonts/paper-mono.woff2') format('woff2');
+  font-weight: 400 600;
+  font-display: swap;
+}
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f8f8f6, #161616);
+  --fg: light-dark(#1c1c1a, #dcdcd8);
+  --fg2: light-dark(#30302d, #c9c9c5);
+  --muted: light-dark(#4c4c48, #a3a3a0);
+  --muted2: light-dark(#62625e, #8f8f8c);
+  --line-strong: light-dark(#d3d3ce, #3a3a3a);
+  --line: light-dark(#e2e2dd, #2c2c2c);
+  --line-soft: light-dark(#eaeae5, #242424);
+  --subtle: light-dark(#f1f1ee, #1c1c1c);
+  --raise: light-dark(#eaeae6, #242424);
+  --code: light-dark(#f2f2ee, #101010);
+  --seg: light-dark(#e9e9e5, #202020);
+  --live: #1a9e55;
+  --danger: light-dark(#b42318, #ff8c7e);
+  --shadow-pop: 0 10px 30px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.4));
+  --scrim-bg: light-dark(rgb(0 0 0 / 0.24), rgb(0 0 0 / 0.5));
+  --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+  --font-mono: 'Paper Mono', ui-monospace, monospace;
+  /* The examples' tokens (showcase examples.css), on <html>: their popups portal out. */
+  --demo-text: var(--fg);
+  --demo-muted: var(--muted);
+  --demo-border: var(--line);
+  --demo-border-strong: var(--line-strong);
+  --demo-surface: var(--bg);
+  --demo-hover: var(--raise);
+  --demo-accent: var(--fg);
+  --demo-on-accent: var(--bg);
+  --demo-track: var(--line);
+  --demo-thumb: var(--muted2);
+  --demo-ring: var(--fg);
+  --demo-font: var(--font-sans);
+  --demo-mono: var(--font-mono);
+  /* White (light) or near black (dark) on it at 4.5:1 or more. */
+  --demo-danger: light-dark(#c0342a, #ff5a4e);
+  --demo-on-danger: light-dark(#ffffff, #0b0b0c);
+  --demo-error: light-dark(#c7382d, #ff7a70);
+  --demo-shadow: 0 24px 48px -16px light-dark(rgb(11 11 12 / 0.28), rgb(0 0 0 / 0.7));
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+}
+/* The shell, its portalled sheet and popups. */
+:is(.ds, .ds-sheet, .ds-menu, .ds-pick) {
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  color: var(--fg);
+}
+.ds {
+  min-height: 100vh;
+  background: var(--bg);
+  overflow-x: clip;
+}
+:is(.ds, .ds-sheet) a {
+  color: var(--fg);
+  text-underline-offset: 4px;
+}
+:is(.ds, .ds-sheet, .ds-menu, .ds-pick) button {
+  cursor: pointer;
+}
+:is(.ds, .ds-sheet, .ds-menu, .ds-pick) :focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.ds-grow {
+  flex: 1;
+}
+.ds-dot,
+.ds-live {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.ds-live {
+  background: var(--live);
+  box-shadow: 0 0 0 3px rgb(26 158 85 / 0.15);
+}
+.ds-skip {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 100;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--fg);
+  color: var(--bg) !important;
+  transform: translateY(-200%);
+}
+.ds-skip:focus {
+  transform: none;
+}
+.ds-accent {
+  height: 2px;
+  background: var(--accent);
+}
+.ds-preview {
+  --preview-fg: light-dark(#6b4400, #f2c463);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 8px 16px;
+  border-bottom: 1px solid light-dark(#efd9a6, #3b3017);
+  background: light-dark(#fcf1d8, #221c0f);
+  color: var(--preview-fg);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+}
+.ds-preview-tag {
+  padding: 1px 7px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font: 500 11px var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.ds .ds-preview a {
+  color: var(--preview-fg);
+  font-weight: 500;
+  text-decoration: underline;
+}
+/* The shell's rows: an icon or dot, then text. */
+:is(.ds-search, .ds-icon, .ds-fw, .ds-menu-item, .ds-pick-item, .ds-pick-search),
+:is(.ds-pick-foot, .ds-rail-row, .ds-sponsor, .ds-become, .ds-sheet-head),
+.ds-topbar,
+.ds-side-controls,
+:is(.ds-toc, .ds-rail-links) a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* The frame: sidebar, page, rail. */
+.ds-frame {
+  display: flex;
+  max-width: 1440px;
+  margin: 0 auto;
+}
+.ds-side,
+.ds-rail {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+.ds-side {
+  flex: 0 0 240px;
+  padding: 16px 12px 32px 16px;
+  border-right: 1px solid var(--line-soft);
+  gap: 14px;
+}
+.ds-main {
+  flex: 999 1 560px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 24px 24px 48px 28px;
+}
+.ds-rail {
+  flex: 0 0 260px;
+  padding: 16px 20px 32px 12px;
+  gap: 18px;
+}
+/* The logo: the mark, then `hamur` in Paper Mono. */
+.ds-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 4px 10px;
+  font: 500 15px var(--font-mono);
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+.ds-logo svg {
+  flex: 0 0 auto;
+}
+.ds-logo-wrap {
+  position: relative;
+  display: flex;
+  width: fit-content;
+}
+.ds-logo-status {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  translate: 0 -50%;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  box-shadow: var(--shadow-pop);
+  font: 12px var(--font-sans);
+  color: var(--fg2);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ds-logo-status:empty {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+/* The shell's buttons: search, icon, framework. */
+.ds-search,
+.ds-icon,
+.ds-fw {
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg);
+  font: 13px var(--font-sans);
+}
+.ds-search {
+  width: 100%;
+  padding-right: 10px;
+  background: var(--subtle);
+  color: var(--muted);
+  font-size: 14px;
+}
+.ds-search:hover {
+  background: var(--raise);
+}
+.ds-search-label {
+  flex: 1;
+  text-align: left;
+}
+.ds-icon {
+  flex: 0 0 auto;
+  width: 36px;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+}
+.ds-fw {
+  border-radius: 8px;
+}
+.ds-icon:hover,
+.ds-fw:hover,
+.ds-fw[data-popup-open] {
+  background: var(--line-soft);
+}
+.ds-kbd {
+  padding: 0 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--bg);
+  font: 11px/16px var(--font-mono);
+  color: var(--muted);
+}
+/* The popups: the framework menu, the search (components/Search.tsx) and Compare's picker. */
+.ds-layer {
+  z-index: 60;
+}
+.ds-menu,
+.ds-pick,
+.ds-sheet {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  outline: none;
+}
+.ds-menu,
+.ds-pick {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow-pop);
+}
+.ds-menu {
+  width: 180px;
+  padding: 6px;
+  gap: 2px;
+}
+.ds-pick {
+  width: min(380px, calc(100vw - 32px));
+  overflow: hidden;
+}
+.ds-menu-item,
+.ds-pick-item {
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ds-menu-item[data-highlighted],
+.ds-pick-item[data-highlighted] {
+  background: var(--line-soft);
+}
+.ds-menu-item[data-checked] {
+  background: var(--raise);
+  font-weight: 500;
+}
+a.ds-menu-item {
+  color: inherit;
+  text-decoration: none;
+}
+.ds-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--line);
+}
+.ds-menu-check,
+.ds-pick-check {
+  display: flex;
+}
+.ds-pick-search {
+  height: 44px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--muted);
+}
+.ds-pick-list {
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+}
+.ds-pick-group + .ds-pick-group {
+  margin-top: 6px;
+}
+.ds-pick-glabel {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px 4px;
+  font: 500 12px var(--font-sans);
+  color: var(--muted2);
+}
+.ds-pick-item {
+  gap: 8px;
+  height: 34px;
+}
+.ds-pick-item[data-selected] {
+  font-weight: 600;
+}
+.ds-pick-check {
+  margin-left: auto;
+}
+.ds-pick-empty:not(:empty) {
+  padding: 16px 10px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.ds-pick-foot {
+  gap: 12px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+/* The section switch (components/Sections.tsx): two links as a segmented control. */
+.ds-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--seg);
+}
+.ds-switch-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  text-decoration: none;
+}
+:is(.ds, .ds-sheet) .ds-switch-tab:hover {
+  background: var(--line-soft);
+}
+:is(.ds, .ds-sheet) .ds-switch-tab[aria-current] {
+  border-color: var(--line);
+  background: var(--bg);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+}
+.ds-switch-label {
+  font: 500 14px/18px var(--font-sans);
+}
+.ds-switch-sub {
+  font: 11px/14px var(--font-sans);
+  color: var(--muted);
+}
+/* A component page's link to its other half, under the title. */
+.ds-cross {
+  display: flex;
+  width: fit-content;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 14px 0 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: 13px/20px var(--font-sans);
+  color: var(--fg2);
+}
+.ds .ds-cross a {
+  font-weight: 500;
+  text-decoration: underline 1px;
+}
+/* The sidebar's navigation. */
+.ds-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ds-nav ul,
+.ds-toc ul,
+.ds-rail-links,
+.ds-sponsors {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ds-soon {
+  margin-left: 4px;
+  font-size: 11px;
+}
+.ds-mark {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+.ds-new {
+  color: color-mix(in oklab, var(--accent) 50%, var(--fg));
+}
+.ds-web {
+  color: color-mix(in oklab, var(--web) 50%, var(--fg));
+}
+.ds-group-title {
+  margin: 0;
+  padding: 0 8px 4px;
+  font: 500 12px var(--font-sans);
+  color: var(--muted2);
+}
+.ds-toc .ds-group-title,
+.ds-rail .ds-group-title {
+  padding: 0 0 6px;
+}
+/* Links: underlined on hover, never another color; the current page bold and underlined. */
+.ds-link,
+.ds-toc a,
+.ds-rail-links a,
+.ds-become {
+  width: fit-content;
+  padding: 3px 0;
+  font: 13px/20px var(--font-sans);
+  text-decoration: none 1px;
+}
+.ds-link {
+  display: block;
+  padding: 3px 8px;
+  font-size: 14px;
+}
+.ds :is(.ds-toc a, .ds-rail-links a, .ds-become),
+:is(.ds, .ds-sheet) .ds-link {
+  color: var(--fg2);
+}
+:is(a.ds-link, .ds-toc a, .ds-rail-links a, .ds-become):hover,
+a.ds-link[aria-current='page'] {
+  text-decoration-line: underline;
+}
+a.ds-link[aria-current='page'] {
+  font-weight: 600;
+}
+:is(.ds, .ds-sheet) .ds-link[aria-disabled='true'] {
+  color: var(--muted2);
+  cursor: default;
+}
+.ds-rail-row,
+.ds-side-controls {
+  gap: 4px;
+}
+.ds-rail-sec {
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+.ds-toc a[data-depth='1'] {
+  padding-left: 12px;
+}
+.ds .ds-toc a[aria-current] {
+  color: var(--fg);
+  font-weight: 500;
+  margin-left: -10px;
+  padding-left: 10px;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.ds-sponsors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ds-sponsor {
+  box-sizing: border-box;
+  height: 44px;
+  justify-content: center;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+  text-decoration: none;
+}
+.ds .ds-sponsor {
+  color: var(--muted);
+  text-underline-offset: 3px;
+}
+a.ds-sponsor:hover span {
+  text-decoration: underline;
+}
+.ds-sponsor span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ds-sponsor img {
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+.ds-ci {
+  display: inline-flex;
+  margin-top: 4px;
+}
+.ds .ds-ci {
+  color: var(--fg);
+}
+.ds-ci:hover {
+  opacity: 0.8;
+}
+.ds-ci-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ds-become {
+  margin-top: 12px;
+  gap: 6px;
+  padding: 0;
+}
+/* The page's footer. */
+.ds-footer {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ds-footer-links {
+  display: flex;
+  gap: 16px;
+}
+.ds .ds-footer a {
+  color: var(--fg2);
+}
+/* Under 820px a top bar holds the rail's controls; 820px to 1060px, the sidebar does. */
+.ds-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  gap: 4px;
+  height: 52px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--bg);
+}
+.ds-topbar,
+.ds-narrow,
+.ds-side-controls {
+  display: none;
+}
+@media (max-width: 1059.98px) {
+  .ds-rail {
+    display: none;
+  }
+}
+@media (min-width: 820px) and (max-width: 1059.98px) {
+  .ds-side-controls {
+    display: flex;
+  }
+}
+@media (max-width: 819.98px) {
+  .ds-topbar {
+    display: flex;
+  }
+  .ds-side {
+    display: none;
+  }
+  .ds-narrow {
+    display: inline-flex;
+  }
+  .ds-topbar > .ds-fw {
+    margin-left: auto;
+  }
+  .ds-main {
+    padding: 20px 16px 40px;
+  }
+}
+@media (max-width: 420px) {
+  .ds-topbar a[aria-label='Discord'],
+  .ds-topbar a[aria-label='GitHub'] {
+    display: none;
+  }
+}
+/* The sidebar as a dialog. */
+.ds-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: var(--scrim-bg);
+  transition: opacity 150ms;
+}
+.ds-scrim[data-starting-style],
+.ds-scrim[data-ending-style] {
+  opacity: 0;
+}
+.ds-sheet {
+  position: fixed;
+  z-index: 81;
+  inset: 0 auto 0 0;
+  width: min(320px, calc(100vw - 48px));
+  padding: 12px 16px 48px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 20px;
+  border-right: 1px solid var(--line);
+  transition: transform 200ms ease;
+}
+.ds-sheet[data-starting-style],
+.ds-sheet[data-ending-style] {
+  transform: translateX(-100%);
+}
+.ds-sheet-head {
+  justify-content: space-between;
+}
+/* Every transition of the site's own parts; the examples keep theirs. */
+@media (prefers-reduced-motion: reduce) {
+  :is(.ds-scrim, .ds-sheet, .cp-toast, .cp-pm-v, .cx-switch, .cx-thumb) {
+    transition: none;
+  }
+}

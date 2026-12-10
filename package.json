@@ -17,7 +17,17 @@
     "tests/fixtures/mdx-core",
     "tests/fixtures/angular-compile",
     "examples/*",
-    "apps/web"
+    "apps/web",
+    "apps/ui",
+    "apps/ui-showcase",
+    "tests/ui",
+    "tests/ui-upstream/react",
+    "tests/ui-upstream/test",
+    "scripts/ui",
+    "scripts/ui/docs",
+    "scripts/ui/perf",
+    "scripts/ui/release",
+    "scripts/ui/showcase-ssr"
   ],
   "scripts": {
     "typegen": "bun scripts/typegen-all.ts",
@@ -45,15 +55,40 @@
     "format": "bun fmt .",
     "format:check": "bun fmt --check .",
     "lint": "oxlint",
-    "check": "bun run format:check && bun run lint && bun run typecheck && bun run test && bun run check:deps && bun run check:esm && bun run check:api-docs && bun run check:console && bun run check:deprecations && bun run check:diagnostics && bun run check:skips && bun run check:clocks && bun run check:libraries && bun run check:links && bun run check:paths && bun run check:names && bun run check:preset-tiers && bun run check:modules && bun run check:module-types && bun run check:migration-names"
+    "check": "bun run format:check && bun run lint && bun run typecheck && bun run test && bun run check:deps && bun run check:esm && bun run check:api-docs && bun run check:console && bun run check:deprecations && bun run check:diagnostics && bun run check:skips && bun run check:clocks && bun run check:libraries && bun run check:links && bun run check:paths && bun run check:names && bun run check:preset-tiers && bun run check:modules && bun run check:module-types && bun run check:migration-names",
+    "ui:test": "bun scripts/ui/test-all.ts",
+    "ui:verify": "bun scripts/ui/verify.ts",
+    "ui:perf": "bun --preload ./scripts/ui/lib/typescript6.bun.ts scripts/ui/perf/index.ts",
+    "ui:showcase": "cd apps/ui-showcase && NODE_OPTIONS=--import=../../scripts/ui/lib/typescript6.mjs vite --port 5198 --strictPort",
+    "ui:lint": "oxlint -c scripts/ui/oxlint.config.json packages/ui-core packages/ui-dom packages/ui-react packages/ui-vue packages/ui-svelte packages/ui-solid packages/ui-angular packages/ui-web tests/ui",
+    "ui:format": "cd scripts/ui && oxfmt -c oxfmt.config.json --check ../../packages/ui-core ../../packages/ui-dom ../../packages/ui-react ../../packages/ui-vue ../../packages/ui-svelte ../../packages/ui-solid ../../packages/ui-angular ../../packages/ui-web ../../tests/ui"
   },
   "devDependencies": {
+    "@babel/plugin-transform-react-constant-elements": "8.0.5",
     "@cedar-policy/cedar-wasm": "4.15.0",
+    "@microsoft/api-extractor": "7.59.4",
+    "@mui/internal-code-infra": "0.1.1-canary.23",
+    "@mui/internal-test-utils": "2.1.1-canary.5",
+    "@playwright/test": "1.64.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@testing-library/jest-dom": "7.0.1",
     "@types/alpinejs": "3.17.0",
     "@types/bun": "1.4.4",
+    "@types/react": "19.3.0",
+    "@vitest/browser-playwright": "5.0.5",
+    "@vitest/coverage-istanbul": "5.0.5",
+    "@vitest/ui": "5.0.5",
+    "cross-env": "10.1.0",
     "graphql": "17.1.0",
+    "jsdom": "31.0.0",
     "oxlint": "1.96.0",
     "pkg-pr-new": "0.0.95",
-    "typescript": "7.0.2"
+    "publint": "0.3.25",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "rimraf": "6.1.3",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vitest": "5.0.5"
   }
 }

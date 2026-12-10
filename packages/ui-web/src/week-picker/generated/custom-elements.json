@@ -1,0 +1,432 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/week-picker/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-week-picker",
+          "attributes": [
+            {
+              "name": "close-on-select",
+              "fieldName": "closeOnSelect",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether choosing a week closes the popup."
+            },
+            {
+              "name": "min",
+              "fieldName": "min",
+              "type": {
+                "text": "string"
+              },
+              "description": "The earliest date a chosen week can start on."
+            },
+            {
+              "name": "max",
+              "fieldName": "max",
+              "type": {
+                "text": "string"
+              },
+              "description": "The latest date a chosen week can start on."
+            },
+            {
+              "name": "locale",
+              "fieldName": "locale",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"en-US\"",
+              "description": "The BCP 47 locale of the names, digits and week rule."
+            },
+            {
+              "name": "week-rule",
+              "fieldName": "weekRule",
+              "type": {
+                "text": "\"locale\" | \"iso\""
+              },
+              "default": "\"locale\"",
+              "description": "The week numbering: the locale's, or ISO 8601."
+            },
+            {
+              "name": "first-day-of-week",
+              "fieldName": "firstDayOfWeek",
+              "type": {
+                "text": "number"
+              },
+              "description": "The first day of the week, 0 (Sunday) to 6 (Saturday)."
+            },
+            {
+              "name": "minimal-days",
+              "fieldName": "minimalDays",
+              "type": {
+                "text": "number"
+              },
+              "description": "The days of a new year the first week must hold, 1 to 7."
+            },
+            {
+              "name": "default-visible-month",
+              "fieldName": "defaultVisibleMonth",
+              "type": {
+                "text": "string"
+              },
+              "description": "The month the popup shows when initially rendered."
+            },
+            {
+              "name": "fixed-weeks",
+              "fieldName": "fixedWeeks",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether every month shows six weeks."
+            },
+            {
+              "name": "today",
+              "fieldName": "today",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of today."
+            },
+            {
+              "name": "time-zone",
+              "fieldName": "timeZone",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time zone that decides what today is, when `today` is not given."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the week."
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must choose a week before submitting a form."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden input."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The selected week, as any date in it; `null` for none."
+            },
+            {
+              "kind": "field",
+              "name": "closeOnSelect",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether choosing a week closes the popup.",
+              "attribute": "close-on-select",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "min",
+              "type": {
+                "text": "string"
+              },
+              "description": "The earliest date a chosen week can start on.",
+              "attribute": "min",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "max",
+              "type": {
+                "text": "string"
+              },
+              "description": "The latest date a chosen week can start on.",
+              "attribute": "max",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "isWeekDisabled",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether a week is disabled."
+            },
+            {
+              "kind": "field",
+              "name": "isWeekUnavailable",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether a week can be focused but not chosen."
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"en-US\"",
+              "description": "The BCP 47 locale of the names, digits and week rule.",
+              "attribute": "locale",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "weekRule",
+              "type": {
+                "text": "\"locale\" | \"iso\""
+              },
+              "default": "\"locale\"",
+              "description": "The week numbering: the locale's, or ISO 8601.",
+              "attribute": "week-rule",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "firstDayOfWeek",
+              "type": {
+                "text": "number"
+              },
+              "description": "The first day of the week, 0 (Sunday) to 6 (Saturday).",
+              "attribute": "first-day-of-week",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "minimalDays",
+              "type": {
+                "text": "number"
+              },
+              "description": "The days of a new year the first week must hold, 1 to 7.",
+              "attribute": "minimal-days",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "visibleMonth",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The month the popup shows. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "defaultVisibleMonth",
+              "type": {
+                "text": "string"
+              },
+              "description": "The month the popup shows when initially rendered.",
+              "attribute": "default-visible-month",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onVisibleMonthChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the month the popup shows changes."
+            },
+            {
+              "kind": "field",
+              "name": "fixedWeeks",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether every month shows six weeks.",
+              "attribute": "fixed-weeks",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "today",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of today.",
+              "attribute": "today",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "timeZone",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time zone that decides what today is, when `today` is not given.",
+              "attribute": "time-zone",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "highlightedWeek",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The week that holds focus in the popup, as any date in it."
+            },
+            {
+              "kind": "field",
+              "name": "onHighlightChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the focused week changes."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts the picker adds."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the week.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must choose a week before submitting a form.",
+              "attribute": "required",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden input.",
+              "attribute": "form",
+              "reflects": true
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Value",
+          "tagName": "hamur-week-picker-value",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "placeholder",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "What the value shows while no week is chosen."
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-week-picker",
+          "declaration": {
+            "name": "Root",
+            "module": "src/week-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-week-picker-value",
+          "declaration": {
+            "name": "Value",
+            "module": "src/week-picker/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

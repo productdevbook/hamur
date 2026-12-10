@@ -1,0 +1,7 @@
+export { SignaturePadRoot as Root } from './SignaturePadRoot'
+export { SignaturePadControl as Control } from './SignaturePadControl'
+export { SignaturePadStrokes as Strokes } from './SignaturePadStrokes'
+export { SignaturePadGuide as Guide } from './SignaturePadGuide'
+export { SignaturePadClear as Clear } from './SignaturePadClear'
+export { SignaturePadUndo as Undo } from './SignaturePadUndo'
+export { SignaturePadRedo as Redo } from './SignaturePadRedo'

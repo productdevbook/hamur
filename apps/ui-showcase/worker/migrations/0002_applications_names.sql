@@ -1,0 +1,51 @@
+-- Early access without sign-in, the name board and its votes, and per-IP rate limits.
+-- Only adds tables; nothing existing is dropped or altered.
+
+CREATE TABLE IF NOT EXISTS applications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  -- Stored lowercased and trimmed; one application per email (sending again updates it).
+  email TEXT NOT NULL UNIQUE,
+  -- A JSON array of framework ids: ["react","vue"].
+  frameworks TEXT NOT NULL,
+  github TEXT,
+  name_suggestion TEXT,
+  -- When the person agreed to early access emails; NULL when they did not.
+  consent_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  ip_hash TEXT
+);
+
+CREATE TABLE IF NOT EXISTS names (
+  name TEXT PRIMARY KEY,
+  suggested_by_email TEXT,
+  created_at TEXT NOT NULL,
+  -- Set by the admin endpoint; hidden names are not listed and cannot be suggested again.
+  hidden_at TEXT
+);
+CREATE INDEX IF NOT EXISTS names_created ON names(created_at);
+
+CREATE TABLE IF NOT EXISTS voters (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  -- SHA-256 of the token in the voter cookie; a new token replaces it when the email is entered again.
+  token_hash TEXT NOT NULL UNIQUE,
+  email TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS name_votes (
+  name TEXT NOT NULL REFERENCES names(name) ON DELETE CASCADE,
+  voter_id INTEGER NOT NULL REFERENCES voters(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (name, voter_id)
+);
+CREATE INDEX IF NOT EXISTS name_votes_voter ON name_votes(voter_id);
+
+-- Writes per IP hash per minute, per kind of write.
+CREATE TABLE IF NOT EXISTS rate_limits (
+  bucket TEXT NOT NULL,
+  ip_hash TEXT NOT NULL,
+  window_start INTEGER NOT NULL,
+  count INTEGER NOT NULL,
+  PRIMARY KEY (bucket, ip_hash, window_start)
+);

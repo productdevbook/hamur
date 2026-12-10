@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join, relative } from "node:path"
+import { isUiFolder } from "../scripts/lib/source.ts"
 
 const REPO = join(import.meta.dir, "..")
 const CLI_PATH = /bin\/hamur\.ts|cli\/index\.ts/
@@ -9,7 +10,7 @@ function sources(dir: string, into: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name)
     if (statSync(path).isDirectory()) {
-      if (name !== "node_modules") sources(path, into)
+      if (name !== "node_modules" && !isUiFolder(path)) sources(path, into)
     } else if (name.endsWith(".ts")) into.push(path)
   }
   return into

@@ -1,0 +1,3273 @@
+{
+  "component": "FloatingPanel",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/floating-panel/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/floating-panel/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/floating-panel/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/floating-panel/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/floating-panel/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/floating-panel/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Body",
+      "export": "FloatingPanelBody",
+      "description": "The panel's content, hidden while the panel is minimized.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: FloatingPanelBodyState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, FloatingPanelBodyState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: FloatingPanelBodyState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-floating-panel-body",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Close",
+      "export": "FloatingPanelClose",
+      "description": "A button that closes the floating panel.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: FloatingPanelCloseState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, FloatingPanelCloseState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: FloatingPanelCloseState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "web": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-floating-panel-close",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Description",
+      "export": "FloatingPanelDescription",
+      "description": "A paragraph with additional information about the floating panel.\nRenders a `<p>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: FloatingPanelDescriptionState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, FloatingPanelDescriptionState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: FloatingPanelDescriptionState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-floating-panel-description",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "DragHandle",
+      "export": "FloatingPanelDragHandle",
+      "description": "The area that moves the panel with a pointer, usually its title bar. A double-click on it\ntoggles the maximized stage.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: FloatingPanelDragHandleState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, FloatingPanelDragHandleState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: FloatingPanelDragHandleState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-floating-panel-drag-handle",
+      "dataAttributes": [
+        {
+          "name": "data-dragging",
+          "description": "Present while the panel is being dragged."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when `draggable` is false or the panel is maximized."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Maximize",
+      "export": "FloatingPanelMaximize",
+      "description": "A toggle button for the maximized stage, pressed while the panel is maximized. Named by its text,\nor by `labels.maximize` (\"Maximize\") when it has none; the name never changes with the stage.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: FloatingPanelToggleState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, FloatingPanelToggleState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: FloatingPanelToggleState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-label",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-labelledby",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "web": [
+          {
+            "name": "key",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-floating-panel-maximize",
+      "dataAttributes": [
+        {
+          "name": "data-pressed",
+          "description": "Present while the panel is maximized."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the button is disabled."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Minimize",
+      "export": "FloatingPanelMinimize",
+      "description": "A toggle button for the minimized stage, pressed while the panel is minimized. Named by its text,\nor by `labels.minimize` (\"Minimize\") when it has none; the name never changes with the stage.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: FloatingPanelToggleState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, FloatingPanelToggleState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: FloatingPanelToggleState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-label",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-labelledby",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "web": [
+          {
+            "name": "key",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-floating-panel-minimize",
+      "dataAttributes": [
+        {
+          "name": "data-pressed",
+          "description": "Present while the panel is minimized."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the button is disabled."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Popup",
+      "export": "FloatingPanelPopup",
+      "description": "The panel: a non-modal dialog placed and sized in its boundary. It takes focus when it opens,\nand the arrow keys move it (Alt and arrows resize it) while it is focused itself.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "initialFocus",
+          "type": "boolean | React.RefObject<HTMLElement | null> | ((openType: InteractionType) => boolean | void | HTMLElement | null)",
+          "default": null,
+          "required": false,
+          "description": "Determines the element to focus when the floating panel is opened.\nBy default, the Popup itself is focused.\n\n- `false`: Do not move focus.\n- `true`: Move focus based on Dialog's default behavior (first tabbable element or popup).\n- `RefObject`: Move focus to the ref element.\n- `function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).\n  Return an element to focus, `true` to use the default behavior, `null` to fall back to the default behavior, or `false`/`undefined` to do nothing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "initialFocus",
+              "via": "input"
+            },
+            "solid": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "web": {
+              "name": "initialFocus",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "finalFocus",
+          "type": "boolean | React.RefObject<HTMLElement | null> | ((closeType: InteractionType) => boolean | void | HTMLElement | null)",
+          "default": null,
+          "required": false,
+          "description": "Determines the element to focus when the floating panel is closed.\n\n- `false`: Do not move focus.\n- `true`: Move focus based on the default behavior (trigger or previously focused element).\n- `RefObject`: Move focus to the ref element.\n- `function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).\n  Return an element to focus, `true` to use the default behavior, `null` to fall back to the default behavior, or `false`/`undefined` to do nothing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "finalFocus",
+              "via": "input"
+            },
+            "solid": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "web": {
+              "name": "finalFocus",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: FloatingPanelPopupState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, FloatingPanelPopupState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: FloatingPanelPopupState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "onKeyDown",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "onKeyUp",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-floating-panel-popup",
+      "dataAttributes": [
+        {
+          "name": "data-open",
+          "description": "Present when the floating panel is open."
+        },
+        {
+          "name": "data-closed",
+          "description": "Present when the floating panel is closed."
+        },
+        {
+          "name": "data-starting-style",
+          "description": "Present when the floating panel begins animating in."
+        },
+        {
+          "name": "data-ending-style",
+          "description": "Present when the floating panel is animating out."
+        },
+        {
+          "name": "data-nested",
+          "description": "Present when the floating panel is nested within a dialog."
+        },
+        {
+          "name": "data-nested-dialog-open",
+          "description": "Present when the floating panel has open dialogs nested within it."
+        },
+        {
+          "name": "data-dragging",
+          "description": "Present while the panel is being dragged."
+        },
+        {
+          "name": "data-resizing",
+          "description": "Present while the panel is being resized."
+        },
+        {
+          "name": "data-maximized",
+          "description": "Present while the panel is maximized."
+        },
+        {
+          "name": "data-minimized",
+          "description": "Present while the panel is minimized."
+        },
+        {
+          "name": "data-topmost",
+          "description": "Present when the panel is in front of every other open panel in the document."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": [
+        {
+          "name": "--panel-x",
+          "description": "The rendered left edge in px from the boundary.",
+          "type": "number"
+        },
+        {
+          "name": "--panel-y",
+          "description": "The rendered top edge in px from the boundary.",
+          "type": "number"
+        },
+        {
+          "name": "--panel-width",
+          "description": "The rendered width in px, once measured or set.",
+          "type": "number"
+        },
+        {
+          "name": "--panel-height",
+          "description": "The rendered height in px, once set; absent while minimized.",
+          "type": "number"
+        },
+        {
+          "name": "--panel-index",
+          "description": "The panel's place in the document's stack of open panels, 0 at the back.",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "name": "Portal",
+      "export": "FloatingPanelPortal",
+      "description": "A portal element that moves the popup to a different part of the DOM.\nBy default, the portal element is appended to `<body>`.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "keepMounted",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to keep the portal mounted in the DOM while the popup is hidden.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "keepMounted",
+              "via": "input"
+            },
+            "solid": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "keep-mounted",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "container",
+          "type": "HTMLElement | ShadowRoot | React.RefObject<HTMLElement | ShadowRoot | null> | null",
+          "default": null,
+          "required": false,
+          "description": "A parent element to render the portal element into.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "container",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "container",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "container",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "container",
+              "via": "input"
+            },
+            "solid": {
+              "name": "container",
+              "via": "prop"
+            },
+            "web": {
+              "name": "container",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: FloatingPanelPortalState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, FloatingPanelPortalState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: FloatingPanelPortalState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "attrs",
+            "reason": "attributes of the portal element, which an `ng-template` cannot carry"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-floating-panel-portal",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "ResizeHandle",
+      "export": "FloatingPanelResizeHandle",
+      "description": "An edge or a corner that resizes the panel with a pointer, the opposite side anchored. Hidden\nfrom assistive technology: Alt with the arrow keys resizes the focused Popup.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "position",
+          "type": "FloatingPanelResizeHandlePosition",
+          "default": null,
+          "required": true,
+          "description": "The edge or corner the handle resizes from, physical.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "position",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "position",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "position",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "position",
+              "via": "input"
+            },
+            "solid": {
+              "name": "position",
+              "via": "prop"
+            },
+            "web": {
+              "name": "position",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: FloatingPanelResizeHandleState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, FloatingPanelResizeHandleState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: FloatingPanelResizeHandleState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-floating-panel-resize-handle",
+      "dataAttributes": [
+        {
+          "name": "data-position",
+          "description": "The edge or corner the handle resizes from."
+        },
+        {
+          "name": "data-resizing",
+          "description": "Present while this handle is resizing the panel."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when `resizable` is false or the stage is not `normal`."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "FloatingPanelRoot",
+      "description": "Groups all parts of the floating panel: a non-modal dialog the user moves, resizes, maximizes\nand minimizes.\nDoesn't render its own HTML element.",
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the floating panel is currently open.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "open",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "open",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "open",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "open",
+              "via": "input"
+            },
+            "solid": {
+              "name": "open",
+              "via": "prop"
+            },
+            "web": {
+              "name": "open",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultOpen",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the floating panel is initially open.\n\nTo render a controlled floating panel, use the `open` prop instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultOpen",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "web": {
+              "name": "default-open",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onOpenChange",
+          "type": "((open: boolean, eventDetails: FloatingPanelRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the floating panel is opened or closed. An Escape whose target is\noutside the Popup is not handled and not reported.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "openChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "openChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onOpenChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onOpenChangeComplete",
+          "type": "((open: boolean) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called after any animations complete when the floating panel is opened or\nclosed.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onOpenChangeComplete",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "openChangeComplete",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onOpenChangeComplete",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "openChangeComplete",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onOpenChangeComplete",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onOpenChangeComplete",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.RefObject<DialogRootActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions.\n- `unmount`: Ends the closing phase of the floating panel after an externally controlled closing animation finishes.\n- `close`: Closes the floating panel imperatively when called.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "handle",
+          "type": "FloatingPanelHandle<Payload>",
+          "default": null,
+          "required": false,
+          "description": "A handle to associate the floating panel with a trigger.\nCan be created with the FloatingPanel.createHandle() method.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "handle",
+              "via": "input"
+            },
+            "solid": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "web": {
+              "name": "handle",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode | PayloadChildRenderFunction<Payload>",
+          "default": null,
+          "required": false,
+          "description": "The content of the floating panel.\nThis can be a regular React node or a render function that receives the `payload` of the active trigger.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        },
+        {
+          "name": "triggerId",
+          "type": "string | null",
+          "default": null,
+          "required": false,
+          "description": "ID of the trigger that the floating panel is associated with.\nThis is useful in conjunction with the `open` prop to create a controlled floating panel.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "triggerId",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "triggerId",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "triggerId",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "triggerId",
+              "via": "input"
+            },
+            "solid": {
+              "name": "triggerId",
+              "via": "prop"
+            },
+            "web": {
+              "name": "triggerId",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultTriggerId",
+          "type": "string | null",
+          "default": null,
+          "required": false,
+          "description": "ID of the trigger that the floating panel is associated with.\nThis is useful in conjunction with the `defaultOpen` prop to create an initially open floating panel.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultTriggerId",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultTriggerId",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultTriggerId",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultTriggerId",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultTriggerId",
+              "via": "prop"
+            },
+            "web": {
+              "name": "defaultTriggerId",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "position",
+          "type": "FloatingPanelPosition",
+          "default": null,
+          "required": false,
+          "description": "The top-left corner of the `normal` stage in CSS px from the boundary's top-left corner.\nWithout `position` and `defaultPosition` the panel is centred in its boundary.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "position",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "position",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "position",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "position",
+              "via": "input"
+            },
+            "solid": {
+              "name": "position",
+              "via": "prop"
+            },
+            "web": {
+              "name": "position",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultPosition",
+          "type": "FloatingPanelPosition",
+          "default": null,
+          "required": false,
+          "description": "The initial position, when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultPosition",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultPosition",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultPosition",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultPosition",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultPosition",
+              "via": "prop"
+            },
+            "web": {
+              "name": "defaultPosition",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onPositionChange",
+          "type": "((position: FloatingPanelPosition, eventDetails: FloatingPanelRootGeometryChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the position changes.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onPositionChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onPositionChange",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onPositionChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "positionChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onPositionChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onPositionChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onPositionCommitted",
+          "type": "((position: FloatingPanelPosition, eventDetails: FloatingPanelRootGeometryChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when a drag or a key that moved the panel ends.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onPositionCommitted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onPositionCommitted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onPositionCommitted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "positionCommitted",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onPositionCommitted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onPositionCommitted",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "size",
+          "type": "FloatingPanelSize",
+          "default": null,
+          "required": false,
+          "description": "The border box of the `normal` stage in CSS px. Without `size` and `defaultSize` the panel\ntakes its content's size until the first resize.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "size",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "size",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "size",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "size",
+              "via": "input"
+            },
+            "solid": {
+              "name": "size",
+              "via": "prop"
+            },
+            "web": {
+              "name": "size",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultSize",
+          "type": "FloatingPanelSize",
+          "default": null,
+          "required": false,
+          "description": "The initial size, when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultSize",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultSize",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultSize",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultSize",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultSize",
+              "via": "prop"
+            },
+            "web": {
+              "name": "defaultSize",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onSizeChange",
+          "type": "((size: FloatingPanelSize, eventDetails: FloatingPanelRootGeometryChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the size changes.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onSizeChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onSizeChange",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onSizeChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "sizeChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onSizeChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onSizeChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onSizeCommitted",
+          "type": "((size: FloatingPanelSize, eventDetails: FloatingPanelRootGeometryChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when a resize or a key that resized the panel ends.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onSizeCommitted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onSizeCommitted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onSizeCommitted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "sizeCommitted",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onSizeCommitted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onSizeCommitted",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "stage",
+          "type": "FloatingPanelStage",
+          "default": null,
+          "required": false,
+          "description": "The stage: `normal`, `maximized` (the boundary's whole box) or `minimized` (the Body hidden).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "stage",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "stage",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "stage",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "stage",
+              "via": "input"
+            },
+            "solid": {
+              "name": "stage",
+              "via": "prop"
+            },
+            "web": {
+              "name": "stage",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultStage",
+          "type": "FloatingPanelStage",
+          "default": "'normal'",
+          "required": false,
+          "description": "The initial stage, when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultStage",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultStage",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultStage",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultStage",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultStage",
+              "via": "prop"
+            },
+            "web": {
+              "name": "defaultStage",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onStageChange",
+          "type": "((stage: FloatingPanelStage, eventDetails: FloatingPanelRootStageChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the stage changes.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onStageChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onStageChange",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onStageChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "stageChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onStageChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onStageChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "minSize",
+          "type": "FloatingPanelSize",
+          "default": "{ width: 120, height: 100 }",
+          "required": false,
+          "description": "The smallest size a resize reaches, in CSS px. The boundary wins over it.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "minSize",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "minSize",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "minSize",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "minSize",
+              "via": "input"
+            },
+            "solid": {
+              "name": "minSize",
+              "via": "prop"
+            },
+            "web": {
+              "name": "minSize",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "maxSize",
+          "type": "FloatingPanelSize",
+          "default": null,
+          "required": false,
+          "description": "The largest size a resize reaches, in CSS px. A `maxSize` below `minSize` is raised to it.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "maxSize",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "maxSize",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "maxSize",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "maxSize",
+              "via": "input"
+            },
+            "solid": {
+              "name": "maxSize",
+              "via": "prop"
+            },
+            "web": {
+              "name": "maxSize",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "boundary",
+          "type": "Element | React.RefObject<Element | null> | \"viewport\"",
+          "default": "'viewport'",
+          "required": false,
+          "description": "The box the panel stays inside: the viewport, or an element that is the Popup's containing\nblock (render the Portal into it and give it `position: relative`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "boundary",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "boundary",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "boundary",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "boundary",
+              "via": "input"
+            },
+            "solid": {
+              "name": "boundary",
+              "via": "prop"
+            },
+            "web": {
+              "name": "boundary",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "draggable",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the panel moves with the DragHandle and the arrow keys.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "draggable",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "draggable",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "draggable",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "draggable",
+              "via": "input"
+            },
+            "solid": {
+              "name": "draggable",
+              "via": "prop"
+            },
+            "web": {
+              "name": "draggable",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "resizable",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the panel resizes with the ResizeHandles and Alt with the arrow keys.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "resizable",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "resizable",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "resizable",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "resizable",
+              "via": "input"
+            },
+            "solid": {
+              "name": "resizable",
+              "via": "prop"
+            },
+            "web": {
+              "name": "resizable",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "step",
+          "type": "number",
+          "default": "1",
+          "required": false,
+          "description": "CSS px per arrow key.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "step",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "step",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "step",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "step",
+              "via": "input"
+            },
+            "solid": {
+              "name": "step",
+              "via": "prop"
+            },
+            "web": {
+              "name": "step",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "largeStep",
+          "type": "number",
+          "default": "10",
+          "required": false,
+          "description": "CSS px per arrow key with Shift.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "largeStep",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "largeStep",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "largeStep",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "largeStep",
+              "via": "input"
+            },
+            "solid": {
+              "name": "largeStep",
+              "via": "prop"
+            },
+            "web": {
+              "name": "large-step",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<FloatingPanelLabels>",
+          "default": null,
+          "required": false,
+          "description": "The toggles' `aria-label`s when their content has no text, over the English defaults.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:open",
+            "reason": "v-model of `open`"
+          }
+        ]
+      },
+      "element": "hamur-floating-panel",
+      "dataAttributes": [],
+      "cssVariables": []
+    },
+    {
+      "name": "Title",
+      "export": "FloatingPanelTitle",
+      "description": "A heading that labels the floating panel.\nRenders an `<h2>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: FloatingPanelTitleState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, FloatingPanelTitleState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: FloatingPanelTitleState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-floating-panel-title",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Trigger",
+      "export": "FloatingPanelTrigger",
+      "description": "A button that opens the floating panel.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "handle",
+          "type": "FloatingPanelHandle<Payload>",
+          "default": null,
+          "required": false,
+          "description": "A handle to associate the trigger with a floating panel.\nCan be created with the FloatingPanel.createHandle() method.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "handle",
+              "via": "input"
+            },
+            "solid": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "web": {
+              "name": "handle",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "payload",
+          "type": "Payload",
+          "default": null,
+          "required": false,
+          "description": "A payload to pass to the floating panel when it is opened.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "payload",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "payload",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "payload",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "payload",
+              "via": "input"
+            },
+            "solid": {
+              "name": "payload",
+              "via": "prop"
+            },
+            "web": {
+              "name": "payload",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "ID of the trigger. In addition to being forwarded to the rendered element,\nit is also used to specify the active trigger for floating panels in controlled mode (with the FloatingPanel.Root `triggerId` prop).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "id",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "id",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "id",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "id",
+              "via": "input"
+            },
+            "solid": {
+              "name": "id",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: FloatingPanelTriggerState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, FloatingPanelTriggerState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: FloatingPanelTriggerState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "web": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "key",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-floating-panel-trigger",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [
+    {
+      "name": "createHandle",
+      "description": "Creates a new handle to connect a FloatingPanel.Root with detached FloatingPanel.Trigger components."
+    },
+    {
+      "name": "DEFAULT_FLOATING_PANEL_LABELS",
+      "description": ""
+    },
+    {
+      "name": "Handle",
+      "description": "Controls a FloatingPanel imperatively and associates detached `FloatingPanel.Trigger` components with a\n`FloatingPanel.Root`. Create one with `FloatingPanel.createHandle()` and pass it to the `handle` prop of the\nroot and of any triggers rendered outside of it.\n\nThe imperative methods take effect only while a root using this handle is mounted; calls made\nbefore a root attaches (or after it unmounts) are ignored."
+    }
+  ],
+  "parity": [
+    {
+      "id": "web:Trigger:id:missing",
+      "message": "web Trigger lacks `id`",
+      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+      "tracked": null
+    },
+    {
+      "id": "web:Backdrop:extra",
+      "message": "web has a Backdrop part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    },
+    {
+      "id": "web:Viewport:extra",
+      "message": "web has a Viewport part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

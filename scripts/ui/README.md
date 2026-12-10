@@ -1,0 +1,24 @@
+# Scripts
+
+Tooling of the UI libraries. Every script runs from the repository root with `bun scripts/ui/<name>.ts`; the verification tiers and
+what runs where are in `docs/design/04-verification.md`.
+
+| Script | What it does |
+| --- | --- |
+| `verify.ts` | The checks of a tier (`change`, `push`, `milestone`). |
+| `test-all.ts` | Every test suite, each in its own Vitest process; `test-quarantine.json` lists quarantined tests. |
+| `test-scripts.ts` | Runs each `scripts/ui/**/*.test.ts` in its own process. |
+| `affected.ts` | Which components a change can affect, per adapter. |
+| `canary.ts` | Breaks a component on purpose to prove the suites fail; `--site` breaks the site once per bug class of 2026-11-04 (`lib/site-canary.ts`) to prove the site checks fail. |
+| `perf/` | Size, runtime and build timings. |
+| `logic-budget.ts` | Adapter logic must not grow past `scripts/ui/reports/` baseline. |
+| `gen-parts.ts`, `gen-parts/` | Writes a component's parts for each framework from its primitive. |
+| `docs/` | Generates and checks the per-component reference (`scripts/ui/reports/docs`); see `docs/README.md`. |
+| `ssr-html/` | Server HTML of every state of a component, compared across the five adapters. |
+| `vitest.config.mts`, `vitest.shared.mts` | The Vitest projects of every UI package; `bun run ui:test` and `bunx vitest --config scripts/ui/vitest.config.mts` read them. |
+| `pack-check.ts` | Packs the packages and bundles one component per framework in a fresh app. |
+| `showcase-check.ts`, `showcase-docs-check.ts`, `showcase-popups-check.ts`, `showcase-select.ts`, `showcase-ssr/` | Showcase and docs-site checks. |
+| `translated-coverage.ts` | Translated tests that the neutral layer already covers. |
+| `sponsors.ts` | Writes `scripts/ui/reports/sponsors.json` for the docs site. |
+| `release/` | Package build and release helpers. |
+| `lib/` | Shared helpers (browser lock, gates, reuse). |

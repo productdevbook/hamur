@@ -1,0 +1,6 @@
+export { ScrollAreaRoot as Root } from './ScrollAreaRoot'
+export { ScrollAreaViewport as Viewport } from './ScrollAreaViewport'
+export { ScrollAreaScrollbar as Scrollbar } from './ScrollAreaScrollbar'
+export { ScrollAreaContent as Content } from './ScrollAreaContent'
+export { ScrollAreaThumb as Thumb } from './ScrollAreaThumb'
+export { ScrollAreaCorner as Corner } from './ScrollAreaCorner'

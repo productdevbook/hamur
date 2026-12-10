@@ -1,0 +1,184 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/avatar/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-avatar",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Image",
+          "tagName": "hamur-avatar-image",
+          "attributes": [
+            {
+              "name": "src",
+              "fieldName": "src",
+              "type": {
+                "text": "string"
+              },
+              "description": "The image source, written after every other prop."
+            },
+            {
+              "name": "src-set",
+              "fieldName": "srcSet",
+              "type": {
+                "text": "string"
+              },
+              "description": "The responsive sources, written before `src`."
+            },
+            {
+              "name": "sizes",
+              "fieldName": "sizes",
+              "type": {
+                "text": "string"
+              },
+              "description": "The sizes of `srcSet`, written before it."
+            },
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the image element stays mounted and loads in place instead of being preloaded."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "src",
+              "type": {
+                "text": "string"
+              },
+              "description": "The image source, written after every other prop.",
+              "attribute": "src",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "srcSet",
+              "type": {
+                "text": "string"
+              },
+              "description": "The responsive sources, written before `src`.",
+              "attribute": "src-set",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "sizes",
+              "type": {
+                "text": "string"
+              },
+              "description": "The sizes of `srcSet`, written before it.",
+              "attribute": "sizes",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "crossOrigin",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "referrerPolicy",
+              "type": {
+                "text": "unknown"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the image element stays mounted and loads in place instead of being preloaded.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onLoadingStatusChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired when the loading status changes."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Fallback",
+          "tagName": "hamur-avatar-fallback",
+          "attributes": [
+            {
+              "name": "delay",
+              "fieldName": "delay",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "How long to wait before showing the fallback. Specified in milliseconds."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "delay",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "How long to wait before showing the fallback. Specified in milliseconds.",
+              "attribute": "delay",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-avatar",
+          "declaration": {
+            "name": "Root",
+            "module": "src/avatar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-avatar-image",
+          "declaration": {
+            "name": "Image",
+            "module": "src/avatar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-avatar-fallback",
+          "declaration": {
+            "name": "Fallback",
+            "module": "src/avatar/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

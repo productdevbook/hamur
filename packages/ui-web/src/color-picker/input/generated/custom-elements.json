@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/color-picker/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-color-picker-input",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "format",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The format of the text. The Root's `format` by default."
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-color-picker-input",
+          "declaration": {
+            "name": "Root",
+            "module": "src/color-picker/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

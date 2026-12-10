@@ -1,0 +1,146 @@
+name: ui verify
+
+# The UI libraries' own suites (`scripts/ui/test-all.ts`): every package builds, every test suite runs in jsdom and in
+# Chromium, the generated parts, docs data and logic budget match their sources, and the showcase examples of each
+# library render on the server and hydrate. Hamur's own `check.yml` does not run them.
+
+on:
+  push:
+    branches: [main]
+    paths: &ui
+      - "packages/ui/**"
+      - "packages/ui-*/**"
+      - "apps/ui/**"
+      - "apps/ui-showcase/**"
+      - "tests/ui/**"
+      - "tests/ui-upstream/**"
+      - "scripts/ui/**"
+      - "tsconfig/ui-base.json"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/ui-verify.yml"
+  pull_request:
+    branches: [main]
+    paths: *ui
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-verify-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TZ: UTC
+
+jobs:
+  # Each heavy suite's Chromium run has a job of its own and the jsdom runs share a few. Within a job the jsdom runs go
+  # one at a time with the builds and checks beside them, then Chromium alone: more than two Vitest processes at once on
+  # 8x16 runs out of memory, and the single-frame tests do not survive a browser sharing CPU with a build.
+  verify:
+    name: verify (${{ matrix.name }})
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-${{ matrix.size || '8x16' }}
+    timeout-minutes: ${{ matrix.timeout || 45 }}
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --ipc=host --init
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 1
+            chromium: "neutral-solid"
+          - name: 2
+            chromium: "neutral-svelte"
+          - name: 3
+            chromium: "neutral-angular,angular"
+            slots: 1
+            size: 16x32
+          - name: 4
+            chromium: "react-next-upstream"
+            builds: "core,dom,react-next,vue,svelte,solid,angular,web"
+          - name: 5
+            chromium: "neutral-vue,vue,svelte,solid,web,neutral-web"
+          - name: 6
+            jsdom: "neutral-solid neutral-svelte"
+          - name: 7
+            jsdom: "neutral-angular react-next-upstream"
+          - name: 8
+            jsdom: "neutral-vue vue,svelte,solid,angular,core,dom,neutral-web"
+            checks: "docs,logic-budget,gen-parts"
+          - name: 9
+            checks: "ui,ui-tests,docs-site"
+    steps:
+      - run: apt-get update -qq && apt-get install -y -qq git >/dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm install -g bun@1.4.5
+      - run: bun install --frozen-lockfile
+      - name: Run the job
+        env:
+          JSDOM: ${{ matrix.jsdom }}
+          CHROMIUM: ${{ matrix.chromium }}
+          CHROMIUM_SLOTS: ${{ matrix.slots }}
+          BUILDS: ${{ matrix.builds }}
+          CHECKS: ${{ matrix.checks }}
+        run: |
+          status=0
+          pids=() names=()
+          run() {
+            local name=$1; shift
+            ( "$@" 2>&1 | sed -u "s/^/[$name] /"; exit "${PIPESTATUS[0]}" ) &
+            pids+=($!) names+=("$name")
+          }
+          tests() {
+            local env=$1 only
+            shift
+            for only in "$@"; do
+              bun scripts/ui/test-all.ts --only "$only" --env "$env" --no-builds --shards 2 --max-reruns 2 || status=1
+            done
+          }
+          [ -z "$BUILDS" ] || run builds bun scripts/ui/test-all.ts --builds-only --only "$BUILDS"
+          [ -z "$CHECKS" ] || run checks bun scripts/ui/test-all.ts --only "$CHECKS" --jobs 1
+          tests jsdom $JSDOM
+          for i in "${!pids[@]}"; do
+            wait "${pids[$i]}" || { echo "FAILED: ${names[$i]}"; status=1; }
+          done
+          BASE_UI_BROWSER_SLOTS=${CHROMIUM_SLOTS:-2} tests chromium $CHROMIUM
+          exit $status
+        shell: bash
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-test-all-logs-${{ matrix.name }}-attempt-${{ github.run_attempt }}
+          path: node_modules/.cache/test-all/*/output.log
+          retention-days: 7
+
+  # Every showcase example, server-rendered, hydrated with no warning, then driven (`showcase-check.ts --ssr` starts its
+  # own server). Desktop only; the mobile viewport runs the same examples again. One job per library.
+  showcase-ssr:
+    name: showcase ssr (${{ matrix.framework }})
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-8x16
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: [react, vue, svelte, angular, solid]
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --ipc=host --init
+    steps:
+      - run: apt-get update -qq && apt-get install -y -qq git >/dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm install -g bun@1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun scripts/ui/showcase-check.ts --ssr --frameworks "$FRAMEWORK" --viewports desktop
+        env:
+          FRAMEWORK: ${{ matrix.framework }}
+        shell: bash

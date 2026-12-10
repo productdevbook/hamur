@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig/ui-base.json",
+  "compilerOptions": {
+    "lib": ["ES2021", "DOM"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "paths": { "@hamur/ui-core/*": ["../../packages/ui-core/src/*"] }
+  },
+  "include": ["**/*.ts", "**/*.mts", "**/*.mjs", "../../package.json", "../../*.mjs", "../../*.mts"],
+  "exclude": ["**/node_modules"]
+}

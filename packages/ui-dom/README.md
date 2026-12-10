@@ -1,0 +1,2032 @@
+# @hamur/ui-dom
+
+The DOM layer of hamur, shared by every adapter: focus management, dismissal, positioning
+(Floating UI), scroll lock, popup stores and controllers, measurements. It reads the DOM only when
+called, so it imports on a server. It is not meant to be used on its own.
+
+This package is a port of [Base UI](https://github.com/mui/base-ui) and is not affiliated with or
+endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
+that notice and adds its own in [`LICENSE`](./LICENSE).
+
+## Portal guard placement
+
+`popups/portalOwner` places a non-modal portal's outside focus guards, `aria-owns` owner and a
+popover trigger's later guard where React's insertion puts them: before the next element or text
+the framework rendered after them in the same parent (comments and blank text are anchors, not
+rendered nodes), and after the portal node only when nothing rendered lies between. Vue, Svelte and Angular call it, and the Popover runtime for its trigger guard; `test/portalOwner.test.ts` covers it in
+jsdom. `focusGuardAria()` gives a focus guard `role="button"` under VoiceOver in WebKit and
+`aria-hidden="true"` elsewhere.
+
+## Escape dismissal after routed handlers
+
+`Dismiss` hears an Escape on the document. A renderer that runs part handlers from its own later
+listener on the document (web) calls `armRoutedEvent(event)` (`popups/dismiss`) from a part's
+capture listener, which also makes the event preventable, and `endRoutedDispatch(event)` once the
+handlers ran: the dismissal waits until then and is dropped when a part handler stopped the event,
+as the stop keeps the event from a framework's root. With no arming, as in the five framework
+packages, it runs as before. The wait is installed by the first `armRoutedEvent`, so a bundle that
+never imports it (every framework package) leaves the routed-key bookkeeping out.
+
+## Toast placement
+
+`placeToasts(toasts, nodesOf, end)` (`toast`) puts each toast's nodes before `end` in the list's
+order, moving only what is out of place; `keepLast(host, end)` keeps `end` the last child of `host`
+when the page appends after it (web's viewport, its end focus guard, when it has no template). A
+renderer whose parts bind after their root (web) sets `observeRoot` on `ToastRenderer`: the root then
+measures its height again when its content or size changes, as Content does.
+
+## Store-fed controlled props
+
+`popups/controlledProp` exports `syncControlledProp(store, key, controlled)`, upstream's
+`ReactStore.useControlledProp` for a popup root's `openProp` and `triggerIdProp`: a defined value
+that differs from the store's is written, `undefined` writes nothing (the store holds the
+uncontrolled value), and the prop is followed both ways. In development the first call per store
+and key takes the mode, and a switch away from it logs upstream's text once per switch. The four
+adapters call it from their pre-render sync, from the first render on; `test/controlledProp.test.ts`
+covers it.
+
+## Focus scope
+
+`popups/focusScope` is the trap half of focus management, shared by `FocusManager` (which
+re-exports it, so no import changed), `TourController` and `FocusTrapController` (decision 54): the
+focus history, `getInteractionType`, `resolveFocusOption` (`initialFocus` and `finalFocus`: `false`,
+`true`, a ref, a function, `null`), `getInitialFocusTarget` (an `autofocus` lookup for the trap
+only), `getReturnFocusTarget` and `focusReturnTarget`, the Tab cycle across containers
+(`getTrapTabbables` without focus guards, `getTrapEntryTarget`, `getTrapEdgeTarget`), `isEmptyTrapTab`
+and `restoreLostFocus`. `popups/markOthers` has `markOthersInert` beside `markOthers` (writes `inert`
+and the marker with their own counters, live regions and elements already inert left alone; its
+`shadowRoots` also marks the other children of each open shadow root holding a kept element); only
+the trap calls it, the popups keep `aria-hidden` and do not bundle it (BN-584).
+
+## Combobox root controller
+
+`combobox` exports `ComboboxRootController(getParams, store)`, the root's selection path:
+`setSelectedValue` (the consumer's `onSelectedValueChange`, which may cancel, then the adapter's
+own state, the store's `selectedValue` with the controlled value winning, and the input fill),
+`handleSelection` (an item press: links, the multiple-mode toggle, the filter clear, the close)
+and `requestSubmit`, and the highlight and index path: `setIndices` (the store's active and
+selected indices, and the `onItemHighlighted` report a set active index makes), `emitHighlight`
+(reports once per change, a clear only after a highlight; `lastHighlight` reads it) and
+`syncSelectedIndex(input)` (the selected index in the rendered list's coordinates, from the
+adapter's effect, which passes the values it tracks), and the input value path: `setInputValue`
+(the consumer's `onInputValueChange`, which may cancel, then the typed query's flags, highlight
+request and list scroll reset, and the adapter's own state; `hadInputClear` reads whether it was a
+clear), `handleInterruptedReopen` (a reopen during the close's exit animation),
+`syncInputToSelectedLabel` (one write per update until `releaseSelectedLabelSync`, scheduled by
+`scheduleSelectedLabelSyncRelease`, a microtask by default) and
+`syncInputAfterItemsOrLabelChange`, and the hidden input's autofill: `handleAutofill(event)`
+(`none` writes the input value, `single` selects the item the autofill names by serialized value,
+label or rendered text, `multiple` ignores it; disabled, read-only and prevented autofills too)
+and `syncHiddenInput(element)`, which binds its `input` listener to the hidden input (`null` and
+`dispose()` unbind it; the mirror calls `handleAutofill` from React's `onChange` instead).
+`getParams()` is read on every call; the adapter passes its state setters,
+`onItemHighlighted`, `onInputValueChange`, the rendered values, its refs and its elements there.
+`test/comboboxRoot.test.ts` covers it in jsdom.
+
+`createComboboxValueState(host, props, stringifyValueLabel)` makes the root's two controlled pairs
+with core's `createControllableState` over the adapter's `ReactiveHost`: `selectedValue` (an empty
+array by default in multiple mode, `null` otherwise) and `inputValue` (in single mode without an
+input value prop, the selected value's label, read once; `initialInputValue` reads it).
+`getProps()` returns the five props it reads (`() => props` in Vue and Solid), called on every
+read so the reads track.
+
+## Drawer viewport controller
+
+`drawer-viewport` exports `DrawerViewportController(getParams, store)`, the drawer viewport's
+swipe logic: the swipe-to-dismiss gesture on the popup (it owns the `SwipeDismissController`), the
+release on and between snap points, the touch arbitration with scroll containers (a non-passive
+`touchmove` listener on the document while open), the swipe progress the backdrop, the provider
+and a parent drawer follow, and the check on the next frame of a controlled dismiss. The adapter
+passes the viewport's pointer and touch events to `handlePointer*` and `handleTouch*`, calls
+`syncTouchMoveListener`, `syncSnapPointProgress`, `syncParentSwipeProgress`, `syncOpen` and
+`syncUnmount` from its effects, and keeps `setSwipeRelease(value, sync)` and
+`onSwipeStateChange` as its own state writes. The viewport context reads `getDragStyles()` and
+`setSwipeDismissed`. Upstream's Drawer tests cover it through the mirror and the neutral layer.
+
+## Drawer virtual keyboard controller
+
+`drawer-virtual-keyboard` exports `DrawerVirtualKeyboardController(getParams)`, the logic of
+`Drawer.VirtualKeyboardProvider`: it tracks the focused field, measures the visual viewport,
+writes `--drawer-keyboard-inset` on the viewport, adds scroll slack and aligns the field above the
+keyboard, pins the page while a modal drawer is open, and turns a tap on a field into a
+synchronous focus. The adapter calls `syncListeners()` from an effect on `open`, `mounted`,
+`modal`, `nestedDrawerOpen` and `viewportElement`, runs its cleanup, calls `dispose()` on unmount,
+and provides the controller as the viewport's virtual keyboard (`DrawerViewportVirtualKeyboard`).
+Upstream's `DrawerVirtualKeyboardProvider` tests cover it in Chromium through the mirror and the
+neutral layer.
+
+## Primitive binding runtime
+
+`src/primitive/bind.ts` binds a kernel part (`@hamur/ui-core`'s primitive, BN-433) to an
+element: `bindPart(instance, slot, element, props, { presence })` returns an unbind function with
+`update(props)`, which calls the watchers a `bind` registered with `part.watchProps(fn)` when the
+props object is new, and `watching`, true once one has registered (a renderer then calls `update`
+with a new object after each evaluation of the part, once the DOM is patched); `presence: false` (a capability's part, a hidden input) leaves at once with no
+enter or exit styles. It listens for the slot's `on` events and its `press`, running the user's handler
+from `props` first and skipping ours only after `preventBaseUIHandler()`; a click presses, and on
+an element that is not a native button Enter (on keydown) and Space (on keyup) dispatch the click.
+Once the instance is awake it writes `live` attributes to the element with no render, runs `bind`,
+and holds an absent part present until its exit animation ends (`data-starting-style`,
+`data-ending-style`). An asleep instance gets only its listeners on the element: no document or
+window listener, no subscription, no `bind`. A part whose element another component renders
+(`outer: true`) handles the element's own events in the capture phase, so its handlers run before
+that component's whichever binds first; `listen(element, type, listener, capture)` then gets one
+call per phase. A keyed part holds its key while bound (`PartHandle.retain()`), so the instance
+forgets a key made per mount once its last element is unbound. `test/primitive/bindPart.test.ts`
+runs it in jsdom. Its size in the floor
+is the `kernel + bindPart` row of `bun scripts/ui/perf/index.ts floor`.
+
+`src/primitive/fieldControl.ts` is `FieldControlLink`, a control's side of its Field for a renderer
+(BN-443): `prepare(input)` derives the Field state, ids and label references from what the root read
+in render, `write(params)` puts them in the instance, and `sync(params)`, once per commit, runs each
+step whose inputs changed (focus ownership, the field control and labelable id registrations, the
+filled and dirty state, change validation, the `<label>` lookup, the `fieldLabel` and
+`fieldDescription` ids); the instance's `destroy()` undoes them. React's `formControl` uses it.
+For a native control (`fieldControl`'s `nativeValue`, Input, BN-467) it does what Field.Control did:
+`changed(event)` after the author's change handler runs `changeValue`, then, while uncontrolled, the
+dirty and filled state and the change validation (skipped when the event's default was prevented or
+the change canceled); `keydown(event)` validates on Enter, after the Form's implicit submission when
+the input submits that Form; `blurred()` commits the element's value in the `onBlur` mode and again
+once a controlled blur handler normalized it; `sync` registers the element's value as the Field's
+`getValue` and sets filled from it while uncontrolled.
+`NativeControl` is the same three steps (`changed`, `keydown`, `blurred`, a `props(chain, options)` that
+adds them and the live controlled `value`, and `getValue`) for a renderer that reads its Field and Form
+in its own reactive code instead of calling `prepare` and `sync` (Solid's): it takes the Field and the
+Form (or a function of them), reads the name and the controlled value from the instance's options, and
+with `revert` writes a controlled value the author did not take back to the element once the
+renderer's pending updates ran. `fieldControl`'s `attachControl` focuses an element bound with the
+`autofocus` attribute, which a renderer that sets the attribute and not `focus()` relies on. `isDefaultValue(instance)` (`bind.ts`) says
+whether a slot's `value` attribute is the element's default (the controlled `value` left unset),
+React's `defaultValue`. An author's `aria-label` drops the Field label's `aria-labelledby` only
+when the capability's `ariaLabelWins` is set (Switch; Input renders both, as Field.Control).
+With `focusParts` the control's own focus and blur leave the Field to the parts, `idOnRoot` keeps the
+`id` option off the control's id, `filled: false` skips the filled state, and the dirty state
+compares an array value by its items (`isFieldValueDirty`, Slider, BN-477).
+
+`bindPart` keeps each bound part's context, with its `instance` and `slot`, in the realm's `parts`
+map until it is unbound, mapped to its `dispatch` (BN-455): the agent bridge reads the elements from
+it and presses a part through it.
+
+A primitive module here may export `<camel id>Samples`, the server HTML state space's values for its
+`string`, `number` and `value` options, as in `@hamur/ui-core` (BN-625), and `<camel id>Tree`, the
+part tree the server HTML is built from (BN-626); no renderer reads either.
+
+## Agent bridge
+
+`createAgent({ allow, timeout })` and `agentTools(primitives)` (`src/agent/index.ts`, exported from
+the index; BN-455) wire core's bridge to the page reader `createPageReader()`: visibility
+(`checkVisibility`, else the computed `display` up the tree), the marks read from the element and
+its ancestors (`data-agent-hidden` leaves the component out, `data-agent-secret` redacts its values,
+`data-agent-confirm` asks `allow`, a misspelled `data-agent-*` warns in development), the accessible
+name of the component's element, its document order, and a `press` that runs the part's handlers
+through `dispatch` with an undispatched `click` event. Labels and texts are cut to 200 characters.
+The scenarios are `tests/ui/src/agent/`, run by `test/agent.test.*` in the five
+packages.
+
+`registerTools(agent, { allow, prefix })` (BN-545, decision 93) registers the agent's `snapshot`,
+`query` and `act` with the browser's agent through WebMCP's `document.modelContext.registerTool`
+(never `navigator.modelContext`), named `<prefix>snapshot`, `<prefix>query` and `<prefix>act`
+(`prefix` default `ui.`, checked against the draft's name rule in development), with `agentTools`'
+schemas of the primitives kept when it runs, `readOnlyHint` on the first two, `consequentialHint`
+on `act` and `untrustedContentHint` on all three. `allow` is required and asked for every step the
+browser's agent runs, after the agent's own `allow` on a step inside `data-agent-confirm`; the
+`signal` WebMCP passes to `execute` cancels a step still waiting on either. It returns the
+unregister, which aborts the one signal of the three registrations; where the document has no
+`modelContext` it registers nothing. `NotAllowedError` and `AbortError` rejections are silent, any
+other warns in development. Its own tests are `test/registerTools.test.ts`.
+
+## Popover primitive
+
+`src/popover.ts` is `popoverPrimitive` (BN-442): the options, the kernel state the parts render, the
+slots of every Popover part, `popoverTags`, `PopoverHandle` and `createPopoverHandle`. The slots'
+`bind` and `on` call the runtime, `src/popups/popoverRuntime.ts`, which keeps Popover's store and
+runs the popup layer's open path (`createPopup({ preset: popoverPreset, store, features: [], host })`
+with its own `wait` for `preventUnmountOnClose`), positioning (`src/popups/anchoredPosition.ts`,
+Floating UI as a class), the focus manager, hover, the scroll lock, the backdrop and the portal's
+guards. The marking of outside elements waits for the portal's outside guards when an open turns
+them on, and positioning's result carries the size vars `size()` measured, so a renderer that
+writes the whole style keeps them. A closed Popover without a handle is asleep. An initial open state and the document
+listeners wait until a part first binds an element, so a runtime built in a render that never
+commits (a server render) leaves nothing behind. `createPopup` takes `store` and `features` in
+place of the layer's own, and its host may give `wait(done, opening)`; the runtimes, which always
+give a `store`, call `popupLayer(config)`, which builds the layer's own store only through the
+fallback `createPopup` passes; the focus manager takes
+`getFocusedBeforeOpen`. Tests: `test/primitive/popover.test.ts` (the id references, 100
+closed popovers with no document listener) and `test/popups/popup.test.ts`. For Popconfirm it
+exports `popoverState`, `buttonProps`, `buttonAttrs` and `ButtonProps`, and `PopoverHandle`'s
+constructor takes an optional component name for its development messages (default `'Popover'`).
+
+A Positioner bound with no Portal of its instance bound by the end of that task (decision 91,
+BN-547) is in place. For every runtime on it (BN-549: Popover, Tooltip, PreviewCard, Menu with its
+submenus, ContextMenu and Menubar, NavigationMenu, Select, Combobox with Autocomplete and
+MentionInput, Tour, and the primitives on Popover's Positioner), `createPopupPositioner` applies
+`topLayerFeature` (`src/popups/popup-features.ts`), which sets `popover="manual"`, shows the element
+while `mounted` and hides it after the exit, each only when `:popover-open` differs, and puts the
+reset of the UA popover box before the placement in `positionerStyle`. The reset is also the kernel
+key `topLayerBox`, for a style that replaces the placement (Select's `alignItemWithTrigger`, Tour's
+centered step). Without `showPopover` it sets no `popover` and places the element `fixed` with
+`z-index: 2147483000`. In place the Positioner counts as kept mounted. A portaled Positioner that
+opens while an in-place one is shown warns once in development (`warnBeneathTopLayer`). Toast's
+Positioner is its own. A Toast Viewport with no Portal of its instance bound (BN-550) joins the top
+layer through `topLayerFeature(element, 'Toast', true)` while it holds a toast and loses `popover`
+after the last one; a layer kept on top is shown again after each other one that joins, unless that
+one is inside it. Tests: the shared `topLayerConformanceTests`
+(`tests/ui/src/top-layer/`) in each component's `<Name>TopLayer.test.tsx`, and
+`packages/ui-react/test/popover-top-layer.test.tsx`.
+
+## Tooltip and Preview Card primitives
+
+`src/tooltip.ts` is `tooltipPrimitive`, `tooltipProviderPrimitive` (a root with no element whose
+`api` is the delay group; each trigger takes the nearest provider's instance as `provider`),
+`tooltipTags`, `TooltipHandle` and `createTooltipHandle` (BN-479). `src/preview-card.ts` is
+`previewCardPrimitive`, `previewCardTags`, `PreviewCardHandle` and `createPreviewCardHandle`. Their
+runtimes, `src/popups/tooltipRuntime.ts` and `src/popups/previewCardRuntime.ts`, sit on what every
+popup runtime shares: `src/popups/popupRuntime.ts` (`createPopupRuntime`, `RuntimeStore`,
+`wakeClaim`, `retainedRuntime`), `src/popups/popupPositioner.ts` (`createPopupPositioner`: the
+positioner and arrow bindings of an anchored popup, apart so that Dialog's bundle has no Floating
+UI), `src/popups/popupPositionerViewport.ts` (`createPositionerViewport`: the anchored Viewport's
+binding with its auto-resize and morph, passed by Popover, Tooltip, Menu and Preview Card only, so
+Select, Combobox and Tour leave it out), `src/popups/popupSlots.ts` (the kernel keys and the shared
+attributes) and `src/popups/primitiveHandle.ts` (`PrimitiveHandle`, which Dialog's and Tour's
+handles extend; Popover's, Menu's, Tooltip's and PreviewCard's extend `popups/anchoredHandle`'s
+`AnchoredHandle`, whose `open(triggerId)` throws for an unknown trigger id where the others warn). Tooltip's `popup` capability has `tree: false`: no floating tree node. Hover after the
+waking event runs from native listeners the runtimes add in `bind`. Tests:
+`test/primitive/tooltip.test.ts` and `test/primitive/preview-card.test.ts` (100 closed instances
+with no document listener; the first hover opens only its own).
+
+## Dialog and Alert Dialog primitives
+
+`src/dialog.ts` is `dialogPrimitive`, `alertDialogPrimitive`, `dialogTags`, `DialogHandle`,
+`createDialogHandle`, `AlertDialogHandle` and `createAlertDialogHandle` (BN-480). Their runtime,
+`src/popups/dialogRuntime.ts` (`createDialogRuntime(kernel, mode)`, `connectNestedDialogs`,
+`DialogStore`), runs the popup layer's open path with the mode's preset, the dismissal of the
+topmost dialog, the scroll lock, the focus layer (`src/popups/popupFocus.ts`, shared with
+Popover) and the press triggers (`src/popups/popupTrigger.ts`, shared with Popover). The `popup`
+capability has `tree: false` and `nest: 'dialog'`: the renderer gives each root the enclosing root
+of the family as `renderer.parent`, and the family's parts find the nearest root of either
+primitive. Every popup runtime sets `actionsRef` itself. The dialog family's kernel state is
+`popupOpenState` (`src/popups/popupSlots.ts`); `popupRuntimeState` adds the keys only an anchored
+popup's Positioner, Arrow and Viewport read (`side`, `positionerStyle`, `viewportKey` and the rest). Tests: `test/primitive/dialog.test.ts`
+(100 closed instances with no document listener; the first press opens only its own).
+
+A Popup bound with no Portal of its instance bound by the end of that task (decision 91, BN-548)
+is in place: the runtime puts the Viewport around it, or the Popup itself, in the top layer
+through `topLayerGroup` (`src/popups/popup-features.ts`, on `topLayerFeature`). The Backdrop and the
+internal backdrop of a modal dialog (before the placed element, in the top layer) join below it
+and are shown first; a Backdrop shown after the placed element makes it shown again above it, the
+focused element kept. Nothing resets the UA popover box of the Popup, Viewport or Backdrop (the
+internal backdrop resets its own), and without `showPopover` nothing is set. In place the trigger
+is never marked `aria-hidden`. The runtime gets `topLayerGroup` as its `topLayer` option from
+Dialog, AlertDialog and Spotlight (`src/dialog.ts`) and Drawer (`popups/drawerRuntime.ts`);
+FloatingPanel passes none, so it stays in place and its bundle has none of the top-layer code
+(BN-584). Tests: the shared `topLayerConformanceTests`
+(`tests/ui/src/top-layer/`), run by `src/dialog`, `src/alert-dialog`,
+`src/drawer`, `src/spotlight` and `src/popover` there.
+
+## Drawer primitive
+
+`src/drawer.ts` is `drawerPrimitive`, `drawerTags`, `drawerProviderPrimitive`,
+`drawerProviderTags`, `DrawerHandle` and `createDrawerHandle` (BN-482), and the adapters a renderer
+gives its upstream-shaped contexts: `drawerContext(instance)`, `drawerVirtualKeyboard(instance)`,
+`nearestDrawer` and `parentDrawer`. The runtime, `src/popups/drawerRuntime.ts`, is Dialog's in its
+`drawer` mode (`createDialogRuntime(kernel, 'drawer', extension)`) plus the snap points, the
+heights and swipes nested drawers report, the popup's measurement and styles, the swipe areas
+(registered as triggers), the provider's registry and Android's `CloseWatcher`. The viewport's
+bind runs the two controllers below. The touch helpers that were `src/drawer.ts` are
+`src/drawer-touch.ts`. Tests: `test/primitive/drawer.test.ts` (100 closed drawers with no document
+listener; the first trigger press opens only its own).
+
+## Roving focus
+
+`src/roving-focus.ts` is `createRovingFocus(getParams)`, a roving tab stop with no framework over
+`CompositeListController` and `CompositeRootController` (BN-450): the group's element and its
+items register, each item learns whether it holds the stop (`onTabStopChange`), and the group's
+element routes its keys, focus, pointer and blur events to it. Registrations apply as soon as the
+group is attached. `rovingFocusRoot(config)` is the group's behavior (api `roving`, `setRtl`);
+`rovingFocusItem(config)`, re-exported from core, is the item's (`tabStop` state). Tests:
+`test/roving-focus.test.ts`.
+
+## Toggle Group and Radio Group primitives
+
+`src/toggle-group.ts` is `toggleGroupPrimitive`, `toggleGroupTags` and `toggleGroupDocs`;
+`src/radio-group.ts` is `radioGroupPrimitive`, `radioGroupTags`, `radioGroupDocs` and
+`RadioGroupFieldLink` (BN-483). Each group is a `rovingFocusRoot`; Toggle and Radio link the
+group's instance (`setGroup`) and join its roving focus. `src/primitive/groupField.ts` is
+`GroupFieldLink(instance, kind)`, the Field link CheckboxGroup and RadioGroup share.
+
+## Toolbar primitive
+
+`src/toolbar.ts` is `toolbarPrimitive`, `toolbarTags` and `toolbarDocs` (BN-484): a
+`rovingFocusRoot` whose buttons, inputs and links are repeated slots of its instance, told apart by
+a renderer-filled `key` (`rovingFocusSlots`, in `src/roving-focus.ts`: `tabStop` holds the key of
+the item with the tab stop). A ToggleGroup in a Toolbar joins the Toolbar's engine
+(`setToolbar(inToolbar, disabled, roving)`). `rovingCompositeRoot(roving, index)` and
+`rovingCompositeList(roving)` give an engine the shapes of the composite root and list contexts
+that the components a Toolbar renders still read (a Menu.Trigger). The engine takes two
+registrations of one element (a Toolbar.Button rendering a Toggle): the group's own item's
+metadata is published whichever registers first (a `nested` item, one through
+`rovingCompositeList` or a ToggleGroup's Toggle in a Toolbar, ranks below it), and both hear the
+tab stop.
+
+## Tabs primitive
+
+`src/tabs.ts` is `tabsPrimitive`, `tabsTags` and `tabsDocs` (BN-485), beside the helpers the other
+renderers still import (`TabsListObserver`, `TabPressTracker`, `computeTabActivationDirection`,
+`getTabIndicatorGeometry`). The tab list is the `rovingFocusRoot` (its `list` slot), the tabs are
+`rovingFocusSlots` keyed by a renderer-filled `key`, and their metadata (`disabled`, `id`, `value`)
+is the tab map the panels' `aria-labelledby`, the indicator and the uncontrolled fallback
+(`TabsValueReconciler`) read. A panel registers its id for `aria-controls` and its index as it is
+bound, and runs its enter and exit as state (`entering`, `exiting`). `rovingFocusSlots` takes an
+equal plain metadata object as unchanged.
+
+## Toast primitive
+
+`src/toast.ts` is `toastPrimitive`, `toastTags`, `toastManagerOf(instance)`, `ToastStore`,
+`toastSelectors`, `swipeDirections` and `toastPlacement` (BN-481), beside the controllers it had.
+The runtime, `src/popups/toastRuntime.ts` (`toastApi`, `createToastRuntime`), is one per instance
+for its life: a destroy (an unmount, StrictMode's, a hidden `<Activity>`) suspends the timers and
+the manager subscription, and `commit` resumes them with the time left. Each root runs the popup
+layer with `toastPreset` (it leaves after its animations once closed); the viewport's bind
+connects the document and window listeners; titles and descriptions write their ids into the
+store as they bind. The `toast` capability names `guard` and `announcer`, which have no exit.
+
+## Popconfirm
+
+`src/popconfirm.ts` is `popconfirmPrimitive`, `popconfirmTags`, `PopconfirmHandle` and
+`createPopconfirmHandle`: Popconfirm, a component upstream does not have
+(`docs/design/log/popconfirm.md`, decision 87), built on `popoverPrimitive`. Options: Popover's,
+with `modal` defaulting to `'trap-focus'`, and `onConfirm`. State: `popoverState` plus `pending`.
+Slots: Popover's without `backdrop`, `viewport` and `close`; the Trigger without `openOnHover`,
+`delay` and `closeDelay`; the Popup with `role="alertdialog"` and `data-pending`; the Title counted
+as it binds; and `cancel` and `confirm`, buttons with `data-disabled` and `data-pending`, Confirm
+with `aria-disabled` while pending. The `api` calls Popover's with the kernel context whose
+`options.onOpenChange` cancels an outside press, a focus-out and a trigger press while pending, and
+returns Popover's runtime (an object inheriting it, one per runtime, so StrictMode's kept runtime
+keeps it) with `confirm`, `cancelPress`, `bindPopconfirmPopup`, `bindCancel`, `bindTitle` and
+`abort`. The Popup's `bind` hands `bindPopup` its part with an `initialFocus` that resolves
+Popover's default to the bound Cancel, else the Popup, and warns once per root (in development)
+when it opens with no Cancel or no name. A pending confirm's `AbortController` is aborted when the
+store's `open` turns false and when the instance is destroyed; a settlement after that is ignored,
+and a rejection is passed on through the promise it chains. `PopconfirmHandle` is `PopoverHandle`
+named `'Popconfirm'`. No line of `src/popups/` changes. Tests: `test/popconfirm.test.ts` in Node;
+the behaviour is the neutral suite in `tests/ui/src/popconfirm/`. The index also
+exports `popoverPrimitive` and `popoverTags`, which that test compares against.
+
+## Spotlight
+
+`src/spotlight.ts` is Spotlight, a command palette upstream does not have
+(`docs/design/log/spotlight.md`, decision 88, BN-541; `docs/design/log/as-built/541-core.md`):
+`spotlightPrimitive` and `spotlightTags` read `dialogPrimitive.definition` (the Root and Dialog's
+parts), and `spotlightCommandPrimitive` and `spotlightCommandTags` read
+`autocompletePrimitive.definition` (Input, List, Group, GroupLabel, Item, Separator, Empty and
+Status). Two instances, because one primitive cannot hold two `popup` capabilities and both
+runtimes write `open`, `mounted` and `transitionStatus`; the command one keeps the name
+`autocomplete`. The renderer makes the command instance inside the Popup with
+`createSpotlightCommandOptions(rootInstance)`, which forces the inline, always open, auto
+highlighted list mode and routes the query and the item press to the Root. The Root holds the
+query (row 30: cleared on each open), registers `hotkey` through `registerHotkey` once it has
+hydrated (one registration per Trigger, with the Trigger as `control`, or one without, and one more
+while open), closes on an item press with `'item-press'` unless the Item has
+`closeOnClick={false}`, makes the Input the Popup's default initial focus, and warns once per root
+in development. Item writes `aria-selected="true"` while highlighted; Status has `delay` and the
+state `{ count, settled }`. `SpotlightHandle` is `DialogHandle` named `'Spotlight'`
+(`DialogHandle` now takes the name). No line of `src/popups/` or `src/internals/` changes. Tests:
+`test/spotlight.test.ts` in Node and `test/primitive/spotlight.test.ts` in jsdom; the behaviour is
+the neutral suite in `tests/ui/src/spotlight/`.
+
+## Combobox and Autocomplete primitives
+
+`src/combobox-primitive.ts` is `comboboxPrimitive`, `comboboxTags` and the pieces Autocomplete
+shares (`comboboxSharedOptions`, `comboboxUses`, `comboboxSlots`, `comboboxState`, `comboboxApi`,
+`ComboboxKind`); `src/autocomplete.ts` is `autocompletePrimitive` and `autocompleteTags` (BN-490).
+Both run `createComboboxRuntime(kernel, host)` (`src/popups/comboboxRuntime.ts`) on
+`createPopupRuntime` with `comboboxPreset`: the store, the input's and the trigger's presses
+(`createClick`, `mousedown-only` on the input), `Dismiss`, the focus manager of a popup that holds
+the input, the anchored placement with the modal scroll lock and internal backdrop, and the
+filtering of the `items` prop. The highlight and its keys are the listbox engine's (`listboxRoot`
+on the `input` slot, virtual focus); a press goes through the engine's `pressItem` to its `commit`,
+which applies it with `ComboboxRootController.handleSelection`. A `ComboboxKind` says how a kind
+reads its selection and input value: Combobox has the controlled `value` and `inputValue`,
+Autocomplete the controlled `value` (the input's) with inline completion in `inlineValue`. A change
+a render writes runs the runtime's effects on the root's commit (`api.commit()`, with
+`api.deferredVersion()` in the renderer's commit deps), as upstream's layout effects; `afterEffects`
+runs after them, and `ComboboxKind.setup` follows what a kind needs beside the runtime; the setup
+runs inside `api.holdEffects`, so what it asks of `afterEffects` waits for the root's first commit
+even when a renderer builds the api outside a render (BN-596).
+Three internal options, off while unset, serve a component built on the combobox (MentionInput,
+BN-566): `inputQuery` (the input is the caller's: the query filters, the runtime never writes the
+input, binds it with `api.bindDetachedInput` and sees what `api.detachedInputEvent` forwards),
+`caretAnchor` (the input's character the popup anchors to, `createTextControlAnchor` of
+`src/popups/textControlAnchor.ts`, client only) and `onItemPress` (a press calls it in place of
+selecting; `api.clickHighlightedItem` presses the highlighted item).
+`PopupRuntimeConfig.animatedElement` names the element the transitions wait for (an inline list's
+dialog). Tests: `test/primitive/combobox.test.ts`, with 100 asleep instances of each.
+
+## Avatar primitive
+
+`src/avatar.ts` is `avatarPrimitive` and `avatarTags` (`{ root: 'span', image: 'img', fallback:
+'span' }`, re-exported as `primitive` and `tags` from `src/avatar/primitive.ts`, BN-469) beside
+`preloadImage` and `getRenderedImageStatus`. The image's status is the instance's state, so Root,
+Image and Fallback read one value. The Image's slot props are its source props, `keepMounted` and
+`onLoadingStatusChange`, the Fallback's `delay`; both slots are the `avatar` capability's, so the
+binding runtime adds no presence styles and the runtime in the primitive's `api` writes the
+image's enter and exit as state (`transitionStatus`, `data-starting-style`, `data-ending-style`,
+the exit waiting for the element's animations). A renderer runs `api.image()` (the preload, or
+with `keepMounted` the element's status) when the Image mounts and when a source prop,
+`keepMounted` or its `render` element changes, `api.mountImage()` over the Image's life (its
+unmount sets `idle`), and `api.fallback()` (the delay, the runtime's `Timeout`) when the Fallback
+mounts and when `delay` changes; each reads its part's props from the part's last evaluation
+(`PartHandle.props`, core). A status reported last stays silent, `idle` is never reported. The
+runtime survives a destroy and keep in the same task, as presence's. A `keepMounted` image whose
+`render` drops the ref reports its `load` and `error` through the Root's capture listeners
+(`attachRoot`, the Root's `bind`). Tests:
+`test/primitive/avatar.test.ts`.
+
+## Collapsible primitive
+
+`src/collapsible.ts` is `collapsiblePrimitive` and `collapsibleTags` (`{ root: 'div', trigger:
+'button', panel: 'div' }`, re-exported as `primitive` and `tags` from
+`src/collapsible/primitive.ts`, BN-471) beside `CollapsiblePanelController`, which Accordion and
+the renderers not yet moved keep using. The options are `open` (controlled, `defaultOpen`,
+`onOpenChange` with `trigger-press` and `none`), `disabled` and `renderer` (`{ flushSync }`, so
+the end of a close commits before paint). The Trigger is `pressable` with `aria-expanded` and
+`aria-controls` (a `ref` to the panel while open); the Panel is the `collapsible` capability's
+slot, so the binding runtime adds no presence styles: the runtime in the primitive's `api` writes
+the root's transition status in frames of the shared `AnimationFrame` scheduler (upstream's
+`useTransitionStatus`, so the close pass's frame never runs in the frame that wrote `ending`) and
+runs the controller's layout,
+`hidden="until-found"`, open-complete and close passes after each commit of the panel
+(`watchProps`), with the measured size as state (`--collapsible-panel-height`, `-width`). A
+`beforematch` opens through `onOpenChange` with the `none` reason. A renderer gives the Panel
+`getCollapsiblePanelAnimationOverride(instance)` (`animation-name: none` while an initially open
+or Activity-revealed panel must not replay its keyframes) after the author's style. Tests:
+`test/primitive/collapsible.test.ts`.
+
+The panel runtime is `collapsibleApi(kind)`, shared with Accordion's items (BN-486): a
+`CollapsibleKind` says where `open` comes from, the panel's flags, whether a press writes the
+state itself, and how a change runs its callbacks. `getPanelAnimationOverride(kind, instance)` is
+the override for any kind.
+
+## Accordion primitive
+
+`src/accordion.ts` is two primitives (BN-486). `accordionPrimitive` (`accordionTags`, `{ root:
+'div' }`) holds `value` (controlled, `[]` by default, `trigger-press` and `none`), `multiple`,
+`disabled`, `hiddenUntilFound`, `keepMounted` and the deprecated `orientation` and `loopFocus`,
+which only write `data-orientation`: there is no roving focus. Its items register their elements
+with a `CompositeListController` for `data-index`. `accordionItemPrimitive`
+(`accordionItemTags`: `root`, `header` (`h3`), `trigger` (`button`), `panel`) is a Collapsible
+whose `open` is whether the root's `value` holds the item's `value`; the renderer gives it the
+root's instance as the internal option `root` (a `linked` state key from then on) and a generated
+`value` when the author gives none. A press runs the item's `onOpenChange`, then the root's
+`onValueChange` with the same details. The panel exposes `--accordion-panel-height` and `-width`;
+a renderer gives it `getAccordionPanelAnimationOverride(instance)` after the author's style.
+`accordionDocs` names the item's primitive on its parts (`primitive`), which
+`scripts/ui/docs/primitive.ts` reads.
+
+## Scroll Area primitive
+
+`src/scroll-area.ts` is `scrollAreaPrimitive`, `scrollAreaTags` (`root`, `viewport`, `content`,
+`scrollbar`, `thumb`, `corner`, all `div`) and `scrollAreaDocs` (BN-487), beside the controllers
+and helpers the other renderers still import (`ScrollAreaRootController`,
+`ScrollAreaViewportController`, `observeScrollAreaContent`, `handleScrollbarTrackPress`,
+`listenToScrollbarWheel`). The state is the root's: the scrolling, hover and touch flags, whether
+a scrollbar was measured, the thumb and corner sizes, the hidden state and the overflow edges.
+The api runs both controllers over the elements each slot's `bind` attaches, and measures again
+in a microtask after a part attaches and on a change of the hidden state, the direction
+(`renderer.rtl`) or `overflowEdgeThreshold`. A scrollbar is present while its axis overflows or
+with `keepMounted`, the corner while both do; a thumb takes its scrollbar's `orientation` from the
+renderer. `rootId` (internal) names the viewport's and scrollbars' `data-id`. The root's
+`pointerover` and `pointerout` stand for React's enter and leave.
+
+## Radio primitive
+
+`src/radio.ts` is `radioPrimitive` and `radioTags` (`{ root: 'span', indicator: 'span' }`,
+re-exported as `primitive` and `tags` from `src/radio/primitive.ts`, BN-474) beside
+`getRadioRootProps`, `getRadioInputProps`, `resolveRadioState` and `RADIO_DEFAULTS`, which the
+renderers not yet moved keep using. The options are `value`, `id`, `disabled`, `readOnly`,
+`required` and `nativeButton`; the group is state: a renderer's `radioParent` capability writes
+`api.setParent(parent)` (`RadioParent`: the group's checked value, `disabled`, `readOnly`,
+`required`, `name`, `form`, `touched`, the Field.Item's `itemDisabled`, `setCheckedValue`,
+`setTouched`, `setFieldTouched`, `registerInputRef`) before the Field capability
+reads the state, `NO_RADIO_PARENT` outside a group, and an equal parent writes nothing. The root
+is `pressable` and forwards the press to the hidden input, whose change sets the group value with
+the `none` reason and touches the Field unless canceled; an arrow key's focus clicks the input.
+The Indicator is the `radioParent` capability's slot, so the binding runtime adds no presence
+styles: the runtime writes its `transitionStatus` (the clear after `flushStyles`, as presence's) and exit (`attachIndicator`, the slot's
+`bind`), and `attachInput` (the input's `bind`) registers the input with the group, again on each
+change of checked or disabled; in a group `fieldControl`'s `registration` registers it with the
+Field's validation. After the input's change, it and the other radios of its `name` put their
+`checked` back from their state, at once and again in a microtask: a change the group does not apply
+(canceled, or controlled) leaves the radios the browser unchecked as they were, and a second click
+in the same task starts from the value the first one set. The runtime survives a destroy and keep in the
+same task, as Avatar's. `fieldControl`'s `grouped` (always) leaves the Field to the group, and
+`groupBlur` the blur and the input: `FieldControlLink` registers no control, sets filled once
+checked, clears the Field's `validation.inputRef` when it holds this input, and a blur in a group
+leaves the Field focused. Tests:
+`test/primitive/radio.test.ts`.
+
+## Slider primitive
+
+`src/slider.ts` is `sliderPrimitive` and `sliderTags` (`{ root: 'div', label: 'div', value:
+'output', control: 'div', track: 'div', thumb: 'div', input: 'input', indicator: 'div' }`,
+re-exported as `primitive` and `tags` from `src/slider/primitive.ts`, BN-477) beside
+`SliderControlController`, which the runtime in the primitive's `api` drives and the renderers not
+yet moved keep using. The options are `value` (controlled, `defaultValue`, `onValueChange` with
+`input-change`, `track-press`, `drag`, `keyboard` and `none` and `details.activeThumbIndex`),
+`onValueCommitted`, `disabled`, `format`, `locale`, `max`, `min`, `minStepsBetweenValues`, `step`,
+`largeStep`, `name`, `form`, `orientation`, `thumbAlignment`, `thumbCollisionBehavior`, `id` and
+`renderer` (`{ flushSync, rtl }`). The thumb and its `input` are keyed slots with the props `key`,
+`index` and `disabled` (the input also `aria-label`, `getAriaLabel`, `aria-valuetext` and
+`getAriaValueText`); a thumb without `index` takes its place among the mounted thumbs in document
+order (`thumbKeys`, `-1` before the mount). The Field is the `fieldControl` behavior with
+`idOnRoot`, `focusParts` and `filled: false`: the inputs' focus and blur handlers own its focused and
+touched state through `api.fieldScope()`. Parts read the clamped, sorted values with
+`getSliderViewValues(state, options)`; `getSliderThumbIndex` and `getSliderValueText` serve a
+renderer's Thumb and Value. Tests: `test/primitive/slider.test.ts`.
+
+## Field primitive
+
+`src/field.ts` is `fieldPrimitive` and `fieldTags` (`{ root: 'div', label: 'label', description:
+'p', error: 'div', item: 'div' }`, re-exported as `primitive` and `tags` from
+`src/field/primitive.ts`, BN-475); Fieldset and Form are core's (`fieldsetPrimitive`,
+`formPrimitive`). The options are the Root's props plus `form`, `fieldsetDisabled` and
+`labelable`, which the renderer reads from its contexts; the runtime in the primitive's `api`
+holds core's `FieldValidation` and `FieldRegistry` and the validity transition. Label,
+Description and Error take the labelable scope (`scope`), a `key` and their `id` as slot props and
+hold their ids in it; the Error is present while `isFieldErrorRendered(match)` and shows
+`api.errorMessage(key, match)`. `api.context` and `api.validity` are the Field context and
+`Field.Validity`'s value. Field.Control is the Input primitive. Tests:
+`test/primitive/field.test.ts`.
+
+## NumberField primitive
+
+`src/number-field.ts` is `numberFieldPrimitive` and `numberFieldTags` (`{ root: 'div', group:
+'div', control: 'input', increment: 'button', decrement: 'button', scrubArea: 'span',
+scrubAreaCursor: 'span' }`, re-exported as `primitive` and `tags` from
+`src/number-field/primitive.ts`, BN-476) beside the controllers and helpers the renderers not yet
+moved keep using. The options are today's Root props (`value` controlled with `defaultValue` and
+`onValueChange` with ten reasons and `details.direction`, `onValueCommitted`, `min`, `max`, the
+three steps, `format`, `locale`, `name`, `form`, `allowWheelScrub`, `snapOnStep`,
+`allowOutOfRange`, `disabled`, `readOnly`, `required`, `id`) and `renderer` (`{ flushSync,
+ownerStack }`). The visible input is the slot `control`, the Field's control (`fieldControl` with
+`focusParts`: its handlers own focus, touch and blur validation, through `fieldScope()`); the hidden
+`type="number"` input is `hiddenInput`'s slot `input`. The runtime in the primitive's `api` holds
+the typed text (`typed`, shown until a blur or a step commits it), a press-and-hold controller per
+stepper, a scrub controller per scrub area and the wheel listener. The cursor has no `present`: a
+renderer shows it while `isNumberFieldScrubCursorShown(state, area)`, in a portal. Tests:
+`test/primitive/number-field.test.ts`.
+
+## OTPField primitive
+
+`src/otp-field.ts` is `otpFieldPrimitive` and `otpFieldTags` (`{ root: 'div', slot: 'input' }`,
+re-exported as `primitive` and `tags` from `src/otp-field/primitive.ts`, BN-478) beside the focus
+helpers the renderers not yet moved keep using. The options are upstream's Root props (`value`
+controlled with `input-change`, `input-clear`, `input-paste` and `keyboard`, `length` required)
+and `renderer` (`{ direction, id, labelledBy }`). The root is the `group`; each input is the keyed
+`slot` (`key` its index in the render order, `aria-label`); the hidden `input` slot holds the whole
+value for the form, autofill and validation (the `hiddenInput` capability's slot, present while
+`length` is valid). The runtime in the `api` handles the inputs' events, orders the bound inputs
+by document position, moves the focus after each commit of the root (`watchProps`), and runs
+`onValueComplete` and the auto-submit there. The Field side is `fieldControl({ focusParts: true })`,
+as Slider's: the runtime reports one focus and one blur per visit to the group to `fieldScope()`'s
+Field (touched, focused, the `onBlur` validation). Tests: `test/primitive/otp-field.test.ts`.
+
+## Switch thumb press
+
+`switch` exports `focusRootOnPress(root, event)`, the web Switch root's `mousedown` handler: a
+primary-button press on a descendant of a focusable root (its thumb), not prevented, is prevented
+and focuses the root with `focusVisible: false`. WebKit otherwise starts the next Tab or Shift+Tab
+from the pressed thumb inside the focused root, and Shift+Tab lands on the root again (BN-672).
+The five do not call it.
+
+`switchPrimitive` is core's Switch with root `pointerdown` and `keydown` handlers (`withBehavior`)
+that every package renders: `markPressInFocusedRoot` and `resetFocusNavigationStart`. After a press on a descendant of a root that already has focus
+(no focus change, so WebKit's starting point stays on the thumb), the next Shift+Tab on the root
+removes and inserts its children in place before the browser navigates, which moves the starting
+point to the root; the root keeps focus and fires no `blur` or `focus` (BN-676).
+
+## Build
+
+`bun run build` writes `dist/`: ESM and `.d.ts`, one file per source module (tsdown, unbundled),
+and a publishable `package.json` whose `exports` are `.`, `./<module>` and `./popups/<module>`.
+`sideEffects` is `false`. The `@base-ui/utils` modules it imports (upstream's utils, from this
+workspace) are bundled into `dist/vendor/utils/` with only the names it uses, so the output
+imports no React. The package is private: `dist/` is packed with `bun pm pack` for
+`scripts/ui/pack-check.ts`, never published.
+
+## Composite
+
+`popups/compositeRoot` exports `CompositeRootController`, the roving tab stop every composite in
+every adapter runs on (Toolbar, Tabs, RadioGroup, Menubar, the public Composite and the rest;
+`docs/design/log/composite.md`). The key path is upstream's: containment (`onKeyDown` and `onFocus`
+ignore a target outside `getRootElement()`; `onRelayedKeyDown` is Menubar's relay without the
+check), typeahead (`typeahead`, dom's `Typeahead` over the controller's `labelsRef`), the key and
+modifier filter, the fields (the caret rule for text inputs and textareas; a `select`, an editable
+element and the caret-less input types keep every key), the grid (`grid`, built by
+`popups/gridNavigation`'s `gridNavigation({ cols, itemSizes, dense })`, which skips the cell map
+without `itemSizes`), the one-dimensional move, Home and End, and `onLoop` on every wrap. Every index
+change is a request with core's `ChangeEventDetails` (`keyboard`, `focus-in` through `onItemFocus`,
+`none` for the registry and `onHighlightedIndexChange`): the adapter's `onHighlightedIndexChange`
+is asked when the index differs, `cancel()` leaves the key, the focus and the tab stop alone, and
+`allowPropagation()` skips the stop (`stopEventPropagation` defaults to `true`). The first
+registration and `onDisabledIndicesChange()` read no computed style. `getCompositeGrid` and
+`checkCompositeItemSizes` give the public Root its navigator and the development warnings. `onFocus`
+selects the text of a text field on every focus, as upstream's; only with `keepCaretOnPress` (the
+public Root's) does a focus made by a press (`onPointerDown`) leave the caret.
+`test/compositeRoot.test.ts` drives the controller on jsdom elements through a minimal adapter.
+`composite` exports `compositePrimitive` and `compositeTags` (BN-526): the public Composite as a
+primitive, a roving focus root (`rovingFocusRoot`) whose Items are a keyed slot
+(`rovingFocusSlots`), and `guessCompositeIndex`, the render-order index an Item passes as `guess`
+until the first map. `docs/design/log/as-built/526-core.md` says how a renderer wires each part.
+
+## Carousel controls
+
+`carousel-controls` exports `carouselControls({ root, previous, next, onInit })`, an Embla plugin
+(Embla 8's `name`/`options`/`init`/`destroy` shape, typed structurally so dom does not depend on
+Embla) for the styled layer's Carousel (`packages/ui`, BN-326). On `init` it finds the carousel
+root (the closest ancestor of Embla's root node matching `root`) and, inside it but not inside a
+nested root, the controls matching `previous` and `next`: it disables them while
+`canScrollPrev()`/`canScrollNext()` is false (the `disabled` property, or `aria-disabled` on an
+element without one), read again on Embla's `select` and `reInit`; a click on one scrolls to the
+previous or next snap; ArrowLeft and ArrowRight in the root (capture phase) scroll and prevent the
+key's default; then it calls `onInit(api)`. `destroy` removes all of it. Its `options` stay `{}`,
+so a plugin created on every render compares equal and a framework binding does not re-initialise
+Embla. `test/carouselControls.test.ts` covers it in jsdom with a fake Embla.
+
+## Breadcrumb
+
+`breadcrumbPrimitive` and `breadcrumbTags` (BN-529) are Breadcrumb as a primitive: the `root`
+`nav` named by `labels.root` unless given `aria-label` or `aria-labelledby` (both internal slot
+props), the `list` `ol` and its `item` `li`s, the `link` (`active`: `aria-current="page"` and
+`data-active`), the `page` (`aria-current="page"`), and the `separator` and `ellipsis`, hidden from
+assistive technology. A Separator bound as an `li` inside a bound Item warns in development, a
+microtask after its `bind`. Beside it: `BREADCRUMB_SEPARATOR_TEXT` and `BREADCRUMB_ELLIPSIS_TEXT`
+(the default children), `getBreadcrumbCollectionEntries(options, items, collapse)` (a
+Collection's entries with the Root's labels) and `warnBreadcrumbCollapse(collapse)` (the
+Collection's development warning). `test/primitive/breadcrumb.test.ts` mounts the slots in jsdom.
+
+## Pagination
+
+`pagination` exports `getPaginationControl(options)`, the element and props of an Item, First,
+Previous, Next or Last: an `<a>` with the built `href` (and `rel="prev"`/`rel="next"` on Previous
+and Next) when the root has `getPageHref`, a `<button>` otherwise; `aria-current="page"` on the
+current Item; at a bound a link loses `href` and `rel` and gets `role="link"`, `aria-disabled` and
+a prevented click, and a button gets `aria-disabled` (or native `disabled` with
+`focusableWhenDisabled={false}`) through the adapter's button behavior, from the returned `button`
+options; a link click with a modifier key or another button changes nothing. Beside it:
+`getPaginationRootProps`, `getPaginationCompositeOptions` (the shared composite root in
+`focusMode="roving"`), `getPaginationPageSize` and `changePaginationPageSize`,
+`getPaginationStatusProps` with `PaginationStatusTracker` (the Status live region, empty until the
+first change), `keepPaginationPressFocus` and `checkPaginationValue` (the one development warning
+for a value out of range). `test/pagination.test.ts` renders each control into real elements in
+jsdom.
+
+`paginationPrimitive` and `paginationTags` (BN-529) are Pagination as a primitive on those
+helpers: `value` and `pageSize` are controlled keys, every part reads
+`getPaginationPrimitiveModel(state, options)` (cached by its inputs), the five controls are links
+with `getPageHref` and buttons otherwise (`getPaginationControlTag`) and the items of a roving
+focus group while `focusMode="roving"`, `last` is absent while the number of pages is unknown,
+`pageSize` changes the size and keeps the first item of the page, and `status` writes its text
+after each change. `test/primitive/pagination.test.ts` mounts the slots in jsdom.
+
+## Rating
+
+`rating` exports `RatingController` (constructed with `getParams()`, disposed with `dispose()`):
+`getRootProps` (the `radiogroup` of RadioGroup with `aria-orientation` and the preview's end on
+`pointerleave`), `getItemProps(index)` (`role="radio"`, `aria-checked`, the name, the roving
+`tabIndex` on the checked or first enabled star, `--rating-item-fill`, the keys with focus moved to
+the star of the new value, the press position mirrored in RTL, the hover preview for mouse and pen
+only), `setItemElement`, `sync` (a value change ends the preview), `syncInput` (the form's `reset`
+restores `defaultValue`) and `checkName` (the development warning for a group without a name).
+Beside it: `getRatingClear` with `isRatingClearNamed` (Clear's own name: `aria-label`,
+`aria-labelledby` or non-blank text), `getRatingValueProps`, `getRatingInputProps` (the hidden
+input, whose focus moves to the tab stop), `getRatingDisplayRootProps`, `getRatingDisplayItem`,
+`getRatingPointerFraction`, `createRatingChangeDetails` and `checkRatingProps`.
+`test/rating.test.ts` binds the props to real elements in jsdom through a minimal adapter.
+
+`ratingPrimitive` and `ratingTags` (BN-508) are the Root (`root`, the `radiogroup`), the stars
+(`item`, keyed by their `value` prop), Value, Clear and the hidden input (`input`, which a
+renderer renders after the Root), with the controller (one per instance) as the runtime: the
+stars' handlers are its `getItemProps` handlers, and the Root's `pointerleave` its `endPreview`.
+`ratingModel(state, options)` is the model the parts render, kept while its inputs are equal.
+State holds `previewValue` and the `disabledItems` the stars register. The Root is its Field's
+control through `RatingFieldLink` (a `GroupFieldLink` whose control is the star with the tab
+stop) and owns the Field's blur. The internal `direction` option is the text direction; Clear's
+internal `named` says whether the author names it. `ratingDisplayPrimitive` and
+`ratingDisplayTags` (`rating-display`) are RatingDisplay: the image Root named by the label unless
+`aria-label` or `aria-labelledby` is given, and the stars with their fill;
+`ratingDisplayModel(options)` is the model.
+
+## File Upload
+
+`file-upload` exports `FileUploadController` (constructed with `getParams()`, disposed with
+`dispose()`): `getInputProps` (the one `input type="file"`: the picker and the form value, hidden,
+out of the tab order, its focus handed to the control, a read-only label click prevented, an empty
+picker result ignored), `syncInput` (the input's files rewritten from the value through
+`DataTransfer`, the form's `reset` restoring `defaultValue`), `open`, `add` and `addDataTransfer`
+(the attempts, queued while a folder is read or a `validate` is pending), `remove` (focus to the
+next remove button, else the previous, else the control), `clear`, `announce` and `getStatusProps`
+(the status region, the same text twice made a new mutation), `getRootProps` (paste of files while
+focus is inside, Field's focus and blur), the document listeners (`data-document-dragging` and the
+drop guard outside every Dropzone and editable field), `getControlElement` and `checkName`. Beside
+it: `FileUploadDropzoneController` (the entered-elements set, `dropEffect`, the verdict, the drop,
+a press that skips labels and controls inside), `FileUploadPreviewController` (one object URL per
+image file, revoked on change and unmount, at once once its Item unbinds), `readDataTransferFiles` (folders read in batches until
+empty), `getFileUploadItemRemove`, `getFileUploadClear`, `getFileUploadControlLabelledBy`,
+`isFileUploadButtonNamed`, `omitFalseAriaDisabled`, `createFileUploadChangeDetails`,
+`checkFileUploadProps` and `checkFileUploadDropzone`. `test/file-upload.test.ts` binds the handlers
+to real elements in jsdom through a minimal adapter.
+
+`fileUploadPrimitive` and `fileUploadTags` (BN-515) are the component as a primitive, with
+`FileUploadController` as its runtime (one per instance, made by the api) and a
+`FileUploadDropzoneController` per bound Dropzone: slots `root`, `dropzone` (keyed, a `pressable`
+button unless `openOnPress` is `false` or a Trigger is bound inside it), `trigger` (keyed,
+`pressable`), `list`, `item` (keyed), `itemPreview`, `itemName`, `itemSize`, `itemError`,
+`itemRemove` (`pressable`), `clear` (`pressable`), `input` (the file input) and `status`, with
+`FileUploadFieldLink` as its Field side. The parts placed in an Item take its `FileUploadPartItem`
+as the `item` prop; an ItemPreview's object URL is made by `attachPreview`, which the renderer calls
+from the ItemPreview. The controllers' handlers the slots call (`handlePaste`, `handleInputClick`,
+`handleInputChange` and the Dropzone's `handleClick` and drag handlers) are public now.
+`docs/design/log/as-built/515-core.md` says how a renderer wires each part;
+`test/primitive/file-upload.test.ts` mounts the slots in jsdom.
+
+## Carousel
+
+`carousel` exports `CarouselController` (constructed with `getParams()`, disposed with `dispose()`,
+attached with `connect()`): the Root, Viewport, slide and tab elements (`setRootElement`,
+`setViewportElement`, `setSlideElements`, `setTabElement`), `readLayout` and `measure` (the
+Viewport and the slides into core's layout through `ResizeObserver`, none without a size), `sync`
+(after each render: the scroll to a changed value, instant the first time and under reduced
+motion, and the rotation timer with its remaining time across holds), the settle of a scroll
+(`scrollend`, or 100 ms after the last `scroll` event) into one `scroll` or `drag` change and the
+scroll back when it is canceled or not followed, `press`, `selectPage`, `scrollTo` and `move`
+(`actionsRef`), `handleTabListKeyDown`, the mouse drag with pointer capture and the click it
+cancels, `toggleRotation`, `applyReducedMotion`, the hold and stop events (hover, keyboard focus
+in, a hidden page, a drag or user scroll, user navigation), and `checkName` and
+`checkAutoplayControl` (the development warnings). Beside it: `getCarouselRootProps`,
+`getCarouselViewportProps`, `getCarouselSlideProps`, `getCarouselControlProps`,
+`getCarouselAutoplayControlProps`, `getCarouselTabListProps`, `getCarouselTabProps`,
+`getCarouselEdges`, `createCarouselValueChangeDetails`, `prefersCarouselReducedMotion` and, in
+`carousel-prehydration`, `getCarouselPrehydrationScript`. `test/carousel.test.ts` drives the
+controller on jsdom elements with stubbed boxes through a minimal adapter.
+
+`carouselPrimitive` and `carouselTags` (BN-534) are Carousel as a primitive, with
+`CarouselController` as its runtime (one per instance): slots `root`, `viewport`, `slide` (keyed,
+indexed by DOM order once bound), `previous` and `next` (`pressable`), `autoplayControl` (present
+with `autoplay`), `tabList`, `tab` (`pressable`) and `value`. Every part reads
+`getCarouselStateModel(state, options)`, core's model cached by its inputs;
+`getCarouselPages` gives a TabList's pages. `docs/design/log/as-built/534-core.md` says how a
+renderer wires each part; `test/primitive/carousel.test.ts` mounts the slots in jsdom.
+
+## Splitter
+
+`splitter` exports `SplitterController` (constructed with `getParams()`, disposed with `dispose()`,
+attached with `connect()`): the Root, Panel and Separator elements (`setRootElement`,
+`setPanelElements`, `setSeparatorElements`), `readMetrics` and `measure` (the shared space as the
+sum of the Panels' sizes, the font and viewport sizes, through a `ResizeObserver` on the Root and
+the Separators), `sync` (after each render: the first layout through `initialize` without
+`onValueChange`, panel set changes with `missing` and `initial`, a value the app changed taken as
+the requested layout, pending px default sizes at the first measurement, and the layout a container
+size forces with `container-resize`; none commits), `getConstraints`, `getSizes`,
+`getPendingKeys`, `isMeasured`, `getSeparatorIndex` and `getSeparatorValues` (`null` while the
+Separator is static), the Separators' pointer drag with capture from the layout at press (ended by
+`pointerup`, `pointercancel`, `lostpointercapture` and window `blur`, one commit), focus on press
+with `focusVisible: false`, the keys and the double-click, `resize`, `collapse`, `expand` and
+`reset` (`actionsRef`), and `checkSeparatorNames`, `checkOrder` and `checkValue` (the development
+warnings). Beside it: `getSplitterRootProps`, `getSplitterPanelProps` (`inert` at size 0) and
+`getSplitterSeparatorProps` (static or widget, the rounded values, the value text, the primary
+panel's name). `test/splitter.test.ts` drives the controller on jsdom elements with stubbed boxes
+through a minimal adapter. `splitterPrimitive` and `splitterTags` (BN-531) are Splitter as a
+primitive, with `SplitterController` as its runtime: the keyed `panel` and `separator` parts
+register through their `bind`, and the renderer passes `getSplitterFallbackShare` of the Panels it
+renders as the internal `fallbackShare` option. A part's release and the bind of the part that
+takes its place a microtask later lay out as one change (`missing` alone), and `sync` does not rely
+on the renderer holding the first layout's `initialize` write. `docs/design/log/as-built/531-core.md`
+says how a renderer wires each part.
+
+## Password Input
+
+`password-input` exports `PasswordInputController` (constructed with `getParams()`, attached with
+`connect()`, disposed with `dispose()`, every listener on one `AbortController` renewed when an
+element or the form changes): the Input and Toggle elements (`setInputElement`,
+`setToggleElement`), the Toggle's `pointerdown` prevented while the Input is focused and a pointer
+press that focuses the Input (a keyboard press leaves focus on the Toggle), `request` (reports the
+change), `applyVisible` (after every render: when the type differs, reads the selection, writes the
+type and restores the selection synchronously, focused or not), the hide on the form's `submit` (always, with the type written at once) and
+`reset` (after the dispatch, unless prevented) and on a persisted `pageshow`, `update` (re-binds
+when `input.form` changed) and the development warning for a Toggle inside a `label`.
+`test/password-input.test.ts` drives the controller on jsdom elements through a minimal adapter.
+
+`passwordInputPrimitive` and `passwordInputTags` (BN-505) are the Root, the Toggle and the
+Indicator, with the controller as the runtime (kept per instance); `visible` is the controlled key
+and the internal `fieldDisabled` is the enclosing Field's `disabled`. The Input is its own
+primitive, `passwordInputInputPrimitive` with `passwordInputInputTags`: a native-value
+`fieldControl` linked to the Root's instance through the internal `root` option, whose id it
+registers as the Root's `input` slot, the target of the Toggle's `aria-controls`.
+`src/root-input.ts` holds that registration for SearchField too (`registerInputIdFromApi`, for the
+first render and the server, and `registerInputIdFromPart`, from `bind`).
+
+## Image Cropper
+
+`image-cropper` exports `ImageCropperController` (constructed with `getParams()`, attached with
+`connect()`, `update()` after every render, disposed with `dispose()`; `subscribe` and
+`getSnapshot` give the adapter core's model and the Image's `src`): the elements
+(`setViewportElement`, `setImageElement`, `setAreaElement`, `setHandleElement`,
+`setStatusElement`, `setInputElement`, every listener on one `AbortController` renewed when one
+changes), the object URL of a Blob `src` (created after mount, revoked on change and dispose), the
+loading status with an image already `complete` at connect, a `ResizeObserver` on the Viewport
+whose callback reads `clientWidth`, `clientHeight` and the padding, the initial crop or the clamp
+of a given value (`initial`, `image-change`), the props applied without being reported back and
+their corrections and consequences (`transform-change`, `none`), the controlled pieces held until
+their prop changes (the float crop kept for the value the application sets), the pointer gestures
+on the Viewport (move, resize, pan, click-to-place under 4 px, pinch with two pointers, capture,
+the focus on press (`focusingOnPress` is true while it runs, so the adapter does not count it as
+keyboard focus), Escape in the capture phase of the owner document and `pointercancel`
+restoring the start), the native `wheel` listener (`passive: false`, prevented only when it
+zooms) and WebKit's `gesture*` events, `handleKeyDown(event, part)` and `handleKeyUp(event)`
+from the adapter's Area handlers (the Handles are `aria-hidden` and take no keys, decision 201), the commits (on `pointerup`, on the `keyup` of
+the keys that changed the value with a 300 ms idle fallback and on `focusout`, 300 ms after the
+last wheel or pinch event), the Status (`LiveStatus`, 500 ms, the reasons of decision 48, the
+loading and error messages), the form `reset` (decided in a microtask) and `actions` (`setValue`,
+`reset`, `toBlob`, `toCanvas`, `getDetails`). `cropImage` and `drawCroppedImage` decode every
+source through `createImageBitmap(..., { imageOrientation: 'from-image' })`, draw the source
+rectangle of core's source map with the nine-argument `drawImage`, scale down to `maxWidth`,
+`maxHeight` and `maxArea`, close the bitmap and reject with "Base UI:" messages.
+`test/image-cropper.test.ts` drives the controller on jsdom elements through a minimal adapter
+with the image's and the Viewport's sizes stubbed.
+`imageCropperPrimitive` and `imageCropperTags` (BN-516, `docs/design/log/as-built/516-core.md`)
+are the same component as a primitive: the Root, its hidden input, the Viewport, Image, Area with
+its visually hidden instructions, Handle, Grid and Status, one controller per instance made with the
+state so the server renders its first model, and `ImageCropperFieldLink` as the Root's Field side.
+Two Handles at one position are warned about once both are in the document (at a registration or
+at `update()`), so a renderer may bind a Handle before its Area is in.
+`test/primitive/image-cropper.test.ts` mounts the parts through `bindPart`.
+
+## Search Field
+
+`search-field` exports `SearchFieldController` (constructed with `getParams()`, attached with
+`connect()`, disposed with `dispose()`, every listener on one `AbortController` renewed when an
+element or the form changes): the Input and Clear elements (`setInputElement`, `setClearElement`),
+`handleKeyDown` (called from the adapter's Input `keydown` handler: Escape clears a filled field
+with `escape-key`, prevented always, propagation stopped unless canceled or `allowPropagation()`;
+Enter calls `onSearch` and is prevented; nothing while composing, read-only or disabled),
+`handleInputChange` (called from the Input's change: the composing value during a composition, a
+`none` request otherwise), the composition (`compositionstart` and `compositionend` on the Input,
+the commit at `compositionend`, the value put back when it is canceled, the window after it, 5 ms
+in WebKit, and no tracking or key guard on Android), `handleClearClick` (the `clear-press` request
+with the Clear as trigger, then the Input focused with `preventScroll` unless canceled), the
+Clear's `pointerdown` and `mousedown` prevented while the Input is focused, the form `reset`
+(decided in a microtask: not when prevented, a `form-reset` request when the value differs from
+`defaultValue`; the Root's value written back to the Input in the next task), `update` (re-binds
+when `input.form` changed) and the development warning for a Clear inside a `label`.
+`test/search-field.test.ts` drives the controller on jsdom elements through a minimal adapter,
+with `platform.os.android` stubbed for the Android branch.
+
+`searchFieldPrimitive` and `searchFieldTags` (BN-505) are the Root, the Clear and the Icon, with
+the controller as the runtime (kept per instance), `value` the controlled key, `composingValue`
+state, the internal `fieldDisabled` and `renderer` (`{ flushSync }`, which a renderer whose input
+is controlled passes so the value is in the DOM before the event ends). The Clear is present while
+there is something to clear or with `keepMounted`. `searchFieldInputPrimitive` with
+`searchFieldInputTags` is the Input: a `fieldControl` (not native-value: the value is the Root's)
+linked through the internal `root` option, its `input` and `keydown` the controller's, Enter then
+committing the Field's validation through `NativeControl`, and its id registered as the Root's
+`input` slot for the Clear's `aria-controls`.
+
+## Tour
+
+`tour` exports `TourController` (constructed with `getParams()`, `sync()` after every render,
+disposed with `dispose()`) and its helpers: `resolveTourTarget` (a selector in the root node of the
+Portal's container, an element that is connected, a `VirtualElement`, a ref `{ current }` or a
+getter), the wait for a late target (a `MutationObserver` on that root batched per frame, up to
+`targetTimeout`) and the `missingTarget` policy, `scrollTourTarget` (`nearest` unless the step
+gives options, a function or `false`), `measureTourSpotlight` (a target with no client rects or a
+0 by 0 box is centered; the hole from the target or the step's spotlight element, re-measured by
+floating-ui's `autoUpdate`), `readTourAutoRadii` (each computed corner), the counted
+`aria-describedby` token on the target, the arrow keys on the owner document (skipped in editable
+and composite targets, while composing and when prevented), the Tab cycle popup, target, spotlight
+element, popup under `modal`, `resolveTourInitialFocus` and `focusStep`. The target and spotlight
+element join the focus manager's inside elements, so outside press and `aria-hidden` leave them
+alone. `test/tour.test.ts` drives the controller on jsdom elements with stubbed boxes through a
+minimal adapter.
+`tour-primitive` (BN-536, `docs/design/log/as-built/536-core.md`) is the component as
+`tourPrimitive` and `tourTags` on the popup layer (`popups/tourRuntime.ts`, `createTourRuntime`):
+the popover's store and open path, `Dismiss`, the focus layer and the positioned popup anchored to
+the shown step's target, with `TourController` as the step model; `TourHandle` and
+`createTourHandle`; `tourChildArgs` and `tourText` for what a renderer renders. The internal pointer
+blocker is put first in the Portal on its bind. The renderer calls `api.commit()` after a commit
+that changed the shown step, `open` or `mounted`, and targets are looked up once `hydrated`.
+`test/primitive/tour.test.ts` mounts the parts through `bindPart`.
+
+## ColorPicker, ColorSwatch and ColorSwatchPicker
+
+`colorPicker` exports the controllers (each constructed with `getParams()`):
+`ColorPointerController` (the press and drag session of the Area, a ChannelSlider and the Wheel:
+`track-press` under the pointer with focus on the part's input at once, the pressed thumb's offset
+kept, pointer capture, touch followed with the touch events so a `pointercancel` after a pan does
+not end it, one commit when a change was kept), `ColorPickerInputController` (the text rule of
+`Input`: Enter, blur and a whole-color paste commit, Escape restores edited text, empty text
+clears, invalid text is restored), `ColorEyeDropperController` (the EyeDropper API with an
+`AbortSignal`, the picked color keeping its alpha) and `ColorSwatchPickerController` (the radio
+group of swatches: items in document order, the roving tab stop, RadioGroup's keys). Beside them:
+`getColorRangeInputProps` (the hidden range input, `aria-valuenow` rounded to the step, named by
+the Field label and the channel), `handleColorAreaKeyDown`, `handleColorRangeKeyDown`, the value
+texts, the thumb styles, `getColorPickerFocusTarget`, `getColorPickerInitialFocus`,
+`FormResetListener` and `checkColorPickerValue`. `test/colorPicker.test.ts` drives each controller
+on real elements in jsdom. The `color-picker` primitives' range-input slots (the Area's `inputX`
+and `inputY`, the ChannelSlider's and the Wheel's `input`) answer `input` and `change`: a pointer
+drag fires only `input`, and a `change` after `input` events is the same step, so it is skipped.
+
+`colorSwatchPrimitive` and `colorSwatchTags` (`color-swatch`, BN-510) are ColorSwatch as a
+primitive: one `root` slot named by its color unless the author names it, showing the enclosing
+picker's color (the internal `picker` option) without `color`. `colorSwatchPickerPrimitive` and
+`colorSwatchPickerTags` (`color-swatch-picker`, BN-510) are ColorSwatchPicker, with
+`ColorSwatchPickerController` as its runtime (one per instance): slots `root`, `item` (one per preset,
+registered with the controller by its `bind`) and `input` (the hidden input, rendered outside a
+picker); `ColorSwatchPickerFieldLink` is its Field side outside a picker.
+`docs/design/log/as-built/510-core.md` says how a renderer wires each part;
+`test/primitive/color-swatch.test.ts` and `color-swatch-picker.test.ts` mount the slots in jsdom.
+
+## Angle Slider
+
+`angle-slider` exports `getAngleSliderThumbOffset(event, control, value)`: the angle between a
+press on the Thumb and the value, measured from the Control's centre. AngleSlider's press and drag
+session is `ColorPointerController` unchanged, with `thumb: null`: the Thumb's own `pointerdown`
+stores the offset before the Control's handler runs, `setValueAt` passes it to core's
+`getAngleSliderValueAtPointer`, and `setDragging(false)` clears it.
+`angleSliderPrimitive` and `angleSliderTags` (BN-509) are AngleSlider as a primitive: slots
+`root`, `label`, `value`, `control` (that session, mounted by its `bind`), `indicator`, `marker`,
+`thumb` and `input` (nested in the thumb), with the Field from `fieldControl` and a runtime per
+instance; `getAngleSliderValue` is the normalised value every part reads.
+`docs/design/log/as-built/509-core.md` says how a renderer wires each part;
+`test/primitive/angle-slider.test.ts` mounts the slots in jsdom.
+
+## Clipboard
+
+`clipboard` exports `ClipboardController` (constructed with `getParams()`: `value`, `timeout`,
+`disabled`, `labels` and `setStatus(status, eventDetails)`, called once per status change). It
+holds the status, the `timeout` timer (`Timeout`) and the status region (`LiveStatus`):
+`press(event, trigger)` from the Trigger's `click` writes synchronously in the click and ignores a
+press while `copying`; `handleInputCopy(event, input)` and `handleInputFocus(input)` are the
+Input's `copy` and `focus`; `setStatusElement` and `getStatusProps` are the region's;
+`dispose()` clears the timer and drops a pending result. Beside it `isClipboardWriteSupported(win)`,
+`writeClipboardValue(win, value)`, `getClipboardWriteFailure(rejection)` and
+`getClipboardTriggerText(element)` (the text outside `aria-hidden` descendants).
+
+`clipboardPrimitive`, `clipboardTags` and `clipboardDocs` (BN-525) are Clipboard as a primitive:
+the options `value`, `timeout`, `disabled`, `labels` and `onStatusChange`, one `ClipboardController`
+per instance (kept across a renderer's destroy and keep, so the status region stays bound), and the
+slots `root`, `label` (`for` the Input once one is bound), `input`, `value`, `trigger` (`pressable`;
+named by its text, else `labels.copy`, and `aria-labelledby` the Trigger and the Label once a Label
+is bound), `indicator` (`aria-hidden`) and `status` (the polite region, which a renderer renders as
+the root's last child). Every part writes `data-copying`, `data-copied`, `data-failed` and
+`data-disabled`. The Trigger's internal `text` prop is the text of its children, which names it
+until `observeTriggerText(element, onText)` reads the rendered text (and again on each change).
+
+## QR Code
+
+`qr-code` exports the PNG exports `qrCodeToDataURL(value, options)` and `qrCodeToBlob(value,
+options)` (`scale`, `win`, and core's export options), `getQrCodeExportColors(pattern, frame,
+root)` (the Pattern's computed `fill`, the Frame's or the Root's `background-color`, `#ffffff` when
+transparent), `downloadQrCode(trigger, matrix, options)` (the file built and a temporary
+`<a download>` clicked, synchronously) and the development messages `warnQrCodeOverflow` and
+`warnQrCodeOverlayLevel`. The DownloadTrigger's text is Clipboard's `getClipboardTriggerText`.
+
+`qrCodePrimitive`, `qrCodeTags` and `qrCodeDocs` (BN-527) are QR Code as a primitive: the root's
+options are encoded once per value, level, boost and `minVersion` (the matrix and its layout are
+kept for the last 16 inputs, so a new `quietZone` lays out the same matrix again), and every part's
+state and `data-overflow` follow the symbol. The slots are `root` (the CSS variables), `frame`
+(`img` named by `labels.frame`, hidden while the value does not fit), `pattern`, `overlay`
+(`aria-hidden`) and `downloadTrigger` (`pressable`, disabled while the value does not fit, named
+by its text else `labels.download`; its `fileName`, `type` and `scale` props). The download reads
+the colours of the bound Pattern, Frame and Root. The Root's and the Overlay's `bind` log the
+development messages, again on each change of the options.
+
+## Floating Panel
+
+`floating-panel` exports `FloatingPanelController` (constructed with `getParams()`: the position,
+size and stage with their defaults and callbacks, `minSize`, `maxSize`, `boundary`, `draggable`,
+`resizable`, `step`, `largeStep`). `subscribe` and `getSnapshot` give the uncontrolled values, the
+measured boxes, the gesture flags and the stack place; `getModel()` the rendered layout, the
+Popup's style and the parts' flags. `connect()` measures the boundary and observes it (a
+`ResizeObserver`, or window `resize` for the viewport); `sync(renderedSnapshot)` after every render
+follows a changed boundary, warns once (`warnFloatingPanelBoundary`) and, while the panel is centred,
+measures the placed box again until it is stable; `syncPopup(element, open, focus)` observes the
+Popup, focuses it in the commit that opens it and keeps the per-Document stack
+(`--panel-index`, `data-topmost`; front on open, `pointerdown` and `focusin`); `syncBody` moves
+focus to the Popup when the Body hides it. The DragHandle's and ResizeHandles' `pointerdown`
+start a gesture with pointer capture, the boundary's scale, Escape (restore), `pointercancel`
+(restore) and `pointerup` or `lostpointercapture` (commit), `selectstart` prevented; its window and
+document listeners go when it ends, when the Popup unmounts and in `dispose()`. `handleKeyDown`
+and `handleKeyUp` are the Popup's keys, `pressMaximize` and `pressMinimize` the toggles', and
+`handleOpenChange` wraps Dialog's: an Escape outside the Popup or during a gesture is canceled
+before `onOpenChange`, a close returns the stage to `normal`. `floatingPanelPrimitive` and
+`floatingPanelTags` (BN-531) are FloatingPanel as a primitive on the popup layer: Dialog's parts
+and runtime in its `dialog` mode with `FloatingPanelController` added
+(`createFloatingPanelRuntime`), and `FloatingPanelHandle`; `docs/design/log/as-built/531-core.md`
+says how a renderer wires each part. `INTERACTIVE_SELECTOR`
+(`interactive.ts`) is the controls a press on the DragHandle, a File Upload Dropzone or the Tags
+Input Root leaves alone.
+
+## Timer
+
+`timer` exports `TimerController` (constructed with `getParams()`: `mode`, `duration`, `target`,
+`value`, `autoStart`, `interval`, `largestUnit`, `overtime`, `announce`, `locale`, `labels`,
+`now`, `disabled`, `setValue(value, eventDetails)`, `onTick`, `onComplete`). Before `mount(root)`
+its snapshot is drawn without the clock (a `target` countdown is `pending`); from `mount` it reads
+`now()` through the monotonic guard, keeps one `Timeout` to the next change of the shown time (a
+`Frame` under 50 ms) while the page is visible, and its own `Timeout` to the end, armed in steps of
+`TIMER_MAX_DELAY` and only from mount, actions, `sync()` after a value or prop change, and
+`visibilitychange`, `pageshow` and window `focus`. `subscribe` and `getSnapshot` give a versioned
+snapshot (`time`, `units`, `formatted`, `spoken`, `datetime`, `segments`, `status`, `overtime`,
+`progress`, `pending`); `press(action, event, trigger, amount)`, `actions` (the Root's
+`actionsRef`), `isActionAvailable` and `getTriggerName` serve the Triggers; `setStatusElement` and
+`getStatusProps` the region (milestones and completion only); `registerSegment`, `checkName` and
+`checkProps` the development warnings; `dispose()` clears every timer and listener and leaves the
+controller usable. `warnTimerPartOutsideRoot(part)` beside it.
+
+`timerPrimitive` and `timerTags` (BN-533) are Timer as a primitive, with `TimerController` as its
+runtime (one per instance): slots `root`, `label`, `value` with `valueSpoken` and `valueDrawn`,
+`segment`, `segmentLabel`, `separator`, `trigger` and `status`; the `getTimer*Text` helpers give
+the parts' text. Parts outside a Root render on a detached instance with the internal `outside`
+option. `docs/design/log/as-built/533-core.md` says how a renderer wires each part.
+
+## Marquee
+
+`marquee` exports `MarqueeController` (constructed with `getParams()`: `playing`, `controlled`,
+`orientation`, `reverse`, `speed`, `loopCount`, `overflowOnly`, `direction`,
+`setPlaying(playing, eventDetails)` with `null` details for the silent reduced-motion start of an
+uncontrolled Root, `onLoopComplete`, `onComplete`). `setViewport`, `setContent(index, element)` and
+`registerPlayControl(element)` take the parts; `mount(root)` adds the ResizeObserver on the Viewport
+and the original, the MutationObserver that keeps every tabbable element of a copy at
+`tabindex="-1"`, the hover, touch-press and focus listeners, the original's `animationiteration`
+and `animationend`, the reduced-motion query and the warning tick; `sync()` after every render
+takes `playing`, re-measures and seeks the Contents' CSS animations (new copies to the original's
+`currentTime`, a new duration or `reverse` keeping the position, a direction change to 0);
+`press(event, trigger)`, `actions` and `isPlayControlDisabled` serve the PlayControl and
+`actionsRef`; `subscribe` and `getSnapshot` give a versioned snapshot (`measured`, `copies`,
+`duration`, `gap`, `overflowing`, `reducedMotion`, `state`); `dispose()` disconnects everything
+and leaves the controller usable. `getMarqueeState`, `getMarqueeRootProps`,
+`getMarqueeViewportProps`, `getMarqueeContentProps`, `warnMarqueePartOutsideRoot` and
+`warnMarqueeContentOutsideViewport` beside it.
+
+`marqueePrimitive` and `marqueeTags` (BN-534) are Marquee as a primitive, with `MarqueeController`
+as its runtime (one per instance): slots `root`, `playControl` (`pressable`), `viewport` and
+`content` (one per copy, by `index`); `getMarqueeSnapshot`, `getMarqueePartState` and
+`getMarqueeCopies` give what the parts render. Parts outside a Root render on a detached instance
+with the internal `outside` option. `docs/design/log/as-built/534-core.md` says how a renderer
+wires each part; `test/primitive/marquee.test.ts` mounts the slots in jsdom.
+
+## Scheduler
+
+`scheduler` exports `SchedulerController` (constructed with `getParams()`: the core `model`,
+`todayProp`, `nowProp`, `timeZone`, `scrollToTime`, `longPressDelay`, `setDate`, `setView`,
+`setValue`, `onEventChange`). `registerGrid`, `registerSlot(slot, element)`,
+`registerEvent(element, getEntry)`, `registerHandle(element, getEntry)`, `setEventDisabled`,
+`setHeadingId` and `setStatusElement` take the parts; the Grid's and the Agenda's events go to
+`handleKeyDown`, `handlePointerDown`, `handleMouseDown`, `handleClick`, `handleFocusIn`,
+`handleFocusOut`, `handlePointerOver` and `handlePointerOut`, so the adapters add no listener of
+their own. `mount(root)` reads `today` and `now` when they are not props, starts the minute
+`Timeout` (none on a hidden page; `visibilitychange` reads `now` again) and scrolls to
+`scrollToTime` or the current hour once the slots exist; `sync()` after every render puts focus
+back on the dropped event's handle, on the slot of a Page key, and checks the props. It holds the
+roving tab stop, the grab (keys, click-to-place: a press during a grab is resolved on release and
+keeps focus on the handle), the pointer, touch and long-press gestures with the 4 px threshold and
+auto-scroll, the status region (the 300 ms debounce of steps, drops and resizes) and `actions`
+for `actionsRef`; `subscribe` and `getSnapshot` give a versioned snapshot (`interaction`, `today`,
+`now`, `headingId`); `dispose()` clears every timer and listener.
+`scheduler-primitive` exports `schedulerPrimitive` and `schedulerTags` (BN-504,
+`docs/design/log/as-built/504-core.md`): the same component as a primitive on one
+`SchedulerController` per instance, made with the state, whose model (`schedulerModelOf`) the
+parts read: the Root and its status region, the Heading, the three navigation buttons and the
+MoreButton (`pressable`), the Grid and the Agenda (the controller's delegated events), the
+calendar layer's `gridHeader`, `gridBody` and `gridRow`, the keyed HeaderCell, RowHeader, Slot,
+Event, MoveHandle and ResizeHandle (`pressable`), the Placeholder, the NowIndicator, the AgendaDay
+and AgendaHeading, and Empty. Beside them: `SchedulerOptions`, `SchedulerState`, `SchedulerBox`,
+`SchedulerApi` (`controller`, `sync`), `SchedulerNavigationKind`, `schedulerRootStateOf`,
+`schedulerTabStopOf`, `schedulerGridOf`, `schedulerAgendaOf`, `schedulerAgendaDayOf`,
+`schedulerHeadingText`, `schedulerRowHeaderText` and `schedulerEventElementId`.
+`test/primitive/scheduler.test.ts` drives it in jsdom.
+
+## Segment Group
+
+`segment-group` exports `SegmentGroupController` (constructed with `getParams()`: `value`,
+`defaultValue`, `orientation`, `direction`, `form`, `readOnly`, `controlled`,
+`hasValueChangeHandler`, `setValue(value, eventDetails)`). `registerItem(element, value)` and
+`registerIndicator(element)` take the parts and return their cleanup; `mount(root)` connects a
+`TabsListObserver` to the Root and the Items, listens to `reset` on the form owner (the `form`
+prop's form, else the closest one) and starts the warning tick; `sync()` after every render
+re-measures the checked Item (the registered element with `data-checked`) with
+`getTabIndicatorGeometry` on a value, orientation, direction or Item change; `subscribe` and
+`getSnapshot` give `{ version, geometry, activationDirection, resizing }`, `resizing` cleared on the
+next animation frame. A reset commits `defaultValue ?? null` in a task after the reset algorithms
+when the event was not cancelled, and writes the hidden inputs' `checked` from the rendered Items.
+`dispose()` disconnects everything and leaves the controller usable. `segment-group-prehydration`
+exports `segmentGroupIndicatorPrehydrationScript`, the Tabs script with the radiogroup, its checked
+radio and the `--active-segment-*` names.
+
+`segmentGroupPrimitive` and `segmentGroupItemPrimitive` (BN-530) are SegmentGroup as primitives:
+`radioGroupPrimitive` and `radioPrimitive` extended (`extend`) with the orientation, the
+Indicator slot and the controller as their runtime. The Root's `bind` mounts the controller and
+syncs it after each commit of the Root, writing its snapshot to the `indicator` state the
+Indicator renders; an Item's `bind` registers it with its linked group's controller.
+`test/primitive/segment-group.test.ts` mounts the slots in jsdom.
+
+## Media Player
+
+`media-player` exports `MediaPlayerController` (constructed with `getParams()`: the settings
+`volume`, `muted`, `playbackRate`, `textTrack` with their `default…` forms and callbacks, the
+transport callbacks, `defaultCurrentTime`, `seekStep`, `volumeStep`, `keyboardShortcuts`,
+`idleTimeout`, `disabled`, `locale` and the merged `labels`). `registerMedia(element)` and
+`registerControls(element)` take the parts and return their cleanup; `setStatusElement` gives the
+`LiveStatus` region its element and `handleKeyDown` runs the shortcuts. `mount(root)` adds the `fullscreenchange`,
+`fullscreenerror`, `pointermove` and `pointerdown` listeners and attaches the media listeners on one
+`AbortController` (the snapshot, the settings and their write-backs, the text tracks, the
+picture-in-picture and iPhone fullscreen events); `sync()` after every render writes the controlled
+values the element does not have and restarts idle on a new `idleTimeout` or `disabled`; `check()`
+logs the dev checks once per mounted Root (the primitive's `sync()` runs it a microtask later, after
+a hydrating renderer's parts bound); `dispose()` aborts both listener sets and clears the
+idle and announcement timeouts, and leaves the controller usable. `press(kind, event, amount)`,
+`changeSeek`, `commitSeek`, `changeVolume`, `changeTextTrack` and `actions`
+serve the parts and `actionsRef`; `subscribe` and `getSnapshot` give the snapshot (also the server
+snapshot). Beside it: `getMediaPlayerRootState`, `getMediaPlayerButtonAvailability`,
+`getMediaPlayerSeekValues`, `getMediaPlayerVolumeValues`,
+`canMediaPlayerPlay`, `isMediaPlayerSnapshotSeekable`, `isMediaPlayerLoading` and
+`isMediaPlayerVolumeWritable` (once per document).
+
+`media-player-primitive` (BN-537, `docs/design/log/as-built/537-core.md`) is the component as
+`mediaPlayerPrimitive` and `mediaPlayerTags`: one `MediaPlayerController` per instance, mounted on
+the Root's bind and mirrored into the `snapshot` state; the Media's bind registers the element, so
+the media events are the controller's listeners on it, released on the Media's unbind; the six
+buttons are `pressable`; `getMediaPlayerSnapshot`, `getMediaPlayerLocale`,
+`getMediaPlayerOptionLabels`, `getMediaPlayerTimeText` and `getMediaPlayerErrorText` give what a
+renderer renders, and Seek and Volume read the snapshot for Slider's primitive. The renderer calls
+`api.sync()` after each commit of the Root and each snapshot. `test/primitive/media-player.test.ts`
+mounts the parts through `bindPart`.
+
+## Mention Input
+
+`mention-input` exports `MentionInputController` (constructed with `getParams()`: the normalized
+triggers, `disabled`, `readOnly`, `autoHighlight`, `grid`, `insertSuffix`, the labels, the Combobox
+store, `getInsertText` and the value, query, filter text and the optional anchor setters with the
+callbacks).
+`registerInput(element)` adds the `selectionchange`, field `scroll`, form `reset` and window
+`resize` listeners on one `AbortController` and a `ResizeObserver`, and returns their cleanup;
+`handleInput`, `handleSelectionChange`, `handleCompositionStart`, `handleCompositionEnd`,
+`handleBlur` and `handleOpenChange` serve the field and the Combobox; `getKeyAction(event)` tells
+the field's `keydown` whether the list navigation runs; `insertItem` and `insertTrigger` write the
+text through `execCommand('insertText')` or `setRangeText`; `syncList(open, values)` ends a spaced
+query, highlights the first enabled item and schedules the status message; `isItemDisabled`,
+`updateAnchor`, `sync`, `check` (the dev checks, once) and `dispose()`. `setStatusElement` and
+`getStatusProps` are the `LiveStatus` region. Beside it: `measureTextControlRange` (a mirror `div`
+per document or shadow root) and `createMentionInputAnchor`, the clamped virtual anchor, both from
+`src/popups/textControlAnchor.ts`; `mentionInputComboboxStore(instance)`, the Combobox store the
+controller reads, over a combobox primitive's runtime (BN-566).
+`mentionInputPrimitive` (BN-513) is the Combobox runtime with `mentionInputKind` (the field is
+the Mention Input's own; the kind's `detached` and the aria's `onItemPress` hooks) and the
+controller as its runtime beside it, made by the api: slots `input` (the text field, with the
+keydown gate `getKeyAction`), `status`, and Combobox's popup parts, each carrying the Root's state
+(`getMentionInputRootState`). The Combobox's `open`, `defaultOpen`, `inline`, `modal`,
+`autoComplete`, `isItemEqualToValue` and `isItemDisabled` are internal options there (no renderer
+makes them props), and `mentionInputTags` are Autocomplete's without `value`. `value` is a plain
+option: the runtime warns once in development when it switches between defined and `undefined`
+(`warnControlledSwitch`).
+`test/primitive/mention-input.test.ts` mounts the slots in jsdom.
+
+## Transfer List
+
+`transfer-list` exports `TransferListController` (constructed with `getParams()`: `items`,
+`value`, `defaultValue`, `comparer`, `isItemDisabled`, `itemToStringLabel`, `filter`,
+`reorderable`, `allowDrag`, `moveOnDoubleClick`, `disabled`, `readOnly`, `labels`, `direction`,
+`form`, `controlled`, `hasValueChangeHandler`, `setValue`, and per side `getSelection` /
+`setSelection` / `getDefaultSelection` and `getQuery` / `setQuery` / `getDefaultQuery`).
+`getSnapshot()` derives `{ version, shown, total, empty, filtered, applicable, dragging,
+draggingItems, dropTarget }` from the params, memoized on their identities; `subscribe` and
+`notify()` tell the adapters. `registerSide`, `registerList(side, element, getOptions)` (a capture
+`keydown` listener for Enter, Delete / Backspace and Alt+Up / Down), `registerLabel`,
+`registerFilter`, `registerItem(side, element, item)` and `registerAction` return their cleanup.
+`move(action, reason, event, options)` is the one commit path; `sync()` after every render prunes
+each side's selection to its shown items, applies the focus and announcement of an accepted move,
+focuses the first item of a focused List that gained one and checks the data warnings.
+The form reset commits the defaults one task later unless prevented; `dispose()` removes every listener
+and timer and leaves the controller usable. `ListboxController.onKeyDown` returns on a key an
+earlier handler prevented (row 46).
+`transfer-list-primitive` (BN-521, `docs/design/log/as-built/521-core.md`) is the same component
+as two primitives: `transferListPrimitive` and `transferListTags` (the Root, its Field's control
+through `TransferListFieldLink`, the Source and Target, and per side the Label, Filter and Empty,
+plus the keyed Actions on `pressable` and the status region) and `transferListListPrimitive` and
+`transferListListTags` (one per side: a multi-select listbox on the listbox engine, `listboxRoot`
+with `rovingFocusRoot`, and its keyed Item, ItemText and ItemIndicator). One controller per Root
+instance, made with the state so the server renders from the options; each List registers its
+selection with it as the instance is made. The controller gains `getSourceTabStop()` and the
+handlers the slots call (`itemClick`, `itemDoubleClick`, `itemDragStart`, `itemDragEnd`,
+`listDragOver`, `listDragLeave`, `listDrop`, `filterKeyDown`, `actionClick`, `isItemDraggable`).
+The Item's `draggable` follows `allowDrag`, an icon-only Action's default name follows the
+Labels and `labels`, the Filter warns once when its `value` switches between controlled and not
+(core's `warnControlledSwitch`), and a released status region is emptied whichever of it and the
+Root goes first (BN-521 fix-up, `docs/design/log/as-built/521-522-fixup.md`).
+`test/primitive/transfer-list.test.ts` mounts the parts through `bindPart`.
+
+## Sortable List
+
+`sortable-list` exports `SortableListController` (constructed with `getParams()`: `value`,
+`defaultValue`, `comparer`, `itemToStringLabel`, `canMove`, `orientation`, `direction`,
+`dragActivator`, `longPressDelay`, `disabled`, `readOnly`, `labels`, `form`, `setValue`), for Sortable
+List, which upstream does not have (`docs/design/log/sortable-list.md`). `getSnapshot()` is
+`{ version, sorting, movingValue, grabbed }`; the preview's `--sortable-item-translate-x` / `-y` are
+written on the Items directly. `mount(root)` attaches the form's `reset`; `registerList`,
+`registerItem(element, value, getDisabled)`, `registerHandle(element, value, getNamed)` and
+`registerMoveButton(element, value, to)` return their cleanup; `getListProps`, `getItemProps`,
+`getHandleProps` and `getMoveButtonProps` give the handlers (the keyboard grab, click-to-place, the
+pointer drag with its hold, the Alt+arrow moves); `move(item, to)` and `cancel()` are the actions.
+`afterRender(value)` after every render clears the preview, restores focus (a microtask retry, then
+a final frame that falls back to the Handle at the moved index when focus was lost) and schedules
+the development warnings; `dispose()` removes every listener and timer. `autoScrollOnDrag` takes an
+optional fourth argument `{ document: true }` that scrolls the page when no container scrolls.
+`sortableListPrimitive` and `sortableListTags` (BN-518, `docs/design/log/as-built/518-core.md`)
+are the same component as a primitive: the Root (its Field's control, `SortableListFieldLink`), the
+List, the keyed Item, Handle (`pressable`) and MoveButton (`pressable`), the instructions and the
+status region, one controller per instance made with the state so the server renders from the
+options; `getSortableListInstructions` gives the instructions' text. `eventAt` moved to
+`event-at.ts` (`tag-list` re-exports it). `test/primitive/sortable-list.test.ts` mounts the parts
+through `bindPart`.
+
+## JSON Tree View
+
+`json-tree-view` exports `JsonTreeViewController` (constructed with `getParams()`: `value`,
+`sortKeys`, `rangeThreshold`, `locale`, `query`, `queryTarget`, `copyable`, `getCopyText`, `onItemCopy`,
+`onMatchCountChange`, `onHighlightChange`, `labels`, `id`, `isRendered`, `getHighlightedId`, `getMatchCount`,
+`announce`, `clearStatus`), for JSON Tree
+View, which upstream does not have (`docs/design/log/json-tree-view.md`). `getTreeParams()` is what
+Tree's controller takes (`items` the top-level ids, `getItemChildren`, `isItemBranch`,
+`itemToStringLabel`, `getFilter`, `modelScope: 'open'`, `selectable: false`), stable per value;
+`getNodes`, `getNode`, `getChildren` and `getDefaultExpanded` read the nodes; `getKeyText`,
+`getCountText`, `getKeyPieces`, `getValuePieces`, `getItemDescribedBy`, `getRootProps`,
+`getDescriptions` and `getDescriptionsProps` give the parts' texts and props. `setRootElement(root)`
+attaches the `keydown` that copies the focused item with Ctrl+C or Meta+C (not from an editable
+element, not while text is selected inside); `sync()` after every render announces the match count
+`JSON_TREE_VIEW_MATCH_DELAY` (300 ms) after the query last changed and calls `clearStatus` when it
+becomes empty; `handleHighlightChange` takes Tree's `onHighlightChange` and keeps the last node when focus
+leaves (`null` only once `sync()` finds the node no longer rendered); `dispose()` removes the listener
+and the timer. `checkJsonTreeViewParts` warns for a Root without a children function and an Item
+without a node. `jsonTreeViewPrimitive` and `jsonTreeViewTags` are the component (BN-519): Tree's
+slots without ItemText and ItemIndicator, plus `key`, `value`, `count` (slot prop `row`) and
+`descriptions`, the Item taking `node`; the options are the Root's props plus the internal
+`direction` and `baseId`; the box holds the controller and derives Tree's options from it
+(`TreeBox.adapt`) and the expansion at `defaultExpandedDepth` (`TreeBox.defaultExpanded`).
+`JsonTreeViewApi` adds `json`, `getNode`, `isShown`, `getRoots`, `getMembers`, `getDescriptions`,
+`getLabels` and `attachJson` to Tree's api; `jsonTreeViewGroupPrimitive` is Tree's group, given the
+JSON instance as `root`. `TreeController` takes two internal params for it: `modelScope: 'open'` builds the
+model through the open items only (a closed item `isItemBranch` calls a parent has unbuilt
+children), except while a filter query applies; the default `'all'` is unchanged.
+
+## Infinite Scroll
+
+`infinite-scroll` exports `InfiniteScrollController` (constructed with `getParams()`: `onLoadMore`,
+`sides: { start, end }` each `{ hasMore, loading, error }` with `undefined` flags derived from the
+returned promise, `mode`, `threshold`, `maxAutoLoads`, `itemCount`, `totalCount`, `orientation`,
+`disabled`, `labels`), for Infinite Scroll, which upstream does not have
+(`docs/design/log/infinite-scroll.md`, decision 75). `getSnapshot()` is
+`{ version, start, end, currentIndex }` (the promise state and the automatic load count per side);
+`getSideState(side)` gives `{ status, loading, paused, disabled }` for render. `mount(root)` and
+`setStatusElement` take the Root and its status region; `registerFeed`,
+`registerArticle(element, getIndex)`, `registerSentinel(side, element)` (one
+`IntersectionObserver` per Sentinel, from its nearest scroll box or the viewport) and
+`registerTrigger(side, element)` return their cleanup; `getFeedProps()` gives the focus trigger, the
+Page keys and Control + Home / End. `loadMore(side, reason, event, trigger)` is the one call path;
+`pressTrigger` and `reset()` the Trigger's and the actions'. The controller writes the Articles'
+`tabindex`, and their `aria-posinset`, `aria-setsize` and `data-index` when render cannot know them.
+`afterRender()` after every render of the Root re-arms on growth, moves focus after a Trigger load
+or a removed Trigger, keeps the reading position across a start load (skipped with a Virtualizer in
+the Feed), announces and rechecks the edge a frame after a load ends; `dispose()` aborts, disconnects
+and clears every timer. `virtualizer`'s prepend anchoring now applies under `anchor="start"` too.
+`infiniteScrollPrimitive` and `infiniteScrollTags` (BN-517, `docs/design/log/as-built/517-core.md`)
+are the same component as a primitive: the Root, Feed, Article, Sentinel, Trigger (`pressable`),
+Loading, Error, End and the status region, one controller per instance, with
+`getInfiniteScrollPartSide` computing a side's state from the options and the snapshot so the
+server renders it. The Trigger's binding gives its registration back as its side ends
+(`InfiniteScrollApi.whenEnded`), before a renderer takes the focused Trigger out of the document.
+Its press handlers are held while its side loads too: its state carries `HELD` from
+`primitive/bind.ts`, a symbol key out of the public state, which `isHeld(state, type)` (what
+`bindPart` and every renderer ask before a user handler of a pressable part) reads before `disabled`;
+`holdHandler(handler, type, state)` wraps one press-type handler that way.
+`test/primitive/infinite-scroll.test.ts` mounts the parts through `bindPart`.
+
+## Overflow List
+
+`overflow-list` exports `OverflowListController` (constructed with `getParams()`: `orientation`,
+`collapseFrom`, `maxVisibleItems`, `labels`, `onHiddenItemsChange`), for Overflow List, which upstream
+does not have (`docs/design/log/overflow-list.md`, decision 76). `getSnapshot()` is `{ version,
+hiddenItems, hiddenCount, indicatorHidden, overflowing, hidden, committed }`; `getItemHidden(key,
+params)`, `getIndicatorState(params)` and `getHiddenItems()` give render its values. Before the
+first commit, these come from the render order and the cap. `mount(root)` runs the first pass
+and starts a `ResizeObserver` (the Root, the shown Items, the Indicator) and the
+`document.fonts` `loadingdone` listener. `registerItem(key, element, params)` and
+`registerIndicator(element, params)` return their cleanup; `syncItem` and `syncIndicator` take
+changed props. `afterRender()` after every render of the Root measures again when the order or a
+Root prop changed, and `measure()` is the actions' call. The pass unhides, measures, moves focus out
+of an Item about to hide, writes `hidden`, warns and commits, with at most two passes a frame and an
+oscillation guard. `dispose()` disconnects everything. `overflow-list-prehydration` exports
+`getOverflowListPrehydrationScript({ collapseFrom, maxVisibleItems })` and the two markers it reads.
+`overflowListPrimitive` and `overflowListTags` (BN-535) are OverflowList as a primitive, with
+`OverflowListController` as its runtime (one per instance, made with its state so the server's
+render order has one): slots `root`, `item` and `indicator`; `getOverflowListIndicatorState` and
+`getOverflowListHiddenItems` give the Indicator's state (which tracks `labels`, BN-595) and the
+hidden Items.
+`docs/design/log/as-built/535-core.md` says how a renderer wires each part.
+`popups/compositeRoot` moves a hidden tab stop to the first rendered, enabled item while focus is
+outside the Root (`observeHidden()`, row 31).
+
+## Skip Nav Link
+
+`skip-nav-link` exports the DOM side of Skip Nav Link, which upstream does not have
+(`docs/design/log/skip-nav-link.md`, decision 78), for the adapters to call from their handlers.
+`activateSkipNavTarget(link, targetId)` looks the target up at each call on the link's root node
+(a shadow root or the document), focuses it with `preventScroll`, adds `tabindex="-1"` and focuses
+again with `focusVisible: false` only when it has no `tabindex` and did not take focus (removed on
+its next `blur`, or at once when it still cannot take focus), then calls `scrollIntoView({ block:
+'start', inline: 'nearest' })`. It returns `true` when the target took focus, so the caller prevents
+the click, and `false` otherwise, after core's development warning for the id and the cause.
+`trackSkipNavLinkPress(link, onRelease)` calls `onRelease` once on the owner document's next
+`pointerup` or `pointercancel` (capture) and returns the cleanup.
+
+`skipNavLinkPrimitive`, `skipNavLinkTags` and `skipNavLinkDocs` (BN-524) are Skip Nav Link as a
+primitive: one `root` slot (`a`) with the `targetId` option, the `focused` and `pressed` state
+(`revealed` is either), the `href` from `targetId` (an `href` prop does not replace it), the hidden
+style or `data-revealed`, and the link's `focus`, `blur`, `pointerdown` (the press, released by
+`trackSkipNavLinkPress`) and `click` (`activateSkipNavTarget`). Its `bind` reveals a link that
+already has focus.
+
+## Live Announcer
+
+`live-announcer` exports the DOM side of Live Announcer, which upstream does not have
+(`docs/design/log/live-announcer.md`, decision 79). `registerLiveAnnouncer(element, politeRegion,
+assertiveRegion)` adds a mounted part to a module-level registry and returns the cleanup, which
+drops its queued messages and its timers. `announce(message, options)` ignores a message that is
+empty after `trim()` and does nothing without a `document`; otherwise it picks, among the parts
+that are connected and have no `[hidden]`, `[inert]` or `[aria-hidden="true"]` on themselves or an
+ancestor (shadow-safe `closest`), the one sharing the deepest ancestor with the focused element of
+its document (shadow-safe `activeElement`, ancestors walked through shadow hosts), the most recently
+mounted on a tie, and warns once in development when there is none. The message joins that part's
+batch for its politeness (an identical one once), written in a microtask, or 200 ms after the
+mount for a younger part: the region's children become one `div` per message, the last one marked
+with `LIVE_REGION_MARKER` when `getLiveRegionText` says the batch repeats; each region empties 7000
+ms after its last write (`Timeout`). `getLiveRegionText(text, lastText, regionText)` in
+`live-status.ts` is the repeat rule `LiveStatus.announce` uses too.
+
+`liveAnnouncerPrimitive`, `liveAnnouncerTags` and `liveAnnouncerDocs` (BN-525) are Live Announcer as
+a primitive: a visually hidden `root` and the `polite` (`role="status"`) and `assertive`
+(`role="alert"`) regions, `aria-atomic`; once the three are bound the root registers them with
+`registerLiveAnnouncer`, and the first to unbind releases it.
+
+## Hotkeys
+
+`hotkeys` exports the DOM side of Hotkeys, which upstream does not have
+(`docs/design/log/hotkeys.md`, decision 85). `registerHotkey(hotkey, callback, options)` returns a
+no-op cleanup without a `window` or for an invalid string (warned once per string in development);
+otherwise it adds the registration to the registry of its target's window (`defaultView` of the
+target document, or of the element's owner document), whose one bubble-phase `keydown` listener is
+added with the first registration and removed with the last cleanup. On a `keydown` not already
+prevented, the registrations whose target is on `composedPath()`, one of whose alternatives matches
+(core's `matchesHotkeyChord`, `Mod` from `platform.os.apple` read then) and whose key the focused
+element does not own (`getHotkeyKeyOwner`: a text field, a pressable for unmodified Space and
+Enter, a composite for its navigation and typeahead keys, unless the registration's target is that
+element or inside it), and whose `control` is available (connected, not `isElementDisabled`, no
+shadow-safe `[hidden]`, `[inert]` or `[aria-hidden="true"]`, not outside an open `dialog:modal`),
+compete: the one whose target is nearest the start of the path runs, the most recent on a tie. It
+prevents the default action unless `preventDefault: false`, and runs the callback unless the event
+is an auto-repeat without `repeat: true`. A `control` gets `aria-keyshortcuts`, its registrations'
+alternatives in registration order without duplicates, rewritten by each cleanup and removed with
+the last; a value that differs from the one last written (a `WeakMap`) is the app's and is left
+alone. `matchesHotkey` and `getHotkeyKeys` are core's with `apple` defaulting to
+`platform.os.apple`.
+
+## Presence
+
+`src/presence.ts` is `presencePrimitive` and `presenceTags` (`{ presence: 'div' }`), Presence as a
+primitive from its first commit (`docs/design/log/presence.md`, decision 86), which upstream does
+not have. Options: `present` (required), `keepMounted`, `onPresentChangeComplete` and `renderer`
+(`PresenceRenderer`: `flushSync`, which commits the end of an exit before the next paint, and
+`hydrating`, true while the first render hydrates server markup). The kernel state is `mounted` and
+`transitionStatus`; the one slot `presence` writes `data-open` or `data-closed` from `present`,
+`data-starting-style` and `data-ending-style` from `transitionStatus` and `hidden` while not
+mounted, and is present while `mounted || keepMounted`. The slot is listed as a capability slot
+(`{ name: 'presence', slots: ['presence'] }`), so a renderer binds it without `bindPart`'s own
+enter and exit styles. The runtime, built in the primitive's `api` (kept across a destroy and keep
+in one task, as Popover's), writes the state when `present` changes, which may be in the
+renderer's render, and does the element's work after the renderer has committed it (`watchProps`
+and the slot's `bind`): `inert` when an exit starts unless the element has one already, removed
+when the exit ends or is canceled; the focus warning once per part; the frame that removes
+`data-starting-style` after `flushStyles`; and the waits, each one frame and then
+`createAnimationsFinished` (`popups/animations.ts`; its `batch` takes the lookup,
+`getAnimationsBatched`, which only Checkbox's and Radio's indicators pass, so a bundle without them
+leaves the batching out). A part made with `present` true
+enters on the client unless `renderer.hydrating`; an asleep part (not present, not kept mounted)
+wakes when `present` turns true and enters in the same render. Tests: `test/presence.test.ts` in
+Node; the behaviour is the neutral suite in `tests/ui/src/presence/`.
+
+## Masked Input
+
+`masked-input` exports `MaskedInputController` (constructed with `getParams()`: `value`,
+`defaultValue`, `mask`, `tokens`, `normalizeValue`, `overwrite`, `formatOnBlur`, `formValue`,
+`placeholderChar`, `disabled`, `readOnly`, `controlled`, `hasValueChangeHandler`, `request`,
+`onComplete`, `onInvalid`, `setFocused`) and `warnMaskedInputInputProps`. `registerInput` and
+`registerHidden` take the elements (the Input's `beforeinput`, `input`, `keydown`, `composition*`,
+`focus` and `blur` listeners on one `AbortController`, the form owner's `reset` on another);
+`connect()` binds them, conforms a text present at registration and starts the "no Input" check;
+`model()` gives `{ value, text, formattedValue, complete, filled, focused, formValue, pattern,
+inputMode, autoCapitalize, guide, mask }`; `flush()` after every render writes the text the
+adapter rendered when the application ignored or rewrote an edit, reports an outside value the
+mask conforms differently once with `none`, and clears the history on an outside value. Every edit,
+fallback, composition commit and undo goes through one path that requests the change, writes the
+value and the selection in the same task and pushes the history. `dispose()` removes every
+listener and timer and leaves the controller usable.
+
+`formatted-input` exports `FormattedInputController(getParams, model)`, the engine both
+controllers above and below are built on: registration, the listeners, `beforeinput`, the `input`
+fallback and the Android Backspace repair, composition, the history and its shortcuts, focus and
+blur, the write-and-select, `flush()`, the form's `reset` and `dispose()`. The model decides the
+edits (`edit`, `fallback`, `focusText`, `blurText`, `historyKey`, `fromHistory`, `outside`,
+`reset`, `changeDetails`, `invalidDetails`, and the optional `applied` and `writtenBack`).
+`MaskedInputController` keeps its exports' names and types.
+
+`maskedInputPrimitive` and `maskedInputTags` (BN-506) are the Root (`root`), the Input
+(`control`, the Field's control), the Guide and the hidden input (`input`, which a renderer renders
+as the Root's last child), with the controller as the runtime. `maskedInputModel(state, options)`
+is the model the parts render: it builds the controller's params from the instance (equal values
+keep the params object, so the controller's model cache holds) and reads the `version` state the
+runtime bumps on every request and focus change. The internal `hasValueChangeHandler` tells the
+controller whether `onValueChange` was given. `formatted-input-parts` holds what MaskedInput and
+CurrencyInput share: `sameParams`, `commitOnEnter` (Enter's validation after the Form's implicit
+submission) and the hidden input's handlers.
+
+## Currency Input
+
+`currency-input` exports `CurrencyInputController` (constructed with `getParams()`: `value`,
+`defaultValue`, `currency`, `locale`, `format`, `currencyPlacement`, `min`, `max`, `formatOnBlur`,
+`fixedDecimalEntry`, `disabled`, `readOnly`, `controlled`, `hasValueChangeHandler`, `request`,
+`onCommit`, `onInvalid`, `setFocused`), `warnCurrencyInputInputProps` and
+`warnCurrencyInputSymbolPlacement`, on `FormattedInputController`. `model()` gives `{ value, text,
+formattedValue, currency, negative, filled, focused, formValue, min, max, inputMode, symbol, side,
+state, config }`; `inputMode` is the device's only after `connect()`, so an adapter renders once
+more after connecting. A text present at registration is read with the own-format reader and
+reported only when it gives another value. A change of `currency`, `locale`, `format`,
+`currencyPlacement` or `fixedDecimalEntry` clears the history, rounds the value (reported once
+with `none`) and, while focused, keeps the caret on the same digit. Blur pads to the precision and
+calls `onCommit` (`input-blur`, or `input-clear` for an empty field) when the user edited since
+focus.
+
+`currencyInputPrimitive` and `currencyInputTags` (BN-506) are the same shape with the Symbol
+(present with `currencyPlacement="outside"`) in place of the Guide and the hidden input
+`type="number"`; `currencyInputModel(state, options)` is the model. The Root bumps its version
+once connected, so the parts render the device's `inputMode`.
+
+## Textarea Autosize
+
+`textarea-autosize` exports `supportsFieldSizing(element)` (`CSS.supports('field-sizing',
+'content')` in the element's window; Editable's `autoResize` uses it too) and
+`TextareaAutosizeController` (constructed with `getParams()`: `minRows`, `maxRows`,
+`onHeightChange`, `style`, `rows`), for Textarea Autosize, which upstream does not have
+(`docs/design/log/textarea-autosize.md`). `setElement(element)` binds the `input` listener, the
+document's `fonts` `loadingdone` and the form owner's `reset` (a measurement one task later) on
+`AbortController`s and one border-box `ResizeObserver`; an element that is not a `textarea` gets the
+development warning and nothing else. `sync()` after every render runs the development checks and,
+once the element has a box, probes the path once (the writing mode, `supportsFieldSizing`, then the
+width probe) and writes the native bounds (`field-sizing: content`, `lh` bounds) or measures a
+hidden `textarea` copy, one per document or shadow root, appended only while measuring. The
+observer reports each non-zero border-box height to `onHeightChange` and asks for a measurement in
+the next frame when the inline size changed (and for the native bounds on any resize).
+`actions.updateHeight()` measures now in the measured path. `dispose()` unbinds everything; a later
+`setElement` binds again.
+
+`textareaAutosizePrimitive` and `textareaAutosizeTags` (BN-507) are TextareaAutosize as Input's
+primitive with a `textarea`: a native-value `fieldControl`, `rows` from the first text, and the
+controller (one per instance) bound in the part's `bind`, synced after every commit of the part and
+when `minRows` or `maxRows` change. The internal `rows` and `authorStyle` options carry the author's
+`rows` and style object to the development checks.
+
+## Week Calendar and Week Picker
+
+`weekCalendar` exports `WeekCalendarController` (constructed with `getParams()`: core's
+`WeekCalendarInput` plus `commit(value, week, reason, event)`, which returns whether the change was
+kept, `setVisibleMonth` and `onHighlightChange`), for Week Calendar and Week Picker, which upstream
+does not have (`docs/design/log/week-picker.md`). It holds a `CalendarController` (`calendar`) on
+Calendar's single-mode params, which resolves Calendar's model and pages Prev and Next through
+Calendar's own `getCalendarNavProps`; Calendar's controller is not changed. The week controller keeps
+the tab stop and the focused week, handles keys on the rows of its root (`onKeyDown`, no document
+listener), moves focus across a month change after the next render (`flushFocus`), presses a row
+(`pressRow`, the status text only when the change was kept) and follows `highlightedWeek`
+(`highlightWeek`); the `week-calendar` primitive renders from it. `getWeekCalendarHiddenInput` is
+Calendar's `getCalendarHiddenInputs` in `single` mode with the snapped value and the bounds,
+`checkWeekCalendarRow` the Row warning, and `WeekFormReset` the form owner's `reset` listener both
+roots restore `defaultValue` with.
+`getCalendarHiddenInputs` takes optional `min` and `max` (on the single input only) and
+`CalendarNameCheck` an optional text; Calendar passes neither. `weekPicker` exports
+`getWeekPickerInitialFocus` (the tab stop row), `getWeekPickerTriggerProps` (`aria-labelledby` the
+Field label and the Trigger, unless the application names it), `getWeekPickerPopupProps` and
+`WeekPickerTriggerNameCheck`.
+
+## Tree and Tree Select
+
+`tree` exports `TreeController` (constructed with `getParams()`, disposed with `dispose()`):
+`registerItem` (an item's element and a getter for its meta; the model comes from `items` when
+given, else from the registrations in document order), `itemChanged`, `getItemInfo` (what an item
+renders: level, position, size, expanded, selected or checked, the tab stop, loading, the filter,
+the move), `getModel`, `getRows`, `getFormValue` (the value in the `cascadeValue` form), the roving
+focus (`onItemFocus`, `onBlur`, `focusTabStop`, `getTabStopElement`, `highlightValue`, focus moved to
+an ancestor on collapse and to a sibling on removal (once the commit that removed it unregistered
+every item, against the items before it), a virtualized row focused when it mounts and
+`onItemHighlighted` for a row that is not mounted), `onKeyDown` (APG's tree keyboard, ranges,
+Ctrl/Cmd+A, `*`, typeahead, the keyboard move), `onItemClick`, `onTogglePress`, `onIndicatorPress`,
+`setExpanded` and `toggleExpanded` (`loadChildren` with an `AbortSignal`, aborted on collapse),
+`revealForMatch` (find-in-page), `startMove`, `completeMove`, `cancelMove` and
+`getContentDragProps` (drag and drop of rows, drop position from the pointer, auto-scroll, a hovered
+parent opened after 800 ms), `announce` and `getStatusProps` (the status region), and `syncForm`
+(the form's reset; `dispose()` keeps it, `syncForm(null)` lets go, which the tree's api does when
+the instance is destroyed). Beside it: `getTreeRootProps`, `getTreeItemProps`, `getTreeHiddenInputs`,
+`createTreeChangeDetails`, `createTreeExpandedChangeDetails`, `TreeNameCheck`, `checkTreeProps`,
+`checkTreeItem` and `checkTreeGroup`. `tree-select` adds `getTreeSelectValueDisplay`,
+`getTreeSelectInitialFocus` and `isTreeSelectTabOut`, which its primitive uses.
+`test/tree.test.ts` and `test/tree-select.test.ts` drive the controller over real elements in jsdom
+through a minimal adapter.
+`treeSelectPrimitive` and `treeSelectTags` (BN-520, `docs/design/log/as-built/520-core.md`) are
+TreeSelect as a primitive: a tree (`treeOptions`, `treeState`, `createTreeApi` and Tree's item slots
+on one `TreeController`) whose root is the `tree` slot (TreeSelect.Tree, `keysAfterRowsOn('tree')`)
+and whose controller options follow the Input (`box.adapt`), with the Trigger's Field side
+(`fieldControl` on `trigger`, `TreeSelectFieldLink`), `value`, `icon`, `clear` (`pressable`),
+`input`, `empty`, `status` and the tree's live region `treeStatus`. Beside it: `TreeSelectOptions`,
+`TreeSelectView`, `TreeSelectBox`, `TreeSelectApi` (`openChange`, `setTrigger`, `triggerKeyDown`,
+`popupKeyDown`, `clear`, `setNames`), `getTreeSelectTriggerAttrs`, `treeSelectTriggerView`,
+`getTreeSelectPopupAttrs`, `treeSelectValueText`, `isTreeSelectEmpty` and `TREE_SELECT_ICON`.
+`test/primitive/tree-select.test.ts` drives it in jsdom.
+`treePrimitive` and `treeTags` (BN-519, `docs/design/log/as-built/519-core.md`) are Tree as a
+primitive: the Root, the keyed Items with their ItemContent, ItemText, ItemToggle and
+ItemIndicator (slot prop `row`, a `TreeItemRow`), Empty and the status region, on one
+`TreeController` per instance made with the state, the Root its Field's control (`TreeFieldLink`).
+`treeGroupPrimitive` and `treeGroupTags` are a Group: one instance per Group, a Collapsible panel
+open while its item is expanded (`getTreeGroupAnimationOverride`). Beside them: `TreeOptions`,
+`TreeView`, `TreeBox`, `TreeApi` (`controller`, `virtualizer`, `registerGroup`, `setValue`),
+`TreeActions`, `TreeParts`, `getTreeRowInfo`, `getTreeRowState`, `isTreeRowOn`, `treeValueOf` and
+`isTreeDisabled`. TreeSelect's tree is an instance of the same primitive (`embedded`,
+`focusMode`, `getFilter`, `query`, `modelScope`, `isItemBranch`, `empty` and `pressReason` are
+internal options for it). `treeOptions`, `treeSlots`, `treeState`, `createTreeApi` and
+`treeOptionsOf` are what `jsonTreeViewPrimitive` builds on. The controller reports a change of its
+registered items through `onItemsChange` (else `onStateChange`), and the instance raises its revision
+for those once per microtask (`TreeBox.bumpItems`), or when the Root or a Group panel binds after
+them (`TreeBox.flushItems`). `test/primitive/tree.test.ts` drives it in jsdom.
+
+`keys-after-rows.ts` (`keysAfterRows`, `keysAfterRowsOn(slot)`, `takesKeysAfterRows`,
+`withEventsAfterParts` for a renderer whose own handler holds the keys) is the behavior Grid List,
+Tree, JSON Tree View and TreeSelect declare: their list slot (`root`, TreeSelect's `tree`) takes
+`keydown` after the handlers of the rows' widgets in the renderer (a renderer capability).
+`eventsAfterParts({ slot: types })` does the same for any event types of a slot: Scheduler's Grid
+and Agenda, and Listbox's root (`keydown`, BN-594). Both capabilities carry the function that
+adds the handlers, and `withEventsAfterParts` reaches it through them, so a renderer's part path
+bundles it only on a page with one of these primitives (BN-584).
+
+`editable-target.ts` (`isEditableTarget`, `EDITABLE_SELECTOR`, with `allowInputTypes` for the
+input types that take no arrow keys), `live-status.ts` (`LiveStatus`: the status region, its
+repeat marker and `clear()`) and `drag-auto-scroll.ts` (`autoScrollOnDrag` on the block or
+inline axis) are shared by Tree and Grid List.
+
+## Grid List
+
+`grid-list` exports `GridListController` (constructed with `getParams()`, disposed with
+`dispose()`): `registerItem` (a row's element and a getter for its meta; the rows come from the
+registrations in document order, or from `items` when `virtualized`), `itemChanged`,
+`getItemInfo` (what a row renders: selectable, selected, disabled, the tab stop, highlighted, the
+move), `isEmpty`, `isMoving`, `getTabStopElement`, `setRootElement` (focus tracking on the grid,
+and the capture listeners that land a Tab entry on the tab stop row), `highlightValue`,
+`onKeyDown` (the list and wrapped layouts, Open UI's `itemcontrols` Tab, F2 and Escape between a
+row and its controls, the arrows from a control, ranges, Ctrl/Cmd+A, typeahead, the keyboard
+move), `onItemClick` (a press inside a control never acts on the row), `onIndicatorPress`,
+`startMove`, `completeMove`, `cancelMove`, `getItemDragProps` and `getHandleDragProps` (the row or
+its handle as the drag source, drops by halves of the row), `setStatusElement` and
+`getStatusProps`. Beside it: `getGridListRootProps`, `getGridListItemProps`,
+`getGridListItemContentProps`, `createGridListChangeDetails`, `GridListNameCheck`,
+`checkGridListProps`, `checkGridListItem` and `checkGridListGroup`. Its tests are the neutral
+suite in `tests/ui/src/grid-list/`.
+`gridListPrimitive` and `gridListTags` (BN-518, `docs/design/log/as-built/518-core.md`) are
+the same component as a primitive: the Root, the keyed Item with its ItemContent, ItemText,
+ItemDescription, ItemIndicator and ItemHandle (each given the Item's `GridListRow`), the keyed
+Group and its GroupLabel, Empty and the status region, one controller per instance made with the
+state so the server renders from the options; `getGridListRowInfo` is a row's controller answer and
+the api's `virtualizer` the registry a Virtualizer host shares. `test/primitive/grid-list.test.ts`
+mounts the parts through `bindPart`.
+
+`item-controls.ts` (Open UI `itemcontrols` over an item that is a Grid List row or a Data Table
+cell: `TabEntry`, the capture listeners that land a Tab entry on the tab stop; `getItemControls`,
+`getItemTabTarget` and `handleItemTab`, the Tab walk through an item's controls and out;
+`getTabbableOutside`; `isInsideControl`, the press guard) and `row-selection.ts` (`RowSelection`:
+the anchor, `toggle`, `selectRange` and `selectAll` over an index view, with `commit` and
+`announce` callbacks) are shared by Grid List and Data Table.
+
+## Data Table
+
+`data-table` exports `DataTableController` (constructed with `getParams()`, disposed with
+`dispose()`): `subscribe` and `notify` (the parts read snapshots, so a change renders only what it
+touches), `registerRow` (by section; a row's cells are its cell children), `rowChanged`,
+`invalidateOrder`, `registerColumn` (the sort announcement's column name), `cellChanged` and
+`cellRemoved` (the cell-target rule: a cell's only tabbable, non-editable control, else the
+cell), `getRowInfo`, `getCellInfo`, `getRowCheckboxInfo`, `getSelectAllInfo`, `getRowCount`,
+`isEmpty`, `getTabStopTarget` (the remembered row by value and column, the same column of the
+row that took its place, else the first header cell), `setRootElement` and `syncMode` (grid mode
+only: focus tracking and the Tab entry), `onKeyDown` (the grid keys, `itemcontrols` at cell level,
+F2 and Escape, the selection keys), `onRowClick`, `onRowCheckboxPress`, `onSelectAllPress`,
+`onSortTriggerPress`, `syncSort` (announces every sort change after the first), `getRowName`,
+`checkTable` and `setStatusElement`. Beside it: `getDataTableRowCells`, `createDataTableChangeDetails`,
+`createDataTableSortChangeDetails`, `DataTableNameCheck` and the `checkDataTable*` warnings. Its
+tests are the neutral suite in `tests/ui/src/data-table/`.
+`data-table-primitive` (BN-522, `docs/design/log/as-built/522-core.md`) is the component as
+`dataTablePrimitive` and `dataTableTags`: the Root (`keysAfterRows`), its Caption, the keyed
+Header, Body and Footer, Rows, ColumnHeaders, RowHeaders and Cells, the SortTrigger on
+`pressable`, the SortIndicator, the RowCheckbox, SelectAllCheckbox and CheckboxIndicator, the
+Empty row and the status region, on one `DataTableController` per instance, made with the state
+so the server renders from the options. A part inside a Row takes the Row's `DataTableRowPart` as
+`row`, inside a ColumnHeader its `DataTableHeaderPart` as `header`, an indicator its checkbox's
+`DataTableCheckboxPart` as `checkbox`; the api's `sync()` runs after every commit of the Root. The
+controller gains `changes`, raised with the registry, a cell's measure and the focused cell. The
+parts' `revision` is raised at once for the first bind of a task and once more for the rest, at the
+Root's next `sync()` or a microtask later (a table's first render binds a part per cell); a release
+raises at once, up to twenty a task (BN-522 fix-up). Its tests: `test/primitive/data-table.test.ts`.
+
+## Stepper
+
+`stepper` exports `StepperController` (constructed with `getParams()`, disposed with
+`dispose()`): `registerItem` and `registerPanel` (document order), `itemChanged`, `getSteps`,
+`getItemInfo`, `getItemMeta`, `getPanelId`, `getTitle`, `getCount`, `getCurrentIndex`,
+`getCurrentTrigger`, `getFirstElement`, the moves (`move`, `next`, `previous`: validate the step
+being left, check reachability, ask `onValueChange`, record completion, focus and the
+announcement), `isBoundDisabled`, `validate`, `expectValue`, `syncValue` (after each commit:
+focuses the new Panel's `initialFocus` target, handles a controlled change), `setRootElement`
+(the submit reveal's `invalid` and `submit` listeners), `setStatusElement`, `getStatusProps` and
+`checkParts`. Beside it: `createStepperChangeDetails`, `resolveInitialFocus`,
+`getStepperTriggerProps` (button, tab or link; Enter and Space on `keydown` in `'tabs'`),
+`getStepperNavigationProps`, `isStepperListKey`, `isStepperListFocusOut`,
+`STEPPER_STATE_TEXT_STYLE`, `StepperNameCheck`, `checkStepperParts` and
+`warnStepperTriggerOutsideItem`. Its tests are the neutral suite in
+`tests/ui/src/stepper/`. `stepperPrimitive` and `stepperTags` (BN-532) are Stepper as
+a primitive, with `StepperController` as its runtime (one per instance, made with its state): the
+parts of an Item take the internal `item` prop, `'tabs'` is a roving focus root, and the renderer
+calls `instance.api.sync()` after every commit of the Root. The five `attach*` registrations a pass
+makes before the root's first `commit()` are applied at it in one batch (decision 186), at once
+after it. `getStepperItemInfo`,
+`getStepperTitleStateText` and `getStepperValueValues` give what a renderer draws itself.
+`docs/design/log/as-built/532-core.md` says how a renderer wires each part.
+
+## Tags Input and Tag Group
+
+`tag-list` holds what both share: `TagListController` wraps a `GridListController` in its `'grid'`
+layout (roving `tabindex`, Tab to a tag's `TagRemove`, typeahead, moves, Tag Group's selection)
+and adds the tag registry in document order (`registerTag`, `tagChanged`, `syncOrder` after a
+render), removal (`removeTags`, `onRemovePress`, the removal keys through core's
+`getTagKeyAction`, the guard against a second removal key in the same task), the focus after a
+removal (`expectFocus`: the next tag, else the previous one, else `getFallbackFocus()`), the
+status region (its own and the grid's) and the prop getters `getListProps`, `getTagProps`,
+`getTagDragProps`, `getRemoveProps`. `tags-input` exports `TagsInputController`: the Input's
+handlers (delimiters after each `input` event, Enter, paste and drop as lists, composition,
+Backspace and the arrow keys to the last tag), the add pipeline (`add`, refusals, `onTagReject`,
+`data-rejected`), the blur add when focus leaves the Root, editing (`startEdit`, `TagEditInput`'s keys and blur),
+`clear`, moves, the form `reset` and `checkParts`. `tag-group` exports `TagGroupController`
+(`onRemove`, the Root as focus target once the last tag goes, `checkParts`). Grid List gains
+`firstEnabledTabStop`, which the tag lists always turn on. Their tests are the neutral suites in
+`tests/ui/src/tags-input/` and `tests/ui/src/tag-group/`.
+
+`tagGroupPrimitive` and `tagGroupTags`, `tagsInputPrimitive` and `tagsInputTags` (BN-512) are both
+components as primitives, with their controllers as runtimes (one per instance, made by the api):
+Tag Group's slots `root`, `empty` and `status`, Tags Input's `root`, `list`, `input`, `count`,
+`clear` (`pressable`), `hiddenInput`, `nameInput` (keyed by index) and `status`, with
+`TagsInputFieldLink` as its Field side. The tag slots both share come from `tag-list`'s
+`tagSlots`: `tag` (keyed), `tagContent`, `tagText`, `tagRemove` (`pressable`) and Tags Input's
+`tagEditInput`, each part inside a Tag given its `TagPartTag` as the `tag` prop; `TagParts` keeps
+the bound tags of an instance. `docs/design/log/as-built/512-core.md` says how a renderer wires
+each part; `test/primitive/tag-group.test.ts` and `test/primitive/tags-input.test.ts` mount the
+slots in jsdom.
+
+## Cascader
+
+`cascader` exports `CascaderController`: the highlight and its open path, rendered before focus
+moves (roving focus, or `aria-activedescendant` while `Cascader.Input` is registered), the keys
+(Up, Down, Home, End, PageUp, PageDown, Right and Left between columns, Enter and Space, the
+typeahead within a column), the press and indicator rules, hover with `expandDelay` and the safe
+triangle, `loadChildren` with an `AbortSignal` and the status region, the results while searching,
+`onItemHighlighted` for a row that is not mounted, and the form's reset. Beside it:
+`getCascaderColumnId`, `getCascaderTriggerOpenKey`, `createCascaderChangeDetails`, `CascaderNameCheck`,
+`checkCascaderProps`, `checkCascaderItem` and `warnCascaderPartOutsideRoot`. Its tests are the
+neutral suite in `tests/ui/src/cascader/`.
+`cascaderPrimitive` and `cascaderTags` (BN-520, `docs/design/log/as-built/520-core.md`) are the
+same component as a primitive on one `CascaderController` per instance, made with the state: the
+Label, Value, Icon, Clear (`pressable`), Input, the Columns with their status region
+(`columnsStatus`), the keyed Column and Item, the Item's ItemText, ItemIndicator and ItemIcon (slot
+prop `row`, a `CascaderItemRow`), Empty and Status, with the Trigger's Field side (`fieldControl`
+on `trigger`, `CascaderFieldLink`). Beside them: `CascaderOptions`, `CascaderView`, `CascaderBox`,
+`CascaderApi` (`openChange`, `setTrigger`, `triggerKeyDown`, `triggerFocus`, `triggerBlur`,
+`popupKeyDown`, `clear`, `focusControl`, `setLabelId`, `setNames`, `sync`), `cascaderValueOf`,
+`isCascaderDisabled`, `cascaderControllerOf`, `cascaderColumnsOf`, `cascaderValueText`,
+`cascaderPathsOf`, `isCascaderEmpty`, `getCascaderRowState`,
+`cascaderTriggerView`, `getCascaderTriggerAttrs`, `getCascaderPopupAttrs`, `CASCADER_ICON` and
+`CASCADER_ITEM_ICON`. `test/primitive/cascader.test.ts` drives it in jsdom.
+
+## Signature Pad
+
+`signature-pad` exports `SignaturePadController`: the pointer session (one stroke per pointer id,
+a pen taking over from a touch, the coalesced samples or the move itself, the coordinates in the
+Control's padding box divided by its scale, capture, the commit by release, lost capture or a move
+with no button, the drop by `pointercancel`, Escape, the form reset or the pad becoming disabled),
+the non-passive touch listeners, the shortcuts, Clear, Undo and Redo with the history (a value the
+pad did not set empties it; a change the app did not apply takes its step back), the label press,
+the focus tracking for Field, the raster form value, the status region, `actionsRef`'s exports and
+the development warnings. Beside it: `signatureToDataURL` and `signatureToBlob` (an offscreen canvas
+and `Path2D`), `getSignaturePadControlStyle`, `getSignaturePadStrokesProps`,
+`checkSignaturePadProps` and `warnSignaturePadPartOutsideRoot`.
+Its tests are the neutral suite in `tests/ui/src/signature-pad/`.
+
+## Focus Trap
+
+`focus-trap` exports `FocusTrapController`: the interaction type on the owner document while
+mounted, activation (the return target, `initialFocus` queued a frame, synchronous after a virtual
+press, then the `inert` marking under `modal`), Tab across the region and the `inside` elements,
+the guards' focus (from inside: the next container; from outside or a child frame's exit: the near
+edge), Escape with `onActiveChange` and its propagation, composition, lost focus by `focusout` and a
+`MutationObserver`, re-marking when `modal` or `inside` changes, deactivation (unmark, then
+`finalFocus` in a microtask) and the development warnings. Its tests are the neutral suite in
+`tests/ui/src/focus-trap/`. `focusTrapPrimitive` and `focusTrapTags` (BN-526) are FocusTrap as a
+primitive: the region (`root`) and its two guards (`beforeGuard`, `afterGuard`, present while
+active), with `FocusTrapController` as its runtime, bound by the Root's `bind`.
+`docs/design/log/as-built/526-core.md` says how a renderer wires each part.
+
+## Virtualizer
+
+`virtualizer` exports `VirtualizerController`: the model (keys, groups, grid rows, the size ledger
+seeded from `initialSnapshot`), the scroller (`'self'`, `'window'`, an element, or `null` for the
+nearest scrollable ancestor; in the table layout `'self'` is that ancestor too), measurement by one
+`ResizeObserver` with the anchor correction written before the next frame, the range with the
+active, focused and `keepMounted` rows retained off-screen (never hidden), `scrollToIndex` with up
+to five reconcile passes that a user scroll cancels, the edge callbacks, `onRangeChange` on settle,
+the item props and the host item channel (`getItemChannel`), and `getVirtualizerLayoutStyles` (a
+spacer of the total size and a window moved by a transform, sticky when the Virtualizer scrolls
+itself). `virtualizer-host` holds the host channel: `createVirtualizerRegistry` (one Virtualizer
+per host; a second one warns), `createVirtualizerHost`, `createVirtualizerRegistryGroup` (one per
+Cascader column) and `withVirtualizerHighlight` (the host scrolls to the highlighted index, then
+calls the app's `onItemHighlighted`). A mounted Virtualizer records its element
+(`setVirtualizerElement`, read by `findVirtualizerHandle`), and its handle's `scrollToColumn`
+brings a windowed column into the column range; `DataTableController` uses both to move by column
+index (`aria-colindex`), not by mounted cell, when the columns are windowed, and focuses a
+scrolled-in cell once it mounts (a `MutationObserver` on the table while one is pending). With
+`anchor="end"` at the end, a measurement that grows the list writes the end offset again after the
+next commit, once the spacer has its new size. `ListNavigation` takes `pageKeys`: Page Up and Page Down move
+`LIST_PAGE_SIZE` items, only while a Virtualizer is registered. `ComboboxRootController` resets a
+registered Virtualizer's scroll on typing (`virtualizerRegistry`), and `checkTreeItem` skips the
+structure check for an item a Virtualizer renders. Its tests are `test/virtualizer.test.ts`.
+`virtualizerPrimitive` and `virtualizerTags` (BN-517, `docs/design/log/as-built/517-core.md`) are
+the Virtualizer as a primitive: the Root, the spacer and the window, the keyed row and group
+wrappers, the trailing wrapper and the table layout's padding rows, one controller per instance made
+with the state so the server draws the initial rows; `getVirtualizerPartView` and
+`getVirtualizerPartLayoutStyles` give a renderer what to draw. The host and its state are internal
+options, so the host channel is unchanged. `test/primitive/virtualizer.test.ts` mounts the parts
+through `bindPart`.
+
+## Editable
+
+`editable` exports `EditableController`: the Preview's press, double-click, focus and keys by
+`activationMode` (a click that ends a text selection, or a pointer focus in `focus` mode, starts
+nothing), the flush-and-focus start, the Input's keys through core's `getEditKeyAction` (Enter is
+always prevented in an `input`), its text and the blur when focus leaves the Root, the triggers
+(Save and Cancel keep focus in the Input on `mousedown`), the refusals and their announcement in the
+status region, the focus after the end (`finalFocus`), `actionsRef`, the `autoResize` sizing
+(`field-sizing: content`, else measured), the Field label press, the form `reset`, the cancel when
+disabled while editing, and the development warnings (`checkParts`, `warnEditableInputProps`,
+`warnEditablePartOutsideRoot`). Tags Input's `onEditKeyDown` uses the same `getEditKeyAction`. Its
+tests are the neutral suite in `tests/ui/src/editable/`.
+
+`editablePrimitive` and `editableTags` (BN-507) are Editable as a primitive, with
+`EditableController` as its runtime (one per instance): slots `root`, `preview`, `input`, the three
+triggers, `hiddenInput`, `nameInput` and `status`; `EditableFieldLink` makes the Root the Field's
+control, its element the part that holds the tab stop. A trigger rendered outside a Root is a
+detached instance with the internal `outside` option. `docs/design/log/as-built/507-editable-core.md`
+says how a renderer wires each part.
+
+## Segment fields
+
+`segment-field` is the primitive layer DateField, DateTimeField, TimeField, MonthField and
+YearField share (BN-494 to BN-496): `defineSegmentField(name, kind, options)` makes a kind's
+primitive from the shared options (`segmentFieldOptions`), state, api and slots (`root`, `input`,
+`segment`, `clear`, `valueText`, `hiddenInput`) and the kind's own options; `date-field`,
+`date-time-field`, `time-field`, `month-field` and `year-field` export each kind's primitive and
+tags. `DateFieldController` (`dateField`) is the runtime, one per instance; `SegmentFieldLink` makes
+the Root the Field's control; `segmentFieldModel(state, options)` is the controller's model. The
+controller writes the hidden input's value and validity after each render (`flush()`) and before
+the Root validates on blur (`syncHidden()`), so a renderer that renders later needs no listener.
+`docs/design/log/as-built/494-core.md` says how a renderer wires each part;
+`test/primitive/segment-field.test.ts` covers the five kinds.
+
+## Calendars
+
+`calendar-primitive` is the primitive layer Calendar and RangeCalendar share with the month and
+year calendars (BN-497): `defineCalendar(name, unit, range)` makes a kind's primitive from the
+shared options, state, api and slots (`root`, `prevButton`, `nextButton`, `heading`,
+`viewTrigger`, `grid`, `monthGrid`, `yearGrid`, `gridHeader`, `headerCell`, `gridBody`, `gridRow`,
+`cell`, `day`, `month`, `year`, `hiddenInput`, `endInput`, `entry`, `status`) and exports
+`calendarPrimitive` and the shared `calendarTags`; `range-calendar` exports
+`rangeCalendarPrimitive`; `month-calendar` and `month-range-calendar` export
+`monthCalendarPrimitive` and `monthRangeCalendarPrimitive` (unit `month`, BN-498);
+`year-calendar` and `year-range-calendar` export `yearCalendarPrimitive` and
+`yearRangeCalendarPrimitive` (unit `year`, BN-499). `CalendarController` (`calendar`) is the runtime, one per instance;
+`CalendarFieldLink` makes the Root the Field's control; `calendarModel(state, options)` is the
+controller's model, and `getCalendarGridData`, `getCalendarHeadingLabel`, `calendarStatus`,
+`calendarHiddenInputs` and the other children helpers are what a renderer renders inside the
+parts. A Cell that is focused when it binds (a keyboard move into a page that has just
+rendered) gets its own `focus` event in a microtask, so no renderer has to bind the cells before
+the Root. `docs/design/log/as-built/497-core.md` says how a renderer wires each part;
+`test/primitive/calendar.test.ts` covers the kinds.
+
+## Pickers
+
+`picker-primitive` is the primitive layer the six pickers share (BN-501 to BN-503):
+`definePicker(name, unit, range)` makes a kind's primitive from the shared options, state, api and
+slots (`preset`, and a range's `control`, `hiddenInput`, `separator`, `clear`); `date-picker`,
+`date-range-picker`, `month-picker`, `month-range-picker`, `year-picker` and `year-range-picker`
+export each kind's primitive and tags. The Root renders no element: the Popover's Root keeps the
+open state, which the picker reads as its internal `open` and `popover` options (`pickerPopoverOf`
+makes the `popover` option from the Popover's store, one per store, for WeekPicker too), and the
+Popover's handlers run `api.openChange(open, details, notify)` and `api.openChangeComplete(open,
+notify)` with the author's handler as `notify`. The Control and a range's Inputs are the segment
+field of the kind (`getPickerFieldProps`), the Calendar the calendar of the unit
+(`getPickerCalendarProps`), and `PickerFieldLink` is the Root's Field side (a range's Control is the
+Field's control). `docs/design/log/as-built/501-core.md` says how a renderer wires
+each part; `test/primitive/picker.test.ts` covers the kinds.
+
+## Week primitives
+
+`week-calendar` exports `weekCalendarPrimitive` and `weekCalendarTags` (BN-500): the Root keeps a
+`WeekCalendarController` (`weekCalendar.ts`, unchanged) in its state's `box`, and its `gridHeader`,
+`gridBody` and `gridRow` slots carry the calendar primitive's names so Calendar's section parts
+render in it. `WeekCalendarFieldLink` is the Root's Field side. `week-picker` exports
+`weekPickerPrimitive` and `weekPickerTags`, a Root over the Popover's open state like the pickers',
+with `WeekPickerFieldLink` (the Trigger is the Field's control) and the helpers a renderer passes to
+the Popover's parts (`getWeekPickerTriggerAttrs`, `getWeekPickerPopupAttrs`,
+`getWeekPickerCloseLabel`, `getWeekPickerCalendarProps`). `docs/design/log/as-built/500-core.md`
+says how a renderer wires each part; `test/primitive/week-calendar.test.ts` covers both.
+
+## Calendar and picker root glue
+
+`calendar`: `CalendarController.syncHiddenInput(input)` (after every render: `syncInputValidity`,
+and for a month or year root a `reset` listener on the input's form that calls the `onFormReset`
+param, moved when the form changes and removed by `dispose`), `runCalendarChange` (the cancelable
+`setVisibleMonth`, `setVisibleYear` and `setView` params: details, handler, apply unless canceled),
+`getCalendarCellPart` (a Cell's unit, state and props), `getCalendarPeriodPart` (a `Month`'s or
+`Year`'s value, state and text), `isCalendarViewTriggerShown`, and `isCalendarGridShown`, which
+hides a MonthGrid in a year root. `datePicker`: `checkDatePickerValueProps`, the value warning of a
+month or year picker from its `value` or `defaultValue`. `test/calendarViews.test.ts` and
+`test/datePicker.test.ts` cover them.
+
+## Popup layer
+
+`popups/popup` exports `createPopup({ preset, host, form, ...overrides })` (01 · Popup layer), made
+once in a popup primitive's `api`: `popup.trigger(el)` from the trigger slot's `bind`,
+`popup.bind(el, { position, anchor, initialFocus, finalFocus })` from the popup slot's, and
+`popup.setOpen(open, details, action)`. `popupHost(context)` reads and writes the primitive's
+controlled `open` and the `popupState(options)` keys (`mounted`, `transitionStatus`), so a press,
+Escape, an outside press, the api and a controlled `open` run one open path. That path is
+`createOpenSteps` (`popups/popup-steps`), with `closed`, `pending`, `opening`, `open` and `closing`
+(the declared machine was deleted by BN-443, 2026-11-14).
+The presets (`popups/popup-presets`: `dialogPreset` to `toastPreset`, `definePopupPreset`, which
+throws in development on the combinations its header lists) carry the behavior fields and the
+features they import (`popups/popup-features`: `dismissFeature` over `Dismiss`, `focusFeature` over
+`FocusManager`, `scrollLockFeature`, `hoverFeature` over `HoverIntent` and the safe polygon,
+`positionFeature` over the anchor middleware). Each preset's fields are spelled out in
+`popups/popupRuntimePresets` (`dialogRuntimePreset` and its kin, not exported from the package):
+a spread of another preset in a preset's argument makes the bundler keep every preset, and so
+every feature, in a build that imports one (M13 page size). The component runtimes pass
+`features: []` and do the features' work themselves, so they take those runtime presets, whose
+`features` are the preset's in development (for `checkPopupBehavior`) and empty in production: a
+built popup entry ships no feature object (BN-584). `createDialogRuntime` takes AlertDialog's
+and Drawer's preset from its caller, so a Dialog entry ships Dialog's only. `popups/layers` is the layer stack, in a versioned
+`globalThis` realm with one keydown listener per document; Escape closes the innermost layer. A
+closed popup that was never opened is asleep (`preset.asleep`) and adds no listener.
+`test/popups` covers it on a test primitive, in jsdom and, with `VITEST_ENV=chromium`, in Chromium.
+
+## Listbox engine and primitive
+
+`src/listbox-engine.ts` is `ListboxEngine` (BN-451), the listbox behavior that Listbox, Select,
+Combobox and Menu share: one collection, either data (`items` with `virtualized`, navigated by
+index) or registered parts in document order; real focus (plain arrows left to a roving group
+unless `navigate`) or virtual focus (keys from the owner, Space left to it); one write,
+`commit(value, reason, event)`. Select's list clears its highlight in the microtask after focus
+leaves it (`leaveOnBlur: 'microtask'`), unless focus came back, as React commits it (BN-655). The document order of registered parts is sorted once and kept
+until an item registers or unregisters or a MutationObserver on the items' common ancestor sees a
+node added, removed or moved (a keyed list reorder), so a key compares no positions (BN-583). In real focus an item is focused through `enqueueFocus`, as
+`useListNavigation` does, so a popup's initial focus still waiting for its frame is cancelled. The `listboxRoot(config)` behavior wires it to a primitive with
+keyed `highlighted` and `selected` state, so a highlight move renders two items. `src/listbox.ts`
+is `listboxPrimitive`, `listboxTags` and `listboxDocs` (BN-488) on `listboxRoot`, roving focus
+and `fieldControl`, with `ListboxFieldLink` for its Field; `ListboxController` is an alias of
+the engine for the renderers that still call the prop getters.
+
+## Select primitive
+
+`src/select.ts` has `selectPrimitive` and `selectTags` (BN-489) beside the Select controllers.
+The runtime, `src/popups/selectRuntime.ts`, is Select on the popup layer with `selectPreset`: the
+trigger that opens on press, the dismissal, the focus manager, the anchored or item-aligned
+placement and the scroll arrows. Each scroll arrow has its own slot (`scrollUpArrow`,
+`scrollDownArrow`, one definition with the direction as the default of the internal `direction`),
+so each is its own part with its own exit. Highlight and typeahead are `listboxRoot` on the popup in
+virtual focus; the runtime moves real focus to the highlighted item and commits the pressed one.
+The item-aligned placement waits for the positioner's first pass (`AnchoredPosition`'s
+`isPositioned`) and runs again when the trigger, the positioner, the list or the alignment
+changes; a scroll of the list, or of the popup without one, grows an aligned popup. A Form focuses
+the trigger (`SelectFieldLink`'s `control`). The runtime's `virtualizer` is the registry a
+renderer's Virtualizer host shares; while a Virtualizer is active (`hostActive`) the list works on
+`items` as data (`getSelectCollection`) and the item-aligned placement is off. A kept-mounted
+positioner starts one pass per change of its subscription. `selectDocs` is the docs data
+(`scripts/ui/docs/primitive.ts`). `selectIconGlyph` (`▼`) is what `Icon` renders without children of
+its own, so every renderer puts it in the server markup.
+
+## Menu and Context Menu primitives
+
+`src/menu.ts` has `menuPrimitive`, `contextMenuPrimitive`, `menuTags` and `contextMenuTags`
+(BN-491) beside the Menu controllers. The runtime, `src/popups/menuRuntime.ts`, is a Menu on the
+popup layer with `menuPreset`, `submenuPreset` or `contextMenuPreset`: the triggers (click, hover,
+the drag release, the arrows), the submenu trigger, the context-menu area, the dismissal, the
+focus manager, the checkbox and radio items and the floating tree. The list is `listboxRoot` on
+the popup with `select: false`: the engine moves real focus and runs the typeahead. A submenu's
+renderer passes the parent's api as `renderer.parent`. The `filter` option makes the menu
+filterable: the `input` slot keeps focus and the list runs `focus: 'virtual'` with
+`allowEscape`; `FilterDropdownController` hides the items the query does not match, and the
+`list`, `clear` and `empty` slots render beside it. The item slots (and the submenu trigger) are
+`instant`, as upstream's items: a filtered item unmounts at once, and no item has enter or exit
+styles of its own (BN-270, batch 59). A menu whose trigger is in a toolbar (or whose
+renderer says so, `renderer.toolbar`, or whose parent menu is) stops a composite key's
+propagation in its popup, as Popover's and Select's runtimes do (BN-622). Tests:
+`test/primitive/menu.test.ts`.
+
+The context-menu area is `createContextMenuRuntime` (`src/popups/contextMenu.ts`): the root's
+context (refs and anchor), `contextMenuRuntimePreset` and the right-click and long-press trigger.
+`contextMenuPrimitive` passes it to `createMenuRuntime(kernel, createContextMenuRuntime)`;
+`menuPrimitive` passes nothing, so a Menu's build has none of it (BN-584, batch 76).
+
+What a root runs follows its commits: the primitive's `client` sets `hydrated`, and open requests
+run only from then until the root retires (`retire`/`revive`); a request is compared with the state
+before the current task's changes (upstream's `getCommittedOpenState`). The popup closes on
+Shift+Tab and returns focus to its anchor. A submenu subscribes to its parent's store once a part
+binds (`subscribeToParentMenu`) and takes the parent's `disabled`. The popup and the `list` slot
+take the internal `named` (an `aria-label` of the consumer's names the element instead of the
+trigger), and the trigger's `aria-controls` names the `list` part when one holds the menu role.
+In a filterable menu the input runs the list keys itself: the listbox's `ownKeys` leaves them to
+it on the list's slot, so a consumer's `preventBaseUIHandler` on the input stops them, and
+`leaveOnBlur: false` keeps the highlight while focus is in the input. The positioner passes
+`shift` (cross axis and the layout viewport) for a root context menu. A positioner that binds
+before the one it replaces unbinds keeps the floating tree node (`popupPositioner.ts`).
+A filterable menu passes `lazyFlip: 'placement'` to `bindPositioner`: `AnchoredPosition` keeps the
+placement Floating UI flipped to (side and alignment; `true` keeps the side) until the popup
+unmounts, so filtering that resizes the popup does not flip it back (`useAnchorPositioning`'s
+`lazyFlip`; test: `test/popups/anchoredPosition.test.ts`). The api's `ownerRole` is the role of the
+portal's `aria-owns` owner (`group` in a parent menu or a menubar), `bindBackdrop` registers a
+context menu's own backdrop with the browser-menu suppression, and `itemChildrenText(key, text)`
+gives an item the query hides the text of its children, re-filtering it when they change.
+A screen reader's press (a virtual `mousedown`) that opens a menu focuses its first item when the
+positioner binds, in the open's own task, where the focus manager would a microtask later.
+`portalOwner.ts` has `outsideGuardAttributes()`, a portal's outside focus guard's attributes.
+
+## Menubar primitive
+
+`src/menubar.ts` is `menubarPrimitive`, `menubarTags` and `menubarDocs` (BN-492): one `root` slot
+(`role="menubar"`, `data-has-submenu-open`) on a `rovingFocusRoot`, the tab stop and the arrow
+keys over the menu triggers, which register through `rovingCompositeList` as a Toolbar's do. The
+api holds the floating tree the menus join and the menubar's node, the live `context` the menus
+read (`renderer.parent = { type: 'menubar', context }`, which picks `menubarPreset` in
+`menuRuntime.ts`), `snapshot()` for a renderer that renders consumers again on a new value, and
+`setRootId(id)`. A listbox engine (`select: false`) holds the triggers' highlight: it follows
+focus, and a hovered trigger takes focus while a menu is open. The helpers in
+`src/popups/menubar.ts` stay for the renderers not yet on the primitive.
+
+## Navigation Menu primitive
+
+`src/navigation-menu.ts` has `navigationMenuPrimitive` and `navigationMenuTags` (BN-493) and
+re-exports the size helpers, which live in `src/navigation-menu-size.ts`. The runtime,
+`src/popups/navigationMenuRuntime.ts`, is the popup layer with `navigationMenuPreset` and the value
+as the open state: one framework-free trigger store per trigger (click, hover intent, the safe
+polygon), the list's dismissal and hover popup on the active one, `createRovingFocus` for the list
+and each content, a transition per content (the keyed `contentMounted`, `contentStarting`,
+`contentEnding` and `contentFocused`), the size controller, and the focus guards around the active
+trigger and the viewport. A nested menu's renderer passes the parent instance as `renderer.parent`
+and the root's floating tree node as `renderer.nodeId`. The close holds the popup layer's unmount
+until the renderer's `committed()` finds the closing render, as upstream's effect did. Tests:
+`test/primitive/navigation-menu.test.ts`, with the asleep case (100 closed menus, no document
+listener). The API for the other renderers is in `docs/design/log/as-built/493-core.md`.
+
+- Tabs clears a panel's `starting` state in a frame after resolving its style (`flushStyles`), and a Menu trigger that an adapter seats in a composite (`keyboardEventRelay`) writes no `tabindex`: the composite's roving item props own it.
+
+## Meter Group and Progress Group
+
+`range-group` builds both (BN-528): `defineRangeGroup(name, progress, defaults)` returns the group
+primitive, the item primitive and the two value-text helpers; `meter-group` and `progress-group`
+export them as `meterGroupPrimitive`, `meterGroupItemPrimitive`, `meterGroupTags`,
+`meterGroupItemTags`, `getMeterGroupValueChildren`, `getMeterGroupItemValueChildren` and
+`meterGroupDocs` (and the `progressGroup` names). The group's slots are `root` (`group`, named by
+the Label once one is bound), `label`, `value` (the total), `track` and `indicator` (its `index`
+prop: the segment's style and variables, `data-index`, `data-empty`). Each Item is an item
+instance linked to the group by its internal `root` option, a `meter` or `progressbar` from `0` to
+`max` with its `label` and `value` slots, formatted in `en-US` until the client hydrates. Every
+group part writes `data-overflow`, and ProgressGroup's the status attributes. The layout of a
+`value` array is kept while the array lives. In development, a mounted Item registers its index and
+the group checks the indices against `value` in a microtask after a change; an Indicator checks
+its own `index`.

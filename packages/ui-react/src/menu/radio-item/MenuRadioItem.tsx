@@ -1,0 +1,78 @@
+'use client'
+import * as React from 'react'
+import { useMenuItemPart } from '../item/useMenuItemPart'
+import { MenuRadioItemContext } from './MenuRadioItemContext'
+import { useMenuRadioGroupContext } from '../radio-group/MenuRadioGroupContext'
+import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types'
+
+function MenuRadioItemPart(props: MenuRadioItem.Props) {
+  const group = useMenuRadioGroupContext()
+  const disabled = Boolean(props.disabled) || Boolean(group.disabled)
+  return useMenuItemPart(
+    'radioItem',
+    { ...props, disabled, group: group.key },
+    MenuRadioItemContext,
+  )
+}
+
+/**
+ * A menu item that works like a radio button in a given group.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ */
+export const MenuRadioItem = MenuRadioItemPart as unknown as React.ForwardRefExoticComponent<
+  Omit<MenuRadioItem.Props, 'ref'> & React.RefAttributes<HTMLElement>
+>
+
+export interface MenuRadioItemState {
+  /**
+   * Whether the radio item should ignore user interaction.
+   */
+  disabled: boolean
+  /**
+   * Whether the radio item is currently highlighted.
+   */
+  highlighted: boolean
+  /**
+   * Whether the radio item is currently selected.
+   */
+  checked: boolean
+}
+
+export interface MenuRadioItemProps
+  extends NonNativeButtonProps, BaseUIComponentProps<'div', MenuRadioItemState> {
+  /**
+   * Value of the radio item.
+   * This is the value that will be set in the MenuRadioGroup when the item is selected.
+   */
+  value: any
+  /**
+   * The click handler for the menu item.
+   */
+  onClick?: BaseUIComponentProps<'div', MenuRadioItemState>['onClick'] | undefined
+  /**
+   * Whether the component should ignore user interaction.
+   * @default false
+   */
+  disabled?: boolean | undefined
+  /**
+   * Overrides the text used for keyboard text navigation and filtering.
+   * Falls back to the rendered text when not provided.
+   */
+  label?: string | undefined
+  /**
+   * @ignore
+   */
+  id?: string | undefined
+  /**
+   * Whether to close the menu when the item is clicked.
+   * @default false
+   */
+  closeOnClick?: boolean | undefined
+}
+
+export namespace MenuRadioItem {
+  export type State = MenuRadioItemState
+  export type Props = MenuRadioItemProps
+}

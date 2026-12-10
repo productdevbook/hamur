@@ -1,0 +1,81 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { userEvent } from 'vitest/browser'
+import '../src/rating/index'
+
+const tick = () => new Promise((resolve) => setTimeout(resolve))
+
+afterEach(() => {
+  document.body.innerHTML = ''
+})
+
+/** A five-star Rating named `score` in a form, its value set before it upgrades. */
+function mount(value: number | null | undefined, { around = '$' } = {}) {
+  const template = document.createElement('template')
+  template.innerHTML = `<form>${around.replace(
+    '$',
+    `<hamur-rating name="score" aria-label="Score">${[1, 2, 3, 4, 5]
+      .map((star) => `<hamur-rating-item value="${star}"></hamur-rating-item>`)
+      .join('')}</hamur-rating>`,
+  )}</form>`
+  const rating = template.content.querySelector('hamur-rating') as HTMLElement & { value: unknown }
+  if (value !== undefined) rating.value = value
+  const container = document.createElement('div')
+  container.append(template.content)
+  document.body.append(container)
+  return container
+}
+
+const stars = (container: ParentNode) => [
+  ...container.querySelectorAll<HTMLElement>('hamur-rating-item'),
+]
+const submitted = (form: HTMLFormElement) => [...new FormData(form).entries()]
+
+describe('Rating form association', () => {
+  it('has no hidden input and submits the rating under the name', async () => {
+    const container = mount(3)
+    await tick()
+    const form = container.querySelector('form')!
+    expect(container.querySelector('input')).toBe(null)
+    expect(submitted(form)).toEqual([['score', '3']])
+    stars(container)[4].click()
+    await tick()
+    expect(submitted(form)).toEqual([['score', '5']])
+  })
+
+  it('goes back to its first value on reset', async () => {
+    const container = mount(2)
+    await tick()
+    const form = container.querySelector('form')!
+    stars(container)[3].click()
+    await tick()
+    expect(submitted(form)).toEqual([['score', '4']])
+    form.reset()
+    await tick()
+    expect(submitted(form)).toEqual([['score', '2']])
+    expect(stars(container)[1].getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('is disabled and not submitted inside a disabled fieldset, and enabled again', async () => {
+    const container = mount(3, { around: '<fieldset disabled>$</fieldset>' })
+    await tick()
+    const form = container.querySelector('form')!
+    const fieldset = container.querySelector('fieldset')!
+    expect(submitted(form)).toEqual([])
+    expect(container.querySelector('hamur-rating')).toHaveAttribute('data-disabled')
+    fieldset.disabled = false
+    await tick()
+    expect(container.querySelector('hamur-rating')).not.toHaveAttribute('data-disabled')
+    expect(submitted(form)).toEqual([['score', '3']])
+  })
+
+  it('moves and checks with the arrow keys', async () => {
+    const container = mount(3)
+    await tick()
+    const form = container.querySelector('form')!
+    stars(container)[2].focus()
+    await userEvent.keyboard('{ArrowRight}')
+    await tick()
+    expect(document.activeElement).toBe(stars(container)[3])
+    expect(submitted(form)).toEqual([['score', '4']])
+  })
+})

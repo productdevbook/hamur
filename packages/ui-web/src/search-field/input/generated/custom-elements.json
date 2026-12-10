@@ -1,0 +1,205 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/search-field/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-search-field-input",
+          "attributes": [
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "type",
+              "fieldName": "type",
+              "type": {
+                "text": "\"text\" | \"search\""
+              },
+              "default": "\"text\"",
+              "description": "The input's type."
+            },
+            {
+              "name": "input-mode",
+              "fieldName": "inputMode",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"search\"",
+              "description": "The virtual keyboard to show."
+            },
+            {
+              "name": "enter-key-hint",
+              "fieldName": "enterKeyHint",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"search\"",
+              "description": "The label of the virtual keyboard's Enter key."
+            },
+            {
+              "name": "auto-complete",
+              "fieldName": "autoComplete",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"off\"",
+              "description": "The `autocomplete` token list."
+            },
+            {
+              "name": "auto-capitalize",
+              "fieldName": "autoCapitalize",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"off\"",
+              "description": "The `autocapitalize` hint for virtual keyboards."
+            },
+            {
+              "name": "auto-correct",
+              "fieldName": "autoCorrect",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"off\"",
+              "description": "The `autocorrect` hint for virtual keyboards."
+            },
+            {
+              "name": "dir-name",
+              "fieldName": "dirName",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name under which the form submits the text direction of the value."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the input element."
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "\"text\" | \"search\""
+              },
+              "default": "\"text\"",
+              "description": "The input's type.",
+              "attribute": "type",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "inputMode",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"search\"",
+              "description": "The virtual keyboard to show.",
+              "attribute": "input-mode",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "enterKeyHint",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"search\"",
+              "description": "The label of the virtual keyboard's Enter key.",
+              "attribute": "enter-key-hint",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoComplete",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"off\"",
+              "description": "The `autocomplete` token list.",
+              "attribute": "auto-complete",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoCapitalize",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"off\"",
+              "description": "The `autocapitalize` hint for virtual keyboards.",
+              "attribute": "auto-capitalize",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoCorrect",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"off\"",
+              "description": "The `autocorrect` hint for virtual keyboards.",
+              "attribute": "auto-correct",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "spellCheck",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "false",
+              "description": "Whether the browser checks the spelling of the value."
+            },
+            {
+              "kind": "field",
+              "name": "dirName",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name under which the form submits the text direction of the value.",
+              "attribute": "dir-name",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-search-field-input",
+          "declaration": {
+            "name": "Root",
+            "module": "src/search-field/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

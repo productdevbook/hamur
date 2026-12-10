@@ -1,0 +1,14 @@
+{
+  "extends": "../../../tsconfig/ui-base.json",
+  "references": [
+    {
+      "path": "./tsconfig.build.json"
+    },
+    {
+      "path": "./tsconfig.typecheck.json"
+    },
+    {
+      "path": "./tsconfig.test.json"
+    }
+  ]
+}

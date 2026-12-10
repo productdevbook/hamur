@@ -1,0 +1,5 @@
+export { default as QrCode } from './QrCode.vue'
+export { default as QrCodeDownloadTrigger } from './QrCodeDownloadTrigger.vue'
+export { default as QrCodeFrame } from './QrCodeFrame.vue'
+export { default as QrCodeOverlay } from './QrCodeOverlay.vue'
+export { default as QrCodePattern } from './QrCodePattern.vue'

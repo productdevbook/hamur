@@ -1,0 +1,5491 @@
+{
+  "component": "ContextMenu",
+  "origin": "upstream",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/context-menu/index.ts",
+    "react": "tests/ui-upstream/react/src/context-menu/index.ts",
+    "react reference": "tests/ui-upstream/react-reference/components/context-menu/types.md"
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/context-menu/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/context-menu/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/context-menu/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/context-menu/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/context-menu/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Arrow",
+      "export": "MenuArrow",
+      "description": "Displays an element positioned against the menu anchor.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: MenuArrowState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: MenuArrowState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, MenuArrowState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-context-menu-arrow",
+      "dataAttributes": [
+        {
+          "name": "data-open",
+          "description": "Present when the menu popup is open."
+        },
+        {
+          "name": "data-closed",
+          "description": "Present when the menu popup is closed."
+        },
+        {
+          "name": "data-side",
+          "description": "Indicates which side the popup is positioned relative to the anchor."
+        },
+        {
+          "name": "data-align",
+          "description": "Indicates how the popup is aligned relative to specified side."
+        },
+        {
+          "name": "data-uncentered",
+          "description": "Present when the menu arrow is uncentered."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Backdrop",
+      "export": "MenuBackdrop",
+      "description": "An overlay displayed beneath the menu popup.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: MenuBackdropState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: MenuBackdropState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, MenuBackdropState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-context-menu-backdrop",
+      "dataAttributes": [
+        {
+          "name": "data-open",
+          "description": "Present when the menu is open."
+        },
+        {
+          "name": "data-closed",
+          "description": "Present when the menu is closed."
+        },
+        {
+          "name": "data-starting-style",
+          "description": "Present when the menu begins animating in."
+        },
+        {
+          "name": "data-ending-style",
+          "description": "Present when the menu is animating out."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "CheckboxItem",
+      "export": "MenuCheckboxItem",
+      "description": "A menu item that toggles a setting on or off.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Overrides the text used for keyboard text navigation and filtering.\nFalls back to the rendered text when not provided.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "label",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "label",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "label",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "label",
+              "via": "input"
+            },
+            "solid": {
+              "name": "label",
+              "via": "prop"
+            },
+            "web": {
+              "name": "label",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "defaultChecked",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the checkbox item is initially ticked.\n\nTo render a controlled checkbox item, use the `checked` prop instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultChecked",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultChecked",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultChecked",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultChecked",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultChecked",
+              "via": "prop"
+            },
+            "web": {
+              "name": "default-checked",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "checked",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the checkbox item is currently ticked.\n\nTo render an uncontrolled checkbox item, use the `defaultChecked` prop instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "checked",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "checked",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "checked",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "checked",
+              "via": "input"
+            },
+            "solid": {
+              "name": "checked",
+              "via": "prop"
+            },
+            "web": {
+              "name": "checked",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onCheckedChange",
+          "type": "((checked: boolean, eventDetails: MenuRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the checkbox item is ticked or unticked.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onCheckedChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "checkedChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onCheckedChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "checkedChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onCheckedChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onCheckedChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onClick",
+          "type": "((event: BaseUIEvent<React.MouseEvent<HTMLDivElement, MouseEvent>>) => void)",
+          "default": null,
+          "required": false,
+          "description": "The click handler for the menu item.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onClick",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onClick",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "onclick",
+              "via": "attribute"
+            },
+            "angular": {
+              "name": "(click)",
+              "via": "host event"
+            },
+            "solid": {
+              "name": "onClick",
+              "via": "attribute"
+            },
+            "web": {
+              "name": "click",
+              "via": "listener"
+            }
+          }
+        },
+        {
+          "name": "closeOnClick",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to close the menu when the item is clicked.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "closeOnClick",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "closeOnClick",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "closeOnClick",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "closeOnClick",
+              "via": "input"
+            },
+            "solid": {
+              "name": "closeOnClick",
+              "via": "prop"
+            },
+            "web": {
+              "name": "close-on-click",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `true` if the rendered element is a native button.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: MenuCheckboxItemState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: MenuCheckboxItemState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, MenuCheckboxItemState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:checked",
+            "reason": "v-model of `checked`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ]
+      },
+      "element": "hamur-context-menu-checkbox-item",
+      "dataAttributes": [
+        {
+          "name": "data-checked",
+          "description": "Present when the menu checkbox item is checked."
+        },
+        {
+          "name": "data-unchecked",
+          "description": "Present when the menu checkbox item is not checked."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the menu checkbox item is disabled."
+        },
+        {
+          "name": "data-highlighted",
+          "description": "Present when the menu checkbox item is highlighted."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "CheckboxItemIndicator",
+      "export": "MenuCheckboxItemIndicator",
+      "description": "Indicates whether the checkbox item is ticked.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: MenuCheckboxItemIndicatorState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: MenuCheckboxItemIndicatorState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "keepMounted",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to keep the HTML element in the DOM when the checkbox item is not checked.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "keepMounted",
+              "via": "input"
+            },
+            "solid": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "keep-mounted",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, MenuCheckboxItemIndicatorState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-context-menu-checkbox-item-indicator",
+      "dataAttributes": [
+        {
+          "name": "data-checked",
+          "description": "Present when the menu checkbox item is checked."
+        },
+        {
+          "name": "data-unchecked",
+          "description": "Present when the menu checkbox item is not checked."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the menu checkbox item is disabled."
+        },
+        {
+          "name": "data-starting-style",
+          "description": "Present when the indicator begins animating in."
+        },
+        {
+          "name": "data-ending-style",
+          "description": "Present when the indicator is animating out."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Group",
+      "export": "MenuGroup",
+      "description": "Groups related menu items with the corresponding label.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "children",
+          "type": "React.ReactNode",
+          "default": null,
+          "required": false,
+          "description": "The content of the component.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: MenuGroupState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: MenuGroupState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, MenuGroupState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
+      "element": "hamur-context-menu-group",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "GroupLabel",
+      "export": "MenuGroupLabel",
+      "description": "An accessible label that is automatically associated with its parent group.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: MenuGroupLabelState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: MenuGroupLabelState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, MenuGroupLabelState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-context-menu-group-label",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Item",
+      "export": "MenuItem",
+      "description": "An individual interactive item in the menu.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Overrides the text used for keyboard text navigation and filtering.\nFalls back to the rendered text when not provided.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "label",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "label",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "label",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "label",
+              "via": "input"
+            },
+            "solid": {
+              "name": "label",
+              "via": "prop"
+            },
+            "web": {
+              "name": "label",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onClick",
+          "type": "((event: BaseUIEvent<React.MouseEvent<HTMLDivElement, MouseEvent>>) => void)",
+          "default": null,
+          "required": false,
+          "description": "The click handler for the menu item.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onClick",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onClick",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "onclick",
+              "via": "attribute"
+            },
+            "angular": {
+              "name": "(click)",
+              "via": "host event"
+            },
+            "solid": {
+              "name": "onClick",
+              "via": "attribute"
+            },
+            "web": {
+              "name": "click",
+              "via": "listener"
+            }
+          }
+        },
+        {
+          "name": "closeOnClick",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether to close the menu when the item is clicked.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "closeOnClick",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "closeOnClick",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "closeOnClick",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "closeOnClick",
+              "via": "input"
+            },
+            "solid": {
+              "name": "closeOnClick",
+              "via": "prop"
+            },
+            "web": {
+              "name": "close-on-click",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `true` if the rendered element is a native button.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: MenuItemState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: MenuItemState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, MenuItemState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ]
+      },
+      "element": "hamur-context-menu-item",
+      "dataAttributes": [
+        {
+          "name": "data-highlighted",
+          "description": "Present when the menu item is highlighted."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the menu item is disabled."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "LinkItem",
+      "export": "MenuLinkItem",
+      "description": "A link in the menu that can be used to navigate to a different page or section.\nRenders an `<a>` element.",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Overrides the text used for keyboard text navigation and filtering.\nFalls back to the rendered text when not provided.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "label",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "label",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "label",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "label",
+              "via": "input"
+            },
+            "solid": {
+              "name": "label",
+              "via": "prop"
+            },
+            "web": {
+              "name": "label",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "closeOnClick",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to close the menu when the item is clicked.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "closeOnClick",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "closeOnClick",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "closeOnClick",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "closeOnClick",
+              "via": "input"
+            },
+            "solid": {
+              "name": "closeOnClick",
+              "via": "prop"
+            },
+            "web": {
+              "name": "close-on-click",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: MenuLinkItemState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: MenuLinkItemState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<React.DetailedHTMLProps<React.AnchorHTMLAttributes<HTMLAnchorElement>, HTMLAnchorElement>, MenuLinkItemState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "`@ignore` upstream, left out of its reference"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ]
+      },
+      "element": "hamur-context-menu-link-item",
+      "dataAttributes": [
+        {
+          "name": "data-highlighted",
+          "description": "Present when the link is highlighted."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Popup",
+      "export": "MenuPopup",
+      "description": "A container for the menu items.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "finalFocus",
+          "type": "boolean | React.RefObject<HTMLElement | null> | ((closeType: InteractionType) => boolean | void | HTMLElement | null)",
+          "default": null,
+          "required": false,
+          "description": "Determines the element to focus when the menu is closed.\n\n- `false`: Do not move focus.\n- `true`: Move focus based on the default behavior (trigger or previously focused element).\n- `RefObject`: Move focus to the ref element.\n- `function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).\n  Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "finalFocus",
+              "via": "input"
+            },
+            "solid": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "web": {
+              "name": "finalFocus",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode",
+          "default": null,
+          "required": false,
+          "description": "",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: MenuPopupState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: MenuPopupState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, MenuPopupState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "id",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "id",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ]
+      },
+      "element": "hamur-context-menu-popup",
+      "dataAttributes": [
+        {
+          "name": "data-open",
+          "description": "Present when the menu is open."
+        },
+        {
+          "name": "data-closed",
+          "description": "Present when the menu is closed."
+        },
+        {
+          "name": "data-starting-style",
+          "description": "Present when the menu begins animating in."
+        },
+        {
+          "name": "data-ending-style",
+          "description": "Present when the menu is animating out."
+        },
+        {
+          "name": "data-side",
+          "description": "Indicates which side the popup is positioned relative to the anchor."
+        },
+        {
+          "name": "data-align",
+          "description": "Indicates how the popup is aligned relative to specified side."
+        },
+        {
+          "name": "data-instant",
+          "description": "Present if animations should be instant."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Portal",
+      "export": "MenuPortal",
+      "description": "A portal element that moves the popup to a different part of the DOM.\nBy default, the portal element is appended to `<body>`.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "container",
+          "type": "HTMLElement | ShadowRoot | React.RefObject<HTMLElement | ShadowRoot | null> | null",
+          "default": null,
+          "required": false,
+          "description": "A parent element to render the portal element into.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "container",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "container",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "container",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "container",
+              "via": "input"
+            },
+            "solid": {
+              "name": "container",
+              "via": "prop"
+            },
+            "web": {
+              "name": "container",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: MenuPortalState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: MenuPortalState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "keepMounted",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to keep the portal mounted in the DOM while the popup is hidden.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "keepMounted",
+              "via": "input"
+            },
+            "solid": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "keep-mounted",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, MenuPortalState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "attrs",
+            "reason": "attributes of the portal element, which an `ng-template` cannot carry"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-context-menu-portal",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Positioner",
+      "export": "ContextMenuPositioner",
+      "description": "Positions the context menu popup against the pointer or a custom anchor.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "disableAnchorTracking",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to disable the popup from tracking any layout shift of its positioning anchor.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disableAnchorTracking",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disableAnchorTracking",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disableAnchorTracking",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disableAnchorTracking",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disableAnchorTracking",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disable-anchor-tracking",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "align",
+          "type": "Align",
+          "default": "'start'",
+          "required": false,
+          "description": "How to align the popup relative to the specified side.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "align",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "align",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "align",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "align",
+              "via": "input"
+            },
+            "solid": {
+              "name": "align",
+              "via": "prop"
+            },
+            "web": {
+              "name": "align",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "alignOffset",
+          "type": "number | OffsetFunction",
+          "default": null,
+          "required": false,
+          "description": "Additional offset along the alignment axis in pixels.\nAlso accepts a function that returns the offset to read the dimensions of the anchor\nand positioner elements, along with its side and alignment.\n\nThe function takes a `data` object parameter with the following properties:\n- `data.anchor`: the dimensions of the anchor element with properties `width` and `height`.\n- `data.positioner`: the dimensions of the positioner element with properties `width` and `height`.\n- `data.side`: which side of the anchor element the positioner is aligned against.\n- `data.align`: how the positioner is aligned relative to the specified side.\n\nDefaults to `2` for root context menus when `side` is not specified and `align` is not\n`'center'`. Otherwise, it defaults to `0`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "alignOffset",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "alignOffset",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "alignOffset",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "alignOffset",
+              "via": "input"
+            },
+            "solid": {
+              "name": "alignOffset",
+              "via": "prop"
+            },
+            "web": {
+              "name": "alignOffset",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "side",
+          "type": "Side",
+          "default": "'bottom'",
+          "required": false,
+          "description": "Which side of the anchor element to align the popup against.\nMay automatically change to avoid collisions.\n\nSubmenus default to `'inline-end'`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "side",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "side",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "side",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "side",
+              "via": "input"
+            },
+            "solid": {
+              "name": "side",
+              "via": "prop"
+            },
+            "web": {
+              "name": "side",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "sideOffset",
+          "type": "number | OffsetFunction",
+          "default": null,
+          "required": false,
+          "description": "Distance between the anchor and the popup in pixels.\nAlso accepts a function that returns the distance to read the dimensions of the anchor\nand positioner elements, along with its side and alignment.\n\nThe function takes a `data` object parameter with the following properties:\n- `data.anchor`: the dimensions of the anchor element with properties `width` and `height`.\n- `data.positioner`: the dimensions of the positioner element with properties `width` and `height`.\n- `data.side`: which side of the anchor element the positioner is aligned against.\n- `data.align`: how the positioner is aligned relative to the specified side.\n\nDefaults to `-5` for root context menus when `side` is not specified and `align` is not\n`'center'`. Otherwise, it defaults to `0`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "sideOffset",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "sideOffset",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "sideOffset",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "sideOffset",
+              "via": "input"
+            },
+            "solid": {
+              "name": "sideOffset",
+              "via": "prop"
+            },
+            "web": {
+              "name": "sideOffset",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "arrowPadding",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "Minimum distance to maintain between the arrow and the edges of the popup.\n\nRoot context menus always use `0`. Submenus default to `5`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "arrowPadding",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "arrowPadding",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "arrowPadding",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "arrowPadding",
+              "via": "input"
+            },
+            "solid": {
+              "name": "arrowPadding",
+              "via": "prop"
+            },
+            "web": {
+              "name": "arrowPadding",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "anchor",
+          "type": "Element | VirtualElement | React.RefObject<Element | null> | (() => Element | VirtualElement | null) | null",
+          "default": null,
+          "required": false,
+          "description": "An element to position the popup against.\nBy default, root context menus are positioned at the pointer, and submenus are positioned\nagainst their trigger.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "anchor",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "anchor",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "anchor",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "anchor",
+              "via": "input"
+            },
+            "solid": {
+              "name": "anchor",
+              "via": "prop"
+            },
+            "web": {
+              "name": "anchor",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "collisionAvoidance",
+          "type": "CollisionAvoidance",
+          "default": null,
+          "required": false,
+          "description": "Determines how to handle collisions when positioning the popup.\n\n`side` controls overflow on the preferred placement axis (`top`/`bottom` or `left`/`right`):\n- `'flip'`: keep the requested side when it fits; otherwise try the opposite side\n  (`top` and `bottom`, or `left` and `right`).\n- `'shift'`: never change side; keep the requested side and move the popup within\n  the clipping boundary so it stays visible.\n- `'none'`: do not correct side-axis overflow.\n\n`align` controls overflow on the alignment axis (`start`/`center`/`end`):\n- `'flip'`: keep side, but swap `start` and `end` when the requested alignment overflows.\n- `'shift'`: keep side and requested alignment, then nudge the popup along the\n  alignment axis to fit.\n- `'none'`: do not correct alignment-axis overflow.\n\n`fallbackAxisSide` controls fallback behavior on the perpendicular axis when the\npreferred axis cannot fit:\n- `'start'`: allow perpendicular fallback and try the logical start side first\n  (`top` before `bottom`, or `left` before `right` in LTR).\n- `'end'`: allow perpendicular fallback and try the logical end side first\n  (`bottom` before `top`, or `right` before `left` in LTR).\n- `'none'`: do not fallback to the perpendicular axis.\n\nWhen `side` is `'shift'`, explicitly setting `align` only supports `'shift'` or `'none'`.\nIf `align` is omitted, it defaults to `'flip'`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "collisionAvoidance",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "collisionAvoidance",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "collisionAvoidance",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "collisionAvoidance",
+              "via": "input"
+            },
+            "solid": {
+              "name": "collisionAvoidance",
+              "via": "prop"
+            },
+            "web": {
+              "name": "collisionAvoidance",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "collisionBoundary",
+          "type": "Boundary",
+          "default": "'clipping-ancestors'",
+          "required": false,
+          "description": "An element or a rectangle that delimits the area that the popup is confined to.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "collisionBoundary",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "collisionBoundary",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "collisionBoundary",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "collisionBoundary",
+              "via": "input"
+            },
+            "solid": {
+              "name": "collisionBoundary",
+              "via": "prop"
+            },
+            "web": {
+              "name": "collisionBoundary",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "collisionPadding",
+          "type": "Padding",
+          "default": "5",
+          "required": false,
+          "description": "Additional space to maintain from the edge of the collision boundary.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "collisionPadding",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "collisionPadding",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "collisionPadding",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "collisionPadding",
+              "via": "input"
+            },
+            "solid": {
+              "name": "collisionPadding",
+              "via": "prop"
+            },
+            "web": {
+              "name": "collisionPadding",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "sticky",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to maintain the popup in the viewport after\nthe anchor element was scrolled out of view.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "sticky",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "sticky",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "sticky",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "sticky",
+              "via": "input"
+            },
+            "solid": {
+              "name": "sticky",
+              "via": "prop"
+            },
+            "web": {
+              "name": "sticky",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: ContextMenuPositionerState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: ContextMenuPositionerState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ContextMenuPositionerState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "positionMethod",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "positionMethod",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ],
+        "angular": [
+          {
+            "name": "positionMethod",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "positionMethod",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ],
+        "web": [
+          {
+            "name": "positionMethod",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-context-menu-positioner",
+      "dataAttributes": [
+        {
+          "name": "data-open",
+          "description": "Present when the menu popup is open."
+        },
+        {
+          "name": "data-closed",
+          "description": "Present when the menu popup is closed."
+        },
+        {
+          "name": "data-anchor-hidden",
+          "description": "Present when the anchor is hidden."
+        },
+        {
+          "name": "data-side",
+          "description": "Indicates which side the popup is positioned relative to the anchor."
+        },
+        {
+          "name": "data-align",
+          "description": "Indicates how the popup is aligned relative to the specified side."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": [
+        {
+          "name": "--available-width",
+          "description": "The available width between the anchor and the edge of the viewport.",
+          "type": "number"
+        },
+        {
+          "name": "--available-height",
+          "description": "The available height between the anchor and the edge of the viewport.",
+          "type": "number"
+        },
+        {
+          "name": "--anchor-width",
+          "description": "The anchor's width.",
+          "type": "number"
+        },
+        {
+          "name": "--anchor-height",
+          "description": "The anchor's height.",
+          "type": "number"
+        },
+        {
+          "name": "--transform-origin",
+          "description": "The coordinates that this element is anchored to. Used for animations and transitions.",
+          "type": "string"
+        },
+        {
+          "name": "--positioner-width",
+          "description": "The width of the menu's positioner.\nIt is important to set `width` to this value when using CSS to animate size changes.",
+          "type": "number"
+        },
+        {
+          "name": "--positioner-height",
+          "description": "The height of the menu's positioner.\nIt is important to set `height` to this value when using CSS to animate size changes.",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "name": "RadioGroup",
+      "export": "MenuRadioGroup",
+      "description": "Groups related radio items.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "defaultValue",
+          "type": "any",
+          "default": null,
+          "required": false,
+          "description": "The uncontrolled value of the radio item that should be initially selected.\n\nTo render a controlled radio group, use the `value` prop instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "defaultValue",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "any",
+          "default": null,
+          "required": false,
+          "description": "The controlled value of the radio item that should be currently selected.\n\nTo render an uncontrolled radio group, use the `defaultValue` prop instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: any, eventDetails: MenuRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Function called when the selected value changes.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onValueChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode",
+          "default": null,
+          "required": false,
+          "description": "The content of the component.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: MenuRadioGroupState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: MenuRadioGroupState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, MenuRadioGroupState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:value",
+            "reason": "v-model of `value`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
+      "element": "hamur-context-menu-radio-group",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "RadioItem",
+      "export": "MenuRadioItem",
+      "description": "A menu item that works like a radio button in a given group.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Overrides the text used for keyboard text navigation and filtering.\nFalls back to the rendered text when not provided.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "label",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "label",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "label",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "label",
+              "via": "input"
+            },
+            "solid": {
+              "name": "label",
+              "via": "prop"
+            },
+            "web": {
+              "name": "label",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "any",
+          "default": null,
+          "required": true,
+          "description": "Value of the radio item.\nThis is the value that will be set in the MenuRadioGroup when the item is selected.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onClick",
+          "type": "((event: BaseUIEvent<React.MouseEvent<HTMLDivElement, MouseEvent>>) => void)",
+          "default": null,
+          "required": false,
+          "description": "The click handler for the menu item.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onClick",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onClick",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "onclick",
+              "via": "attribute"
+            },
+            "angular": {
+              "name": "(click)",
+              "via": "host event"
+            },
+            "solid": {
+              "name": "onClick",
+              "via": "attribute"
+            },
+            "web": {
+              "name": "click",
+              "via": "listener"
+            }
+          }
+        },
+        {
+          "name": "closeOnClick",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to close the menu when the item is clicked.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "closeOnClick",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "closeOnClick",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "closeOnClick",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "closeOnClick",
+              "via": "input"
+            },
+            "solid": {
+              "name": "closeOnClick",
+              "via": "prop"
+            },
+            "web": {
+              "name": "close-on-click",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `true` if the rendered element is a native button.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: MenuRadioItemState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: MenuRadioItemState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, MenuRadioItemState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ]
+      },
+      "element": "hamur-context-menu-radio-item",
+      "dataAttributes": [
+        {
+          "name": "data-checked",
+          "description": "Present when the menu radio item is selected."
+        },
+        {
+          "name": "data-unchecked",
+          "description": "Present when the menu radio item is not selected."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the menu radio item is disabled."
+        },
+        {
+          "name": "data-highlighted",
+          "description": "Present when the menu radio item is highlighted."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "RadioItemIndicator",
+      "export": "MenuRadioItemIndicator",
+      "description": "Indicates whether the radio item is selected.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: MenuRadioItemIndicatorState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: MenuRadioItemIndicatorState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "keepMounted",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to keep the HTML element in the DOM when the radio item is inactive.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "keepMounted",
+              "via": "input"
+            },
+            "solid": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "keep-mounted",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, MenuRadioItemIndicatorState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-context-menu-radio-item-indicator",
+      "dataAttributes": [
+        {
+          "name": "data-checked",
+          "description": "Present when the menu radio item is selected."
+        },
+        {
+          "name": "data-unchecked",
+          "description": "Present when the menu radio item is not selected."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the menu radio item is disabled."
+        },
+        {
+          "name": "data-starting-style",
+          "description": "Present when the radio indicator begins animating in."
+        },
+        {
+          "name": "data-ending-style",
+          "description": "Present when the radio indicator is animating out."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "ContextMenuRoot",
+      "description": "A component that creates a context menu activated by right clicking or long pressing.\nDoesn't render its own HTML element.",
+      "props": [
+        {
+          "name": "defaultOpen",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the menu is initially open.\n\nTo render a controlled menu, use the `open` prop instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultOpen",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "web": {
+              "name": "default-open",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "open",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the menu is currently open.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "open",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "open",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "open",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "open",
+              "via": "input"
+            },
+            "solid": {
+              "name": "open",
+              "via": "prop"
+            },
+            "web": {
+              "name": "open",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onOpenChange",
+          "type": "((open: boolean, eventDetails: ContextMenuRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the menu is opened or closed.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "openChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "openChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onOpenChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "highlightItemOnHover",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether moving the pointer over items should highlight them.\nDisabling this prop allows CSS `:hover` to be differentiated from the `:focus` (`data-highlighted`) state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "highlightItemOnHover",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "highlightItemOnHover",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "highlightItemOnHover",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "highlightItemOnHover",
+              "via": "input"
+            },
+            "solid": {
+              "name": "highlightItemOnHover",
+              "via": "prop"
+            },
+            "web": {
+              "name": "highlight-item-on-hover",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.RefObject<MenuRootActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions.\n- `unmount`: Ends the closing phase of the menu after an externally controlled closing animation finishes.\nCall `preventUnmountOnClose()` in `onOpenChange` first, otherwise the menu completes closing on its own.\nWhether it leaves the DOM is decided by `keepMounted` on the portal.\n- `close`: Closes the menu imperatively when called.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "loopFocus",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether to loop keyboard focus back to the first item\nwhen the end of the list is reached while using the arrow keys.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "loopFocus",
+              "via": "input"
+            },
+            "solid": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "web": {
+              "name": "loop-focus",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onItemHighlighted",
+          "type": "((highlightedItem: HTMLElement | undefined, eventDetails: MenuRootHighlightEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Callback fired when an item is highlighted or unhighlighted.\nReceives the highlighted item element (or `undefined` if no item is highlighted) and details\ncontaining the reason for the change, the event, and the item's text label.\nThe `reason` can be:\n- `'keyboard'`: the highlight changed due to keyboard navigation.\n- `'pointer'`: the highlight changed due to pointer hovering. The event may be a `MouseEvent`\n  rather than a `PointerEvent`.\n- `'none'`: the highlight changed for another reason, such as automatic highlighting while\n  filtering, the item list changing, or the popup opening or closing.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onItemHighlighted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onItemHighlighted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onItemHighlighted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "itemHighlighted",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onItemHighlighted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onItemHighlighted",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onOpenChangeComplete",
+          "type": "((open: boolean) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called after any animations complete when the menu is opened or closed.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onOpenChangeComplete",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "openChangeComplete",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onOpenChangeComplete",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "openChangeComplete",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onOpenChangeComplete",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onOpenChangeComplete",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "orientation",
+          "type": "MenuRootOrientation",
+          "default": "'vertical'",
+          "required": false,
+          "description": "The visual orientation of the menu.\nControls whether roving focus uses up/down or left/right arrow keys.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "orientation",
+              "via": "input"
+            },
+            "solid": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "web": {
+              "name": "orientation",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode",
+          "default": null,
+          "required": false,
+          "description": "",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:open",
+            "reason": "v-model of `open`"
+          }
+        ],
+        "angular": [
+          {
+            "name": "closeParentOnEsc",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ],
+        "solid": [
+          {
+            "name": "closeParentOnEsc",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ]
+      },
+      "element": "hamur-context-menu",
+      "dataAttributes": [],
+      "cssVariables": []
+    },
+    {
+      "name": "Separator",
+      "export": "Separator",
+      "description": "A separator element accessible to screen readers.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "orientation",
+          "type": "Orientation",
+          "default": "'horizontal'",
+          "required": false,
+          "description": "The orientation of the separator.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "orientation",
+              "via": "input"
+            },
+            "solid": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: SeparatorState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SeparatorState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SeparatorState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-orientation",
+          "description": "Indicates the orientation of the separator."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "SubmenuRoot",
+      "export": "MenuSubmenuRoot",
+      "description": "Groups all parts of a submenu.\nDoesn't render its own HTML element.",
+      "props": [
+        {
+          "name": "defaultOpen",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the menu is initially open.\n\nTo render a controlled menu, use the `open` prop instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultOpen",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "open",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the menu is currently open.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "open",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "open",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "open",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "open",
+              "via": "input"
+            },
+            "solid": {
+              "name": "open",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "onOpenChange",
+          "type": "((open: boolean, eventDetails: MenuRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the menu is opened or closed.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "openChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "openChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "highlightItemOnHover",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether moving the pointer over items should highlight them.\nDisabling this prop allows CSS `:hover` to be differentiated from the `:focus` (`data-highlighted`) state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "highlightItemOnHover",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "highlightItemOnHover",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "highlightItemOnHover",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "highlightItemOnHover",
+              "via": "input"
+            },
+            "solid": {
+              "name": "highlightItemOnHover",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.RefObject<MenuRootActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions.\n- `unmount`: Ends the closing phase of the menu after an externally controlled closing animation finishes.\n  Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the menu completes closing on its own.\n  Whether it leaves the DOM is decided by `keepMounted` on the portal.\n- `close`: Closes the menu imperatively when called.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "closeParentOnEsc",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "When in a submenu, determines whether pressing the Escape key\ncloses the entire menu, or only the current child menu.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "closeParentOnEsc",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "closeParentOnEsc",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "closeParentOnEsc",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "closeParentOnEsc",
+              "via": "input"
+            },
+            "solid": {
+              "name": "closeParentOnEsc",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "loopFocus",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether to loop keyboard focus back to the first item\nwhen the end of the list is reached while using the arrow keys.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "loopFocus",
+              "via": "input"
+            },
+            "solid": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "onItemHighlighted",
+          "type": "((highlightedItem: HTMLElement | undefined, eventDetails: MenuRootHighlightEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Callback fired when an item is highlighted or unhighlighted.\nReceives the highlighted item element (or `undefined` if no item is highlighted) and details\ncontaining the reason for the change, the event, and the item's text label.\nThe `reason` can be:\n- `'keyboard'`: the highlight changed due to keyboard navigation.\n- `'pointer'`: the highlight changed due to pointer hovering. The event may be a `MouseEvent`\n  rather than a `PointerEvent`.\n- `'none'`: the highlight changed for another reason, such as automatic highlighting while\n  filtering, the item list changing, or the popup opening or closing.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onItemHighlighted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onItemHighlighted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onItemHighlighted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "itemHighlighted",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onItemHighlighted",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "onOpenChangeComplete",
+          "type": "((open: boolean) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called after any animations complete when the menu is opened or closed.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onOpenChangeComplete",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "openChangeComplete",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onOpenChangeComplete",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "openChangeComplete",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onOpenChangeComplete",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "orientation",
+          "type": "MenuRootOrientation",
+          "default": "'vertical'",
+          "required": false,
+          "description": "The visual orientation of the menu.\nControls whether roving focus uses up/down or left/right arrow keys.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "orientation",
+              "via": "input"
+            },
+            "solid": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode",
+          "default": null,
+          "required": false,
+          "description": "The content of the submenu.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:open",
+            "reason": "v-model of `open`"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [],
+      "cssVariables": []
+    },
+    {
+      "name": "SubmenuTrigger",
+      "export": "MenuSubmenuTrigger",
+      "description": "A menu item that opens a submenu.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Overrides the text used for keyboard text navigation and filtering.\nFalls back to the rendered text when not provided.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "label",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "label",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "label",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "label",
+              "via": "input"
+            },
+            "solid": {
+              "name": "label",
+              "via": "prop"
+            },
+            "web": {
+              "name": "label",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onClick",
+          "type": "((event: BaseUIEvent<React.MouseEvent<HTMLDivElement, MouseEvent>>) => void)",
+          "default": null,
+          "required": false,
+          "description": "",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onClick",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onClick",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "onclick",
+              "via": "attribute"
+            },
+            "angular": {
+              "name": "(click)",
+              "via": "host event"
+            },
+            "solid": {
+              "name": "onClick",
+              "via": "attribute"
+            },
+            "web": {
+              "name": "click",
+              "via": "listener"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `true` if the rendered element is a native button.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "openOnHover",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the menu should also open when the trigger is hovered.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "openOnHover",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "openOnHover",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "openOnHover",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "openOnHover",
+              "via": "input"
+            },
+            "solid": {
+              "name": "openOnHover",
+              "via": "prop"
+            },
+            "web": {
+              "name": "open-on-hover",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "delay",
+          "type": "number",
+          "default": "100",
+          "required": false,
+          "description": "How long to wait before the menu may be opened on hover. Specified in milliseconds.\n\nRequires the `openOnHover` prop.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "delay",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "delay",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "delay",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "delay",
+              "via": "input"
+            },
+            "solid": {
+              "name": "delay",
+              "via": "prop"
+            },
+            "web": {
+              "name": "delay",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "closeDelay",
+          "type": "number",
+          "default": "0",
+          "required": false,
+          "description": "How long to wait before closing the menu that was opened on hover.\nSpecified in milliseconds.\n\nRequires the `openOnHover` prop.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "closeDelay",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "closeDelay",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "closeDelay",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "closeDelay",
+              "via": "input"
+            },
+            "solid": {
+              "name": "closeDelay",
+              "via": "prop"
+            },
+            "web": {
+              "name": "close-delay",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: MenuSubmenuTriggerState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: MenuSubmenuTriggerState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, MenuSubmenuTriggerState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "id",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "`@ignore` upstream, left out of its reference"
+          }
+        ],
+        "web": [
+          {
+            "name": "key",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-context-menu-submenu-trigger",
+      "dataAttributes": [
+        {
+          "name": "data-popup-open",
+          "description": "Present when the corresponding submenu is open."
+        },
+        {
+          "name": "data-highlighted",
+          "description": "Present when the submenu trigger is highlighted."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the submenu trigger is disabled."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Trigger",
+      "export": "ContextMenuTrigger",
+      "description": "An area that opens the menu on right click or long press.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: ContextMenuTriggerState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: ContextMenuTriggerState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ContextMenuTriggerState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-context-menu-trigger",
+      "dataAttributes": [
+        {
+          "name": "data-popup-open",
+          "description": "Present when the corresponding context menu is open."
+        },
+        {
+          "name": "data-pressed",
+          "description": "Present when the corresponding context menu is open."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "vue:Popup:initialFocus:extra",
+      "message": "vue Popup declares `initialFocus`, which React does not",
+      "allowed": "The docs read the slot's descriptors; the Vue Popup leaves `initialFocus` out of its declared props (`hiddenPopupProps`), as upstream's type does.",
+      "tracked": null
+    },
+    {
+      "id": "web:Popup:initialFocus:extra",
+      "message": "web Popup declares `initialFocus`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Positioner:nodeId:extra",
+      "message": "web Positioner declares `nodeId`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Positioner:parentId:extra",
+      "message": "web Positioner declares `parentId`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:modal:extra",
+      "message": "web Root declares `modal`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:close-parent-on-esc:extra",
+      "message": "web Root declares `close-parent-on-esc`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:triggerId:extra",
+      "message": "web Root declares `triggerId`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:defaultTriggerId:extra",
+      "message": "web Root declares `defaultTriggerId`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:handle:extra",
+      "message": "web Root declares `handle`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:filter:extra",
+      "message": "web Root declares `filter`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:renderer:extra",
+      "message": "web Root declares `renderer`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Separator",
+      "message": "web has no Separator part",
+      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
+      "tracked": null
+    },
+    {
+      "id": "angular:SubmenuRoot:modal:extra",
+      "message": "angular SubmenuRoot declares `modal`, which React does not",
+      "allowed": "Upstream's `SubmenuRoot.Props` omits `modal`, but `SubmenuRoot` passes every prop to the menu root at run time, which warns in development that a nested menu ignores `modal` (upstream's MenuRoot test 'warns that nested menus ignore the modal prop' renders it with a cast). An Angular template cannot bind an input the directive does not declare, so the input stays, and does nothing but warn.",
+      "tracked": null
+    },
+    {
+      "id": "web:SubmenuRoot",
+      "message": "web has no SubmenuRoot part",
+      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
+      "tracked": null
+    },
+    {
+      "id": "web:Viewport:extra",
+      "message": "web has a Viewport part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    },
+    {
+      "id": "web:List:extra",
+      "message": "web has a List part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    },
+    {
+      "id": "web:Input:extra",
+      "message": "web has a Input part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    },
+    {
+      "id": "web:Clear:extra",
+      "message": "web has a Clear part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    },
+    {
+      "id": "web:Empty:extra",
+      "message": "web has a Empty part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

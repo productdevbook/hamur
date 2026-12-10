@@ -1,0 +1,6 @@
+export { default as TagGroup } from './TagGroup.vue'
+export { default as TagGroupEmpty } from './TagGroupEmpty.vue'
+export { default as TagGroupTag } from './TagGroupTag.vue'
+export { default as TagGroupTagContent } from './TagGroupTagContent.vue'
+export { default as TagGroupTagRemove } from './TagGroupTagRemove.vue'
+export { default as TagGroupTagText } from './TagGroupTagText.vue'

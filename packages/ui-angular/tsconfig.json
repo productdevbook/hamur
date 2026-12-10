@@ -1,0 +1,22 @@
+{
+  "extends": "../../tsconfig/ui-base.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "composite": false,
+    "types": ["node"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "isolatedDeclarations": false,
+    "declaration": false,
+    "declarationMap": false,
+    "skipLibCheck": true,
+    "jsx": "react-jsx",
+    "useDefineForClassFields": false,
+    "paths": {}
+  },
+  "angularCompilerOptions": {
+    "strictTemplates": true,
+    "strictInjectionParameters": true
+  },
+  "include": ["src", "test"]
+}

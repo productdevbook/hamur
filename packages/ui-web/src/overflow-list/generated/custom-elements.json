@@ -1,0 +1,240 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/overflow-list/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-overflow-list",
+          "attributes": [
+            {
+              "name": "orientation",
+              "fieldName": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "description": "The axis the Items are measured on."
+            },
+            {
+              "name": "collapse-from",
+              "fieldName": "collapseFrom",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side whose Items hide first, among Items of equal priority."
+            },
+            {
+              "name": "max-visible-items",
+              "fieldName": "maxVisibleItems",
+              "type": {
+                "text": "number"
+              },
+              "description": "The most Items shown, pinned ones included. The measurement can only hide more."
+            },
+            {
+              "name": "render-before-hydration",
+              "fieldName": "renderBeforeHydration",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to fit the server-rendered row with an inline script before React hydrates."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "description": "The axis the Items are measured on.",
+              "attribute": "orientation",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "collapseFrom",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"end\"",
+              "description": "The side whose Items hide first, among Items of equal priority.",
+              "attribute": "collapse-from",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "maxVisibleItems",
+              "type": {
+                "text": "number"
+              },
+              "description": "The most Items shown, pinned ones included. The measurement can only hide more.",
+              "attribute": "max-visible-items",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onHiddenItemsChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Called when the set of hidden Items changes, with the hidden Items in DOM order."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The trigger's name, given to the Indicator's state as `label`; `{count}` is replaced by the\nnumber of hidden Items."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `measure()` measures again."
+            },
+            {
+              "kind": "field",
+              "name": "renderBeforeHydration",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to fit the server-rendered row with an inline script before React hydrates.",
+              "attribute": "render-before-hydration",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-overflow-list-item",
+          "attributes": [
+            {
+              "name": "pinned",
+              "fieldName": "pinned",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the Item is never hidden."
+            },
+            {
+              "name": "priority",
+              "fieldName": "priority",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The Item's priority: lower values hide first."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The Item's value, given to `OverflowList.HiddenItems` while it is hidden."
+            },
+            {
+              "kind": "field",
+              "name": "pinned",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the Item is never hidden.",
+              "attribute": "pinned",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "priority",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The Item's priority: lower values hide first.",
+              "attribute": "priority",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Indicator",
+          "tagName": "hamur-overflow-list-indicator",
+          "attributes": [
+            {
+              "name": "always-visible",
+              "fieldName": "alwaysVisible",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the Indicator shows while no Item is hidden."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "alwaysVisible",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the Indicator shows while no Item is hidden.",
+              "attribute": "always-visible",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-overflow-list",
+          "declaration": {
+            "name": "Root",
+            "module": "src/overflow-list/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-overflow-list-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/overflow-list/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-overflow-list-indicator",
+          "declaration": {
+            "name": "Indicator",
+            "module": "src/overflow-list/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

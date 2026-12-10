@@ -1,0 +1,15 @@
+export * as YearRangeCalendar from './index.parts'
+
+export type * from './root/YearRangeCalendarRoot'
+export type * from '../calendar/prev-button/CalendarPrevButton'
+export type * from '../calendar/next-button/CalendarNextButton'
+export type * from '../calendar/heading/CalendarHeading'
+export type * from '../calendar/year-grid/CalendarYearGrid'
+export type * from '../calendar/grid-body/CalendarGridBody'
+export type * from '../calendar/grid-row/CalendarGridRow'
+export type * from '../calendar/cell/CalendarCell'
+export type * from '../calendar/year/CalendarYear'
+
+export * as YearRangeCalendarRootDataAttributes from '../calendar/root/CalendarRootDataAttributes'
+export * as YearRangeCalendarCellDataAttributes from '../calendar/cell/CalendarCellDataAttributes'
+export * as YearRangeCalendarYearDataAttributes from '../calendar/year/CalendarYearDataAttributes'

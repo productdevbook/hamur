@@ -1,0 +1,6 @@
+export { ClipboardRoot as Root } from './ClipboardRoot'
+export { ClipboardLabel as Label } from './ClipboardParts'
+export { ClipboardInput as Input } from './ClipboardParts'
+export { ClipboardValue as Value } from './ClipboardValue'
+export { ClipboardTrigger as Trigger } from './ClipboardTrigger'
+export { ClipboardIndicator as Indicator } from './ClipboardParts'

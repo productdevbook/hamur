@@ -1,0 +1,131 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import * as styles from '../../styles/combobox.ts'
+import { inputGroupClassName, inputGroupInputClassName } from '../../styles/input-group.ts'
+import { inputClassName } from '../../styles/input.ts'
+import { cn } from '../../styles/utils.ts'
+import ComboboxChipsFixture from './fixtures/ComboboxChipsFixture.svelte'
+import ComboboxFixture from './fixtures/ComboboxFixture.svelte'
+import ComboboxPartsFixture from './fixtures/ComboboxPartsFixture.svelte'
+import { interact, mount, unmountAll } from './mount.ts'
+import { slot } from './parts.ts'
+
+afterEach(unmountAll)
+
+const fruits = ['Apple', 'Banana', 'Cherry']
+
+function comboboxItems() {
+  return [...document.querySelectorAll<HTMLElement>('[data-slot="combobox-item"]')]
+}
+
+// A typed edit: Base UI opens the popup only for an `InputEvent` with an `inputType` (autofill
+// has none).
+function type(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+  setter.call(input, value)
+  input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }))
+}
+
+function press(target: Element, key: string) {
+  target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+}
+
+describe('Combobox', () => {
+  it('renders ComboboxInput as an Input Group with the Base UI input, a trigger and class on the group', async () => {
+    await mount(ComboboxFixture)
+    const group = slot('input-group')!
+    expect(group.getAttribute('class')).toBe(
+      cn(inputGroupClassName, styles.comboboxInputClassName, 'mt-7'),
+    )
+    const input = group.querySelector('input')!
+    expect(input.getAttribute('data-slot')).toBe('input-group-control')
+    expect(input.getAttribute('role')).toBe('combobox')
+    expect(input.getAttribute('class')).toBe(cn(inputClassName, inputGroupInputClassName))
+    const trigger = slot('input-group-button')!
+    expect(trigger.classList).toContain('group-has-data-[slot=combobox-clear]/input-group:hidden')
+    expect(trigger.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true')
+    expect(slot('combobox-clear')).toBe(null)
+  })
+
+  it('renders the clear button, an InputGroupButton, with showClear and a value', async () => {
+    await mount(ComboboxFixture, { showClear: true, value: 'Apple' })
+    const clear = slot('combobox-clear')!
+    expect(clear.tagName).toBe('BUTTON')
+    expect(clear.classList).toContain('size-6')
+    expect(clear.querySelector('svg')!.getAttribute('class')).toBe(styles.comboboxIconClassName)
+  })
+
+  it('gives the popup parts their data-slot and classes while open', async () => {
+    await mount(ComboboxFixture, { open: true })
+    const content = slot('combobox-content')!
+    expect(content.getAttribute('class')).toBe(styles.comboboxContentClassName)
+    expect(content.hasAttribute('data-open')).toBe(true)
+    expect(content.getAttribute('data-chips')).toBe('false')
+    expect(content.parentElement!.getAttribute('class')).toBe(
+      styles.comboboxContentPositionerClassName,
+    )
+    expect(slot('combobox-list')!.getAttribute('class')).toBe(styles.comboboxListClassName)
+    expect(comboboxItems().map((item) => item.textContent)).toEqual(fruits)
+    expect(comboboxItems()[0].getAttribute('class')).toBe(styles.comboboxItemClassName)
+  })
+
+  it('filters as the user types, highlights with the arrow keys and selects with Enter', async () => {
+    await mount(ComboboxFixture)
+    const input = slot('input-group-control') as HTMLInputElement
+    await interact(() => {
+      input.focus()
+      type(input, 'an')
+    })
+    expect(comboboxItems().map((item) => item.textContent)).toEqual(['Banana'])
+    const [banana] = comboboxItems()
+    expect(banana.hasAttribute('data-highlighted')).toBe(false)
+
+    await interact(() => press(input, 'ArrowDown'))
+    expect(banana.hasAttribute('data-highlighted')).toBe(true)
+
+    await interact(() => press(input, 'Enter'))
+    expect(input.value).toBe('Banana')
+  })
+
+  it('marks the popup data-empty when nothing matches, which shows ComboboxEmpty', async () => {
+    await mount(ComboboxFixture)
+    const input = slot('input-group-control') as HTMLInputElement
+    await interact(() => {
+      input.focus()
+      type(input, 'zzz')
+    })
+    expect(comboboxItems()).toHaveLength(0)
+    expect(slot('combobox-content')!.hasAttribute('data-empty')).toBe(true)
+    const empty = slot('combobox-empty')!
+    expect(empty.getAttribute('class')).toBe(styles.comboboxEmptyClassName)
+    // Base UI's Empty is a live region; it appends a word joiner.
+    expect(empty.textContent).toContain('No fruit found.')
+  })
+
+  it('renders groups, labels, separators and the value with their data-slot', async () => {
+    await mount(ComboboxPartsFixture)
+    expect(slot('combobox-group')).not.toBe(null)
+    expect(slot('combobox-label')!.getAttribute('class')).toBe(styles.comboboxLabelClassName)
+    expect(slot('combobox-separator')!.getAttribute('class')).toBe(
+      styles.comboboxSeparatorClassName,
+    )
+    // Base UI's value renders text, no element of its own (so no data-slot in Svelte).
+    expect(document.querySelector('[data-testid="value"]')!.textContent).toBe('Apple')
+    const apple = slot('combobox-item')!
+    expect(apple.hasAttribute('data-selected')).toBe(true)
+    const indicator = apple.lastElementChild!
+    expect(indicator.getAttribute('class')).toBe(styles.comboboxItemIndicatorClassName)
+  })
+
+  it('renders chips with a remove Button for a multiple combobox', async () => {
+    await mount(ComboboxChipsFixture)
+    expect(slot('combobox-chips')!.getAttribute('class')).toBe(styles.comboboxChipsClassName)
+    const chip = slot('combobox-chip')!
+    expect(chip.getAttribute('class')).toBe(styles.comboboxChipClassName)
+    const remove = slot('combobox-chip-remove')!
+    expect(remove.classList).toContain('size-6')
+    expect(remove.classList).toContain('-ml-1')
+    expect(slot('combobox-chip-input')!.getAttribute('class')).toBe(
+      styles.comboboxChipInputClassName,
+    )
+  })
+})

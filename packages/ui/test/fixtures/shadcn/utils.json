@@ -1,0 +1,18 @@
+{
+  "source": "https://ui.shadcn.com/r/styles/base-vega/utils.json",
+  "fetched": "2026-11-05",
+  "license": "MIT, shadcn/ui (see packages/ui/NOTICE)",
+  "item": {
+    "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+    "name": "utils",
+    "dependencies": ["cn"],
+    "files": [
+      {
+        "path": "registry/base-vega/lib/utils.ts",
+        "content": "export { cn } from \"cn\"\n",
+        "type": "registry:lib"
+      }
+    ],
+    "type": "registry:lib"
+  }
+}

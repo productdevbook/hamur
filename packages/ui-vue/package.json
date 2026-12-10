@@ -1,0 +1,41 @@
+{
+  "name": "@hamur/ui-vue",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "author": "productdevbook",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/productdevbook/hamur.git",
+    "directory": "packages/ui-vue"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./primitive": "./src/primitive-api.ts",
+    "./*": "./src/*/index.ts"
+  },
+  "scripts": {
+    "build": "tsdown && bun ../../scripts/ui/release/finalize.ts"
+  },
+  "dependencies": {
+    "@base-ui/utils": "workspace:*",
+    "@floating-ui/dom": "^1.8.0",
+    "@floating-ui/utils": "^0.2.12",
+    "@hamur/ui-core": "workspace:*",
+    "@hamur/ui-dom": "workspace:*"
+  },
+  "devDependencies": {
+    "@hamur/ui-behavior-tests": "workspace:*",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/user-event": "14.6.8",
+    "@types/node": "26.6.5",
+    "tsdown": "latest",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "vite": "8.3.5",
+    "vue": "3.5.44"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  }
+}

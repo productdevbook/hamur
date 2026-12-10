@@ -1,0 +1,30 @@
+{
+  "name": "@hamur/ui-behavior-tests",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "author": "productdevbook",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/productdevbook/hamur.git",
+    "directory": "tests/ui"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./neutral": "./src/neutral/index.ts",
+    "./extend": "./src/extend/index.ts",
+    "./primitive": "./src/primitive/index.ts",
+    "./jsx-runtime": "./src/neutral/jsx-runtime.ts",
+    "./jsx-dev-runtime": "./src/neutral/jsx-runtime.ts"
+  },
+  "dependencies": {
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/user-event": "14.6.8"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "vite": "8.3.5"
+  }
+}

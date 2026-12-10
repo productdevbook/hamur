@@ -1,0 +1,194 @@
+/* `/` (Home board, 2026-11-05): what is its own; the rest is ui.css. Prefixed `hp-`. */
+.hp-h1 {
+  margin: 0;
+  max-width: 760px;
+  font: 600 52px/56px var(--font-sans);
+  letter-spacing: -0.035em;
+}
+.hp-lead {
+  margin: 12px 0 0;
+  max-width: 620px;
+  font: 19px/30px var(--font-sans);
+  color: var(--muted);
+}
+.hp-install {
+  gap: 10px;
+  height: 44px;
+  padding: 0 4px 0 14px;
+}
+.hp-install code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hp-install .u-btn {
+  height: 32px;
+}
+/* The preview: framework tabs over the live examples. */
+.hp-stage {
+  display: block;
+  padding: 24px 16px 32px;
+}
+.hp-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+.hp-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+.hp-card-body {
+  min-height: 96px;
+  font-family: var(--demo-font);
+  color: var(--demo-text);
+}
+.hp-host {
+  max-width: 100%;
+}
+/* One core, the adapters: tiles sharing borders, each draws its left and top edge. */
+.hp-adapters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.hp-adapters li {
+  margin: -1px 0 0 -1px;
+  border-left: 1px solid var(--line-soft);
+  border-top: 1px solid var(--line-soft);
+}
+.hp-adapter {
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  text-decoration: none;
+}
+.ds .hp-adapter:focus-visible {
+  outline-offset: -2px;
+}
+.hp-adapter[data-current] {
+  background: var(--subtle);
+}
+.hp-adapter-name {
+  font: 600 15px var(--font-sans);
+}
+.hp-adapter:hover .hp-adapter-name {
+  text-decoration: underline;
+}
+.hp-adapter code {
+  font: 12px var(--font-mono);
+  color: var(--fg2);
+}
+.hp-adapter-meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+.hp-groups {
+  /* Columns, not a grid: a long group (Inputs) flows on into the next column instead of
+     leaving the rows beside it empty. */
+  columns: 4 160px;
+  column-gap: 24px;
+}
+.hp-groups > div + div {
+  margin-top: 24px;
+}
+.hp-groups h3 {
+  margin: 0 0 8px;
+  break-after: avoid;
+  font: 500 12px var(--font-sans);
+  color: var(--muted2);
+}
+.ds .hp-groups a {
+  display: block;
+  width: fit-content;
+  padding: 3px 0;
+  font: 14px/21px var(--font-sans);
+  color: var(--fg2);
+  text-decoration: none;
+}
+.ds .hp-groups a:hover {
+  text-decoration-line: underline;
+}
+@media (max-width: 819.98px) {
+  .hp-h1 {
+    font-size: 38px;
+    line-height: 42px;
+  }
+  .hp-lead {
+    font-size: 17px;
+    line-height: 27px;
+  }
+  .hp-stage {
+    padding: 16px 16px 32px;
+  }
+}
+.hp-sponsors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+  margin: 16px 0 20px;
+}
+.ds .hp-sponsor-card {
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: 14px/20px var(--font-sans);
+  color: var(--fg2);
+  text-decoration: none;
+}
+.ds .hp-sponsor-card:hover {
+  color: var(--fg);
+  border-color: var(--fg2);
+}
+.hp-sponsor-card img {
+  flex: none;
+  border-radius: 50%;
+}
+.hp-sponsor-card span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ds .hp-gh {
+  /* The height, corners and type of the primary button beside it. */
+  box-sizing: border-box;
+  height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg);
+  font: 500 15px var(--font-sans);
+  color: var(--fg);
+  text-decoration: none;
+}
+.hp-gh-label,
+.hp-gh-count {
+  gap: 8px;
+  height: 100%;
+  padding: 0 16px;
+}
+.hp-gh-count {
+  border-left: 1px solid var(--line-strong);
+  background: var(--raise);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg2);
+}
+.ds .hp-gh:hover .hp-gh-label {
+  background: var(--raise);
+}
+.ds .hp-gh:hover .hp-gh-count {
+  color: var(--fg);
+}
+.hp-ci {
+  margin-top: 24px;
+}

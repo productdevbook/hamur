@@ -1,0 +1,29 @@
+import { Field } from '@hamur/ui-solid/field'
+import { MaskedInput } from '@hamur/ui-solid/masked-input'
+import { play } from '../play'
+
+const validateMonth = (value: unknown) =>
+  typeof value === 'string' && value.length === 4 && !/^(0[1-9]|1[0-2])/.test(value)
+    ? 'The month is 01 to 12.'
+    : null
+
+export default function MaskedInputExpiryExample() {
+  return (
+    <Field.Root name="expiry" class="field" validationMode="onBlur" validate={validateMonth}>
+      <Field.Label>Expiry date</Field.Label>
+      <MaskedInput.Root class="masked-input masked-input-short" mask="99/99" {...play('Root')}>
+        <MaskedInput.Input
+          class="input masked-input-input"
+          autocomplete="cc-exp"
+          {...play('Input')}
+        />
+        <MaskedInput.Guide class="masked-input-guide" {...play('Guide')} />
+      </MaskedInput.Root>
+      <Field.Description class="muted">Month and year, as on the card.</Field.Description>
+      <Field.Error class="error" match="patternMismatch">
+        Enter the month and the year.
+      </Field.Error>
+      <Field.Error class="error" match="customError" />
+    </Field.Root>
+  )
+}

@@ -1,0 +1,431 @@
+/* `/docs/:component` (Main3 board, prefix `cp-`): its own parts; the rest is ui.css. */
+.cp-h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin: 20px 0 6px;
+  font: 600 16px/24px var(--font-sans);
+  scroll-margin-top: 16px;
+}
+.cp-part .cp-h3 {
+  margin-bottom: 4px;
+}
+.cp-part:first-of-type .cp-h3 {
+  margin-top: 16px;
+}
+.cp-h3-code {
+  font-size: 12px;
+}
+.cp-page .u-p code,
+.cp-ic,
+.cp-desc code,
+.cp-focus code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--raise);
+  color: var(--fg);
+  font: 13px var(--font-mono);
+}
+.cp-muted,
+.cp-ty,
+.cp-page [data-none] {
+  color: var(--muted);
+}
+.cp-page [data-none] {
+  font: 13px var(--font-sans);
+  white-space: normal;
+}
+.cp-headlinks {
+  flex-wrap: wrap;
+  color: var(--fg2);
+}
+.ds .cp-headlinks a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+}
+/* The preview and each example: the stage, then the code bar. */
+.cp-stage {
+  box-sizing: border-box;
+  gap: 14px;
+  padding: 20px 16px;
+  font-family: var(--demo-font);
+  color: var(--demo-text);
+}
+.cp-stage-main {
+  min-height: 320px;
+  padding-bottom: 48px;
+}
+.cp-stage-example {
+  min-height: 220px;
+}
+.cp-mount,
+.cp-host {
+  max-width: 100%;
+  min-width: 0;
+}
+.cp-mount:empty {
+  display: none;
+}
+.cp-stage-note {
+  margin: 0;
+  max-width: 420px;
+  text-align: center;
+  font: 14px/21px var(--font-sans);
+  color: var(--muted);
+}
+.cp-readout,
+.cp-chip {
+  font: 12px var(--font-mono);
+  color: var(--muted2);
+}
+.cp-readout {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+}
+.cp-chip {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg2);
+}
+.cp-codebar {
+  border-top: 1px solid var(--line);
+  background: var(--code);
+}
+.cp-codehead {
+  gap: 4px;
+  padding: 6px 8px 6px 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.cp-filetabs {
+  position: relative;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cp-filetab {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  font: 12px var(--font-mono);
+  color: var(--muted2);
+}
+.cp-filetab:hover,
+.cp-filetab:is([data-active], [data-current]) {
+  color: var(--fg);
+}
+.cp-filetab:is([data-active], [data-current]) {
+  background: var(--raise);
+}
+.cp-filetab[data-current] {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.cp-filetabs .u-tabs-indicator {
+  height: 2px;
+  background: var(--accent);
+}
+/* An example's code, 148px until Show code. */
+.cp-clamp {
+  position: relative;
+}
+.cp-clamp:not([data-expanded]) pre {
+  max-height: 148px;
+  overflow-y: hidden;
+}
+.cp-fade {
+  position: absolute;
+  inset: auto 0 0;
+  height: 56px;
+  background: linear-gradient(transparent, var(--code));
+  pointer-events: none;
+}
+.cp-clamp-foot {
+  justify-content: center;
+  padding: 6px;
+  border-top: 1px solid var(--line-soft);
+}
+/* Status: the stats, who worked on it, and the two disclosures. */
+.cp-stats {
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+}
+.cp-people {
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 12px 12px 18px;
+  border-top: 1px solid var(--line-soft);
+}
+.cp-avatars {
+  display: flex;
+}
+.cp-avatar {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 10px;
+  font-weight: 600;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.cp-avatar + .cp-avatar {
+  margin-left: -6px;
+}
+.cp-avatar-more {
+  background: var(--raise);
+  color: var(--fg2);
+}
+.cp-avatar-sm {
+  width: 18px;
+  height: 18px;
+  font-size: 8px;
+  box-shadow: none;
+  vertical-align: middle;
+}
+.cp-people-text {
+  display: flex;
+  flex-direction: column;
+  font: 13px/18px var(--font-sans);
+}
+.ds .cp-people-text a {
+  font-weight: 500;
+  text-underline-offset: 3px;
+}
+.cp-disclose {
+  display: contents;
+}
+.cp-disclose-panel {
+  order: 10;
+  flex: 0 0 100%;
+  min-width: 0;
+  margin: 2px -12px -12px -18px;
+  border-top: 1px solid var(--line-soft);
+}
+.cp-pm-v {
+  transition: opacity 120ms;
+}
+.cp-disclose-btn[data-panel-open] .cp-pm-v {
+  opacity: 0;
+}
+.cp-compare .u-note {
+  margin: 0;
+  padding: 10px 18px 14px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12px;
+  line-height: 18px;
+}
+.cp-fwname {
+  display: inline-flex;
+  gap: 7px;
+}
+/* Recent commits, grouped by date. */
+.cp-commits {
+  padding: 16px 18px 18px;
+}
+.cp-commit-group {
+  position: relative;
+  padding: 0 0 14px 16px;
+}
+.cp-commit-group::before {
+  content: '';
+  position: absolute;
+  inset: 18px auto 0 7px;
+  width: 1px;
+  background: var(--line-strong);
+}
+.cp-commit-date {
+  position: relative;
+  gap: 12px;
+  height: 20px;
+  margin: 0 0 10px -16px;
+  font: 13px var(--font-sans);
+  color: var(--muted);
+}
+.cp-commit-date svg {
+  background: var(--bg);
+  color: var(--muted2);
+}
+.cp-commit {
+  gap: 16px;
+  padding: 12px 14px;
+  background: var(--bg);
+}
+.cp-commit-title {
+  margin: 0;
+  font: 500 14px/20px var(--font-sans);
+}
+.cp-scope {
+  display: inline-flex;
+  gap: 5px;
+  height: 20px;
+  margin-right: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--raise);
+  font: 500 11px var(--font-mono);
+  color: var(--fg2);
+  vertical-align: 1px;
+}
+.cp-scope .ds-dot {
+  width: 6px;
+  height: 6px;
+}
+.cp-commit-meta {
+  margin: 6px 0 0;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.cp-commit-meta b {
+  font-weight: 500;
+  color: var(--fg);
+}
+.cp-sha {
+  flex: 0 0 auto;
+  gap: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.ds .cp-sha a {
+  height: 28px;
+  padding: 0 10px;
+  font: 12px var(--font-mono);
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+.ds .cp-sha a:hover {
+  text-decoration: underline;
+}
+.cp-sha button {
+  width: 30px;
+  height: 28px;
+  justify-content: center;
+  border: 0;
+  border-left: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--muted);
+}
+.cp-sha button:hover {
+  background: var(--raise);
+  color: var(--fg);
+}
+.ds .cp-all-commits {
+  margin-left: 28px;
+  font-size: 13px;
+  color: var(--fg2);
+}
+/* Tables: API reference, keyboard and accessibility. */
+.cp-page .u-box + .u-box {
+  margin-top: 12px;
+}
+.cp-ty {
+  overflow-wrap: anywhere;
+}
+.cp-w34 {
+  width: 34%;
+}
+.cp-w18 {
+  width: 18%;
+}
+.cp-desc {
+  display: block;
+  margin-top: 4px;
+  font: 13px/19px var(--font-sans);
+  color: var(--muted);
+}
+.cp-badge {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--muted);
+  vertical-align: 1px;
+}
+.cp-keys {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.cp-chord {
+  display: inline-flex;
+  gap: 3px;
+}
+.cp-kbd {
+  min-width: 14px;
+  padding: 1px 6px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--bg);
+  font: 12px/18px var(--font-mono);
+  text-align: center;
+  color: var(--fg);
+}
+.cp-focus {
+  margin: 0;
+  padding-left: 22px;
+  font: 15px/24px var(--font-sans);
+  color: var(--muted);
+}
+.cp-focus li + li {
+  margin-top: 6px;
+}
+.cp-toasts {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  font-family: var(--font-sans);
+}
+.cp-toast {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: var(--shadow-pop);
+  transition:
+    opacity 150ms,
+    transform 150ms;
+}
+.cp-toast[data-starting-style],
+.cp-toast[data-ending-style] {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.cp-toast-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+@media (max-width: 819.98px) {
+  .cp-stage {
+    padding: 16px;
+  }
+  .cp-stage-main {
+    padding-bottom: 72px;
+  }
+  .cp-readout {
+    left: 14px;
+    right: auto;
+    bottom: 36px;
+  }
+  .cp-commit {
+    flex-wrap: wrap;
+  }
+}

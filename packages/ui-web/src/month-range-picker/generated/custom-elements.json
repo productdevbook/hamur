@@ -1,0 +1,758 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/month-range-picker/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-month-range-picker",
+          "attributes": [
+            {
+              "name": "close-on-select",
+              "fieldName": "closeOnSelect",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether choosing a value in the popup closes it."
+            },
+            {
+              "name": "min",
+              "fieldName": "min",
+              "type": {
+                "text": "string"
+              },
+              "description": "The earliest value that can be chosen."
+            },
+            {
+              "name": "max",
+              "fieldName": "max",
+              "type": {
+                "text": "string"
+              },
+              "description": "The latest value that can be chosen."
+            },
+            {
+              "name": "locale",
+              "fieldName": "locale",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"en-US\"",
+              "description": "The BCP 47 locale of the field, the names and the digits."
+            },
+            {
+              "name": "first-day-of-week",
+              "fieldName": "firstDayOfWeek",
+              "type": {
+                "text": "number"
+              },
+              "description": "The first day of the week, 0 (Sunday) to 6 (Saturday)."
+            },
+            {
+              "name": "visible-months",
+              "fieldName": "visibleMonths",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The number of months shown."
+            },
+            {
+              "name": "page-behavior",
+              "fieldName": "pageBehavior",
+              "type": {
+                "text": "\"visible\" | \"single\""
+              },
+              "default": "\"visible\"",
+              "description": "Whether Previous and Next move by every visible page or by one."
+            },
+            {
+              "name": "fixed-weeks",
+              "fieldName": "fixedWeeks",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether every month shows six weeks."
+            },
+            {
+              "name": "today",
+              "fieldName": "today",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of today."
+            },
+            {
+              "name": "time-zone",
+              "fieldName": "timeZone",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time zone that decides what today is, when `today` is not given."
+            },
+            {
+              "name": "force-leading-zeros",
+              "fieldName": "forceLeadingZeros",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the numeric segments show leading zeros."
+            },
+            {
+              "name": "placeholder-value",
+              "fieldName": "placeholderValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "The value the segments step from while empty."
+            },
+            {
+              "name": "auto-advance",
+              "fieldName": "autoAdvance",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether focus moves to the next segment once one is complete."
+            },
+            {
+              "name": "segment-role",
+              "fieldName": "segmentRole",
+              "type": {
+                "text": "\"spinbutton\" | \"textbox\""
+              },
+              "default": "\"spinbutton\"",
+              "description": "The role of the segments."
+            },
+            {
+              "name": "auto-complete",
+              "fieldName": "autoComplete",
+              "type": {
+                "text": "string"
+              },
+              "description": "The autofill hint of the field."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the value."
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must choose a value before submitting a form."
+            },
+            {
+              "name": "invalid",
+              "fieldName": "invalid",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the field is invalid."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the inputs."
+            },
+            {
+              "name": "columns",
+              "fieldName": "columns",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of cells in a row of a month or year grid."
+            },
+            {
+              "name": "years-per-page",
+              "fieldName": "yearsPerPage",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of years a year grid shows."
+            },
+            {
+              "name": "default-visible-year",
+              "fieldName": "defaultVisibleYear",
+              "type": {
+                "text": "string"
+              },
+              "description": "The first visible year when initially rendered."
+            },
+            {
+              "name": "visible-years",
+              "fieldName": "visibleYears",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of years shown side by side."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The value, `null` for none."
+            },
+            {
+              "kind": "field",
+              "name": "view",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "\"month\"",
+              "description": "The current value; a write changes it with no `viewchange` event. The view the popup calendar shows."
+            },
+            {
+              "kind": "field",
+              "name": "closeOnSelect",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether choosing a value in the popup closes it.",
+              "attribute": "close-on-select",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "min",
+              "type": {
+                "text": "string"
+              },
+              "description": "The earliest value that can be chosen.",
+              "attribute": "min",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "max",
+              "type": {
+                "text": "string"
+              },
+              "description": "The latest value that can be chosen.",
+              "attribute": "max",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "isDateUnavailable",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether a date can be focused but not chosen."
+            },
+            {
+              "kind": "field",
+              "name": "isDateDisabled",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether a date is disabled."
+            },
+            {
+              "kind": "field",
+              "name": "isMonthUnavailable",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether a month can be focused but not chosen."
+            },
+            {
+              "kind": "field",
+              "name": "isMonthDisabled",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether a month is disabled."
+            },
+            {
+              "kind": "field",
+              "name": "isYearUnavailable",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether a year can be focused but not chosen."
+            },
+            {
+              "kind": "field",
+              "name": "isYearDisabled",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether a year is disabled."
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"en-US\"",
+              "description": "The BCP 47 locale of the field, the names and the digits.",
+              "attribute": "locale",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "firstDayOfWeek",
+              "type": {
+                "text": "number"
+              },
+              "description": "The first day of the week, 0 (Sunday) to 6 (Saturday).",
+              "attribute": "first-day-of-week",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "visibleMonth",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The first month the popup calendar shows. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "onVisibleMonthChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the first visible month changes."
+            },
+            {
+              "kind": "field",
+              "name": "visibleMonths",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The number of months shown.",
+              "attribute": "visible-months",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "pageBehavior",
+              "type": {
+                "text": "\"visible\" | \"single\""
+              },
+              "default": "\"visible\"",
+              "description": "Whether Previous and Next move by every visible page or by one.",
+              "attribute": "page-behavior",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "fixedWeeks",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether every month shows six weeks.",
+              "attribute": "fixed-weeks",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "today",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of today.",
+              "attribute": "today",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "timeZone",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time zone that decides what today is, when `today` is not given.",
+              "attribute": "time-zone",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts the picker, its field and its calendar add."
+            },
+            {
+              "kind": "field",
+              "name": "forceLeadingZeros",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the numeric segments show leading zeros.",
+              "attribute": "force-leading-zeros",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "placeholderValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "The value the segments step from while empty.",
+              "attribute": "placeholder-value",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoAdvance",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether focus moves to the next segment once one is complete.",
+              "attribute": "auto-advance",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "segmentRole",
+              "type": {
+                "text": "\"spinbutton\" | \"textbox\""
+              },
+              "default": "\"spinbutton\"",
+              "description": "The role of the segments.",
+              "attribute": "segment-role",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoComplete",
+              "type": {
+                "text": "string"
+              },
+              "description": "The autofill hint of the field.",
+              "attribute": "auto-complete",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onIncompleteChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the segments change while they form no value."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the value.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must choose a value before submitting a form.",
+              "attribute": "required",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "invalid",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the field is invalid.",
+              "attribute": "invalid",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the inputs.",
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "views",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The views the user can reach."
+            },
+            {
+              "kind": "field",
+              "name": "columns",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of cells in a row of a month or year grid.",
+              "attribute": "columns",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "yearsPerPage",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of years a year grid shows.",
+              "attribute": "years-per-page",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "visibleYear",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The first visible year. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "defaultVisibleYear",
+              "type": {
+                "text": "string"
+              },
+              "description": "The first visible year when initially rendered.",
+              "attribute": "default-visible-year",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onVisibleYearChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the first visible year changes."
+            },
+            {
+              "kind": "field",
+              "name": "visibleYears",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of years shown side by side.",
+              "attribute": "visible-years",
+              "reflects": true
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "viewchange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `view` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Control",
+          "tagName": "hamur-month-range-picker-control",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Separator",
+          "tagName": "hamur-month-range-picker-separator",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Clear",
+          "tagName": "hamur-month-range-picker-clear",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Preset",
+          "tagName": "hamur-month-range-picker-preset",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the preset ignores presses."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The value the preset chooses: a value, or a function of today that returns one."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the preset ignores presses.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-month-range-picker",
+          "declaration": {
+            "name": "Root",
+            "module": "src/month-range-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-month-range-picker-control",
+          "declaration": {
+            "name": "Control",
+            "module": "src/month-range-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-month-range-picker-separator",
+          "declaration": {
+            "name": "Separator",
+            "module": "src/month-range-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-month-range-picker-clear",
+          "declaration": {
+            "name": "Clear",
+            "module": "src/month-range-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-month-range-picker-preset",
+          "declaration": {
+            "name": "Preset",
+            "module": "src/month-range-picker/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

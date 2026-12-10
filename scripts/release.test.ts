@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { previewOptions, rebaseImportMeta, release, run } from "./release.ts"
+import { isUiFolder } from "./lib/source.ts"
 import { compatibleRange } from "../packages/hamur/src/shared/packages.ts"
 import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
 
@@ -29,7 +30,8 @@ const registry = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Re
 beforeAll(async () => {
   process.env.npm_config_registry = registry.url.href
   copy = mkdtempSync(join(tmpdir(), "hamur-release-"))
-  const keep = (source: string) => !["node_modules", "dist", "dist-publish"].includes(basename(source))
+  const keep = (source: string) =>
+    !["node_modules", "dist", "dist-publish"].includes(basename(source)) && !isUiFolder(source)
   for (const name of readdirSync(repo)) {
     if (["package.json", "LICENSE", "tsconfig", "tsconfig.json"].includes(name))
       cpSync(join(repo, name), join(copy, name), { recursive: true })
@@ -39,7 +41,8 @@ beforeAll(async () => {
   symlinkSync(join(repo, "node_modules"), join(copy, "node_modules"))
   for (const name of readdirSync(join(repo, "packages"))) {
     const modules = join(repo, "packages", name, "node_modules")
-    if (existsSync(modules)) symlinkSync(modules, join(copy, "packages", name, "node_modules"))
+    if (!isUiFolder(join(repo, "packages", name)) && existsSync(modules))
+      symlinkSync(modules, join(copy, "packages", name, "node_modules"))
   }
   writeFileSync(
     join(copy, "packages/auth/src/server/uses-internal.ts"),
@@ -382,8 +385,8 @@ test("@hamur/starters ships its starter folders with empty dependencies, and eac
 })
 
 test("every published package has a README and it is copied into dist-publish", () => {
-  const names = readdirSync(join(repo, "packages")).filter((name) =>
-    existsSync(join(repo, "packages", name, "package.json")),
+  const names = readdirSync(join(repo, "packages")).filter(
+    (name) => !isUiFolder(join(repo, "packages", name)) && existsSync(join(repo, "packages", name, "package.json")),
   )
   expect(names).toContain("adapter-html")
   expect(publishDirs.map((dir) => basename(dir)).sort()).toEqual([...names].sort())

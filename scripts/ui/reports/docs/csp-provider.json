@@ -1,0 +1,148 @@
+{
+  "component": "CSPProvider",
+  "origin": "upstream",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "primitive": "packages/ui-core/src/csp.ts"
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/csp-provider/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/csp-provider/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/csp-provider/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/csp-provider/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/csp-provider/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "CSPProvider",
+      "export": "CSPProvider",
+      "description": "Provides a default Content Security Policy (CSP) configuration for Base UI components that\nrequire inline `<style>` or `<script>` tags.",
+      "props": [
+        {
+          "name": "nonce",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The nonce value to apply to inline `<style>` and `<script>` tags.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nonce",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nonce",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nonce",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nonce",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nonce",
+              "via": "prop"
+            },
+            "web": {
+              "name": "nonce",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disableStyleElements",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether inline `<style>` elements created by Base UI components should not be rendered. Instead, components must specify the CSS styles via custom class names or other methods.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disableStyleElements",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disableStyleElements",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disableStyleElements",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disableStyleElements",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disableStyleElements",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disable-style-elements",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode",
+          "default": null,
+          "required": false,
+          "description": "",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": "hamur-csp-provider",
+      "dataAttributes": [],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [],
+  "upstream": []
+}

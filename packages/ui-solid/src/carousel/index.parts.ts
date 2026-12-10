@@ -1,0 +1,8 @@
+export { CarouselRoot as Root } from './CarouselRoot'
+export { CarouselViewport as Viewport } from './CarouselViewport'
+export { CarouselSlide as Slide } from './CarouselSlide'
+export { CarouselPrevious as Previous, CarouselNext as Next } from './CarouselControl'
+export { CarouselAutoplayControl as AutoplayControl } from './CarouselAutoplayControl'
+export { CarouselTabList as TabList } from './CarouselTabList'
+export { CarouselTab as Tab } from './CarouselTab'
+export { CarouselValue as Value } from './CarouselValue'
