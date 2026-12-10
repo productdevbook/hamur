@@ -6,6 +6,12 @@ const OWN_TEXT = ["Home page", "About page", "Layout count", "Count: "]
 
 let server: Awaited<ReturnType<typeof previewFixture>> | undefined
 const target = { label: "qwik-resume", origin: () => server!.origin, output: () => server?.output() ?? "" }
+let routing: Awaited<ReturnType<typeof previewFixture>> | undefined
+const routingTarget = {
+  label: "qwik-resume-prefetch",
+  origin: () => routing!.origin,
+  output: () => routing?.output() ?? "",
+}
 
 const pathOf = (url: string) => new URL(url).pathname
 const sameOrigin = (page: Page) => page.requests.filter((url) => url.startsWith(page.origin))
@@ -20,6 +26,51 @@ const namedChunks = (page: Page, selector?: string): Promise<string[]> =>
   })()`)
 
 const chunkText = async (path: string) => (await fetch(new URL(path, server!.origin))).text()
+
+/** The paths of the files the page asked for before its `load` event, from Resource Timing. */
+const beforeLoad = (page: Page) =>
+  page.evaluate<string[]>(`(() => {
+    const load = performance.getEntriesByType("navigation")[0].loadEventStart;
+    return performance.getEntriesByType("resource").filter((entry) => entry.startTime < load).map((entry) => new URL(entry.name).pathname);
+  })()`)
+
+/** Waits until every `modulepreload` the start trigger added once the page was idle has been requested; returns their URLs. */
+const idlePreloads = (page: Page) =>
+  page.waitFor(
+    async () => {
+      const hrefs = await page.evaluate<string[]>(
+        `[...document.querySelectorAll('link[rel="modulepreload"]')].map((link) => link.href)`,
+      )
+      return hrefs.every((href) => page.requests.includes(href)) ? hrefs : []
+    },
+    (hrefs) => hrefs.length > 0,
+    "the idle preloads",
+  )
+
+/** The import map's URLs, made absolute. */
+const importMapOf = (page: Page) =>
+  page.evaluate<Record<string, string>>(`(() => {
+    const imports = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
+    return Object.fromEntries(Object.entries(imports).map(([key, url]) => [key, new URL(url, location.href).href]));
+  })()`)
+
+/** The URLs of the files `url` imports statically, and of theirs, read from the served text: `import"x"`, `from"x"`. */
+async function staticClosure(url: string, imports: Record<string, string>): Promise<string[]> {
+  const out: string[] = []
+  const visit = async (from: string) => {
+    const text = await (await fetch(from)).text()
+    for (const [, specifier] of text.matchAll(/(?:^|[^\w$.])(?:import|from)\s*["']([^"']+)["']/g)) {
+      const to =
+        imports[specifier!] ??
+        (/^\.{0,2}\//.test(specifier!) && specifier!.endsWith(".js") ? new URL(specifier!, from).href : undefined)
+      if (to === undefined || to === url || out.includes(to)) continue
+      out.push(to)
+      await visit(to)
+    }
+  }
+  await visit(url)
+  return out
+}
 
 async function hover(page: Page, selector: string): Promise<void> {
   const { x, y } = await page.evaluate<{ x: number; y: number }>(`(() => {
@@ -38,21 +89,17 @@ browserDescribe("qwik · resume", () => {
   }, 180_000)
 
   browserTest(
-    "/ before any event downloads the document alone; a hover on a link adds the client entry and no Qwik",
+    "/ before load downloads the document alone; the client entry, preloaded once idle and run on a hover on a link, adds no Qwik",
     target,
     async (page) => {
       await page.gotoScriptFree("/")
       await page.waitForLines(["Home page", "Count: 0", "Layout count: 0"])
-      const onLoad = sameOrigin(page)
-        .map(pathOf)
-        .filter((path) => path !== "/favicon.ico")
-      expect(onLoad.filter((path) => !path.endsWith(".css"))).toEqual(["/"])
+      expect((await beforeLoad(page)).filter((path) => !path.endsWith(".css") && path !== "/favicon.ico")).toEqual([])
 
       const segments = new Set((await namedChunks(page)).map((chunk) => chunk.replace(/^.*\//, "")))
-      const before = page.requests.length
       await hover(page, 'a[href="/about"]')
       await started(page)
-      const added = chunksOf(page.requests.slice(before))
+      const added = chunksOf(sameOrigin(page))
       expect(added.length).toBeGreaterThan(0)
       for (const path of added) {
         expect(segments.has(path.replace(/^.*\//, "")), `${path} is a segment chunk`).toBe(false)
@@ -72,6 +119,7 @@ browserDescribe("qwik · resume", () => {
       await page.waitForLines(["Count: 0"])
       const named = (await namedChunks(page, "#count")).map((chunk) => pathOf(new URL(chunk, page.origin).href))
       expect(named.length).toBeGreaterThan(0)
+      await idlePreloads(page)
       const before = page.requests.length
       await page.click("Count: 0")
       await page.waitForLines(["Count: 1"])
@@ -132,4 +180,36 @@ browserDescribe("qwik · resume", () => {
     expect(page.documents.length).toBe(1)
     expect(page.problems()).toEqual([])
   })
+})
+
+browserDescribe("qwik · runtime prefetch", () => {
+  beforeAll(async () => {
+    routing = await previewFixture("qwik-routing", "qwik-resume-prefetch")
+  }, 180_000)
+
+  browserTest(
+    "no script is requested before load; once idle the entry, its static imports and the chunk graph are requested and none runs; the first click requests none of them again",
+    routingTarget,
+    async (page) => {
+      await page.gotoScriptFree("/")
+      await page.waitForLines(["Home page"])
+      expect((await beforeLoad(page)).filter((path) => path.endsWith(".js"))).toEqual([])
+      const imports = await importMapOf(page)
+      const entry = imports["#hamur-chunk/entry"]!
+      const graph = imports["#hamur-chunk/graph"]!
+      const closure = await staticClosure(entry, imports)
+      expect(closure.length).toBeGreaterThan(0)
+      const files = [entry, ...closure, graph]
+      const preloaded = await idlePreloads(page)
+      expect(preloaded.toSorted()).toEqual([...new Set(files)].toSorted())
+      expect(await page.evaluate<boolean>("globalThis.__hamur_preload === undefined")).toBe(true)
+      expect(await page.evaluate<boolean>("Boolean(history.state?.hamurKey)")).toBe(false)
+      const before = page.requests.length
+      await page.click("About")
+      await page.waitForLines(["About page"], ["Home page"])
+      expect(page.requests.slice(before).filter((url) => files.includes(url))).toEqual([])
+      expect(page.documents.length).toBe(1)
+      expect(page.problems()).toEqual([])
+    },
+  )
 })

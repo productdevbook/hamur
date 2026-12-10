@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { anchorLike, decideIntercept } from "../app/intercept.ts"
-import { startTrigger, type StartFunction } from "./start-trigger.ts"
+import { startTrigger, type PrefetchFile, type StartFunction } from "./start-trigger.ts"
 
 interface Listener {
   on: "document" | "window"
@@ -21,6 +21,38 @@ let roots: Record<string, { contains(node: unknown): boolean }> = {}
 let assigned: string[] = []
 let dir = ""
 let entries = 0
+let linked: FakeLink[] = []
+let appended: FakeLink[] = []
+let idles: Array<{ run: () => void; timeout?: number }> = []
+let doc: { readyState: string }
+
+interface FakeLink {
+  rel: string
+  href: string
+  integrity: string
+  nonce: string
+  attributes: Record<string, string>
+  setAttribute(name: string, value: string): void
+}
+
+function fakeLink(href = ""): FakeLink {
+  let resolved = href && new URL(href, "http://localhost/docs/").href
+  return {
+    rel: "",
+    get href() {
+      return resolved
+    },
+    set href(value: string) {
+      resolved = new URL(value, "http://localhost/docs/").href
+    },
+    integrity: "",
+    nonce: "",
+    attributes: {},
+    setAttribute(name, value) {
+      this.attributes[name] = value
+    },
+  }
+}
 
 function eventTarget(on: Listener["on"]) {
   return {
@@ -38,6 +70,9 @@ beforeEach(() => {
   listeners = []
   roots = {}
   assigned = []
+  linked = []
+  appended = []
+  idles = []
   dir = mkdtempSync(join(tmpdir(), "hamur-start-trigger-"))
   const fakes: Record<string, unknown> = {
     location: {
@@ -45,8 +80,21 @@ beforeEach(() => {
       origin: "http://localhost",
       assign: (href: string) => assigned.push(href),
     },
-    document: { getElementById: (id: string) => roots[id] ?? null, ...eventTarget("document") },
+    document: (doc = {
+      getElementById: (id: string) => roots[id] ?? null,
+      ...eventTarget("document"),
+      readyState: "loading",
+      currentScript: { nonce: "n0nce" },
+      head: { appendChild: (link: FakeLink) => void appended.push(link) },
+      createElement: () => fakeLink(),
+      querySelectorAll: (selector: string) =>
+        selector === 'link[rel="modulepreload"]' ? [...linked, ...appended] : [],
+    } as { readyState: string }),
     window: eventTarget("window"),
+    navigator: {},
+    matchMedia: undefined,
+    requestIdleCallback: (run: () => void, options?: { timeout?: number }) =>
+      void idles.push({ run, timeout: options?.timeout }),
   }
   for (const [key, value] of Object.entries(fakes)) {
     saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key))
@@ -290,4 +338,97 @@ test("an entry that did not start rejects the start, and a click still held load
   await Bun.sleep(20)
   expect(assigned).toEqual(["http://localhost/docs/guide"])
   expect(listeners).toEqual([])
+})
+
+const FILES: PrefetchFile[] = [
+  { url: "/_hamur/e.js", integrity: "sha384-ZQ==" },
+  { url: "/_hamur/a.js" },
+  { url: "http://localhost/_hamur/g.js" },
+]
+
+/** Fires the window's `load` listeners. */
+function load(): void {
+  doc.readyState = "complete"
+  for (const listener of listeners.filter((entry) => entry.on === "window" && entry.type === "load"))
+    listener.fn({ type: "load" } as Event)
+}
+
+const shown = (links: FakeLink[]): Array<Record<string, string>> =>
+  links.map(({ rel, href, integrity, nonce, attributes }) => ({ rel, href, integrity, nonce, ...attributes }))
+
+test("after load and the idle callback each file not linked yet gets a modulepreload, in order, with crossorigin, its integrity and the script's nonce", () => {
+  linked = [fakeLink("/_hamur/a.js")]
+  startTrigger(NAME, entry().url, "/docs/", null, FILES, "anonymous")
+  expect(idles).toEqual([])
+  load()
+  expect(idles.map((idle) => idle.timeout)).toEqual([3000])
+  expect(appended).toEqual([])
+  idles[0]!.run()
+  expect(shown(appended)).toEqual([
+    {
+      rel: "modulepreload",
+      href: "http://localhost/_hamur/e.js",
+      integrity: "sha384-ZQ==",
+      nonce: "n0nce",
+      crossorigin: "anonymous",
+    },
+    {
+      rel: "modulepreload",
+      href: "http://localhost/_hamur/g.js",
+      integrity: "",
+      nonce: "n0nce",
+      crossorigin: "anonymous",
+    },
+  ])
+  expect(loads()).toBe(0)
+})
+
+test("on a document already loaded the idle callback is asked at once, and without requestIdleCallback a 1 ms timeout runs", async () => {
+  doc.readyState = "complete"
+  startTrigger(NAME, entry().url, "/docs/", null, FILES)
+  expect(idles).toHaveLength(1)
+  idles[0]!.run()
+  expect(appended.map((link) => link.href)).toEqual([
+    "http://localhost/_hamur/e.js",
+    "http://localhost/_hamur/a.js",
+    "http://localhost/_hamur/g.js",
+  ])
+  expect(appended.every((link) => !("crossorigin" in link.attributes))).toBe(true)
+  appended = []
+  holder.requestIdleCallback = undefined
+  startTrigger(NAME, entry().url, "/docs/", null, FILES.slice(0, 1))
+  expect(appended).toEqual([])
+  await Bun.sleep(10)
+  expect(appended.map((link) => link.href)).toEqual(["http://localhost/_hamur/e.js"])
+})
+
+test("nothing is preloaded once a hover began the start", async () => {
+  const { url, settle } = entry()
+  startTrigger(NAME, url, "/docs/", null, FILES)
+  fire("pointerover", anchor("/docs/guide"))
+  load()
+  for (const idle of idles) idle.run()
+  expect(appended).toEqual([])
+  await finish(settle, startOf())
+})
+
+test("nothing is preloaded under saveData, a 2g effectiveType, prefers-reduced-data: reduce or with an empty list", () => {
+  const cases: Array<() => void> = [
+    () => (holder.navigator = { connection: { saveData: true } }),
+    () => (holder.navigator = { connection: { effectiveType: "slow-2g" } }),
+    () => (holder.navigator = { connection: { effectiveType: "2g" } }),
+    () => (holder.matchMedia = (query: string) => ({ matches: query === "(prefers-reduced-data: reduce)" })),
+  ]
+  for (const set of cases) {
+    holder.navigator = {}
+    holder.matchMedia = undefined
+    set()
+    startTrigger(NAME, entry().url, "/docs/", null, FILES)
+  }
+  holder.navigator = { connection: { effectiveType: "4g", saveData: false } }
+  holder.matchMedia = () => ({ matches: false })
+  startTrigger(NAME, entry().url, "/docs/", null, [])
+  load()
+  expect(idles).toEqual([])
+  expect(appended).toEqual([])
 })

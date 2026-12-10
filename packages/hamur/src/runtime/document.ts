@@ -18,6 +18,7 @@ import {
   scopedApp,
 } from "../shared/app-id.ts"
 import type { ClientPaths } from "../app/client-paths.ts"
+import type { PrefetchFile } from "./start-trigger.ts"
 import type { SpeculationRules } from "../config/types.ts"
 import { parsePattern } from "../router/index.ts"
 import { ruleSegments, speculationOffPatterns, type RouteRuleTable } from "../shared/route-rules.ts"
@@ -406,16 +407,22 @@ export function entryScript(entry: string, nonce?: string, subresources: Subreso
     : ""
 }
 
-/** The start trigger's call: `source` is the minified `startTrigger` the build wrote, given its global, the entry's URL, the base and, for an app other than the default one, its root's id. */
+/**
+ * The start trigger's call: `source` is the minified `startTrigger` the build wrote, given its global, the entry's URL, the base, the
+ * root's id for an app other than the default one (else `null`), the files to preload once the page is idle and `app.crossOrigin`.
+ */
 export function startTriggerText(
   source: string,
   entry: string,
   baseURL: string,
   appId = DEFAULT_APP_ID,
   rootId?: string,
+  prefetch: PrefetchFile[] = [],
+  crossOrigin?: CrossOrigin | false,
 ): string {
-  const scope = scopedApp(appId) && rootId !== undefined ? `,${jsonForScript(rootId)}` : ""
-  return `(${source})(${jsonForScript(appGlobal("_start", appId))},${jsonForScript(entry)},${jsonForScript(baseURL)}${scope})`
+  const root = scopedApp(appId) && rootId !== undefined ? jsonForScript(rootId) : "null"
+  const cross = crossOrigin ? `,${jsonForScript(crossOrigin)}` : ""
+  return `(${source})(${jsonForScript(appGlobal("_start", appId))},${jsonForScript(entry)},${jsonForScript(baseURL)},${root},${jsonForScript(prefetch)}${cross})`
 }
 
 /** The early importer's call: `source` is the minified `earlyImport` the build wrote, given its global, the chunk graph's URL and the chunk prefix. */

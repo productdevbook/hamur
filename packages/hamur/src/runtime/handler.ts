@@ -699,6 +699,8 @@ export interface AppHandlerOptions {
   resumes?: boolean
   /** The minified `startTrigger` of a resumed build whose client has nothing to run on load: a page the server rendered carries it in place of the entry's script and preloads. */
   startTrigger?: string
+  /** The chunk specifiers of the files the client entry imports statically, and theirs, dependencies first; the start trigger preloads them with the entry and the chunk graph once the page is idle. */
+  entryImports?: string[]
   /** The minified `earlyImport` of a resumed build: every document that runs scripts defines the chunk importer with it, after the import map, so a chunk that runs before the entry imports another. */
   earlyImport?: string
   /** The app's `package.json` name and version and Hamur's version, from the build. */
@@ -1205,6 +1207,7 @@ export function createAppHandler({
   adapterName,
   resumes = false,
   startTrigger,
+  entryImports = [],
   earlyImport,
   resourceInfo = {},
   spanExporters = [],
@@ -1478,7 +1481,27 @@ export function createAppHandler({
   const reportingHeader = csp ? reportingEndpoints(csp) : []
   const fileAnswers = new WeakSet<HamurEvent>()
   let importMapHash: Promise<string> | undefined
-  const triggerText = startTrigger && startTriggerText(startTrigger, manifest.entry, renderBase, appId, rootId)
+  const prefetchURLs =
+    link?.prefetch === false
+      ? []
+      : [
+          ...new Set([
+            manifest.entry,
+            ...entryImports.flatMap((specifier) => manifest.importMap?.[specifier] ?? []),
+            ...(graphURL ? [graphURL] : []),
+          ]),
+        ]
+  const triggerText =
+    startTrigger &&
+    startTriggerText(
+      startTrigger,
+      manifest.entry,
+      renderBase,
+      appId,
+      rootId,
+      prefetchURLs.map((url) => (buildIntegrity?.[url] ? { url, integrity: buildIntegrity[url] } : { url })),
+      crossOrigin,
+    )
   let triggerHash: Promise<string> | undefined
   const speculation = speculationRules
     ? {

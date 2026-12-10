@@ -259,6 +259,8 @@ export interface HamurContext {
   manifest: Manifest
   /** Every chunk specifier of the last client build and the URL of its file, the chunk graph's included, the entry first; not written to `manifest.json`. Absent in dev and for a build without chunks. */
   chunkURLs?: Record<string, string>
+  /** The chunk specifiers of the files the client entry of the last client build imports statically, and of theirs, dependencies first. Absent in dev and for a build without chunks. */
+  entryImports?: string[]
   /** `buildIdOf(manifest)` once the client build and `build:manifest` have run; absent in dev, where it is computed when read. */
   buildId?: string
   /** Door handlers a build found no client code to reach; `undefined` in dev, where every export stays live. */

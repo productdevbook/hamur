@@ -4,7 +4,7 @@ import { join, resolve } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
-import { APP_MODULES_INPUT, CLIENT_ENTRY_INPUT, createManifest, noVirtualOutput } from "./manifest.ts"
+import { APP_MODULES_INPUT, CLIENT_ENTRY_INPUT, createManifest, entryImports, noVirtualOutput } from "./manifest.ts"
 import { createVfs, virtualKey } from "./vfs.ts"
 import { chunkClosure } from "../runtime/chunk-closure.ts"
 import type { RouteRecord } from "../scan/types.ts"
@@ -216,6 +216,36 @@ describe("records of their own files and the chunk table", () => {
       "/_hamur/c.js",
       "/_hamur/a.js",
     ])
+  })
+
+  test("entryImports lists the specifiers of the entry's static closure, dependencies first, without the entry or a dynamic import", () => {
+    const outputs: Outputs = {
+      "./entry.js": output(
+        [
+          ["./x.js", "import-statement"],
+          ["./app.js", "import-statement"],
+          ["./lazy.js", "dynamic-import"],
+        ],
+        CLIENT_ENTRY_INPUT,
+      ),
+      "./app.js": output([["./y.js", "import-statement"]], APP_MODULES_INPUT),
+      "./x.js": output([
+        ["./y.js", "import-statement"],
+        ["./entry.js", "import-statement"],
+      ]),
+      "./y.js": output([]),
+      "./lazy.js": output([["./z.js", "import-statement"]], "/app/utils/lazy.ts"),
+      "./z.js": output([]),
+    }
+    const urls = Object.fromEntries(
+      ["entry", "app", "x", "y", "lazy", "z"].map((name) => [`#hamur-chunk/${name}`, `/_hamur/${name}.js`]),
+    )
+    expect(entryImports({ inputs: {}, outputs }, urls, "/_hamur/")).toEqual([
+      "#hamur-chunk/y",
+      "#hamur-chunk/x",
+      "#hamur-chunk/app",
+    ])
+    expect(entryImports({ inputs: {}, outputs: { "./y.js": output([]) } }, urls, "/_hamur/")).toEqual([])
   })
 
   /** Each record's list as the manifest held it: its chunk's static closure, dependencies first and the chunk last, without the entry. */

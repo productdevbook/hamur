@@ -1930,6 +1930,7 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
         `adapterName: ${q(adapter.name)}`,
         ...(resumes(hamur) ? ["resumes: true"] : []),
         ...(startsOnEvent(hamur) ? [`startTrigger: ${q(startTriggerSource())}`] : []),
+        ...(startsOnEvent(hamur) && hamur.entryImports?.length ? [`entryImports: ${q(hamur.entryImports)}`] : []),
         ...(resumes(hamur) ? [`earlyImport: ${q(earlyImportSource())}`] : []),
         `resourceInfo: ${q(resourceInfo(options.rootDir))}`,
       ])});`,
