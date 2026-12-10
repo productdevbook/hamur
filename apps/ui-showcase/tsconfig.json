@@ -1,4 +1,9 @@
 {
-  "extends": "../../packages/ui-angular/tsconfig.json",
-  "include": ["src/examples/angular/*.ts", "../../packages/ui-angular/src"]
+  "extends": "./.hamur/tsconfig.json",
+  "include": [
+    "hamur.config.ts",
+    "app",
+    "server",
+    ".hamur/types"
+  ]
 }
