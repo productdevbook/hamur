@@ -1701,7 +1701,8 @@ async function siteProblems(
   )
   const target = (matches[1] ?? matches[0])[0]
   await input.fill(query)
-  await page.keyboard.press('ArrowDown')
+  // The `/ui` results follow the docs ones: a single docs match has no next one to move to.
+  if (matches.length > 1) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   const opened = await page
     .waitForURL((u) => u.pathname.replace(/\/$/, '') === `/docs/${target}`, { timeout: 10000 })

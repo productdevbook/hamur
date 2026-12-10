@@ -11,6 +11,8 @@
  * - the framework chosen in the header's menu is kept across in-app navigation and a reload;
  * - the Manual tab shows each file of the item's registry JSON, as the JSON has it;
  * - `/ui/components/typography` is a page of class examples, listed by `/ui/components` and the sidebar;
+ * - the search (⌘K) lists the `/ui` pages beside the docs pages, each result marked Docs or UI, and Enter
+ *   on one opens it (BN-369);
  * - `/docs/button` links its `/ui` page;
  * - `/ui/installation` has a tab per app of `packages/ui/docs/installation.ts`; a proven app's tab
  *   shows its steps' commands and files as that file has them, an unproven one says so with its
@@ -224,6 +226,8 @@ try {
     "/ui's preview renders its examples styled",
     demos.join(', '),
   )
+
+  await checkSearch(page)
 
   // Previews in each framework.
   for (const fw of frameworks) {
@@ -449,6 +453,67 @@ try {
   check(errors.length === 0, 'no page error', errors.slice(0, 3).join(' | '))
 } finally {
   await browser.close()
+}
+
+/**
+ * The shell's search (BN-369): the `/ui` pages are listed beside the docs pages, each result marked
+ * Docs or UI; "dialog" lists `/docs/dialog` and `/ui/components/dialog`, Enter on the UI result
+ * opens it and Escape closes the search.
+ */
+async function checkSearch(page: Page) {
+  await page.goto(at('/docs/button'))
+  await page.locator('[data-ui-framework], .ds-search').first().waitFor({ timeout: 15_000 })
+  const popup = page.locator('.ds-pick')
+  const input = popup.getByPlaceholder('Search components')
+  const open = async () => {
+    for (let i = 0; i < 20 && !(await popup.isVisible()); i++) {
+      await page.keyboard.press('Control+K')
+      await popup.waitFor({ timeout: 1_000 }).catch(() => {})
+    }
+    await input.waitFor({ timeout: 5_000 })
+  }
+  await open()
+  await input.fill('dialog')
+  const docsResult = popup.locator('[data-section=Docs][data-component=dialog]')
+  const uiResult = popup.locator('[data-section=UI][data-href="/ui/components/dialog"]')
+  check(
+    (await docsResult.count()) === 1 && (await uiResult.count()) === 1,
+    'the search for "dialog" lists the docs page and the UI page',
+    `${await docsResult.count()} docs, ${await uiResult.count()} UI`,
+  )
+  const marks = [
+    ((await docsResult.locator('[data-search-mark]').textContent()) ?? '').trim(),
+    ((await uiResult.locator('[data-search-mark]').textContent()) ?? '').trim(),
+  ]
+  check(marks.join() === 'Docs,UI', 'the search marks each result Docs or UI', marks.join())
+  await input.fill('install')
+  check(
+    (await popup.locator('[data-section=UI][data-href="/ui/installation"]').count()) === 1,
+    'the search lists the UI guide pages',
+  )
+  await input.fill('typography')
+  check(
+    (await popup.locator('[data-section=UI][data-href="/ui/components/typography"]').count()) === 1,
+    'the search lists the Typography page',
+  )
+  await input.fill('dialog')
+  for (let i = 0; i < 8; i++) {
+    if ((await popup.locator('[data-highlighted]').getAttribute('data-href')) === '/ui/components/dialog') break
+    await page.keyboard.press('ArrowDown')
+  }
+  await page.keyboard.press('Enter')
+  const opened = await page
+    .waitForURL('**/ui/components/dialog', { timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false)
+  check(opened, 'Enter on the UI result opens /ui/components/dialog', page.url())
+  await open()
+  await page.keyboard.press('Escape')
+  const closed = await popup
+    .waitFor({ state: 'detached', timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false)
+  check(closed, 'Escape closes the search')
 }
 
 /**
