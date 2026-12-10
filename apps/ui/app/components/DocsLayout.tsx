@@ -197,17 +197,6 @@ export function DocsLayout({
         Skip to content
       </a>
       <div className="ds-accent" aria-hidden="true" />
-      <p role="note" className="ds-preview">
-        <span className="ds-preview-tag">Early preview</span>
-        <span>
-          hamur is not on npm yet. The components are being built in the open,{' '}
-          <a href={GITHUB_URL} rel="noreferrer">
-            follow along on GitHub
-          </a>
-          .
-        </span>
-      </p>
-
       <div className="ds-topbar">
         <Dialog.Root open={navOpen} onOpenChange={setNavOpen}>
           <Dialog.Trigger className="ds-icon ds-narrow" aria-label="Open navigation">
