@@ -7097,3 +7097,48 @@ test("a file-only page whose file this server cannot read answers the error page
     ),
   )
 })
+
+const fileOnlyPage = () => import("../shared/file-only.ts") as Promise<PageModule>
+const writtenFiles = (written: Record<string, string>) => ({
+  read: async (path: string) => {
+    const text = written[path]
+    return text === undefined ? undefined : { size: text.length, mtimeMs: 0, open: () => text }
+  },
+})
+
+test("a file-only page with dynamicParams = false answers a param its entries did not list with 404, not with a missing file", async () => {
+  const lines: string[] = []
+  const handler = createAppHandler({
+    routes: [{ name: "post-slug", path: "/post/:slug", children: [], component: fileOnlyPage }],
+    adapter: stringAdapter,
+    rootId: "r",
+    errorPage: "E",
+    files: writtenFiles({ "post/a/index.html": "<p>a</p>" }),
+    fixedParams: { "post-slug": { names: ["slug"], sets: [["a"]] } },
+    writeLine: (_level, line) => void lines.push(line),
+  })
+  const html = { headers: { accept: "text/html" } }
+  const listed = await handler.fetch(new Request("http://localhost/post/a", html))
+  expect([listed.status, await listed.text()]).toEqual([200, "<p>a</p>"])
+  expect((await handler.fetch(new Request("http://localhost/post/b", html))).status).toBe(404)
+  expect(lines.filter((line) => line.includes("HAMUR_E2122"))).toEqual([])
+})
+
+test("under caseSensitive false a file-only page reached in another case answers the file of its lower-case path", async () => {
+  try {
+    const handler = createAppHandler({
+      routes: [{ name: "about", path: "/about", children: [], component: fileOnlyPage }],
+      adapter: stringAdapter,
+      rootId: "r",
+      errorPage: "E",
+      baseURL: "/app/",
+      caseSensitive: false,
+      routeRules: { "/old": { rewrite: "/About" } },
+      files: writtenFiles({ "about/index.html": "<p>about</p>" }),
+    })
+    const answer = await handler.fetch(new Request("http://localhost/app/old", { headers: { accept: "text/html" } }))
+    expect([answer.status, answer.headers.get("location"), await answer.text()]).toEqual([200, null, "<p>about</p>"])
+  } finally {
+    setRouteMatching()
+  }
+})

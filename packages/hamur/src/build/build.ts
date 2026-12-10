@@ -198,31 +198,42 @@ async function compile(
 /** What the server build writes beside what later steps add below `.output/server/` (the isr seeds, a module's files). */
 const REBUILT = ["index.mjs", "index.mjs.map", "chunks", "assets", "node_modules", "bundles.json", "manifest.json"]
 
+interface Trimmed {
+  before: number
+  after: number
+  output: Bun.BuildOutput
+  /** The first build, kept for the `--check-links` pass, which renders every page. */
+  untrimmed?: string
+}
+
 /** The `trim` phase: the server built again with `fileOnly` left out, in place of the first build, which the prerender imported. */
-async function trimServer(hamur: HamurContext, fileOnly: Set<RouteRecord>): Promise<{ before: number; after: number }> {
+async function trimServer(hamur: HamurContext, fileOnly: Set<RouteRecord>, keep: boolean): Promise<Trimmed> {
   const dir = serverOutDir(hamur)
   const first = join(hamur.options.outputDir, "server-untrimmed")
   const before = await directoryBytes(dir)
   await rm(first, { recursive: true, force: true })
   await rename(dir, first)
-  await withFileOnly(hamur, fileOnly, () => buildServer(hamur))
+  const output = await withFileOnly(hamur, fileOnly, () => buildServer(hamur, false, true))
   const rebuilt = new Set([...REBUILT, ...Object.keys(hamur.options.build.serverBundles)])
   const written = new Set(await readdir(dir))
   for (const entry of await readdir(first))
-    if (!rebuilt.has(entry) && !written.has(entry)) await rename(join(first, entry), join(dir, entry))
-  await rm(first, { recursive: true, force: true })
+    if (!rebuilt.has(entry) && !written.has(entry))
+      await (keep
+        ? cp(join(first, entry), join(dir, entry), { recursive: true })
+        : rename(join(first, entry), join(dir, entry)))
+  if (!keep) await rm(first, { recursive: true, force: true })
   await copyServerAssets(hamur, dir)
   await Bun.write(join(dir, "manifest.json"), `${JSON.stringify(hamur.manifest, null, 2)}\n`)
   await writeFixedParams(hamur, dir)
   await writeShells(hamur, dir)
-  return { before, after: await directoryBytes(dir) }
+  return { before, after: await directoryBytes(dir), output, ...(keep ? { untrimmed: first } : {}) }
 }
 
 const notBuilt = (): Bun.BuildOutput => ({ outputs: [], success: true, logs: [] })
 
 /** The crawl of every static route with nothing written; a module reports through `prerender:done`, else the core reports the 4xx answers. */
-async function checkLinksPass(hamur: HamurContext, preset: Preset, debug: boolean): Promise<void> {
-  const result = await prerender(hamur, preset, { debug, checkOnly: true })
+async function checkLinksPass(hamur: HamurContext, preset: Preset, debug: boolean, server?: string): Promise<void> {
+  const result = await prerender(hamur, preset, { debug, checkOnly: true, ...(server ? { server } : {}) })
   const run: PrerenderRun = {
     checkOnly: true,
     checkNext: false,
@@ -446,13 +457,15 @@ async function runSteps(
   })
   const trimStart = performance.now()
   hamur.fileOnlySummary = undefined
-  if (fileOnly.size)
-    await trace.step("trim", async () => {
-      const { before, after } = await trimServer(hamur, fileOnly)
-      const pages = leaves(hamur.routes).filter((route) => fileOnly.has(route)).length
-      hamur.fileOnlySummary = `${pages} prerendered ${pages === 1 ? "page is served as a file" : "pages are served as files"} only; the server bundle is ${formatSize(after)} instead of ${formatSize(before)}`
-    })
-  else trace.add("trim", trimStart, trimStart)
+  const trimmed = fileOnly.size
+    ? await trace.step("trim", async () => {
+        const trimmed = await trimServer(hamur, fileOnly, checkPass)
+        const pages = leaves(hamur.routes).filter((route) => fileOnly.has(route)).length
+        hamur.fileOnlySummary = `${pages} prerendered ${pages === 1 ? "page is served as a file" : "pages are served as files"} only; the server bundle is ${formatSize(trimmed.after)} instead of ${formatSize(trimmed.before)}`
+        return trimmed
+      })
+    : undefined
+  if (!trimmed) trace.add("trim", trimStart, trimStart)
   await trace.step("output", async () => {
     await hamur.hooks.callHook("prerender:done", prerendered.pages, {
       checkOnly: false,
@@ -496,7 +509,13 @@ async function runSteps(
       await trace.step("output/limit", () =>
         warnOutputLimit({ ...preset, ...outputLimitOf(options) }, options.outputDir),
       )
-    if (checkPass) await checkLinksPass(hamur, preset, debug)
+    const untrimmed = trimmed?.untrimmed
+    if (checkPass)
+      try {
+        await checkLinksPass(hamur, preset, debug, untrimmed)
+      } finally {
+        if (untrimmed) await rm(untrimmed, { recursive: true, force: true })
+      }
     if (preset.prerender) await rm(serverOutDir(hamur), { recursive: true, force: true })
   })
   await memo.finish(trace)
@@ -504,7 +523,7 @@ async function runSteps(
   const report = trace.step("report", () => createReport(hamur, sizes, prerendered.routes, fileOnly))
   const outputs = {
     client: built?.client ?? notBuilt(),
-    server: built?.server ?? notBuilt(),
+    server: trimmed?.output ?? built?.server ?? notBuilt(),
     ...(built?.analyzed ? { analyzed: built.analyzed } : {}),
     report: {
       ...report,

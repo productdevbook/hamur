@@ -15,7 +15,6 @@ import type { ChunkGraph } from "../runtime/preload.ts"
 import { chunkPrefix } from "../shared/app-id.ts"
 import { ENTRY_KEY, graphSpecifier } from "./chunks.ts"
 import { ROOT_RENDER_KEY } from "../shared/render-keys.ts"
-import type { RouteRecord } from "../scan/types.ts"
 
 /** What every `hamur build` writes to `.output/report.json`. */
 export interface BuildReport {

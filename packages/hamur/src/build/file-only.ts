@@ -1,6 +1,7 @@
 import { existsSync, realpathSync } from "node:fs"
 import { readdir, stat } from "node:fs/promises"
 import { join, resolve } from "node:path"
+import { FORM_KEY } from "../app/form.ts"
 import { locationHref, type RouteLocation } from "../app/location.ts"
 import { hasIndexChild } from "../app/routes.ts"
 import { getPreset, runtimeName } from "../presets/index.ts"
@@ -15,9 +16,11 @@ import {
   type RuleEntry,
 } from "../shared/route-rules.ts"
 import { DRAFT_EVENT_MISSING } from "../server/draft-mode.ts"
+import { staticCandidates } from "../shared/static.ts"
 import type { HamurContext } from "./context.ts"
+import { doorTable } from "./functions.ts"
 import { payloadOpen } from "./payload-files.ts"
-import { isDynamicPage, pageUrl, type PrerenderResult } from "./prerender.ts"
+import { formActions, isDynamicPage, linkPath, ORIGIN, pageUrl, type PrerenderResult } from "./prerender.ts"
 
 /** The module a file-only record's page and load file point at in the trimmed server build. */
 export const FILE_ONLY_MODULE = join(import.meta.dir, "../shared/file-only.ts")
@@ -86,6 +89,29 @@ export async function holdsDraftMode(metafile: Bun.BuildMetafile, rootDir: strin
 
 const trimSlash = (path: string) => path.replace(/(.)\/+$/, "$1")
 
+/** The app paths a form of a written page posts a handler to without JavaScript; none when no handler takes a form post. */
+async function formTargets(hamur: HamurContext, written: WrittenPages): Promise<Set<string>> {
+  const targets = new Set<string>()
+  const posts = [...doorTable(hamur).files.values()].some((found) =>
+    found.exports.some((entry) => entry.method === "POST" && !entry.raw),
+  )
+  if (!posts) return targets
+  const { app, outputDir } = hamur.options
+  const base = app.baseURL.replace(/\/+$/, "")
+  for (const page of written.pages) {
+    if (page.status < 200 || page.status >= 300 || !page.file.endsWith(".html")) continue
+    const html = await Bun.file(join(outputDir, "public", page.file)).text()
+    if (!html.includes(`${FORM_KEY}=`)) continue
+    const from = `${ORIGIN}${base}${page.path}`
+    for (const action of formActions(html)) {
+      if (!URL.parse(action, from)?.searchParams.has(FORM_KEY)) continue
+      const path = linkPath(action, from, app.baseURL, app.buildAssetsDir)
+      if (path !== undefined) targets.add(trimSlash(path))
+    }
+  }
+  return targets
+}
+
 function ruleReason(rule: RouteRule): string | undefined {
   if (cachesAnswers(rule)) return `route rule ${isrSeconds(rule) !== undefined ? "isr" : rule.cache ? "cache" : "swr"}`
   if (rule.ssr === false) return "route rule ssr: false"
@@ -121,6 +147,7 @@ export async function fileOnlyRecords(
   for (const page of written.pages)
     if (page.status >= 200 && page.status < 300) files.set(trimSlash(page.path), page.file)
   const payloads = new Set(written.payloads.map(trimSlash))
+  const posted = appWide ? new Set<string>() : await formTargets(hamur, written)
   const rules = createRouteRules(hamur.routeRules)
   const scoped = Object.entries(hamur.routeRules ?? {}).flatMap(([key, value]) => {
     const { method, pattern } = splitRuleKey(key)
@@ -137,10 +164,13 @@ export async function fileOnlyRecords(
   const pathReason = async (path: string): Promise<string | undefined> => {
     const file = files.get(trimSlash(path))
     if (file === undefined) return `${path} was not written`
+    if (!staticCandidates(path).includes(file))
+      return `${path} was written as ${file}, which a request for it does not find`
     const ruled = ruleReason(rules.match(path).rule)
     if (ruled) return ruled
     const rule = scoped.find((entry) => entry.rules.match(path).matches.length)
     if (rule) return `route rule ${rule.key} has ${rule.what}`
+    if (posted.has(trimSlash(path))) return `a form posts a handler to ${path}`
     if (
       !payloads.has(trimSlash(path)) &&
       (await Bun.file(join(options.outputDir, "public", file)).text()).includes(payloadOpen(options.appId))

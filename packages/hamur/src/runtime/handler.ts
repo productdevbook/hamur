@@ -1871,10 +1871,11 @@ export function createAppHandler({
     return notFoundTable.match(url.pathname)
   }
 
-  /** A file-only page whose URL reached the server: the page's file as a request from outside gets it, else a 500 that names the missing file. */
-  async function fileOnlyAnswer(event: HamurEvent, url: URL): Promise<Response> {
+  /** A file-only page whose URL reached the server: the file a request from outside gets for the page's canonical path, else a 500 that names the missing file. */
+  async function fileOnlyAnswer(event: HamurEvent, url: URL, page: TableMatch): Promise<Response> {
     const asked = new URL(url)
     asked.search = ""
+    if (page.canonical) asked.pathname = `${baseURL.replace(/\/+$/, "")}${page.canonical}`
     const request = new Request(asked, {
       method: event.method === "HEAD" ? "HEAD" : "GET",
       headers: event.request.headers,
@@ -1921,7 +1922,6 @@ export function createAppHandler({
     const match = page ?? lost!.match
     const { chain } = match
     const modules = await loadModules(chain)
-    if (page && modules.at(-1)?.default === FILE_ONLY) return fileOnlyAnswer(event, url)
     const leaf = chain.at(-1)
     if (metrics && leaf) eventStage(event).route = leaf.path
     if (dev) {
@@ -1944,6 +1944,7 @@ export function createAppHandler({
     const serverRendered = chosen.mode !== false
     const caught = serverRendered ? boundaryCatch(chain, normalizeError) : undefined
     if (page) await refuseUnlisted(page, fixedSource, caught)
+    if (page && !caught?.failure && modules.at(-1)?.default === FILE_ONLY) return fileOnlyAnswer(event, url, page)
     const route = await resolveSearch(resolved, modules, caught)
     const rewritten = rewriteOf(event)
     if (rewritten) route.mask = rewritten.from

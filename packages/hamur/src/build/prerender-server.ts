@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs"
-import { copyFile, rm } from "node:fs/promises"
+import { copyFile, cp, rm, symlink } from "node:fs/promises"
 import { dirname, join, sep } from "node:path"
 import { pathToFileURL } from "node:url"
 import {
@@ -87,7 +87,7 @@ export interface PrerenderServer {
   takeFunctionCalls(): Promise<Map<string, RecordedCall[]>>
   /** Resolves once every `enqueue` run of the server settled. */
   settle(): Promise<void>
-  close(): void
+  close(): void | Promise<void>
 }
 
 export interface ServerEntry {
@@ -204,14 +204,38 @@ export function recordedCalls(): Map<string, RecordedCall[]> {
   return taken
 }
 
+/**
+ * A server with `build.serverBundles` runs from a copy of its folder: Bun keeps a module by its path, and a later build (the
+ * `trim` phase) writes each `<id>/index.mjs` where this one has it, which a later import in this process would not see.
+ */
+async function branchedCopy(entry: string): Promise<string | undefined> {
+  const dir = dirname(entry)
+  if (!existsSync(join(dir, "bundles.json"))) return undefined
+  const copy = `${dir}-prerender-${crypto.randomUUID()}`
+  const packages = join(dir, "node_modules")
+  await cp(dir, copy, { recursive: true, filter: (source) => source !== packages })
+  if (existsSync(packages)) await symlink(packages, join(copy, "node_modules"), "junction")
+  return copy
+}
+
 /** `prerender.workers: 1`: the built server in this process. */
 export async function inProcessServer(entry: ServerEntry): Promise<PrerenderServer> {
-  const fetch = await loadServer(entry)
+  const copy = await branchedCopy(entry.entry)
+  const remove = async () => {
+    if (copy) await rm(copy, { recursive: true, force: true })
+  }
+  let fetch: PrerenderFetch
+  try {
+    fetch = await loadServer(copy ? { ...entry, entry: join(copy, "index.mjs") } : entry)
+  } catch (error) {
+    await remove()
+    throw error
+  }
   return {
     ask: (ask) => answer(fetch, entry.base, ask),
     takeFunctionCalls: async () => recordedCalls(),
     settle: settlePrerenderRuns,
-    close() {},
+    close: remove,
   }
 }
 

@@ -254,3 +254,51 @@ for (const preset of ["bun", "node"] as const)
       await served.stop()
     }
   }, 120_000)
+
+test("--check-links on cloudflare checks the pages as the first server build renders them, entries included, and leaves no copy of it", async () => {
+  app = await createApp(
+    {
+      "app/pages/index.ts": `export default () => '<a href="/about">about</a> <a href="/post/a">a</a>';`,
+      "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
+      "app/pages/post/[slug].ts": `export default () => "<h1>post</h1>";`,
+      "app/pages/post/[slug].load.ts": `export const entries = () => [{ slug: "a" }];\nexport const dynamicParams = false;\nexport const load = () => ({});\n`,
+    },
+    `export default { framework: "fake", preset: "cloudflare", routeRules: { "/about": { prerender: true } } };`,
+  )
+  await linkPackages(app.root)
+  const { report } = await build(await createContext({ rootDir: app.root }), { checkLinks: true })
+  const served = Object.fromEntries(report.routes.map((route) => [route.path, route.serverModule]))
+  expect([served["/about"], served["/post/:slug"]]).toEqual([false, false])
+  expect(await readdir(join(app.root, ".output"))).not.toContain("server-untrimmed")
+}, 120_000)
+
+test("with build.serverBundles the trimmed server imported in the build's process runs its own branch, and build:done gets that build", async () => {
+  app = await createApp(
+    {
+      "app/pages/index.ts": `export default () => "home";`,
+      "app/pages/admin/a.ts": `export default () => "<h1>admin-a-text</h1>";`,
+      "app/pages/admin/b.ts": `export default () => "<h1>admin-b-text</h1>";`,
+    },
+    `export default { framework: "fake", preset: "bun", build: { serverBundles: { admin: ["/admin/**"] } }, routeRules: { "/admin/a": { prerender: true } } };`,
+  )
+  await linkPackages(app.root)
+  let done: Bun.BuildOutput | undefined
+  const hamur = await createContext({ rootDir: app.root })
+  hamur.hooks.hook("build:done", (outputs) => void (done = outputs.server))
+  const { report } = await build(hamur)
+  const served = Object.fromEntries(report.routes.map((route) => [route.path, route.serverModule]))
+  expect([served["/admin/a"], served["/admin/b"]]).toEqual([false, true])
+  const inputs = Object.keys(done!.metafile!.inputs)
+  expect(["a", "b"].map((page) => inputs.some((input) => input.endsWith(`pages/admin/${page}.ts`)))).toEqual([
+    false,
+    true,
+  ])
+  for (const output of done!.outputs)
+    expect([output.path, await Bun.file(output.path).exists()]).toEqual([output.path, true])
+  expect((await readdir(join(app.root, ".output"))).filter((name) => name.startsWith("server-"))).toEqual([])
+  const server = (await import(join(app.root, ".output/server/index.mjs"))) as {
+    default: { fetch(request: Request): Promise<Response> }
+  }
+  const page = await server.default.fetch(new Request("http://localhost/admin/b", { headers: { accept: "text/html" } }))
+  expect([page.status, await page.text()]).toEqual([200, expect.stringContaining("admin-b-text")])
+}, 120_000)

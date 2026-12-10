@@ -130,6 +130,63 @@ test("a document with a payload script whose payload file was not written keeps 
   expect(kept).toEqual([{ path: "/about", reason: "the payload file of /about was not written" }])
 })
 
+test("a page that a written form posts a handler to without JavaScript is kept; text that only shows such a URL keeps nothing", async () => {
+  app = await createApp(
+    {
+      ...PAGES,
+      "app/pages/contact.ts": `export default () => "contact";`,
+      "server/forms.ts": `import { defineHandler } from "hamur/server";\nexport const save = defineHandler({ handler: () => 1 });\n`,
+      "server/index.ts": `export { save } from "./forms.ts";\n`,
+    },
+    `export default { framework: "fake", preset: "bun" };`,
+  )
+  await linkPackages(app.root)
+  const hamur = await createContext({ rootDir: app.root })
+  const html = {
+    "index.html": `<form method="post" action="/contact?_fn=1&amp;x=2" data-hamur-form></form>`,
+    "about/index.html": `<form method="get" action="/search"><button formaction="?_fn=2">go</button></form>`,
+    "contact/index.html": `<pre><code>&lt;form action="/?_fn=id"&gt;</code></pre><script>const a = '<form action="/?_fn=3">'</script>`,
+  }
+  for (const [file, text] of Object.entries(html)) await Bun.write(join(hamur.options.outputDir, "public", file), text)
+  const pages = ["/", "/about", "/contact"].map((path) => ({
+    path,
+    status: 200,
+    file: path === "/" ? "index.html" : `${path.slice(1)}/index.html`,
+  }))
+  const { records, kept } = await fileOnlyRecords(hamur, { pages, payloads: pages.map(({ path }) => path) }, false)
+  expect([...records].map((route) => route.path)).toEqual(["/"])
+  expect(kept).toEqual([
+    { path: "/about", reason: "a form posts a handler to /about" },
+    { path: "/contact", reason: "a form posts a handler to /contact" },
+  ])
+}, 60_000)
+
+test("a written file that a request for its path does not find keeps its page", async () => {
+  app = await createApp(
+    {
+      ...PAGES,
+      "app/pages/post/[slug].ts": `export default () => "post";`,
+      "app/pages/post/[slug].load.ts": `export const entries = () => [{ slug: "a/b" }];\nexport const dynamicParams = false;\nexport const load = () => ({});\n`,
+    },
+    `export default { framework: "fake", preset: "bun" };`,
+  )
+  const hamur = await createContext({ rootDir: app.root })
+  const post = hamur.routes.find((route) => route.path === "/post/:slug")!
+  hamur.fixedParams = { [post.name]: { names: ["slug"], sets: [["a/b"]] } }
+  const { records, kept } = await fileOnlyRecords(
+    hamur,
+    { pages: [{ path: "/post/a%2Fb", status: 200, file: "post/a%2Fb/index.html" }], payloads: ["/post/a%2Fb"] },
+    false,
+  )
+  expect(records.size).toBe(0)
+  expect(kept).toEqual([
+    {
+      path: "/post/:slug",
+      reason: "/post/a%2Fb was written as post/a%2Fb/index.html, which a request for it does not find",
+    },
+  ])
+})
+
 for (const preset of ["bun", "cloudflare"])
   test(`on ${preset} a server that imports only defineHandler holds no useDraftMode; one that calls it keeps the page in the bundle`, async () => {
     const config = `export default { framework: "fake", preset: "${preset}", routeRules: { "/about": { prerender: true } } };`
