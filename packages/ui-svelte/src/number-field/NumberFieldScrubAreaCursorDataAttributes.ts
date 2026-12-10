@@ -38,3 +38,7 @@ export const filled = 'data-filled'
  * Present when the number field is focused (when wrapped in Field.Root).
  */
 export const focused = 'data-focused'
+/**
+ * Present while a `valueCommittedAction` run is pending or waiting.
+ */
+export const pending = 'data-pending'

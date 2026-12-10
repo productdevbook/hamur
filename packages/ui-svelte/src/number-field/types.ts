@@ -1,4 +1,9 @@
-import type { ChangeEventDetails, FieldRootState, NumberFieldDirection } from '@hamur/ui-core'
+import type {
+  ActionDetails,
+  ChangeEventDetails,
+  FieldRootState,
+  NumberFieldDirection,
+} from '@hamur/ui-core'
 import type { PartProps } from '../internals/primitive.svelte'
 
 export type NumberFieldRootChangeEventReason =
@@ -48,6 +53,10 @@ export interface NumberFieldRootState extends FieldRootState {
   readOnly: boolean
   /** Whether the user is currently scrubbing the field. */
   scrubbing: boolean
+  /** Whether a `valueCommittedAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last `valueCommittedAction` run failed, until the next change starts. */
+  actionError: unknown
 }
 
 export interface NumberFieldRootProps extends PartProps<NumberFieldRootState> {
@@ -155,6 +164,21 @@ export interface NumberFieldRootProps extends PartProps<NumberFieldRootState> {
    */
   onValueCommitted?:
     | ((value: number | null, eventDetails: NumberFieldRootCommitEventDetails) => void)
+    | undefined
+  /**
+   * An async function run after `onValueCommitted` with the committed value and its details, which
+   * carry a `signal`. While its promise is pending, the parts of the field have `data-pending`;
+   * when it rejects, the field shows the last confirmed value again.
+   */
+  valueCommittedAction?:
+    | ((
+        value: number | null,
+        eventDetails: ActionDetails<NumberFieldRootCommitEventDetails>,
+      ) => unknown)
+    | undefined
+  /** Called with the reason when `valueCommittedAction` fails. Without it, the error is reported with `reportError`. */
+  onActionError?:
+    | ((error: unknown, eventDetails: NumberFieldRootCommitEventDetails) => void)
     | undefined
   /**
    * The locale of the input element.

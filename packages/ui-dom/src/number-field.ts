@@ -39,6 +39,7 @@ import {
 } from '@hamur/ui-core/primitive/index'
 import type {
   AnyInstance,
+  ChangeAction,
   Context,
   FieldState,
   PartContext,
@@ -473,23 +474,37 @@ const numberFieldOptions = /* @__PURE__ */ defineOptions({
   }),
   name: /* @__PURE__ */ opt.string({ doc: 'Identifies the field when a form is submitted.' }),
   form: /* @__PURE__ */ opt.string({ doc: 'Identifies the form that owns the hidden input.' }),
-  value: /* @__PURE__ */ opt.value<number | null, string, NumberFieldChangeExtra>({
-    controlled: true,
-    default: null,
-    reasons: [
-      REASONS.inputChange,
-      REASONS.inputClear,
-      REASONS.inputBlur,
-      REASONS.inputPaste,
-      REASONS.keyboard,
-      REASONS.incrementPress,
-      REASONS.decrementPress,
-      REASONS.wheel,
-      REASONS.scrub,
-      REASONS.none,
-    ],
-    details: /* @__PURE__ */ opt.details<NumberFieldChangeExtra>(),
-    doc: 'The raw numeric value of the field.',
+  value: /* @__PURE__ */ opt.action(
+    /* @__PURE__ */ opt.value<number | null, string, NumberFieldChangeExtra>({
+      controlled: true,
+      default: null,
+      reasons: [
+        REASONS.inputChange,
+        REASONS.inputClear,
+        REASONS.inputBlur,
+        REASONS.inputPaste,
+        REASONS.keyboard,
+        REASONS.incrementPress,
+        REASONS.decrementPress,
+        REASONS.wheel,
+        REASONS.scrub,
+        REASONS.none,
+      ],
+      details: /* @__PURE__ */ opt.details<NumberFieldChangeExtra>(),
+      doc: 'The raw numeric value of the field.',
+    }),
+    'committed',
+  ),
+  valueCommittedAction: /* @__PURE__ */ opt.value<
+    ChangeAction<number | null, NumberFieldCommitDetails>
+  >({
+    action: true,
+    doc: 'An async function run after `onValueCommitted` with the committed value and its details, which carry a `signal`. While its promise is pending, the parts of the field have `data-pending`; when it rejects, the field shows the last confirmed value again.',
+  }),
+  onActionError: /* @__PURE__ */ opt.value<
+    (error: unknown, details: NumberFieldCommitDetails) => void
+  >({
+    doc: 'Called with the reason when `valueCommittedAction` fails. Without it, the error is reported with `reportError`.',
   }),
   allowWheelScrub: /* @__PURE__ */ opt.boolean({
     default: false,
@@ -551,6 +566,8 @@ const numberFieldState = () => ({
 /** The state as the slots read it. */
 export interface NumberFieldView {
   readonly value: number | null
+  readonly pending?: boolean
+  readonly actionError?: unknown
   readonly typed: string | null
   readonly scrubbing: boolean
   readonly touchInput: boolean
@@ -602,6 +619,7 @@ const styleHooks = {
   'data-readonly': (_: NumberFieldView, options: NumberFieldOptions) => present(options.readOnly),
   'data-required': (_: NumberFieldView, options: NumberFieldOptions) => present(options.required),
   'data-scrubbing': (state: NumberFieldView) => present(state.scrubbing),
+  'data-pending': (state: NumberFieldView) => present(state.pending === true),
 }
 
 const partState = (state: NumberFieldView, options: NumberFieldOptions) => ({
@@ -611,6 +629,8 @@ const partState = (state: NumberFieldView, options: NumberFieldOptions) => ({
   value: state.value,
   inputValue: inputValueOf(state, options),
   scrubbing: state.scrubbing,
+  pending: state.pending === true,
+  actionError: state.actionError,
 })
 
 /**
@@ -751,7 +771,9 @@ function createNumberFieldRuntime(context: NumberFieldContext): NumberFieldRunti
 
   function commit(value: number | null, reason: string, event: Event | undefined) {
     pendingCommit = false
-    options().onValueCommitted?.(value, createGenericEventDetails(reason, event))
+    const details = createGenericEventDetails(reason, event)
+    options().onValueCommitted?.(value, details)
+    context.commit('value', value, details)
   }
 
   /** Validates (clamps, snaps, rounds) and stores a value, unless the change is canceled. */
@@ -1439,6 +1461,7 @@ export const numberFieldDocs = {
         'A stepper button that decreases the field value when clicked.\nRenders a `<button>` element.',
       attributes: {
         'data-scrubbing': 'Present while scrubbing.',
+        'data-pending': 'Present while a `valueCommittedAction` run is pending or waiting.',
         'data-disabled': 'Present when the number field is disabled.',
         'data-readonly': 'Present when the number field is readonly.',
         'data-required': 'Present when the number field is required.',
@@ -1469,6 +1492,7 @@ export const numberFieldDocs = {
         'Groups the input with the increment and decrement buttons.\nRenders a `<div>` element.',
       attributes: {
         'data-scrubbing': 'Present while scrubbing.',
+        'data-pending': 'Present while a `valueCommittedAction` run is pending or waiting.',
         'data-disabled': 'Present when the number field is disabled.',
         'data-readonly': 'Present when the number field is readonly.',
         'data-required': 'Present when the number field is required.',
@@ -1491,6 +1515,7 @@ export const numberFieldDocs = {
         'A stepper button that increases the field value when clicked.\nRenders a `<button>` element.',
       attributes: {
         'data-scrubbing': 'Present while scrubbing.',
+        'data-pending': 'Present while a `valueCommittedAction` run is pending or waiting.',
         'data-disabled': 'Present when the number field is disabled.',
         'data-readonly': 'Present when the number field is readonly.',
         'data-required': 'Present when the number field is required.',
@@ -1520,6 +1545,7 @@ export const numberFieldDocs = {
       description: 'The native input control in the number field.\nRenders an `<input>` element.',
       attributes: {
         'data-scrubbing': 'Present while scrubbing.',
+        'data-pending': 'Present while a `valueCommittedAction` run is pending or waiting.',
         'data-disabled': 'Present when the number field is disabled.',
         'data-readonly': 'Present when the number field is readonly.',
         'data-required': 'Present when the number field is required.',
@@ -1536,6 +1562,7 @@ export const numberFieldDocs = {
       },
       helper: [
         'data-scrubbing',
+        'data-pending',
         'data-disabled',
         'data-readonly',
         'data-required',
@@ -1567,6 +1594,7 @@ export const numberFieldDocs = {
       options: true,
       attributes: {
         'data-scrubbing': 'Present while scrubbing.',
+        'data-pending': 'Present while a `valueCommittedAction` run is pending or waiting.',
         'data-disabled': 'Present when the number field is disabled.',
         'data-readonly': 'Present when the number field is readonly.',
         'data-required': 'Present when the number field is required.',
@@ -1648,6 +1676,7 @@ export const numberFieldDocs = {
         'An interactive area where the user can click and drag to change the field value.\nRenders a `<span>` element.',
       attributes: {
         'data-scrubbing': 'Present while scrubbing.',
+        'data-pending': 'Present while a `valueCommittedAction` run is pending or waiting.',
         'data-disabled': 'Present when the number field is disabled.',
         'data-readonly': 'Present when the number field is readonly.',
         'data-required': 'Present when the number field is required.',
@@ -1680,6 +1709,7 @@ export const numberFieldDocs = {
         'A custom element to display instead of the native cursor while using the scrub area.\nRenders a `<span>` element.\n\nThis component uses the [Pointer Lock API](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_Lock_API), which may prompt the browser to display a related notification. It is disabled\nin Safari to avoid a layout shift that this notification causes there.',
       attributes: {
         'data-scrubbing': 'Present while scrubbing.',
+        'data-pending': 'Present while a `valueCommittedAction` run is pending or waiting.',
         'data-disabled': 'Present when the number field is disabled.',
         'data-readonly': 'Present when the number field is readonly.',
         'data-required': 'Present when the number field is required.',

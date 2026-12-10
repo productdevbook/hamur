@@ -48,6 +48,10 @@ export interface NumberFieldRootState extends FieldRootState {
   readOnly: boolean
   /** Whether the user is currently scrubbing the field. */
   scrubbing: boolean
+  /** Whether a `valueCommittedAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last `valueCommittedAction` run failed, until the next change starts. */
+  actionError: unknown
 }
 
 export interface NumberFieldScrubAreaContext {
