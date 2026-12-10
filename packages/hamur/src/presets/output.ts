@@ -1527,6 +1527,23 @@ export function ruleFiles(hamur: HamurContext): {
   const held: string[] = []
   const shadowed = rewrites ? () => false : shadowedByUnheld(hamur)
   const order = routeRuleKeys(hamur.routeRules).map(({ key }) => key)
+  const base = baseURL.replace(/\/+$/, "")
+  const file = redirectsFile(hamur.options)
+  const shown = file === undefined ? "redirects" : shownPath(hamur.options.rootDir, file)
+  const heldByFile: string[] = []
+  const listedPaths = new Set<string>()
+  const listed = redirectEntries(hamur.options).flatMap(({ from, to, status }) => {
+    if (guarded(from)) {
+      heldByFile.push(`${shown} ${JSON.stringify(from)}`)
+      return []
+    }
+    if (shadowed(staticSegments(from), -1)) return []
+    for (const text of [from, to])
+      if (/\s/.test(text))
+        throw new Error(`redirects: ${JSON.stringify(text)} cannot contain whitespace for _redirects`)
+    listedPaths.add(`${base}${from}`)
+    return [`${base}${from} ${to} ${status}`]
+  })
   for (const [pattern, rule] of rules.toReversed()) {
     if (hasConstraint(pattern)) continue
     const redirect =
@@ -1546,16 +1563,15 @@ export function ruleFiles(hamur: HamurContext): {
         `Route rule ${redirect.status === 200 ? "rewrite" : "redirect"} ${JSON.stringify(redirect.to)} cannot contain whitespace for _redirects`,
       )
     for (const { path, rest, params } of platformPaths(pattern, baseURL, ":p").toReversed()) {
-      if (redirects.has(path)) continue
+      if (redirects.has(path) || listedPaths.has(path)) continue
       redirects.set(path, `${path} ${fillTarget(redirect.to, rest, params, "file")} ${redirect.status}`)
     }
   }
   if (hamur.options.app.trailingSlash === "always") {
-    const base = baseURL.replace(/\/+$/, "")
     for (const route of hamur.routes) {
       if (/[:*\s]/.test(route.path)) continue
       const slashed = slashForm(`${base}${route.path === "/" ? "" : route.path}`, baseURL)
-      if (slashed && !redirects.has(slashed.slice(0, -1)))
+      if (slashed && !redirects.has(slashed.slice(0, -1)) && !listedPaths.has(slashed.slice(0, -1)))
         redirects.set(slashed.slice(0, -1), `${slashed.slice(0, -1)} ${slashed} 308`)
     }
   }
@@ -1567,20 +1583,7 @@ export function ruleFiles(hamur: HamurContext): {
     for (const [name, value] of block.values()) lines.push(`  ${name}: ${value}`)
     return `${path}\n${lines.join("\n")}\n`
   })
-  const base = baseURL.replace(/\/+$/, "")
-  const file = redirectsFile(hamur.options)
-  const shown = file === undefined ? "redirects" : shownPath(hamur.options.rootDir, file)
-  const listed = redirectEntries(hamur.options).flatMap(({ from, to, status }) => {
-    if (guarded(from)) {
-      held.push(`${shown} ${JSON.stringify(from)}`)
-      return []
-    }
-    if (shadowed(staticSegments(from), -1)) return []
-    for (const text of [from, to])
-      if (/\s/.test(text))
-        throw new Error(`redirects: ${JSON.stringify(text)} cannot contain whitespace for _redirects`)
-    return [`${base}${from} ${to} ${status}`]
-  })
+  held.push(...heldByFile)
   return {
     headers: headerBlocks.join("\n"),
     redirects: redirects.size ? `${[...redirects.values()].join("\n")}\n` : "",
