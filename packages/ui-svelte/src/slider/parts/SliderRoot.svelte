@@ -8,10 +8,10 @@
   import type { SliderRootProps } from '../types'
   import { sliderPrimitive as primitive } from '@hamur/ui-dom/slider'
 
-  let { value = $bindable(), value: valueProp, defaultValue, onValueChange, onValueCommitted, disabled, format, locale, max, min, minStepsBetweenValues, name, form, orientation, step, largeStep, thumbAlignment, thumbCollisionBehavior, id, ref = $bindable(null), ...rest }: SliderRootProps<Value> = $props()
+  let { value = $bindable(), value: valueProp, defaultValue, onValueChange, valueCommittedAction, onActionError, onValueCommitted, disabled, format, locale, max, min, minStepsBetweenValues, name, form, orientation, step, largeStep, thumbAlignment, thumbCollisionBehavior, id, ref = $bindable(null), ...rest }: SliderRootProps<Value> = $props()
   const uid = $props.id()
   const direction = useDirection()
-  const options = (): any => ({ value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next; instance.update(options()) }, onValueCommitted, disabled, format, locale, max, min, minStepsBetweenValues, name, form, orientation, step, largeStep, thumbAlignment, thumbCollisionBehavior, id, renderer: { flushSync, rtl: direction.value === 'rtl' } })
+  const options = (): any => ({ value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next; instance.update(options()) }, valueCommittedAction, onActionError, onValueCommitted, disabled, format, locale, max, min, minStepsBetweenValues, name, form, orientation, step, largeStep, thumbAlignment, thumbCollisionBehavior, id, renderer: { flushSync, rtl: direction.value === 'rtl' } })
   const instance = usePrimitive(primitive, options, uid)
   provideInstance(instance)
   const control = useFormControl(instance, uid, options, () => rest)

@@ -38,6 +38,7 @@ import { defineOptions, definePrimitive, fieldControl, opt } from '@hamur/ui-cor
 import type {
   AnyInstance,
   AttrNames,
+  ChangeAction,
   FieldState,
   PartContext,
   ResolvedOptions,
@@ -705,17 +706,29 @@ export interface SliderCommitDetails {
   event: Event
 }
 const sliderOptions = /* @__PURE__ */ defineOptions({
-  value: /* @__PURE__ */ opt.value<number | readonly number[]>({
-    controlled: true,
-    reasons: [
-      REASONS.inputChange,
-      REASONS.trackPress,
-      REASONS.drag,
-      REASONS.keyboard,
-      REASONS.none,
-    ],
-    details: /* @__PURE__ */ opt.details<SliderChangeExtra>(),
-    doc: 'The value of the slider. For range sliders, provide an array with one value per thumb.',
+  value: /* @__PURE__ */ opt.action(
+    /* @__PURE__ */ opt.value<number | readonly number[]>({
+      controlled: true,
+      reasons: [
+        REASONS.inputChange,
+        REASONS.trackPress,
+        REASONS.drag,
+        REASONS.keyboard,
+        REASONS.none,
+      ],
+      details: /* @__PURE__ */ opt.details<SliderChangeExtra>(),
+      doc: 'The value of the slider. For range sliders, provide an array with one value per thumb.',
+    }),
+    'committed',
+  ),
+  valueCommittedAction: /* @__PURE__ */ opt.value<
+    ChangeAction<number | readonly number[], SliderCommitDetails>
+  >({
+    action: true,
+    doc: 'An async function run after `onValueCommitted` with the committed value and its details, which carry a `signal`. While its promise is pending, the parts of the slider have `data-pending`; when it rejects, the slider shows the last confirmed value again.',
+  }),
+  onActionError: /* @__PURE__ */ opt.value<(error: unknown, details: SliderCommitDetails) => void>({
+    doc: 'Called with the reason when `valueCommittedAction` fails. Without it, the error is reported with `reportError`.',
   }),
   onValueCommitted: /* @__PURE__ */ opt.callback<
     (value: number | readonly number[], details: SliderCommitDetails) => void
@@ -814,6 +827,8 @@ const sliderState = () => ({
 
 export interface SliderView {
   readonly value: number | readonly number[] | undefined
+  readonly pending?: boolean
+  readonly actionError?: unknown
   readonly field: FieldState
   readonly active: number
   readonly lastUsed: number
@@ -931,6 +946,7 @@ const shared = {
   'data-disabled': (state: SliderView, options: SliderOptions) => flag(isDisabled(state, options)),
   'data-dragging': (state: SliderView) => flag(state.dragging),
   'data-orientation': (_: SliderView, options: SliderOptions) => options.orientation,
+  'data-pending': (state: SliderView) => flag(state.pending === true),
 }
 
 /** The state every part's `render`, `className` and `style` receive. */
@@ -944,6 +960,8 @@ const partState = (state: SliderView, options: SliderOptions) => ({
   minStepsBetweenValues: options.minStepsBetweenValues,
   step: options.step,
   values: getSliderViewValues(state, options).values,
+  pending: state.pending === true,
+  actionError: state.actionError,
 })
 
 function getThumbStyle(state: SliderView, options: SliderOptions, props: ThumbSlotProps) {
@@ -1068,6 +1086,7 @@ function createSliderRuntime(context: {
   options: object
   set(key: string, value: unknown): void
   change(key: 'value', value: unknown, init: object): boolean
+  commit(key: 'value', value: unknown, details: object): boolean
 }): SliderRuntime {
   const { instance } = context
   const state = context.state as SliderView
@@ -1118,11 +1137,11 @@ function createSliderRuntime(context: {
     return applied
   }
 
-  const commit = (value: number | readonly number[], reason: string, event: Event) =>
-    options.onValueCommitted?.(
-      value,
-      createGenericEventDetails(reason, event) as unknown as SliderCommitDetails,
-    )
+  const commit = (value: number | readonly number[], reason: string, event: Event) => {
+    const details = createGenericEventDetails(reason, event) as unknown as SliderCommitDetails
+    options.onValueCommitted?.(value, details)
+    context.commit('value', value, details)
+  }
 
   const changeInput = (
     valueInput: number,
@@ -1636,6 +1655,7 @@ export const sliderDocs = {
       attributes: {
         'data-dragging': 'Present while the user is dragging.',
         'data-orientation': 'Indicates the orientation of the slider.',
+        'data-pending': 'Present while a `valueCommittedAction` run is pending or waiting.',
         'data-disabled': 'Present when the slider is disabled.',
         'data-valid': 'Present when the slider is in a valid state (when wrapped in Field.Root).',
         'data-invalid':
@@ -1653,6 +1673,7 @@ export const sliderDocs = {
       attributes: {
         'data-dragging': 'Present while the user is dragging.',
         'data-orientation': 'Indicates the orientation of the slider.',
+        'data-pending': 'Present while a `valueCommittedAction` run is pending or waiting.',
         'data-disabled': 'Present when the slider is disabled.',
         'data-valid': 'Present when the slider is in a valid state (when wrapped in Field.Root).',
         'data-invalid':
@@ -1679,6 +1700,7 @@ export const sliderDocs = {
         'data-disabled',
         'data-dragging',
         'data-orientation',
+        'data-pending',
       ],
       props: {
         className: {
@@ -1700,6 +1722,7 @@ export const sliderDocs = {
       attributes: {
         'data-dragging': 'Present while the user is dragging.',
         'data-orientation': 'Indicates the orientation of the slider.',
+        'data-pending': 'Present while a `valueCommittedAction` run is pending or waiting.',
         'data-disabled': 'Present when the slider is disabled.',
         'data-valid': 'Present when the slider is in a valid state (when wrapped in Field.Root).',
         'data-invalid':
@@ -1777,6 +1800,7 @@ export const sliderDocs = {
         'data-index': 'Indicates the index of the thumb in range sliders.',
         'data-dragging': 'Present while the user is dragging.',
         'data-orientation': 'Indicates the orientation of the slider.',
+        'data-pending': 'Present while a `valueCommittedAction` run is pending or waiting.',
         'data-disabled': 'Present when the thumb or the slider is disabled.',
         'data-valid': 'Present when the slider is in a valid state (when wrapped in Field.Root).',
         'data-invalid':
@@ -1854,6 +1878,7 @@ export const sliderDocs = {
       attributes: {
         'data-dragging': 'Present while the user is dragging.',
         'data-orientation': 'Indicates the orientation of the slider.',
+        'data-pending': 'Present while a `valueCommittedAction` run is pending or waiting.',
         'data-disabled': 'Present when the slider is disabled.',
         'data-valid': 'Present when the slider is in a valid state (when wrapped in Field.Root).',
         'data-invalid':
@@ -1872,6 +1897,7 @@ export const sliderDocs = {
       attributes: {
         'data-dragging': 'Present while the user is dragging.',
         'data-orientation': 'Indicates the orientation of the slider.',
+        'data-pending': 'Present while a `valueCommittedAction` run is pending or waiting.',
         'data-disabled': 'Present when the slider is disabled.',
         'data-valid': 'Present when the slider is in a valid state (when wrapped in Field.Root).',
         'data-invalid':

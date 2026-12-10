@@ -1,5 +1,7 @@
 'use client'
-import type * as React from 'react'
+import * as React from 'react'
+import { setActionScope } from '@hamur/ui-core/action'
+import type { ActionDetails } from '@hamur/ui-core/action'
 import * as ReactDOM from 'react-dom'
 import { sliderPrimitive, sliderTags } from '@hamur/ui-dom/slider'
 import type { SliderOptions } from '@hamur/ui-dom/slider'
@@ -15,6 +17,9 @@ import { useDirection } from '../../internals/direction-context/DirectionContext
 import type { REASONS } from '../../internals/reasons'
 
 export const sliderParts = createParts(sliderPrimitive, sliderTags, formControl)
+
+// An action prop runs in a Transition, as React's `*Action` props do (decision 210, row 18).
+setActionScope(React.startTransition)
 const Root = sliderParts.Root as unknown as React.FC<SliderRoot.Props & { renderer: object }>
 const LTR = { flushSync: ReactDOM.flushSync, rtl: false }
 const RTL = { flushSync: ReactDOM.flushSync, rtl: true }
@@ -79,6 +84,14 @@ export interface SliderRootState extends FieldRootState {
    * The raw number value of the slider.
    */
   values: readonly number[]
+  /**
+   * Whether a `valueCommittedAction` run is pending or waiting.
+   */
+  pending: boolean
+  /**
+   * The reason the last `valueCommittedAction` run failed, until the next change starts.
+   */
+  actionError: unknown
 }
 
 export interface SliderRootProps<
@@ -209,6 +222,25 @@ export interface SliderRootProps<
         value: Value extends number ? number : Value,
         eventDetails: SliderRoot.CommitEventDetails,
       ) => void)
+    | undefined
+  /**
+   * An async function run after `onValueCommitted` with the committed value and its details, which
+   * carry a `signal`. While its promise is pending, the parts of the slider have `data-pending`;
+   * when it rejects, the slider shows the last confirmed value again.
+   * It runs inside `startTransition`.
+   */
+  valueCommittedAction?:
+    | ((
+        value: Value extends number ? number : Value,
+        eventDetails: ActionDetails<SliderRoot.CommitEventDetails>,
+      ) => unknown)
+    | undefined
+  /**
+   * Called with the reason when `valueCommittedAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?:
+    | ((error: unknown, eventDetails: SliderRoot.CommitEventDetails) => void)
     | undefined
 }
 

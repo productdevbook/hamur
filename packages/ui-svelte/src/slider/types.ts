@@ -1,5 +1,5 @@
 import type { Snippet } from 'svelte'
-import type { ChangeEventDetails, FieldRootState } from '@hamur/ui-core'
+import type { ActionDetails, ChangeEventDetails, FieldRootState } from '@hamur/ui-core'
 import type { PartProps } from '../internals/primitive.svelte'
 
 export type Orientation = 'horizontal' | 'vertical'
@@ -40,6 +40,10 @@ export interface SliderRootState extends FieldRootState {
   orientation: Orientation
   step: number
   values: readonly number[]
+  /** Whether a `valueCommittedAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last `valueCommittedAction` run failed, until the next change starts. */
+  actionError: unknown
 }
 
 export interface ThumbMetadata {
@@ -168,6 +172,19 @@ export interface SliderRootProps<
         eventDetails: SliderRootCommitEventDetails,
       ) => void)
     | undefined
+  /**
+   * An async function run after `onValueCommitted` with the committed value and its details, which
+   * carry a `signal`. While its promise is pending, the parts of the slider have `data-pending`;
+   * when it rejects, the slider shows the last confirmed value again.
+   */
+  valueCommittedAction?:
+    | ((
+        value: Value extends number ? number : Value,
+        eventDetails: ActionDetails<SliderRootCommitEventDetails>,
+      ) => unknown)
+    | undefined
+  /** Called with the reason when `valueCommittedAction` fails. Without it, the error is reported with `reportError`. */
+  onActionError?: ((error: unknown, eventDetails: SliderRootCommitEventDetails) => void) | undefined
 }
 
 export interface SliderLabelState extends SliderRootState {}

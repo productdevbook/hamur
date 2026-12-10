@@ -120,6 +120,22 @@
             },
             {
               "kind": "field",
+              "name": "valueCommittedAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onValueCommitted` with the committed value and its details, which carry a `signal`. While its promise is pending, the parts of the slider have `data-pending`; when it rejects, the slider shows the last confirmed value again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `valueCommittedAction` fails. Without it, the error is reported with `reportError`."
+            },
+            {
+              "kind": "field",
               "name": "onValueCommitted",
               "type": {
                 "text": "Function"
