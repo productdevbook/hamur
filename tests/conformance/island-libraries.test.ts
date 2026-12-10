@@ -113,6 +113,28 @@ describe("island libraries · a React app hosting six other libraries", () => {
       expect(code).not.toContain(id)
   })
 
+  test("typegen writes a project per island library, and the app's project reads each island as its reference", async () => {
+    const read = async (file: string) =>
+      (await Bun.file(join(app.root, ".hamur", file)).json()) as {
+        compilerOptions: { paths: Record<string, string[]>; jsx?: string; jsxImportSource?: string }
+        include: string[]
+        exclude?: string[]
+      }
+    const solid = await read("tsconfig.islands-solid.json")
+    expect(solid.compilerOptions.jsxImportSource).toBe("solid-js")
+    expect(solid.include).toEqual(["../app/islands/solid", "../layers/base/app/islands/solid", "./types"])
+    expect(solid.compilerOptions.paths["#app/islands/solid/*"]).toBeUndefined()
+    expect(solid.compilerOptions.paths["#app/islands/vue/*"]).toEqual(["./islands/vue/*"])
+    const vue = await read("tsconfig.islands-vue.json")
+    expect(vue.include).toEqual(["../app/islands/vue", "./types"])
+    const page = await read("tsconfig.app.json")
+    expect(page.compilerOptions.paths["#app/islands/solid/*"]).toEqual(["./islands/solid/*"])
+    expect(page.exclude).toContain("../app/islands/solid")
+    expect(await Bun.file(join(app.root, ".hamur/islands/solid/Counter.ts")).text()).toContain(
+      `islandReference("islands/solid/Counter", "solid")`,
+    )
+  })
+
   test("a page holding a foreign island is sent whole, where the same page without it streams", async () => {
     const chunksOf = async (path: string) => {
       const reader = (await app.fetch(path, { headers: { accept: "text/html" } })).body!.getReader()
