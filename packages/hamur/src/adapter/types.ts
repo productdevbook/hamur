@@ -213,6 +213,15 @@ export interface Adapter {
   shells?: boolean
   /** The server's document resumes with no component code: `hamur build`'s client loads no route module until the first navigation, and its entry may wait for the first link event; `hydrate` gets `{ components: [] }` as `ctx.tree`. */
   resumes?: true
+  /** The modules each module of the client build loads with `import()` while the library renders it in the browser, by the metafile's `inputs` keys; called once per `hamur build`, and a navigation preloads a route's in one round. */
+  renderImports?(input: RenderImportsInput): Record<string, string[]>
+}
+
+/** What `Adapter.renderImports` is given: the client build as `Bun.build` returned it, before Hamur names the chunks. */
+export interface RenderImportsInput {
+  metafile: Bun.BuildMetafile
+  /** The directory the metafile's `inputs` keys are relative to: `process.cwd()` of the build. */
+  cwd: string
 }
 
 /** A server-only component `app/components/**\/<Name>.server.<ext>` as the build hands it to `Adapter.serverComponent`. */

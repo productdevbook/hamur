@@ -3173,6 +3173,78 @@ describe("chunk graph prefetch", () => {
   })
 })
 
+describe("render imports preload", () => {
+  const recording = () => {
+    const log: string[] = []
+    g.__hamur_render = (names: string[]) => void log.push(`render ${names.join(",")}`)
+    return { log, done: () => void delete g.__hamur_render }
+  }
+
+  test("a navigation calls __hamur_render with the chain and the root before the first module import, then with the page's layout", async () => {
+    const { log, done } = recording()
+    try {
+      navigator = makeNavigator({
+        root,
+        routes: [
+          page("plain", "/plain"),
+          {
+            ...page("admin", "/admin"),
+            component: async () => (log.push("import admin"), { default: "admin", meta: { layout: "admin" } }),
+          },
+        ],
+        layouts: { default: async () => ({ default: "D" }), admin: async () => ({ default: "A" }) },
+        baseURL: "/",
+        payload: {},
+        adapter: { update() {} },
+      })
+      await navigator.navigate("/plain")
+      log.length = 0
+      await navigator.navigate("/admin")
+      expect(log).toEqual(["render admin,root", "import admin", "render layout:admin"])
+      log.length = 0
+      await navigator.navigate("/plain")
+      expect(log).toEqual(["render plain,root", "render layout:default"])
+    } finally {
+      done()
+    }
+  })
+
+  test("a hover and a focus prefetch call it with the target's chain; a visible link's prefetch does not", async () => {
+    const { log, done } = recording()
+    const { hover, focus, showAll, runIdle, cleanup, stats } = prefetchSetup()
+    try {
+      showAll()
+      await runIdle()
+      expect(stats().chunkLoads).toBe(100)
+      expect(log).toEqual([])
+      hover()
+      await until(() => log.length > 0)
+      expect(log).toEqual(["render post,root"])
+      log.length = 0
+      focus()
+      await until(() => log.length > 0)
+      expect(log).toEqual(["render post,root"])
+    } finally {
+      cleanup()
+      done()
+    }
+  })
+
+  test("useRouter().prefetch calls it, and a build without render imports defines no function to call", async () => {
+    const { log, done } = recording()
+    const { cleanup } = prefetchSetup()
+    try {
+      await navigator!.prefetch("/plain")
+      expect(log).toEqual(["render plain,root"])
+      done()
+      expect(await navigator!.prefetch("/plain")).toEqual({ type: "chunks" })
+    } finally {
+      cleanup()
+      done()
+    }
+  })
+})
+
 test("100 visible links load chunks only, at most 4 at once, after an idle callback", async () => {
   const { observed, requests, showAll, runIdle, idle, cleanup, stats } = prefetchSetup()
   try {

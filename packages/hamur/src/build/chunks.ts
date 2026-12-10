@@ -222,15 +222,25 @@ export function chunkKey(inputs: string[], rootDir: string, kind = ""): string {
   return sha(kind + paths.sort().join("\n"))
 }
 
+/** What `chunkGraph` writes `render` and `routes` from. */
+export interface RenderImports {
+  /** `Adapter.renderImports`' result: each module's render imports, by the metafile's `inputs` keys. */
+  imports: Record<string, string[]>
+  /** Each route name, `layout:<name>` and `root`, and the absolute path of its component file. */
+  components: Record<string, string>
+}
+
 /**
  * The chunk graph: every chunk's key but the entry's, sorted, and by position the chunks each one imports statically (direct imports, in
- * the metafile's order) and the chunks `dynamic`, by specifier as `dynamicImports` returns it, lists for it.
+ * the metafile's order) and the chunks `dynamic`, by specifier as `dynamicImports` returns it, lists for it. With `render`, the chunks
+ * each chunk's render imports are in and the chunk of each route, layout and the root.
  */
 export function chunkGraph(
   outputs: Bun.BuildMetafile["outputs"],
   specifiers: Map<string, string>,
   entry: string,
   dynamic: Record<string, string[]> = {},
+  render?: RenderImports,
 ): ChunkGraph {
   const prefix = specifiers.get(entry)!.slice(0, -"entry".length)
   const paths = [...specifiers.keys()]
@@ -253,7 +263,34 @@ export function chunkGraph(
     const positions = targets.flatMap((target) => bySpecifier.get(target) ?? [])
     if (from !== undefined && positions.length) lazy[String(from)] = positions
   }
-  return { keys, imports, dynamic: lazy }
+  const graph: ChunkGraph = { keys, imports, dynamic: lazy }
+  if (!render || !Object.keys(render.imports).length) return graph
+  const chunkOf = new Map<string, number>()
+  paths.forEach((path, position) => {
+    for (const input of Object.keys(outputs[path]?.inputs ?? {})) chunkOf.set(input, position)
+  })
+  const edges: Record<string, number[]> = {}
+  for (const [module, targets] of Object.entries(render.imports)) {
+    const from = chunkOf.get(module)
+    if (from === undefined) continue
+    for (const target of targets) {
+      const to = chunkOf.get(target)
+      if (to === undefined || to === from) continue
+      const list = (edges[String(from)] ??= [])
+      if (!list.includes(to)) list.push(to)
+    }
+  }
+  const byEntry = new Map<string, number>()
+  paths.forEach((path, position) => {
+    const point = outputs[path]?.entryPoint
+    if (point !== undefined && !point.startsWith("hamur-virtual:")) byEntry.set(realPath(metafilePath(point)), position)
+  })
+  const routes: Record<string, number> = {}
+  for (const [name, file] of Object.entries(render.components)) {
+    const position = byEntry.get(realPath(file))
+    if (position !== undefined) routes[name] = position
+  }
+  return { ...graph, render: edges, routes }
 }
 
 /** The client file that holds `graph`, an ES module whose default export it is. */
@@ -358,6 +395,8 @@ export interface ChunkOptions {
   /** Where the per-file minify looks up a body before it minifies it, and stores what it minified. */
   memo?: ContentMemo
   minifyFile?: typeof minifyFile
+  /** The adapter's render imports and the component files of the routes, layouts and root, for the graph's `render` and `routes`. */
+  render?: RenderImports
 }
 
 export const COMPILE_HINT = "//# allFunctionsCalledOnLoad"
@@ -463,6 +502,7 @@ export async function stableChunks(
     compileHintFiles,
     memo,
     minifyFile: minifyOne = minifyFile,
+    render,
   }: ChunkOptions,
 ): Promise<StableChunks> {
   const { rootDir } = hamur.options
@@ -524,7 +564,7 @@ export async function stableChunks(
     entry,
     hamur.appRoot ? realPath(resolve(process.cwd(), hamur.appRoot)) : undefined,
   )
-  const graph = chunkGraphModule(chunkGraph(outputs, specifiers, entry, dynamic))
+  const graph = chunkGraphModule(chunkGraph(outputs, specifiers, entry, dynamic, render))
 
   const perFile = minifiesIdentifiers(minify)
   const hinted = compileHintFiles ? compileHintChunks(outputs, js, entry, compileHintFiles) : new Set<string>()

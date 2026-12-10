@@ -1,10 +1,12 @@
-import { afterEach, expect, test } from "bun:test"
+import { afterEach, describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import { readdir, readFile } from "node:fs/promises"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
+import { adapterLabelOf } from "../kit/context.ts"
+import type { Adapter, RenderImportsInput } from "../adapter/types.ts"
 
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -386,3 +388,65 @@ test("build.hashSalt renames every JS and CSS file and no asset", async () => {
   expect(assets(salted)).toEqual(assets(plain))
   expect(assets(plain).length).toBeGreaterThan(0)
 }, 120_000)
+
+describe("Adapter.renderImports", () => {
+  async function withRenderImports(renderImports: Adapter["renderImports"], config?: string) {
+    const app = await createApp({ "app/pages/index.ts": `export default () => "home";` }, config)
+    apps.push(app)
+    const hamur = await createContext({ rootDir: app.root })
+    hamur.adapter = { ...hamur.adapter, renderImports }
+    return { hamur, label: adapterLabelOf(hamur) }
+  }
+
+  test("is called once with the client build's metafile and the working directory", async () => {
+    const calls: RenderImportsInput[] = []
+    const { hamur } = await withRenderImports((input) => (calls.push(input), {}))
+    const { output } = await buildClient(hamur)
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.cwd).toBe(process.cwd())
+    expect(Object.keys(calls[0]!.metafile.inputs)).toEqual(Object.keys(output.metafile!.inputs))
+  }, 60_000)
+
+  test("is not called with app.scripts: false", async () => {
+    let called = 0
+    const { hamur } = await withRenderImports(
+      () => (called++, {}),
+      `export default { framework: "fake", app: { scripts: false } };`,
+    )
+    await buildClient(hamur)
+    expect(called).toBe(0)
+  }, 60_000)
+
+  test("a result that is not an object of string arrays fails the build", async () => {
+    for (const [value, kind] of [
+      [[], "array"],
+      [null, "null"],
+      [{ "app/pages/index.ts": "app/pages/x.ts" }, "string"],
+      [{ "app/pages/index.ts": [1] }, "array"],
+    ] as const) {
+      const { hamur, label } = await withRenderImports(() => value as never)
+      await expect(buildClient(hamur)).rejects.toThrow(
+        diagnostic("HAMUR_E1350", `${label} renderImports() must return an object of string arrays (got ${kind})`),
+      )
+    }
+  }, 120_000)
+
+  test("a key or a value that is no module of the client build fails the build", async () => {
+    const { hamur, label } = await withRenderImports(() => ({ "app/pages/a.tsx_A_component_x.js": [] }))
+    await expect(buildClient(hamur)).rejects.toThrow(
+      diagnostic(
+        "HAMUR_E1351",
+        `${label} renderImports(): "app/pages/a.tsx_A_component_x.js" is not a module of the client build`,
+      ),
+    )
+    const own = await withRenderImports(({ metafile }) => ({
+      [Object.keys(metafile.inputs).find((key) => key.endsWith("app/pages/index.ts"))!]: ["app/pages/missing.ts"],
+    }))
+    await expect(buildClient(own.hamur)).rejects.toThrow(
+      diagnostic(
+        "HAMUR_E1351",
+        `${own.label} renderImports(): "app/pages/missing.ts" is not a module of the client build`,
+      ),
+    )
+  }, 120_000)
+})

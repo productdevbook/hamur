@@ -6,6 +6,7 @@ declare global {
   var __hamur_preload: ((specifier: string) => void) | undefined
   var __hamur_import: (<T>(promise: Promise<T>, specifier: string) => Promise<T>) | undefined
   var __hamur_prefetch: (() => void) | undefined
+  var __hamur_render: ((names: string[]) => void) | undefined
 }
 
 interface ImportMap {
@@ -51,6 +52,10 @@ export interface ChunkGraph {
   imports: number[][]
   /** By position, as a string: the positions of the chunks it imports with `import()`; a chunk with none is left out. */
   dynamic: Record<string, number[]>
+  /** By position, as a string: the positions of the chunks that this chunk's render imports are in, without itself and the entry; only when the adapter reports render imports. */
+  render?: Record<string, number[]>
+  /** Each route name, `layout:<name>` and `root`: the position of the chunk of its component file; only with `render`. */
+  routes?: Record<string, number>
 }
 
 /** A failed import of the chunk graph is tried again at a later call, up to this many imports in all. */
@@ -60,12 +65,14 @@ const GRAPH_ATTEMPTS = 2
  * `__<appId>_preload(specifier)` adds a `modulepreload` link for each chunk in the specifier's static closure, dependencies first, each
  * once per document; `__<appId>_import(promise, specifier)` preloads the same way and reports a chunk error of `promise`. Both, and
  * `__<appId>_prefetch`, import the chunk graph `graph` at their first call and keep their calls, in order, until it is there; when the
- * import fails the kept calls are dropped.
+ * import fails the kept calls are dropped. `__<appId>_render(names)` adds a `modulepreload` link for each chunk the named routes reach
+ * through static and render imports, when `render` says the build wrote render imports.
  */
 export function installPreload(
   graph: string,
   crossOrigin: CrossOrigin | false = false,
   load: (specifier: string) => Promise<{ default: ChunkGraph }> = (specifier) => import(/* @hamur-ignore */ specifier),
+  render = false,
 ): void {
   const prefix = chunkPrefix()
   const handled = new Set<number>()
@@ -73,6 +80,7 @@ export function installPreload(
   const scanned = new Set<number>()
   const prefetched = new Set<number>()
   const walkedRoots = new Set<number>()
+  const rendered = new Set<number>()
   let nonce: string | null | undefined
   let loaded: { graph: ChunkGraph; index: Map<string, number> } | undefined
   let loading = false
@@ -80,13 +88,19 @@ export function installPreload(
   const queued: Array<() => void> = []
   map = undefined
 
-  /** Calls `add` for each chunk `root` reaches through static imports and `seen` lacks, dependencies first, and adds it to `seen`. */
-  const walk = (imports: number[][], root: number, seen: Set<number>, add: (at: number) => void): void => {
+  /** Calls `add` for each chunk `root` reaches through `edgesOf` and `seen` lacks, dependencies first, and adds it to `seen`; `root` itself only with `withRoot`. */
+  const walk = (
+    edgesOf: (at: number) => readonly number[],
+    root: number,
+    seen: Set<number>,
+    add: (at: number) => void,
+    withRoot = false,
+  ): void => {
     const stack: Array<[number, number]> = [[root, 0]]
     while (stack.length) {
       const top = stack[stack.length - 1]!
       const [at, next] = top
-      const edges = imports[at] ?? []
+      const edges = edgesOf(at)
       if (next < edges.length) {
         top[1]++
         const to = edges[next]!
@@ -95,9 +109,15 @@ export function installPreload(
         stack.push([to, 0])
       } else {
         stack.pop()
-        if (at !== root) add(at)
+        if (at !== root || withRoot) add(at)
       }
     }
+  }
+  const staticEdges = (at: number): readonly number[] => loaded!.graph.imports[at] ?? []
+  const preloadOnce = (at: number): void => {
+    if (handled.has(at)) return
+    handled.add(at)
+    append(at, "modulepreload")
   }
   const append = (at: number, rel: "modulepreload" | "prefetch"): void => {
     const url = importMap().imports[`${prefix}${loaded!.graph.keys[at]}`]
@@ -121,13 +141,27 @@ export function installPreload(
     if (String(at) in graph.dynamic && !scanned.has(at)) requested.add(at)
     if (walkedRoots.has(at)) return
     walkedRoots.add(at)
-    nonce ??= document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.nonce || null
+    readNonce()
     // A cycle can lead back to a root walked before, so `handled` is no bound for the walk.
-    walk(graph.imports, at, new Set(), (dependency) => {
-      if (handled.has(dependency)) return
-      handled.add(dependency)
-      append(dependency, "modulepreload")
-    })
+    walk(staticEdges, at, new Set(), preloadOnce)
+  }
+  const readNonce = (): void => {
+    nonce ??= document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.nonce || null
+  }
+  // A chunk `__<appId>_preload` handled still has render imports to walk, so only a render walk bounds the next one.
+  const walkRender = (names: string[]): void => {
+    const { routes = {}, render: edges = {} } = loaded!.graph
+    const edgesOf = (at: number): readonly number[] => {
+      const lazy = edges[String(at)]
+      return lazy ? [...staticEdges(at), ...lazy] : staticEdges(at)
+    }
+    readNonce()
+    for (const name of names) {
+      const root = Object.hasOwn(routes, name) ? routes[name] : undefined
+      if (root === undefined || rendered.has(root)) continue
+      rendered.add(root)
+      walk(edgesOf, root, rendered, preloadOnce, true)
+    }
   }
   const walkPrefetch = (): void => {
     const { graph } = loaded!
@@ -140,7 +174,7 @@ export function installPreload(
           prefetched.add(target)
           append(target, "prefetch")
         }
-        walk(graph.imports, target, prefetched, (dependency) => append(dependency, "prefetch"))
+        walk(staticEdges, target, prefetched, (dependency) => append(dependency, "prefetch"))
       }
     }
   }
@@ -177,5 +211,10 @@ export function installPreload(
     if (typeof document === "undefined") return
     if (loaded) return walkPrefetch()
     later(walkPrefetch)
+  }
+  globals[appGlobal("_render")] = (names: string[]) => {
+    if (!render || typeof document === "undefined") return
+    if (loaded) return walkRender(names)
+    later(() => walkRender(names))
   }
 }

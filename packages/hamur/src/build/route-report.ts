@@ -10,6 +10,10 @@ import { isDynamicPage, leaves, pageUrl, probeOf } from "./prerender.ts"
 import { BUILD_PHASES, type BuildPhase, type PhaseTime } from "./phases.ts"
 import { formatSize } from "./report.ts"
 import { chunkClosure } from "../runtime/chunk-closure.ts"
+import type { ChunkGraph } from "../runtime/preload.ts"
+import { chunkPrefix } from "../shared/app-id.ts"
+import { graphSpecifier } from "./chunks.ts"
+import type { RouteRecord } from "../scan/types.ts"
 
 /** What every `hamur build` writes to `.output/report.json`. */
 export interface BuildReport {
@@ -18,6 +22,8 @@ export interface BuildReport {
     name?: string
     mode: "script-free" | "spa" | "prerendered" | "cached" | "request"
     firstLoad: { bytes: number; gzip: number; files: string[] }
+    /** The files the navigator preloads for the route's render imports beyond `firstLoad`; only when the adapter reports render imports. */
+    navigation?: { bytes: number; gzip: number; files: string[] }
   }>
   server: Array<{ path: string; methods: string[] }>
   /** Where the build's time went; `start` is `performance.now()` at the beginning of the phase, both in milliseconds with one decimal. */
@@ -59,7 +65,10 @@ export function modeText(mode: RouteMode, rule: RouteRule): string {
 }
 
 /** The size of each client JS file the manifest names, by URL, read from disk. */
-export type ClientSizes = Map<string, { file: string; bytes: number; gzip: number }>
+export interface ClientSizes extends Map<string, { file: string; bytes: number; gzip: number }> {
+  /** By leaf route name, the URLs `__<appId>_render` links for the route, its chain and the root; only when the chunk graph has render imports. */
+  navigation?: Map<string, string[]>
+}
 
 export const LEGEND = "○ prerendered  ◇ cached by a route rule  λ rendered per request  ◌ SPA  ∅ script-free"
 
@@ -81,13 +90,90 @@ function manifestUrls(hamur: HamurContext): string[] {
   ]
 }
 
+const fileOf = (hamur: HamurContext, url: string): string => {
+  const publicPath = hamur.manifest.publicPath ?? ""
+  return join(clientOutDir(hamur), url.startsWith(publicPath) ? url.slice(publicPath.length) : url)
+}
+
+/** The chunk graph file of the build when it holds render imports. */
+async function renderGraph(hamur: HamurContext): Promise<ChunkGraph | undefined> {
+  const url = hamur.manifest.importMap?.[graphSpecifier(hamur.options.appId)]
+  if (!url) return undefined
+  const file = Bun.file(fileOf(hamur, url))
+  if (!(await file.exists())) return undefined
+  const text = await file.text()
+  const graph = JSON.parse(JSON.parse(text.slice(text.indexOf("(") + 1, text.lastIndexOf(")")))) as ChunkGraph
+  return graph.render && graph.routes ? graph : undefined
+}
+
+/** Each leaf route with the names of its chain, the leaf last. */
+function chains(
+  routes: RouteRecord[],
+  parents: string[] = [],
+  found = new Map<string, string[]>(),
+): Map<string, string[]> {
+  for (const route of routes) {
+    const names = [...parents, route.name]
+    found.set(route.name, names)
+    chains(route.children, names, found)
+  }
+  return found
+}
+
+/** The positions `names` reach in `graph` through static and render imports, the named chunks included, dependencies first. */
+export function renderClosure(graph: ChunkGraph, names: string[]): number[] {
+  const out: number[] = []
+  const seen = new Set<number>()
+  const edgesOf = (at: number) => [...(graph.imports[at] ?? []), ...(graph.render?.[String(at)] ?? [])]
+  for (const name of names) {
+    const root = graph.routes && Object.hasOwn(graph.routes, name) ? graph.routes[name]! : undefined
+    if (root === undefined || seen.has(root)) continue
+    seen.add(root)
+    const stack: Array<[number, number]> = [[root, 0]]
+    while (stack.length) {
+      const top = stack[stack.length - 1]!
+      const [at, next] = top
+      const edges = edgesOf(at)
+      if (next < edges.length) {
+        top[1]++
+        const to = edges[next]!
+        if (seen.has(to)) continue
+        seen.add(to)
+        stack.push([to, 0])
+      } else {
+        stack.pop()
+        out.push(at)
+      }
+    }
+  }
+  return out
+}
+
+/** By leaf route name, the URLs of `renderClosure` for its chain and the root. */
+async function navigationUrls(hamur: HamurContext): Promise<Map<string, string[]> | undefined> {
+  const graph = await renderGraph(hamur)
+  if (!graph) return undefined
+  const prefix = chunkPrefix(hamur.options.appId)
+  const importMap = hamur.manifest.importMap ?? {}
+  const navigation = new Map<string, string[]>()
+  const all = chains(hamur.routes)
+  for (const route of leaves(hamur.routes)) {
+    const names = [...(all.get(route.name) ?? [route.name]), "root"]
+    navigation.set(
+      route.name,
+      renderClosure(graph, names).flatMap((at) => importMap[`${prefix}${graph.keys[at]}`] ?? []),
+    )
+  }
+  return navigation
+}
+
 /** Read straight after the client build, before a later step such as the inline bundle removes the files. */
 export async function clientSizes(hamur: HamurContext, args: TraceArgs = {}): Promise<ClientSizes> {
-  const publicPath = hamur.manifest.publicPath ?? ""
   const found: { url: string; path: string }[] = []
-  for (const url of manifestUrls(hamur)) {
-    const name = url.startsWith(publicPath) ? url.slice(publicPath.length) : url
-    const path = join(clientOutDir(hamur), name)
+  const navigation = await navigationUrls(hamur)
+  const urls = new Set([...manifestUrls(hamur), ...[...(navigation?.values() ?? [])].flat()])
+  for (const url of urls) {
+    const path = fileOf(hamur, url)
     if (await Bun.file(path).exists()) found.push({ url, path })
   }
   const paths = found.map((f) => f.path)
@@ -98,6 +184,7 @@ export async function clientSizes(hamur: HamurContext, args: TraceArgs = {}): Pr
   args.files = found.length
   args.gzipped = meter.gzipped - before
   const sizes: ClientSizes = new Map()
+  if (navigation) sizes.navigation = navigation
   found.forEach(({ url, path }, i) =>
     sizes.set(url, {
       file: relative(hamur.options.outputDir, path).split("\\").join("/"),
@@ -142,15 +229,21 @@ export function createReport(
             ),
           ]
     const files = urls.flatMap((url) => sizes.get(url) ?? [])
+    const total = (list: typeof files) => ({
+      bytes: list.reduce((sum, f) => sum + f.bytes, 0),
+      gzip: list.reduce((sum, f) => sum + f.gzip, 0),
+      files: list.map((f) => f.file),
+    })
+    const preloaded = mode === "script-free" ? undefined : sizes.navigation?.get(route.name)
+    const loaded = new Set(urls)
     routes.push({
       path: route.path,
       name: route.name,
       mode,
-      firstLoad: {
-        bytes: files.reduce((sum, f) => sum + f.bytes, 0),
-        gzip: files.reduce((sum, f) => sum + f.gzip, 0),
-        files: files.map((f) => f.file),
-      },
+      firstLoad: total(files),
+      ...(preloaded
+        ? { navigation: total(preloaded.filter((url) => !loaded.has(url)).flatMap((url) => sizes.get(url) ?? [])) }
+        : {}),
     })
   }
   routes.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
@@ -186,7 +279,9 @@ export function formatReport(report: BuildReport): string[] {
     const sizeWidth = Math.max(...sizes.map((size) => size.length))
     lines.push("Routes:")
     report.routes.forEach((route, i) =>
-      lines.push(`  ${MARKS[route.mode]} ${route.path.padEnd(pathWidth)}  ${sizes[i]!.padStart(sizeWidth)}`),
+      lines.push(
+        `  ${MARKS[route.mode]} ${route.path.padEnd(pathWidth)}  ${sizes[i]!.padStart(sizeWidth)}${route.navigation ? `  +${formatSize(route.navigation.gzip)} on navigation` : ""}`,
+      ),
     )
     lines.push("")
   }

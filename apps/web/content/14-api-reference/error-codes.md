@@ -617,6 +617,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1347](/errors/HAMUR_E1347) | The fake clock cannot be used here |  |
 | [HAMUR_E1348](/errors/HAMUR_E1348) | A Markdown page holds a character Hamur reserves |  |
 | [HAMUR_E1349](/errors/HAMUR_E1349) | A CSS url() names no file of public/ |  |
+| [HAMUR_E1350](/errors/HAMUR_E1350) | An adapter's renderImports() returned the wrong shape |  |
+| [HAMUR_E1351](/errors/HAMUR_E1351) | An adapter's renderImports() names a module the client build does not have |  |
 
 ## Server (2001 – 2999)
 

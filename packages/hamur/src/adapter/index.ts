@@ -57,6 +57,7 @@ export type {
   MarkdownSource,
   MdxPageSource,
   RenderContext,
+  RenderImportsInput,
   RenderEntry,
   RenderResult,
   RenderTree,

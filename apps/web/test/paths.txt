@@ -650,6 +650,8 @@
 /errors/HAMUR_E1347
 /errors/HAMUR_E1348
 /errors/HAMUR_E1349
+/errors/HAMUR_E1350
+/errors/HAMUR_E1351
 /errors/HAMUR_E2001
 /errors/HAMUR_E2002
 /errors/HAMUR_E2003

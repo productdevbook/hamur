@@ -358,3 +358,104 @@ describe("__hamur_prefetch", () => {
     expect(added.filter((link) => link.rel === "prefetch")).toHaveLength(1)
   })
 })
+
+describe("__hamur_render", () => {
+  type Added = { rel: string; href: string; attributes: Record<string, string> }
+  const urls = ["page", "shared", "segment", "child", "child-segment", "click", "layout", "dep"]
+  const fakePage = () => {
+    const added: Added[] = []
+    const imports = Object.fromEntries(urls.map((key) => [`#hamur-chunk/${key}`, `/_hamur/${key}.js`]))
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      value: {
+        querySelector: (selector: string) =>
+          selector === 'script[type="importmap"]' ? { textContent: JSON.stringify({ imports }) } : null,
+        querySelectorAll: () => added.map((link) => ({ getAttribute: () => link.href })),
+        createElement: () => {
+          const link: Added & { setAttribute(name: string, value: string): void } = {
+            rel: "",
+            href: "",
+            attributes: {},
+            setAttribute: (name, value) => void (link.attributes[name] = value),
+          }
+          return link
+        },
+        head: { append: (link: Added) => added.push(link) },
+      },
+    })
+    return added
+  }
+  /** `guide` renders `segment`, which imports `child` statically, whose render imports `child-segment`; `click` is only an `import()`. */
+  const graphWithAll = (): ChunkGraph => {
+    const base = graphOf({
+      page: ["shared"],
+      segment: ["child", "dep"],
+      child: ["shared"],
+      layout: [],
+      "child-segment": [],
+      click: [],
+    })
+    const at = (key: string) => base.keys.indexOf(key)
+    return {
+      ...base,
+      dynamic: { [String(at("child"))]: [at("click")] },
+      render: { [String(at("page"))]: [at("segment")], [String(at("child"))]: [at("child-segment")] },
+      routes: { guide: at("page"), "layout:docs": at("layout") },
+    }
+  }
+  const preloads = (added: Added[]) => added.filter((link) => link.rel === "modulepreload").map((link) => link.href)
+
+  afterEach(() => {
+    delete globalThis.__hamur_render
+  })
+
+  test("links the closure over static and render imports, dependencies first, in one task, and nothing for a name routes lacks", async () => {
+    const added = fakePage()
+    installPreload(GRAPH, false, loader(graphWithAll()).load, true)
+    globalThis.__hamur_render!(["guide", "root", "missing"])
+    expect(added).toEqual([])
+    await settle()
+    expect(preloads(added)).toEqual([
+      "/_hamur/shared.js",
+      "/_hamur/child-segment.js",
+      "/_hamur/child.js",
+      "/_hamur/dep.js",
+      "/_hamur/segment.js",
+      "/_hamur/page.js",
+    ])
+    globalThis.__hamur_render!(["guide"])
+    globalThis.__hamur_render!(["layout:docs"])
+    expect(preloads(added).slice(6)).toEqual(["/_hamur/layout.js"])
+  })
+
+  test("a chunk __hamur_preload linked is not linked again, and the render imports beyond it still are", async () => {
+    const added = fakePage()
+    installPreload(GRAPH, false, loader(graphWithAll()).load, true)
+    globalThis.__hamur_preload!("#hamur-chunk/segment")
+    await settle()
+    expect(preloads(added)).toEqual(["/_hamur/shared.js", "/_hamur/child.js", "/_hamur/dep.js"])
+    globalThis.__hamur_render!(["guide"])
+    expect(preloads(added).slice(3)).toEqual(["/_hamur/child-segment.js", "/_hamur/segment.js", "/_hamur/page.js"])
+    expect(new Set(preloads(added)).size).toBe(preloads(added).length)
+  })
+
+  test("without render imports in the build the graph is not imported for it", async () => {
+    fakePage()
+    const { load, calls } = loader(graphWithAll())
+    installPreload(GRAPH, false, load)
+    globalThis.__hamur_render!(["guide"])
+    await settle()
+    expect(calls).toEqual([])
+  })
+
+  test("a graph without a render member links nothing", async () => {
+    const added = fakePage()
+    const plain = graphWithAll()
+    delete plain.render
+    delete plain.routes
+    installPreload(GRAPH, false, loader(plain).load, true)
+    globalThis.__hamur_render!(["guide"])
+    await settle()
+    expect(added).toEqual([])
+  })
+})
