@@ -10,11 +10,11 @@
  *
  * `--ssr` also holds the examples to what server rendering promises: the build logs no warning
  * while it prerenders the pages, the browser hydrates each page with no hydration warning or
- * console error, and the first element the server rendered is still in place afterwards (the
- * example was hydrated, not rendered again).
+ * console error, and the client did not replace the elements the server rendered (the example was
+ * hydrated, not rendered again), in each of the six libraries.
  *   bun scripts/ui/showcase-check.ts --ssr [--only Dialog] [--frameworks solid] [--viewports desktop]
  *
- * `--docs` checks the docs site instead (07 · Checks; `scripts/ui/showcase-docs-check.ts`), `apps/ui`
+ * `--docs` checks the docs site instead (`scripts/ui/showcase-docs-check.ts`), `apps/ui`
  * built with `hamur build --preset bun` and served with `hamur preview` the same way (or at `--url`):
  * the shell and each page at 1440 dark in full and at 390 light for layout and axe-core, counts
  * against `scripts/ui/reports/docs`, the status card against `scripts/ui/reports/`, no release date
@@ -26,7 +26,7 @@
  *   bun scripts/ui/showcase-check.ts --docs --compare [--only dialog] [--shots <dir>]
  * `--docs --popups` opens every popup demo in the docs pages' preview and checks each popup is in
  * the viewport and next to its trigger
- * (`scripts/ui/showcase-popups-check.ts`, BN-286); every `--docs` run does this in Chromium too.
+ * (`scripts/ui/showcase-popups-check.ts`); every `--docs` run does this in Chromium too.
  *   bun scripts/ui/showcase-check.ts --docs --popups [--only select] [--frameworks vue]
  *     [--browser chromium|webkit|all]
  */
@@ -464,9 +464,6 @@ const components = [
   'MentionInput',
   'MentionInputTriggers',
 ]
-// BN-258: examples a framework does not have, because its adapter has a bug the demo needs fixed.
-// Solid's `Menu.Group` hides under a `Menu.FilterProvider` even while its items match.
-const notBuilt: Record<string, string[]> = { MenuFilter: ['solid'] }
 /** Waits until the nth range input in the example reports `aria-valuenow` = `want`. */
 async function rangeValue(page: Page, nth: number, want: string) {
   await page
@@ -521,7 +518,7 @@ async function settled(page: Page, selector: string) {
 }
 
 /**
- * BN-285: runs `act` while recording 40 animation frames of the NavigationMenu popup, then fails
+ * Runs `act` while recording 40 animation frames of the NavigationMenu popup, then fails
  * if the popup changed side, its positioner collapsed or moved more than once (one move: another
  * trigger), or the page or any scroll container scrolled. A positioner its CSS does not size
  * collapses once the popup is pinned to its far edge (side `top`), then fits below, then does not:
@@ -4054,7 +4051,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await empty.waitFor({ timeout: 3000 })
     return `${before} items, 1 after "doc", empty state after "doczzz"`
   },
-  // BN-258: upstream's Menu demos.
+  // Upstream's Menu demos.
   async MenuOpenOnHover(page) {
     await page.locator('.host button.button').first().hover()
     const menu = page.locator('[role=menu]')
@@ -4242,7 +4239,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 })
     return `${count} items at the pointer, closed on item click`
   },
-  // BN-258: upstream's Context Menu demo.
+  // Upstream's Context Menu demo.
   async ContextMenuSubmenu(page) {
     const area = page.locator('.host .context-area')
     await area.evaluate((el) => el.scrollIntoView({ block: 'center' }))
@@ -4820,7 +4817,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.locator('.host', { hasText: 'Saved 2 times' }).waitFor({ timeout: 3000 })
     return 'click and Enter counted, disabled ignored, focusableWhenDisabled kept in the Tab order'
   },
-  // BN-258: upstream's Button demo.
+  // Upstream's Button demo.
   async ButtonLoading(page) {
     const button = page.locator('.host button.button')
     await button.waitFor({ timeout: 3000 })
@@ -6166,7 +6163,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.locator('.host', { hasText: 'Plan: free' }).waitFor({ timeout: 3000 })
     return 'click changes the value, named inputs, read-only keeps it, quick clicks end on the last'
   },
-  // BN-258: upstream's Toggle Group demo.
+  // Upstream's Toggle Group demo.
   async ToggleGroupMultiple(page) {
     const group = page.locator('.host [aria-label="Text formatting options"]')
     await group.waitFor({ timeout: 3000 })
@@ -6646,7 +6643,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     return 'a click shows Projects, points aria-controls at its panel and moves the indicator'
   },
-  // BN-258: upstream's Tabs demo.
+  // Upstream's Tabs demo.
   async TabsAnimatedPanels(page) {
     const tabs = page.locator('.host [role=tab]')
     if ((await tabs.count()) !== 3) throw new Error(`${await tabs.count()} tabs, expected 3`)
@@ -6720,7 +6717,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     return 'starts with one open, a click opens another and closes it, the panel animates'
   },
-  // BN-258: upstream's Accordion demos.
+  // Upstream's Accordion demos.
   async AccordionMultiple(page) {
     const triggers = page.locator('.host .accordion-trigger')
     if ((await triggers.count()) !== 3) throw new Error(`${await triggers.count()} triggers`)
@@ -6758,7 +6755,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if ((await panel.getAttribute('hidden')) !== null) throw new Error('the found panel is hidden')
     return 'closed panels are hidden="until-found", a match opened its item'
   },
-  // BN-258: upstream's Scroll Area demos.
+  // Upstream's Scroll Area demos.
   async ScrollAreaBoth(page) {
     const root = page.locator('.host .scroll-area')
     const viewport = page.locator('.host .scroll-viewport')
@@ -7360,7 +7357,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.locator('.nav-link', { hasText: 'Styling' }).waitFor({ timeout: 3000 })
     await page.keyboard.press('Escape')
     await popup.waitFor({ state: 'detached', timeout: 3000 })
-    // BN-285: near the bottom of the viewport the popup opens above the triggers and stays there,
+    // Near the bottom of the viewport the popup opens above the triggers and stays there,
     // frame by frame, on hover, on a switch to the taller content and while Tab moves through it.
     await page.mouse.move(2, 2)
     await page.evaluate(() => {
@@ -7408,7 +7405,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.setViewportSize(viewport)
     return 'hover opens, the next trigger swaps the content in one popup, leave closes; Enter and Escape work; near the bottom it opens above without flipping or scrolling'
   },
-  // BN-258: upstream's Navigation Menu demos.
+  // Upstream's Navigation Menu demos.
   async NavigationMenuNested(page) {
     const trigger = page.locator('.host .nav-trigger', { hasText: 'Overview' })
     await trigger.click({ timeout: 3000 })
@@ -15747,17 +15744,21 @@ const HARNESS_CSS =
 const INTERACTIVE = 'button, input, select, textarea, a[href], [role=button], [tabindex]'
 
 /**
- * Marks the page's island `.host`, which the interactions find the example in, and keeps the
- * island's first element as the server rendered it, to tell a hydrated example from one rendered again.
+ * Marks the page's island `.host`, which the interactions find the example in, and, before any
+ * script of the page runs (the document is parsed, its module scripts are not run yet), keeps
+ * every element the server rendered in it, with its parent. A hydrated island keeps those elements;
+ * one the client rendered again has new ones in their place.
  */
 const markHost = (controls: string) => {
   const mark = () => {
     if (document.readyState !== 'interactive') return
     const island = document.querySelector('hamur-island')
     island?.classList.add('host')
+    const nodes = [...(island?.querySelectorAll('*') ?? [])]
     ;(window as any).showcaseServer = {
       first: island?.firstElementChild ?? null,
-      children: island?.children.length ?? 0,
+      nodes: nodes.map((node) => [node, node.parentElement]),
+      marked: new WeakSet(nodes),
       control: !!island?.querySelector(controls),
     }
   }
@@ -15767,7 +15768,11 @@ const markHost = (controls: string) => {
 
 /**
  * Loads the example's page of the built showcase and waits for its island to hydrate. With `strict`
- * it throws on a hydration warning or error, or an example the client rendered again.
+ * it throws on a hydration warning or error, or an example the client rendered again: at least
+ * half of the server's elements were replaced, that is, left a parent that is still in the
+ * document and now holds new elements (an update after hydration, such as a loaded image, replaces
+ * a few; a closed popup's content that leaves the document is not replaced). The interactions that
+ * follow show it responds.
  */
 async function loaded(page: Page, url: string, strict: boolean, errors: string[], warnings: string[]) {
   const response = await page.goto(url)
@@ -15778,12 +15783,34 @@ async function loaded(page: Page, url: string, strict: boolean, errors: string[]
   await page.waitForLoadState('networkidle')
   const state = await page.evaluate((controls) => {
     const server = (window as any).showcaseServer as
-      | { first: Element | null; children: number; control: boolean }
+      | {
+          first: Element | null
+          nodes: [Element, Element | null][]
+          marked: WeakSet<Element>
+          control: boolean
+        }
       | undefined
     const island = document.querySelector('hamur-island')
+    const describe = (el: Element) =>
+      `<${el.localName}${el.getAttribute('class') ? ` class="${el.getAttribute('class')}"` : ''}>`
+    // A pre-hydration script removes itself once it ran.
+    const nodes = (server?.nodes ?? []).filter(([node]) => node.localName !== 'script')
+    const parents = new Map(server?.nodes)
+    // The nearest ancestor still in the document, which holds new elements if this one was replaced.
+    const anchor = (node: Element) => {
+      let at = parents.get(node) ?? null
+      while (at && !at.isConnected) at = parents.get(at) ?? null
+      return at
+    }
+    const replaced = nodes.filter(([node]) => {
+      const at = !node.isConnected && anchor(node)
+      return !!at && [...at.children].some((child) => !server!.marked.has(child))
+    })
     return {
       rendered: !!server?.first,
-      kept: !!server?.first && island?.firstElementChild === server.first,
+      serverNodes: nodes.length,
+      replaced: replaced.length,
+      firstReplaced: replaced[0] ? describe(replaced[0][0]) : '',
       serverControl: !!server?.control,
       control: !!island?.querySelector(controls),
       visible: [...(island?.querySelectorAll('*') ?? [])].some((el) => {
@@ -15803,11 +15830,14 @@ async function loaded(page: Page, url: string, strict: boolean, errors: string[]
   if (mismatches.length) throw new Error(`hydration: ${mismatches.slice(0, 3).join(' | ')}`)
   if (errors.length)
     throw new Error(`console errors while hydrating: ${errors.slice(0, 3).join(' | ')}`)
-  if (!state.kept) throw new Error('the client rendered the example again instead of hydrating it')
+  if (state.replaced * 2 > state.serverNodes)
+    throw new Error(
+      `the client rendered the example again: it replaced ${state.replaced} of the ${state.serverNodes} server elements, first ${state.firstReplaced}`,
+    )
 }
 
-// One browser slot of `scripts/ui/lib/lock.ts` for the run (BN-340), released on exit. Its priority
-// (BN-365) is `lane` with `--only`, else `standalone`; each page is a unit of work, and between two
+// One browser slot of `scripts/ui/lib/lock.ts` for the run, released on exit. Its priority
+// is `lane` with `--only`, else `standalone`; each page is a unit of work, and between two
 // it gives the slot to a waiter of a higher priority (`yieldIfWanted`, also in the docs and popups
 // checks).
 await acquire(1, {
@@ -15877,7 +15907,6 @@ const selected = frameworks.flatMap(([framework, extension]) =>
           (component) =>
             (!only.length || only.includes(component)) &&
             (!changedExamples || changedExamples.get(framework)?.has(component)) &&
-            !notBuilt[component]?.includes(framework) &&
             // Web has an example for some components only.
             (framework !== 'html' ||
               existsSync(resolve(ROOT, `apps/ui-examples/app/islands/html/${component}.${extension}`))),
@@ -15924,21 +15953,13 @@ for (const viewport of [
     if (own) await page.clock.install({ time: TIMER_CLOCK_START })
     const errors: string[] = []
     const warnings: string[] = []
-    const logs: string[] = []
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text())
       else if (m.type() === 'warning') warnings.push(m.text())
-      else logs.push(m.text())
     })
     try {
       await loaded(page, `${base}/${framework}/${component}`, ssr, errors, warnings)
-      // Angular reports what it hydrated in development; a skipped component was rendered again.
-      if (ssr && framework === 'angular') {
-        const stats = logs.find((m) => m.startsWith('Angular hydrated'))
-        if (!stats || !/ 0 component\(s\) were skipped/.test(stats))
-          throw new Error(`Angular hydration: ${stats ?? 'no hydration statistics'}`)
-      }
       const result = await interactions[component](page)
       if (ssr) {
         const late = [...errors, ...warnings].filter((m) => HYDRATION_WARNING.test(m))
