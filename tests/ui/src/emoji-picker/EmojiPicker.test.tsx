@@ -32,6 +32,8 @@ import {
  * hand-written fixture of `packages/ui-core/test/emoji-picker-fixture.ts`.
  */
 
+const boxed = { style: { height: 160, overflow: 'auto' } }
+
 describe('<EmojiPicker />', () => {
   const { render, renderToString } = createRenderer()
 
@@ -177,11 +179,13 @@ describe('<EmojiPicker />', () => {
     })
 
     it('moves by pages with Page Down and Page Up', async () => {
-      const { user } = await render(<Picker rootProps={{ columns: 2 }} />)
+      const { user } = await render(<Picker rootProps={{ columns: 2 }} viewportProps={boxed} />)
 
       await focus(cells()[0])
+      const rowHeight = rowElements()[0].offsetHeight
+      const page = rowHeight > 0 ? Math.max(1, Math.floor(viewport().clientHeight / rowHeight) - 1) : 5
       await user.keyboard('{PageDown}')
-      expect(cells()[10]).toHaveFocus()
+      expect(cells()[page * 2]).toHaveFocus()
       await user.keyboard('{PageUp}')
       expect(cells()[0]).toHaveFocus()
     })
@@ -550,7 +554,13 @@ describe('<EmojiPicker />', () => {
     const large = createLargeEmojiFixture(4, 400)
 
     it('renders only the rows near the scroll position and reports the total', async () => {
-      await render(<Picker rootProps={{ data: large, columns: 8, virtualized: true }} tones={false} />)
+      await render(
+        <Picker
+          rootProps={{ data: large, columns: 8, virtualized: true }}
+          viewportProps={boxed}
+          tones={false}
+        />,
+      )
 
       expect(list()).toHaveAttribute('aria-rowcount', '200')
       expect(rowElements().length).toBeLessThan(200)
@@ -570,7 +580,11 @@ describe('<EmojiPicker />', () => {
 
     it('keeps the focused row rendered after moving to the last emoji', async () => {
       const { user } = await render(
-        <Picker rootProps={{ data: large, columns: 8, virtualized: true }} tones={false} />,
+        <Picker
+          rootProps={{ data: large, columns: 8, virtualized: true }}
+          viewportProps={boxed}
+          tones={false}
+        />,
       )
 
       await focus(cells()[0])

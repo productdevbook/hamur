@@ -13,6 +13,7 @@ export const TONES = ['none', 'light', 'medium-light', 'medium', 'medium-dark', 
 export interface PickerOptions {
   rootProps?: Record<string, any>
   searchProps?: Record<string, any>
+  viewportProps?: Record<string, any>
   categories?: readonly string[]
   tones?: boolean
   active?: boolean
@@ -20,7 +21,7 @@ export interface PickerOptions {
 
 /** A picker with every default part: the search, a clear button, categories, the grid and the skin tones. */
 export function Picker(props: PickerOptions) {
-  const { rootProps = {}, searchProps = {}, categories = [], tones = true, active = false } = props
+  const { rootProps = {}, searchProps = {}, viewportProps = {}, categories = [], tones = true, active = false } = props
   return (
     <div data-testid="container">
       <button type="button">Before</button>
@@ -43,7 +44,7 @@ export function Picker(props: PickerOptions) {
             ))}
           </EmojiPicker.Categories>
         ) : null}
-        <EmojiPicker.Viewport data-testid="viewport">
+        <EmojiPicker.Viewport data-testid="viewport" {...viewportProps}>
           <EmojiPicker.Loading data-testid="loading">Loading emoji</EmojiPicker.Loading>
           <EmojiPicker.Error data-testid="error">Failed</EmojiPicker.Error>
           <EmojiPicker.Empty data-testid="empty">No emoji</EmojiPicker.Empty>
