@@ -517,7 +517,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     try {
       file = appPath(Bun.resolveSync(target, resolveDir))
     } catch {
-      file = islandByStem(target, resolveDir)
+      file = islandByStem(target, resolveDir) ?? islandByName(target)
     }
     resolutions.set(key, file)
     return file
@@ -535,6 +535,15 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       }
       if (islandFiles().get(found)?.library !== undefined) return found
     }
+    return undefined
+  }
+
+  /** An island's name is the same whatever root holds its file, so `#app/islands/vue/Chart` names the island of a layer's folder when the app's has none. */
+  function islandByName(target: string): string | undefined {
+    if (!isAbsolute(target)) return undefined
+    for (const entry of islandFiles().values())
+      if (entry.library !== undefined && srcDirs.some((dir) => join(dir, "islands", entry.name) === target))
+        return entry.file
     return undefined
   }
 

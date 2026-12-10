@@ -82,6 +82,11 @@ describe("island libraries · a React app hosting six other libraries", () => {
     expect(html).toMatch(new RegExp(`${islandTag("solid/Badge", "solid").source}[\\s\\S]*?>Layer 0</button>`))
   })
 
+  test("an app page imports an island of a layer's library folder by the app's own #app specifier", async () => {
+    const html = plain(await app.html("/layer-island"))
+    expect(html).toMatch(new RegExp(`${islandTag("solid/Badge", "solid").source}[\\s\\S]*?>Shared 0</button>`))
+  })
+
   test("the page preloads the islands runtime and its eager islands' library chunks; a page without islands neither", async () => {
     const html = await app.html("/")
     const map = importMap(html)
