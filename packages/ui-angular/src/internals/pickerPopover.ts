@@ -1,13 +1,5 @@
-import {
-  Directive,
-  type OnInit,
-  booleanAttribute,
-  computed,
-  input,
-  output,
-  signal,
-} from '@angular/core'
-import type { Provider, Signal } from '@angular/core'
+import { Directive, booleanAttribute, computed, input, output, signal } from '@angular/core'
+import type { OnInit, Provider, Signal } from '@angular/core'
 import { popoverPrimitive } from '@hamur/ui-dom/popover'
 import { pickerPopoverOf } from '@hamur/ui-dom/picker-primitive'
 import type { PickerPopover, PickerPopoverStore } from '@hamur/ui-dom/picker-primitive'
