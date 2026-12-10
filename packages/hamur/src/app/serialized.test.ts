@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import type { MarkdownDocument, MdNode, MdRoot } from "../markdown/index.ts"
 import type { ActionFailure } from "./action.ts"
 import type { HamurError } from "./error.ts"
 import type { JsonSerialized, NotSerializable, Serialized, SerializedLoad } from "./serialized.ts"
@@ -209,6 +210,52 @@ test("a recursive or deep type maps at every level; past the counted levels the 
   void (() =>
     // @ts-expect-error a Date arrives as a string at every level
     tree.children[0]!.children[0]!.children[0]!.children[0]!.children[0]!.children[0]!.children[0]!.at.getTime())
+})
+
+type JsonTree = { name: string; meta: { [key: string]: string | number | null }; children: JsonTree[] }
+interface TreeNode {
+  name: string
+  children: TreeNode[]
+}
+type Cell = Date | Cell[]
+type JsonCell = string | JsonCell[]
+type Callback = (() => void) | Callback[]
+
+test("a type the serializer keeps as it is comes back unchanged, a recursive array or tuple too", () => {
+  same<Equal<Serialized<MdRoot>, MdRoot>>()
+  same<Equal<Serialized<{ ast: MdRoot }>, { ast: MdRoot }>>()
+  same<Equal<Serialized<{ ast: MdRoot; save(): void }>["ast"], MdRoot>>()
+  same<Equal<Serialized<MarkdownDocument>["ast"], MdRoot>>()
+  same<Equal<JsonSerialized<{ ast: MdRoot }>, { ast: MdRoot }>>()
+  same<Equal<JsonSerialized<{ ast: MdRoot; at: Date }>, { ast: MdRoot; at: string }>>()
+  same<Equal<Serialized<JsonTree>, JsonTree>>()
+  same<Equal<JsonSerialized<JsonTree>, JsonTree>>()
+  same<Equal<Serialized<TreeNode>, TreeNode>>()
+  same<Equal<JsonSerialized<TreeNode>, TreeNode>>()
+  same<Equal<Serialized<Cell>, Cell>>()
+  const rendered: MdNode | MdNode[] | MarkdownDocument = value<Serialized<{ ast: MdRoot }>>().ast
+  const tree: TreeNode = value<Serialized<TreeNode>>()
+  expect([rendered, tree]).toHaveLength(2)
+})
+
+test("a recursive array maps every level: a Date becomes a string in JSON, a function is refused", () => {
+  same<Equal<JsonSerialized<Cell>, JsonCell>>()
+  same<Equal<JsonSerialized<{ rows: Cell[][] }>, { rows: JsonCell[][] }>>()
+  type Mapped = Serialized<Callback>
+  same<
+    Equal<
+      Extract<Mapped, NotSerializable<string>>,
+      NotSerializable<"not serializable: data is a function; the payload cannot carry it">
+    >
+  >()
+  same<
+    Equal<
+      Extract<Exclude<Mapped, NotSerializable<string>>[number], NotSerializable<string>>,
+      NotSerializable<"not serializable: data[] is a function; the payload cannot carry it">
+    >
+  >()
+  const cell: JsonCell = value<JsonSerialized<Cell>>()
+  expect(typeof cell).toBe("object")
 })
 
 test("JsonSerialized is what a route's JSON answer holds", () => {

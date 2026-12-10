@@ -79,6 +79,10 @@ type SerializedValue<T, P extends string, D extends number> = unknown extends T
       : T
     : never
 
+/** A mapped tuple is built eagerly and never ends on a recursive one, so a tuple of what the serializer keeps is returned as it is. */
+type Plain =
+  Primitive | Date | URL | RegExp | ArrayBuffer | TypedArray | readonly Plain[] | { readonly [key: string]: Plain }
+
 type SerializedData<T, P extends string, D extends number> = T extends Primitive
   ? T
   : T extends Date | URL | RegExp | ArrayBuffer | TypedArray
@@ -104,7 +108,13 @@ type SerializedData<T, P extends string, D extends number> = T extends Primitive
                     ? T extends { toJSON(...args: never[]): unknown }
                       ? NotSerializable<Unregistered<P, "a class with toJSON">>
                       : T extends readonly unknown[]
-                        ? { [K in keyof T]: SerializedValue<T[K], D extends 0 ? "…" : Item<P, K>, D> }
+                        ? T[number][] extends T
+                          ? T extends unknown[]
+                            ? SerializedValue<T[number], At<P, Depths[D], "[]">, Depths[D]>[]
+                            : readonly SerializedValue<T[number], At<P, Depths[D], "[]">, Depths[D]>[]
+                          : [T] extends [Plain]
+                            ? T
+                            : { [K in keyof T]: SerializedValue<T[K], D extends 0 ? "…" : Item<P, K>, D> }
                         : {
                             [K in keyof T as K extends symbol ? never : K]: SerializedValue<
                               T[K],
@@ -177,6 +187,8 @@ type JsonObject<T, P extends string, D extends number> = {
   ? { [K in keyof O]: O[K] }
   : never
 
+type JsonPlain = string | number | boolean | null | readonly JsonPlain[] | { readonly [key: string]: JsonPlain }
+
 type JsonValue<T, P extends string, D extends number> = unknown extends T
   ? T
   : T extends string | number | boolean | null
@@ -206,7 +218,13 @@ type JsonValue<T, P extends string, D extends number> = unknown extends T
                           : T extends ArrayBuffer | ArrayBufferView
                             ? NotSerializable<JsonRefusal<P, "an instance of a binary view">>
                             : T extends readonly unknown[]
-                              ? { [K in keyof T]: JsonItem<T[K], D extends 0 ? "…" : Item<P, K>, D> }
+                              ? T[number][] extends T
+                                ? T extends unknown[]
+                                  ? JsonItem<T[number], At<P, Depths[D], "[]">, Depths[D]>[]
+                                  : readonly JsonItem<T[number], At<P, Depths[D], "[]">, Depths[D]>[]
+                                : [T] extends [JsonPlain]
+                                  ? T
+                                  : { [K in keyof T]: JsonItem<T[K], D extends 0 ? "…" : Item<P, K>, D> }
                               : JsonObject<T, P, Depths[D]>
 
 /**
