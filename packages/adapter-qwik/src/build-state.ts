@@ -9,6 +9,12 @@ export interface Segment {
   symbol: string
   /** The file it came from, relative to the root, for errors. */
   origin: string
+  /** The absolute path of the file it came from, as the build named it. */
+  file: string
+  /** The optimizer's `SegmentAnalysis.ctxKind`, `ctxName` and `parent` (the `name` of the segment it was cut from, `null` for the file). */
+  ctxKind: "eventHandler" | "function"
+  ctxName: string
+  parent: string | null
 }
 
 export interface BuildState {
@@ -36,6 +42,10 @@ export function stateOf(ctx: Side): BuildState {
 
 export const builtClient = (buildDir: string): BuildState | undefined =>
   states.get(keyOf({ buildDir, target: "client", dev: false }))
+
+/** The tables of every production client build of the process. */
+export const builtClients = (): BuildState[] =>
+  [...states].flatMap(([key, state]) => (key.endsWith("\0client\0false") ? [state] : []))
 
 export const setMapping = (buildDir: string, manifest: QwikSymbolManifest, publicPath: string): void =>
   void mappings.set(buildDir, { manifest, publicPath })

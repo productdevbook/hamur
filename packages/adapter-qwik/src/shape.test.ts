@@ -5,6 +5,7 @@ import {
   type TransformModule,
   type TransformModulesOptions,
 } from "@qwik.dev/core/optimizer"
+import { RENDER_CONTEXTS } from "./segments.ts"
 
 const PAGE = `import { component$, useSignal } from "@qwik.dev/core"
 export default component$(() => {
@@ -57,6 +58,7 @@ const MODULE_FIELDS: Array<[keyof TransformModule, "string" | "boolean"]> = [
 const SEGMENT_FIELDS: Array<[keyof SegmentAnalysis, "string"]> = [
   ["name", "string"],
   ["ctxName", "string"],
+  ["ctxKind", "string"],
   ["origin", "string"],
   ["hash", "string"],
   ["displayName", "string"],
@@ -94,6 +96,15 @@ test("transformModules' output keeps the fields the step reads, and an onClick$ 
     segments.some((module) => module.code.includes('"q-e:click"')),
     'the "q-e:click" attribute of an onClick$',
   ).toBe(true)
+  const render = segments.find((module) => module.segment!.ctxName === "component$")
+  expect(render, "the component$ segment's SegmentAnalysis.ctxName").toBeDefined()
+  expect(render!.segment!.ctxKind, "SegmentAnalysis.ctxKind of a component$").toBe("function")
+  expect(render!.segment!.parent, "SegmentAnalysis.parent of a top-level component$").toBe(null)
+  const click = segments.find((module) => module.segment!.ctxKind === "eventHandler")
+  expect(click, "SegmentAnalysis.ctxKind of an onClick$").toBeDefined()
+  expect(click!.segment!.parent, "SegmentAnalysis.parent names the segment the handler was cut from").toBe(
+    render!.segment!.name,
+  )
 
   const server = await optimizer.transformModules(options(true))
   expect(server.diagnostics, "TransformOutput.diagnostics").toEqual([])
@@ -101,6 +112,11 @@ test("transformModules' output keeps the fields the step reads, and an onClick$ 
   const serverSymbols = new Set([...serverCode.matchAll(/_noopQrl\("(s_\w+)"\)/g)].map((match) => match[1]))
   for (const module of segments)
     expect(serverSymbols.has(module.segment!.name), `_noopQrl("${module.segment!.name}") on the server`).toBe(true)
+})
+
+test("every render context the adapter reports render imports for is an export of @qwik.dev/core", async () => {
+  const core = (await import("@qwik.dev/core")) as Record<string, unknown>
+  for (const name of RENDER_CONTEXTS) expect(typeof core[name], name).toBe("function")
 })
 
 test("@qwik.dev/core still exports the internals the adapter's update and server read", async () => {

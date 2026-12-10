@@ -7,7 +7,7 @@ import { DiagnosticError } from "hamur/kit"
 import { markdownComponent } from "./markdown-page.ts"
 import { mdx } from "./mdx-page.ts"
 import { optimizeStep } from "./optimize.ts"
-import { qwikHooks, segmentsPlugin } from "./segments.ts"
+import { qwikHooks, renderImports, segmentsPlugin } from "./segments.ts"
 import { svgComponent } from "./svg.ts"
 
 /** The one Qwik 2 release candidate the adapter is tested on; `^2.0.0` once 2.0.0 is released. */
@@ -76,4 +76,5 @@ export default defineAdapter({
   mdx,
   serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-qwik/component") },
   clientComponent: { module: clientComponentModule },
+  renderImports,
 })

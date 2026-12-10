@@ -15,6 +15,28 @@ async function startClient(page: Page): Promise<void> {
   await page.waitFor(() => page.evaluate<boolean>("Boolean(history.state?.hamurKey)"), Boolean, "the client to start")
 }
 
+/** What preloading the render imports of `name` links, from the build's chunk graph: the URLs of its chunk's closure over static and render imports, and of the chunks a render import reaches. */
+const renderClosure = (page: Page, name: string) =>
+  page.evaluate<{ all: string[]; segments: string[] }>(`(async () => {
+    const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
+    const graph = (await import(map["#hamur-chunk/graph"])).default;
+    const seen = new Set();
+    const segments = new Set();
+    const visit = (at) => {
+      if (seen.has(at)) return;
+      seen.add(at);
+      for (const to of graph.imports[at]) visit(to);
+      for (const to of graph.render?.[String(at)] ?? []) {
+        segments.add(to);
+        visit(to);
+      }
+    };
+    const root = graph.routes?.[${JSON.stringify(name)}];
+    if (root !== undefined) visit(root);
+    const url = (at) => new URL(map["#hamur-chunk/" + graph.keys[at]], location.href).href;
+    return { all: [...seen].map(url), segments: [...segments].map(url) };
+  })()`)
+
 const attribute = (page: Page, selector: string, name: string) =>
   page.evaluate<string | null>(
     `document.querySelector(${JSON.stringify(selector)})?.getAttribute(${JSON.stringify(name)}) ?? null`,
@@ -260,6 +282,73 @@ browserDescribe("qwik · routing", () => {
     ).toBeLessThanOrEqual(1)
     expect(page.problems()).toEqual([])
   })
+
+  browserTest(
+    "after a hover on a link, its click requests none of the page's render segments",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/start")
+      await page.waitForLines(["Start page"])
+      const expected = (await renderClosure(page, "deep")).all
+      expect(expected.length).toBeGreaterThan(4)
+      const { x, y } = await page.evaluate<{ x: number; y: number }>(`(() => {
+      const rect = document.querySelector("#deep-link").getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    })()`)
+      await page.session.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y })
+      await page.waitFor(
+        () => page.evaluate<boolean>("Boolean(history.state?.hamurKey)"),
+        Boolean,
+        "the client to start",
+      )
+      await page.session.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 })
+      await page.session.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y })
+      await page.waitFor(
+        async () => expected.filter((url) => !page.requests.includes(url)),
+        (missing) => missing.length === 0,
+        "the hover to preload the deep page's render closure",
+      )
+      const before = page.requests.length
+      await page.click("Deep page")
+      await page.waitForLines(["Level three: 0"], ["Start page"])
+      expect(page.requests.slice(before).filter((url) => expected.includes(url))).toEqual([])
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest(
+    "without a hover, a click requests every render segment of the page before the first of them arrives",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/start")
+      await page.waitForLines(["Start page"])
+      const expected = (await renderClosure(page, "deep")).segments
+      await startClient(page)
+      const loaded = new Set(page.requests)
+      const sent = new Map<string, { id: string; at: number }>()
+      const finished = new Map<string, number>()
+      const stop = [
+        page.session.on("Network.requestWillBeSent", (params) => {
+          if (!sent.has(params.request.url))
+            sent.set(params.request.url, { id: params.requestId, at: params.timestamp })
+        }),
+        page.session.on("Network.loadingFinished", (params) => void finished.set(params.requestId, params.timestamp)),
+      ]
+      try {
+        await page.click("Deep page without prefetch")
+        await page.waitForLines(["Level three: 0"], ["Start page"])
+      } finally {
+        for (const off of stop) off()
+      }
+      const fetched = expected.filter((url) => !loaded.has(url))
+      expect(fetched.length).toBeGreaterThanOrEqual(4)
+      expect(fetched.filter((url) => !sent.has(url))).toEqual([])
+      const lastSent = Math.max(...fetched.map((url) => sent.get(url)!.at))
+      const firstDone = Math.min(...fetched.map((url) => finished.get(sent.get(url)!.id) ?? Infinity))
+      expect(lastSent).toBeLessThan(firstDone)
+      expect(page.problems()).toEqual([])
+    },
+  )
 
   browserTest("a blocker keeps its pending navigation when its predicate changes", target, async (page) => {
     await page.gotoScriptFree("/guard")
