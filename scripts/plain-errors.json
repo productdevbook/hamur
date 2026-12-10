@@ -1203,10 +1203,6 @@
       "reason": "unreviewed"
     },
     {
-      "message": "The client build produced no output for #hamur/islands.",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`The client build produced no chunk for the island ${island.key} (${island.file}).`",
       "reason": "unreviewed"
     }
