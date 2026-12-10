@@ -47,7 +47,7 @@ import type { PartHooks, Root } from '../internals/primitive'
 import { plain } from '../internals/primitiveForm'
 import { lazy, toRef } from '../internals/refs'
 import { injectSlotElement } from '../internals/slotElement'
-import { markAdded } from '../internals/ssr'
+import { injectSsrState, markAdded } from '../internals/ssr'
 import { placeAfter } from '../tree/hiddenInputs'
 import { FieldsetRoot } from '../fieldset/parts'
 import { hasListeners } from '../segment-group/segmentGroupParts'
@@ -155,9 +155,13 @@ export const provideSegmentFieldOwner = (owner: () => Type<{ fieldRoot: Root }>)
 
 const none = computed(() => ({}))
 
+const isHiddenInput = (element: Element) =>
+  element.getAttribute('data-slot')?.endsWith('-hidden-input') ?? false
+
 /** The native input that carries the value and its validity, bound with its evaluation: the slot flushes the controller after each change. */
-function injectHiddenInput(root: Root) {
-  const element = markAdded(inject(Renderer2).createElement('input') as HTMLInputElement)
+function injectHiddenInput(root: Root, parent: Node | null) {
+  const taken = injectSsrState().adopt<HTMLInputElement>(parent, 'input', isHiddenInput)
+  const element = markAdded(taken ?? (inject(Renderer2).createElement('input') as HTMLInputElement))
   const evaluated = evaluation(root, 'hiddenInput', none)
   const written = new Map<string, string>()
   effect(() => {
@@ -212,8 +216,8 @@ export function injectSegmentFieldRoot(
     link().sync(next)
   })
 
-  const text = injectSlotElement(root, 'valueText', 'span')
-  const hidden = injectHiddenInput(root)
+  const text = injectSlotElement(root, 'valueText', 'span', host.parentNode)
+  const hidden = injectHiddenInput(root, host.parentNode)
   own.validation.inputRef.current = hidden
   inject(DestroyRef).onDestroy(() => {
     if (own.validation.inputRef.current === hidden) own.validation.inputRef.current = null
@@ -309,6 +313,7 @@ function injectDefaultSegments(root: Root, host: HTMLElement, isManaged: () => b
   const environment = inject(EnvironmentInjector)
   const app = inject(ApplicationRef)
   const segmentPart = inject(SEGMENT_PART)
+  const ssr = injectSsrState()
   const rendered = new Map<string, Rendered>()
   const remove = (key: string) => {
     const entry = rendered.get(key)!
@@ -333,11 +338,12 @@ function injectDefaultSegments(root: Root, host: HTMLElement, isManaged: () => b
         const key = keyOf(segment)
         let entry = rendered.get(key)
         if (!entry) {
-          const element = markAdded(
-            renderer.createElement(segment.editable ? 'input' : 'span') as HTMLElement,
-          )
+          const tag = segment.editable ? 'input' : 'span'
+          const element = markAdded(ssr.adopt(host, tag) ?? (renderer.createElement(tag) as HTMLElement))
           const current = signal(segment)
           host.insertBefore(element, previous ? previous.nextSibling : host.firstChild)
+          const taken = ssr.anchorOf(element)
+          if (taken) host.insertBefore(taken, element.nextSibling)
           const ref = createComponent(DefaultSegment, {
             environmentInjector: environment,
             elementInjector: injector,
