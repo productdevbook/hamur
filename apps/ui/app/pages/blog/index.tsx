@@ -4,9 +4,9 @@
  * description and the tags; the whole row opens the post. The newest post's title is set larger.
  * The rail lists the years once there is more than one.
  */
-import { useLoaderData } from 'react-router'
-import { DocsLayout, useFrameworkParam, type TocItem } from '../components/DocsLayout'
-import { PostTags } from '../components/PostTags'
+import { Link, useData, useHead } from '@hamur/adapter-react'
+import { DocsLayout, useFrameworkParam, type TocItem } from '../../components/DocsLayout'
+import { PostTags } from '../../components/PostTags'
 import {
   BLOG_LEAD,
   blogHref,
@@ -14,23 +14,13 @@ import {
   shortDate,
   yearOf,
   type PostMeta,
-  type Share,
-} from '../lib/blog'
-import { loadPosts } from '../lib/blog.server'
-import { NAME } from '../lib/live'
-import '../lib/blog.css'
-
-export async function loader(): Promise<{ posts: PostMeta[]; share: Share }> {
-  return { posts: await loadPosts(), share: { title: 'Blog', text: BLOG_LEAD } }
-}
-
-export const meta = () => [
-  { title: `Blog · ${NAME}` },
-  { name: 'description', content: BLOG_LEAD },
-]
+} from '../../lib/blog'
+import { NAME } from '../../lib/live'
+import '../../lib/blog.css'
 
 export default function Blog() {
-  const { posts } = useLoaderData<typeof loader>()
+  const { posts } = useData<{ posts: PostMeta[] }>()
+  useHead({ title: `Blog · ${NAME}`, meta: [{ name: 'description', content: BLOG_LEAD }] })
   const [fw, setFramework] = useFrameworkParam()
   const years = [...new Set(posts.map((p) => yearOf(p.date)))]
   const toc: TocItem[] =
@@ -82,7 +72,7 @@ function Row({ post, fw, latest }: { post: PostMeta; fw: string; latest: boolean
       </p>
       <div>
         <h3 className="bl-row-title">
-          <a href={blogHref(fw, post.slug)}>{post.title}</a>
+          <Link to={blogHref(fw, post.slug)}>{post.title}</Link>
         </h3>
         <p className="bl-row-desc">{post.description}</p>
         <PostTags tags={post.tags} />

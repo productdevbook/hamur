@@ -1,7 +1,7 @@
 /**
  * The blog (07 · Blog): what its pages share. A post is a Markdown file of `content/blog/`, named
- * by its slug, with frontmatter; `blog.server.ts` reads and renders the files in the routes'
- * loaders, so nothing here knows a post.
+ * by its slug, with frontmatter; `blog-posts.ts` reads and renders the files in the routes'
+ * loads, so nothing here knows a post.
  */
 
 /** A post's frontmatter and what is derived from its text. */
@@ -42,8 +42,8 @@ export interface Post extends PostMeta {
 }
 
 /**
- * What a page shares when its link is posted. `root.tsx` reads it from the route's loader data
- * (the blog) or its `handle` (a page without a loader); a page that gives none shares the site's.
+ * What a page shares when its link is posted. `app.tsx` reads it from the page's data
+ * (the blog) or its `meta` (a page without a load); a page that gives none shares the site's.
  */
 export interface Share {
   title: string

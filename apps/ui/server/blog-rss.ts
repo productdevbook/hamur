@@ -1,17 +1,18 @@
 /**
- * `/blog/rss.xml` (07 · Blog): the blog as an RSS 2.0 feed, newest first, prerendered to a file at
- * build time like every page. Each item is a post's title, address, date and description.
+ * `/blog/rss.xml`: the blog as an RSS 2.0 feed, newest first. Each item is a post's title,
+ * address, date and description.
  */
-import { esc } from '../../../ui-showcase/src/site'
-import { BLOG_LEAD } from '../lib/blog'
-import { loadPosts } from '../lib/blog.server'
-import { NAME } from '../lib/live'
+import { defineHandler } from 'hamur/server'
+import { esc } from '../../ui-showcase/src/site'
+import { BLOG_LEAD } from '../app/lib/blog'
+import { loadPosts } from '../app/lib/blog-posts'
+import { NAME } from '../app/lib/live'
 
 const ORIGIN = 'https://hamur.dev'
 
 const rfc822 = (iso: string) => new Date(`${iso}T00:00:00Z`).toUTCString()
 
-export async function loader() {
+async function feed() {
   const posts = await loadPosts()
   const items = posts.map((post) => {
     const url = `${ORIGIN}/blog/${post.slug}`
@@ -44,3 +45,10 @@ export async function loader() {
   ].join('\n')
   return new Response(xml, { headers: { 'Content-Type': 'application/rss+xml; charset=utf-8' } })
 }
+
+export const blogRss = defineHandler({
+  route: '/blog/rss.xml',
+  method: 'GET',
+  raw: true,
+  handler: () => feed(),
+})

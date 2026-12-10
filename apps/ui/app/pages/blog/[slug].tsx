@@ -1,5 +1,5 @@
 /**
- * `/blog/:slug` (07 · Blog) in the docs shell: one post of `content/blog`. The loader renders the
+ * `/blog/:slug` (07 · Blog) in the docs shell: one post of `content/blog`. The load renders the
  * Markdown and highlights its code where it runs (build time for the prerendered page), so the
  * page receives HTML and ships no Markdown reader and no highlighter.
  *
@@ -8,37 +8,17 @@
  * and the older and newer post. The rail's On this page is the post's `##` and `###` headings.
  */
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
-import { data as routeData, useLoaderData } from 'react-router'
-import { GITHUB_URL } from '../../../ui-showcase/src/layout'
-import { DocsLayout, useFrameworkParam, type RailLink } from '../components/DocsLayout'
-import { PostTags } from '../components/PostTags'
-import { blogHref, longDate, postImage, readingTime, type Post, type Share } from '../lib/blog'
-import { loadPost } from '../lib/blog.server'
-import { NAME } from '../lib/live'
-import '../lib/blog.css'
-import type { Route } from './+types/blog-post'
-
-export async function loader({ params }: Route.LoaderArgs): Promise<Post & { share: Share }> {
-  const post = await loadPost(params.slug)
-  if (!post) throw routeData('No such post', { status: 404 })
-  return {
-    ...post,
-    share: {
-      title: post.title,
-      text: post.description,
-      image: postImage(post.slug),
-      article: { published: post.date, author: post.author, tags: post.tags },
-    },
-  }
-}
-
-export const meta = ({ loaderData: post }: Route.MetaArgs) => [
-  { title: `${post?.title ?? 'Blog'} · ${NAME}` },
-  { name: 'description', content: post?.description ?? '' },
-]
+import { Link, useData, useHead } from '@hamur/adapter-react'
+import { GITHUB_URL } from '../../../../ui-showcase/src/layout'
+import { DocsLayout, useFrameworkParam, type RailLink } from '../../components/DocsLayout'
+import { PostTags } from '../../components/PostTags'
+import { blogHref, longDate, readingTime, type Post } from '../../lib/blog'
+import { NAME } from '../../lib/live'
+import '../../lib/blog.css'
 
 export default function BlogPost() {
-  const post = useLoaderData<typeof loader>()
+  const post = useData<Post>()
+  useHead({ title: `${post.title} · ${NAME}`, meta: [{ name: 'description', content: post.description }] })
   const [fw, setFramework] = useFrameworkParam()
   const [copied, onProseClick] = useCopyCode()
   const links: RailLink[] = [
@@ -55,9 +35,9 @@ export default function BlogPost() {
       <article className="bl-post">
         <header>
           <p className="u-row u-eyebrow">
-            <a href={blogHref(fw.id)} className="bl-crumb">
+            <Link to={blogHref(fw.id)} className="bl-crumb">
               Blog
-            </a>
+            </Link>
             {post.tags[0] && (
               <>
                 <span aria-hidden="true">·</span>
@@ -101,27 +81,27 @@ export default function BlogPost() {
 
         <footer className="bl-end">
           <PostTags tags={post.tags} />
-          <a href={blogHref(fw.id)} className="bl-back">
+          <Link to={blogHref(fw.id)} className="bl-back">
             <span aria-hidden="true">←</span> All posts
-          </a>
+          </Link>
         </footer>
       </article>
 
       {(post.older || post.newer) && (
         <nav aria-label="Posts" className="u-pager bl-pager">
           {post.older ? (
-            <a href={blogHref(fw.id, post.older.slug)} rel="prev">
+            <Link to={blogHref(fw.id, post.older.slug)} rel="prev">
               <span>Older</span>
               {post.older.title}
-            </a>
+            </Link>
           ) : (
             <span />
           )}
           {post.newer && (
-            <a href={blogHref(fw.id, post.newer.slug)} rel="next">
+            <Link to={blogHref(fw.id, post.newer.slug)} rel="next">
               <span>Newer</span>
               {post.newer.title}
-            </a>
+            </Link>
           )}
         </nav>
       )}
