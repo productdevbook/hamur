@@ -1398,7 +1398,9 @@ async function writeSourcePackageTsconfigs(hamur: HamurContext): Promise<void> {
     for (const dir of packages) {
       const src = join(dir, "src")
       if (!existsSync(join(dir, "tsconfig.json")) || !existsSync(src)) continue
-      const name = (await Bun.file(join(dir, "package.json")).json().catch(() => ({}))) as { name?: string }
+      const name = (await Bun.file(join(dir, "package.json"))
+        .json()
+        .catch(() => ({}))) as { name?: string }
       const file = `tsconfig.packages-angular-${(name.name ?? basename(dir)).replace(/^@/, "").replace(/[^A-Za-z0-9._-]+/g, "-")}.json`
       written.add(file)
       const config = {

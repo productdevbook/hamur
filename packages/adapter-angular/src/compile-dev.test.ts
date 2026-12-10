@@ -50,10 +50,15 @@ async function emitted(step: ReturnType<typeof compileStep>, file: string): Prom
   return result.code
 }
 
-
 const PACKAGE = {
-  "fields/package.json": JSON.stringify({ name: "fields-package", exports: { ".": "./src/index.ts" }, peerDependencies: { "@angular/core": "*" } }),
-  "fields/tsconfig.json": JSON.stringify({ compilerOptions: { target: "ES2022", experimentalDecorators: true, useDefineForClassFields: false } }),
+  "fields/package.json": JSON.stringify({
+    name: "fields-package",
+    exports: { ".": "./src/index.ts" },
+    peerDependencies: { "@angular/core": "*" },
+  }),
+  "fields/tsconfig.json": JSON.stringify({
+    compilerOptions: { target: "ES2022", experimentalDecorators: true, useDefineForClassFields: false },
+  }),
   "fields/src/index.ts": `export { Fields } from "./Fields"\n`,
   "fields/src/Fields.ts": `import { Component } from "@angular/core"
 

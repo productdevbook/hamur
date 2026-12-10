@@ -49,12 +49,19 @@ export default class FieldsPage {}
   const build = await run(dir, [process.execPath, bin, "build"])
   expect(build.code, build.output).toBe(0)
   const server = await import(join(dir, ".output/server/index.mjs"))
-  const response = await server.default.fetch(new Request("http://localhost/fields", { headers: { accept: "text/html" } }))
+  const response = await server.default.fetch(
+    new Request("http://localhost/fields", { headers: { accept: "text/html" } }),
+  )
   expect(await response.text()).toContain("Set from the base constructor")
 
   await Bun.write(join(source, "src/Wrong.ts"), `export const wrong: number = "x"\n`)
-  await Bun.write(join(source, "src/index.ts"), `export { Fields, FIELDS } from "./Fields"\nexport { wrong } from "./Wrong"\n`)
+  await Bun.write(
+    join(source, "src/index.ts"),
+    `export { Fields, FIELDS } from "./Fields"\nexport { wrong } from "./Wrong"\n`,
+  )
   const wrong = await run(dir, [process.execPath, "run", "typecheck"])
   expect(wrong.code).not.toBe(0)
-  expect(wrong.output.split("\n").filter((line) => line.includes("Wrong.ts") && line.includes("TS2322"))).toHaveLength(1)
+  expect(wrong.output.split("\n").filter((line) => line.includes("Wrong.ts") && line.includes("TS2322"))).toHaveLength(
+    1,
+  )
 }, 300_000)

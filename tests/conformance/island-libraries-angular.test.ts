@@ -50,9 +50,10 @@ describe("island libraries · Angular islands of a layer beside the app, on an A
 
   const ngc = async (project: string) => {
     await mkdir(join(app.root, "node_modules/@types"), { recursive: true })
-    await symlink(join(import.meta.dir, "../../node_modules/@types/bun"), join(app.root, "node_modules/@types/bun")).catch(
-      () => {},
-    )
+    await symlink(
+      join(import.meta.dir, "../../node_modules/@types/bun"),
+      join(app.root, "node_modules/@types/bun"),
+    ).catch(() => {})
     const bin = join(app.root, "node_modules/@angular/compiler-cli/bundles/src/bin/ngc.js")
     const proc = Bun.spawn([process.execPath, bin, "-p", project, "--pretty", "false"], {
       cwd: app.root,
