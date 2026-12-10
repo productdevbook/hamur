@@ -6,9 +6,9 @@
   import type { RadioGroupRootProps } from '../types'
   import { radioGroupPrimitive as primitive } from '@hamur/ui-dom/radio-group'
 
-  let { value = $bindable(), value: valueProp, defaultValue, onValueChange, disabled, readOnly, required, name, form, inputRef, ref = $bindable(null), ...rest }: RadioGroupRootProps<Value> = $props()
+  let { value = $bindable(), value: valueProp, defaultValue, onValueChange, valueChangeAction, onActionError, disabled, readOnly, required, name, form, inputRef, ref = $bindable(null), ...rest }: RadioGroupRootProps<Value> = $props()
   const uid = $props.id()
-  const options = () => ({ value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next }, disabled, readOnly, required, name, form, inputRef })
+  const options = () => ({ value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next }, valueChangeAction: valueChangeAction as any, onActionError, disabled, readOnly, required, name, form, inputRef })
   const instance = usePrimitive(primitive, options, uid)
   provideInstance(instance)
   const hooked = useRadioGroup(instance, uid, options, () => rest)

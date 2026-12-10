@@ -6,6 +6,14 @@ export interface RadioGroupState {
   required: boolean
 }
 
+/** The state `valueChangeAction` adds (decision 210). */
+export interface RadioGroupActionState {
+  /** Whether a `valueChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last run failed, until the next change starts. */
+  actionError: unknown
+}
+
 export const radioGroupStateAttributes = fieldValidityMapping
 
 /** The state object of the group, filling the `undefined` flags with `false`. */

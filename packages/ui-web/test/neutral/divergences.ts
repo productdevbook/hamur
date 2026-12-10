@@ -141,6 +141,12 @@ export const noRender = [
   '<Radio.Root /> > prop: onClick > does not propagate to ancestors when stopPropagation() is called (nativeButton=true)',
   '<Radio.Root /> > prop: onClick > propagates a single click event to ancestors per user click (nativeButton=false)',
   '<Radio.Root /> > prop: onClick > propagates a single click event to ancestors per user click (nativeButton=true)',
+  '<RadioGroup /> > Fieldset > keeps inputRef available after an ancestor fieldset is enabled',
+  '<RadioGroup /> > Fieldset > labels the radio group from the fieldset legend',
+  '<RadioGroup /> > Fieldset > updates label precedence without retaining replaced or unmounted IDs',
+  '<RadioGroup /> > cleans up inputRef bindings when selecting, clearing, and unmounting',
+  '<RadioGroup /> > points inputRef to the first radio input when nativeButton wraps a button',
+  '<RadioGroup /> > skips disabled radios when assigning inputRef',
   '<Switch.Root /> > Field > Field.Description',
   '<Switch.Root /> > Field > Field.Label > explicit association > when rendering a non-native button',
   '<Switch.Root /> > Field > Field.Label > explicit association > when rendering a non-native label',
@@ -218,6 +224,7 @@ export const customElementRef = [
   '<Fieldset.Legend /> > Base UI component API > ref > attaches the ref',
   '<Radio.Indicator /> > Base UI component API > ref > attaches the ref',
   '<Radio.Root /> > Base UI component API > ref > attaches the ref',
+  '<RadioGroup /> > Base UI component API > ref > attaches the ref',
   '<Switch.Root /> > Base UI component API > ref > attaches the ref',
   '<Switch.Thumb /> > Base UI component API > ref > attaches the ref',
   '<NumberField.Group /> > Base UI component API > ref > attaches the ref',
@@ -423,6 +430,12 @@ export const absentPartKeepsElement = [
   '<Form /> > re-runs an onBlur cross-field validator on submit',
   '<Form /> > removes the previous registered field id when another control takes over',
   '<Form /> > retires a stale async validation result on the next submit',
+  '<RadioGroup /> > Form > appends the id attribute of the error to aria-describedby of individual radios',
+  '<RadioGroup /> > Form > clears external errors on change',
+  '<RadioGroup /> > Form > clears required validation when a value is selected',
+  '<RadioGroup /> > Form > submits null when the selected radio in a required group is disabled, matching native validity',
+  '<RadioGroup /> > Form > triggers native HTML validation on submit',
+  '<RadioGroup /> > Form > validates when inputRef is a function',
   '<Switch.Root /> > Field > prop: validationMode=onSubmit',
   '<Switch.Root /> > Form > clears external errors on change',
   '<Switch.Root /> > Form > triggers native HTML validation on submit',
@@ -547,6 +560,17 @@ export const noHiddenInput = [
   '<Field.Root /> > prop: validate > unmounted fields are excluded from the validate fn',
   '<Field.Root /> > prop: validateDebounceTime > should debounce validation for field-aware controls',
   '<Radio.Root /> > updates fallback `aria-labelledby` when the hidden input id changes',
+  '<RadioGroup /> > Field > Field.Root > should receive name prop from Field.Root',
+  '<RadioGroup /> > Field > passes the `name` prop to the radio input',
+  '<RadioGroup /> > detaches inputRef when a radio selected after mount unmounts',
+  '<RadioGroup /> > detaches inputRef when its current radio unmounts',
+  '<RadioGroup /> > keeps inputRef pointing to the first radio when the value is cleared',
+  '<RadioGroup /> > points inputRef to the checked radio input when present',
+  '<RadioGroup /> > prop: disabled > should have the `aria-disabled` attribute',
+  '<RadioGroup /> > prop: onValueChange > does not change state when canceled via a hidden input click',
+  '<RadioGroup /> > should set the name attribute on each radio input',
+  '<RadioGroup /> > should update its state if the underlying input is toggled',
+  '<RadioGroup /> > supports inputRef as a function',
   '<Switch.Root /> > Field > should receive name prop from Field.Root',
   '<Switch.Root /> > extra props > updates fallback `aria-labelledby` when the hidden input id changes',
   '<Switch.Root /> > hidden input size > grows from zero size to an on-screen 1px box when reported invalid',
@@ -602,6 +626,9 @@ export const noHiddenInput = [
   '<CheckboxGroup /> > Field.Label > explicit association',
   '<CheckboxGroup /> > Field.Label > implicit association',
   '<Field.Item /> > associates a Field.Item label with a parent checkbox',
+  '<RadioGroup /> > Field > Field.Label > associates explicitly',
+  '<RadioGroup /> > prop: onValueChange > does not change state when canceled via a root click',
+  '<RadioGroup /> > prop: onValueChange > does not change state when canceled via arrow key navigation',
   'useCheckboxGroupParent > does not select a child without an identifying value',
   'useCheckboxGroupParent > references the exposed child rather than its custom-id input without nativeButton',
 ]
@@ -617,11 +644,15 @@ export const disabledIsOption = [
   // A disabled form-associated element takes no focus in a browser: `focus()` leaves it unfocused,
   // and one disabled while focused loses focus (they pass in jsdom).
   '<Radio.Root /> > prop: disabled > does not acquire the field focused state when focused programmatically',
+  '<RadioGroup /> > Field > [data-focused] without a blur event > is not acquired when focus lands on a disabled radio',
+  '<RadioGroup /> > Field > [data-focused] without a blur event > is not reacquired when a radio disabled while focused is refocused',
+  '<RadioGroup /> > Field > [data-focused] without a blur event > is reacquired when a radio that kept focus while disabled is re-enabled',
   // A disabled radio matches `:disabled`, so the roving stop leaves it: kept on a checked disabled
   // radio, it would take the group out of the tab order, as the browser skips that element.
   '<Radio.Root /> > prop: disabled > keeps the tab stop on a checked radio that is disabled',
   // The radio disabled while focused loses focus in a browser, and the arrow key has no radio to
   // move from (jsdom keeps the focus, but the group's stop has left the `:disabled` radio).
+  '<RadioGroup /> > Field > [data-focused] without a blur event > is reacquired when an arrow key moves focus from a disabled radio to an enabled sibling',
 ]
 
 /**
@@ -630,8 +661,10 @@ export const disabledIsOption = [
  */
 export const partOwnsRole = [
   '<Checkbox.Root /> > extra props > can override the built-in attributes',
+  '<RadioGroup /> > extra props > can override the built-in attributes',
   '<Switch.Root /> > extra props > should override the built-in attributes',
   // The radio's `tabindex` is the group's roving tab index, not the author's.
+  '<RadioGroup /> > prop: disabled > lets a tabIndex prop override the disabled group tab index',
   // The scroll area parts own their `aria-hidden`, and the viewport its `tabindex` (from whether it scrolls)
   '<ScrollArea.Corner /> > allows overriding aria-hidden',
   '<ScrollArea.Scrollbar /> > allows overriding aria-hidden',
@@ -710,6 +743,7 @@ export const noStateCallback = [
   '<Toggle /> prop: pressedChangeAction > keeps actionError in the render state until the next change starts',
   '<ToggleGroup /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
   '<CheckboxGroup /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
+  '<RadioGroup /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
 ]
 
 /**
@@ -735,6 +769,7 @@ export const noControlledMode = [
   '<Toggle /> prop: pressedChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<ToggleGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<CheckboxGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<RadioGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Collapsible.Root /> > open state > does not change controlled open state without an external update',
   '<Collapsible.Panel /> > prop: hiddenUntilFound > re-collapses the panel when the open state never arrives',
   '<Collapsible.Panel /> > prop: hiddenUntilFound > re-collapses a keyframe panel when the open state never arrives',
@@ -749,6 +784,7 @@ export const noControlledMode = [
   '<Tabs.List /> > roving focus after tab removal > keeps tracking a successor through subsequent removals',
   // The arrow key checks `c`, and the group's `value="b"` is not written again: once `c` leaves,
   // no radio is checked and the stop falls back to the first.
+  '<RadioGroup /> > item removal > moves the tab stop to the checked radio when the highlighted radio is removed',
 ]
 
 /**
@@ -795,12 +831,14 @@ export const reactPortal = [
   '<Slider.Label /> > focuses the thumb in its shadow root when the outer document has a matching ID',
   '<Slider.Label /> > focuses a thumb in the light DOM from a label in a shadow root',
   // The portaled radio is outside its RadioGroup and Field in the document, so it joins neither.
+  '<RadioGroup /> > Form > includes a context-portaled radio without native form association in onFormSubmit',
   // A checkbox or a Field portaled out of its group or Form joins neither: the submitted value
   // leaves it out, or the Form has no field.
   '<CheckboxGroup /> > Form values > includes a group fully portaled outside the form element',
   '<CheckboxGroup /> > Form values > includes a context-portaled checkbox without native form association',
   '<CheckboxGroup /> > Form values > includes a portaled checkbox explicitly associated with the Form',
   '<CheckboxGroup /> > Form > validates and focuses required portaled checkboxes within the form',
+  '<RadioGroup /> > Form > includes a group fully portaled outside the form element in onFormSubmit',
   '<Form /> > keeps the registration-order focus fallback stable across disconnected trees',
 ]
 

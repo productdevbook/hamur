@@ -1,5 +1,7 @@
 'use client'
-import type * as React from 'react'
+import * as React from 'react'
+import { setActionScope } from '@hamur/ui-core/action'
+import type { ActionDetails } from '@hamur/ui-core/action'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { RadioGroupFieldLink, radioGroupPrimitive, radioGroupTags } from '@hamur/ui-dom/radio-group'
 import { createParts, holdWrites, memo, rootId, useSelect } from '../internals/primitive'
@@ -48,6 +50,9 @@ export const radioGroupField: RootCapability = (instance, _options, props) => {
 const parts = createParts(radioGroupPrimitive, radioGroupTags, radioGroupField)
 parts.Root.displayName = 'RadioGroup'
 
+// An action prop runs in a Transition, as React's `*Action` props do (decision 210, row 18).
+setActionScope(React.startTransition)
+
 /**
  * Provides shared state to a series of radio buttons.
  * Renders a `<div>` element.
@@ -67,6 +72,14 @@ export interface RadioGroupState extends FieldRootState {
    * Whether the user must tick a radio button within the group before submitting a form.
    */
   required: boolean
+  /**
+   * Whether a `valueChangeAction` run is pending or waiting.
+   */
+  pending: boolean
+  /**
+   * The reason the last `valueChangeAction` run failed, until the next change starts.
+   */
+  actionError: unknown
 }
 
 export interface RadioGroupProps<Value = any> extends Omit<
@@ -113,6 +126,25 @@ export interface RadioGroupProps<Value = any> extends Omit<
    * Callback fired when the value changes.
    */
   onValueChange?: ((value: Value, eventDetails: RadioGroup.ChangeEventDetails) => void) | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the group shows the new value and has `data-pending`;
+   * when it rejects, the group shows the last confirmed value again.
+   * It runs inside `startTransition`.
+   */
+  valueChangeAction?:
+    | ((
+        value: Value,
+        eventDetails: ActionDetails<RadioGroup.ChangeEventDetails>,
+      ) => unknown | Promise<unknown>)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?:
+    | ((error: unknown, eventDetails: RadioGroup.ChangeEventDetails) => void)
+    | undefined
   /**
    * A ref to access the hidden input element.
    */
