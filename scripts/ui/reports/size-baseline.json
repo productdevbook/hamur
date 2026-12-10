@@ -1619,8 +1619,8 @@
       "gzip": 32910
     },
     "media-player": {
-      "min": 194610,
-      "gzip": 52056
+      "min": 196339,
+      "gzip": 52578
     },
     "mention-input": {
       "min": 389266,
@@ -1819,8 +1819,8 @@
       "gzip": 44764
     },
     "toggle": {
-      "min": 78671,
-      "gzip": 24084
+      "min": 79339,
+      "gzip": 24338
     },
     "toggle-group": {
       "min": 81299,

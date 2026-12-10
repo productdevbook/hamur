@@ -431,8 +431,8 @@
   },
   "angular/toggle": {
     "decision": "210",
-    "from": 22696,
-    "to": 24084
+    "from": 24084,
+    "to": 24338
   },
   "solid/toggle": {
     "decision": "210",
@@ -2773,5 +2773,10 @@
     "decision": "210",
     "from": 30581,
     "to": 32154
+  },
+  "angular/media-player": {
+    "decision": "210",
+    "from": 52056,
+    "to": 52578
   }
 }
