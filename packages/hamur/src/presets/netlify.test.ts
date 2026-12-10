@@ -362,6 +362,36 @@ describe("one entry per path in _redirects and _headers", () => {
     }
   })
 
+  test("a path the redirects file lists gets no second line from a route rule or from app.trailingSlash", async () => {
+    const entries = [
+      { from: "/guides", to: "/guides/introduction/", status: 302 },
+      { from: "/old", to: "/elsewhere", status: 301 },
+    ]
+    for (const [preset, out] of [
+      ["netlify", "dist/_redirects"],
+      ["cloudflare", ".output/public/_redirects"],
+    ] as const) {
+      const app = await built(
+        preset,
+        { "/old": { redirect: "/new" } },
+        {
+          extra: `, redirects: "redirects.json", app: { trailingSlash: "always" }`,
+          files: {
+            "redirects.json": JSON.stringify(entries),
+            "app/pages/guides/index.ts": `export default () => "<h1>guides</h1>";`,
+          },
+        },
+      )
+      try {
+        expect(await Bun.file(join(app.root, out)).text()).toBe(
+          "/guides /guides/introduction/ 302\n/old /elsewhere 301\n/about /about/ 308\n",
+        )
+      } finally {
+        await app.cleanup()
+      }
+    }
+  })
+
   test("app.history hash ends _redirects with a rewrite of every path to index.html", async () => {
     const app = await built(
       "netlify",
