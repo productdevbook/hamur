@@ -10,6 +10,7 @@ import {
   buildLabels,
   buildProbes,
   buildText,
+  capitalize,
   localeChain,
   parseAnnotations,
   parseCharacterLabels,
@@ -110,7 +111,7 @@ export async function generate(): Promise<LocaleReport[]> {
     const chain = await Promise.all(codes.filter((code) => code !== 'root').map(annotationsOf))
     const { names, tags, fallbacks } = buildText(rows, chain, english)
     const { labels, native } = buildLabels(await Promise.all(codes.filter((code) => code !== 'root').map(labelsOf)), root)
-    const source = `import { create } from '../create'\n\nexport default create(\n  ${JSON.stringify(id)},\n  ${JSON.stringify(labels)},\n  [\n${names.map((name) => `    ${JSON.stringify(name)},`).join('\n')}\n  ],\n  [\n${tags.map((tag) => `    ${JSON.stringify(tag)},`).join('\n')}\n  ],\n)\n`
+    const source = `import { create } from '../create'\n\nexport default create(\n  ${JSON.stringify(id)},\n  ${JSON.stringify(labels.map((label) => capitalize(label, id)))},\n  [\n${names.map((name) => `    ${JSON.stringify(name)},`).join('\n')}\n  ],\n  [\n${tags.map((tag) => `    ${JSON.stringify(tag)},`).join('\n')}\n  ],\n)\n`
     await writeFile(join(OUT, `${id}.ts`), source)
     reports.push({ id, emojis: rows.length, fallbacks, nativeLabels: native })
   })

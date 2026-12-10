@@ -265,3 +265,10 @@ export function buildLabels(chain: Map<string, string>[], root: Map<string, stri
   })
   return { labels, native }
 }
+
+export function capitalize(label: string, locale: string): string {
+  const first = label.codePointAt(0)
+  if (first === undefined) return label
+  const head = String.fromCodePoint(first)
+  return head.toLocaleUpperCase(locale) + label.slice(head.length)
+}

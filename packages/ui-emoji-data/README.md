@@ -46,8 +46,8 @@ anywhere in that chain keeps the English name and keywords, so a locale is never
 
 Group labels come from the character labels in CLDR's `main/<locale>.xml`, resolved through the same chain and ending at the
 root locale, whose labels are English: `smiley` for Smileys & Emotion, `person` for People & Body, then `animals_nature`,
-`food_drink`, `travel_places`, `activities`, `objects`, `symbols` and `flags`. They are CLDR's words as written (lowercase, and
-singular for `activity`, `object` and `symbol`); a picker that wants capitals or other words overrides them with its `labels`.
+`food_drink`, `travel_places`, `activities`, `objects`, `symbols` and `flags`. They are CLDR's words, singular for `activity`, `object` and `symbol`, with the first letter capitalised by the
+locale's own rules (scripts without case are left as they are); a picker that wants other words overrides them with its `labels`.
 107 locales have a label of their own for all nine groups. Of the rest, 12 have eight (the ninth, `smiley`, is the root value
 CLDR itself inherits), 7 have five to seven, and 15 have none in CLDR and use the root English labels.
 

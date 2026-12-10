@@ -111,6 +111,24 @@ describe('group labels', () => {
     expect(report.find((row) => row.id === 'de')?.nativeLabels).toBe(GROUP_IDS.length)
   })
 
+  it('start with a capital where the script has case', () => {
+    expect(load('en').groups.map((group: any) => group.label)).toEqual([
+      'Smiley',
+      'Person',
+      'Animal or nature',
+      'Food & drink',
+      'Travel or place',
+      'Activity',
+      'Object',
+      'Symbol',
+      'Flags',
+    ])
+    expect(load('tr').groups[5].label).toBe('Aktivite')
+    for (const { id } of LOCALES) {
+      for (const { label } of load(id).groups) expect(label.charAt(0)).toBe(label.charAt(0).toLocaleUpperCase(id))
+    }
+  })
+
   it('resolve through the parent chain', () => {
     expect(load('pt-PT').groups.map((group: any) => group.label)).toHaveLength(GROUP_IDS.length)
     expect(report.find((row) => row.id === 'zh-Hant-HK')?.nativeLabels).toBeGreaterThan(0)

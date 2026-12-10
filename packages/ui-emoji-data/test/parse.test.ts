@@ -4,6 +4,7 @@ import {
   buildLabels,
   buildProbes,
   buildText,
+  capitalize,
   groupId,
   localeChain,
   parseAnnotations,
@@ -200,6 +201,21 @@ describe('character labels', () => {
     expect(result.labels[5]).toBe('Aktivit\u00e4ten')
     expect(result.labels[8]).toBe('root flags')
     expect(result.native).toBe(2)
+  })
+})
+
+describe('capitalize', () => {
+  it('upper-cases the first letter by the rules of the locale', () => {
+    expect(capitalize('animal or nature', 'en')).toBe('Animal or nature')
+    expect(capitalize('izmir', 'en')).toBe('Izmir')
+    expect(capitalize('izmir', 'tr')).toBe('\u0130zmir')
+  })
+
+  it('handles a first letter outside the BMP and leaves scripts without case alone', () => {
+    expect(capitalize('\u{1E922}x', 'ff-Adlm')).toBe('\u{1E900}x')
+    expect(capitalize('\u65D7', 'ja')).toBe('\u65D7')
+    expect(capitalize('\u{1F3F3} flag', 'en')).toBe('\u{1F3F3} flag')
+    expect(capitalize('', 'en')).toBe('')
   })
 })
 
