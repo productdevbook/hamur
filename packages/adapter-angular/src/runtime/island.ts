@@ -78,7 +78,18 @@ export function hydrateIsland(
   props: Record<string, unknown>,
   ctx: IslandContext,
 ): Promise<void> {
+  markServerContents(el.ownerDocument)
   return start(el, component, props, ctx, true)
+}
+
+/**
+ * Angular hydrates only a document whose body holds the `<!--nghm-->` comment its server render writes. The page of another
+ * library has none, as an island's render leaves it out: the island's own server HTML is what it hydrates.
+ */
+function markServerContents(document: Document): void {
+  for (const node of document.body.childNodes)
+    if (node.nodeType === Node.COMMENT_NODE && node.textContent?.trim() === "nghm") return
+  document.body.prepend(document.createComment("nghm"))
 }
 
 /** Mounts the island into `el` in place of the fallback it holds. */
