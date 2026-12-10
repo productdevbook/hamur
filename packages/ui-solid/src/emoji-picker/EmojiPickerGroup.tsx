@@ -24,7 +24,11 @@ export function EmojiPickerGroup(props: EmojiPickerGroupProps): JSX.Element {
       get children() {
         return (
           props.children ?? [
-            createComponent(EmojiPickerGroupLabel, { group: props.group }),
+            createComponent(EmojiPickerGroupLabel, {
+              get group() {
+                return props.group
+              },
+            }),
             createComponent(For, {
               get each() {
                 return props.group.rows

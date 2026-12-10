@@ -280,7 +280,18 @@ const schedulerNoChildrenFunction = [
   '<Scheduler /> > touch > takes longPressDelay as the hold',
 ]
 
+/** The EmojiPicker: no `renderToString` (`serverRendering`), no hidden input (`noHiddenInput`), no `render` prop on ActiveEmoji (`noRender`), and an absent Loading, Empty or SearchClear keeps its element, `hidden` (`absentPartKeepsElement`). */
+const emojiPicker = [
+  '<EmojiPicker /> > roles and ARIA > renders the grid on the server',
+  '<EmojiPicker /> > selection > submits the chosen emoji with its form through a hidden input',
+  '<EmojiPicker /> > groups, recent and version > shows the highlighted emoji in the ActiveEmoji part',
+  '<EmojiPicker /> > data > shows the Loading part and data-loading while a function loads, then the grid',
+  '<EmojiPicker /> > search > shows the Empty part and data-empty when nothing matches',
+  '<EmojiPicker /> > search > clears the search with the clear button and focuses the search',
+]
+
 export const pickersDivergences = [
+  ...emojiPicker,
   ...serverRendering,
   ...noHiddenInput,
   ...absentPartKeepsElement,
