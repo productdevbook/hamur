@@ -1,3 +1,4 @@
+import type { ChangeAction } from './action'
 import type { PartTree } from './primitive'
 import { createChangeEventDetails, REASONS, toNativeEvent } from './events'
 import type { ChangeEventDetails } from './events'
@@ -12,6 +13,14 @@ import type { Props } from './props'
 export interface ToggleState {
   pressed: boolean
   disabled: boolean
+}
+
+/** The state `pressedChangeAction` adds (decision 210). */
+export interface ToggleActionState {
+  /** Whether a `pressedChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last run failed, until the next change starts. */
+  actionError: unknown
 }
 
 export interface ToggleOptions<Reason extends string = typeof REASONS.none> {
@@ -132,11 +141,24 @@ function toggleParent(): Behavior<
 }
 
 const toggleOptions = /* @__PURE__ */ defineOptions({
-  pressed: /* @__PURE__ */ opt.boolean({
-    controlled: true,
-    default: false,
-    reasons: [REASONS.none],
-    doc: 'Whether the toggle button is currently pressed.',
+  pressed: /* @__PURE__ */ opt.action(
+    /* @__PURE__ */ opt.boolean({
+      controlled: true,
+      default: false,
+      reasons: [REASONS.none],
+      doc: 'Whether the toggle button is currently pressed.',
+    }),
+  ),
+  pressedChangeAction: /* @__PURE__ */ opt.value<
+    ChangeAction<boolean, ChangeDetails<typeof REASONS.none>>
+  >({
+    action: true,
+    doc: 'An async function run after `onPressedChange` with the new value and its details, which carry a `signal`. While its promise is pending, the toggle shows the new value and has `data-pending`; when it rejects, the toggle shows the last confirmed value again.',
+  }),
+  onActionError: /* @__PURE__ */ opt.value<
+    (error: unknown, details: ChangeDetails<typeof REASONS.none>) => void
+  >({
+    doc: 'Called with the reason when `pressedChangeAction` fails. Without it, the error is reported with `reportError`.',
   }),
   disabled: /* @__PURE__ */ opt.boolean({
     default: false,
@@ -153,6 +175,8 @@ const toggleOptions = /* @__PURE__ */ defineOptions({
 
 interface ToggleView {
   readonly pressed: boolean
+  readonly pending?: boolean
+  readonly actionError?: unknown
   readonly parent: ToggleParent
   readonly group: Linked<ToggleGroupShape> | undefined
   readonly tabStop: boolean
@@ -232,13 +256,16 @@ export const togglePrimitive = /* @__PURE__ */ definePrimitive({
         'aria-pressed': (state, options) => String(isPressed(state, options)),
         'data-pressed': (state, options) => present(isPressed(state, options)),
         'data-disabled': (state, options) => present(isDisabled(state, options)),
+        'data-pending': (state: ToggleView) => present(state.pending === true),
       },
       press({ state, options, api }, event) {
         if (!isDisabled(state, options)) api.toggle(event)
       },
-      state: (state, options): ToggleState => ({
+      state: (state: ToggleView, options: ToggleFlags): ToggleState & ToggleActionState => ({
         pressed: isPressed(state, options),
         disabled: isDisabled(state, options),
+        pending: state.pending === true,
+        actionError: state.actionError,
       }),
     }),
   }),
@@ -260,6 +287,7 @@ export const toggleDocs = {
       attributes: {
         'data-pressed': 'Present when the toggle button is pressed.',
         'data-disabled': 'Present when the toggle button is disabled.',
+        'data-pending': 'Present while a `pressedChangeAction` run is pending or waiting.',
       },
       accepted: ['type', 'form'],
       props: {
