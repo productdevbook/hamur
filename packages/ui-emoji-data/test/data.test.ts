@@ -100,10 +100,20 @@ describe('regional variants', () => {
     expect(names('es-419')).not.toBe(names('es'))
     expect(names('zh-Hant')).not.toBe(names('zh'))
   })
+})
 
-  it('use the parent labels for the groups', () => {
-    expect(load('pt-PT').groups[0].label).toBe(load('pt').groups[0].label)
-    expect(load('zh-Hant-HK').groups[0].label).toBe(load('zh-Hant').groups[0].label)
+describe('group labels', () => {
+  const report: { id: string; nativeLabels: number }[] = JSON.parse(readFileSync(REPORT, 'utf8'))
+
+  it('come from CLDR in the locale itself where it has them', () => {
+    expect(load('de').groups[5].label).toBe('Aktivit\u00e4ten')
+    expect(load('de').groups[3].label).toBe('Essen & Trinken')
+    expect(report.find((row) => row.id === 'de')?.nativeLabels).toBe(GROUP_IDS.length)
+  })
+
+  it('resolve through the parent chain', () => {
+    expect(load('pt-PT').groups.map((group: any) => group.label)).toHaveLength(GROUP_IDS.length)
+    expect(report.find((row) => row.id === 'zh-Hant-HK')?.nativeLabels).toBeGreaterThan(0)
   })
 })
 

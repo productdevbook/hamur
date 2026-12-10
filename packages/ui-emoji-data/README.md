@@ -22,16 +22,34 @@ Locales (141): `af`, `ak`, `am`, `ar`, `as`, `ast`, `az`, `ba`, `be`, `bew`, `bg
 
 These are every CLDR 49 language with emoji annotations, plus the regional and script variants that have a file of their own with
 real differences: `en-GB`, `es-419`, `fr-CA`, `pt-PT`, `zh-Hant`, `zh-Hant-HK`, `sr-Latn`, `yue-Hans`, `hi-Latn`, `pa-Arab`,
-`kk-Arab` and `ff-Adlm`. A variant falls back to its parent (`pt-PT` to `pt`) before English. Left out because almost nothing
-is translated (over 90% of the names would be English): `doi`, `ff`, `mai`, `sa`, `tt`, `ceb`, `ckb`, `mni`, `vec`, `cop`,
+`kk-Arab` and `ff-Adlm`. Not shipped, because over 90% of the names are missing in CLDR 49: `doi`, `ff`, `mai`, `sa`, `tt`, `ceb`, `ckb`, `mni`, `vec`, `cop`,
 `bgn`, `su`, `syr` and `pap`.
 
 Each locale module is small: the emoji, their groups, versions and skin variants live once in a shared module, and a locale
 adds its names, keywords and group labels. `import data from '@hamur/emoji-data/<locale>'` still returns a full `EmojiData`.
-Group labels are translated for `en`, `en-GB`, `de`, `es`, `es-419`, `fr`, `fr-CA`, `ja`, `pt`, `pt-PT`, `tr`, `zh`, `zh-Hant` and
-`zh-Hant-HK`; the other locales have English labels, which the picker's `labels` can override. Locales where more than a fifth of
-the names are still English (`ia`, `ff-Adlm`, `kaa`, `hi-Latn`, `oc`, `ccp`, `rhg`, `sat`, `blo`, `ast`, `bew`, `ku`, `pa-Arab`
-and others) keep the English name and keywords for those emoji; `bun run generate` prints the share per locale.
+
+## Coverage
+
+Names and keywords come from the CLDR annotations and annotationsDerived files, resolved through CLDR's own inheritance: the
+locale, then its parent from `parentLocales` in `supplementalData.xml` or by dropping the last subtag (`en-GB` to `en_001` to
+`en`, `nn` to `no`, `hi-Latn` to `en_IN` to `en`), and so on. Nothing is translated or invented here. An emoji with no name
+anywhere in that chain keeps the English name and keywords, so a locale is never missing an entry, but it can show English text.
+
+- 84 of the 141 locales name every emoji from CLDR. 23 more are missing at most 1% (18 emoji at most).
+- Partial, with the share of emoji still in English below 20%: `mi` 19%, `om` 16%, `qu` and `br` 15%, `ak`, `da`, `frr` and `ig` 14%,
+  `lij` 6%.
+- Mostly English, with the share of emoji still in English: `ast` 85%, `bew` 85%, `ku` 84%, `ia` 82%, `ff-Adlm` 81%, `kaa` 78%, `oc` 74%,
+  `ccp` 74%, `rhg` 71%, `sat` 70%, `blo` 69%, `kl` 38%, `kab` 35%, `quc`, `nso`, `tn`, `pa-Arab`, `lb`, `rw`, `tg`, `ug`, `xh` and
+  `mt` 33%, `wo` 31%, `sc` 28%.
+- Not shipped, because over 90% of the names are missing in CLDR 49: `doi`, `ff`, `mai`, `sa`, `tt`, `ceb`, `ckb`, `mni`, `vec`,
+  `cop`, `bgn`, `su`, `syr` and `pap`.
+
+Group labels come from the character labels in CLDR's `main/<locale>.xml`, resolved through the same chain and ending at the
+root locale, whose labels are English: `smiley` for Smileys & Emotion, `person` for People & Body, then `animals_nature`,
+`food_drink`, `travel_places`, `activities`, `objects`, `symbols` and `flags`. They are CLDR's words as written (lowercase, and
+singular for `activity`, `object` and `symbol`); a picker that wants capitals or other words overrides them with its `labels`.
+107 locales have a label of their own for all nine groups. Of the rest, 12 have eight (the ninth, `smiley`, is the root value
+CLDR itself inherits), 7 have five to seven, and 15 have none in CLDR and use the root English labels.
 
 ```ts
 interface EmojiData {

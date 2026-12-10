@@ -1,24 +1,36 @@
 import { createHash } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { LOCALES } from './sources'
+import { localeChain, parseParentLocales } from './parse'
+import { type Kind, LOCALES } from './sources'
 
 const CLDR = 'https://raw.githubusercontent.com/unicode-org/cldr/release-49/common'
 
-async function hash(kind: string, file: string): Promise<string | undefined> {
+async function fetchBytes(kind: Kind, file: string): Promise<Uint8Array | undefined> {
   const response = await fetch(`${CLDR}/${kind}/${file}.xml`)
   if (response.status === 404) return undefined
   if (!response.ok) throw new Error(`${kind}/${file}: ${response.status}`)
-  return createHash('sha256').update(new Uint8Array(await response.arrayBuffer())).digest('hex')
+  return new Uint8Array(await response.arrayBuffer())
 }
 
+const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
+
 const pins: Record<string, string> = {}
-const jobs = LOCALES.flatMap(({ file }) => ['annotations', 'annotationsDerived'].map((kind) => [kind, file] as const))
+const supplemental = (await fetchBytes('supplemental', 'supplementalData'))!
+pins['supplemental/supplementalData'] = hash(supplemental)
+const parents = parseParentLocales(new TextDecoder().decode(supplemental))
+
+const codes = new Set(LOCALES.flatMap(({ file }) => localeChain(file, parents)))
+const jobs = [...codes].flatMap((code) =>
+  code === 'root'
+    ? [['main', code] as const]
+    : (['annotations', 'annotationsDerived', 'main'] as const).map((kind) => [kind, code] as const),
+)
 for (let at = 0; at < jobs.length; at += 12) {
   await Promise.all(
     jobs.slice(at, at + 12).map(async ([kind, file]) => {
-      const sha256 = await hash(kind, file)
-      if (sha256) pins[`${kind}/${file}`] = sha256
+      const bytes = await fetchBytes(kind, file)
+      if (bytes) pins[`${kind}/${file}`] = hash(bytes)
     }),
   )
 }

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { buildBase, buildProbes, buildText, groupId, parseAnnotations, parseEmojiTest } from '../scripts/parse'
-import { groupLabels } from '../scripts/group-labels'
+import {
+  buildBase,
+  buildLabels,
+  buildProbes,
+  buildText,
+  groupId,
+  localeChain,
+  parseAnnotations,
+  parseCharacterLabels,
+  parseEmojiTest,
+  parseParentLocales,
+} from '../scripts/parse'
 
 const EMOJI_TEST = `# group: Smileys & Emotion
 
@@ -134,11 +144,62 @@ describe('buildText', () => {
   })
 })
 
-describe('groupLabels', () => {
-  it('uses the table, then the parent, then English', () => {
-    expect(groupLabels('de').translated).toBe(true)
-    expect(groupLabels('pt-PT', 'pt')).toMatchObject({ translated: true })
-    expect(groupLabels('sw')).toMatchObject({ translated: false, labels: groupLabels('en').labels })
+const SUPPLEMENTAL = `<supplementalData>
+<parentLocales>
+<parentLocale parent="root" localeRules="nonlikelyScript" locales="sr_Latn zh_Hant"/>
+<parentLocale parent="en_001" locales="en_GB en_AU"/>
+<parentLocale parent="no" locales="nb nn no_NO"/>
+</parentLocales>
+<parentLocales component="collations">
+<parentLocale parent="zh_Hant" locales="yue"/>
+</parentLocales>
+</supplementalData>`
+
+describe('parseParentLocales', () => {
+  const parents = parseParentLocales(SUPPLEMENTAL)
+
+  it('reads the default block only', () => {
+    expect(parents.get('en_GB')).toBe('en_001')
+    expect(parents.get('nn')).toBe('no')
+    expect(parents.get('zh_Hant')).toBe('root')
+    expect(parents.has('yue')).toBe(false)
+  })
+
+  it('builds a chain by explicit parent, then by truncation, up to root', () => {
+    expect(localeChain('en_GB', parents)).toEqual(['en_GB', 'en_001', 'en', 'root'])
+    expect(localeChain('zh_Hant_HK', parents)).toEqual(['zh_Hant_HK', 'zh_Hant', 'root'])
+    expect(localeChain('nn', parents)).toEqual(['nn', 'no', 'root'])
+    expect(localeChain('sr_Latn', parents)).toEqual(['sr_Latn', 'root'])
+    expect(localeChain('de', parents)).toEqual(['de', 'root'])
+  })
+})
+
+describe('character labels', () => {
+  const xml = `<ldml><characterLabels>
+<characterLabelPattern type="all">{0} all</characterLabelPattern>
+<characterLabel type="activities">Aktivit\u00e4ten</characterLabel>
+<characterLabel type="food_drink">Essen &amp; Trinken</characterLabel>
+<characterLabel type="flags" alt="variant">Fahnen</characterLabel>
+<characterLabel type="objects">\u2191\u2191\u2191</characterLabel>
+</characterLabels></ldml>`
+
+  it('reads labels, decodes entities, skips alternates and inherit markers', () => {
+    const labels = parseCharacterLabels(xml)
+    expect([...labels]).toEqual([
+      ['activities', 'Aktivit\u00e4ten'],
+      ['food_drink', 'Essen & Trinken'],
+    ])
+  })
+
+  it('takes each group from the chain, then from root, and counts the native ones', () => {
+    const root = new Map(
+      ['smiley', 'person', 'animals_nature', 'food_drink', 'travel_places', 'activities', 'objects', 'symbols', 'flags'].map((type) => [type, `root ${type}`]),
+    )
+    const result = buildLabels([parseCharacterLabels(xml)], root)
+    expect(result.labels[3]).toBe('Essen & Trinken')
+    expect(result.labels[5]).toBe('Aktivit\u00e4ten')
+    expect(result.labels[8]).toBe('root flags')
+    expect(result.native).toBe(2)
   })
 })
 

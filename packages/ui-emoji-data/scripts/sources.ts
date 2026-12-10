@@ -12,7 +12,6 @@ export interface Source {
 export interface LocaleSource {
   id: string
   file: string
-  parent?: string
 }
 
 const CLDR = 'https://raw.githubusercontent.com/unicode-org/cldr/release-49/common'
@@ -31,27 +30,24 @@ so sq sr sv sw ta te tg th ti tk tn to tr ug uk ur uz vi wo xh yo yue zh zu
   .trim()
   .split(/\s+/)
 
-const VARIANTS: LocaleSource[] = [
-  { id: 'en-GB', file: 'en_GB', parent: 'en' },
-  { id: 'es-419', file: 'es_419', parent: 'es' },
-  { id: 'fr-CA', file: 'fr_CA', parent: 'fr' },
-  { id: 'pt-PT', file: 'pt_PT', parent: 'pt' },
-  { id: 'zh-Hant', file: 'zh_Hant' },
-  { id: 'zh-Hant-HK', file: 'zh_Hant_HK', parent: 'zh-Hant' },
-  { id: 'sr-Latn', file: 'sr_Latn' },
-  { id: 'yue-Hans', file: 'yue_Hans' },
-  { id: 'hi-Latn', file: 'hi_Latn' },
-  { id: 'pa-Arab', file: 'pa_Arab' },
-  { id: 'kk-Arab', file: 'kk_Arab' },
-  { id: 'ff-Adlm', file: 'ff_Adlm' },
+const VARIANTS = [
+  'en-GB',
+  'es-419',
+  'fr-CA',
+  'pt-PT',
+  'zh-Hant',
+  'zh-Hant-HK',
+  'sr-Latn',
+  'yue-Hans',
+  'hi-Latn',
+  'pa-Arab',
+  'kk-Arab',
+  'ff-Adlm',
 ]
 
-export const LOCALES: LocaleSource[] = [
-  ...LANGUAGES.map((id): LocaleSource => (id === 'nn' ? { id, file: id, parent: 'no' } : { id, file: id })),
-  ...VARIANTS,
-]
+export const LOCALES: LocaleSource[] = [...LANGUAGES, ...VARIANTS].map((id) => ({ id, file: id.replaceAll('-', '_') }))
 
-type Kind = 'annotations' | 'annotationsDerived'
+export type Kind = 'annotations' | 'annotationsDerived' | 'main' | 'supplemental'
 
 export function cldrSource(kind: Kind, file: string): Source | undefined {
   const sha256 = (pins as Record<string, string>)[`${kind}/${file}`]

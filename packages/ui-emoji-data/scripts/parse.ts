@@ -1,4 +1,5 @@
 import type { EmojiProbes, EmojiSkinTone } from '../src/types'
+import { GROUP_IDS, GROUP_TYPES } from './group-labels'
 
 export interface TestEntry {
   codePoints: string[]
@@ -208,4 +209,59 @@ export function buildProbes(entries: TestEntry[]): EmojiProbes {
     flag: flag.emoji,
     versions: [...first.entries()].sort((a, b) => a[0] - b[0]).map(([version, entry]) => ({ version, emoji: entry.emoji })),
   }
+}
+
+export function parseParentLocales(xml: string): Map<string, string> {
+  const parents = new Map<string, string>()
+  const block = /<parentLocales>([\s\S]*?)<\/parentLocales>/.exec(xml)
+  if (!block) throw new Error('supplementalData.xml has no default parentLocales block')
+  for (const match of block[1].matchAll(/<parentLocale\s+parent="([^"]+)"[^>]*\slocales="([^"]+)"/g)) {
+    for (const locale of match[2].split(/\s+/)) parents.set(locale, match[1])
+  }
+  return parents
+}
+
+export function localeChain(code: string, parents: Map<string, string>): string[] {
+  const chain = [code]
+  for (let current = code; current !== 'root'; ) {
+    const truncated = current.includes('_') ? current.slice(0, current.lastIndexOf('_')) : 'root'
+    current = parents.get(current) ?? truncated
+    chain.push(current)
+  }
+  return chain
+}
+
+export function parseCharacterLabels(xml: string, into: Map<string, string> = new Map()): Map<string, string> {
+  const block = /<characterLabels>([\s\S]*?)<\/characterLabels>/.exec(xml)
+  if (!block) return into
+  for (const match of block[1].matchAll(/<characterLabel\s+type="([^"]+)"([^>]*)>([^<]*)<\/characterLabel>/g)) {
+    if (/\balt=/.test(match[2])) continue
+    const value = decode(match[3]).trim()
+    if (value === INHERIT) continue
+    into.set(match[1], value === EMPTY ? '' : value)
+  }
+  return into
+}
+
+export interface Labels {
+  labels: string[]
+  native: number
+}
+
+export function buildLabels(chain: Map<string, string>[], root: Map<string, string>): Labels {
+  let native = 0
+  const labels = GROUP_IDS.map((id) => {
+    const type = GROUP_TYPES[id]
+    for (const map of chain) {
+      const value = map.get(type)
+      if (value) {
+        native++
+        return value
+      }
+    }
+    const value = root.get(type)
+    if (!value) throw new Error(`CLDR root has no character label ${type}`)
+    return value
+  })
+  return { labels, native }
 }

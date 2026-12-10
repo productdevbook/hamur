@@ -3,8 +3,19 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { groupLabels } from './group-labels'
-import { type Annotation, buildBase, buildProbes, buildText, parseAnnotations, parseEmojiTest } from './parse'
+import { GROUP_IDS } from './group-labels'
+import {
+  type Annotation,
+  buildBase,
+  buildLabels,
+  buildProbes,
+  buildText,
+  localeChain,
+  parseAnnotations,
+  parseCharacterLabels,
+  parseEmojiTest,
+  parseParentLocales,
+} from './parse'
 import { cldrSource, EMOJI_TEST, EMOJI_VERSION, LOCALES, type Source } from './sources'
 
 const ROOT = resolve(import.meta.dirname, '..')
@@ -32,18 +43,28 @@ async function fetchSource(source: Source): Promise<string> {
   return Buffer.from(bytes).toString('utf8')
 }
 
-const loaded = new Map<string, Promise<Map<string, Annotation>>>()
+const annotations = new Map<string, Promise<Map<string, Annotation>>>()
+const characterLabels = new Map<string, Promise<Map<string, string>>>()
 
-function annotationsOf(id: string): Promise<Map<string, Annotation>> {
-  let promise = loaded.get(id)
+function annotationsOf(code: string): Promise<Map<string, Annotation>> {
+  let promise = annotations.get(code)
   if (!promise) {
-    const { file } = LOCALES.find((locale) => locale.id === id)!
-    const base = cldrSource('annotations', file)!
-    const derived = cldrSource('annotationsDerived', file)
-    promise = Promise.all([fetchSource(base), derived ? fetchSource(derived) : Promise.resolve('')]).then(
+    const base = cldrSource('annotations', code)
+    const derived = cldrSource('annotationsDerived', code)
+    promise = Promise.all([base ? fetchSource(base) : '', derived ? fetchSource(derived) : '']).then(
       ([baseXml, derivedXml]) => parseAnnotations(derivedXml, parseAnnotations(baseXml)),
     )
-    loaded.set(id, promise)
+    annotations.set(code, promise)
+  }
+  return promise
+}
+
+function labelsOf(code: string): Promise<Map<string, string>> {
+  let promise = characterLabels.get(code)
+  if (!promise) {
+    const main = cldrSource('main', code)
+    promise = (main ? fetchSource(main) : Promise.resolve('')).then((xml) => parseCharacterLabels(xml))
+    characterLabels.set(code, promise)
   }
   return promise
 }
@@ -61,13 +82,15 @@ export interface LocaleReport {
   id: string
   emojis: number
   fallbacks: number
-  translatedGroups: boolean
+  nativeLabels: number
 }
 
 export async function generate(): Promise<LocaleReport[]> {
   const entries = parseEmojiTest(await fetchSource(EMOJI_TEST))
   const { rows, groups, droppedMixedTone } = buildBase(entries)
+  const parents = parseParentLocales(await fetchSource(cldrSource('supplemental', 'supplementalData')!))
   const english = await annotationsOf('en')
+  const root = await labelsOf('root')
 
   await rm(OUT, { recursive: true, force: true })
   await mkdir(OUT, { recursive: true })
@@ -82,17 +105,14 @@ export async function generate(): Promise<LocaleReport[]> {
   )
 
   const reports: LocaleReport[] = []
-  await inPool(LOCALES, 8, async ({ id, parent }) => {
-    const chain: Map<string, Annotation>[] = [await annotationsOf(id)]
-    for (let next = parent; next; next = LOCALES.find((locale) => locale.id === next)!.parent) {
-      chain.push(await annotationsOf(next))
-    }
+  await inPool(LOCALES, 8, async ({ id, file }) => {
+    const codes = localeChain(file, parents)
+    const chain = await Promise.all(codes.filter((code) => code !== 'root').map(annotationsOf))
     const { names, tags, fallbacks } = buildText(rows, chain, english)
-    const { labels, translated } = groupLabels(id, parent)
+    const { labels, native } = buildLabels(await Promise.all(codes.filter((code) => code !== 'root').map(labelsOf)), root)
     const source = `import { create } from '../create'\n\nexport default create(\n  ${JSON.stringify(id)},\n  ${JSON.stringify(labels)},\n  [\n${names.map((name) => `    ${JSON.stringify(name)},`).join('\n')}\n  ],\n  [\n${tags.map((tag) => `    ${JSON.stringify(tag)},`).join('\n')}\n  ],\n)\n`
     await writeFile(join(OUT, `${id}.ts`), source)
-    reports.push({ id, emojis: rows.length, fallbacks, translatedGroups: translated })
-    loaded.delete(id)
+    reports.push({ id, emojis: rows.length, fallbacks, nativeLabels: native })
   })
   reports.sort((a, b) => b.fallbacks - a.fallbacks)
 
@@ -108,6 +128,8 @@ export async function generate(): Promise<LocaleReport[]> {
     const share = fallbacks / emojis
     if (share > 0.2) console.log(`${id}: ${Math.round(share * 100)}% of the names come from English`)
   }
+  const complete = reports.filter((report) => report.nativeLabels === GROUP_IDS.length).length
+  console.log(`${complete} of ${reports.length} locales have a native label for every group`)
   return reports
 }
 
