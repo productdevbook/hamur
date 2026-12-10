@@ -65,7 +65,8 @@ export type {
 } from './capabilities'
 export { warnOnButtonMismatch } from './button-mismatch'
 export { registeredActions } from './actionRegistry'
-export { HELD, pressable } from './pressable'
+export { HELD } from './held'
+export { pressable } from './pressable'
 export type { PressableConfig } from './pressable'
 
 /** What `defineBehavior` takes: a behavior whose slots may be built with the typed slot builder. */

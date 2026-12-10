@@ -2,13 +2,6 @@ import { dispatchClickWithModifiers } from '../events'
 import { warnOnButtonMismatch } from './button-mismatch'
 import type { Behavior, SlotDef } from './types'
 
-/**
- * A pressable part's state key, out of its public state, that holds its user handlers while its
- * `disabled` does not (an InfiniteScroll Trigger while its side loads, a Button while its click
- * action is pending).
- */
-export const HELD: unique symbol = Symbol('held')
-
 export interface PressableConfig<St = any, Op = any> {
   /** The slot that is the button. Defaults to `root`. */
   readonly slot?: string | undefined
