@@ -79,8 +79,11 @@ import {
   usePopoverRootContext,
 } from '../popover'
 import type { PopoverChangeEventDetails } from '../popover'
-import { NumberFieldInput, NumberFieldRoot } from '../number-field'
-import type { NumberFieldChangeEventDetails, NumberFieldCommitEventDetails } from '../number-field'
+import { NumberFieldInput, NumberFieldRoot } from '../number-field/base'
+import type {
+  NumberFieldChangeEventDetails,
+  NumberFieldCommitEventDetails,
+} from '../number-field/base'
 import { ColorSwatchRoot } from '../color-swatch'
 import { ColorPickerRootKey } from './context'
 

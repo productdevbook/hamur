@@ -3,7 +3,9 @@ import type { JSX } from '@solidjs/web'
 import { formPrimitive, formTags } from '@hamur/ui-core/form'
 import type { FormApi } from '@hamur/ui-core/form'
 import type {
+  ActionDetails,
   FormSubmitEventDetails as CoreFormSubmitEventDetails,
+  FormSubmitResult,
   FormValidationMode,
 } from '@hamur/ui-core'
 import type { PartProps } from '../internals/Element'
@@ -74,7 +76,12 @@ export interface FormActions {
   validate: (fieldName?: string | undefined) => void
 }
 
-export interface FormState {}
+export interface FormState {
+  /** Whether a `submitAction` run is pending. */
+  pending: boolean
+  /** The reason the last `submitAction` run failed, until the next submit starts. */
+  actionError: unknown
+}
 
 export interface FormProps<FormValues extends Record<string, any> = Record<string, any>>
   extends
@@ -104,6 +111,22 @@ export interface FormProps<FormValues extends Record<string, any> = Record<strin
   onFormSubmit?:
     | ((formValues: FormValues, eventDetails: FormSubmitEventDetails) => void)
     | undefined
+  /**
+   * An async function run after `onFormSubmit` with the form values and their details, which carry
+   * a `signal`, once validation passed. It may return `{ errors }`, applied as the `errors` prop
+   * is. While its promise is pending, the form has `data-pending` and ignores further submits.
+   */
+  submitAction?:
+    | ((
+        formValues: FormValues,
+        eventDetails: ActionDetails<FormSubmitEventDetails>,
+      ) => FormSubmitResult | void | Promise<FormSubmitResult | void>)
+    | undefined
+  /**
+   * Called with the reason when `submitAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?: ((error: unknown, eventDetails: FormSubmitEventDetails) => void) | undefined
   /**
    * A ref to imperative actions.
    *

@@ -5,9 +5,9 @@
   import type { ButtonRootProps } from '../types'
   import { primitive } from '@hamur/ui-core/button/primitive'
 
-  let { disabled, focusableWhenDisabled, nativeButton, ref = $bindable(null), ...rest }: ButtonRootProps = $props()
+  let { disabled, focusableWhenDisabled, nativeButton, clickAction, onActionError, ref = $bindable(null), ...rest }: ButtonRootProps = $props()
   const uid = $props.id()
-  const instance = usePrimitive(primitive, () => ({ disabled, focusableWhenDisabled, nativeButton }), uid)
+  const instance = usePrimitive(primitive, () => ({ disabled, focusableWhenDisabled, nativeButton, clickAction: clickAction as any, onActionError }), uid)
   provideInstance(instance)
   const part = usePart('button', 'root', () => ({}), () => rest, { ref: (node) => (ref = node) })
 </script>

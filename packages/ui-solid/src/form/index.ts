@@ -1,3 +1,7 @@
+import { enableActions } from '@hamur/ui-core/action'
+
+enableActions()
+
 export { Form } from './Form'
 export type {
   FormActions,

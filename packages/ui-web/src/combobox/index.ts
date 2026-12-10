@@ -2,6 +2,9 @@ import { comboboxKind, comboboxPrimitive, comboboxTags } from '@hamur/ui-dom/com
 import { createComboboxItems, defineCombobox, useComboboxFilter } from '../internals/combobox'
 import { ELEMENT_PREFIX } from '../internals/prefix'
 import type { Elements } from '../internals/primitive'
+import { enableActions } from '@hamur/ui-core/action'
+
+enableActions()
 
 type Parts = Elements<typeof comboboxPrimitive, typeof comboboxTags>
 

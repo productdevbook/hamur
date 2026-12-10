@@ -136,6 +136,71 @@
           }
         },
         {
+          "name": "submitAction",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "An async function run after `onFormSubmit` with the form values and their details, which carry a `signal`, once validation passed. It may return `{ errors }`, applied as the `errors` prop is. While its promise is pending, the form has `data-pending` and ignores further submits.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "submitAction",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "submitAction",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "submitAction",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "submitAction",
+              "via": "input"
+            },
+            "solid": {
+              "name": "submitAction",
+              "via": "prop"
+            },
+            "web": {
+              "name": "submitAction",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onActionError",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "Called with the reason when `submitAction` fails. Without it, the error is reported with `reportError`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onActionError",
+              "via": "property"
+            }
+          }
+        },
+        {
           "name": "actionsRef",
           "type": "React.RefObject<FormActions | null>",
           "default": null,
@@ -308,6 +373,10 @@
       "element": "hamur-form",
       "dataAttributes": [
         {
+          "name": "data-pending",
+          "description": "Present while a `submitAction` run is pending."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -317,6 +386,18 @@
   ],
   "otherExports": [],
   "parity": [
+    {
+      "id": "angular:Form:onActionError:missing",
+      "message": "angular Form lacks `onActionError` (expected `actionError`)",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Form:onActionError:extra",
+      "message": "angular Form declares `onActionError`, which React does not",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+      "tracked": null
+    },
     {
       "id": "web:Form:actionsRef:missing",
       "message": "web Form lacks `actionsRef`",

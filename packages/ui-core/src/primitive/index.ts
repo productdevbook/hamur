@@ -64,6 +64,8 @@ export type {
   HiddenInputState,
 } from './capabilities'
 export { warnOnButtonMismatch } from './button-mismatch'
+export { registeredActions } from './actionRegistry'
+export { HELD } from './held'
 export { pressable } from './pressable'
 export type { PressableConfig } from './pressable'
 

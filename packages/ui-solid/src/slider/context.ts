@@ -38,6 +38,10 @@ export interface SliderRootState extends FieldRootState {
   orientation: Orientation
   step: number
   values: readonly number[]
+  /** Whether a `valueCommittedAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last `valueCommittedAction` run failed, until the next change starts. */
+  actionError: unknown
 }
 
 export interface ThumbMetadata {

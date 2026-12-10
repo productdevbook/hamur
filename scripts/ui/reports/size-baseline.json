@@ -29,8 +29,8 @@
       "gzip": 12698
     },
     "button": {
-      "min": 34245,
-      "gzip": 11744
+      "min": 35438,
+      "gzip": 12156
     },
     "calendar": {
       "min": 132598,
@@ -49,8 +49,8 @@
       "gzip": 23559
     },
     "checkbox-group": {
-      "min": 49633,
-      "gzip": 16409
+      "min": 50222,
+      "gzip": 16579
     },
     "clipboard": {
       "min": 48158,
@@ -73,8 +73,8 @@
       "gzip": 31938
     },
     "combobox": {
-      "min": 312923,
-      "gzip": 88712
+      "min": 314357,
+      "gzip": 89233
     },
     "composite": {
       "min": 71003,
@@ -149,8 +149,8 @@
       "gzip": 17532
     },
     "form": {
-      "min": 36124,
-      "gzip": 12357
+      "min": 37486,
+      "gzip": 12862
     },
     "grid-list": {
       "min": 108299,
@@ -245,8 +245,8 @@
       "gzip": 61331
     },
     "number-field": {
-      "min": 98223,
-      "gzip": 30875
+      "min": 99404,
+      "gzip": 31280
     },
     "otp-field": {
       "min": 79423,
@@ -329,8 +329,8 @@
       "gzip": 38370
     },
     "select": {
-      "min": 261454,
-      "gzip": 75836
+      "min": 262681,
+      "gzip": 76249
     },
     "separator": {
       "min": 30466,
@@ -345,8 +345,8 @@
       "gzip": 12194
     },
     "slider": {
-      "min": 95654,
-      "gzip": 29937
+      "min": 96717,
+      "gzip": 30310
     },
     "sortable-list": {
       "min": 98549,
@@ -507,8 +507,8 @@
       "gzip": 13070
     },
     "button": {
-      "min": 34025,
-      "gzip": 11767
+      "min": 39650,
+      "gzip": 13491
     },
     "calendar": {
       "min": 135089,
@@ -527,8 +527,8 @@
       "gzip": 23825
     },
     "checkbox-group": {
-      "min": 52689,
-      "gzip": 17306
+      "min": 53278,
+      "gzip": 17495
     },
     "clipboard": {
       "min": 48745,
@@ -551,8 +551,8 @@
       "gzip": 32170
     },
     "combobox": {
-      "min": 336018,
-      "gzip": 96019
+      "min": 337378,
+      "gzip": 96527
     },
     "composite": {
       "min": 73370,
@@ -627,8 +627,8 @@
       "gzip": 17843
     },
     "form": {
-      "min": 36495,
-      "gzip": 12582
+      "min": 42274,
+      "gzip": 14355
     },
     "grid-list": {
       "min": 105155,
@@ -719,8 +719,8 @@
       "gzip": 65580
     },
     "number-field": {
-      "min": 98541,
-      "gzip": 31373
+      "min": 99420,
+      "gzip": 31694
     },
     "otp-field": {
       "min": 81827,
@@ -803,8 +803,8 @@
       "gzip": 38976
     },
     "select": {
-      "min": 282770,
-      "gzip": 82214
+      "min": 288297,
+      "gzip": 83866
     },
     "separator": {
       "min": 30212,
@@ -819,8 +819,8 @@
       "gzip": 12382
     },
     "slider": {
-      "min": 96626,
-      "gzip": 30474
+      "min": 97490,
+      "gzip": 30773
     },
     "sortable-list": {
       "min": 104810,
@@ -981,8 +981,8 @@
       "gzip": 13923
     },
     "button": {
-      "min": 38048,
-      "gzip": 12610
+      "min": 39420,
+      "gzip": 13113
     },
     "calendar": {
       "min": 148696,
@@ -1025,8 +1025,8 @@
       "gzip": 29920
     },
     "combobox": {
-      "min": 335906,
-      "gzip": 92667
+      "min": 341821,
+      "gzip": 94453
     },
     "composite": {
       "min": 75941,
@@ -1101,8 +1101,8 @@
       "gzip": 18276
     },
     "form": {
-      "min": 40083,
-      "gzip": 13307
+      "min": 41536,
+      "gzip": 13852
     },
     "grid-list": {
       "min": 111833,
@@ -1193,8 +1193,8 @@
       "gzip": 63267
     },
     "number-field": {
-      "min": 104882,
-      "gzip": 32159
+      "min": 106192,
+      "gzip": 32583
     },
     "otp-field": {
       "min": 84060,
@@ -1277,8 +1277,8 @@
       "gzip": 39042
     },
     "select": {
-      "min": 278554,
-      "gzip": 78213
+      "min": 284206,
+      "gzip": 79863
     },
     "separator": {
       "min": 34195,
@@ -1293,8 +1293,8 @@
       "gzip": 12907
     },
     "slider": {
-      "min": 102385,
-      "gzip": 31044
+      "min": 103578,
+      "gzip": 31456
     },
     "sortable-list": {
       "min": 107689,
@@ -1345,8 +1345,8 @@
       "gzip": 42785
     },
     "toggle": {
-      "min": 47841,
-      "gzip": 15716
+      "min": 48484,
+      "gzip": 15902
     },
     "toggle-group": {
       "min": 68272,
@@ -1455,8 +1455,8 @@
       "gzip": 15580
     },
     "button": {
-      "min": 40315,
-      "gzip": 13531
+      "min": 42040,
+      "gzip": 14081
     },
     "calendar": {
       "min": 190255,
@@ -1499,8 +1499,8 @@
       "gzip": 35140
     },
     "combobox": {
-      "min": 363272,
-      "gzip": 97482
+      "min": 365176,
+      "gzip": 98128
     },
     "composite": {
       "min": 82276,
@@ -1575,8 +1575,8 @@
       "gzip": 19989
     },
     "form": {
-      "min": 43519,
-      "gzip": 14551
+      "min": 45368,
+      "gzip": 15158
     },
     "grid-list": {
       "min": 120919,
@@ -1619,8 +1619,8 @@
       "gzip": 32910
     },
     "media-player": {
-      "min": 194610,
-      "gzip": 52056
+      "min": 196339,
+      "gzip": 52578
     },
     "mention-input": {
       "min": 389266,
@@ -1667,8 +1667,8 @@
       "gzip": 65957
     },
     "number-field": {
-      "min": 116192,
-      "gzip": 34252
+      "min": 117860,
+      "gzip": 34699
     },
     "otp-field": {
       "min": 95211,
@@ -1751,8 +1751,8 @@
       "gzip": 48416
     },
     "select": {
-      "min": 297050,
-      "gzip": 82027
+      "min": 303116,
+      "gzip": 83780
     },
     "separator": {
       "min": 36314,
@@ -1767,8 +1767,8 @@
       "gzip": 14092
     },
     "slider": {
-      "min": 116931,
-      "gzip": 34301
+      "min": 118581,
+      "gzip": 34758
     },
     "sortable-list": {
       "min": 137764,
@@ -1819,8 +1819,8 @@
       "gzip": 44764
     },
     "toggle": {
-      "min": 78671,
-      "gzip": 24084
+      "min": 79339,
+      "gzip": 24338
     },
     "toggle-group": {
       "min": 81299,
@@ -1933,8 +1933,8 @@
       "gzip": 13374
     },
     "button": {
-      "min": 36225,
-      "gzip": 12266
+      "min": 41838,
+      "gzip": 13967
     },
     "calendar": {
       "min": 137536,
@@ -1953,8 +1953,8 @@
       "gzip": 23360
     },
     "checkbox-group": {
-      "min": 51610,
-      "gzip": 16979
+      "min": 52199,
+      "gzip": 17156
     },
     "clipboard": {
       "min": 51287,
@@ -1977,8 +1977,8 @@
       "gzip": 31914
     },
     "combobox": {
-      "min": 320772,
-      "gzip": 91348
+      "min": 322117,
+      "gzip": 91856
     },
     "composite": {
       "min": 73933,
@@ -2053,8 +2053,8 @@
       "gzip": 17936
     },
     "form": {
-      "min": 38472,
-      "gzip": 13010
+      "min": 39833,
+      "gzip": 13515
     },
     "grid-list": {
       "min": 106244,
@@ -2145,8 +2145,8 @@
       "gzip": 62908
     },
     "number-field": {
-      "min": 97127,
-      "gzip": 30652
+      "min": 98273,
+      "gzip": 30967
     },
     "otp-field": {
       "min": 77469,
@@ -2229,8 +2229,8 @@
       "gzip": 38350
     },
     "select": {
-      "min": 266811,
-      "gzip": 77767
+      "min": 272360,
+      "gzip": 79381
     },
     "separator": {
       "min": 32419,
@@ -2245,8 +2245,8 @@
       "gzip": 12636
     },
     "slider": {
-      "min": 93615,
-      "gzip": 29365
+      "min": 94692,
+      "gzip": 29755
     },
     "sortable-list": {
       "min": 100838,
@@ -2411,8 +2411,8 @@
       "gzip": 13734
     },
     "button": {
-      "min": 41083,
-      "gzip": 13410
+      "min": 46644,
+      "gzip": 15090
     },
     "calendar": {
       "min": 151885,
@@ -2455,8 +2455,8 @@
       "gzip": 33762
     },
     "combobox": {
-      "min": 316908,
-      "gzip": 89722
+      "min": 322659,
+      "gzip": 91520
     },
     "composite": {
       "min": 77163,
@@ -2531,8 +2531,8 @@
       "gzip": 19373
     },
     "form": {
-      "min": 44702,
-      "gzip": 14531
+      "min": 50456,
+      "gzip": 16313
     },
     "grid-list": {
       "min": 107422,
@@ -2623,8 +2623,8 @@
       "gzip": 61524
     },
     "number-field": {
-      "min": 103648,
-      "gzip": 32332
+      "min": 108965,
+      "gzip": 34024
     },
     "otp-field": {
       "min": 83249,
@@ -2707,8 +2707,8 @@
       "gzip": 39488
     },
     "select": {
-      "min": 268356,
-      "gzip": 76934
+      "min": 273853,
+      "gzip": 78589
     },
     "separator": {
       "min": 37313,
@@ -2723,8 +2723,8 @@
       "gzip": 13928
     },
     "slider": {
-      "min": 99334,
-      "gzip": 30581
+      "min": 104682,
+      "gzip": 32154
     },
     "sortable-list": {
       "min": 125671,
@@ -2775,8 +2775,8 @@
       "gzip": 41683
     },
     "toggle": {
-      "min": 49744,
-      "gzip": 16105
+      "min": 50386,
+      "gzip": 16304
     },
     "toggle-group": {
       "min": 72100,

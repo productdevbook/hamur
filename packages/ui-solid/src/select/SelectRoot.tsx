@@ -11,6 +11,7 @@ import {
   untrack,
 } from 'solid-js'
 import type { JSX } from '@solidjs/web'
+import type { ActionDetails } from '@hamur/ui-core'
 import { addEventListener } from '@hamur/ui-utils/addEventListener'
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
 import {
@@ -357,4 +358,17 @@ export interface SelectRootProps<Value = any> {
   value?: any
   /** Event handler called when the value of the select changes. */
   onValueChange?: ((value: any, eventDetails: SelectChangeEventDetails) => void) | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the select shows the new value and its parts have
+   * `data-pending`; when it rejects, the select shows the last confirmed value again.
+   */
+  valueChangeAction?:
+    | ((value: any, eventDetails: ActionDetails<SelectChangeEventDetails>) => unknown)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?: ((error: unknown, eventDetails: SelectChangeEventDetails) => void) | undefined
 }

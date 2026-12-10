@@ -1,4 +1,4 @@
-import type { ButtonState } from '@hamur/ui-core'
+import type { ActionDetails, ButtonClickDetails, ButtonState } from '@hamur/ui-core'
 import type { PartProps } from '../internals/primitive.svelte'
 
 export type { ButtonState }
@@ -19,6 +19,14 @@ export interface ButtonProps extends PartProps<ButtonState> {
    * @default true
    */
   nativeButton?: boolean | undefined
+  /**
+   * An async function run on click, after `onclick`, with the click event and its details, which
+   * carry a `signal`. While its promise is pending, the button has `data-pending` and
+   * `aria-disabled`, ignores further clicks and stays focusable.
+   */
+  clickAction?: ((event: Event, details: ActionDetails<ButtonClickDetails>) => unknown) | undefined
+  /** Called with the reason when `clickAction` fails. Without it, the error is reported with `reportError`. */
+  onActionError?: ((error: unknown, details: ButtonClickDetails) => void) | undefined
 }
 
 export type ButtonRootProps = ButtonProps

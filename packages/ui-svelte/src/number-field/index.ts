@@ -1,3 +1,7 @@
+import { enableActions } from '@hamur/ui-core/action'
+
+enableActions()
+
 export * as NumberField from './parts/index.parts'
 export type {
   NumberFieldRootProps,

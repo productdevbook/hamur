@@ -1527,6 +1527,22 @@
               "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
               "attribute": "native-button",
               "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "clickAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run on click, after `onClick`, with the click event and its details, which carry a `signal`. While its promise is pending, the button has `data-pending`, `aria-disabled` and ignores further clicks, and stays focusable."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `clickAction` fails. Without it, the error is reported with `reportError`."
             }
           ],
           "events": []
@@ -2820,6 +2836,22 @@
             },
             {
               "kind": "field",
+              "name": "valueCommittedAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onValueCommitted` with the committed value and its details, which carry a `signal`. While its promise is pending, the parts of the slider have `data-pending`; when it rejects, the slider shows the last confirmed value again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `valueCommittedAction` fails. Without it, the error is reported with `reportError`."
+            },
+            {
+              "kind": "field",
               "name": "onValueCommitted",
               "type": {
                 "text": "Function"
@@ -4011,6 +4043,22 @@
                 "text": "Function"
               },
               "description": "Event handler called when the form is submitted."
+            },
+            {
+              "kind": "field",
+              "name": "submitAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onFormSubmit` with the form values and their details, which carry a `signal`, once validation passed. It may return `{ errors }`, applied as the `errors` prop is. While its promise is pending, the form has `data-pending` and ignores further submits."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `submitAction` fails. Without it, the error is reported with `reportError`."
             }
           ],
           "events": []
@@ -5143,6 +5191,22 @@
                 "text": "unknown"
               },
               "description": "The current value; a write changes it with no `valuechange` event. The value of the select. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "valueChangeAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the select shows the new value and its parts have `data-pending`; when it rejects, the select shows the last confirmed value again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`."
             },
             {
               "kind": "field",
@@ -7355,6 +7419,22 @@
                 "text": "unknown"
               },
               "description": "The current value; a write changes it with no `valuechange` event. The raw numeric value of the field."
+            },
+            {
+              "kind": "field",
+              "name": "valueCommittedAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onValueCommitted` with the committed value and its details, which carry a `signal`. While its promise is pending, the parts of the field have `data-pending`; when it rejects, the field shows the last confirmed value again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `valueCommittedAction` fails. Without it, the error is reported with `reportError`."
             },
             {
               "kind": "field",
@@ -11206,6 +11286,22 @@
                 "text": "unknown"
               },
               "description": "The current value; a write changes it with no `valuechange` event. The selected value of the combobox. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "valueChangeAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the combobox shows the new value and its parts have `data-pending`; when it rejects, the combobox shows the last confirmed value again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`."
             },
             {
               "kind": "field",

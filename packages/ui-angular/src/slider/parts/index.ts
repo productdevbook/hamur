@@ -20,6 +20,7 @@ import type { ClassNameInput, StyleInput } from '../../internals/hostProps'
 import type { RefInput } from '../../internals/refs'
 import { injectPart, providePrimitive } from '../../internals/primitive'
 import { injectFormControl } from '../../internals/primitiveForm'
+import { actionTransform } from '../../internals/actionTransform'
 import {
   injectSliderRoot,
   injectDefaults,
@@ -59,6 +60,7 @@ export type SliderRootState = SlotStateOf<typeof PRIMITIVE, 'root'>
     '[attr.data-disabled]': "part.attr('data-disabled')",
     '[attr.data-dragging]': "part.attr('data-dragging')",
     '[attr.data-orientation]': "part.attr('data-orientation')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.id]': 'part.id()',
   },
 })
@@ -66,6 +68,15 @@ export class SliderRoot {
   /** The value of the slider. For range sliders, provide an array with one value per thumb. */
   readonly value = input<NonNullable<Options['value']> | undefined>(undefined)
   readonly defaultValue = input<NonNullable<Options['value']> | undefined>(undefined)
+  /** An async function run after `onValueCommitted` with the committed value and its details, which carry a `signal`. While its promise is pending, the parts of the slider have `data-pending`; when it rejects, the slider shows the last confirmed value again. */
+  readonly valueCommittedAction = input<
+    NonNullable<Options['valueCommittedAction']> | undefined,
+    NonNullable<Options['valueCommittedAction']> | undefined
+  >(undefined, {
+    transform: actionTransform<NonNullable<Options['valueCommittedAction']> | undefined>(),
+  })
+  /** Called with the reason when `valueCommittedAction` fails. Without it, the error is reported with `reportError`. */
+  readonly onActionError = input<NonNullable<Options['onActionError']> | undefined>(undefined)
   /** Whether the slider should ignore user interaction. */
   readonly disabled = input<boolean, unknown>(false, { transform: booleanAttribute })
   /** Options to format the value. */
@@ -136,6 +147,7 @@ export type SliderLabelState = SlotStateOf<typeof PRIMITIVE, 'label'>
     '[attr.data-disabled]': "part.attr('data-disabled')",
     '[attr.data-dragging]': "part.attr('data-dragging')",
     '[attr.data-orientation]': "part.attr('data-orientation')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.id]': 'part.id()',
   },
 })
@@ -164,6 +176,7 @@ export type SliderValueState = SlotStateOf<typeof PRIMITIVE, 'value'>
     '[attr.data-disabled]': "part.attr('data-disabled')",
     '[attr.data-dragging]': "part.attr('data-dragging')",
     '[attr.data-orientation]': "part.attr('data-orientation')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class SliderValue {
@@ -196,6 +209,7 @@ export type SliderControlState = SlotStateOf<typeof PRIMITIVE, 'control'>
     '[attr.data-disabled]': "part.attr('data-disabled')",
     '[attr.data-dragging]': "part.attr('data-dragging')",
     '[attr.data-orientation]': "part.attr('data-orientation')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class SliderControl {
@@ -221,6 +235,7 @@ export type SliderTrackState = SlotStateOf<typeof PRIMITIVE, 'track'>
     '[attr.data-disabled]': "part.attr('data-disabled')",
     '[attr.data-dragging]': "part.attr('data-dragging')",
     '[attr.data-orientation]': "part.attr('data-orientation')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class SliderTrack {
@@ -247,6 +262,7 @@ export type SliderThumbState = SlotStateOf<typeof PRIMITIVE, 'thumb'>
     '[attr.data-disabled]': "part.attr('data-disabled')",
     '[attr.data-dragging]': "part.attr('data-dragging')",
     '[attr.data-orientation]': "part.attr('data-orientation')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.id]': 'part.id()',
   },
 })
@@ -301,6 +317,7 @@ export type SliderIndicatorState = SlotStateOf<typeof PRIMITIVE, 'indicator'>
     '[attr.data-disabled]': "part.attr('data-disabled')",
     '[attr.data-dragging]': "part.attr('data-dragging')",
     '[attr.data-orientation]': "part.attr('data-orientation')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class SliderIndicator {

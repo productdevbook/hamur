@@ -48,6 +48,22 @@
                 "text": "Function"
               },
               "description": "Event handler called when the form is submitted."
+            },
+            {
+              "kind": "field",
+              "name": "submitAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onFormSubmit` with the form values and their details, which carry a `signal`, once validation passed. It may return `{ errors }`, applied as the `errors` prop is. While its promise is pending, the form has `data-pending` and ignores further submits."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `submitAction` fails. Without it, the error is reported with `reportError`."
             }
           ],
           "events": []

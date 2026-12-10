@@ -42,6 +42,14 @@ export interface SelectTriggerState extends FieldRootState {
    * Whether the select doesn't have a value.
    */
   placeholder: boolean
+  /**
+   * Whether a `valueChangeAction` run is pending or waiting.
+   */
+  pending: boolean
+  /**
+   * The reason the last `valueChangeAction` run failed, until the next change starts.
+   */
+  actionError: unknown
 }
 
 export interface SelectTriggerProps
