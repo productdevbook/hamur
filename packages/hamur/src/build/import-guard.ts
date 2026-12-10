@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, statSync } from "node:fs"
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import type { HamurContext } from "./context.ts"
 import { formatPosition, shownPath } from "../config/errors.ts"
 import { mapImport, type ScopeCache } from "./imports.ts"
@@ -516,9 +516,26 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     let file: string | undefined
     try {
       file = appPath(Bun.resolveSync(target, resolveDir))
-    } catch {}
+    } catch {
+      file = islandByStem(target, resolveDir)
+    }
     resolutions.set(key, file)
     return file
+  }
+
+  /** An island of a library folder named without its extension (`#app/islands/vue/Chart`), which Bun resolves only for the extensions it knows. */
+  function islandByStem(target: string, resolveDir: string): string | undefined {
+    if (/\.[\w]+$/.test(target)) return undefined
+    for (const extension of new Set((hamur.islandLibraries ?? []).flatMap(({ extensions }) => extensions))) {
+      let found: string
+      try {
+        found = appPath(Bun.resolveSync(`${target}${extension}`, resolveDir))
+      } catch {
+        continue
+      }
+      if (islandFiles().get(found)?.library !== undefined) return found
+    }
+    return undefined
   }
 
   /** What a specifier alone decides, whoever imports it: its file, the name a message gives it and the rules it breaks. */
@@ -929,6 +946,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       if (target === "client" && island.library !== undefined && !sameFolder)
         return { path: islandReferenceFile(hamur, island) }
     }
+    if (island?.library !== undefined && !path.endsWith(extname(file!))) return { path: file! }
     if (target === "server" && real && inComponentGraph(real)) {
       const reason =
         clientSpecifierReason(path) ??
