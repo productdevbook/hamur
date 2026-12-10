@@ -16,7 +16,7 @@ import { appGlobal, chunkPrefix, DEFAULT_APP_ID, globalReference } from "../shar
 
 export const entrySpecifier = (appId: string): string => `${chunkPrefix(appId)}entry`
 export const graphSpecifier = (appId: string): string => `${chunkPrefix(appId)}graph`
-/** The graph's key for the entry, listed last only when the app root or another module with render imports is bundled into it. */
+/** The graph's key for the entry, listed last only when a module with render imports or a component file is bundled into it; every render walk starts there too. */
 export const ENTRY_KEY = "entry"
 export const MODULE_PRELOAD_ERROR = "build:client:config set modulePreload; Hamur preloads client chunks itself."
 
@@ -228,7 +228,7 @@ export function chunkKey(inputs: string[], rootDir: string, kind = ""): string {
 export interface RenderImports {
   /** `Adapter.renderImports`' result: each module's render imports, by the metafile's `inputs` keys. */
   imports: Record<string, string[]>
-  /** Each route name, `layout:<name>` and `root`, and the absolute path of its component file. */
+  /** Each route name, `layout:<name>` and `app:root`, and the absolute path of its component file. */
   components: Record<string, string>
 }
 

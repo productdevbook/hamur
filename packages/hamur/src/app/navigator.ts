@@ -1,3 +1,4 @@
+import { layoutRenderKey, ROOT_RENDER_KEY } from "../shared/render-keys.ts"
 import type { AdapterClientEntry, Payload, RenderTree, ResolvedRoute } from "../adapter/types.ts"
 import { reloadsOnNavigate } from "./app-update.ts"
 import {
@@ -1249,10 +1250,10 @@ export function createNavigator({
     if (chain)
       render([
         ...chain.map((record) => record.name),
-        "root",
-        ...(!layoutRendered && shown !== undefined ? [`layout:${shown}`] : []),
+        ROOT_RENDER_KEY,
+        ...(!layoutRendered && shown !== undefined ? [layoutRenderKey(shown)] : []),
       ])
-    if (layout !== undefined && (!layoutRendered || layout !== shown)) render([`layout:${layout}`])
+    if (layout !== undefined && (!layoutRendered || layout !== shown)) render([layoutRenderKey(layout)])
   }
   let chunkScan = false
   const chunkQueue = createPrefetchQueue<true>(async () => {

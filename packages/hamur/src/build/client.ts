@@ -1,3 +1,4 @@
+import { layoutRenderKey, ROOT_RENDER_KEY } from "../shared/render-keys.ts"
 import { rm } from "node:fs/promises"
 import { DiagnosticError } from "../shared/diagnostics.ts"
 import { join, resolve } from "node:path"
@@ -109,8 +110,8 @@ function renderImportsOf(hamur: HamurContext, metafile: Bun.BuildMetafile): Rend
   const at = (file: string) => resolve(process.cwd(), file)
   const components: Record<string, string> = {}
   for (const route of flatten(hamur.routes)) components[route.name] = at(pageComponentFile(hamur, route, "client"))
-  for (const layout of hamur.layouts) components[`layout:${layout.name}`] = at(layout.file)
-  if (hamur.appRoot) components.root = at(hamur.appRoot)
+  for (const layout of hamur.layouts) components[layoutRenderKey(layout.name)] = at(layout.file)
+  if (hamur.appRoot) components[ROOT_RENDER_KEY] = at(hamur.appRoot)
   return { imports, components }
 }
 

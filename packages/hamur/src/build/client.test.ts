@@ -417,6 +417,33 @@ describe("Adapter.renderImports", () => {
     expect(called).toBe(0)
   }, 60_000)
 
+  test("a page named root and the app root get two keys of the graph's routes", async () => {
+    const app = await createApp({
+      "app/pages/index.ts": `export default () => "home";`,
+      "app/pages/root.ts": `export default () => import("./_late.ts");`,
+      "app/pages/_late.ts": `export default "late";`,
+      "app/app.ts": `export default (page: unknown) => page;`,
+    })
+    apps.push(app)
+    const hamur = await createContext({ rootDir: app.root })
+    hamur.adapter = {
+      ...hamur.adapter,
+      renderImports: ({ metafile }) => {
+        const key = (end: string) => Object.keys(metafile.inputs).find((input) => input.endsWith(end))!
+        return { [key("app/pages/root.ts")]: [key("app/pages/_late.ts")] }
+      },
+    }
+    const { manifest } = await buildClient(hamur)
+    const url = manifest.importMap!["#hamur-chunk/graph"]!
+    const text = await Bun.file(join(app.root, ".output/public", url.slice(1))).text()
+    const graph = JSON.parse(JSON.parse(text.slice(text.indexOf("(") + 1, text.lastIndexOf(")")))) as {
+      routes: Record<string, number>
+    }
+    expect(graph.routes.root).toBeNumber()
+    expect(graph.routes["app:root"]).toBeNumber()
+    expect(graph.routes.root).not.toBe(graph.routes["app:root"])
+  }, 60_000)
+
   test("a result that is not an object of string arrays fails the build", async () => {
     for (const [value, kind] of [
       [[], "array"],

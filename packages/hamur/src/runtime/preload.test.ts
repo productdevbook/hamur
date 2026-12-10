@@ -412,7 +412,7 @@ describe("__hamur_render", () => {
   test("links the closure over static and render imports, dependencies first, in one task, and nothing for a name routes lacks", async () => {
     const added = fakePage()
     installPreload(GRAPH, false, loader(graphWithAll()).load, true)
-    globalThis.__hamur_render!(["guide", "root", "missing"])
+    globalThis.__hamur_render!(["guide", "app:root", "missing"])
     expect(added).toEqual([])
     await settle()
     expect(preloads(added)).toEqual([
@@ -478,11 +478,38 @@ test("__hamur_render walks from the entry's key without linking the entry itself
     imports: [[], []],
     dynamic: {},
     render: { "1": [0] },
-    routes: { root: 1 },
+    routes: { "app:root": 1 },
   }
   installPreload(GRAPH, false, loader(graph).load, true)
-  globalThis.__hamur_render!(["root"])
+  globalThis.__hamur_render!(["app:root"])
   await settle()
   expect(added.map((link) => link.href)).toEqual(["/_hamur/segment.js"])
+  delete globalThis.__hamur_render
+})
+
+test("__hamur_render walks the entry's render imports on every call, with or without an app root", async () => {
+  const added: Array<{ rel: string; href: string }> = []
+  const imports = { "#hamur-chunk/page": "/_hamur/page.js", "#hamur-chunk/segment": "/_hamur/segment.js" }
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: {
+      querySelector: (selector: string) =>
+        selector === 'script[type="importmap"]' ? { textContent: JSON.stringify({ imports }) } : null,
+      querySelectorAll: () => added.map((link) => ({ getAttribute: () => link.href })),
+      createElement: () => ({ rel: "", href: "", setAttribute() {} }),
+      head: { append: (link: { rel: string; href: string }) => added.push(link) },
+    },
+  })
+  const graph: ChunkGraph = {
+    keys: ["page", "segment", "entry"],
+    imports: [[], [], []],
+    dynamic: {},
+    render: { "2": [1] },
+    routes: { guide: 0 },
+  }
+  installPreload(GRAPH, false, loader(graph).load, true)
+  globalThis.__hamur_render!(["guide"])
+  await settle()
+  expect(added.map((link) => link.href)).toEqual(["/_hamur/segment.js", "/_hamur/page.js"])
   delete globalThis.__hamur_render
 })

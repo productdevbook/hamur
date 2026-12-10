@@ -35,7 +35,7 @@ test("renderClosure walks static and render imports from each named chunk, depen
     render: { "0": [1], "2": [3] },
     routes: { guide: 0, "layout:docs": 5 },
   }
-  expect(renderClosure(graph, ["guide", "root", "layout:docs"]).map((at) => graph.keys[at])).toEqual([
+  expect(renderClosure(graph, ["guide", "app:root", "layout:docs"]).map((at) => graph.keys[at])).toEqual([
     "shared",
     "child-segment",
     "child",

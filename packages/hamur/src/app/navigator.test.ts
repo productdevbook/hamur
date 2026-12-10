@@ -3200,10 +3200,10 @@ describe("render imports preload", () => {
       await navigator.navigate("/plain")
       log.length = 0
       await navigator.navigate("/admin")
-      expect(log).toEqual(["render admin,root", "import admin", "render layout:admin"])
+      expect(log).toEqual(["render admin,app:root", "import admin", "render layout:admin"])
       log.length = 0
       await navigator.navigate("/plain")
-      expect(log).toEqual(["render plain,root", "render layout:default"])
+      expect(log).toEqual(["render plain,app:root", "render layout:default"])
     } finally {
       done()
     }
@@ -3235,10 +3235,10 @@ describe("render imports preload", () => {
       })
       navigatorReady(navigator)
       await navigator.navigate("/about")
-      expect(log).toEqual(["render about,root,layout:default", "render layout:default"])
+      expect(log).toEqual(["render about,app:root,layout:default", "render layout:default"])
       log.length = 0
       await navigator.navigate("/plain")
-      expect(log).toEqual(["render plain,root"])
+      expect(log).toEqual(["render plain,app:root"])
     } finally {
       done()
     }
@@ -3254,11 +3254,11 @@ describe("render imports preload", () => {
       expect(log).toEqual([])
       hover()
       await until(() => log.length > 0)
-      expect(log).toEqual(["render post,root"])
+      expect(log).toEqual(["render post,app:root"])
       log.length = 0
       focus()
       await until(() => log.length > 0)
-      expect(log).toEqual(["render post,root"])
+      expect(log).toEqual(["render post,app:root"])
     } finally {
       cleanup()
       done()
@@ -3270,7 +3270,7 @@ describe("render imports preload", () => {
     const { cleanup } = prefetchSetup()
     try {
       await navigator!.prefetch("/plain")
-      expect(log).toEqual(["render plain,root"])
+      expect(log).toEqual(["render plain,app:root"])
       done()
       expect(await navigator!.prefetch("/plain")).toEqual({ type: "chunks" })
     } finally {

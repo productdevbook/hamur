@@ -12,7 +12,8 @@ import { formatSize } from "./report.ts"
 import { chunkClosure } from "../runtime/chunk-closure.ts"
 import type { ChunkGraph } from "../runtime/preload.ts"
 import { chunkPrefix } from "../shared/app-id.ts"
-import { graphSpecifier } from "./chunks.ts"
+import { ENTRY_KEY, graphSpecifier } from "./chunks.ts"
+import { ROOT_RENDER_KEY } from "../shared/render-keys.ts"
 import type { RouteRecord } from "../scan/types.ts"
 
 /** What every `hamur build` writes to `.output/report.json`. */
@@ -120,13 +121,22 @@ function chains(
   return found
 }
 
-/** The positions `names` reach in `graph` through static and render imports, the named chunks included, dependencies first. */
+/**
+ * The positions `names` reach in `graph` through static and render imports, the named chunks included, dependencies first; the
+ * entry's render imports first when the graph lists the entry.
+ */
 export function renderClosure(graph: ChunkGraph, names: string[]): number[] {
   const out: number[] = []
   const seen = new Set<number>()
   const edgesOf = (at: number) => [...(graph.imports[at] ?? []), ...(graph.render?.[String(at)] ?? [])]
-  for (const name of names) {
-    const root = graph.routes && Object.hasOwn(graph.routes, name) ? graph.routes[name]! : undefined
+  const entry = graph.keys.at(-1) === ENTRY_KEY ? [graph.keys.length - 1] : []
+  for (const name of [...entry, ...names]) {
+    const root =
+      typeof name === "number"
+        ? name
+        : graph.routes && Object.hasOwn(graph.routes, name)
+          ? graph.routes[name]!
+          : undefined
     if (root === undefined || seen.has(root)) continue
     seen.add(root)
     const stack: Array<[number, number]> = [[root, 0]]
@@ -158,7 +168,7 @@ async function navigationUrls(hamur: HamurContext): Promise<Map<string, string[]
   const navigation = new Map<string, string[]>()
   const all = chains(hamur.routes)
   for (const route of leaves(hamur.routes)) {
-    const names = [...(all.get(route.name) ?? [route.name]), "root"]
+    const names = [...(all.get(route.name) ?? [route.name]), ROOT_RENDER_KEY]
     navigation.set(
       route.name,
       renderClosure(graph, names).flatMap((at) => importMap[`${prefix}${graph.keys[at]}`] ?? []),

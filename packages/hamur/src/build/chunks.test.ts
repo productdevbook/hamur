@@ -328,13 +328,42 @@ describe("chunkGraph", () => {
         {},
         {
           imports: { [ROOT]: [ROOT_RENDER], [CHILD]: [CHILD_RENDER] },
-          components: { ...components, root: resolve(process.cwd(), ROOT) },
+          components: { ...components, "app:root": resolve(process.cwd(), ROOT) },
         },
       )
       expect(graph.keys).toEqual(["00000001", "00000002", "00000003", "00000004", "00000005", "00000006", "entry"])
       expect(graph.imports[6]).toEqual([])
       expect(graph.render).toEqual({ "6": [5], "2": [3] })
-      expect(graph.routes).toEqual({ guide: 0, root: 6 })
+      expect(graph.routes).toEqual({ guide: 0, "app:root": 6 })
+    })
+
+    test("a page also imported statically keeps its render imports under the entry, and its re-export chunk is its route's", () => {
+      const statically: Bun.BuildMetafile["outputs"] = {
+        "./entry.js": module(
+          ["hamur-virtual:client-entry", PAGE],
+          [
+            ["./reexport.js", "dynamic-import"],
+            ["./segment.js", "dynamic-import"],
+          ],
+          CLIENT_ENTRY_INPUT,
+        ),
+        "./reexport.js": { ...module([], [["./entry.js", "import-statement"]]), entryPoint: PAGE },
+        "./segment.js": module([PAGE_RENDER], [], PAGE_RENDER),
+      }
+      const graph = chunkGraph(
+        statically,
+        new Map([
+          ["./entry.js", "#hamur-chunk/entry"],
+          ["./reexport.js", "#hamur-chunk/00000001"],
+          ["./segment.js", "#hamur-chunk/00000002"],
+        ]),
+        "./entry.js",
+        {},
+        { imports: { [PAGE]: [PAGE_RENDER] }, components },
+      )
+      expect(graph.keys).toEqual(["00000001", "00000002", "entry"])
+      expect(graph.render).toEqual({ "2": [1] })
+      expect(graph.routes).toEqual({ guide: 0 })
     })
 
     test("a render import in the chunk of its module gives no edge", () => {

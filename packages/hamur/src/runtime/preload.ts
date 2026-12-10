@@ -54,7 +54,7 @@ export interface ChunkGraph {
   dynamic: Record<string, number[]>
   /** By position, as a string: the positions of the chunks that this chunk's render imports are in, without itself and the entry; only when the adapter reports render imports. */
   render?: Record<string, number[]>
-  /** Each route name, `layout:<name>` and `root`: the position of the chunk of its component file; only with `render`. */
+  /** Each route name, `layout:<name>` and `app:root`: the position of the chunk of its component file; only with `render`. */
   routes?: Record<string, number>
 }
 
@@ -157,8 +157,9 @@ export function installPreload(
     }
     readNonce()
     const { keys } = loaded!.graph
-    for (const name of names) {
-      const root = Object.hasOwn(routes, name) ? routes[name] : undefined
+    const entry = keys.at(-1) === "entry" ? [keys.length - 1] : []
+    for (const name of [...entry, ...names]) {
+      const root = typeof name === "number" ? name : Object.hasOwn(routes, name) ? routes[name] : undefined
       if (root === undefined || rendered.has(root)) continue
       rendered.add(root)
       walk(edgesOf, root, rendered, (at) => (keys[at] === "entry" ? undefined : preloadOnce(at)), true)
