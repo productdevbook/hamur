@@ -114,6 +114,80 @@ test("a page with params and no dynamicParams = false is kept; one whose fixed e
   expect([...all.records].map((route) => route.path)).toEqual(["/post/:slug"])
 })
 
+const DOCS = {
+  "app/pages/docs.ts": `export default () => "docs layout";`,
+  "app/pages/docs/index.ts": `export default () => "docs";`,
+  "app/pages/docs/a.ts": `export default () => "a";`,
+  "app/pages/docs/_not-found.ts": `export default () => "missing";`,
+  "app/pages/shop.ts": `export default () => "shop";`,
+  "app/pages/shop/a.ts": `export default () => "a";`,
+  "app/pages/shop/_not-found.ts": `export default () => "missing";`,
+}
+
+test("a not-found component keeps no page: the pages under it and their layout leave the bundle", async () => {
+  const { paths, kept } = await decide(
+    DOCS,
+    `{ framework: "fake", preset: "bun" }`,
+    written("/docs", "/docs/a", "/shop", "/shop/a"),
+  )
+  expect(paths).toEqual(["/docs", "/docs", "/docs/a", "/shop", "/shop/a"])
+  expect(kept).toEqual([])
+})
+
+test('under notFoundMode "fuzzy" a page whose not-found component shows in its Outlet stays, and the pages below it leave', async () => {
+  const { paths, kept } = await decide(
+    DOCS,
+    `{ framework: "fake", preset: "bun", app: { notFoundMode: "fuzzy" } }`,
+    written("/docs", "/docs/a", "/shop", "/shop/a"),
+  )
+  expect(paths).toEqual(["/docs", "/docs/a", "/shop/a"])
+  expect(kept).toEqual([{ path: "/shop", reason: "a URL below it that matches no page renders it" }])
+})
+
+test("a page with dynamicParams = false whose unlisted param a not-found component catches stays, with the pages above it; without one it leaves", async () => {
+  const files = (boundary: boolean) => ({
+    ...PAGES,
+    "app/pages/guide.ts": `export default () => "guide";`,
+    "app/pages/guide/[slug].ts": `export default () => "post";`,
+    "app/pages/guide/[slug].load.ts": `export const entries = () => [{ slug: "a" }];\nexport const dynamicParams = false;\nexport const load = () => ({});\n`,
+    ...(boundary ? { "app/pages/guide/_not-found.ts": `export default () => "missing";` } : {}),
+  })
+  for (const boundary of [true, false]) {
+    app = await createApp(files(boundary), `export default { framework: "fake", preset: "bun" };`)
+    const hamur = await createContext({ rootDir: app.root })
+    const slug = hamur.routes.find((route) => route.path === "/guide")!.children[0]!
+    hamur.fixedParams = { [slug.name]: { names: ["slug"], sets: [["a"]] } }
+    const { records, kept } = await fileOnlyRecords(hamur, written("/guide", "/guide/a"), false)
+    expect([boundary, [...records].map((route) => route.path).sort(), kept]).toEqual(
+      boundary
+        ? [
+            true,
+            [],
+            [
+              { path: "/guide", reason: "a page below it stays in the server bundle" },
+              { path: "/guide/:slug", reason: "a 404 of an unlisted param renders it" },
+            ],
+          ]
+        : [false, ["/guide", "/guide/:slug"], []],
+    )
+    await app.cleanup()
+  }
+})
+
+test("slots keep no page: a page with a slot whose URL was written leaves the bundle", async () => {
+  const { paths, kept } = await decide(
+    {
+      "app/pages/dash.ts": `export default () => "dash";`,
+      "app/pages/dash/@team/index.ts": `export default () => "team";`,
+      "app/pages/dash/@team/default.ts": `export default () => "none";`,
+    },
+    `{ framework: "fake", preset: "bun" }`,
+    written("/dash"),
+  )
+  expect(paths).toEqual(["/dash"])
+  expect(kept).toEqual([])
+})
+
 test("a document with a payload script whose payload file was not written keeps its page", async () => {
   app = await createApp(PAGES, `export default { framework: "fake", preset: "bun" };`)
   const hamur = await createContext({ rootDir: app.root })
