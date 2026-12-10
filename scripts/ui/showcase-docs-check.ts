@@ -1027,6 +1027,44 @@ async function layout(page: Page, fw: Fw, web: boolean) {
   if (tabs.length !== tabCount) notes.push(`${tabs.length} framework tabs, want ${tabCount}`)
   const selected = tabs.filter(([, s]) => s === 'true').map(([f]) => f)
   if (selected.join() !== fw) notes.push(`the preview's tabs mark ${selected.join(', ') || 'none'}`)
+  notes.push(...(await previewContent(page)))
+  return notes
+}
+
+const CONTROL = 'button, input, select, textarea, a[href], [role=button], [tabindex]'
+
+/**
+ * The preview's example has rendered: its mount shows an element, and its first control is in the
+ * server's page and in the hydrated one.
+ */
+async function previewContent(page: Page) {
+  const live = await page.evaluate((control) => {
+    const mount = document.querySelector('.cp-preview .cp-mount')
+    return {
+      found: !!mount,
+      visible: [...(mount?.querySelectorAll('*') ?? [])].some((el) => {
+        const box = el.getBoundingClientRect()
+        return box.width > 0 && box.height > 0 && el.checkVisibility()
+      }),
+      control: !!mount?.querySelector(control),
+    }
+  }, CONTROL)
+  if (!live.found) return ['the preview has no mount']
+  const notes: string[] = []
+  if (!live.visible) notes.push('the preview shows no element')
+  const html = await (await page.request.get(page.url())).text()
+  const served = await page.evaluate(
+    ([text, control]) => {
+      const mount = new DOMParser()
+        .parseFromString(text, 'text/html')
+        .querySelector('.cp-preview .cp-mount')
+      return { found: !!mount && mount.children.length > 0, control: !!mount?.querySelector(control) }
+    },
+    [html, CONTROL],
+  )
+  if (!served.found) notes.push('the server rendered an empty preview')
+  else if (served.control !== live.control)
+    notes.push(`the preview's first control is ${served.control ? 'on the server only' : 'in the browser only'}`)
   return notes
 }
 

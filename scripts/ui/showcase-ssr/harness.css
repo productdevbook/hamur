@@ -1,51 +1,5 @@
-/* The page around one example, laid over the showcase's own page: the reset Tailwind's preflight
-   gives the examples' styles, the site's base, and the stage of the docs page's preview. */
-*,
-::before,
-::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  border: 0 solid;
-}
-ul,
-ol {
-  list-style: none;
-}
-img,
-svg,
-video,
-canvas {
-  display: block;
-  max-width: 100%;
-}
-button,
-input,
-select,
-textarea {
-  font: inherit;
-  color: inherit;
-  letter-spacing: inherit;
-  background: transparent;
-  border-radius: 0;
-}
-button:not(:disabled) {
-  cursor: pointer;
-}
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font-size: inherit;
-  font-weight: inherit;
-}
-a {
-  color: inherit;
-  text-decoration: inherit;
-}
-
+/* The site's base and the stage of the docs page's preview, laid over the showcase's page after
+   Tailwind's preflight, which the examples' styles are written against and the showcase does not load. */
 html {
   color-scheme: dark;
   background: #0b0b0c;
@@ -56,17 +10,17 @@ body {
   color: #f2f2ee;
   font-family: 'Geist', ui-sans-serif, system-ui, sans-serif;
 }
-body > main {
+main {
   position: relative;
   height: 320px;
   overflow: hidden;
 }
 @media (min-width: 640px) {
-  body > main {
+  main {
     height: 420px;
   }
 }
-body > main > h1 {
+main > h1 {
   display: none;
 }
 hamur-island.host {

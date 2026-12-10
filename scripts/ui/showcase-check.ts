@@ -34,6 +34,7 @@ import { withTypescript6 } from './lib/sources'
 import { chromium, type Page } from '@playwright/test'
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { resolve } from 'node:path'
 import { acquire, priorityOf, yieldIfWanted } from './lib/lock.ts'
@@ -15734,19 +15735,30 @@ async function buildAndServe(dir: string, development = false) {
   )
 }
 
-/** The stage the docs page's preview gives an example, on the dark ground of the site. */
-const HARNESS_CSS = readFileSync(resolve(ROOT, 'scripts/ui/showcase-ssr/harness.css'), 'utf8')
+/** Tailwind's preflight, then the stage the docs page's preview gives an example on the dark ground of the site. */
+const HARNESS_CSS =
+  readFileSync(
+    createRequire(resolve(ROOT, 'scripts/ui/showcase-ssr/package.json')).resolve('tailwindcss/preflight.css'),
+    'utf8',
+  ) + readFileSync(resolve(ROOT, 'scripts/ui/showcase-ssr/harness.css'), 'utf8')
+
+/** What a control is: the first of these in an example is what a person presses or types in. */
+const INTERACTIVE = 'button, input, select, textarea, a[href], [role=button], [tabindex]'
 
 /**
  * Marks the page's island `.host`, which the interactions find the example in, and keeps the
  * island's first element as the server rendered it, to tell a hydrated example from one rendered again.
  */
-const markHost = () => {
+const markHost = (controls: string) => {
   const mark = () => {
     if (document.readyState !== 'interactive') return
     const island = document.querySelector('hamur-island')
     island?.classList.add('host')
-    ;(window as any).showcaseServer = { first: island?.firstElementChild ?? null }
+    ;(window as any).showcaseServer = {
+      first: island?.firstElementChild ?? null,
+      children: island?.children.length ?? 0,
+      control: !!island?.querySelector(controls),
+    }
   }
   document.addEventListener('readystatechange', mark)
   mark()
@@ -15763,16 +15775,29 @@ async function loaded(page: Page, url: string, strict: boolean, errors: string[]
   await page.addStyleTag({ content: HARNESS_CSS })
   // The island has no signal that it hydrated: its chunks load, then it hydrates at once.
   await page.waitForLoadState('networkidle')
-  if (!strict) return
-  const state = await page.evaluate(() => {
-    const server = (window as any).showcaseServer as { first: Element | null } | undefined
+  const state = await page.evaluate((controls) => {
+    const server = (window as any).showcaseServer as
+      | { first: Element | null; children: number; control: boolean }
+      | undefined
     const island = document.querySelector('hamur-island')
     return {
       rendered: !!server?.first,
       kept: !!server?.first && island?.firstElementChild === server.first,
+      serverControl: !!server?.control,
+      control: !!island?.querySelector(controls),
+      visible: [...(island?.querySelectorAll('*') ?? [])].some((el) => {
+        const box = el.getBoundingClientRect()
+        return box.width > 0 && box.height > 0 && el.checkVisibility()
+      }),
     }
-  })
+  }, INTERACTIVE)
   if (!state.rendered) throw new Error('the server rendered nothing')
+  if (!state.visible) throw new Error('the island shows no element after it hydrated')
+  if (state.serverControl !== state.control)
+    throw new Error(
+      `the first control is ${state.serverControl ? 'on the server only' : 'in the browser only'}`,
+    )
+  if (!strict) return
   const mismatches = [...errors, ...warnings].filter((m) => HYDRATION_WARNING.test(m))
   if (mismatches.length) throw new Error(`hydration: ${mismatches.slice(0, 3).join(' | ')}`)
   if (errors.length)
@@ -15883,14 +15908,14 @@ for (const viewport of [
   { name: 'mobile', width: 390, height: 844 },
 ].filter(({ name }) => !onlyViewports.length || onlyViewports.includes(name))) {
   const context = await browser.newContext({ viewport, colorScheme: 'dark' })
-  await context.addInitScript(markHost)
+  await context.addInitScript(markHost, INTERACTIVE)
   for (const { framework, component } of selected) {
     await yieldIfWanted()
     // Playwright's clock is the context's: a clocked page gets a context of its own.
     const own = clockedComponents.has(component)
       ? await browser.newContext({ viewport, colorScheme: 'dark' })
       : null
-    await own?.addInitScript(markHost)
+    await own?.addInitScript(markHost, INTERACTIVE)
     const page = await (own ?? context).newPage()
     if (own) await page.clock.install({ time: TIMER_CLOCK_START })
     const errors: string[] = []
