@@ -125,6 +125,11 @@ describe("island libraries · a React app hosting six other libraries", () => {
     expect(solid.include).toEqual(["../app/islands/solid", "../layers/base/app/islands/solid", "./types"])
     expect(solid.compilerOptions.paths["#app/islands/solid/*"]).toBeUndefined()
     expect(solid.compilerOptions.paths["#app/islands/vue/*"]).toEqual(["./islands/vue/*"])
+    expect(solid.compilerOptions.paths["#base/islands/solid/*"]).toBeUndefined()
+    expect(solid.compilerOptions.paths["#base/islands/vue/*"]).toEqual(["./islands/vue/*"])
+    const layer = await read("tsconfig.layers-base.json")
+    expect(layer.compilerOptions.paths["#base/islands/solid/*"]).toEqual(["./islands/solid/*"])
+    expect(layer.exclude).toContain("../layers/base/app/islands/solid")
     const vue = await read("tsconfig.islands-vue.json")
     expect(vue.include).toEqual(["../app/islands/vue", "./types"])
     const page = await read("tsconfig.app.json")
@@ -150,6 +155,23 @@ describe("island libraries · a React app hosting six other libraries", () => {
     const whole = await chunksOf("/slow")
     expect(whole.length).toBe(1)
     expect(whole[0]).toContain("Late text")
+  })
+
+  test("an island reached through React.lazy renders on the server and its page preloads the islands runtime", async () => {
+    const response = await app.fetch("/lazy", { headers: { accept: "text/html" } })
+    expect(response.status).toBe(200)
+    const html = await response.text()
+    expect(html).toMatch(islandTag("vue/Counter", "vue"))
+    expect(plain(html)).toContain("Lazy 30")
+    expect(scriptURLs(html)).toContain(importMap(html)["#hamur-chunk/islands-runtime"])
+  })
+
+  test("an island of the root not-found page renders on its 404", async () => {
+    const response = await app.fetch("/nowhere", { headers: { accept: "text/html" } })
+    expect(response.status).toBe(404)
+    const html = await response.text()
+    expect(html).toMatch(islandTag("svelte/Counter", "svelte"))
+    expect(plain(html)).toContain("Lost 40")
   })
 })
 

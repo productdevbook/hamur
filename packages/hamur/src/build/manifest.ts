@@ -186,27 +186,66 @@ export function createManifest({
     manifest.islands = { ...(runtime ? { runtime: url(runtime) } : {}), js: [], chunks }
   }
   if (reference) {
-    const librariesOf = reachedValues(outputs, reference)
-    const found: string[] = []
-    const add = (key: string, chunk: string | undefined) => {
+    const components = [
+      ...flatten(routes).flatMap((route) => [
+        pageFile(route),
+        route.template,
+        route.error,
+        route.notFound,
+        route.outletNotFound,
+        route.pending,
+        ...Object.values(route.slots ?? {}).map((slot) => slot.default),
+      ]),
+      ...layouts.map((layout) => layout.file),
+      root,
+      notFound,
+      ...islands.map((island) => island.file),
+    ].flatMap((file) => (file === undefined ? [] : (byEntry.get(realPath(file)) ?? [])))
+    const routeChunks = byEntry.get(ROUTE_CHUNKS_INPUT)
+    // A dynamic import of a page, a layout or the route table is a navigation's, not this chunk's render.
+    const librariesOf = reachedValues(outputs, reference, new Set([...components, ...(routeChunks ? [routeChunks] : [])]))
+    const found = new Map<string, Set<string>>()
+    const add = (key: string, file: string | undefined) => {
+      const chunk = file === undefined ? undefined : byEntry.get(realPath(file))
       const libraries = chunk ? librariesOf(chunk) : []
       if (!libraries.length) return
-      found.push(key)
-      onForeign?.(key, libraries)
+      const held = found.get(key) ?? new Set<string>()
+      for (const library of libraries) held.add(library)
+      found.set(key, held)
     }
-    for (const route of flatten(routes)) add(route.name, byEntry.get(realPath(pageFile(route))))
-    for (const layout of layouts) add(`layout:${layout.name}`, byEntry.get(realPath(layout.file)))
-    if (root) add("root", byEntry.get(realPath(root)))
-    if (found.length) manifest.foreignIslands = found
+    // A slot's pages and intercepting routes render inside the page that owns the slot, so they are held under its name.
+    const visit = (list: RouteRecord[], owner?: string) => {
+      for (const route of list) {
+        const key = owner ?? route.name
+        for (const file of [pageFile(route), route.template, route.error, route.notFound, route.outletNotFound, route.pending])
+          add(key, file)
+        for (const slot of Object.values(route.slots ?? {})) {
+          add(key, slot.default)
+          visit(slot.routes, key)
+          visit(slot.intercepts, key)
+        }
+        visit(route.children, owner)
+      }
+    }
+    visit(routes)
+    for (const layout of layouts) add(`layout:${layout.name}`, layout.file)
+    add(":not-found", notFound)
+    // What every page may render: the app root, the plugins and the app modules, which hold the error page.
+    for (const file of [root, ...plugins]) add("root", file)
+    const appLibraries = librariesOf(appChunk)
+    if (appLibraries.length) found.set("root", new Set([...(found.get("root") ?? []), ...appLibraries]))
+    for (const [key, libraries] of found) onForeign?.(key, [...libraries].sort())
+    if (found.size) manifest.foreignIslands = [...found.keys()]
   }
   if (!stylesOnly) manifest.chunks = chunkTable(outputs, named, entry, url, chunkURLs)
   return manifest
 }
 
-/** The values `of` gives the inputs of a chunk and of the chunks it imports statically, sorted, each once. */
+/** The values `of` gives the inputs of a chunk and of the chunks it imports, statically or dynamically but for a chunk of `stops`, sorted, each once. */
 function reachedValues(
   outputs: Bun.BuildMetafile["outputs"],
   of: (input: string) => string | undefined,
+  stops: ReadonlySet<string>,
 ): (chunk: string) => string[] {
   const own = new Map<string, string[]>()
   const ownValues = (path: string) => {
@@ -222,7 +261,11 @@ function reachedValues(
     for (let at = 0; at < queue.length; at++) {
       for (const value of ownValues(queue[at]!)) found.add(value)
       for (const dependency of outputs[queue[at]!]?.imports ?? [])
-        if (dependency.kind === "import-statement" && !seen.has(dependency.path)) {
+        if (
+          !seen.has(dependency.path) &&
+          (dependency.kind === "import-statement" ||
+            (dependency.kind === "dynamic-import" && !stops.has(dependency.path)))
+        ) {
           seen.add(dependency.path)
           queue.push(dependency.path)
         }

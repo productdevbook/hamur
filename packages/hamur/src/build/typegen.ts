@@ -570,6 +570,7 @@ async function writeLayerTsconfigs(hamur: HamurContext, app: TsConfigFile): Prom
       compilerOptions: {
         paths: {
           ...app.compilerOptions.paths,
+          ...islandPaths(hamur, undefined, layer),
           ...(door ? { "#server": [`./types/doors/${doorTypeName(door)}.d.ts`] } : {}),
         },
         ...(relative(hamur.options.rootDir, layer.rootDir).startsWith("..")
@@ -1270,9 +1271,12 @@ function tsconfigs(hamur: HamurContext, wasm: boolean): TsConfigs {
   }
 }
 
-/** `"<key>islands/<library>/*": ["./islands/<library>/*"]` for each island library, `<key>` the `imports` key of `srcDir` (`#app/`), so a file outside the folder reads an island as its reference; `but` keeps its own folder's sources. */
-function islandPaths(hamur: HamurContext, but?: string): Record<string, string[]> {
-  const { rootDir, srcDir } = hamur.options
+/** `"<key>islands/<library>/*": ["./islands/<library>/*"]` for each island library, `<key>` the `imports` key of `srcDir` (`#app/`, or a layer's), so a file outside the folder reads an island as its reference; `but` keeps its own folder's sources. */
+function islandPaths(
+  hamur: HamurContext,
+  but?: string,
+  { rootDir, srcDir }: { rootDir: string; srcDir: string } = hamur.options,
+): Record<string, string[]> {
   const key = srcImportsKey(rootDir, srcDir)
   if (key === undefined) return {}
   return Object.fromEntries(
@@ -1312,6 +1316,7 @@ async function writeIslandTsconfigs(hamur: HamurContext, app: TsConfigFile): Pro
             Object.entries(app.compilerOptions.paths ?? {}).filter(([key]) => !key.includes("islands/")),
           ),
           ...islandPaths(hamur, adapter.name),
+          ...Object.assign({}, ...hamur.options.layers.map((layer) => islandPaths(hamur, adapter.name, layer))),
         },
       },
       include: [...roots.filter((dir) => existsSync(dir)).map(rel), "./types"],

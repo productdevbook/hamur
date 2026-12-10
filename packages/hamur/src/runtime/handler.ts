@@ -2259,7 +2259,11 @@ export function createAppHandler({
         !islandPage &&
         serverRendered &&
         (manifest.foreignIslands ?? []).some(
-          (key) => key === "root" || key === `layout:${layout}` || chain.some((entry) => entry.name === key),
+          (key) =>
+            key === "root" ||
+            key === `layout:${layout}` ||
+            (key === ":not-found" && lost !== undefined) ||
+            chain.some((entry) => entry.name === key),
         )
       const streaming =
         building !== undefined ||
