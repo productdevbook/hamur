@@ -2,7 +2,7 @@
  * Installs the packed tarballs in a fresh app per framework, builds one component with Vite and,
  * where Node can load it, renders that component on the server:
  *
- *   bun scripts/ui/release/smoke.ts <tarballs dir> [--frameworks react,vue,svelte,angular,solid,web] [--keep]
+ *   bun scripts/ui/release/smoke.ts <tarballs dir> [--frameworks react,vue,svelte,angular,solid,web,emoji-data] [--keep]
  *
  * The apps hold nothing from this workspace: the tarballs (`file:`, with `overrides` so the
  * `@hamur/ui-core` and `@hamur/ui-dom` the adapters depend on resolve to them, as they will from
@@ -230,6 +230,32 @@ for (const fw of frameworks.filter((f) => selected.includes(f.id))) {
   } catch (error) {
     failures.push(fw.id)
     console.error(`${fw.id}: FAIL ${error instanceof Error ? error.message : error}`)
+  }
+}
+
+if (!args.includes('--frameworks') || selected.includes('emoji-data')) {
+  const app = join(work, 'emoji-data')
+  mkdirSync(app, { recursive: true })
+  writeFileSync(
+    join(app, 'package.json'),
+    `${JSON.stringify({ name: 'smoke-emoji-data', private: true, type: 'module', dependencies: { '@hamur/emoji-data': `file:${tarball('@hamur/emoji-data')}` } }, null, 2)}\n`,
+  )
+  writeFileSync(
+    join(app, 'check.mjs'),
+    `import en from '@hamur/emoji-data/en'
+import tr from '@hamur/emoji-data/tr'
+import probes from '@hamur/emoji-data/probes'
+console.log(JSON.stringify([en.locale, en.emojis.length, tr.locale, probes.versions.length > 0, probes.flag.length > 0]))
+`,
+  )
+  try {
+    sh('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts'], app)
+    const [locale, count, trLocale, hasVersions, hasFlag] = JSON.parse(sh('node', ['check.mjs'], app))
+    if (locale !== 'en' || trLocale !== 'tr' || count < 1800 || !hasVersions || !hasFlag) throw new Error('unexpected data')
+    console.log(`emoji-data: ok, ${count} emoji in en`)
+  } catch (error) {
+    failures.push('emoji-data')
+    console.error(`emoji-data: FAIL ${error instanceof Error ? error.message : error}`)
   }
 }
 

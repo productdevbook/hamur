@@ -60,6 +60,9 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Test the emoji data
+        working-directory: packages/ui-emoji-data
+        run: bunx vitest run
       - name: Build and pack the packages
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then

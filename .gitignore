@@ -8,3 +8,5 @@ test-results/
 /.vitest/
 /coverage/
 scripts/ui/reports/flaky.json
+/packages/ui-emoji-data/.cache/
+/packages/ui-emoji-data/src/data/
