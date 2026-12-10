@@ -172,6 +172,17 @@ describe("island libraries · a React app hosting six other libraries", () => {
     expect(scriptURLs(html)).toContain(importMap(html)["#hamur-chunk/islands-runtime"])
   })
 
+  test("a page sent whole writes a large React.lazy boundary in place, with no segment for a script to move", async () => {
+    const html = await (await app.fetch("/lazy-long", { headers: { accept: "text/html" } })).text()
+    expect(html).not.toContain('<template id="B:')
+    expect(html).not.toContain('<div hidden id="S:')
+    expect(plain(html)).toMatch(
+      new RegExp(
+        `<h1>Lazy long</h1>${islandTag("vue/Counter", "vue").source}[\\s\\S]*?>Lazy 30</button>[\\s\\S]*?<p>Line 300 of the text around the lazy island.</p><p>After the boundary</p></main>`,
+      ),
+    )
+  })
+
   test("an island of the root not-found page renders on its 404", async () => {
     const response = await app.fetch("/nowhere", { headers: { accept: "text/html" } })
     expect(response.status).toBe(404)
