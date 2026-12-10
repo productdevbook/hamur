@@ -134,7 +134,7 @@ Renders `<form data-hamur-form>` around its content with no handler of its own, 
 
 ### `useBlocker`, `usePreventNavigate`, `QwikBlocker`, `QwikBlockerOptions`
 
-`useBlocker(shouldBlock | { shouldBlock, beforeUnload? })` takes `shouldBlock` as a QRL and returns a read-only store `{ state, location, proceed, reset }`, `proceed` and `reset` as QRLs: while `shouldBlock` returns true, a navigation waits in `blocked` until `proceed()` or `reset()`, and leaving the document asks the browser's own dialog unless `beforeUnload` is `false`. `usePreventNavigate(fn)` takes a QRL that returns `true` to stop a navigation. Both register when the document is ready and start the app's client to do so, so a page that uses them loads Hamur's client on load.
+`useBlocker(shouldBlock | { shouldBlock, beforeUnload? })` takes `shouldBlock` as a QRL and returns a read-only store `{ state, location, proceed, reset }`, `proceed` and `reset` as QRLs: while `shouldBlock` returns true, a navigation waits in `blocked` until `proceed()` or `reset()`, and leaving the document asks the browser's own dialog unless `beforeUnload` is `false`. `usePreventNavigate(fn)` takes a QRL that returns `true` to stop a navigation. On a page the server rendered, both register when the document is ready and start the app's client to do so, so a page that uses them loads Hamur's client on load. A component that uses `useBlocker` and is rendered in the browser, after a client navigation, shows once its blocker is registered, so a back or a link click on it is never let through unguarded.
 
 ### `LoadingIndicator`, `LoadingIndicatorProps`
 
