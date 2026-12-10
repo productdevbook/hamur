@@ -44,7 +44,7 @@ import type {
   EmojiPickerWindow,
 } from '@hamur/ui-core'
 import { defineOptions, definePrimitive, hiddenInput, fieldControl, opt, pressable } from '@hamur/ui-core/primitive/index'
-import type { Context, PartNode, PartTree } from '@hamur/ui-core/primitive/index'
+import type { Context, PartTree } from '@hamur/ui-core/primitive/index'
 import { platform } from '@hamur/ui-utils/platform'
 import { ownerDocument } from '@hamur/ui-utils/owner'
 import { closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
@@ -1699,13 +1699,6 @@ export const emojiPickerSamples = {
   search: [undefined, 'smile'],
 }
 
-const emojiPickerCell = (): PartNode => ({
-  part: 'Item',
-  each: ['$row.cells'],
-  as: '$cell',
-  bind: { cell: '$cell' },
-})
-
 export const emojiPickerTree: PartTree = {
   component: 'EmojiPicker',
   root: {
@@ -1714,44 +1707,18 @@ export const emojiPickerTree: PartTree = {
     children: [
       { part: 'Search' },
       { part: 'SearchClear', children: ['Clear'] },
-      { part: 'Categories', children: [{ part: 'Category', props: { value: 'smileys' } }] },
+      { part: 'Categories' },
       {
         part: 'Viewport',
         children: [
           { part: 'Loading', children: ['Loading'] },
-          { part: 'Empty', children: ['No emoji'] },
-          {
-            part: 'List',
-            fn: { args: ['$groups'] },
-            children: [
-              {
-                part: 'Group',
-                each: ['$groups'],
-                as: '$group',
-                bind: { group: '$group' },
-                children: [
-                  { part: 'GroupLabel', bind: { group: '$group' }, children: [{ read: '$group.label' }] },
-                  {
-                    part: 'Row',
-                    each: ['$group.rows'],
-                    as: '$row',
-                    bind: { row: '$row' },
-                    children: [emojiPickerCell()],
-                  },
-                ],
-              },
-            ],
-          },
+          { part: 'Error' },
+          { part: 'Empty' },
+          { part: 'List' },
         ],
       },
       { part: 'ActiveEmoji' },
-      {
-        part: 'SkinTone',
-        children: EMOJI_PICKER_SKIN_TONES.map((tone) => ({
-          part: 'SkinToneItem',
-          props: { value: tone },
-        })),
-      },
+      { part: 'SkinTone' },
     ],
   },
 }
