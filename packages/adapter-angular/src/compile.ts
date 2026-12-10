@@ -18,6 +18,7 @@ const SCRIPT = /\.[cm]?ts$/
 const DECORATED = /^\s*@(?:Component|Directive|Pipe|NgModule|Injectable)\s*\(/m
 const ENTRY = /^(?:(pages|layouts)\/.+|(app|error))\.[cm]?ts$/
 const NOT_AN_ENTRY = /\.load\.[cm]?ts$|\.d\.[cm]?ts$/
+const ISLAND = /\/islands\/angular\/.+\.[cm]?ts$/
 const KINDS: Record<string, string> = { pages: "page", layouts: "layout", app: "app root", error: "error page" }
 const MAP_COMMENT = /\n\/\/# sourceMappingURL=\S+\s*$/
 const STYLE_LANG = /\.(scss|sass|less|styl|stylus)$/
@@ -164,11 +165,14 @@ function generatedTypes(buildDir: string): string[] {
   return existsSync(file) ? [file] : []
 }
 
-/** Every `.ts` file under `app/`, the package's own components, then the generated types; `server/` is never a root. */
-function rootNames({ rootDir, buildDir }: AdapterBuildContext): string[] {
-  const app = join(rootDir, "app")
+/** Every `.ts` file of the folders the core gives (`app/`, or the `app/islands/angular/` folders of an island library) but the ones it leaves out, the package's own components, then the generated types; `server/` is never a root. */
+function rootNames({ rootDir, buildDir, roots, excluded = [] }: AdapterBuildContext): string[] {
+  const inside = (file: string, dir: string) => file.startsWith(`${dir}${sep}`)
   return [
-    ...(existsSync(app) ? scripts(app) : []),
+    ...(roots ?? [join(rootDir, "app")])
+      .filter((dir) => existsSync(dir))
+      .flatMap((dir) => scripts(dir))
+      .filter((file) => !excluded.some((dir) => inside(file, dir))),
     ...ownComponents(),
     ...moduleComponents(rootDir),
     ...generatedTypes(buildDir),
@@ -231,8 +235,9 @@ function defaultExportErrors(
   const errors: Problem[] = []
   for (const file of roots) {
     const rel = shown(app, file)
+    const island = ISLAND.test(file.split(sep).join("/")) && !NOT_AN_ENTRY.test(rel)
     const entry = ENTRY.exec(rel)
-    if (!entry || NOT_AN_ENTRY.test(rel)) continue
+    if (!island && (!entry || NOT_AN_ENTRY.test(rel))) continue
     const source = program.getSourceFile(file)
     const module = source && checker.getSymbolAtLocation(source)
     const exported = module && checker.tryGetMemberInModuleExports("default", module)
@@ -243,7 +248,7 @@ function defaultExportErrors(
     if (kind !== undefined)
       errors.push({
         file: real(file),
-        line: `${shown(rootDir, file)}: the default export of an Angular ${KINDS[entry[1] ?? entry[2]!]} must be a class with @Component (found: ${kind})`,
+        line: `${shown(rootDir, file)}: the default export of an Angular ${island ? "island" : KINDS[entry![1] ?? entry![2]!]} must be a class with @Component (found: ${kind})`,
       })
   }
   return errors

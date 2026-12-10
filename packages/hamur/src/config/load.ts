@@ -354,15 +354,18 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
   const absolute = (value: string | undefined, fallback: string) => resolve(root, value ?? fallback)
 
   const framework = merged.framework ?? (await detectFramework(root))
-  if (merged.experimental?.svelteAsync && framework !== "svelte")
+  const libraries: unknown[] = Array.isArray(merged.experimental?.islandLibraries)
+    ? merged.experimental.islandLibraries
+    : []
+  if (merged.experimental?.svelteAsync && framework !== "svelte" && !libraries.includes("svelte"))
     throw new ConfigError(
       "HAMUR_E0021",
-      `experimental.svelteAsync needs the svelte adapter (framework is "${framework}")`,
+      `experimental.svelteAsync needs svelte as the framework or in experimental.islandLibraries (framework is "${framework}")`,
     )
-  if (merged.experimental?.reactCompiler && framework !== "react")
+  if (merged.experimental?.reactCompiler && framework !== "react" && !libraries.includes("react"))
     throw new ConfigError(
       "HAMUR_E0022",
-      `experimental.reactCompiler needs the react adapter (framework is "${framework}")`,
+      `experimental.reactCompiler needs react as the framework or in experimental.islandLibraries (framework is "${framework}")`,
     )
   if (merge<HamurConfig>(...sources).react !== undefined && framework !== "react")
     throw new ConfigError("HAMUR_E0023", `react needs the react adapter (framework is "${framework}")`)

@@ -652,6 +652,12 @@
 /errors/HAMUR_E1349
 /errors/HAMUR_E1350
 /errors/HAMUR_E1351
+/errors/HAMUR_E1352
+/errors/HAMUR_E1353
+/errors/HAMUR_E1354
+/errors/HAMUR_E1355
+/errors/HAMUR_E1356
+/errors/HAMUR_E1357
 /errors/HAMUR_E2001
 /errors/HAMUR_E2002
 /errors/HAMUR_E2003
@@ -1142,6 +1148,8 @@
 /errors/HAMUR_W1241
 /errors/HAMUR_W1242
 /errors/HAMUR_W1243
+/errors/HAMUR_W1358
+/errors/HAMUR_W1359
 /errors/HAMUR_W2005
 /errors/HAMUR_W2006
 /errors/HAMUR_W2007

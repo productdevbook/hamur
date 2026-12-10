@@ -130,7 +130,9 @@ export interface Manifest {
   /** Assets of `app/app.<ext>`; present only when the app has one. */
   root?: { js: string[]; css: string[] }
   /** The islands runtime `#hamur/islands`, and the assets of each island chunk (`islands/Counter`) and directive module (`island-directives/visible`) by key; only when an island page and an island exist. */
-  islands?: { runtime: string; js: string[]; chunks: Record<string, { js: string[]; css: string[] }> }
+  islands?: { runtime?: string; js: string[]; chunks: Record<string, { js: string[]; css: string[] }> }
+  /** The route names, `layout:<name>`, `<name>:not-found` (a route's not-found components) and `:not-found` (the root not-found page), held only on a miss or a failure, and `root` (the app root, plugins and error page) whose module graph, dynamic imports included, reaches an island of a library folder: such a page is buffered and loads `islands-runtime`. */
+  foreignIslands?: string[]
   /**
    * Every client JS file a record's `js` names and every file those import statically, in chunk specifier order, and by position the positions
    * of the files each one imports statically, direct imports only; the entry is not listed. A record's `js` lists its own files, and
@@ -236,9 +238,9 @@ export interface HamurContext {
   clientComponents?: ComponentEntry[]
   /** `app/server-islands/**`, the components `/_hamur/islands/<Name>` renders. */
   serverIslands?: ComponentEntry[]
-  /** `app/islands/**`; empty without `experimental.islands` or an adapter `islandEntry`. */
+  /** `app/islands/**` of the app and its layers: the framework's own under `experimental.islands` with an adapter `islandEntry`, and each library folder's. */
   islands?: IslandEntry[]
-  /** The adapters of `experimental.islands.libraries`, in the order listed; empty for any other app. */
+  /** The adapters of `experimental.islandLibraries`, in the order listed. */
   islandLibraries?: Adapter[]
   /** The modules' route middleware for every route (kit `addRouteMiddleware`); the app's own are imported by its pages. */
   middleware: MiddlewareEntry[]

@@ -280,6 +280,7 @@ test("no config file is valid and every default applies", async () => {
     svelteAsync: false,
     reactCompiler: false,
     islands: false,
+    islandLibraries: [],
     runtimeBaseURL: false,
     mcp: false,
   })
@@ -1770,13 +1771,21 @@ test("experimental.svelteAsync is a load error outside a svelte app", async () =
         "hamur.config.ts": `export default { framework: "react", experimental: { svelteAsync: true } };`,
       }),
     }),
-  ).rejects.toThrow(`experimental.svelteAsync needs the svelte adapter (framework is "react")`)
+  ).rejects.toThrow(
+    `experimental.svelteAsync needs svelte as the framework or in experimental.islandLibraries (framework is "react")`,
+  )
   const loaded = await loadConfig({
     rootDir: await app({
       "hamur.config.ts": `export default { framework: "svelte", experimental: { svelteAsync: true } };`,
     }),
   })
   expect(loaded.experimental.svelteAsync).toBe(true)
+  const listed = await loadConfig({
+    rootDir: await app({
+      "hamur.config.ts": `export default { framework: "react", experimental: { svelteAsync: true, islandLibraries: ["svelte"] } };`,
+    }),
+  })
+  expect(listed.experimental.svelteAsync).toBe(true)
 })
 
 test("cloudflare.devBindings loads false and a non-boolean fails the load", async () => {
@@ -1968,13 +1977,21 @@ test("experimental.reactCompiler is a load error outside a react app", async () 
         "hamur.config.ts": `export default { framework: "vue", experimental: { reactCompiler: true } };`,
       }),
     }),
-  ).rejects.toThrow(`experimental.reactCompiler needs the react adapter (framework is "vue")`)
+  ).rejects.toThrow(
+    `experimental.reactCompiler needs react as the framework or in experimental.islandLibraries (framework is "vue")`,
+  )
   const loaded = await loadConfig({
     rootDir: await app({
       "hamur.config.ts": `export default { framework: "react", experimental: { reactCompiler: true } };`,
     }),
   })
   expect(loaded.experimental.reactCompiler).toBe(true)
+  const listed = await loadConfig({
+    rootDir: await app({
+      "hamur.config.ts": `export default { framework: "vue", experimental: { reactCompiler: true, islandLibraries: ["react"] } };`,
+    }),
+  })
+  expect(listed.experimental.reactCompiler).toBe(true)
 })
 
 test("react is a load error outside a react app and defaults to strictMode", async () => {

@@ -198,7 +198,7 @@ export async function linkPackages(root: string): Promise<void> {
     }
   }
   const config = await readFile(join(root, "hamur.config.ts"), "utf8").catch(() => "")
-  if (/\bframework:\s*["']angular["']/.test(config))
+  if (/\bframework:\s*["']angular["']|\bislandLibraries:[^\]]*["']angular["']/.test(config))
     await link(join(REPO, "packages/adapter-angular/node_modules/typescript"), join(modules, "typescript"))
 }
 

@@ -251,6 +251,7 @@ const EXPERIMENTAL_KEYS = [
   "svelteAsync",
   "reactCompiler",
   "islands",
+  "islandLibraries",
   "runtimeBaseURL",
   "mcp",
 ] as const
@@ -580,34 +581,28 @@ function speculationRulesProblems(value: unknown, problems: string[]): void {
   }
 }
 
-const ISLAND_LIBRARIES = ["react", "preact", "vue", "svelte", "solid"]
+const ISLAND_LIBRARIES = ["react", "preact", "vue", "svelte", "solid", "angular", "html"]
 
-/** `experimental.islands` is a boolean or `{ libraries }`, and `libraries` only for an html app. */
-function islandsProblems(value: unknown, framework: unknown, problems: string[]): void {
-  if (value === undefined || typeof value === "boolean") return
-  if (!isObject(value)) {
-    problems.push(`experimental.islands must be a boolean or { libraries?: string[] } (got ${show(value)})`)
-    return
-  }
-  for (const key of Object.keys(value))
-    if (key !== "libraries") problems.push(`experimental.islands.${key} is not an option`)
-  const { libraries } = value
+/** `experimental.islands` is a boolean; the libraries of foreign islands are `experimental.islandLibraries`, never the framework. */
+function islandsProblems(islands: unknown, libraries: unknown, framework: unknown, problems: string[]): void {
+  if (isObject(islands) && "libraries" in islands)
+    problems.push(
+      "experimental.islands.libraries moved to experimental.islandLibraries, and the islands of each library to app/islands/<library>/",
+    )
+  else if (islands !== undefined && typeof islands !== "boolean")
+    problems.push(`experimental.islands must be a boolean (got ${show(islands)})`)
   if (libraries === undefined) return
-  if (!Array.isArray(libraries) || libraries.some((name) => typeof name !== "string")) {
-    problems.push(`experimental.islands.libraries must be an array of library names (got ${show(libraries)})`)
-    return
-  }
-  if (framework !== "html") {
-    problems.push("experimental.islands.libraries is only for html apps")
-    return
-  }
+  if (!Array.isArray(libraries) || libraries.some((name) => typeof name !== "string"))
+    return void problems.push(`experimental.islandLibraries must be an array of library names (got ${show(libraries)})`)
   const seen = new Set<string>()
   for (const name of libraries as string[]) {
-    if (name === "angular")
-      problems.push('experimental.islands.libraries lists angular: Angular islands need framework "angular"')
-    else if (!ISLAND_LIBRARIES.includes(name))
-      problems.push(`experimental.islands.libraries lists ${show(name)}; use ${ISLAND_LIBRARIES.join(", ")}`)
-    else if (seen.has(name)) problems.push(`experimental.islands.libraries lists ${name} twice`)
+    if (!ISLAND_LIBRARIES.includes(name))
+      problems.push(`experimental.islandLibraries lists ${show(name)}; use ${ISLAND_LIBRARIES.join(", ")}`)
+    else if (seen.has(name)) problems.push(`experimental.islandLibraries lists ${name} twice`)
+    else if (name === framework)
+      problems.push(
+        `experimental.islandLibraries lists ${name}, which is the framework; its islands are the files of app/islands/ outside the library folders`,
+      )
     seen.add(name)
   }
 }
@@ -1950,8 +1945,9 @@ export function validateConfig(config: HamurConfig): string[] {
     problems.push(`experimental must be an object (got ${show(experimental)})`)
   else {
     for (const key of EXPERIMENTAL_KEYS)
-      if (key !== "islands") checkBoolean(`experimental.${key}`, at(`experimental.${key}`), problems)
-    islandsProblems(at("experimental.islands"), at("framework"), problems)
+      if (key !== "islands" && key !== "islandLibraries")
+        checkBoolean(`experimental.${key}`, at(`experimental.${key}`), problems)
+    islandsProblems(at("experimental.islands"), at("experimental.islandLibraries"), at("framework"), problems)
   }
   const future = at("future")
   if (future !== undefined && !isObject(future)) problems.push(`future must be an object (got ${show(future)})`)
