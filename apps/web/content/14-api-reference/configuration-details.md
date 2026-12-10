@@ -601,22 +601,29 @@ A navigation, prefetch or `useFetch` that failed on the network waits for `onlin
 
 Default: `false`.
 
-- `true`, or `{ libraries? }` in an html app: turns on island pages (`meta.hydrate: "islands"`), server islands (`app/server-islands/`) and `prerender: "shell"`.
+- `true` turns on island pages (`meta.hydrate: "islands"`), server islands (`app/server-islands/`) and `prerender: "shell"`.
 - See [Islands and streaming](/islands-and-streaming).
-- `libraries` is a list of `"react"`, `"preact"`, `"vue"`, `"svelte"` or `"solid"` and fails at load outside the html adapter: `experimental.islands.libraries is only for html apps`.
+- The object form `{ libraries }` fails at load: `experimental.islands.libraries moved to experimental.islandLibraries, and the islands of each library to app/islands/<library>/`.
+
+### `experimental.islandLibraries`
+
+Default: `[]`.
+
+- The UI libraries whose islands any page may hold: `"react"`, `"preact"`, `"vue"`, `"svelte"`, `"solid"`, `"angular"` or `"html"`, each library's islands in `app/islands/<library>/`. See [Islands and streaming](/islands-and-streaming#islands-of-other-libraries).
+- Listing the framework fails: `experimental.islandLibraries lists react, which is the framework; its islands are the files of app/islands/ outside the library folders`. A name twice fails, and so does another name.
 
 ### `experimental.svelteAsync`
 
 Default: `false`.
 
-Lets a Svelte component use `await` in its script or markup, on the server and in the browser; needs the svelte adapter. See [Islands and streaming](/islands-and-streaming).
+Lets a Svelte component use `await` in its script or markup, on the server and in the browser; needs svelte as the framework or in `experimental.islandLibraries`. See [Islands and streaming](/islands-and-streaming).
 
 ### `experimental.reactCompiler`
 
 Default: `false`.
 
 - Runs Bun's React Compiler over the app's `.jsx` and `.tsx` files in `hamur build` (memoized client code, unmemoized server output); `hamur dev` runs the source as written.
-- Needs the react adapter: `experimental.reactCompiler needs the react adapter (framework is "vue")`.
+- Needs the react adapter: `experimental.reactCompiler needs react as the framework or in experimental.islandLibraries (framework is "vue")`.
 
 ### `future`
 

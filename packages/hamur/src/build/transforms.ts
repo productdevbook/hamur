@@ -17,7 +17,9 @@ import { envReadsStep } from "./env-reads.ts"
 import { featuresStep } from "./features.ts"
 import { globStep } from "./glob.ts"
 import type { ImportGuard } from "./import-guard.ts"
-import { islandJsxSteps, islandScope } from "./island-plugins.ts"
+import { islandImportsStep } from "./island-imports.ts"
+import { fileLibraries, islandJsxSteps } from "./island-plugins.ts"
+import { foreignIslands } from "./islands.ts"
 import { mdxStep } from "./mdx.ts"
 import { realPath } from "./paths.ts"
 import { adapterContext } from "./shared.ts"
@@ -81,7 +83,7 @@ function userStep({ name, filter = {}, version, transform }: TransformOptions, i
   }
 }
 
-/** An adapter's transform as a loader step, `label` naming the adapter; `scope` limits a second island library to its files. */
+/** An adapter's transform as a loader step, `label` naming the adapter; `scope` limits it to its library's files. */
 export function adapterStep(
   { name, filter, version, transform }: AdapterTransform,
   label: string,
@@ -101,29 +103,34 @@ export function adapterStep(
   }
 }
 
-/** Group (0) after `hamur:functions`: the main adapter's transforms, then, with `islands`, each second island library's, limited to `app/islands/`. */
-function adapterSteps(hamur: HamurContext, target: BuildTarget, islands: boolean): ChainStep[] {
-  const ctx = adapterContext(hamur, target)
+/** Group (0) after `hamur:functions`: the framework's transforms, then each island library's, each limited to its library's files. */
+function adapterSteps(hamur: HamurContext, target: BuildTarget): ChainStep[] {
+  const listed = hamur.islandLibraries ?? []
+  const own = (hamur.adapter.transforms?.(adapterContext(hamur, target)) ?? []).map((transform) =>
+    adapterStep(transform, adapterLabelOf(hamur), listed.length ? sees(hamur, hamur.adapter.name) : undefined),
+  )
+  if (!listed.length) return own
+  const libraries = fileLibraries(hamur)
   return [
-    ...(hamur.adapter.transforms?.(ctx) ?? []).map((transform) => adapterStep(transform, adapterLabelOf(hamur))),
-    ...(islands ? (hamur.islandLibraries ?? []) : []).flatMap((adapter) => {
-      const scope = islandScope(hamur, adapter)
-      return [
-        ...(adapter.transforms?.(ctx) ?? []).map((transform) =>
-          adapterStep(transform, adapterLabel(adapter.name), scope.applies),
-        ),
-        ...islandJsxSteps(adapter, scope),
-      ]
-    }),
+    ...own,
+    ...listed.flatMap((adapter) => [
+      ...(adapter.transforms?.(adapterContext(hamur, target, hamur.options.dev, adapter)) ?? []).map((transform) =>
+        adapterStep(transform, adapterLabel(adapter.name), sees(hamur, adapter.name)),
+      ),
+      ...islandJsxSteps(adapter, libraries),
+    ]),
   ]
 }
+
+const sees =
+  (hamur: HamurContext, adapter: string) =>
+  (path: string, namespace: string): boolean =>
+    fileLibraries(hamur).sees(adapter, path, namespace)
 
 export interface ChainParts {
   guard: ImportGuard
   /** The `hamur dev` client: turns on `hamur:env-reads`, which warns through it. */
   warn?: (message: string) => void
-  /** The second island libraries' steps, in the lists that hold their plugins (`islandLibraryPlugins`). */
-  islands?: boolean
 }
 
 const caches = new WeakMap<HamurContext, ChainCache>()
@@ -156,7 +163,7 @@ export function withTransforms(
   target: BuildTarget,
   plugins: BunPlugin[],
   assetUrl: (file: string) => Promise<string>,
-  { guard, warn, islands = false }: ChainParts,
+  { guard, warn }: ChainParts,
 ): BunPlugin[] {
   const added = kitState(hamur).transforms.filter(
     (entry) => (entry.target ?? "both") === "both" || entry.target === target,
@@ -176,12 +183,13 @@ export function withTransforms(
   const checks = [
     ...(client && !hamur.options.dev ? [sqliteGuardStep(hamur)] : []),
     ...(warn ? [envReadsStep(hamur.options.rootDir, warn)] : []),
+    ...(foreignIslands(hamur).length ? [islandImportsStep(hamur)] : []),
     guard.importScan,
   ]
   const steps = [
     guard.functions,
     mdxStep(hamur, target),
-    ...adapterSteps(hamur, target, islands),
+    ...adapterSteps(hamur, target),
     ...group("pre"),
     ...group(),
     ...(hamur.options.dev && client ? [featuresStep(hamur)] : []),

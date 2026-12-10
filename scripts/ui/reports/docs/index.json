@@ -19,6 +19,23 @@
       "issues": []
     },
     {
+      "id": "agent-avatar",
+      "component": "AgentAvatar",
+      "parts": 2,
+      "props": 16,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "alert-dialog",
       "component": "AlertDialog",
       "parts": 9,

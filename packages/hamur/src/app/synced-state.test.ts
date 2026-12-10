@@ -24,7 +24,12 @@ class FakeSocket {
     this.sent.push(data)
   }
 
-  close() {
+  close(code?: number) {
+    if (code !== undefined && code !== 1000 && !(code >= 3000 && code <= 4999))
+      throw new DOMException(
+        `Failed to execute 'close' on 'WebSocket': The close code must be either 1000, or between 3000 and 4999. ${code} is neither.`,
+        "InvalidAccessError",
+      )
     this.closed = true
     this.onclose?.({ code: 1005, reason: "" })
   }
@@ -230,6 +235,7 @@ test("pagehide closes the socket without a retry; pageshow persisted reopens it 
   last().open()
   expect(a.connected).toBe(true)
   fire("pagehide")
+  expect(last().closed).toBe(true)
   expect(a.connected).toBe(false)
   jest.advanceTimersByTime(LIVE_RETRY.max * 2)
   expect(sockets).toHaveLength(1)

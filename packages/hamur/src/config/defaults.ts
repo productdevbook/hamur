@@ -425,6 +425,7 @@ export function createDefaults(dev: boolean): HamurConfig {
       svelteAsync: false,
       reactCompiler: false,
       islands: false,
+      islandLibraries: [],
       runtimeBaseURL: false,
       mcp: false,
     },

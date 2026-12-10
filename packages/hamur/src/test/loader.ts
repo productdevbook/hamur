@@ -104,12 +104,24 @@ function adapterDirs(hamur: HamurContext): string[] {
   })
 }
 
-/** The package of each door and task a module added from outside the app's own files, where its server code imports its `#hamur/<id>` virtuals. */
+/** The package of each module, and of each plugin, middleware, layout, page, route, tool, door, task and GraphQL file a module added from outside the app's own files, where its code imports its `#hamur/<id>` virtuals. */
 function moduleDirs(hamur: HamurContext): string[] {
   const root = withSlash(realPath(hamur.options.rootDir))
   const framework = withSlash(realPath(HAMUR_DIR))
   const state = kitState(hamur)
-  const files = [...state.serverDoors, ...state.tasks].flatMap(({ file }) => (isAbsolute(file) ? [realPath(file)] : []))
+  const paths = [
+    ...hamur.plugins.map(({ src }) => src),
+    ...hamur.middleware.map(({ path }) => path),
+    ...hamur.tools.map(({ path }) => path),
+    ...hamur.layouts.flatMap(({ file, loader }) => [file, ...(loader ? [loader] : [])]),
+    ...hamur.routes.flatMap(({ file, loader }) => [file, ...(loader ? [loader] : [])]),
+    ...hamur.serverRoutes.map(({ file }) => file),
+    ...state.modules.flatMap(({ file }) => (file ? [file] : [])),
+    ...state.serverDoors.map(({ file }) => file),
+    ...state.tasks.map(({ file }) => file),
+    ...state.graphql.flatMap(({ schema, resolvers }) => [schema, resolvers]),
+  ]
+  const files = paths.flatMap((file) => (isAbsolute(file) ? [realPath(file)] : []))
   const own = (file: string) =>
     file.startsWith(framework) ||
     (file.startsWith(root) && !`${sep}${file.slice(root.length)}`.includes(`${sep}node_modules${sep}`))

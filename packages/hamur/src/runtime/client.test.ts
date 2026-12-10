@@ -68,6 +68,7 @@ function install(payload: object | string, hasChildren = true, modules?: object)
             : id === "__hamur_loader"
               ? null
               : { hasChildNodes: () => hasChildren },
+      querySelector: () => null,
       addEventListener() {},
       removeEventListener() {},
       body: {
@@ -673,7 +674,12 @@ test("config app.head stays in the client head manager: title template and serve
     { tag: "meta", attrs: { name: "description", content: "site" } },
   ])
   const base = document as unknown as Record<string, unknown>
-  Object.assign(doc, { getElementById: base.getElementById, addEventListener() {}, removeEventListener() {} })
+  Object.assign(doc, {
+    getElementById: base.getElementById,
+    querySelector: () => null,
+    addEventListener() {},
+    removeEventListener() {},
+  })
   Object.defineProperty(globalThis, "document", { value: doc, configurable: true, writable: true })
   await start({
     routes,

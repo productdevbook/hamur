@@ -1,0 +1,8 @@
+{
+  "name": "islands-react-hosts-base",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#base/*": "./app/*"
+  }
+}

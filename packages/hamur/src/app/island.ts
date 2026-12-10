@@ -4,6 +4,7 @@ import type { HydrateOn } from "./hydrate-on.ts"
 import { parse, stringify, type TaintCheck } from "../shared/serialize.ts"
 import { chunkPrefix, islandElement } from "../shared/app-id.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { logClient } from "./client-log.ts"
 
 /** The element around each island's server HTML, `<appId>-island`. */
 export const ISLAND_ELEMENT = islandElement()
@@ -43,6 +44,77 @@ export type IslandOn = Exclude<HydrateOn, "never"> | "only" | ModuleOn
 export interface IslandPersist {
   persist?: string
   persistProps?: boolean
+}
+
+/** A library of `experimental.islandLibraries`. */
+export type IslandLibraryName = "react" | "preact" | "vue" | "svelte" | "solid" | "angular" | "html"
+
+declare const LIBRARY: unique symbol
+
+/**
+ * An island of a library folder as a file outside it imports it (`#app/islands/solid/Accordion`): in the browser its island
+ * reference, never its code; on the server its component, marked with its key. `Island` and `island()` take it as `component`.
+ */
+export interface IslandComponent<L extends IslandLibraryName = IslandLibraryName> {
+  readonly [LIBRARY]?: L
+}
+
+interface Reference {
+  readonly key: string
+  readonly library: string
+}
+
+const references = new WeakSet<object>()
+
+/** The default export of `.hamur/islands/<library>/<path>.ts`: island `key` of `library`, which the browser loads as its own chunk. */
+export function islandReference<L extends IslandLibraryName>(key: string, library: L): IslandComponent<L> {
+  const reference: Reference = Object.freeze({ key, library })
+  references.add(reference)
+  return reference as IslandComponent<L>
+}
+
+/** Whether `component` is an island reference, what a page's `Island` holds for a foreign island in the browser. */
+export function isIslandReference(component: unknown): component is IslandComponent {
+  return typeof component === "object" && component !== null && references.has(component)
+}
+
+/**
+ * The attributes a page's `Island` writes in the browser for the island reference `component`, equal to the server's but the
+ * server-only `uid`, `ssr` and `slot-uid`, so the page hydrates the server's element and a later render sets new `props`.
+ */
+export function islandAttributes(
+  component: IslandComponent,
+  props: Record<string, unknown> = {},
+  on: IslandOn = "load",
+  persist: IslandPersist = {},
+): Record<string, string> {
+  const { key, library } = component as unknown as Reference
+  const name = key.startsWith(ISLANDS_DIR) ? key.slice(ISLANDS_DIR.length) : key
+  return {
+    component: `${chunkPrefix()}${key}`,
+    library,
+    on: directiveOf(name, on, true),
+    props: stringify(props, "props"),
+    ...persistOf(name, persist),
+  }
+}
+
+/** The chunk key of an island reference, `islands/<library>/<path>`, which keys the page's element. */
+export const islandReferenceKey = (component: IslandComponent): string => (component as unknown as Reference).key
+
+const connected = new WeakSet<object>()
+
+/**
+ * Loads the islands runtime of a fully hydrated page once per app and defines `<hamur-island>` with `app` as every foreign island's
+ * app. The client entry calls it when the document holds an island, each adapter's `Island` when it first mounts.
+ */
+export function connectIslands(app: AppContext): void {
+  if (typeof document === "undefined" || connected.has(app)) return
+  connected.add(app)
+  const specifier = `${chunkPrefix()}islands-runtime`
+  import(/* @hamur-ignore */ specifier)
+    .then((runtime: { defineIslands(options: { app: AppContext }): void }) => runtime.defineIslands({ app }))
+    .catch((error: unknown) => logClient("error", error))
 }
 
 const ISLANDS_DIR = "islands/"
@@ -111,6 +183,8 @@ export interface IslandPageOptions {
   checkText?: (text: string) => void
   /** The names of the directives modules added with `addIslandDirective`. */
   directives?: readonly string[]
+  /** A fully hydrated page: only islands of another library render there. */
+  full?: boolean
 }
 
 interface IslandPage extends IslandPageOptions {
@@ -123,7 +197,7 @@ interface IslandPage extends IslandPageOptions {
 
 const pages = new WeakMap<AppContext, IslandPage>()
 
-/** The render of `app` is an island page's; each `Island` renders through the adapter's `renderComponent`. */
+/** The render of `app` is an island page's, or with `full` a fully hydrated page's that may hold foreign islands; each `Island` renders through its library's `renderComponent`. */
 export function beginIslandPage(app: AppContext, page: IslandPageOptions): void {
   pages.set(app, { ...page, uids: new Map(), persisted: new Map(), rendered: new Map(), heads: [] })
 }
@@ -194,20 +268,21 @@ const shown = (value: unknown): string => {
  * The `on` attribute of island `name`: a hydration trigger but `"never"`, `"only"`, or a directive in `added`,
  * whose options follow `<name>:` as the serializer's text.
  */
-function directiveOf(name: string, on: unknown, added: readonly string[]): string {
+function directiveOf(name: string, on: unknown, added: readonly string[] | true): string {
+  const adds = (key: string) => added === true || added.includes(key)
   if (on === "never")
     throw new DiagnosticError(
       "HAMUR_E3031",
       `Island ${name} has on="never", which ships no code; render the component without Island`,
     )
   if (typeof on === "string") {
-    if (NAMED.has(on) || added.includes(on)) return on
+    if (NAMED.has(on) || adds(on)) return on
     throw new DiagnosticError("HAMUR_E3031", `Island ${name} has on=${shown(on)}, which no module adds`)
   }
   const entries = on !== null && typeof on === "object" && !Array.isArray(on) ? Object.entries(on) : []
   const key = entries.length === 1 ? entries[0]?.[0] : undefined
   const value = entries[0]?.[1]
-  if (key !== undefined && added.includes(key)) {
+  if (key !== undefined && key !== "media" && key !== "time" && !NAMED.has(key) && key !== "never" && adds(key)) {
     if (value === undefined) return key
     try {
       return `${key}:${stringify(value, "options")}`
@@ -295,6 +370,11 @@ export function renderIsland(
   const cached = page.rendered.get(cacheKey)
   if (cached) return cached
   const library = islandLibraryOf(component) ?? page.library
+  if (page.full && library === page.library)
+    throw new DiagnosticError(
+      "HAMUR_E3034",
+      `Island ${name} on a fully hydrated page: use defineLazyHydrationComponent for a component that hydrates later, or set meta.hydrate: "islands"`,
+    )
   const entry =
     typeof component === "function" || (typeof component === "object" && component !== null)
       ? keys.get(component)?.entry
@@ -303,7 +383,7 @@ export function renderIsland(
   if (!render)
     throw new DiagnosticError(
       "HAMUR_E3038",
-      `Island ${name} is a ${library} island, but experimental.islands.libraries does not list ${library}`,
+      `Island ${name} is a ${library} island, but experimental.islandLibraries does not list ${library}`,
     )
   const attributes: Record<string, string> = {
     uid,
@@ -315,7 +395,7 @@ export function renderIsland(
   let island: IslandRender = { uid, attributes: { ...attributes, ...kept } }
   if (trigger !== "only") {
     const rendered = ({ html, head }: { html: string; head?: string }) => {
-      if (head) page.heads.push(head)
+      if (head && !page.heads.includes(head)) page.heads.push(head)
       return html
     }
     // The children's root takes `s<uid>`, so none of its ids or hydration keys start with the island's own `uid`.

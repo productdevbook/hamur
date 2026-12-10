@@ -218,6 +218,41 @@ describe("records of their own files and the chunk table", () => {
     ])
   })
 
+  test("foreignIslands holds what reaches an island reference: a dynamic import, a slot's page under its owner, a not-found component apart from its page; a dynamic import of another page is that page's", () => {
+    const withInputs = (base: Outputs[string], inputs: string[]): Outputs[string] => ({
+      ...base,
+      inputs: Object.fromEntries(inputs.map((input) => [input, { bytesInOutput: 1 }])),
+    })
+    const vue = "/app/.hamur/islands/vue/Counter.ts"
+    const outputs: Outputs = {
+      "./entry.js": output([["./app.js", "import-statement"]], CLIENT_ENTRY_INPUT),
+      "./app.js": output([], APP_MODULES_INPUT),
+      "./lazy.js": output([["./chart.js", "dynamic-import"]], "/app/pages/lazy.ts"),
+      "./chart.js": withInputs(output([], "/app/components/Chart.ts"), [vue]),
+      "./link.js": output([["./held.js", "dynamic-import"]], "/app/pages/link.ts"),
+      "./held.js": withInputs(output([], "/app/pages/held.ts"), [vue]),
+      "./owner.js": output([], "/app/pages/owner.ts"),
+      "./side.js": withInputs(output([], "/app/pages/@side/panel.ts"), [vue]),
+      "./missing.js": withInputs(output([], "/app/pages/_not-found.ts"), [vue]),
+    }
+    const owner: RouteRecord = {
+      ...page("owner"),
+      notFound: "/app/pages/_not-found.ts",
+      slots: { side: { routes: [{ ...page("panel"), file: "/app/pages/@side/panel.ts" }], intercepts: [] } },
+    }
+    const seen: Array<[string, string[]]> = []
+    const manifest = createManifest({
+      metafile: { inputs: {}, outputs },
+      routes: [page("lazy"), page("link"), page("held"), owner],
+      notFound: "/app/pages/_not-found.ts",
+      publicPath: "/_hamur/",
+      reference: (input) => (input === vue ? "vue" : undefined),
+      onForeign: (key, libraries) => void seen.push([key, libraries]),
+    })
+    expect(manifest.foreignIslands?.toSorted()).toEqual([":not-found", "held", "lazy", "owner", "owner:not-found"])
+    expect(seen).toContainEqual(["lazy", ["vue"]])
+  })
+
   test("entryImports lists the specifiers of the entry's static closure, dependencies first, without the entry or a dynamic import", () => {
     const outputs: Outputs = {
       "./entry.js": output(

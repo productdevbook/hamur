@@ -72,6 +72,7 @@ import { PreviewCard } from '../../src/preview-card'
 import { Progress } from '../../src/progress'
 import { ProgressGroup } from '../../src/progress-group'
 import { QrCode } from '../../src/qr-code'
+import { AgentAvatar } from '../../src/agent-avatar'
 import { Radio } from '../../src/radio'
 import { Listbox } from '../../src/listbox'
 import { RadioGroup } from '../../src/radio-group'
@@ -1022,6 +1023,11 @@ export const compositions: Composition[] = [
         ),
         h(QrCode.DownloadTrigger, null, () => h('span', { 'aria-hidden': 'true' }, '↓')),
       ]),
+  },
+  {
+    name: 'AgentAvatar',
+    render: () =>
+      h(AgentAvatar.Root, { state: 'thinking', name: 'Researcher' }, () => h(AgentAvatar.Face)),
   },
   {
     name: 'RadioGroup',
