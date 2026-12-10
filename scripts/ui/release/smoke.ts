@@ -244,14 +244,15 @@ if (!args.includes('--frameworks') || selected.includes('emoji-data')) {
     join(app, 'check.mjs'),
     `import en from '@hamur/emoji-data/en'
 import tr from '@hamur/emoji-data/tr'
+import ptPT from '@hamur/emoji-data/pt-PT'
 import probes from '@hamur/emoji-data/probes'
-console.log(JSON.stringify([en.locale, en.emojis.length, tr.locale, probes.versions.length > 0, probes.flag.length > 0]))
+console.log(JSON.stringify([en.locale, en.emojis.length, tr.locale, probes.versions.length > 0, probes.flag.length > 0, ptPT.locale]))
 `,
   )
   try {
     sh('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts'], app)
-    const [locale, count, trLocale, hasVersions, hasFlag] = JSON.parse(sh('node', ['check.mjs'], app))
-    if (locale !== 'en' || trLocale !== 'tr' || count < 1800 || !hasVersions || !hasFlag) throw new Error('unexpected data')
+    const [locale, count, trLocale, hasVersions, hasFlag, ptLocale] = JSON.parse(sh('node', ['check.mjs'], app))
+    if (locale !== 'en' || trLocale !== 'tr' || ptLocale !== 'pt-PT' || count < 1800 || !hasVersions || !hasFlag) throw new Error('unexpected data')
     console.log(`emoji-data: ok, ${count} emoji in en`)
   } catch (error) {
     failures.push('emoji-data')

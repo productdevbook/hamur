@@ -12,7 +12,36 @@ interface Emojibase {
   skins?: { emoji: string }[]
 }
 
-const LOCALES = ['en', 'de', 'es', 'fr', 'ja', 'pt', 'zh']
+const DIRECTORIES: Record<string, string> = {
+  bn: 'bn',
+  da: 'da',
+  de: 'de',
+  en: 'en',
+  'en-GB': 'en-gb',
+  es: 'es',
+  et: 'et',
+  fi: 'fi',
+  fr: 'fr',
+  hi: 'hi',
+  hu: 'hu',
+  it: 'it',
+  ja: 'ja',
+  ko: 'ko',
+  lt: 'lt',
+  ms: 'ms',
+  nl: 'nl',
+  no: 'nb',
+  pl: 'pl',
+  pt: 'pt',
+  ru: 'ru',
+  sv: 'sv',
+  th: 'th',
+  uk: 'uk',
+  vi: 'vi',
+  zh: 'zh',
+  'zh-Hant': 'zh-hant',
+}
+const LOCALES = Object.keys(DIRECTORIES)
 const loaded: Record<string, any> = Object.fromEntries(
   await Promise.all(LOCALES.map(async (locale) => [locale, (await import(`../src/data/${locale}.ts`)).default])),
 )
@@ -20,7 +49,7 @@ const MIN_NAME_AGREEMENT = 0.9
 
 describe.each(LOCALES.map((locale) => ({ locale })))('against emojibase-data: $locale', ({ locale }) => {
   const ours = loaded[locale]
-  const theirs: Emojibase[] = JSON.parse(readFileSync(require.resolve(`emojibase-data/${locale}/data.json`), 'utf8'))
+  const theirs: Emojibase[] = JSON.parse(readFileSync(require.resolve(`emojibase-data/${DIRECTORIES[locale]}/data.json`), 'utf8'))
   const byEmoji = new Map(theirs.map((entry) => [entry.emoji, entry]))
 
   it('lists the same emoji as emojibase, except what is newer than its data', () => {

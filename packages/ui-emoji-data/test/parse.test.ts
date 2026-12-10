@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildLocale, buildProbes, groupId, parseAnnotations, parseEmojiTest } from '../scripts/parse'
+import { buildBase, buildProbes, buildText, groupId, parseAnnotations, parseEmojiTest } from '../scripts/parse'
+import { groupLabels } from '../scripts/group-labels'
 
 const EMOJI_TEST = `# group: Smileys & Emotion
 
@@ -66,49 +67,78 @@ describe('groupId', () => {
   })
 })
 
-describe('buildLocale', () => {
+describe('buildBase', () => {
   const entries = parseEmojiTest(EMOJI_TEST)
-  const english = parseAnnotations(ANNOTATIONS)
-  const { data, droppedMixedTone, fallbacks } = buildLocale('en', entries, english, english)
+  const { rows, groups, droppedMixedTone } = buildBase(entries)
 
   it('folds single-tone variants into skins and leaves mixed-tone sequences out', () => {
-    const wave = data.emojis.find((entry) => entry.emoji === '👋')
-    expect(wave?.skins).toEqual({ light: '👋🏻', dark: '👋🏿' })
-    expect(data.emojis.some((entry) => entry.emoji === '👋🏻')).toBe(false)
+    const wave = rows.find((row) => row.emoji === '👋')
+    expect(wave?.skins).toEqual(['👋🏻', '', '', '', '👋🏿'])
+    expect(rows.some((row) => row.emoji === '👋🏻')).toBe(false)
     expect(droppedMixedTone).toBe(1)
   })
 
-  it('drops components and unqualified forms', () => {
-    expect(data.emojis.map((entry) => entry.emoji)).toEqual(['😀', '👋', '🇩🇪'])
+  it('drops components and unqualified forms and lists the groups in file order', () => {
+    expect(rows.map((row) => row.emoji)).toEqual(['😀', '👋', '🇩🇪'])
+    expect(groups).toEqual(['smileys-emotion', 'people-body', 'flags'])
   })
 
-  it('names from the locale, falls back to the English annotation, then to emoji-test', () => {
-    const german = parseAnnotations('<annotation cp="😀" type="tts">grinsendes Gesicht</annotation>')
-    const result = buildLocale('de', entries, german, english)
-    expect(result.data.emojis[0].name).toBe('grinsendes Gesicht')
-    expect(result.data.emojis[0].tags).toBeUndefined()
-    expect(result.data.emojis[1].name).toBe('waving hand')
-    expect(result.data.emojis[2].name).toBe('flag: Germany')
-    expect(result.fallbacks).toBe(2)
-    expect(fallbacks).toBe(1)
+  it('keeps the Emoji version of the base on each row', () => {
+    expect(rows.map((row) => row.version)).toEqual([1, 0.6, 0.6])
   })
 
-  it('keeps the Emoji version of the base on each entry', () => {
-    expect(data.emojis.map((entry) => entry.version)).toEqual([1, 0.6, 0.6])
-  })
-})
-
-describe('buildLocale with unqualified bases', () => {
   it('attaches a tone variant whose base has a variation selector the variant lacks', () => {
     const text = `# group: People & Body
 # subgroup: hand-fingers-open
 1F590 FE0F                                             ; fully-qualified     # 🖐️ E0.7 hand with fingers splayed
 1F590 1F3FB                                            ; fully-qualified     # 🖐🏻 E1.0 hand with fingers splayed: light skin tone
 `
-    const entries = parseEmojiTest(text)
-    const { data } = buildLocale('en', entries, new Map(), new Map())
-    expect(data.emojis).toHaveLength(1)
-    expect(data.emojis[0].skins).toEqual({ light: '🖐🏻' })
+    const result = buildBase(parseEmojiTest(text))
+    expect(result.rows).toHaveLength(1)
+    expect(result.rows[0].skins).toEqual(['🖐🏻', '', '', '', ''])
+  })
+})
+
+describe('buildText', () => {
+  const { rows } = buildBase(parseEmojiTest(EMOJI_TEST))
+  const english = parseAnnotations(ANNOTATIONS)
+
+  it('names from the locale', () => {
+    const text = buildText(rows, [english], english)
+    expect(text.names).toEqual(['grinning face', 'waving hand', 'flag: Germany'])
+    expect(text.tags[0]).toBe('cheerful|face|grin|R&D')
+    expect(text.fallbacks).toBe(1)
+  })
+
+  it('falls back to the English annotation, then to emoji-test, and counts it', () => {
+    const german = parseAnnotations('<annotation cp="😀" type="tts">grinsendes Gesicht</annotation>')
+    const text = buildText(rows, [german], english)
+    expect(text.names).toEqual(['grinsendes Gesicht', 'waving hand', 'flag: Germany'])
+    expect(text.tags).toEqual(['', 'hand|wave', ''])
+    expect(text.fallbacks).toBe(2)
+  })
+
+  it('reads a regional variant first and its parent next, skipping inherit markers', () => {
+    const variant = parseAnnotations(
+      '<annotation cp="😀" type="tts">grinning face (UK)</annotation><annotation cp="👋" type="tts">\u2191\u2191\u2191</annotation><annotation cp="👋">\u2191\u2191\u2191</annotation>',
+    )
+    const text = buildText(rows, [variant, english], english)
+    expect(text.names).toEqual(['grinning face (UK)', 'waving hand', 'flag: Germany'])
+    expect(text.tags[1]).toBe('hand|wave')
+    expect(text.fallbacks).toBe(1)
+  })
+
+  it('treats an empty marker as no value', () => {
+    const empty = parseAnnotations('<annotation cp="😀">\u2205\u2205\u2205</annotation><annotation cp="😀" type="tts">smile</annotation>')
+    expect(empty.get('😀')).toEqual({ name: 'smile', tags: [] })
+  })
+})
+
+describe('groupLabels', () => {
+  it('uses the table, then the parent, then English', () => {
+    expect(groupLabels('de').translated).toBe(true)
+    expect(groupLabels('pt-PT', 'pt')).toMatchObject({ translated: true })
+    expect(groupLabels('sw')).toMatchObject({ translated: false, labels: groupLabels('en').labels })
   })
 })
 

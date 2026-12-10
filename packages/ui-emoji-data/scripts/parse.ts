@@ -1,6 +1,4 @@
-import type { EmojiData, EmojiEntry, EmojiProbes, EmojiSkinTone } from '../src/types'
-import { GROUP_IDS, GROUP_LABELS } from './group-labels'
-import { EMOJI_VERSION, type LOCALES } from './sources'
+import type { EmojiProbes, EmojiSkinTone } from '../src/types'
 
 export interface TestEntry {
   codePoints: string[]
@@ -64,6 +62,9 @@ function decode(text: string): string {
   })
 }
 
+const INHERIT = '\u2191\u2191\u2191'
+const EMPTY = '\u2205\u2205\u2205'
+
 const ANNOTATION = /<annotation\s+cp="([^"]*)"([^>]*)>([^<]*)<\/annotation>/g
 
 export function stripVariationSelector(text: string): string {
@@ -74,9 +75,11 @@ export function parseAnnotations(xml: string, into: Map<string, Annotation> = ne
   for (const match of xml.matchAll(ANNOTATION)) {
     const cp = decode(match[1])
     const value = decode(match[3]).trim()
+    if (value === INHERIT) continue
+    const empty = value === EMPTY
     const entry = into.get(cp) ?? {}
-    if (/\btype="tts"/.test(match[2])) entry.name = value
-    else entry.tags = value.split('|').map((tag) => tag.trim()).filter(Boolean)
+    if (/\btype="tts"/.test(match[2])) entry.name = empty ? '' : value
+    else entry.tags = empty ? [] : value.split('|').map((tag) => tag.trim()).filter(Boolean)
     into.set(cp, entry)
   }
   return into
@@ -98,26 +101,29 @@ function withoutTones(entry: TestEntry): string {
   return sequenceKey(entry.codePoints.filter((hex) => !(hex in TONE_CODE_POINTS)))
 }
 
-export interface BuildResult {
-  data: EmojiData
-  droppedMixedTone: number
-  fallbacks: number
+export interface BaseRow {
+  emoji: string
+  key: string
+  group: string
+  version: number
+  name: string
+  skins?: string[]
 }
 
-export function buildLocale(
-  locale: (typeof LOCALES)[number],
-  entries: TestEntry[],
-  annotations: Map<string, Annotation>,
-  english: Map<string, Annotation>,
-): BuildResult {
+export interface BaseResult {
+  rows: BaseRow[]
+  groups: string[]
+  droppedMixedTone: number
+}
+
+export function buildBase(entries: TestEntry[]): BaseResult {
   const kept = entries.filter((entry) => entry.status === 'fully-qualified' && entry.group !== 'Component')
   const baseKeys = new Set(kept.filter((entry) => tonesOf(entry).length === 0).map((entry) => sequenceKey(entry.codePoints)))
 
-  const emojis: EmojiEntry[] = []
-  const bySequence = new Map<string, EmojiEntry>()
+  const rows: BaseRow[] = []
+  const bySequence = new Map<string, BaseRow>()
   const skinned: { base: string; tone: EmojiSkinTone; emoji: string }[] = []
   let droppedMixedTone = 0
-  let fallbacks = 0
 
   for (const entry of kept) {
     const tones = new Set(tonesOf(entry))
@@ -130,47 +136,59 @@ export function buildLocale(
       skinned.push({ base, tone: [...tones][0], emoji: entry.emoji })
       continue
     }
-    const key = stripVariationSelector(entry.emoji)
-    const own = annotations.get(key)
-    const fallback = english.get(key)
-    if (!own?.name) fallbacks++
-    const out: EmojiEntry = {
+    const row: BaseRow = {
       emoji: entry.emoji,
-      name: own?.name ?? fallback?.name ?? entry.name,
+      key: stripVariationSelector(entry.emoji),
       group: groupId(entry.group),
       version: entry.version,
+      name: entry.name,
     }
-    const tags = own?.name ? own.tags : fallback?.tags
-    if (tags && tags.length > 0) out.tags = tags
-    emojis.push(out)
-    bySequence.set(sequenceKey(entry.codePoints), out)
+    rows.push(row)
+    bySequence.set(sequenceKey(entry.codePoints), row)
   }
 
   for (const { base, tone, emoji } of skinned) {
     const target = bySequence.get(base)!
-    target.skins ??= {}
-    target.skins[tone] = emoji
+    target.skins ??= ['', '', '', '', '']
+    target.skins[TONE_ORDER.indexOf(tone)] = emoji
   }
 
-  for (const entry of emojis) {
-    if (entry.skins) {
-      const ordered: NonNullable<EmojiEntry['skins']> = {}
-      for (const tone of TONE_ORDER) if (entry.skins[tone]) ordered[tone] = entry.skins[tone]
-      entry.skins = ordered
+  const groups = [...new Set(rows.map((row) => row.group))]
+  return { rows, groups, droppedMixedTone }
+}
+
+export interface Text {
+  names: string[]
+  tags: string[]
+  fallbacks: number
+}
+
+export function buildText(rows: BaseRow[], chain: Map<string, Annotation>[], english: Map<string, Annotation>): Text {
+  const names: string[] = []
+  const tags: string[] = []
+  let fallbacks = 0
+  for (const row of rows) {
+    const name = resolve(chain, row.key, 'name')
+    if (name) {
+      names.push(name)
+      tags.push((resolve(chain, row.key, 'tags') ?? []).join('|'))
+      continue
     }
+    fallbacks++
+    names.push(english.get(row.key)?.name || row.name)
+    tags.push((english.get(row.key)?.tags ?? []).join('|'))
   }
+  return { names, tags, fallbacks }
+}
 
-  const labels = GROUP_LABELS[locale]
-  return {
-    data: {
-      locale,
-      version: EMOJI_VERSION,
-      groups: GROUP_IDS.map((id, index) => ({ id, label: labels[index] })),
-      emojis,
-    },
-    droppedMixedTone,
-    fallbacks,
+function resolve(chain: Map<string, Annotation>[], key: string, field: 'name'): string | undefined
+function resolve(chain: Map<string, Annotation>[], key: string, field: 'tags'): string[] | undefined
+function resolve(chain: Map<string, Annotation>[], key: string, field: 'name' | 'tags') {
+  for (const map of chain) {
+    const value = map.get(key)?.[field]
+    if (value !== undefined) return value
   }
+  return undefined
 }
 
 export function buildProbes(entries: TestEntry[]): EmojiProbes {

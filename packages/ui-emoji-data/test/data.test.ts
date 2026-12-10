@@ -1,65 +1,78 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { REPORT } from '../scripts/generate'
 import { GROUP_IDS } from '../scripts/group-labels'
-import { EMOJI_VERSION, LOCALES } from '../scripts/sources'
+import { EMOJI_VERSION, LOCALES, MAX_FALLBACK_SHARE } from '../scripts/sources'
 
 const TONES = ['light', 'medium-light', 'medium', 'medium-dark', 'dark']
 
-const NAMES = [...LOCALES, 'probes']
-const modules = Object.fromEntries(
-  await Promise.all(NAMES.map(async (name) => [name, (await import(`../src/data/${name}.ts`)).default as any])),
+const modules: Record<string, any> = Object.fromEntries(
+  await Promise.all(
+    [...LOCALES.map((locale) => locale.id), 'probes'].map(async (name) => [name, (await import(`../src/data/${name}.ts`)).default]),
+  ),
 )
+const base = await import('../src/data/base.ts')
 const load = (name: string) => modules[name]
 
-describe.each(LOCALES.map((locale) => ({ locale })))('$locale', ({ locale }) => {
+describe('base', () => {
+  it('lists the Emoji version, nine groups and one row per emoji', () => {
+    expect(base.version).toBe(EMOJI_VERSION)
+    expect(base.groups).toEqual(GROUP_IDS)
+    expect(base.emojis.length).toBeGreaterThan(1800)
+    const emojis = base.emojis.map((row) => row[0])
+    expect(new Set(emojis).size).toBe(emojis.length)
+  })
+})
+
+describe('locales', () => {
+  it('ships every locale of the source list', () => {
+    expect(LOCALES.length).toBeGreaterThan(100)
+  })
+
+  it('leaves no locale mostly untranslated', () => {
+    const report: { id: string; emojis: number; fallbacks: number }[] = JSON.parse(readFileSync(REPORT, 'utf8'))
+    expect(report.map((row) => row.id).sort()).toEqual(LOCALES.map((locale) => locale.id).sort())
+    const over = report.filter((row) => row.fallbacks / row.emojis > MAX_FALLBACK_SHARE).map((row) => row.id)
+    expect(over).toEqual([])
+  })
+})
+
+describe.each(LOCALES.map((locale) => ({ locale: locale.id })))('$locale', ({ locale }) => {
   const data = load(locale)
 
-  it('declares its locale and the Emoji version', () => {
+  it('is a full EmojiData of its own locale and the Emoji version', () => {
     expect(data.locale).toBe(locale)
     expect(data.version).toBe(EMOJI_VERSION)
-  })
-
-  it('lists the nine groups with a label each', () => {
     expect(data.groups.map((group: any) => group.id)).toEqual(GROUP_IDS)
     for (const group of data.groups) expect(group.label.length).toBeGreaterThan(0)
+    expect(data.emojis).toHaveLength(base.emojis.length)
   })
 
-  it('has one unique emoji per entry, each in a listed group, with a name and a numeric version', () => {
-    const emojis = data.emojis.map((entry: any) => entry.emoji)
-    expect(new Set(emojis).size).toBe(emojis.length)
-    expect(emojis.length).toBeGreaterThan(1800)
+  it('names every emoji, in the order of the base, with a version and a listed group', () => {
     const groups = new Set(GROUP_IDS as readonly string[])
-    for (const entry of data.emojis) {
-      expect(groups.has(entry.group)).toBe(true)
-      expect(entry.name.length).toBeGreaterThan(0)
-      expect(entry.version).toBeGreaterThan(0)
-      expect(entry.version).toBeLessThanOrEqual(EMOJI_VERSION)
-    }
+    data.emojis.forEach((entry: any, index: number) => {
+      if (entry.emoji !== base.emojis[index][0] || !entry.name || !groups.has(entry.group) || !(entry.version > 0)) {
+        throw new Error(`${locale}[${index}] is ${JSON.stringify(entry)}`)
+      }
+    })
   })
 
-  it('has no shortcodes', () => {
+  it('has no shortcodes and skin variants only under the five tone keys', () => {
     expect(data.emojis.some((entry: any) => 'shortcodes' in entry)).toBe(false)
-  })
-
-  it('keeps skin variants as strings under the five tone keys, none of them a listed emoji', () => {
-    const listed = new Set(data.emojis.map((entry: any) => entry.emoji))
-    let skinned = 0
     for (const entry of data.emojis) {
-      if (!entry.skins) continue
-      skinned++
-      for (const [tone, emoji] of Object.entries<string>(entry.skins)) {
+      for (const [tone, emoji] of Object.entries<string>(entry.skins ?? {})) {
         expect(TONES).toContain(tone)
-        expect(listed.has(emoji)).toBe(false)
+        expect(emoji.length).toBeGreaterThan(0)
       }
     }
-    expect(skinned).toBeGreaterThan(300)
   })
 })
 
 describe('en', () => {
   const data = load('en')
+  const find = (emoji: string) => data.emojis.find((entry: any) => entry.emoji === emoji)
 
   it('names a few known emoji', () => {
-    const find = (emoji: string) => data.emojis.find((entry: any) => entry.emoji === emoji)
     expect(find('😀')).toMatchObject({ name: 'grinning face', group: 'smileys-emotion', version: 1 })
     expect(find('😀').tags).toContain('smile')
     expect(Object.keys(find('👋').skins)).toEqual(TONES)
@@ -69,6 +82,28 @@ describe('en', () => {
 
   it('includes the newest Emoji version', () => {
     expect(data.emojis.some((entry: any) => entry.version === EMOJI_VERSION)).toBe(true)
+  })
+
+  it('lists no skin variant as an emoji of its own', () => {
+    const listed = new Set(data.emojis.map((entry: any) => entry.emoji))
+    for (const entry of data.emojis) {
+      for (const emoji of Object.values<string>(entry.skins ?? {})) expect(listed.has(emoji)).toBe(false)
+    }
+    expect(data.emojis.filter((entry: any) => entry.skins).length).toBeGreaterThan(300)
+  })
+})
+
+describe('regional variants', () => {
+  it('differ from their parent where CLDR does', () => {
+    const names = (id: string) => load(id).emojis.map((entry: any) => entry.name).join('\n')
+    expect(names('pt-PT')).not.toBe(names('pt'))
+    expect(names('es-419')).not.toBe(names('es'))
+    expect(names('zh-Hant')).not.toBe(names('zh'))
+  })
+
+  it('use the parent labels for the groups', () => {
+    expect(load('pt-PT').groups[0].label).toBe(load('pt').groups[0].label)
+    expect(load('zh-Hant-HK').groups[0].label).toBe(load('zh-Hant').groups[0].label)
   })
 })
 
@@ -80,9 +115,8 @@ describe('probes', () => {
     expect(versions).toEqual([...versions].sort((a: number, b: number) => a - b))
     expect(versions.at(-1)).toBe(EMOJI_VERSION)
     expect(versions).toContain(0.6)
-    const en = load('en')
     for (const probe of probes.versions) {
-      const entry = en.emojis.find((e: any) => e.emoji === probe.emoji)
+      const entry = load('en').emojis.find((e: any) => e.emoji === probe.emoji)
       expect(entry?.version).toBe(probe.version)
     }
   })

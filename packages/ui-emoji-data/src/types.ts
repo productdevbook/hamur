@@ -28,3 +28,5 @@ export interface EmojiProbes {
   flag: string
   versions: { version: number; emoji: string }[]
 }
+
+export type EmojiBaseRow = [emoji: string, group: number, version: number, skins?: string[]]
