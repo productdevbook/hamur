@@ -323,7 +323,9 @@ const localeOf = (_state: any, options: any) => options.locale
 export const ComboboxValue = /* @__PURE__ */ defineComponent({
   name: 'ComboboxValue',
   inheritAttrs: false,
-  props: { placeholder: { type: null as unknown as PropType<any>, default: undefined } },
+  props: {
+    placeholder: { type: null as unknown as PropType<string | number | VNode>, default: undefined },
+  },
   setup(props, { slots }) {
     const instance = rootInstance()
     const selected = useOption(instance, selectedValueOf)

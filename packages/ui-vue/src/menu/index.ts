@@ -638,12 +638,12 @@ export const MenuCheckboxItem = /* @__PURE__ */ defineComponent({
   setup: modelSetup(() => menuParts.CheckboxItem, 'checked'),
 })
 export const MenuCheckboxItemIndicator = menuParts.CheckboxItemIndicator
-export const MenuRadioGroup = /* @__PURE__ */ defineComponent({
+const MenuRadioGroupComponent = /* @__PURE__ */ defineComponent({
   name: 'MenuRadioGroup',
   inheritAttrs: false,
   props: {
-    value: { type: null as unknown as PropType<any>, default: undefined },
-    defaultValue: { type: null as unknown as PropType<any>, default: undefined },
+    value: { type: null as unknown as PropType<unknown>, default: undefined },
+    defaultValue: { type: null as unknown as PropType<unknown>, default: undefined },
     disabled: { type: Boolean, default: undefined },
     render: { type: [Object, Function] as PropType<RenderProp<any>>, default: undefined },
   },
@@ -653,6 +653,24 @@ export const MenuRadioGroup = /* @__PURE__ */ defineComponent({
   },
   setup: modelSetup(() => menuParts.RadioGroup, 'value'),
 })
+
+type MenuRadioGroupProps<Value> = Omit<
+  InstanceType<typeof MenuRadioGroupComponent>['$props'],
+  'value' | 'defaultValue' | 'onUpdate:value' | 'onValueChange'
+> & {
+  value?: Value | undefined
+  defaultValue?: Value | undefined
+  'onUpdate:value'?: ((value: Value) => void) | undefined
+  onValueChange?: ((value: Value, eventDetails: MenuChangeEventDetails) => void) | undefined
+}
+
+/** Generic in the type of its items' values, taken from `value` or `defaultValue`. */
+export const MenuRadioGroup = MenuRadioGroupComponent as unknown as new <Value = unknown>(
+  props: MenuRadioGroupProps<Value>,
+) => {
+  $props: MenuRadioGroupProps<Value>
+  $slots: InstanceType<typeof MenuRadioGroupComponent>['$slots']
+}
 export const MenuRadioItem = menuParts.RadioItem
 export const MenuRadioItemIndicator = menuParts.RadioItemIndicator
 export const MenuSubmenuTrigger = menuParts.SubmenuTrigger

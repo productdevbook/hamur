@@ -756,9 +756,6 @@ export const useBarePart = /* @__PURE__ */ makePart()
 
 export type Tags<P extends Primitive> = { readonly [K in SlotName<P>]?: string }
 
-/** `Omit` that keeps the known keys of a type that also has an index signature. */
-export type Without<T, K extends PropertyKey> = { [P in keyof T as P extends K ? never : P]: T[P] }
-
 /** A part component with props added, or its own props typed again. */
 export type WithProps<C extends abstract new () => { $props: any; $slots: any }, X> = new () => {
   $props: Omit<InstanceType<C>['$props'], keyof X> & X
@@ -890,7 +887,7 @@ export type Parts<P extends Primitive, T, X = {}, L = {}, S = {}> = {
   Root: 'root' extends keyof T & SlotName<P>
     ? PartComponent<P, 'root' & SlotName<P>, Omit<RootProps<P>, keyof X> & X, S>
     : new () => {
-        $props: Without<OptionsOf<PrimitiveOptions<P>>, 'renderer' | keyof X> & X
+        $props: Omit<RootProps<P>, keyof X> & X
         $slots: keyof S extends never ? { default?: () => VNode[] } : S
       }
 } & {

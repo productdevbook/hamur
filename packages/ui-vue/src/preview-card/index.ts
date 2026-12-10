@@ -7,7 +7,6 @@ import {
 import { popupPositionerContext, popupRootContext } from '../primitive-popup'
 import { anchoredPopupParts } from '../primitive-popup-anchored'
 import type { PopupRootStore } from '../primitive-popup'
-import type { Without } from '../primitive'
 import type { VNode } from 'vue'
 
 const parts = anchoredPopupParts(previewCardPrimitive, previewCardTags, 'PreviewCard')
@@ -32,7 +31,7 @@ export const usePreviewCardPositionerContext = popupPositionerContext(
   'PreviewCard',
 )
 
-type PreviewCardRootProps<Payload> = Without<
+type PreviewCardRootProps<Payload> = Omit<
   InstanceType<typeof parts.Root>['$props'],
   'handle'
 > & { handle?: PreviewCardHandle<Payload> | undefined }

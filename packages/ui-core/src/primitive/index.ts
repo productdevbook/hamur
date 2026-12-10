@@ -25,6 +25,7 @@ export { changeKey, defaultKey, defineOptions, opt, optionKeys, parseAttribute }
 export type {
   ChangeDetails,
   ChangeDetailsOf,
+  ChangeValueOf,
   ChangeSource,
   ControlledKeys,
   ControlledDefaults,

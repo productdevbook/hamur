@@ -17,7 +17,7 @@ import {
 import { useLabelableContext, useLabelableId, useRegisteredLabelId } from '../internals'
 import { listSeparator, useMountTransition } from '../valuePopup'
 import { handlersOf, injectInstance, useOption } from '../primitive'
-import type { PartLife, WithProps } from '../primitive'
+import type { PartLife } from '../primitive'
 import { popupRootContext } from '../primitive-popup'
 import { anchoredPopupParts } from '../primitive-popup-anchored'
 import type { PopupRootStore } from '../primitive-popup'
@@ -259,12 +259,22 @@ const parts = anchoredPopupParts(
   },
 )
 
-export const SelectRoot: WithProps<
-  typeof parts.Root,
-  {
-    onValueChange?: ((value: any, eventDetails: SelectChangeEventDetails) => void) | undefined
-  }
-> = parts.Root as never
+type SelectRootProps<Value> = Omit<
+  InstanceType<typeof parts.Root>['$props'],
+  'value' | 'defaultValue' | 'onValueChange'
+> & {
+  value?: Value | null | undefined
+  defaultValue?: Value | null | undefined
+  onValueChange?: ((value: Value | null, eventDetails: SelectChangeEventDetails) => void) | undefined
+}
+
+/** Generic in the type of its value, taken from `value` or `defaultValue`. */
+export const SelectRoot = parts.Root as unknown as new <Value = unknown>(
+  props: SelectRootProps<Value>,
+) => {
+  $props: SelectRootProps<Value>
+  $slots: InstanceType<typeof parts.Root>['$slots']
+}
 export const SelectLabel = parts.Label
 export const SelectTrigger = parts.Trigger
 export const SelectValue = parts.Value

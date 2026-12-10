@@ -22,7 +22,7 @@ import { popupPrimitiveAsleep } from './popups/popupSlots'
 type Flags = Record<string, any>
 const autocompleteOptions = /* @__PURE__ */ defineOptions({
   ...comboboxSharedOptions,
-  value: /* @__PURE__ */ opt.value<string | number | readonly string[], string>({
+  value: /* @__PURE__ */ opt.value<string | number | readonly string[], string, {}, string>({
     controlled: true,
     doc: 'The input value of the autocomplete. Use when controlled.',
   }),
