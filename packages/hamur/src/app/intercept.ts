@@ -97,7 +97,7 @@ export function decideIntercept(
   const outside = urlReason(url, from, baseURL)
   if (outside) return pass(outside)
 
-  if (url.pathname === from.pathname && url.search === from.search && url.hash !== "") return pass("hash")
+  if (url.pathname === from.pathname && url.search === from.search && anchor.href.includes("#")) return pass("hash")
 
   if (anchor.rel?.toLowerCase().split(/\s+/).includes("external")) return pass("external")
 

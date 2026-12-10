@@ -826,22 +826,32 @@ browserDescribe("partial swaps on an html island page", () => {
   )
 })
 
-/** An island whose link handler calls `preventDefault` keeps the URL and its own state, then a plain link of the same island still navigates. */
-async function keepsHandledLink(page: Page, prefix: string): Promise<void> {
-  const state = () =>
-    page.evaluate<string | null>(`document.getElementById("${prefix}-pager-state")?.textContent ?? null`)
+const pagerState = (page: Page, prefix: string) =>
+  page.evaluate<string | null>(`document.getElementById("${prefix}-pager-state")?.textContent ?? null`)
+
+/** Taps the pager until its state leaves `0/`, which only a hydrated island does; returns the taps. */
+async function hydratePager(page: Page, prefix: string): Promise<string> {
   await page.waitFor(
     async () => {
       await page.evaluate(`document.getElementById("${prefix}-pager-tap")?.click()`)
-      return state()
+      return pagerState(page, prefix)
     },
     (value) => value !== null && !value.startsWith("0/"),
     `the ${prefix} pager to hydrate`,
   )
-  const taps = (await state())!.split("/")[0]
+  return (await pagerState(page, prefix))!.split("/")[0]!
+}
+
+/** An island whose link handler calls `preventDefault` keeps the URL and its own state, then a plain link of the same island still navigates. */
+async function keepsHandledLink(page: Page, prefix: string): Promise<void> {
+  const taps = await hydratePager(page, prefix)
   const entries = await page.evaluate<number>(`history.length`)
   await page.evaluate(`document.getElementById("${prefix}-pager-handled").click()`)
-  await page.waitFor(state, (value) => value === `${taps}/1`, "the handled link's own handler to run")
+  await page.waitFor(
+    () => pagerState(page, prefix),
+    (value) => value === `${taps}/1`,
+    "the handled link's handler to run",
+  )
   await page.evaluate(`document.getElementById("${prefix}-pager-plain").click()`)
   await page.waitFor(
     () => page.evaluate<string>(`location.search`),
@@ -849,6 +859,26 @@ async function keepsHandledLink(page: Page, prefix: string): Promise<void> {
     "the plain link to navigate",
   )
   expect(await page.evaluate<number>(`history.length`)).toBe(entries + 1)
+}
+
+/** A fragment link inside an island scrolls and writes the hash, and the island keeps its nodes and state. */
+async function keepsFragmentLink(page: Page, prefix: string): Promise<void> {
+  const taps = await hydratePager(page, prefix)
+  await page.evaluate(`document.getElementById("${prefix}-pager-state").__kept = true`)
+  await page.evaluate(`document.getElementById("${prefix}-pager-fragment").click()`)
+  await page.waitFor(
+    () => page.evaluate<string>(`location.hash`),
+    (hash) => hash === "#end",
+    "the fragment link to write the hash",
+  )
+  await page.waitFor(
+    () => page.scrollY(),
+    (y) => y > 0,
+    "the page to scroll to the fragment",
+  )
+  await page.evaluate(`new Promise((resolve) => setTimeout(resolve, 500))`)
+  expect(await page.evaluate<boolean>(`document.getElementById("${prefix}-pager-state").__kept === true`)).toBe(true)
+  expect(await pagerState(page, prefix)).toBe(`${taps}/0`)
 }
 
 browserDescribe("a link whose click handler prevents the default, inside an island", () => {
@@ -882,6 +912,26 @@ browserDescribe("a link whose click handler prevents the default, inside an isla
     async (page) => {
       await page.goto("/prevented")
       await keepsHandledLink(page, "preact")
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest(
+    "on an html page a fragment link inside a React island scrolls and keeps the island",
+    { label: "islands-host-html", origin: () => html!.origin, output: () => html?.output() ?? "" },
+    async (page) => {
+      await page.goto("/prevented")
+      await keepsFragmentLink(page, "react")
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest(
+    "on a React page a fragment link inside a Preact island scrolls and keeps the island",
+    { label: "islands-react-hosts", origin: () => react!.origin, output: () => react?.output() ?? "" },
+    async (page) => {
+      await page.goto("/prevented")
+      await keepsFragmentLink(page, "preact")
       expect(page.problems()).toEqual([])
     },
   )
