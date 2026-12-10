@@ -275,6 +275,8 @@ export function createInstance<P extends Primitive>(
           }
           return !!details
         }),
+      commit: (key: string, value: unknown, details: object) =>
+        batch(() => controls[key]?.commit?.(value, details) ?? false),
       set,
       own,
       timeout(fn: () => void, ms: number) {

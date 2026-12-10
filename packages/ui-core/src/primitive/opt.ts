@@ -1,5 +1,5 @@
 /** The option descriptors (01 · The primitive, rule 1), imported as the namespace `opt`. */
-import { actionKey } from '../action'
+import { actionKey, committedActionKey } from '../action'
 import { controlledKey } from './controlled'
 import type {
   BaseConfig,
@@ -77,11 +77,12 @@ export function id(config?: object) {
 
 /**
  * A controlled key with an async action (decision 210): the option `<key>ChangeAction`, declared
- * beside it with `action: true`, runs after `on<Key>Change`. The descriptor carries the action
- * runner's code, so a primitive with no action ships none.
+ * beside it with `action: true`, runs after `on<Key>Change`. With `'committed'`, the option
+ * `<key>CommittedAction` runs when the value is committed, and the key changes as it does without
+ * one. The descriptor carries the action runner's code, so a primitive with no action ships none.
  */
-export const action = <D extends OptionDescriptor>(descriptor: D): D =>
-  ({ ...descriptor, '~controlled': actionKey }) as D
+export const action = <D extends OptionDescriptor>(descriptor: D, when?: 'committed'): D =>
+  ({ ...descriptor, '~controlled': when ? committedActionKey : actionKey }) as D
 
 /** The extra fields a controlled key's change details carry (type only). */
 export const details = <Extra>(): DetailsType<Extra> => ({})

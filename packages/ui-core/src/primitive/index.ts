@@ -64,7 +64,7 @@ export type {
   HiddenInputState,
 } from './capabilities'
 export { warnOnButtonMismatch } from './button-mismatch'
-export { pressable } from './pressable'
+export { HELD, pressable } from './pressable'
 export type { PressableConfig } from './pressable'
 
 /** What `defineBehavior` takes: a behavior whose slots may be built with the typed slot builder. */

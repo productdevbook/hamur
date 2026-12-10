@@ -2,6 +2,13 @@ import { dispatchClickWithModifiers } from '../events'
 import { warnOnButtonMismatch } from './button-mismatch'
 import type { Behavior, SlotDef } from './types'
 
+/**
+ * A pressable part's state key, out of its public state, that holds its user handlers while its
+ * `disabled` does not (an InfiniteScroll Trigger while its side loads, a Button while its click
+ * action is pending).
+ */
+export const HELD: unique symbol = Symbol('held')
+
 export interface PressableConfig<St = any, Op = any> {
   /** The slot that is the button. Defaults to `root`. */
   readonly slot?: string | undefined
@@ -22,6 +29,11 @@ export interface PressableConfig<St = any, Op = any> {
    * holds its tab stop: `tabindex` `0`, else `-1`. Without it the renderer writes the tab stop.
    */
   readonly tabStop?: ((state: St) => boolean | undefined) | undefined
+  /**
+   * Whether a press is ignored but the button stays focusable and enabled to assistive
+   * technology as `aria-disabled`: a click action is pending. Defaults to never.
+   */
+  readonly busy?: ((state: St) => boolean) | undefined
 }
 
 const never = () => false
@@ -43,6 +55,7 @@ export function pressable<St = any, Op = any>(config: PressableConfig<St, Op>): 
   const { disabled, native } = config
   const focusable = config.focusableWhenDisabled ?? never
   const composite = config.composite ?? never
+  const busy = config.busy ?? never
   // A native button rendered as another element (a Switch) leaves Space to that element's own press.
   const presses = (el: Element, options: Op, props: any) =>
     !native(options, props) || el.tagName === 'BUTTON'
@@ -66,6 +79,7 @@ export function pressable<St = any, Op = any>(config: PressableConfig<St, Op>): 
           ? ''
           : undefined,
       'aria-disabled': (state, options, props) => {
+        if (busy(state)) return 'true'
         const value = disabled(state, options, props)
         if (native(options, props)) {
           return focusable(options, props) || composite(state) ? String(value) : undefined
@@ -100,7 +114,7 @@ export function pressable<St = any, Op = any>(config: PressableConfig<St, Op>): 
       },
     },
     press({ state, options, props }, event) {
-      if (disabled(state, options, props)) event.preventDefault()
+      if (disabled(state, options, props) || busy(state)) event.preventDefault()
     },
     bind:
       process.env.NODE_ENV !== 'production'

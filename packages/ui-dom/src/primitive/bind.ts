@@ -1,4 +1,4 @@
-import { dispatchClickWithModifiers, makeEventPreventable, realm } from '@hamur/ui-core'
+import { HELD, dispatchClickWithModifiers, makeEventPreventable, realm } from '@hamur/ui-core'
 import type { AnyInstance, BoundPart, PartHandle, SlotRecord } from '@hamur/ui-core'
 import { afterAnimations } from '../popups/animations'
 
@@ -38,11 +38,7 @@ export const DISABLED_PRESS_TYPES: ReadonlySet<string> = new Set([
   'mousedown',
   'pointerdown',
 ])
-/**
- * A pressable part's state key, out of its public state, that holds its user handlers while its
- * `disabled` does not (an InfiniteScroll Trigger while its side loads).
- */
-export const HELD: unique symbol = Symbol('held')
+export { HELD }
 /** Whether a pressable part with this state calls no user handler of `type` (any, without one). */
 export const isHeld = (state: unknown, type?: string): boolean =>
   (type === undefined || DISABLED_PRESS_TYPES.has(type)) &&

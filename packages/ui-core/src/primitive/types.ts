@@ -104,6 +104,8 @@ export interface Context<O, S> {
     value: TypeOf<O[K]>,
     init: ChangeInit<ReasonOf<O[K]>, ExtraOf<O[K]>>,
   ): boolean
+  /** Runs the key's `<key>CommittedAction` (`opt.action(descriptor, 'committed')`) with a committed value; false when it has none. */
+  commit<K extends ControlledKeys<O>>(key: K, value: TypeOf<O[K]>, details: object): boolean
   /** Writes a key of `state(options)`. */
   set<K extends keyof S & string>(key: K, value: StateValues<S>[K]): void
   /** Runs `cleanup` when the instance is destroyed (at once if it already is). */
