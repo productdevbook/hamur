@@ -60,7 +60,7 @@ function Fields() {
 describe('<Form /> prop: submitAction', () => {
   const { render } = createRenderer()
 
-  it('runs with the values and a signal after onFormSubmit, with data-pending and aria-disabled until the promise resolves', async () => {
+  it('runs with the values and a signal after onFormSubmit, with data-pending until the promise resolves', async () => {
     const run = deferred()
     const order: string[] = []
     const action = vi.fn((_: unknown, details: { signal: AbortSignal }) => {
@@ -81,14 +81,13 @@ describe('<Form /> prop: submitAction', () => {
     expect(action.mock.calls[0][0]).toEqual({ email: 'a@b.c' })
     expect(order).toEqual(['submit', 'action'])
     expect(form()).toHaveAttribute('data-pending')
-    expect(form()).toHaveAttribute('aria-disabled', 'true')
+    expect(form()).not.toHaveAttribute('aria-disabled')
     expect(form()).not.toHaveAttribute('aria-busy')
 
     run.resolve()
     await settle()
 
     expect(form()).not.toHaveAttribute('data-pending')
-    expect(form()).not.toHaveAttribute('aria-disabled')
   })
 
   it('ignores a submit made while one is pending, and calls neither onSubmit nor onFormSubmit for it', async () => {

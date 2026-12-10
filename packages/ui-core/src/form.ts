@@ -393,7 +393,6 @@ export const formPrimitive = /* @__PURE__ */ definePrimitive({
     root: slot({
       attrs: {
         'data-pending': (state) => (state.pending ? '' : undefined),
-        'aria-disabled': (state) => (state.pending ? 'true' : undefined),
       },
       // The state reads the errors, so a commit that changed them reaches `commit`.
       state: (state, options) => (
