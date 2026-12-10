@@ -48,9 +48,8 @@ export default function CompositeExample() {
         </Composite.Item>
         <Composite.Item
           className="input toolbar-input"
-          render={<input />}
+          render={<input defaultValue="14" />}
           aria-label="Font size"
-          defaultValue="14"
           {...play('Item')}
         />
       </Composite.Root>

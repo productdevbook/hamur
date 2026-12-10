@@ -10,7 +10,7 @@ export default function PresenceExample() {
         <button
           class="button"
           type="button"
-          aria-expanded={present()}
+          aria-expanded={present() ? 'true' : 'false'}
           onClick={() => setPresent((value) => !value)}
         >
           {present() ? 'Hide panel' : 'Show panel'}
