@@ -66,13 +66,21 @@
       if (element.getAttribute(name) !== value) element.setAttribute(name, value)
     connectIslands(app)
   })
-  // Svelte's markers around the server's island HTML would count as mismatches when the island's own library hydrates it.
+  // Svelte writes the island's HTML as `<!--hash-->` (`<!---->` in production), the HTML, `<!---->`, and its element adds one more `<!---->` before it closes; the island's own nodes are the ones between.
   function release(host: HTMLElement) {
     if (released.has(host) || !host.hasAttribute("ssr")) return
     released.add(host)
-    for (const node of new Set([host.firstChild, host.lastChild?.previousSibling, host.lastChild]))
-      if (node?.nodeType === Node.COMMENT_NODE) node.remove()
+    const nodes = host.childNodes
+    if (nodes.length < 3) return
+    const [open, close, end] = [nodes[0]!, nodes[nodes.length - 2]!, nodes[nodes.length - 1]!]
+    if (isComment(open, /^[0-9a-z]*$/) && isComment(close, /^$/) && isComment(end, /^$/)) {
+      open.remove()
+      close.remove()
+      end.remove()
+    }
   }
+  const isComment = (node: Node, data: RegExp) =>
+    node.nodeType === Node.COMMENT_NODE && data.test((node as Comment).data)
   const html = island?.html
     ? (settledIsland(island.html, getContext<Promise<void>[] | undefined>(PENDING_ISLANDS_KEY)) ?? "")
     : keptServerHTML()

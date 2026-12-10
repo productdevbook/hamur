@@ -559,21 +559,55 @@ for (const [host, first, second] of [
     })
 
     if (host === "svelte")
-      browserTest("the page hydrates the island elements the server wrote and the islands hydrate in them", target, async (page) => {
-        await page.session.send("Page.addScriptToEvaluateOnNewDocument", {
-          source: `globalThis.__servers = []; document.addEventListener("readystatechange", () => { if (document.readyState !== "interactive") return; for (const el of document.querySelectorAll("hamur-island")) { el.__server = true; globalThis.__servers.push(el.getAttribute("uid")) } })`,
-        })
-        await page.goto("/")
-        await hydrated(page, [1, 2])
-        const servers = await page.evaluate<string[]>("globalThis.__servers")
-        expect(servers).toHaveLength(2)
-        expect(
-          await page.evaluate<Array<[boolean, string | null, string | null]>>(
-            `[...document.querySelectorAll("hamur-island")].map((el) => [el.__server === true, el.getAttribute("uid"), el.getAttribute("ssr")])`,
-          ),
-        ).toEqual(servers.map((uid) => [true, uid, ""]))
-        expect(page.problems()).toEqual([])
-      })
+      browserTest(
+        "the page hydrates the island elements the server wrote and the islands hydrate in them",
+        target,
+        async (page) => {
+          await page.session.send("Page.addScriptToEvaluateOnNewDocument", {
+            source: `globalThis.__servers = []; document.addEventListener("readystatechange", () => { if (document.readyState !== "interactive") return; for (const el of document.querySelectorAll("hamur-island")) { el.__server = true; globalThis.__servers.push(el.getAttribute("uid")) } })`,
+          })
+          await page.goto("/")
+          await hydrated(page, [1, 2])
+          const servers = await page.evaluate<string[]>("globalThis.__servers")
+          expect(servers).toHaveLength(2)
+          expect(
+            await page.evaluate<Array<[boolean, string | null, string | null]>>(
+              `[...document.querySelectorAll("hamur-island")].map((el) => [el.__server === true, el.getAttribute("uid"), el.getAttribute("ssr")])`,
+            ),
+          ).toEqual(servers.map((uid) => [true, uid, ""]))
+          expect(page.problems()).toEqual([])
+        },
+      )
+
+    if (host === "svelte")
+      browserTest(
+        "an island whose own HTML begins and ends with comments keeps them, and hydrates without a mismatch",
+        target,
+        async (page) => {
+          await page.goto("/comments")
+          for (const [id, start] of [
+            ["vue-fragment", "Fragment 1"],
+            ["html-commented", "Commented 2"],
+          ] as const)
+            await page.waitFor(
+              () =>
+                page.evaluate<string | null>(
+                  `(() => { const button = document.getElementById(${JSON.stringify(id)}); if (!button) return null; button.click(); return button.textContent; })()`,
+                ),
+              (text) => text !== null && text !== start,
+              `${id} to count from ${start}`,
+            )
+          expect(
+            await page.evaluate<Array<[string, string, string, string]>>(
+              `[...document.querySelectorAll("hamur-island")].map((el) => [el.firstChild.nodeType + el.firstChild.data, el.lastChild.nodeType + el.lastChild.data, String(el.childNodes.length), el.getAttribute("library")])`,
+            ),
+          ).toEqual([
+            ["8[", "8]", "4", "vue"],
+            ["8", "8commented-end", "3", "html"],
+          ])
+          expect(page.problems()).toEqual([])
+        },
+      )
 
     if (host === "svelte" || host === "angular")
       browserTest(
