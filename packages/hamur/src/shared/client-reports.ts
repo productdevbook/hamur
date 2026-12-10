@@ -1,5 +1,5 @@
 /** Where a client error came from. */
-export type AppErrorSource = "render" | "navigation" | "plugin" | "hook" | "chunk" | "window" | "rejection"
+export type AppErrorSource = "render" | "navigation" | "plugin" | "hook" | "chunk" | "window" | "rejection" | "island"
 
 /** `console` is an error the client logged through `logClient` that no `app:error` source claimed first. */
 export type ClientErrorSource = AppErrorSource | "console"
@@ -96,6 +96,7 @@ export const CLIENT_ERROR_SOURCES: readonly ClientErrorSource[] = [
   "chunk",
   "window",
   "rejection",
+  "island",
   "console",
 ]
 export const WEB_VITALS: readonly WebVitalName[] = ["LCP", "INP", "CLS", "FCP", "TTFB"]

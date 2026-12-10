@@ -7,7 +7,7 @@
  *   bun scripts/ui/docs/unused-css.ts   lists them; exits 1 when there is one
  *
  * Two kinds are reported apart and do not fail the run:
- * - a class the showcase's examples set (`apps/ui-showcase/src/examples`), styled by the site
+ * - a class the showcase's examples set (`apps/ui-examples/app/islands`, and the web ones), styled by the site
  *   where an example renders (`.cx-stage .dialog`);
  * - a class whose name starts with a prefix the code builds at runtime (`` `ip-${kind}` ``), which
  *   no grep can resolve.
@@ -17,7 +17,7 @@ import { join, relative, resolve } from 'node:path'
 
 const ROOT = resolve(import.meta.dirname, '../../..')
 const APP = join(ROOT, 'apps/ui/app')
-const EXAMPLES = join(ROOT, 'apps/ui-showcase/src/examples')
+const EXAMPLES = [join(ROOT, 'apps/ui-examples/app/islands'), join(ROOT, 'apps/ui-showcase/src/examples/web')]
 
 function walk(dir: string, ext: RegExp): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -64,7 +64,7 @@ function stringWords(text: string) {
 const code = read(walk(APP, /\.tsx?$/))
 const used = stringWords(code)
 // The examples set their classes in markup too (`class="dialog"` in a Vue or Svelte file).
-const examples = stringWords(read(walk(EXAMPLES, /\.(tsx?|vue|svelte|html)$/)))
+const examples = stringWords(read(EXAMPLES.flatMap((dir) => walk(dir, /\.(tsx?|vue|svelte|html)$/))))
 
 /** The prefixes the code builds class names from: `ip-` in `` `ip-${kind}` ``. */
 const dynamic = [...code.matchAll(/([a-zA-Z][\w-]*-)\$\{/g)].map((m) => m[1])

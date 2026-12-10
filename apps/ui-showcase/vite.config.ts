@@ -10,7 +10,7 @@ import { defineConfig } from 'vite'
 
 const DIR = dirname(fileURLToPath(import.meta.url))
 // Solid's JSX: the Solid examples and the Solid package's sources (its `solid` export condition).
-const SOLID_JSX = ['src/examples/solid/**/*.tsx', '../../packages/ui-solid/src/**/*.tsx']
+const SOLID_JSX = ['../ui-examples/app/islands/solid/**/*.tsx', '../../packages/ui-solid/src/**/*.tsx']
 
 export default defineConfig({
   // The Angular plugin compiles only the files in tsconfig.json (the Angular examples).

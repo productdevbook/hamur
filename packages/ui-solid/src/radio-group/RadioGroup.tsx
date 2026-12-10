@@ -1,6 +1,11 @@
 import { createComponent, createEffect, createRenderEffect, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import type { ChangeEventDetails as CoreChangeEventDetails, FieldRootState } from '@hamur/ui-core'
+import type {
+  ActionDetails,
+  ChangeEventDetails as CoreChangeEventDetails,
+  FieldRootState,
+  RadioGroupActionState,
+} from '@hamur/ui-core'
 import { fieldStateOf } from '@hamur/ui-dom/primitive/fieldControl'
 import { RadioGroupFieldLink, radioGroupPrimitive, radioGroupTags } from '@hamur/ui-dom/radio-group'
 import type { PartProps } from '../internals/Element'
@@ -84,7 +89,7 @@ export function RadioGroup<Value = any>(props: RadioGroupProps<Value>): JSX.Elem
   return createComponent(parts.Root, props as never)
 }
 
-export interface RadioGroupState extends FieldRootState {
+export interface RadioGroupState extends FieldRootState, RadioGroupActionState {
   /**
    * Whether the user should be unable to select a different radio button in the group.
    */
@@ -145,6 +150,19 @@ export interface RadioGroupProps<Value = any>
    * Callback fired when the value changes.
    */
   onValueChange?: ((value: Value, eventDetails: RadioGroupChangeEventDetails) => void) | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the group shows the new value and has `data-pending`;
+   * when it rejects, the group shows the last confirmed value again.
+   */
+  valueChangeAction?:
+    | ((value: Value, eventDetails: ActionDetails<RadioGroupChangeEventDetails>) => unknown)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?: ((error: unknown, eventDetails: RadioGroupChangeEventDetails) => void) | undefined
   /**
    * A ref to access the hidden input element.
    */

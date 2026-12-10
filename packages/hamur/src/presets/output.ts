@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { existsSync, readdirSync, readFileSync, type Dirent } from "node:fs"
 import { cp, mkdir, readdir, rename, rm, rmdir } from "node:fs/promises"
-import { basename, dirname, join, relative, sep } from "node:path"
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import hamurPackage from "../../package.json" with { type: "json" }
 import { wranglerConfigPath } from "../dev/bindings.ts"
 import type { HamurContext } from "../build/context.ts"
@@ -97,6 +97,67 @@ export function selectEnvironment(own: Record<string, unknown>, name: string | u
     )
   }
   return { ...top, ...(chosen as Record<string, unknown>) }
+}
+
+/** The keys of the wrangler config that name a path, which wrangler resolves against the folder of the config file. */
+const CONFIG_PATHS = [
+  ["main"],
+  ["base_dir"],
+  ["tsconfig"],
+  ["build", "cwd"],
+  ["build", "watch_dir"],
+  ["site", "bucket"],
+  ["site", "entry-point"],
+  ["assets", "directory"],
+]
+/** The tables whose every value is such a path. */
+const CONFIG_PATH_TABLES = ["text_blobs", "data_blobs", "wasm_modules"]
+
+/**
+ * `own` with every relative path that wrangler resolves against its config file rewritten to resolve from `.output/wrangler.json`:
+ * `main`, `base_dir`, `tsconfig`, `build.cwd`, `build.watch_dir`, `site`, `assets.directory`, the legacy `text_blobs`, `data_blobs` and
+ * `wasm_modules`, a database's `migrations_dir` and `migrations_pattern`, and a container's Dockerfile and build context. An absolute
+ * path, and a container image that is not a file, stay as they are.
+ */
+export function relocateWranglerPaths(hamur: HamurContext, own: Record<string, unknown>): Record<string, unknown> {
+  const { rootDir, outputDir } = hamur.options
+  const move = (value: unknown): unknown =>
+    typeof value === "string" && !isAbsolute(value)
+      ? relative(outputDir, resolve(rootDir, value)).split(sep).join("/")
+      : Array.isArray(value)
+        ? value.map(move)
+        : value
+  const moveFile = (value: unknown): unknown =>
+    typeof value === "string" && existsSync(resolve(rootDir, value)) ? move(value) : value
+  const at = (node: unknown, path: string[], to: (value: unknown) => unknown = move): unknown => {
+    const [key, ...rest] = path
+    if (!isRecord(node) || !Object.hasOwn(node, key!)) return node
+    return { ...node, [key!]: rest.length ? at(node[key!], rest, to) : to(node[key!]) }
+  }
+  const moveTable = (value: unknown): unknown =>
+    isRecord(value) ? Object.fromEntries(Object.entries(value).map(([name, path]) => [name, move(path)])) : value
+  const each = (value: unknown, one: (item: unknown) => unknown): unknown =>
+    Array.isArray(value) ? value.map(one) : value
+  let config: unknown = { ...own }
+  for (const path of CONFIG_PATHS) config = at(config, path)
+  for (const key of CONFIG_PATH_TABLES) config = at(config, [key], moveTable)
+  config = at(config, ["d1_databases"], (list) =>
+    each(list, (entry) => at(at(entry, ["migrations_dir"]), ["migrations_pattern"])),
+  )
+  const moveImages = (images: unknown): unknown =>
+    isRecord(images)
+      ? Object.fromEntries(
+          Object.entries(images).map(([name, image]) => [
+            name,
+            at(at(image, ["dockerfile"], moveFile), ["build_context"], moveFile),
+          ]),
+        )
+      : images
+  return at(config, ["containers"], (list) =>
+    each(list, (container) =>
+      at(at(at(container, ["image"], moveFile), ["image_build_context"], moveFile), ["images"], moveImages),
+    ),
+  ) as Record<string, unknown>
 }
 
 export function compatibilityDate(own: Record<string, unknown>): string {
@@ -766,7 +827,7 @@ export async function finalizeCloudflare(hamur: HamurContext): Promise<void> {
   for (const warning of warnings) buildLogger("hamur").warn(warning)
   const config = {
     name: await projectName(hamur),
-    ...own,
+    ...relocateWranglerPaths(hamur, own),
     main: "server/index.mjs",
     compatibility_date: compatibilityDate(own),
     compatibility_flags: compatibilityFlags(hamur, flags),
@@ -906,7 +967,7 @@ export async function finalizeCloudflarePages(hamur: HamurContext): Promise<void
     const flags = Array.isArray(own.compatibility_flags) ? own.compatibility_flags : []
     const config = {
       name: await projectName(hamur),
-      ...kept,
+      ...relocateWranglerPaths(hamur, kept),
       ...(isRecord(own.queues) ? { queues: { ...own.queues, consumers: undefined } } : {}),
       compatibility_date: compatibilityDate(own),
       compatibility_flags: [...new Set(["nodejs_compat", ...flags])],

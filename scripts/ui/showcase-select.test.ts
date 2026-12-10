@@ -39,7 +39,7 @@ test('a kernel file selects the components every adapter reaches, by kebab-case 
 
 test('an example file selects its component, a variant too', () => {
   const picked = selectExamples(
-    ['apps/ui-showcase/src/examples/vue/SelectGroups.vue'],
+    ['apps/ui-examples/app/islands/vue/SelectGroups.vue'],
     () => undefined,
     components,
     frameworks,
@@ -50,7 +50,7 @@ test('an example file selects its component, a variant too', () => {
 
 test('the site, the check and a package file the graph does not read select every example', () => {
   for (const file of [
-    'apps/ui-showcase/src/examples.css',
+    'apps/ui-examples/app/examples.css',
     'scripts/ui/showcase-check.ts',
     'packages/ui-vue/package.json',
     'bun.lock',

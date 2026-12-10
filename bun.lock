@@ -1360,6 +1360,16 @@
         "typescript": "npm:@typescript/typescript6@6.0.2",
       },
     },
+    "packages/ui-emoji-data": {
+      "name": "@hamur/emoji-data",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@types/node": "26.6.5",
+        "emojibase-data": "18.0.0",
+        "tsdown": "latest",
+        "typescript": "npm:@typescript/typescript6@6.0.2",
+      },
+    },
     "packages/ui-mcp": {
       "name": "@hamur/ui-mcp",
       "version": "0.1.0",
@@ -2285,6 +2295,8 @@
     "@hamur/devtools": ["@hamur/devtools@workspace:packages/devtools"],
 
     "@hamur/docs-gen": ["@hamur/docs-gen@workspace:scripts/ui/docs"],
+
+    "@hamur/emoji-data": ["@hamur/emoji-data@workspace:packages/ui-emoji-data"],
 
     "@hamur/fonts": ["@hamur/fonts@workspace:packages/fonts"],
 
@@ -3975,6 +3987,10 @@
     "elkjs": ["elkjs@0.10.2", "", {}, "sha512-Yx3ORtbAFrXelYkAy2g0eYyVY8QG0XEmGdQXmy0eithKKjbWRfl3Xe884lfkszfBF6UKyIy4LwfcZ3AZc8oxFw=="],
 
     "emoji-regex": ["emoji-regex@9.2.2", "", {}, "sha512-L18DaJsXSUk2+42pv8mLs5jJT2hqFkFE4j21wOmgbUqsZ2hL72NsUU785g9RXgo3s0ZNgVl42TiHp3ZtOv/Vyg=="],
+
+    "emojibase": ["emojibase@18.0.0", "", {}, "sha512-5PG+EEt5zQ9qvqdHZw61+T9iz96g+r621QS/w8jEzPg+3mjzAdjl8LPLc+e9ABv/yboNfMwEair7aK9qKnwAbQ=="],
+
+    "emojibase-data": ["emojibase-data@18.0.0", "", { "peerDependencies": { "emojibase": "*" } }, "sha512-TPPRRYv2zPd0jKI+pTpMquwWNZXYAsC3IVsCMeg2X8y8fEzKwOks4/5bz0YavF5r6d71aGPpb6oDnUEwSLLMoA=="],
 
     "empathic": ["empathic@2.1.0", "", {}, "sha512-AnfC1ATldl49/cvZdLPDjBfrRNwbDO05aibiOtzQu3qtlbJtomNLhF30HEtn/7iBz50dlMECqATo3fG0LrdEgw=="],
 

@@ -11,7 +11,7 @@
     ImageCropperViewport,
   } from '#lib/components/ui/image-cropper/index.js'
   import { Slider } from '#lib/components/ui/slider/index.js'
-  import photo from '../../../../ui-showcase/src/assets/image-cropper-photo.jpg'
+  import photo from '../../../../ui-examples/app/assets/image-cropper-photo.jpg'
 
   const HANDLES = [
     'top',

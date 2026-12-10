@@ -1,5 +1,5 @@
 import { createSubscriber } from 'svelte/reactivity'
-import { onPlay, propsOf, type PartProps } from '#examples/play.ts'
+import { onPlay, propsOf, type PartProps } from '#examples/play'
 
 const subscribe = createSubscriber((update) => onPlay('svelte', update))
 

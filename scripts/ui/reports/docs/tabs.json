@@ -207,6 +207,10 @@
           "description": "Indicates the orientation of the tabs."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -457,6 +461,10 @@
           "description": "Indicates the orientation of the tabs."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -680,6 +688,10 @@
           "description": "Indicates the orientation of the tabs."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-hidden",
           "description": "Present when the panel is hidden."
         },
@@ -802,6 +814,71 @@
             "web": {
               "name": "valuechange",
               "via": "event"
+            }
+          }
+        },
+        {
+          "name": "valueChangeAction",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "An async function run after `onValueChange` with the new value and its details, which carry a `signal`. It runs for a change the user makes, not for an automatic fallback. While its promise is pending, the tabs show the new value and their parts have `data-pending`; when it rejects, the tabs show the last confirmed value again.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChangeAction",
+              "via": "input"
+            },
+            "solid": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valueChangeAction",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onActionError",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onActionError",
+              "via": "property"
             }
           }
         },
@@ -983,6 +1060,10 @@
         {
           "name": "data-orientation",
           "description": "Indicates the orientation of the tabs."
+        },
+        {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
         },
         {
           "name": "data-slot",
@@ -1250,6 +1331,10 @@
           "description": "Indicates the orientation of the tabs."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-disabled",
           "description": "Present when the tab is disabled."
         },
@@ -1266,6 +1351,19 @@
     }
   ],
   "otherExports": [],
-  "parity": [],
+  "parity": [
+    {
+      "id": "angular:Root:onActionError:missing",
+      "message": "angular Root lacks `onActionError` (expected `actionError`)",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Root:onActionError:extra",
+      "message": "angular Root declares `onActionError`, which React does not",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+      "tracked": null
+    }
+  ],
   "upstream": []
 }

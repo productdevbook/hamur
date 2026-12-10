@@ -2,20 +2,20 @@
 import type { FrameworkInfo } from './site'
 
 const modules = {
-  react: import.meta.glob('./examples/react/*.tsx'),
-  vue: import.meta.glob('./examples/vue/*.vue'),
-  svelte: import.meta.glob('./examples/svelte/*.svelte'),
-  angular: import.meta.glob('./examples/angular/*.ts'),
-  solid: import.meta.glob('./examples/solid/*.tsx'),
+  react: import.meta.glob('../../ui-examples/app/islands/react/*.tsx'),
+  vue: import.meta.glob('../../ui-examples/app/islands/vue/*.vue'),
+  svelte: import.meta.glob('../../ui-examples/app/islands/svelte/*.svelte'),
+  angular: import.meta.glob('../../ui-examples/app/islands/angular/*.ts'),
+  solid: import.meta.glob('../../ui-examples/app/islands/solid/*.tsx'),
   // The web examples are HTML documents with their module script (decision 192, BN-658 shows them).
   web: import.meta.glob('./examples/web/*.html', { query: '?raw', import: 'default' }),
 }
 const sources = {
-  react: import.meta.glob('./examples/react/*.tsx', { query: '?raw', import: 'default' }),
-  vue: import.meta.glob('./examples/vue/*.vue', { query: '?raw', import: 'default' }),
-  svelte: import.meta.glob('./examples/svelte/*.svelte', { query: '?raw', import: 'default' }),
-  angular: import.meta.glob('./examples/angular/*.ts', { query: '?raw', import: 'default' }),
-  solid: import.meta.glob('./examples/solid/*.tsx', { query: '?raw', import: 'default' }),
+  react: import.meta.glob('../../ui-examples/app/islands/react/*.tsx', { query: '?raw', import: 'default' }),
+  vue: import.meta.glob('../../ui-examples/app/islands/vue/*.vue', { query: '?raw', import: 'default' }),
+  svelte: import.meta.glob('../../ui-examples/app/islands/svelte/*.svelte', { query: '?raw', import: 'default' }),
+  angular: import.meta.glob('../../ui-examples/app/islands/angular/*.ts', { query: '?raw', import: 'default' }),
+  solid: import.meta.glob('../../ui-examples/app/islands/solid/*.tsx', { query: '?raw', import: 'default' }),
   web: import.meta.glob('./examples/web/*.html', { query: '?raw', import: 'default' }),
 }
 

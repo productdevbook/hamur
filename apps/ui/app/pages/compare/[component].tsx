@@ -86,7 +86,7 @@ const tocOf = (n: number): TocItem[] => [
 ]
 const linksOf = (info: CompareData): RailLink[] => [
   {
-    href: `${GITHUB_URL}/tree/main/apps/ui-showcase/src/examples`,
+    href: `${GITHUB_URL}/tree/main/apps/ui-examples/app/islands`,
     label: "View the examples' source",
     icon: 'code',
   },

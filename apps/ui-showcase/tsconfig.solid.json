@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "isolatedModules": true
   },
-  "include": ["src/examples/solid/*.tsx"]
+  "include": ["../ui-examples/app/islands/solid/*.tsx"]
 }

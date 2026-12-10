@@ -16,3 +16,7 @@ export const disabled = 'data-disabled'
  * Present when the tab is active.
  */
 export const active = 'data-active'
+/**
+ * Present while a `valueChangeAction` run is pending or waiting.
+ */
+export const pending = 'data-pending'

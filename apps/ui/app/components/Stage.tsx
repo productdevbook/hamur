@@ -1,10 +1,9 @@
 /**
  * An example in each of the five libraries, all rendered on the server: React's as a component of
- * the page, the others as islands (`../ui-examples`).
+ * the page, the others as islands (`@hamur/ui-examples`).
  */
-import { Island } from '@hamur/adapter-react'
 import { Suspense, useEffect, useReducer } from 'react'
-import { islands, onPlay, reactExample, type Library } from '../lib/examples'
+import { exampleOf, onPlay, type Library } from '../lib/examples'
 
 const LIBRARIES: Library[] = ['react', 'vue', 'svelte', 'solid', 'angular']
 
@@ -26,16 +25,10 @@ export function Stage({ file, library, className }: { file: string; library: str
 
 /** The example `file` of `library`, or nothing when the library has none. */
 export function Example({ file, library }: { file: string; library: Library }) {
-  if (library === 'react') return <ReactExample file={file} />
-  const island = islands[library][file]
-  return island ? <Island component={island} on="visible" /> : null
-}
-
-function ReactExample({ file }: { file: string }) {
-  // The example reads its play props as it renders: a change of them renders it again.
+  // A React example reads its play props as it renders: a change of them renders it again.
   const [, rerender] = useReducer((n: number) => n + 1, 0)
-  useEffect(() => onPlay('react', rerender), [])
-  const Component = reactExample(file)
+  useEffect(() => (library === 'react' ? onPlay('react', rerender) : undefined), [library])
+  const Component = exampleOf(library, file)
   return Component ? (
     <Suspense>
       <Component />

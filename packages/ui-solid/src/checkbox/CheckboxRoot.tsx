@@ -2,7 +2,9 @@ import { createComponent, createRenderEffect, merge, untrack, useContext } from 
 import type { JSX } from '@solidjs/web'
 import { checkboxGroupPrimitive } from '@hamur/ui-core/checkbox-group'
 import type {
+  ActionDetails,
   ChangeEventDetails as CoreChangeEventDetails,
+  CheckboxActionState,
   CheckboxState,
   FieldRootState,
 } from '@hamur/ui-core'
@@ -50,7 +52,7 @@ export function CheckboxRoot(props: CheckboxRootProps): JSX.Element {
   return createComponent(parts.Root, props as never)
 }
 
-export interface CheckboxRootState extends FieldRootState, CheckboxState {}
+export interface CheckboxRootState extends FieldRootState, CheckboxState, CheckboxActionState {}
 
 export type CheckboxRootChangeEventReason = 'none'
 export type CheckboxRootChangeEventDetails = CoreChangeEventDetails<CheckboxRootChangeEventReason>
@@ -98,6 +100,21 @@ export interface CheckboxRootProps
    */
   onCheckedChange?:
     | ((checked: boolean, eventDetails: CheckboxRootChangeEventDetails) => void)
+    | undefined
+  /**
+   * An async function run after `onCheckedChange` with the new value and its details, which
+   * carry a `signal`. While its promise is pending, the checkbox shows the new value and its parts
+   * have `data-pending`; when it rejects, the checkbox shows the last confirmed value again.
+   */
+  checkedChangeAction?:
+    | ((checked: boolean, eventDetails: ActionDetails<CheckboxRootChangeEventDetails>) => unknown)
+    | undefined
+  /**
+   * Called with the reason when `checkedChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?:
+    | ((error: unknown, eventDetails: CheckboxRootChangeEventDetails) => void)
     | undefined
   /**
    * Whether the user should be unable to tick or untick the checkbox.

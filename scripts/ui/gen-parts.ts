@@ -388,6 +388,7 @@ const COMPONENTS = [
   'live-announcer',
   'clipboard',
   'qr-code',
+  'agent-avatar',
   'progress-group',
   'progress-group-item',
   'meter-group',
@@ -525,6 +526,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'focus-trap',
   'composite',
   'qr-code',
+  'agent-avatar',
   // BN-704, the navigation lane.
   'progress-group',
   'progress-group-item',
@@ -874,6 +876,11 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       root: { from: '../ClipboardRootContent.svelte', name: 'ClipboardRootContent' },
       value: { from: '../ClipboardValueText.svelte', name: 'ClipboardValueText' },
     },
+  },
+  'agent-avatar': {
+    typedRef: ['face'],
+    hidden: ['status'],
+    content: { root: { from: '../AgentAvatarRootContent.svelte', name: 'AgentAvatarRootContent' } },
   },
   'qr-code': {
     typedRef: ['downloadTrigger'],
@@ -4020,6 +4027,13 @@ const ANGULAR_NAMES: Record<
     value: { hooks: { from: '../clipboardParts', name: 'injectClipboardValue' } },
     trigger: { hooks: { from: '../clipboardParts', name: 'injectClipboardTrigger' } },
     indicator: { hooks: { from: '../clipboardParts', name: 'injectClipboardIndicator' } },
+    status: { skip: true },
+  },
+  'agent-avatar': {
+    root: {
+      hooks: { from: '../agentAvatarParts', name: 'injectAgentAvatarRoot' },
+      afterContent: { from: '../agentAvatarParts', name: 'appendAgentAvatarStatus' },
+    },
     status: { skip: true },
   },
   'qr-code': {

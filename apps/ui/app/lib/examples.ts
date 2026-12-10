@@ -1,20 +1,35 @@
 /**
- * The examples of `../ui-examples`. React is the site's framework, so its examples are plain
- * components, loaded when a page renders one; the other libraries' are islands (`islands`).
+ * The examples of `@hamur/ui-examples`, each loaded when a page renders it. React is the site's
+ * framework, so its examples are plain components; the other libraries' are islands.
  */
-import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
+import { Island } from '@hamur/adapter-react'
+import { createElement, lazy, type ComponentType, type LazyExoticComponent } from 'react'
+import { examples, type ExampleLibrary } from '@hamur/ui-examples/examples'
+import type { IslandComponent } from 'hamur/adapter'
 
-export { hasExample, islands, readExample, type IslandLibrary } from '../../../ui-examples/app/examples'
-export { onPlay, setPlay, type Library, type PartProps } from '../../../ui-examples/app/play'
+export { hasExample, readExample } from '@hamur/ui-examples/examples'
+export { onPlay, setPlay, type Library, type PartProps } from '@hamur/ui-examples/play'
 
-const react = import.meta.glob<{ default: ComponentType }>('../../../ui-examples/app/islands/react/*.tsx')
 const loaded = new Map<string, LazyExoticComponent<ComponentType>>()
 
-/** The React example `file`, rendered when its code has loaded; null when there is none. */
-export function reactExample(file: string): LazyExoticComponent<ComponentType> | null {
-  const load = react[`../../../ui-examples/app/islands/react/${file}.tsx`]
+/**
+ * The example `file` of `library` as a component of the page, rendered when its module has loaded;
+ * null when the library has none. A hidden island hydrates when it shows (`on="visible"`).
+ */
+export function exampleOf(library: ExampleLibrary, file: string): LazyExoticComponent<ComponentType> | null {
+  const load = examples[library][file]
   if (!load) return null
-  let component = loaded.get(file)
-  if (!component) loaded.set(file, (component = lazy(load)))
+  const key = `${library}/${file}`
+  let component = loaded.get(key)
+  if (!component) {
+    component =
+      library === 'react'
+        ? lazy(load as () => Promise<{ default: ComponentType }>)
+        : lazy(async () => {
+            const island = (await load()).default as IslandComponent
+            return { default: () => createElement(Island, { component: island, on: 'visible' }) }
+          })
+    loaded.set(key, component)
+  }
   return component
 }

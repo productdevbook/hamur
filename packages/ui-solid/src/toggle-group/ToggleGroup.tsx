@@ -4,7 +4,12 @@ import { toggleGroupPrimitive, toggleGroupTags } from '@hamur/ui-dom/toggle-grou
 import type { ToggleGroupApi } from '@hamur/ui-core/toggle-group'
 import { toolbarPrimitive } from '@hamur/ui-dom/toolbar'
 import type { ToolbarApi } from '@hamur/ui-dom/toolbar'
-import type { ChangeEventDetails as CoreChangeEventDetails, ToggleGroupState } from '@hamur/ui-core'
+import type {
+  ActionDetails,
+  ChangeEventDetails as CoreChangeEventDetails,
+  ToggleGroupActionState,
+  ToggleGroupState as CoreToggleGroupState,
+} from '@hamur/ui-core'
 import type { PartProps } from '../internals/Element'
 import { useDirection } from '../internals/direction'
 import { createParts, instanceContext } from '../internals/primitive'
@@ -53,7 +58,7 @@ export function ToggleGroup<Value extends string = string>(
   return createComponent(parts.Root, props as never)
 }
 
-export type { ToggleGroupState }
+export interface ToggleGroupState extends CoreToggleGroupState, ToggleGroupActionState {}
 
 export type ToggleGroupChangeEventReason = 'none'
 export type ToggleGroupChangeEventDetails = CoreChangeEventDetails<ToggleGroupChangeEventReason>
@@ -82,6 +87,21 @@ export interface ToggleGroupProps<Value extends string = string>
    */
   onValueChange?:
     | ((groupValue: Value[], eventDetails: ToggleGroupChangeEventDetails) => void)
+    | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the group shows the new value and has `data-pending`;
+   * when it rejects, the group shows the last confirmed value again.
+   */
+  valueChangeAction?:
+    | ((groupValue: Value[], eventDetails: ActionDetails<ToggleGroupChangeEventDetails>) => unknown)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?:
+    | ((error: unknown, eventDetails: ToggleGroupChangeEventDetails) => void)
     | undefined
   /**
    * Whether the toggle group should ignore user interaction.

@@ -18,6 +18,7 @@
     "**/packages/ui-angular/**",
     "**/packages/ui-core/**",
     "**/packages/ui-dom/**",
+    "**/packages/ui-emoji-data/**",
     "**/packages/ui-mcp/**",
     "**/packages/ui-react/**",
     "**/packages/ui-solid/**",

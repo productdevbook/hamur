@@ -263,6 +263,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0255](/errors/HAMUR_E0255) | A value of server.graphql is out of range |  |
 | [HAMUR_E0256](/errors/HAMUR_E0256) | The GraphQL document limit is above the body limit |  |
 | [HAMUR_E0257](/errors/HAMUR_E0257) | A GraphQL cost key is not a schema coordinate |  |
+| [HAMUR_E0258](/errors/HAMUR_E0258) | A package added with hamur module add has no default export |  |
 
 ## Scan, build and dev (1001 – 1999)
 

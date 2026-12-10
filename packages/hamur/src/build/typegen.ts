@@ -24,7 +24,7 @@ import type { HamurContext, TsConfigFile } from "./context.ts"
 import { ASSET_EXTENSIONS } from "./assets.ts"
 import { clientPaths, pagePatterns, scanPublicFiles } from "./client-paths.ts"
 import { doorFiles, doorOf, doorRoots, doorTable, isFile, type DoorRoot } from "./functions.ts"
-import { realPath } from "./paths.ts"
+import { realPath, typedFile } from "./paths.ts"
 import { envExample, envNamesDts, envVarsDts } from "./env.ts"
 import { readTransportFiles } from "./transport.ts"
 import { isEnvRef } from "../shared/env-ref.ts"
@@ -38,6 +38,7 @@ import { SERVICE_WORKER_DECLARATION } from "./service-worker-types.ts"
 import { serviceWorkerEntry } from "../scan/service-worker.ts"
 import { buildLogger } from "../log/index.ts"
 import { existsSync } from "node:fs"
+import { sourcePackages } from "../adapter/source-packages.ts"
 import type { Adapter } from "../adapter/types.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
 import { srcImportsKey } from "./island-imports.ts"
@@ -57,11 +58,11 @@ interface TypeFile {
   getContents(hamur: HamurContext): string | undefined | Promise<string | undefined>
 }
 
-/** A path relative to `from`, with `./` and without a script extension, for `import("...")` in a type file. */
+/** A path relative to `from` of the file tsc types `file` from, with `./` and without a script extension, for `import("...")` in a type file. */
 export function typeImportPath(from: string, file: string): string {
-  const path = relative(from, file)
+  const path = relative(from, typedFile(file))
     .replace(/\\/g, "/")
-    .replace(/\.[cm]?[jt]sx?$/, "")
+    .replace(/(?:\.d)?\.[cm]?[jt]sx?$/, "")
   return path.startsWith(".") ? path : `./${path}`
 }
 
@@ -1138,34 +1139,42 @@ const templateDir = (template: TypeTemplate) => (sees(template, "app") ? "types"
 const templateFiles = (hamur: HamurContext, context: TypeContext) =>
   kitState(hamur).typeTemplates.filter((template) => sees(template, context))
 
-/**
- * An angular app's `ngc` options. An adapter linked from a workspace is sources outside `node_modules`, and Angular
- * emits a reference to a symbol only inside its `rootDir` (`NG3004`): the directory that holds the app and the adapter, as `compile.ts` of the adapter sets it.
- */
+/** An angular app's `ngc` options. */
 function angular(hamur: HamurContext, rel: (path: string) => string, config: TsConfigFile): TsConfigFile {
   if (hamur.options.framework !== "angular") return config
+  return angularProject(hamur, rel, config)
+}
+
+/**
+ * The `ngc` options of the angular app's project or of the angular island project. An adapter linked from a workspace, a layer's
+ * folders and the Angular packages linked in source are outside the app, and Angular emits a reference to a symbol only inside its
+ * `rootDir` (`NG3004`): the folder that holds them all, as `compile.ts` of the adapter sets it.
+ */
+function angularProject(hamur: HamurContext, rel: (path: string) => string, config: TsConfigFile): TsConfigFile {
   const { rootDir } = hamur.options
   let adapter: string | undefined
   try {
     adapter = dirname(dirname(realPath(Bun.resolveSync("@hamur/adapter-angular/adapter", rootDir))))
   } catch {}
   const options: TsConfigFile = { ...config, angularCompilerOptions: { strictTemplates: true } }
-  if (adapter === undefined || adapter.split(sep).includes("node_modules")) return options
-  let common = realPath(rootDir)
-  while (relative(common, adapter).startsWith("..")) common = dirname(common)
-  const root = rel(common)
+  const dirs = [
+    ...(adapterRoots(hamur, "angular").roots ?? []),
+    ...(adapter === undefined || adapter.split(sep).includes("node_modules") ? [] : [adapter]),
+  ]
+  const { root } = sourcePackages(rootDir, dirs, "@angular/core")
+  if (root === realPath(rootDir)) return options
   return {
     ...options,
     compilerOptions: {
       ...config.compilerOptions,
-      rootDir: root,
-      ...(config.compilerOptions.rootDirs ? { rootDirs: [...config.compilerOptions.rootDirs, root] } : {}),
+      rootDir: rel(root),
+      ...(config.compilerOptions.rootDirs ? { rootDirs: [...config.compilerOptions.rootDirs, rel(root)] } : {}),
     },
   }
 }
 
 /** `.hamur/tsconfig.json` and the four context files, from one options object so they cannot drift. */
-function tsconfigs(hamur: HamurContext, wasm: boolean): TsConfigs {
+function tsconfigs(hamur: HamurContext, wasm: boolean, imports: Record<string, string[]>): TsConfigs {
   const { buildDir, srcDir, serverDir, rootDir, typescript, build } = hamur.options
   const { adapter } = hamur
   const rel = (path: string) => {
@@ -1186,7 +1195,7 @@ function tsconfigs(hamur: HamurContext, wasm: boolean): TsConfigs {
   const file = (
     types: string[],
     include: string[],
-    options: { rootDirs?: string[]; conditions?: string[]; lib?: string[] } = {},
+    options: { rootDirs?: string[]; conditions?: string[]; lib?: string[]; imports?: Record<string, string[]> } = {},
     exclude: string[] = [],
   ): TsConfigFile =>
     withFiles({
@@ -1207,7 +1216,7 @@ function tsconfigs(hamur: HamurContext, wasm: boolean): TsConfigs {
         ...(options.conditions?.length ? { customConditions: [...options.conditions] } : {}),
         ...structuredClone(own),
         ...(options.lib ? { lib: [...options.lib] } : {}),
-        paths: { ...structuredClone(paths), ...structuredClone(own.paths) },
+        paths: { ...structuredClone(options.imports ?? {}), ...structuredClone(paths), ...structuredClone(own.paths) },
         ...(options.rootDirs || own.rootDirs
           ? { rootDirs: [...new Set([...(options.rootDirs ?? []), ...(own.rootDirs ?? [])])] }
           : {}),
@@ -1229,7 +1238,7 @@ function tsconfigs(hamur: HamurContext, wasm: boolean): TsConfigs {
     }
   }
   const client = build.conditions.client ?? []
-  const pages = { rootDirs: [rel(rootDir), "./types/pages"], conditions: client }
+  const pages = { rootDirs: [rel(rootDir), "./types/pages"], conditions: client, imports }
   const files = { rootDirs: [rel(rootDir)] }
   const server = build.conditions.server ?? []
   const worker = serviceWorkerEntry(srcDir)
@@ -1288,9 +1297,40 @@ function islandPaths(
 
 /** The JSX options of an island library's project. */
 function islandJsx(adapter: Adapter): Record<string, unknown> {
-  if (adapter.name === "solid") return { jsx: "preserve", jsxImportSource: "solid-js" }
+  if (adapter.name === "solid") return { jsx: "preserve", jsxImportSource: "@solidjs/web" }
   if (adapter.jsx) return { jsx: "react-jsx", jsxImportSource: adapter.jsx.importSource }
   return {}
+}
+
+/**
+ * `paths` of the app and island projects for the `*` keys of the `imports` of the app's and each layer's `package.json` that name a folder (`"#app/*": "./app/*"`),
+ * so a specifier without an extension (`#app/play`) resolves as Bun resolves it; TypeScript tries no extension for an `imports` target.
+ * A key two roots share lists both folders, the app's first.
+ */
+async function importPaths(hamur: HamurContext, rel: (path: string) => string): Promise<Record<string, string[]>> {
+  const paths: Record<string, string[]> = {}
+  for (const root of [hamur.options.rootDir, ...hamur.options.layers.map((layer) => layer.rootDir)]) {
+    let imports: Record<string, unknown> = {}
+    try {
+      imports =
+        ((await Bun.file(join(root, "package.json")).json()) as { imports?: Record<string, unknown> }).imports ?? {}
+    } catch {
+      continue
+    }
+    for (const [key, value] of Object.entries(imports)) {
+      const target = typeof value === "string" ? value : (value as { default?: unknown } | null)?.default
+      if (!key.endsWith("/*") || typeof target !== "string" || !target.startsWith("./") || !target.endsWith("/*"))
+        continue
+      const folder = rel(join(root, target))
+      if (!paths[key]?.includes(folder)) (paths[key] ??= []).push(folder)
+    }
+  }
+  return paths
+}
+
+const buildRel = (hamur: HamurContext) => (path: string) => {
+  const value = relative(hamur.options.buildDir, path).replace(/\\/g, "/") || "."
+  return value.startsWith(".") ? value : `./${value}`
 }
 
 /** `.hamur/tsconfig.islands-<library>.json` of each island library with a folder: its folders, with that library's types and JSX. */
@@ -1321,9 +1361,11 @@ async function writeIslandTsconfigs(hamur: HamurContext, app: TsConfigFile): Pro
       },
       include: [...roots.filter((dir) => existsSync(dir)).map(rel), "./types"],
       exclude: ["hamur.d.ts", ...PAGE_TYPES, "pages", "layers"].map((name) => `./types/${name}`),
-      ...(adapter.name === "angular" ? { angularCompilerOptions: { strictTemplates: true } } : {}),
     }
-    await Bun.write(join(buildDir, file), tsconfigText(config))
+    await Bun.write(
+      join(buildDir, file),
+      tsconfigText(adapter.name === "angular" ? angularProject(hamur, rel, config) : config),
+    )
   }
   for (const entry of await readdir(buildDir))
     if (/^tsconfig\.islands-.+\.json$/.test(entry) && !written.includes(entry))
@@ -1331,7 +1373,13 @@ async function writeIslandTsconfigs(hamur: HamurContext, app: TsConfigFile): Pro
   return written
 }
 
-/** The editor finds a file's project through the root `tsconfig.json`'s references: one that has references but lacks an island library's project warns. */
+const SOLUTION_FILES = /"files"\s*:\s*\[\s*\]/
+const OWN_INCLUDE = /"include"\s*:\s*\[\s*[^\]\s]/
+
+/** Whether a `tsconfig.json` text lists no files of its own, the form whose references `tsc -b` checks one by one; a root with files of its own cannot reference a project that is not composite. */
+export const isSolutionTsconfig = (text: string): boolean => SOLUTION_FILES.test(text) && !OWN_INCLUDE.test(text)
+
+/** The editor finds a file's project through the references of a solution `tsconfig.json`: one that has references but lacks an island library's project warns. */
 async function warnIslandReferences(hamur: HamurContext, written: string[]): Promise<void> {
   const { rootDir, buildDir } = hamur.options
   let text: string
@@ -1340,7 +1388,7 @@ async function warnIslandReferences(hamur: HamurContext, written: string[]): Pro
   } catch {
     return
   }
-  if (!/"references"\s*:/.test(text)) return
+  if (!/"references"\s*:/.test(text) || !isSolutionTsconfig(text)) return
   for (const file of written) {
     if (text.includes(file)) continue
     const library = file.slice("tsconfig.islands-".length, -".json".length)
@@ -1518,7 +1566,7 @@ export async function typegen(hamur: HamurContext): Promise<void> {
   const elsewhere = kitState(hamur).typeTemplates.filter((template) => !sees(template, "app"))
   await mkdir(dir, { recursive: true })
   const wasm = await writeWasmTypes(hamur)
-  const { root, contexts } = tsconfigs(hamur, wasm)
+  const { root, contexts } = tsconfigs(hamur, wasm, await importPaths(hamur, buildRel(hamur)))
   await hamur.hooks.callHook("prepare:types", contexts)
   await Bun.write(join(buildDir, "tsconfig.json"), tsconfigText(root))
   for (const [name, config] of Object.entries(contexts))

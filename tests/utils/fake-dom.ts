@@ -99,6 +99,10 @@ export class FakeNode {
   appendChild<T extends FakeNode>(node: T): T {
     return this.insertBefore(node, null)
   }
+  replaceChildren(...nodes: FakeNode[]): void {
+    this.textContent = ""
+    for (const node of nodes) this.appendChild(node)
+  }
   removeChild<T extends FakeNode>(node: T): T {
     const at = this.childNodes.indexOf(node)
     if (at < 0) throw new Error("removeChild: not a child")

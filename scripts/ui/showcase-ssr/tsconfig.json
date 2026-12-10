@@ -6,7 +6,7 @@
   },
   "include": [
     "*.ts",
-    "../../../apps/ui-showcase/src/examples/angular/*.ts",
+    "../../../apps/ui-examples/app/islands/angular/*.ts",
     "../../../packages/ui-angular/src"
   ]
 }

@@ -259,6 +259,7 @@ const TEST_FILES: Record<string, RegExp> = {
   clipboard: /^(Clipboard|clipboard\.)/,
   virtualizer: /^(Virtualizer|virtualizer\.)/,
   'qr-code': /^(QrCode|qr-code\.)/,
+  'agent-avatar': /^(AgentAvatar|agent-avatar\.)/,
   timer: /^(Timer|timer\.)/,
   'floating-panel': /^(FloatingPanel|floating-panel\.)/,
   marquee: /^(Marquee|marquee\.)/,
@@ -525,6 +526,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: ANGULAR_INJECT_PART,
     },
     'qr-code': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'agent-avatar': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
@@ -1028,6 +1033,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     clipboard: react('packages/ui-react/src/clipboard/root/ClipboardRoot.tsx', 'ClipboardRoot'),
     virtualizer: react('packages/ui-react/src/virtualizer/Virtualizer.tsx', 'Virtualizer'),
     'qr-code': react('packages/ui-react/src/qr-code/root/QrCodeRoot.tsx', 'QrCodeRoot'),
+    'agent-avatar': react(
+      'packages/ui-react/src/agent-avatar/root/AgentAvatarRoot.tsx',
+      'AgentAvatarRoot',
+    ),
     timer: react('packages/ui-react/src/timer/root/TimerRoot.tsx', 'TimerRoot'),
     'floating-panel': react(
       'packages/ui-react/src/floating-panel/root/FloatingPanelRoot.tsx',
@@ -1213,6 +1222,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     clipboard: VUE_PRIMITIVE_ROOT,
     virtualizer: VUE_PRIMITIVE_ROOT,
     'qr-code': VUE_PRIMITIVE_ROOT,
+    'agent-avatar': VUE_PRIMITIVE_ROOT,
     timer: VUE_PRIMITIVE_ROOT,
     'floating-panel': VUE_PRIMITIVE_ROOT,
     marquee: VUE_PRIMITIVE_ROOT,
@@ -1712,6 +1722,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     'qr-code': {
       file: 'packages/ui-svelte/src/qr-code/parts/QrCodeRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'agent-avatar': {
+      file: 'packages/ui-svelte/src/agent-avatar/parts/AgentAvatarRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'floating-panel': {

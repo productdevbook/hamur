@@ -147,6 +147,7 @@ const kebab = (name: string) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase(
 // Components upstream does not have: they get a row too, so their adapters are not counted as
 // `internals`.
 const NEW_COMPONENTS = [
+  'agent-avatar',
   'angle-slider',
   'breadcrumb',
   'calendar',

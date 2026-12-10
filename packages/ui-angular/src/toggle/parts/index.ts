@@ -9,6 +9,7 @@ import type {
 import { primitive as PRIMITIVE } from '@hamur/ui-core/toggle/primitive'
 import type { ClassNameInput, StyleInput } from '../../internals/hostProps'
 import { injectPart, providePrimitive } from '../../internals/primitive'
+import { actionTransform } from '../../internals/actionTransform'
 import { injectToggleParent } from '../toggleParent'
 
 type Options = OptionsOf<PrimitiveOptions<typeof PRIMITIVE>>
@@ -29,6 +30,7 @@ export type ToggleState = SlotStateOf<typeof PRIMITIVE, 'root'>
     '[attr.aria-pressed]': "part.attr('aria-pressed')",
     '[attr.data-pressed]': "part.attr('data-pressed')",
     '[attr.data-disabled]': "part.attr('data-disabled')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class Toggle {
@@ -37,6 +39,15 @@ export class Toggle {
   readonly defaultPressed = input<boolean | undefined, unknown>(undefined, {
     transform: booleanAttribute,
   })
+  /** An async function run after `onPressedChange` with the new value and its details, which carry a `signal`. While its promise is pending, the toggle shows the new value and has `data-pending`; when it rejects, the toggle shows the last confirmed value again. */
+  readonly pressedChangeAction = input<
+    NonNullable<Options['pressedChangeAction']> | undefined,
+    NonNullable<Options['pressedChangeAction']> | undefined
+  >(undefined, {
+    transform: actionTransform<NonNullable<Options['pressedChangeAction']> | undefined>(),
+  })
+  /** Called with the reason when `pressedChangeAction` fails. Without it, the error is reported with `reportError`. */
+  readonly onActionError = input<NonNullable<Options['onActionError']> | undefined>(undefined)
   /** Whether the component should ignore user interaction. */
   readonly disabled = input<boolean, unknown>(false, { transform: booleanAttribute })
   /** A unique string that identifies the toggle when used inside a toggle group. */

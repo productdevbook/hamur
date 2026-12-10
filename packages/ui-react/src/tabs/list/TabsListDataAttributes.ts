@@ -8,3 +8,7 @@ export const activationDirection = 'data-activation-direction'
  * @type {'horizontal' | 'vertical'}
  */
 export const orientation = 'data-orientation'
+/**
+ * Present while a `valueChangeAction` run is pending or waiting.
+ */
+export const pending = 'data-pending'

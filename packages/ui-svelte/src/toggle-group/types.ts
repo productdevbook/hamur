@@ -1,7 +1,12 @@
-import type { ChangeEventDetails, ToggleGroupState } from '@hamur/ui-core'
+import type {
+  ActionDetails,
+  ChangeEventDetails,
+  ToggleGroupActionState,
+  ToggleGroupState as CoreToggleGroupState,
+} from '@hamur/ui-core'
 import type { PartProps } from '../internals/primitive.svelte'
 
-export type { ToggleGroupState }
+export type ToggleGroupState = CoreToggleGroupState & ToggleGroupActionState
 
 export type ToggleGroupChangeEventReason = 'none'
 export type ToggleGroupChangeEventDetails = ChangeEventDetails<'none'>
@@ -25,6 +30,16 @@ export interface ToggleGroupProps<
   onValueChange?:
     | ((groupValue: Value[], details: ToggleGroupChangeEventDetails) => void)
     | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the group shows the new value and has `data-pending`;
+   * when it rejects, the group shows the last confirmed value again.
+   */
+  valueChangeAction?:
+    | ((groupValue: Value[], details: ActionDetails<ToggleGroupChangeEventDetails>) => unknown)
+    | undefined
+  /** Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`. */
+  onActionError?: ((error: unknown, details: ToggleGroupChangeEventDetails) => void) | undefined
   /**
    * Whether the toggle group should ignore user interaction.
    * @default false

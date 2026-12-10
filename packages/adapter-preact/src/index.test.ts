@@ -2516,3 +2516,22 @@ test("useState, useAsyncData, useLazyAsyncData and createUseAsyncData without a 
     'useAsyncData() needs a key when its first argument is not a handler: useAsyncData("name", fn)',
   )
 })
+
+test("an island's RootBoundary fails the island: app:error hears source island with its name, not a render failure of the page", async () => {
+  const run = Bun.spawn(["bun", join(import.meta.dir, "test/island-error-client.ts")], {
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  const [out, err, code] = await Promise.all([
+    new Response(run.stdout).text(),
+    new Response(run.stderr).text(),
+    run.exited,
+  ])
+  expect(err).toBe("")
+  expect(code).toBe(0)
+  expect(JSON.parse(out)).toEqual({
+    reports: [{ source: "island", island: "Broken", message: "island broke" }],
+    logged: ["Island Broken failed to hydrate"],
+    children: 0,
+  })
+})

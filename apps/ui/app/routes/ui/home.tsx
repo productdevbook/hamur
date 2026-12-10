@@ -16,7 +16,7 @@ import { UiMount } from '../../components/UiExample'
 import { Command, addCommand } from '../../components/UiLayout'
 import { byBoardOrder } from '../../lib/live'
 import { runtimeVersion } from '../../lib/runtimes'
-import { POINTERS, UI_GROUPS, soonOf, titleOf } from '../../lib/ui-plan'
+import { DOCS_ONLY, POINTERS, UI_GROUPS, soonOf, titleOf } from '../../lib/ui-plan'
 import { useUiFramework } from '../../lib/ui-framework'
 import { proofTools, themePresets, uiItems } from '../../lib/ui-registry.server'
 import '../../lib/home.css'
@@ -273,6 +273,10 @@ function Components({ fw, d }: { fw: FrameworkInfo; d: Data }) {
                         <span className="u-meta">
                           (see {byName.get(target)?.title ?? titleOf(target)})
                         </span>
+                      </a>
+                    ) : !item && DOCS_ONLY.has(name) ? (
+                      <a href={`/ui/components/${name}`} data-ui-docs-only={name}>
+                        {titleOf(name)} <span className="u-meta">(docs page)</span>
                       </a>
                     ) : item ? (
                       <a

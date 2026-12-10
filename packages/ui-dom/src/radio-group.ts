@@ -1,8 +1,14 @@
 import { contains } from '@hamur/ui-utils/shadowDom'
+import type { ChangeAction } from '@hamur/ui-core/action'
 import { REASONS } from '@hamur/ui-core/events'
 import type { ChangeEventDetails } from '@hamur/ui-core/events'
 import { definePrimitive, defineOptions, fieldControl, opt } from '@hamur/ui-core/primitive/index'
-import type { AnyInstance, FieldState, ResolvedOptions } from '@hamur/ui-core/primitive/index'
+import type {
+  AnyInstance,
+  ChangeDetails,
+  FieldState,
+  ResolvedOptions,
+} from '@hamur/ui-core/primitive/index'
 import {
   getRadioGroupFormValue,
   isRadioGroupDirty,
@@ -23,10 +29,23 @@ export type InputRef =
   | null
 
 const radioGroupOptions = /* @__PURE__ */ defineOptions({
-  value: /* @__PURE__ */ opt.value<unknown, typeof REASONS.none>({
-    controlled: true,
-    reasons: [REASONS.none],
-    doc: 'The controlled value of the radio item that should be currently selected.',
+  value: /* @__PURE__ */ opt.action(
+    /* @__PURE__ */ opt.value<unknown, typeof REASONS.none>({
+      controlled: true,
+      reasons: [REASONS.none],
+      doc: 'The controlled value of the radio item that should be currently selected.',
+    }),
+  ),
+  valueChangeAction: /* @__PURE__ */ opt.value<
+    ChangeAction<unknown, ChangeDetails<typeof REASONS.none>>
+  >({
+    action: true,
+    doc: 'An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the group shows the new value and has `data-pending`; when it rejects, the group shows the last confirmed value again.',
+  }),
+  onActionError: /* @__PURE__ */ opt.value<
+    (error: unknown, details: ChangeDetails<typeof REASONS.none>) => void
+  >({
+    doc: 'Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`.',
   }),
   disabled: /* @__PURE__ */ opt.boolean({
     default: false,
@@ -52,6 +71,8 @@ const radioGroupOptions = /* @__PURE__ */ defineOptions({
 export type RadioGroupFlags = ResolvedOptions<typeof radioGroupOptions>
 export interface RadioGroupView {
   readonly value: unknown
+  readonly pending?: boolean
+  readonly actionError?: unknown
   readonly field: FieldState
   /** Whether an arrow key moved focus in the group since it last had focus. */
   readonly touched: boolean
@@ -182,6 +203,7 @@ export const radioGroupPrimitive = /* @__PURE__ */ definePrimitive({
         'data-disabled': (state, options) => flag(isRadioGroupDisabled(state, options)),
         'data-readonly': (_, options) => flag(options.readOnly),
         'data-required': (_, options) => flag(options.required),
+        'data-pending': (state) => flag((state as unknown as RadioGroupView).pending === true),
       },
       on: {
         keydown(event, { api }) {
@@ -201,6 +223,8 @@ export const radioGroupPrimitive = /* @__PURE__ */ definePrimitive({
         disabled: isRadioGroupDisabled(state, options),
         readOnly: options.readOnly,
         required: options.required,
+        pending: (state as unknown as RadioGroupView).pending === true,
+        actionError: (state as unknown as RadioGroupView).actionError,
       }),
     }),
   }),
@@ -222,6 +246,7 @@ export const radioGroupDocs = {
       options: true,
       attributes: {
         'data-disabled': 'Present when the radio group is disabled.',
+        'data-pending': 'Present while a `valueChangeAction` run is pending or waiting.',
       },
       internal: [
         'data-readonly',

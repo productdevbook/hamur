@@ -24,6 +24,7 @@ import type {
   TabsAutomaticChangeReason,
   TabIndicatorRenderState,
 } from '@hamur/ui-core/tabs'
+import type { ChangeAction } from '@hamur/ui-core/action'
 import { REASONS } from '@hamur/ui-core/events'
 import type { ChangeEventDetails } from '@hamur/ui-core/events'
 import {
@@ -35,6 +36,7 @@ import {
 } from '@hamur/ui-core/primitive/index'
 import type {
   AnyInstance,
+  ChangeDetails,
   Context,
   Keyed,
   PartContext,
@@ -314,16 +316,29 @@ function getActiveTabTranslation(element: HTMLElement) {
 export type TabsChangeExtra = { activationDirection: TabActivationDirection }
 
 export const tabsOptions = /* @__PURE__ */ defineOptions({
-  value: /* @__PURE__ */ opt.value<
-    TabValue,
-    typeof REASONS.none | TabsAutomaticChangeReason,
-    TabsChangeExtra
+  value: /* @__PURE__ */ opt.action(
+    /* @__PURE__ */ opt.value<
+      TabValue,
+      typeof REASONS.none | TabsAutomaticChangeReason,
+      TabsChangeExtra
+    >({
+      controlled: true,
+      default: 0,
+      reasons: [REASONS.none, REASONS.initial, REASONS.disabled, REASONS.missing],
+      details: /* @__PURE__ */ opt.details<TabsChangeExtra>(),
+      doc: 'The value of the currently active `Tab`. Use when the component is controlled.\nWhen the value is `null`, no Tab will be active.',
+    }),
+  ),
+  valueChangeAction: /* @__PURE__ */ opt.value<
+    ChangeAction<TabValue, ChangeDetails<typeof REASONS.none, TabsChangeExtra>>
   >({
-    controlled: true,
-    default: 0,
-    reasons: [REASONS.none, REASONS.initial, REASONS.disabled, REASONS.missing],
-    details: /* @__PURE__ */ opt.details<TabsChangeExtra>(),
-    doc: 'The value of the currently active `Tab`. Use when the component is controlled.\nWhen the value is `null`, no Tab will be active.',
+    action: true,
+    doc: 'An async function run after `onValueChange` with the new value and its details, which carry a `signal`. It runs for a change the user makes, not for an automatic fallback. While its promise is pending, the tabs show the new value and their parts have `data-pending`; when it rejects, the tabs show the last confirmed value again.',
+  }),
+  onActionError: /* @__PURE__ */ opt.value<
+    (error: unknown, details: ChangeDetails<typeof REASONS.none, TabsChangeExtra>) => void
+  >({
+    doc: 'Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`.',
   }),
   orientation: /* @__PURE__ */ opt.enum(['horizontal', 'vertical'], {
     default: 'horizontal',
@@ -336,6 +351,8 @@ export type TabsMap = ReadonlyMap<Element, TabMetadata & { index: number }>
 
 export interface TabsView {
   readonly value: TabValue
+  readonly pending?: boolean
+  readonly actionError?: unknown
   readonly tabMap: TabsMap
   /** The id of the panel each value shows, the last one registered winning. */
   readonly panelIds: ReadonlyMap<TabValue, string>
@@ -453,10 +470,13 @@ function indicatorOf(state: TabsView): TabIndicatorRenderState {
 const common = {
   'data-orientation': (_: TabsView, options: TabsFlags) => options.orientation,
   'data-activation-direction': (state: TabsView) => state.activationDirection,
+  'data-pending': (state: TabsView) => (state.pending === true ? '' : undefined),
 }
 const commonState = (state: TabsView, options: TabsFlags) => ({
   orientation: options.orientation as TabsOrientation,
   tabActivationDirection: state.activationDirection,
+  pending: state.pending === true,
+  actionError: state.actionError,
 })
 
 const key = /* @__PURE__ */ opt.value<unknown>({ internal: true })
@@ -542,7 +562,11 @@ function createApi(context: Context<typeof tabsOptions, object>): OwnApi {
           })
         },
         notify(next, reason) {
-          context.change('value', next, { reason, details: { activationDirection: 'none' } })
+          context.change('value', next, {
+            reason,
+            details: { activationDirection: 'none' },
+            automatic: true,
+          })
         },
       },
     )
@@ -914,6 +938,7 @@ const VALUE = { type: 'any' }
 const COMMON_ATTRIBUTES = {
   'data-activation-direction': DIRECTION,
   'data-orientation': ORIENTATION,
+  'data-pending': 'Present while a `valueChangeAction` run is pending or waiting.',
 }
 const ON_VALUE_CHANGE =
   "Callback invoked when new value is being set.\n\nThe event `reason` is `'none'` for user-initiated changes, such as a click\nor keyboard navigation; `'initial'` for the first automatic selection or\nfallback in uncontrolled roots when `defaultValue` is omitted or\n`undefined`, including when the implicit initial value is disabled or\nmissing; `'disabled'` for automatic fallback when the selected tab becomes\ndisabled in uncontrolled roots; or `'missing'` for automatic fallback when\nthe selected tab is removed, or when an explicit `defaultValue` never\nmatches a mounted tab in uncontrolled roots.\n\nFor automatic changes, the selected value can be `null` when no enabled Tab\nis available as a fallback.\n\nAutomatic changes cannot be canceled; calling `eventDetails.cancel()` for\n`'initial'`, `'disabled'`, or `'missing'` has no effect."

@@ -78,10 +78,11 @@ interface Prop {
   type: string
   default: string | null
   kind: 'prop' | 'event'
-  frameworks: Partial<Record<Fw, { name: string; via: string } | null>>
+  frameworks: Partial<Record<Fw | 'web', { name: string; via: string } | null>>
 }
 interface Part {
   name: string
+  element?: string
   props: Prop[]
   dataAttributes: { name: string }[]
   cssVariables: { name: string }[]
@@ -363,7 +364,7 @@ export async function runDocs(o: {
     const file = fileOf.get(id) ?? null
     const sources = Object.fromEntries(
       FRAMEWORKS.map((fw) => {
-        const path = resolve(root, `apps/ui-showcase/src/examples/${fw}/${file}.${EXT[fw]}`)
+        const path = resolve(root, `apps/ui-examples/app/islands/${fw}/${file}.${EXT[fw]}`)
         return [fw, file && existsSync(path) ? readFileSync(path, 'utf8') : null]
       }),
     ) as Record<Fw, string | null>
@@ -501,7 +502,7 @@ export async function runDocs(o: {
               undefined,
               { timeout: 30000 },
             )
-            const notes = await webProblems(page, webSource)
+            const notes = await webProblems(page, webSource, data)
             notes.push(...(await shellProblems(page, width, pages.length)))
             const axe = await runAxe(page, axePath)
             if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
@@ -906,7 +907,7 @@ async function sectionOrder(page: Page, ids: string[]) {
  * the example's HTML, Installation gives the npm command, and the sections that are
  * the five frameworks' (Anatomy, the status card) are absent.
  */
-async function webProblems(page: Page, source: string) {
+async function webProblems(page: Page, source: string, data: Data) {
   const notes: string[] = []
   const seen = await page.evaluate((prefix) => {
     const tabs = [...document.querySelectorAll('.cp-preview .u-tabs [role=tab]')].map((e) => [
@@ -951,6 +952,43 @@ async function webProblems(page: Page, source: string) {
     notes.push('Installation does not give npm i @hamur/ui-web')
   if (seen.anatomy) notes.push('Anatomy shows on a Web page')
   if (seen.status) notes.push('the status card shows on a Web page')
+  notes.push(...(await webApiProblems(page, data)))
+  return notes
+}
+
+/**
+ * The API tables on a Web page: each part is titled by its custom element, and its rows are the
+ * props that have a web name, written as the web has them (`force-render`, `.value`).
+ */
+async function webApiProblems(page: Page, data: Data) {
+  const notes: string[] = []
+  const shown = await page.evaluate(() =>
+    Object.fromEntries(
+      [...document.querySelectorAll('[data-api-part]')].map((part) => [
+        part.getAttribute('data-api-part'),
+        {
+          title: part.querySelector('h3 code')?.textContent ?? '',
+          names: [...part.querySelectorAll('[data-api-table] [data-prop] td:first-child > code')].map(
+            (code) => code.textContent ?? '',
+          ),
+        },
+      ]),
+    ),
+  )
+  for (const part of data.parts) {
+    const row = shown[part.name]
+    if (!row) {
+      notes.push(`API: no block for ${part.name}`)
+      continue
+    }
+    if (part.element && row.title !== `<${part.element}>`)
+      notes.push(`API ${part.name} is titled "${row.title}", want <${part.element}>`)
+    const want = part.props
+      .filter((p) => !SHARED.includes(p.name) && p.frameworks.web)
+      .map((p) => (p.frameworks.web!.via === 'property' ? `.${p.frameworks.web!.name}` : p.frameworks.web!.name))
+    if (row.names.join() !== want.join())
+      notes.push(`API ${part.name} names ${row.names.slice(0, 3).join(', ')}, want ${want.slice(0, 3).join(', ')}`)
+  }
   return notes
 }
 
@@ -1701,7 +1739,8 @@ async function siteProblems(
   )
   const target = (matches[1] ?? matches[0])[0]
   await input.fill(query)
-  await page.keyboard.press('ArrowDown')
+  // The `/ui` results follow the docs ones: a single docs match has no next one to move to.
+  if (matches.length > 1) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   const opened = await page
     .waitForURL((u) => u.pathname.replace(/\/$/, '') === `/docs/${target}`, { timeout: 10000 })

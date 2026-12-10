@@ -10,6 +10,7 @@ import {
   keepHomeSlash,
   movePublicBelowBase,
   projectName,
+  relocateWranglerPaths,
   selectEnvironment,
   vercelRoutes,
   WRANGLER_DEPLOY,
@@ -55,7 +56,12 @@ export async function finalizeCloudflareStatic(hamur: HamurContext): Promise<voi
   const { assets, warnings } = cloudflareStaticAssets(hamur, own)
   await keepHomeSlash(hamur, assets.html_handling)
   for (const warning of warnings) buildLogger("hamur").warn(diagnostic("HAMUR_W2060", warning))
-  const config = { name: await projectName(hamur), ...own, compatibility_date: compatibilityDate(own), assets }
+  const config = {
+    name: await projectName(hamur),
+    ...relocateWranglerPaths(hamur, own),
+    compatibility_date: compatibilityDate(own),
+    assets,
+  }
   await Bun.write(join(hamur.options.outputDir, "wrangler.json"), `${JSON.stringify(config, null, 2)}\n`)
   buildLogger("hamur").info(`Deploy with: ${WRANGLER_DEPLOY}`)
 }

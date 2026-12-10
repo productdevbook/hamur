@@ -6,9 +6,9 @@
   import type { CheckboxGroupRootProps } from '../types'
   import { primitive } from '@hamur/ui-core/checkbox-group/primitive'
 
-  let { value = $bindable(), value: valueProp, defaultValue, onValueChange, allValues, disabled, ref = $bindable(null), ...rest }: CheckboxGroupRootProps = $props()
+  let { value = $bindable(), value: valueProp, defaultValue, onValueChange, valueChangeAction, onActionError, allValues, disabled, ref = $bindable(null), ...rest }: CheckboxGroupRootProps = $props()
   const uid = $props.id()
-  const options = () => ({ value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next }, allValues, disabled })
+  const options = () => ({ value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next }, valueChangeAction: valueChangeAction as any, onActionError, allValues, disabled })
   const instance = usePrimitive(primitive, options, uid)
   provideInstance(instance)
   const hooked = useCheckboxGroup(instance, uid, options, () => rest)

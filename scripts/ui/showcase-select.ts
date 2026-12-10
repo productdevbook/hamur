@@ -32,7 +32,7 @@ export function selectExamples(
   const picked = new Map(frameworks.map((framework) => [framework, new Set<string>()]))
   const byId = new Map(components.map((name) => [kebab(name), name]))
   for (const file of files) {
-    const example = /^apps\/ui-showcase\/src\/examples\/([^/]+)\/([^/.]+)\./.exec(file)
+    const example = /^apps\/(?:ui-examples\/app\/islands|ui-showcase\/src\/examples)\/([^/]+)\/([^/.]+)\./.exec(file)
     if (example) {
       for (const name of components) {
         if (example[2].startsWith(name)) picked.get(example[1])?.add(name)
@@ -41,6 +41,7 @@ export function selectExamples(
     }
     if (
       file.startsWith('apps/ui-showcase/') ||
+      file.startsWith('apps/ui-examples/') ||
       file.startsWith('scripts/ui/showcase-ssr/') ||
       file === 'scripts/ui/showcase-check.ts' ||
       file === 'scripts/ui/showcase-select.ts' ||

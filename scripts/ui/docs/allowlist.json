@@ -1,4 +1,7 @@
 {
+  "agent-avatar": {
+    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+  },
   "autocomplete": {
     "svelte:Root:autoComplete:extra": "The generated Autocomplete Root reads every option of the primitive, and its prop type declares the two it has no use for (typed `undefined`): the input value is its value, and it has no selection to compare.",
     "svelte:Root:isItemEqualToValue:extra": "The generated Autocomplete Root reads every option of the primitive, and its prop type declares the two it has no use for (typed `undefined`): the input value is its value, and it has no selection to compare.",
@@ -1060,7 +1063,9 @@
     "web:Root:renderer:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot."
   },
   "checkbox": {
-    "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option."
+    "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+    "angular:Root:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
   },
   "clipboard": {
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
@@ -1167,7 +1172,15 @@
     "web:Root:renderer:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot."
   },
   "segment-group": {
-    "web:Item:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option."
+    "web:Item:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+    "vue:Root:valueChangeAction:extra": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
+    "vue:Root:onActionError:extra": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
+    "svelte:Root:valueChangeAction:extra": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
+    "svelte:Root:onActionError:extra": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
+    "angular:Root:valueChangeAction:extra": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
+    "angular:Root:onActionError:extra": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
+    "web:Root:valueChangeAction:extra": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
+    "web:Root:onActionError:extra": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out."
   },
   "select": {
     "web:Positioner:nodeId:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
@@ -1233,5 +1246,25 @@
   },
   "transfer-list": {
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+  },
+  "checkbox-group": {
+    "angular:CheckboxGroup:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+    "angular:CheckboxGroup:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
+  },
+  "toggle": {
+    "angular:Toggle:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+    "angular:Toggle:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
+  },
+  "toggle-group": {
+    "angular:ToggleGroup:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+    "angular:ToggleGroup:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
+  },
+  "radio-group": {
+    "angular:RadioGroup:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+    "angular:RadioGroup:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
+  },
+  "tabs": {
+    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+    "angular:Root:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
   }
 }

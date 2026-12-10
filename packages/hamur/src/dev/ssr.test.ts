@@ -100,3 +100,17 @@ test("a generation folder that cannot be removed is a debug line, and settled() 
   await all
   expect(settled).toBe(true)
 })
+
+test("the dev entry registers the route paths that matchRoute and resolveRoute read, as the production entry does", async () => {
+  const app = await createApp({
+    "app/pages/index.ts": `export default () => "home";`,
+    "app/pages/about.ts": `export default () => "about";`,
+  })
+  apps.push(app)
+  const hamur = await createContext({ rootDir: app.root, dev: true })
+  createSsrWorkers(hamur, join(app.root, ".hamur/dev"))
+  const source = await hamur.vfs.source("#hamur/dev-server-entry", "server")
+  expect(source).toContain(`import "#hamur/route-paths";`)
+  const paths = await hamur.vfs.source("#hamur/route-paths", "server")
+  expect(paths).toContain(`"name":"about","path":"/about"`)
+})

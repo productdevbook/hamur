@@ -8,7 +8,7 @@
     "paths": { "@/components/ui/*": ["../../packages/ui/angular/*"] }
   },
   "include": [
-    "../ui-showcase/src/examples/angular/*.ts",
+    "../ui-examples/app/islands/angular/*.ts",
     "../../packages/ui-angular/src",
     "../../packages/ui/angular",
     "../../packages/ui/styles",

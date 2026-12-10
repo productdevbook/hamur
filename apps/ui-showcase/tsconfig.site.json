@@ -12,5 +12,5 @@
     "isolatedModules": true,
     "useDefineForClassFields": false
   },
-  "include": ["src/*.ts", "src/pages/*.ts", "src/pages/*.tsx", "src/examples/react/CompareDialog.tsx"]
+  "include": ["src/*.ts", "src/pages/*.ts", "src/pages/*.tsx", "../ui-examples/app/islands/react/CompareDialog.tsx"]
 }

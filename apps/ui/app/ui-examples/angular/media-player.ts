@@ -23,8 +23,8 @@ import {
   MediaPlayerVolumeThumb,
   MediaPlayerVolumeTrack,
 } from '@/components/ui/media-player/media-player'
-import captions from '../../../../ui-showcase/src/assets/media-player-captions.vtt?no-inline'
-import video from '../../../../ui-showcase/src/assets/media-player-test-pattern.webm'
+import captions from '../../../../ui-examples/app/assets/media-player-captions.vtt?no-inline'
+import video from '../../../../ui-examples/app/assets/media-player-test-pattern.webm'
 
 @Component({
   selector: 'ui-media-player-demo',

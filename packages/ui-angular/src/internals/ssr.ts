@@ -1,4 +1,6 @@
 import {
+  APP_ID,
+  ApplicationRef,
   DOCUMENT,
   InjectionToken,
   PLATFORM_ID,
@@ -23,7 +25,9 @@ import type { AppliedProps } from './applyProps'
  * then meet those nodes where it expects the template's own and fail (NG0500).
  *
  * So the server records, when the state is serialized, every node a part added and every host a
- * part took out (with its HTML) in the transfer state, by its path from `<body>`. On the client,
+ * part took out (with its HTML) in the transfer state, by its path from the application's root
+ * element, or from `<body>` for a node outside it (a portal's). The paths hold wherever the
+ * application's HTML is put: a page's `<body>`, or an island in a page of another app. On the client,
  * the first part created while hydrating puts the server DOM back into the shape of the
  * templates: it removes the added nodes and puts the removed hosts back. Hydration then claims the
  * template's nodes, and the parts add and remove their nodes again as they do in any render. A
@@ -77,8 +81,9 @@ export function unmarkPlaceholder(placeholder: Node) {
 
 /** One change that puts the server DOM back into the shape of the templates. */
 interface Restore {
-  /** The path from `<body>`, child positions as `childPosition` counts them. */
+  /** The path from the root element, or from `<body>` when `b` is set, child positions as `childPosition` counts them. */
   p: number[]
+  b?: 1
   /** The HTML of a host a part took out, put in place of the node at `p`; else the node is removed. */
   h?: string
   /** The node at `p` is a wrapper: its children are put in its place. */
@@ -92,42 +97,35 @@ const RESTORE_KEY = makeStateKey<Restore[]>(RESTORE_NAME)
 const appliedRestores = new WeakMap<object, Map<Node, HTMLScriptElement>>()
 
 /** Applies the restores of one transfer state once, however many times it is asked. */
-function restoreOnce(doc: Document, state: object, restores: Restore[]) {
-  const done = appliedRestores.get(state)
+function restoreOnce(doc: Document, state: Element | null, restores: Restore[]) {
+  const key = state ?? doc
+  const done = appliedRestores.get(key)
   if (done) {
     return done
   }
   const scripts = new Map<Node, HTMLScriptElement>()
-  appliedRestores.set(state, scripts)
-  applyRestores(doc, restores, (script, parent) => scripts.set(parent, script))
+  appliedRestores.set(key, scripts)
+  applyRestores(doc, state, restores, (script, parent) => scripts.set(parent, script))
   return scripts
 }
 
-function findStateScript(doc: Document) {
-  for (const script of Array.from(doc.querySelectorAll('script[type="application/json"]'))) {
-    if (script.textContent?.includes(`"${RESTORE_NAME}"`)) {
-      return script
-    }
-  }
-  return null
-}
-
 /**
- * Restores the server DOM of the transfer state in `doc`, if it holds one. The browser runs it when
- * this module loads (the page is parsed by then); tests that put a page in the document later call it.
+ * Restores the server DOM of every transfer state in `doc`, one per application. The browser runs it
+ * when this module loads (the page is parsed by then); tests that put a page in the document later call it.
  */
 export function restoreFromDocument(doc: Document) {
-  const script = findStateScript(doc)
-  if (!script) {
-    return
-  }
-  try {
-    const restores = (JSON.parse(script.textContent!) as Record<string, unknown>)[RESTORE_NAME]
-    if (Array.isArray(restores)) {
-      restoreOnce(doc, script, restores)
+  for (const script of Array.from(doc.querySelectorAll('script[type="application/json"]'))) {
+    if (!script.textContent?.includes(`"${RESTORE_NAME}"`)) {
+      continue
     }
-  } catch {
-    // The factory reads the state again and reports what Angular reports.
+    try {
+      const restores = (JSON.parse(script.textContent) as Record<string, unknown>)[RESTORE_NAME]
+      if (Array.isArray(restores)) {
+        restoreOnce(doc, script, restores)
+      }
+    } catch {
+      // The factory reads the state again and reports what Angular reports.
+    }
   }
 }
 
@@ -202,7 +200,10 @@ function createSsrState(): SsrState {
   let serverScripts = new Map<Node, HTMLScriptElement>()
   const restoredScripts: HTMLScriptElement[] = []
   if (server) {
-    transferState.onSerialize(RESTORE_KEY, () => collectRestores(doc))
+    const app = inject(ApplicationRef)
+    transferState.onSerialize(RESTORE_KEY, () =>
+      collectRestores(doc, app.components[0]?.location.nativeElement ?? null),
+    )
     transferState.onSerialize(PARTS_KEY, () => {
       const out: Record<number, PartRecord> = {}
       serverParts.forEach(({ attributes, applied }, index) => {
@@ -233,7 +234,8 @@ function createSsrState(): SsrState {
     clientParts = transferState.get(PARTS_KEY, {})
     transferState.remove(RESTORE_KEY)
     transferState.remove(PARTS_KEY)
-    serverScripts = restoreOnce(doc, findStateScript(doc) ?? {}, restores)
+    // Angular's transfer state is the script `<APP_ID>-state`.
+    serverScripts = restoreOnce(doc, doc.getElementById(`${inject(APP_ID)}-state`), restores)
     hydrating.set(true)
     afterNextRender(() => {
       hydrating.set(false)
@@ -329,7 +331,7 @@ function pathOf(node: Node, root: Node): number[] {
   return path
 }
 
-function nodeAt(root: Node, path: number[]): Node | null {
+function nodeAt(root: Node | null, path: number[]): Node | null {
   let current: Node | null = root
   for (const position of path) {
     if (!current) {
@@ -367,8 +369,11 @@ function previousAddedText(node: Node) {
   return previous != null && previous.nodeType === 3 && addedNodes.has(previous)
 }
 
-/** Lists, in document order, the changes that turn the server DOM into the templates' shape. */
-function collectRestores(doc: Document): Restore[] {
+/**
+ * Lists, in document order, the changes that turn the server DOM into the templates' shape: those
+ * under `root` by their path from it, then those outside it by their path from `<body>`.
+ */
+function collectRestores(doc: Document, root: Element | null): Restore[] {
   const body = doc.body
   if (!body) {
     return []
@@ -417,15 +422,20 @@ function collectRestores(doc: Document): Restore[] {
     return clone
   }
   const restores: Restore[] = []
-  const walk = (parent: Node) => {
+  const walk = (parent: Node, base: Node) => {
+    const at = (child: Node): Restore =>
+      base === body ? { p: pathOf(child, base), b: 1 } : { p: pathOf(child, base) }
     for (let child = parent.firstChild; child; child = child.nextSibling) {
+      if (child === root) {
+        continue
+      }
       if (moved.has(child as Element)) {
-        restores.push({ p: pathOf(child, body) })
+        restores.push(at(child))
         continue
       }
       if (wrappers.has(child)) {
-        restores.push({ p: pathOf(child, body), u: 1 })
-        walk(child)
+        restores.push({ ...at(child), u: 1 })
+        walk(child, base)
         continue
       }
       if (addedNodes.has(child)) {
@@ -439,28 +449,34 @@ function collectRestores(doc: Document): Restore[] {
           host && (!host.isConnected || moved.has(host))
             ? (templateShape(host) as Element).outerHTML
             : undefined
-        restores.push(
-          html === undefined ? { p: pathOf(child, body) } : { p: pathOf(child, body), h: html },
-        )
+        restores.push(html === undefined ? at(child) : { ...at(child), h: html })
         continue
       }
-      walk(child)
+      walk(child, base)
     }
   }
-  walk(body)
+  if (root) {
+    walk(root, root)
+  }
+  walk(body, body)
   return restores
 }
 
-/** Applies the changes in reverse document order, so each path still points at its node. */
+/**
+ * Applies the changes in reverse document order, so each path still points at its node. The root
+ * element of the application whose transfer state is `state` is the one Angular marks with
+ * `ng-version` beside it, in the island or the `<body>` that holds both.
+ */
 function applyRestores(
   doc: Document,
+  state: Element | null,
   restores: Restore[],
   onScript: (script: HTMLScriptElement, parent: Node) => void,
 ) {
-  const body = doc.body
+  const root = (state?.parentElement ?? doc.body)?.querySelector('[ng-version]')
   for (let i = restores.length - 1; i >= 0; i -= 1) {
     const restore = restores[i]
-    const node = nodeAt(body, restore.p)
+    const node = nodeAt((!restore.b && root) || doc.body, restore.p)
     if (!node?.parentNode) {
       continue
     }

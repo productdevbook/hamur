@@ -415,29 +415,29 @@
     "to": 44944
   },
   "next-react/toggle": {
-    "decision": "183",
-    "from": 12187,
-    "to": 20845
+    "decision": "210",
+    "from": 20376,
+    "to": 21739
   },
   "vue/toggle": {
-    "decision": "183",
-    "from": 12382,
-    "to": 21456
+    "decision": "210",
+    "from": 21195,
+    "to": 22497
   },
   "svelte/toggle": {
-    "decision": "183",
-    "from": 12890,
-    "to": 14437
+    "decision": "210",
+    "from": 14447,
+    "to": 15716
   },
   "angular/toggle": {
-    "decision": "183",
-    "from": 19581,
-    "to": 22678
+    "decision": "210",
+    "from": 22696,
+    "to": 24084
   },
   "solid/toggle": {
-    "decision": "183",
-    "from": 12360,
-    "to": 20783
+    "decision": "210",
+    "from": 20900,
+    "to": 22201
   },
   "next-react/avatar": {
     "decision": "183",
@@ -585,14 +585,14 @@
     "to": 27437
   },
   "next-react/checkbox": {
-    "decision": "183",
-    "from": 11331,
-    "to": 22605
+    "decision": "210",
+    "from": 22179,
+    "to": 23559
   },
   "next-react/checkbox-group": {
-    "decision": "183",
-    "from": 5179,
-    "to": 15502
+    "decision": "210",
+    "from": 15134,
+    "to": 16409
   },
   "next-react/clipboard": {
     "decision": "183",
@@ -820,14 +820,14 @@
     "to": 23630
   },
   "next-react/radio": {
-    "decision": "183",
-    "from": 11011,
-    "to": 29234
+    "decision": "210",
+    "from": 28796,
+    "to": 30012
   },
   "next-react/radio-group": {
-    "decision": "183",
-    "from": 11331,
-    "to": 23088
+    "decision": "210",
+    "from": 22630,
+    "to": 23914
   },
   "next-react/range-calendar": {
     "decision": "183",
@@ -860,9 +860,9 @@
     "to": 22066
   },
   "next-react/segment-group": {
-    "decision": "183",
-    "from": 23001,
-    "to": 37642
+    "decision": "210",
+    "from": 37011,
+    "to": 38370
   },
   "next-react/select": {
     "decision": "183",
@@ -900,9 +900,9 @@
     "to": 32727
   },
   "next-react/tabs": {
-    "decision": "183",
-    "from": 19028,
-    "to": 28926
+    "decision": "210",
+    "from": 28095,
+    "to": 29561
   },
   "next-react/tag-group": {
     "decision": "183",
@@ -935,9 +935,9 @@
     "to": 43052
   },
   "next-react/toggle-group": {
-    "decision": "183",
-    "from": 9793,
-    "to": 22188
+    "decision": "210",
+    "from": 21606,
+    "to": 22907
   },
   "next-react/tooltip": {
     "decision": "183",
@@ -1020,14 +1020,14 @@
     "to": 27989
   },
   "vue/checkbox": {
-    "decision": "183",
-    "from": 9512,
-    "to": 22673
+    "decision": "210",
+    "from": 22537,
+    "to": 23825
   },
   "vue/checkbox-group": {
-    "decision": "183",
-    "from": 4990,
-    "to": 16667
+    "decision": "210",
+    "from": 16100,
+    "to": 17306
   },
   "vue/clipboard": {
     "decision": "183",
@@ -1265,14 +1265,14 @@
     "to": 24284
   },
   "vue/radio": {
-    "decision": "183",
-    "from": 8842,
-    "to": 29333
+    "decision": "210",
+    "from": 29210,
+    "to": 30464
   },
   "vue/radio-group": {
-    "decision": "183",
-    "from": 11196,
-    "to": 23774
+    "decision": "210",
+    "from": 23597,
+    "to": 24842
   },
   "vue/range-calendar": {
     "decision": "183",
@@ -1305,9 +1305,9 @@
     "to": 23083
   },
   "vue/segment-group": {
-    "decision": "183",
-    "from": 23094,
-    "to": 38070
+    "decision": "210",
+    "from": 37703,
+    "to": 38976
   },
   "vue/select": {
     "decision": "183",
@@ -1345,9 +1345,9 @@
     "to": 33597
   },
   "vue/tabs": {
-    "decision": "183",
-    "from": 17384,
-    "to": 29052
+    "decision": "210",
+    "from": 28425,
+    "to": 29758
   },
   "vue/tag-group": {
     "decision": "183",
@@ -1380,9 +1380,9 @@
     "to": 43337
   },
   "vue/toggle-group": {
-    "decision": "183",
-    "from": 9575,
-    "to": 22423
+    "decision": "210",
+    "from": 22118,
+    "to": 23365
   },
   "vue/tooltip": {
     "decision": "183",
@@ -1465,14 +1465,14 @@
     "to": 27862
   },
   "svelte/checkbox": {
-    "decision": "183",
-    "from": 11787,
-    "to": 22517
+    "decision": "210",
+    "from": 22675,
+    "to": 23973
   },
   "svelte/checkbox-group": {
-    "decision": "183",
-    "from": 6457,
-    "to": 15899
+    "decision": "210",
+    "from": 15998,
+    "to": 17287
   },
   "svelte/clipboard": {
     "decision": "183",
@@ -1715,9 +1715,9 @@
     "to": 21947
   },
   "svelte/radio-group": {
-    "decision": "183",
-    "from": 12488,
-    "to": 23499
+    "decision": "210",
+    "from": 23517,
+    "to": 24808
   },
   "svelte/range-calendar": {
     "decision": "183",
@@ -1750,9 +1750,9 @@
     "to": 22910
   },
   "svelte/segment-group": {
-    "decision": "183",
-    "from": 24614,
-    "to": 37882
+    "decision": "210",
+    "from": 37768,
+    "to": 39042
   },
   "svelte/select": {
     "decision": "183",
@@ -1790,9 +1790,9 @@
     "to": 33439
   },
   "svelte/tabs": {
-    "decision": "183",
-    "from": 19341,
-    "to": 28989
+    "decision": "210",
+    "from": 28625,
+    "to": 30068
   },
   "svelte/tag-group": {
     "decision": "183",
@@ -1825,9 +1825,9 @@
     "to": 42635
   },
   "svelte/toggle-group": {
-    "decision": "183",
-    "from": 11011,
-    "to": 19885
+    "decision": "210",
+    "from": 19880,
+    "to": 21123
   },
   "svelte/tooltip": {
     "decision": "183",
@@ -1905,14 +1905,14 @@
     "to": 30574
   },
   "angular/checkbox": {
-    "decision": "183",
-    "from": 13648,
-    "to": 32956
+    "decision": "210",
+    "from": 32953,
+    "to": 34332
   },
   "angular/checkbox-group": {
-    "decision": "183",
-    "from": 7831,
-    "to": 21836
+    "decision": "210",
+    "from": 21985,
+    "to": 23338
   },
   "angular/color-picker": {
     "decision": "183",
@@ -2085,14 +2085,14 @@
     "to": 61503
   },
   "angular/radio": {
-    "decision": "183",
-    "from": 13839,
-    "to": 39102
+    "decision": "210",
+    "from": 39117,
+    "to": 40314
   },
   "angular/radio-group": {
-    "decision": "183",
-    "from": 14461,
-    "to": 29792
+    "decision": "210",
+    "from": 29794,
+    "to": 31145
   },
   "angular/rating-display": {
     "decision": "183",
@@ -2110,9 +2110,9 @@
     "to": 25424
   },
   "angular/segment-group": {
-    "decision": "183",
-    "from": 26221,
-    "to": 47206
+    "decision": "210",
+    "from": 47014,
+    "to": 48416
   },
   "angular/select": {
     "decision": "183",
@@ -2135,9 +2135,9 @@
     "to": 24057
   },
   "angular/tabs": {
-    "decision": "183",
-    "from": 20468,
-    "to": 30669
+    "decision": "210",
+    "from": 30299,
+    "to": 31727
   },
   "angular/textarea-autosize": {
     "decision": "183",
@@ -2155,9 +2155,9 @@
     "to": 46205
   },
   "angular/toggle-group": {
-    "decision": "183",
-    "from": 11956,
-    "to": 23721
+    "decision": "210",
+    "from": 23642,
+    "to": 25001
   },
   "angular/toolbar": {
     "decision": "183",
@@ -2255,14 +2255,14 @@
     "to": 27249
   },
   "solid/checkbox": {
-    "decision": "183",
-    "from": 11176,
-    "to": 21816
+    "decision": "210",
+    "from": 21990,
+    "to": 23360
   },
   "solid/checkbox-group": {
-    "decision": "183",
-    "from": 6151,
-    "to": 15513
+    "decision": "210",
+    "from": 15713,
+    "to": 16979
   },
   "solid/clipboard": {
     "decision": "183",
@@ -2490,14 +2490,14 @@
     "to": 23824
   },
   "solid/radio": {
-    "decision": "183",
-    "from": 10574,
-    "to": 28504
+    "decision": "210",
+    "from": 28686,
+    "to": 29942
   },
   "solid/radio-group": {
-    "decision": "183",
-    "from": 12289,
-    "to": 23112
+    "decision": "210",
+    "from": 23211,
+    "to": 24508
   },
   "solid/range-calendar": {
     "decision": "183",
@@ -2530,9 +2530,9 @@
     "to": 21355
   },
   "solid/segment-group": {
-    "decision": "183",
-    "from": 23498,
-    "to": 37128
+    "decision": "210",
+    "from": 37080,
+    "to": 38350
   },
   "solid/select": {
     "decision": "183",
@@ -2570,9 +2570,9 @@
     "to": 32658
   },
   "solid/tabs": {
-    "decision": "183",
-    "from": 18532,
-    "to": 28361
+    "decision": "210",
+    "from": 28232,
+    "to": 29658
   },
   "solid/tag-group": {
     "decision": "183",
@@ -2605,9 +2605,9 @@
     "to": 41477
   },
   "solid/toggle-group": {
-    "decision": "183",
-    "from": 10870,
-    "to": 22226
+    "decision": "210",
+    "from": 22242,
+    "to": 23492
   },
   "solid/tooltip": {
     "decision": "183",
@@ -2685,9 +2685,9 @@
     "to": 12098
   },
   "web/toggle": {
-    "decision": "200",
-    "from": 13352,
-    "to": 15397
+    "decision": "210",
+    "from": 14840,
+    "to": 16105
   },
   "web/avatar": {
     "decision": "200",
@@ -2695,14 +2695,14 @@
     "to": 14987
   },
   "web/checkbox": {
-    "decision": "200",
-    "from": 22202,
-    "to": 24208
+    "decision": "210",
+    "from": 23927,
+    "to": 25129
   },
   "web/checkbox-group": {
-    "decision": "200",
-    "from": 19747,
-    "to": 21855
+    "decision": "210",
+    "from": 21555,
+    "to": 22772
   },
   "web/field": {
     "decision": "200",
@@ -2735,13 +2735,28 @@
     "to": 23983
   },
   "web/radio-group": {
-    "decision": "200",
-    "from": 26847,
-    "to": 28943
+    "decision": "210",
+    "from": 28671,
+    "to": 29943
   },
   "web/switch": {
     "decision": "210",
     "from": 21515,
     "to": 22747
+  },
+  "web/segment-group": {
+    "decision": "210",
+    "from": 38221,
+    "to": 39488
+  },
+  "web/tabs": {
+    "decision": "210",
+    "from": 27694,
+    "to": 28982
+  },
+  "web/toggle-group": {
+    "decision": "210",
+    "from": 21075,
+    "to": 22311
   }
 }

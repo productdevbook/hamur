@@ -1,5 +1,5 @@
 import { signal } from '@angular/core'
-import { onPlay, propsOf } from '#examples/play.ts'
+import { onPlay, propsOf } from '#examples/play'
 
 const version = signal(0)
 onPlay('angular', () => version.update((v) => v + 1))

@@ -1,3 +1,4 @@
+import type { ChangeAction } from './action'
 import { REASONS } from './events'
 import type { ChangeEventDetails } from './events'
 import { defineOptions, opt } from './primitive'
@@ -6,6 +7,14 @@ import type { Props } from './props'
 import type { RovingFocus } from './roving-focus'
 
 type NoneDetails = ChangeEventDetails<typeof REASONS.none>
+
+/** The state `valueChangeAction` adds (decision 210). */
+export interface ToggleGroupActionState {
+  /** Whether a `valueChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last run failed, until the next change starts. */
+  actionError: unknown
+}
 
 export type ToggleGroupOrientation = 'horizontal' | 'vertical'
 
@@ -96,11 +105,24 @@ const EMPTY: readonly string[] = []
 
 /** ToggleGroup's options (dom's `toggleGroupPrimitive`), here so a toggle can type its group. */
 export const toggleGroupOptions = /* @__PURE__ */ defineOptions({
-  value: /* @__PURE__ */ opt.value<readonly string[], typeof REASONS.none>({
-    controlled: true,
-    default: EMPTY,
-    reasons: [REASONS.none],
-    doc: 'The pressed state of the toggle group represented by an array of the values of all pressed toggle buttons.',
+  value: /* @__PURE__ */ opt.action(
+    /* @__PURE__ */ opt.value<readonly string[], typeof REASONS.none>({
+      controlled: true,
+      default: EMPTY,
+      reasons: [REASONS.none],
+      doc: 'The pressed state of the toggle group represented by an array of the values of all pressed toggle buttons.',
+    }),
+  ),
+  valueChangeAction: /* @__PURE__ */ opt.value<
+    ChangeAction<readonly string[], ChangeDetails<typeof REASONS.none>>
+  >({
+    action: true,
+    doc: 'An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the group shows the new value and has `data-pending`; when it rejects, the group shows the last confirmed value again.',
+  }),
+  onActionError: /* @__PURE__ */ opt.value<
+    (error: unknown, details: ChangeDetails<typeof REASONS.none>) => void
+  >({
+    doc: 'Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`.',
   }),
   disabled: /* @__PURE__ */ opt.boolean({
     default: false,

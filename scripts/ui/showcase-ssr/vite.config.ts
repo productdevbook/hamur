@@ -11,12 +11,12 @@ import { defineConfig } from 'vite'
 const DIR = dirname(fileURLToPath(import.meta.url))
 // Solid's JSX: the Solid examples and the Solid package's sources (its `solid` export condition).
 const SOLID_JSX = [
-  '../../../apps/ui-showcase/src/examples/solid/**/*.tsx',
+  '../../../apps/ui-examples/app/islands/solid/**/*.tsx',
   '../../../packages/ui-solid/src/**/*.tsx',
 ]
 
 /**
- * The showcase examples (`apps/ui-showcase/src/examples`) with the showcase's plugins, for the
+ * The showcase examples (`apps/ui-examples/app/islands`) with the showcase's plugins, for the
  * server rendering check. The site itself is not part of it.
  */
 export default defineConfig({
@@ -24,7 +24,7 @@ export default defineConfig({
   // The Angular plugin compiles only the files in tsconfig.json (the Angular examples).
   plugins: [
     tailwindcss(),
-    react({ exclude: [/\/examples\/solid\//, /\/packages\/ui-solid\//] }),
+    react({ exclude: [/\/islands\/solid\//, /\/packages\/ui-solid\//] }),
     // `ssr`: server code for `ssrLoadModule`, hydratable code for the browser. No HMR here, so no
     // refresh transform and no performance tracks script in the page.
     solid({ include: SOLID_JSX, ssr: true, refresh: false, performanceTracks: false }),
@@ -43,7 +43,7 @@ export default defineConfig({
   optimizeDeps: {
     entries: [
       resolve(DIR, 'client.ts'),
-      resolve(DIR, '../../../apps/ui-showcase/src/examples/**/*.{tsx,vue,svelte,ts}'),
+      resolve(DIR, '../../../apps/ui-examples/app/islands/**/*.{tsx,vue,svelte,ts}'),
     ],
   },
 })

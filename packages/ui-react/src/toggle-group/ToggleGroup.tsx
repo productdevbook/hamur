@@ -1,5 +1,7 @@
 'use client'
 import * as React from 'react'
+import { setActionScope } from '@hamur/ui-core/action'
+import type { ActionDetails } from '@hamur/ui-core/action'
 import type { ToggleGroupApi } from '@hamur/ui-core/toggle-group'
 import { toggleGroupPrimitive, toggleGroupTags } from '@hamur/ui-dom/toggle-group'
 import { toolbarPrimitive } from '@hamur/ui-dom/toolbar'
@@ -36,6 +38,9 @@ const groupParent: RootCapability = (instance, _options, props) => {
 const parts = createParts(toggleGroupPrimitive, toggleGroupTags, groupParent)
 parts.Root.displayName = 'ToggleGroup'
 
+// An action prop runs in a Transition, as React's `*Action` props do (decision 210, row 18).
+setActionScope(React.startTransition)
+
 /**
  * Provides a shared state to a series of toggle buttons.
  *
@@ -63,6 +68,14 @@ export interface ToggleGroupState {
    * The orientation of the toggle group.
    */
   orientation: Orientation
+  /**
+   * Whether a `valueChangeAction` run is pending or waiting.
+   */
+  pending: boolean
+  /**
+   * The reason the last `valueChangeAction` run failed, until the next change starts.
+   */
+  actionError: unknown
 }
 
 export interface ToggleGroupProps<Value extends string> extends BaseUIComponentProps<
@@ -86,6 +99,25 @@ export interface ToggleGroupProps<Value extends string> extends BaseUIComponentP
    */
   onValueChange?:
     | ((groupValue: Value[], eventDetails: ToggleGroup.ChangeEventDetails) => void)
+    | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the group shows the new value and has `data-pending`;
+   * when it rejects, the group shows the last confirmed value again.
+   * It runs inside `startTransition`.
+   */
+  valueChangeAction?:
+    | ((
+        groupValue: Value[],
+        eventDetails: ActionDetails<ToggleGroup.ChangeEventDetails>,
+      ) => unknown | Promise<unknown>)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?:
+    | ((error: unknown, eventDetails: ToggleGroup.ChangeEventDetails) => void)
     | undefined
   /**
    * Whether the toggle group should ignore user interaction.

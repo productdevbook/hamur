@@ -11,7 +11,7 @@ import {
   ImageCropperViewport,
 } from '@/components/ui/image-cropper/image-cropper'
 import { Slider } from '@/components/ui/slider/slider'
-import photo from '../../../../ui-showcase/src/assets/image-cropper-photo.jpg'
+import photo from '../../../../ui-examples/app/assets/image-cropper-photo.jpg'
 
 @Component({
   selector: 'ui-image-cropper-demo',

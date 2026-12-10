@@ -22,7 +22,7 @@ const options = (el: Element, component: unknown, props: Record<string, unknown>
   const kept = {}
   const source = islandSource(component, props, ctx, kept)
   sources.set(el, { source, component, ctx, kept })
-  return { target: el, props: { source, idPrefix: `${ctx.idPrefix}-` }, idPrefix: ctx.idPrefix }
+  return { target: el, props: { source, idPrefix: `${ctx.idPrefix}-`, island: el }, idPrefix: ctx.idPrefix }
 }
 
 /**

@@ -43,7 +43,7 @@ export const SITE_TARGETS: Record<string, SiteTarget> = {
     why: 'a page wider than 390 is caught by `shellProblems` in the docs check at 390 light',
   },
   'solid-dev-error': {
-    file: 'apps/ui-showcase/src/examples/solid/Switch.tsx',
+    file: 'apps/ui-examples/app/islands/solid/Switch.tsx',
     patch: (original) =>
       original.replace(
         /export default function SwitchExample\(\) \{\n/,

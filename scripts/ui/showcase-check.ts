@@ -128,6 +128,8 @@ const components = [
   'QRCodeLogo',
   'QRCodeDownload',
   'QRCodeOverflow',
+  'AgentAvatar',
+  'AgentAvatarStates',
   'Timer',
   'TimerStopwatch',
   'TimerTarget',
@@ -5114,6 +5116,37 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(root, 'data-overflow', null, 'the short text again')
     await attributeIs(download, 'disabled', null, 'the short text again')
     return 'past capacity every part has data-overflow, the Frame is hidden and empty, the download disabled, the note shown and one capacity message; the short text draws again'
+  },
+  async AgentAvatar(page) {
+    const root = page.locator('.host .agent-avatar')
+    await root.waitFor({ timeout: 3000 })
+    const face = page.locator('.host .agent-avatar-face')
+    const region = root.locator('[role=status]')
+    await attributeIs(root, 'role', 'img', 'on mount')
+    await attributeIs(root, 'aria-label', 'Researcher is thinking', 'on mount')
+    await attributeIs(root, 'data-state', 'thinking', 'on mount')
+    await attributeIs(face, 'aria-hidden', 'true', 'on mount')
+    await attributeIs(region, 'aria-live', 'polite', 'on mount')
+    await textIs(region, '', 'on mount')
+    await page.locator('.host button', { hasText: 'error' }).click()
+    await attributeIs(root, 'data-state', 'error', 'the error button')
+    await attributeIs(root, 'aria-label', 'Researcher had an error', 'the error button')
+    await page.locator('.host button', { hasText: 'asleep' }).click()
+    await attributeIs(root, 'data-state', 'asleep', 'the asleep button')
+    await attributeIs(root, 'aria-label', 'Researcher is asleep', 'the asleep button')
+    return 'an image named by the agent and its state; the buttons change data-state and the name; the canvas is hidden and the status region starts empty'
+  },
+  async AgentAvatarStates(page) {
+    const roots = page.locator('.host .agent-avatar')
+    await roots.first().waitFor({ timeout: 3000 })
+    const want = ['idle', 'listening', 'thinking', 'working', 'speaking', 'done', 'error', 'asleep']
+    const count = await roots.count()
+    if (count !== want.length) throw new Error(`${count} avatars, expected ${want.length}`)
+    for (let i = 0; i < want.length; i++) {
+      await attributeIs(roots.nth(i), 'data-state', want[i], `avatar ${i}`)
+      await attributeIs(roots.nth(i), 'role', 'img', `avatar ${i}`)
+    }
+    return 'eight avatars, each an image with its own data-state'
   },
   async Timer(page) {
     const value = await timerValueIs(page, 'Focus session')
@@ -15890,7 +15923,7 @@ for (const viewport of [
         await page.waitForSelector('[data-source] pre', { timeout: 20000 })
         const file = withoutPlay(
           readFileSync(
-            resolve(ROOT, `apps/ui-showcase/src/examples/${framework}/${component}.${ext}`),
+            resolve(ROOT, `apps/ui-examples/app/islands/${framework}/${component}.${ext}`),
             'utf8',
           ),
         )
@@ -15956,7 +15989,7 @@ if (!ssr) {
   const copied = await page.evaluate(() => navigator.clipboard.readText()).catch(() => null)
   const file = copiedScope(
     withoutPlay(
-      readFileSync(resolve(ROOT, 'apps/ui-showcase/src/examples/svelte/Dialog.svelte'), 'utf8'),
+      readFileSync(resolve(ROOT, 'apps/ui-examples/app/islands/svelte/Dialog.svelte'), 'utf8'),
     ),
   )
   const params = new URL(page.url()).searchParams

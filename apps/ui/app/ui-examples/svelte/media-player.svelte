@@ -23,8 +23,8 @@
     MediaPlayerVolumeThumb,
     MediaPlayerVolumeTrack,
   } from '#lib/components/ui/media-player/index.js'
-  import captions from '../../../../ui-showcase/src/assets/media-player-captions.vtt?no-inline'
-  import video from '../../../../ui-showcase/src/assets/media-player-test-pattern.webm'
+  import captions from '../../../../ui-examples/app/assets/media-player-captions.vtt?no-inline'
+  import video from '../../../../ui-examples/app/assets/media-player-test-pattern.webm'
 </script>
 
 <MediaPlayer class="max-w-xl">

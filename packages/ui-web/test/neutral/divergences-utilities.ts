@@ -6,6 +6,8 @@
 
 /** The element is the part's custom element (`<hamur-clipboard>`), not an element of the slot's tag (`customElementRef`). */
 const customElementRef = [
+  '<AgentAvatar /> > Root > renders a div with role="img" named by the agent and its state',
+  '<AgentAvatar /> > Face > renders a canvas hidden from assistive technology',
   '<Clipboard /> > Value > renders a span with no role and no ARIA, holding the value',
   '<Clipboard /> > markup > renders the Indicator as an aria-hidden span',
   '<Clipboard /> > markup > renders the Root as a div with no role and no ARIA',
@@ -72,6 +74,8 @@ const noRender = [
 
 /** The adapter has no `renderToString` (`serverRendering`): the server side is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
 const serverRendering = [
+  '<AgentAvatar /> > server rendering > renders the Root, the Face and the empty status region',
+  '<AgentAvatar /> > server rendering > renders a decorative avatar without role and with a hidden region',
   '<Clipboard /> > server rendering > renders idle with the Trigger’s aria-label, an enabled Trigger and an empty region, reading no clipboard',
   '<Clipboard /> > server rendering > writes no aria-label on a Trigger with text',
   '<Composite.Root /> > server rendering > corrects an out-of-range default index after hydration',
