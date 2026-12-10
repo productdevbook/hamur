@@ -16,6 +16,16 @@ const JSX_PACKAGES: ReadonlyArray<[library: string, pkg: string]> = [
   ["solid", "solid-js"],
 ]
 
+/** The packages of each library besides its adapter, `@hamur/adapter-<library>`; a name ending in `/` is a scope. */
+const LIBRARY_PACKAGES: Readonly<Record<string, readonly string[]>> = {
+  react: ["react", "react-dom", "scheduler"],
+  preact: ["preact"],
+  vue: ["vue", "@vue/"],
+  svelte: ["svelte"],
+  solid: ["solid-js"],
+  angular: ["@angular/"],
+}
+
 /** The source with a `@jsxImportSource` pragma on its first line, so the lines of a source map stay where they are; a file with its own pragma is left alone. */
 export function withJsxImportSource(source: string, importSource: string): string {
   return JSX_PRAGMA.test(source) ? source : `/** @jsxImportSource ${importSource} */ ${source}`
@@ -33,8 +43,9 @@ export interface FileLibraries {
   folders: LibraryFolder[]
   /**
    * The library whose adapter compiles `path`: a file of a library folder is its library's; a package's `.vue` is vue's, `.svelte`
-   * svelte's, and `.tsx` or `.jsx` the one of react, preact and solid its `package.json` names, else the framework's, and any other
-   * file of a package is no library's (`undefined`); every other file is the framework's.
+   * svelte's; any file of a library's adapter or of that library's own packages (`vue`, `@vue/*`, `svelte`, ...) is that library's,
+   * of the framework or a listed one; a `.tsx` or `.jsx` is the one of react, preact and solid its `package.json` names, else the
+   * framework's, and any other file of a package is no library's (`undefined`); every other file is the framework's.
    */
   of(path: string): string | undefined
   /** The library folder holding `path`, if any. */
@@ -64,6 +75,15 @@ export function fileLibraries(hamur: HamurContext): FileLibraries {
   const roots = [options.rootDir, ...(options.layers ?? []).map((layer) => layer.rootDir)].flatMap((root) => [
     ...new Set([root, realPath(root)]),
   ])
+  const packageLibraries = [framework, ...listed].map(
+    (library) =>
+      [
+        library,
+        (name: string) =>
+          name === `@hamur/adapter-${library}` ||
+          (LIBRARY_PACKAGES[library] ?? []).some((pkg) => (pkg.endsWith("/") ? name.startsWith(pkg) : name === pkg)),
+      ] as const,
+  )
   const jsxLibraries = JSX_PACKAGES.filter(([library]) => library === framework || listed.includes(library))
   const packageDirs = new Map<string, string | undefined>()
   const manifests = new Map<string, { name?: string; names: Set<string> }>()
@@ -113,8 +133,10 @@ export function fileLibraries(hamur: HamurContext): FileLibraries {
     if (pkg === undefined) return framework
     if (path.endsWith(".vue")) return "vue"
     if (path.endsWith(".svelte")) return "svelte"
-    if (!JSX_FILE.test(path)) return undefined
     const read = manifest(pkg)
+    const owner = read.name === undefined ? undefined : packageLibraries.find(([, owns]) => owns(read.name!))?.[0]
+    if (owner) return owner
+    if (!JSX_FILE.test(path)) return undefined
     const named = jsxLibraries.filter(([, name]) => read.names.has(name))
     if (named.length > 1)
       throw new DiagnosticError(

@@ -93,6 +93,35 @@ test("the library of a file: its library folder, a layer's folder, a package's d
   expect(libraries.sees("vue", "vue-style:a.css", "vue-style")).toBe(true)
 })
 
+test("an adapter's package and its library's packages are that library's, so an island library's plugins see them", async () => {
+  const rootDir = await root()
+  const modules = join(rootDir, "node_modules")
+  await pkg(join(modules, "@hamur/adapter-svelte"), { name: "@hamur/adapter-svelte", peerDependencies: { svelte: "*" } })
+  await pkg(join(modules, "@hamur/adapter-react"), { name: "@hamur/adapter-react", peerDependencies: { react: "*" } })
+  await pkg(join(modules, "@hamur/adapter-solid"), { name: "@hamur/adapter-solid", peerDependencies: { "solid-js": "*" } })
+  await pkg(join(modules, "svelte"), { name: "svelte" })
+  await pkg(join(modules, "vue"), { name: "vue" })
+  await pkg(join(modules, "@vue/runtime-core"), { name: "@vue/runtime-core" })
+  await pkg(join(modules, "@acme/plain"), { name: "@acme/plain" })
+  const hamur = context(rootDir, adapter("react"), [
+    adapter("svelte", { extensions: [".svelte"] }),
+    adapter("vue", { extensions: [".vue"] }),
+  ])
+  const libraries = fileLibraries(hamur)
+  const of = (path: string) => libraries.of(join(modules, path))
+  expect(of("@hamur/adapter-svelte/src/blocker.svelte.ts")).toBe("svelte")
+  expect(of("@hamur/adapter-svelte/src/index.ts")).toBe("svelte")
+  expect(of("svelte/src/internal/client/index.js")).toBe("svelte")
+  expect(of("vue/dist/vue.runtime.esm-bundler.js")).toBe("vue")
+  expect(of("@vue/runtime-core/dist/runtime-core.esm-bundler.js")).toBe("vue")
+  expect(of("@hamur/adapter-react/src/index.ts")).toBe("react")
+  expect(of("@hamur/adapter-solid/src/index.ts")).toBeUndefined()
+  expect(of("@acme/plain/index.js")).toBeUndefined()
+  expect(libraries.sees("svelte", join(modules, "@hamur/adapter-svelte/src/blocker.svelte.ts"), "file")).toBe(true)
+  expect(libraries.sees("react", join(modules, "@hamur/adapter-svelte/src/blocker.svelte.ts"), "file")).toBe(false)
+  expect(libraries.sees("vue", join(modules, "vue/dist/vue.runtime.esm-bundler.js"), "file")).toBe(true)
+})
+
 test("roots and excluded: the framework's srcDirs but the library folders, an island library its folders", async () => {
   const rootDir = await root()
   const layer = join(rootDir, "layers/base")
