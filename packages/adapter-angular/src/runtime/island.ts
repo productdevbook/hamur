@@ -5,7 +5,7 @@ import {
   withEventReplay,
   withNoHttpTransferCache,
 } from "@angular/platform-browser"
-import { reportClientError, setAdapterInstance } from "hamur/adapter"
+import { reportIslandError, setAdapterInstance } from "hamur/adapter"
 import type { IslandContext } from "hamur/adapter"
 import { HamurApp } from "../app.ts"
 import { createState, hamurProviders, islandHref, setupOf, type HamurState } from "../context.ts"
@@ -22,6 +22,14 @@ interface Running {
 }
 
 const islands = new WeakMap<Element, Running>()
+
+/** `ClientErrors` of an island's application: an error outside a level is uncaught, as a React island's event handler throw is, so it reaches `window`. */
+class IslandErrors extends ClientErrors {
+  override handleError(error: unknown): void {
+    if (typeof reportError === "function") reportError(error)
+    else console.error(error)
+  }
+}
 
 const sourceOf = (component: unknown, props: Record<string, unknown>, ctx: IslandContext) => ({
   app: ctx.app,
@@ -48,8 +56,8 @@ async function start(
   const providers: Provider[] = [
     { provide: APP_ID, useValue: ctx.idPrefix },
     { provide: CSP_NONCE, useValue: documentNonce() },
-    { provide: ErrorHandler, useValue: new ClientErrors(ctx.app) },
-    ...hamurProviders(ctx.app, running.state, (error) => reportClientError(ctx.app, error, { render: true })),
+    { provide: ErrorHandler, useValue: new IslandErrors(ctx.app) },
+    ...hamurProviders(ctx.app, running.state, (error) => reportIslandError(ctx.app, el, error, { render: true })),
   ]
   const appRef = await createApplication({
     providers: [

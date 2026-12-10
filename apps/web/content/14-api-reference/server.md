@@ -710,7 +710,7 @@ interface ClientErrorReport {
   type: "error"
   message: string // at most 1000 characters
   stack?: string // at most 4000
-  source: "render" | "navigation" | "plugin" | "hook" | "chunk" | "window" | "rejection" | "console"
+  source: "render" | "navigation" | "plugin" | "hook" | "chunk" | "window" | "rejection" | "island" | "console"
   status?: number // of a HamurError
   route: string
   path: string // route name, URL path without query or hash

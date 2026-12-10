@@ -1,4 +1,5 @@
 import type { Hooks } from "../hooks/index.ts"
+import { chunkPrefix } from "../shared/app-id.ts"
 import type { AppErrorSource } from "../shared/client-reports.ts"
 import { logClient } from "./client-log.ts"
 import { isHamurError, toHamurError, toPageError, type ErrorStore, type HamurError } from "./error.ts"
@@ -59,10 +60,12 @@ export function logShownError(error: unknown): void {
   logClient("error", error)
 }
 
-export function callAppError(app: ClientErrorApp, error: HamurError, source: AppErrorSource): void {
+export function callAppError(app: ClientErrorApp, error: HamurError, source: AppErrorSource, island?: string): void {
   reported.add(error)
   if (typeof error.cause === "object" && error.cause !== null) reported.add(error.cause)
-  void app.hooks?.callHook("app:error", error, { source }).catch((hookError) => logClient("error", hookError))
+  void app.hooks
+    ?.callHook("app:error", error, island === undefined ? { source } : { source, island })
+    .catch((hookError) => logClient("error", hookError))
 }
 
 export function reportClientError(
@@ -81,6 +84,87 @@ export function reportClientError(
   if (handler) return handler(thrown)
   logRenderFailure(thrown)
   show(app, error)
+}
+
+/** The island call a failure is reported under: the last one the islands runtime made on the element. */
+export type IslandPhase = "hydrate" | "mount" | "update"
+
+interface IslandRun {
+  /** Written back when the island fails: the element's children as the runtime first met it, or as they were just before the last update. */
+  nodes: Node[]
+  phase: IslandPhase
+  unmount?: (el: Element) => void
+  failed?: boolean
+}
+
+const islandRuns = new WeakMap<Element, IslandRun>()
+
+function islandRun(el: Element): IslandRun {
+  let run = islandRuns.get(el)
+  if (!run) islandRuns.set(el, (run = { nodes: [...el.childNodes], phase: "hydrate" }))
+  return run
+}
+
+/**
+ * Records the call the runtime is about to make, or is loading for; `unmount` is the `unmountIsland` of the entry that makes it.
+ * The first record of an element takes the nodes it holds, and so does each update.
+ */
+export function noteIslandCall(el: Element, phase: IslandPhase, unmount?: (el: Element) => void): void {
+  const run = islandRun(el)
+  if (phase === "update") run.nodes = [...el.childNodes]
+  run.phase = phase
+  if (unmount) run.unmount = unmount
+}
+
+/** True once the island of `el` failed: it is neither updated nor started again. */
+export function islandFailed(el: Element): boolean {
+  return islandRuns.get(el)?.failed === true
+}
+
+/** What follows `islands/` in the element's `component` attribute: `Counter`, `vue/Like`. */
+function islandName(el: Element): string {
+  const component = el.getAttribute("component") ?? ""
+  const prefix = `${chunkPrefix()}islands/`
+  return component.startsWith(prefix) ? component.slice(prefix.length) : component
+}
+
+/**
+ * A client error of the island in `el`: `app:error` with source `island` and the island's name. A failure (`render`) is logged
+ * as `Island <name> failed to <phase>` with the thrown value as `cause`, and the island is unmounted in a microtask and given back
+ * the nodes its element held before its first call, or just before its last update; the page and the other islands stay. A fatal
+ * `HamurError` shows the error page.
+ */
+export function reportIslandError(
+  app: ClientErrorApp,
+  el: Element,
+  thrown: unknown,
+  { render }: { render: boolean },
+): void {
+  const run = islandRun(el)
+  if (run.failed) return
+  // An error `app:error` already heard, as a root hook's report of it before it failed the island, is not heard again.
+  const known = typeof thrown === "object" && thrown !== null && (reported.has(thrown) || shown.has(thrown))
+  const fatal = isHamurError(thrown) && thrown.fatal
+  if (!known) {
+    const error = toHamurError(thrown)
+    callAppError(app, error, "island", islandName(el))
+    if (fatal) show(app, error)
+  }
+  if (!render) return
+  run.failed = true
+  if (fatal) return
+  const log = new Error(`Island ${islandName(el)} failed to ${run.phase}`, { cause: thrown })
+  reported.add(log)
+  if (typeof reportError === "function") reportError(log)
+  else logClient("error", log)
+  queueMicrotask(() => {
+    try {
+      run.unmount?.(el)
+    } catch (unmountError) {
+      logClient("error", unmountError)
+    }
+    el.replaceChildren(...run.nodes)
+  })
 }
 
 /**

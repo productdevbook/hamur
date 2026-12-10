@@ -5,6 +5,7 @@ import { islandHost, islandRouteOf } from "../app/island-host.ts"
 import { navigateToHref } from "../app/redirect.ts"
 import { cssURL } from "./preload.ts"
 import { mergeDecisions } from "../app/authz.ts"
+import { islandFailed, noteIslandCall, reportIslandError } from "../app/client-error.ts"
 import { logClient } from "../app/client-log.ts"
 import { setFetchBaseURL } from "../app/fetch.ts"
 import { setRouteBase } from "../app/route-paths.ts"
@@ -148,10 +149,15 @@ export function islandSlots(el: Element): { default?: string } {
   return { default: own.length === 1 ? own[0]!.innerHTML : "" }
 }
 
-/** An island element that left the document, as one inside a slot its island renders again, has its root unmounted; one moved within a task keeps it. */
-export function releaseElement(el: Element, adapter: AdapterIslandEntry): void {
+/**
+ * An island element that left the document, as one inside a slot its island renders again, has its root unmounted, then
+ * `released` runs; one moved within a task keeps it.
+ */
+export function releaseElement(el: Element, adapter: AdapterIslandEntry, released?: () => void): void {
   queueMicrotask(() => {
-    if (!el.isConnected) adapter.unmountIsland(el)
+    if (el.isConnected) return
+    adapter.unmountIsland(el)
+    released?.()
   })
 }
 
@@ -177,29 +183,38 @@ export async function hydrateElement(
   { fresh = false, styles }: { fresh?: boolean; styles?: (key: string) => Promise<void> } = {},
 ): Promise<void> {
   const specifier = el.getAttribute("component")
-  if (!specifier) return
+  if (!specifier || islandFailed(el)) return
   const on = el.getAttribute("on") ?? "load"
+  const mounting = on === "only" || fresh
+  // The first call on the element also takes the nodes it holds, before any directive waits.
+  noteIslandCall(el, mounting ? "mount" : "hydrate")
   // The server HTML shows these props: an island hydrates with them, and a later change of the attribute is an update.
   const initial = el.getAttribute("props")
   // Read as the element connects, before any island hydrates and changes the nodes inside its slot.
   const slots = islandSlots(el)
+  const contextOf = () => (typeof shared === "function" ? shared() : shared)
   const start = async () => {
-    if (!el.isConnected) return
+    if (!el.isConnected || islandFailed(el)) return
     if (fresh && styles) await styles(specifier.slice(chunkPrefix().length))
     const [loaded, entry] = await Promise.all([load(specifier), typeof adapter === "function" ? adapter() : adapter])
     if (!el.isConnected) return
-    const ctx = { ...(typeof shared === "function" ? shared() : shared), idPrefix: el.getAttribute("uid") ?? "", slots }
-    if (on === "only" || fresh)
+    const ctx = { ...contextOf(), idPrefix: el.getAttribute("uid") ?? "", slots }
+    const unmount = (target: Element) => entry.unmountIsland(target)
+    if (mounting) {
+      noteIslandCall(el, "mount", unmount)
       return void (await entry.mountIsland(
         el,
         loaded.default,
         parse(el.getAttribute("props") ?? "{}") as Record<string, unknown>,
         ctx,
       ))
+    }
+    noteIslandCall(el, "hydrate", unmount)
     await entry.hydrateIsland(el, loaded.default, parse(initial ?? "{}") as Record<string, unknown>, ctx)
     const current = el.getAttribute("props")
-    if (current !== initial && el.isConnected)
-      await entry.updateIsland?.(el, parse(current ?? "{}") as Record<string, unknown>)
+    if (current === initial || !el.isConnected || islandFailed(el) || !entry.updateIsland) return
+    noteIslandCall(el, "update")
+    await entry.updateIsland(el, parse(current ?? "{}") as Record<string, unknown>)
   }
   if (on === "load" || on === "only") return start()
   const colon = on.indexOf(":")
@@ -208,7 +223,12 @@ export async function hydrateElement(
   const options = text === undefined || TEXT_OPTIONS.has(name) ? text : parse(text)
   const directive = (await load(`${chunkPrefix()}${DIRECTIVE_CHUNKS}${name}`)).default as IslandDirective
   let started: Promise<void> | undefined
-  directive(() => (started ??= start().catch((error: unknown) => logClient("error", error))), options, el)
+  directive(
+    () =>
+      (started ??= start().catch((error: unknown) => reportIslandError(contextOf().app, el, error, { render: true }))),
+    options,
+    el,
+  )
 }
 
 /** The islands runtime: defines `<hamur-island>`, whose every element hydrates on its own as it connects. */
@@ -238,6 +258,8 @@ export function startIslands(
       document: document as unknown as HeadDocument,
     }))
   const started = new WeakSet<Element>()
+  // Unmounted as they left the document: one put back, as inside a failed island's nodes, holds no server HTML and mounts anew.
+  const emptied = new WeakSet<Element>()
   const entries = new Map<string, Promise<AdapterIslandEntry>>()
   const loadedEntries = new Map<string, AdapterIslandEntry>()
   const libraryOf = (el: Element): string | undefined => {
@@ -261,12 +283,19 @@ export function startIslands(
     connectedCallback(): void {
       if (started.has(this)) return
       started.add(this)
-      hydrateElement(this, entryOf(this), contextOf()).catch((error: unknown) => logClient("error", error))
+      const shared = contextOf()
+      hydrateElement(this, entryOf(this), shared, load, { fresh: emptied.has(this) }).catch((error: unknown) =>
+        reportIslandError(shared.app, this, error, { render: true }),
+      )
     }
     disconnectedCallback(): void {
       const name = libraryOf(this)
       const entry = name === undefined ? adapter : loadedEntries.get(name)
-      if (entry) releaseElement(this, entry)
+      if (entry)
+        releaseElement(this, entry, () => {
+          started.delete(this)
+          emptied.add(this)
+        })
     }
   }
   if (!customElements.get(ISLAND_ELEMENT)) customElements.define(ISLAND_ELEMENT, HamurIsland)
@@ -280,11 +309,13 @@ export function startIslands(
     updateIsland(el, props) {
       const name = libraryOf(el)
       const entry = name === undefined ? adapter : loadedEntries.get(name)
-      if (!entry?.updateIsland) return
+      if (!entry?.updateIsland || islandFailed(el)) return
+      const fail = (error: unknown) => reportIslandError(contextOf().app, el, error, { render: true })
+      noteIslandCall(el, "update")
       try {
-        Promise.resolve(entry.updateIsland(el, props)).catch((error: unknown) => logClient("error", error))
+        Promise.resolve(entry.updateIsland(el, props)).catch(fail)
       } catch (error) {
-        logClient("error", error)
+        fail(error)
       }
     },
   }
@@ -359,7 +390,7 @@ export function defineIslands(
     // An element the page made after a navigation holds no server HTML, so it is mounted whatever its directive.
     const fresh = el.getAttribute("ssr") === null
     const running = hydrateElement(el, entryOf(el), contextOf, load, { fresh, styles: linkStyles }).catch(
-      (error: unknown) => logClient("error", error),
+      (error: unknown) => reportIslandError(app, el, error, { render: true }),
     )
     started.set(el, running)
   }
@@ -376,11 +407,21 @@ export function defineIslands(
         return void (after !== null && queueMicrotask(() => this.isConnected && this.connectedCallback()))
       const running = started.get(this)
       if (name !== "props" || before === after || !running) return
-      void running.then(() => {
+      void running.then(async () => {
         const entry = loadedEntries.get(this.getAttribute("library") ?? "")
-        if (!entry || !this.isConnected) return
+        if (!entry || !this.isConnected || islandFailed(this)) return
         const props = parse(after ?? "{}") as Record<string, unknown>
-        if (entry.updateIsland) return entry.updateIsland(this, props)
+        if (entry.updateIsland) {
+          noteIslandCall(this, "update")
+          try {
+            await entry.updateIsland(this, props)
+          } catch (error) {
+            reportIslandError(app, this, error, { render: true })
+          }
+          return
+        }
+        // A failed mount gives back the nodes from before this one.
+        noteIslandCall(this, "update")
         entry.unmountIsland(this)
         this.removeAttribute("ssr")
         started.delete(this)
@@ -393,6 +434,8 @@ export function defineIslands(
       queueMicrotask(() => {
         if (this.isConnected) return
         entry.unmountIsland(this)
+        // Put back, as inside a failed island's nodes, it holds no server HTML and mounts anew.
+        this.removeAttribute("ssr")
         started.delete(this)
       })
     }
