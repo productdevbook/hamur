@@ -42,7 +42,7 @@ import { AgentAvatar } from '@hamur/ui-angular/agent-avatar'
     </div>
   `,
 })
-export class Example {
+export default class Example {
   states = ['idle', 'listening', 'thinking', 'working', 'speaking', 'done', 'error', 'asleep']
   state = signal('thinking')
 }
