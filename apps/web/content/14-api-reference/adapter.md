@@ -800,6 +800,19 @@ Import from `hamur/adapter/build`, a separate entry so that the dev client, whic
 function dropDevOnly(source: string, adapter: string, syntax: "markup" | "call"): string
 ```
 
+### `sourcePackages`, `SourcePackages`
+
+From `hamur/adapter/build`. The packages an app and its layers link from a workspace as source, for a compiler that must take them as the app's own files (the Angular adapter compiles their decorated files ahead of time). `packages` are the real folders of the packages that a `node_modules` folder above `rootDir` or one of `dirs` links from outside any `node_modules` and whose `dependencies` or `peerDependencies` name `dependency`; `root` is the nearest real folder holding `rootDir`, `dirs` and `packages`. The Angular adapter's build and the `ngc` projects that `hamur typegen` writes take `root` as `rootDir`, and add it to `rootDirs`, when it is not the app's folder.
+
+```ts
+interface SourcePackages {
+  packages: string[]
+  root: string
+}
+
+function sourcePackages(rootDir: string, dirs: readonly string[], dependency: string): SourcePackages
+```
+
 ### `ResolvedRoute`
 
 A matched route: `name`, `path`, `fullPath`, `params`, `query`, `search` (the query after the chain's `search` schemas, equal to `query` when no page exports one), `hash`, `meta` (a `PageMeta`) and `matched`, a `RouteMatch` per page from the outermost to the current one.

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { readdir, readFile, rm } from "node:fs/promises"
+import { mkdir, readdir, readFile, rm, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { angularWorkspace, workspaceOf } from "../utils/angular-workspace.ts"
 import { buildFixture, type Fixture } from "../utils/app.ts"
@@ -46,4 +46,23 @@ describe("island libraries · Angular islands of a layer beside the app, on an A
     expect(code).not.toContain("[hamurDialogTrigger]")
     expect(code).not.toContain('(click)="count.set(count() + 1)"')
   })
+
+  test("the angular island project that hamur typecheck checks holds the layer's islands and the package in source", async () => {
+    await mkdir(join(app.root, "node_modules/@types"), { recursive: true })
+    await symlink(join(import.meta.dir, "../../node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
+    const ngc = join(app.root, "node_modules/@angular/compiler-cli/bundles/src/bin/ngc.js")
+    const proc = Bun.spawn([process.execPath, ngc, "-p", ".hamur/tsconfig.islands-angular.json", "--pretty", "false"], {
+      cwd: app.root,
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ])
+    const output = stdout + stderr
+    expect(output).not.toContain("NG3004")
+    expect(code, output).toBe(0)
+  }, 240_000)
 })

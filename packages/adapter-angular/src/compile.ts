@@ -5,6 +5,7 @@ import type * as AngularLinker from "@angular/compiler-cli/linker"
 import type * as AngularLinkerBabel from "@angular/compiler-cli/linker/babel"
 import type ts from "typescript"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
+import { sourcePackages } from "hamur/adapter/build"
 import { DiagnosticError } from "hamur/kit"
 import { readDefinition, selectorOf } from "./definition.ts"
 
@@ -142,56 +143,15 @@ function moduleComponents(rootDir: string): string[] {
   )
 }
 
-/** Whether the package in `dir` names `@angular/core` among its `dependencies` or `peerDependencies`. */
-function dependsOnAngular(dir: string): boolean {
-  try {
-    const { dependencies, peerDependencies } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
-      dependencies?: object
-      peerDependencies?: object
-    }
-    return [dependencies, peerDependencies].some((names) => !!names && "@angular/core" in names)
-  } catch {
-    return false
-  }
-}
+/** The adapter's own folder in a workspace, whose components are compiled with the app. */
+const ownFolder = (): string[] => (ownComponents().length ? [real(dirname(import.meta.dir))] : [])
 
-/** The real directories of the packages a `node_modules` folder links from outside any `node_modules`. */
-function linkedPackages(modules: string): string[] {
-  return readdirSync(modules, { withFileTypes: true })
-    .flatMap((entry) => {
-      const path = join(modules, entry.name)
-      if (entry.name.startsWith("@") && entry.isDirectory())
-        return readdirSync(path, { withFileTypes: true })
-          .filter((scoped) => scoped.isSymbolicLink())
-          .map((scoped) => real(join(path, scoped.name)))
-      return entry.isSymbolicLink() ? [real(path)] : []
-    })
-    .filter((dir) => !INSTALLED.test(`${dir}${sep}`))
-}
-
-/**
- * The Angular packages shipped as source that the app, or a layer, links from the workspace: the packages of every `node_modules`
- * folder above `rootDir` and `roots` that are linked from outside `node_modules` and depend on `@angular/core`. Their decorated
- * files are compiled with the app, as the browser has no JIT compiler.
- */
-function sourcePackages({ rootDir, roots = [] }: AdapterBuildContext): string[] {
-  const found = new Set<string>()
-  const seen = new Set<string>()
-  for (const start of [rootDir, ...roots]) {
-    for (let dir = start; ; dir = dirname(dir)) {
-      const modules = join(dir, "node_modules")
-      if (!seen.has(modules)) {
-        seen.add(modules)
-        if (existsSync(modules)) for (const pkg of linkedPackages(modules)) if (dependsOnAngular(pkg)) found.add(pkg)
-      }
-      if (dirname(dir) === dir) break
-    }
-  }
-  return [...found]
-}
+/** The Angular packages the app and its layers link in source, and the folder that holds them with the app, its library folders and the adapter. */
+const angularSources = (ctx: AdapterBuildContext) =>
+  sourcePackages(ctx.rootDir, [...(ctx.roots ?? []), ...ownFolder()], "@angular/core")
 
 /** The Angular packages linked in source, each as a folder prefix. */
-const sourceDirs = (ctx: AdapterBuildContext): string[] => sourcePackages(ctx).map((dir) => `${dir}${sep}`)
+const sourceDirs = (ctx: AdapterBuildContext): string[] => angularSources(ctx).packages.map((dir) => `${dir}${sep}`)
 
 /**
  * The real paths the program emits: the files of `rootDir` but `server/`, the files of `roots` (the library folders of the
@@ -251,26 +211,14 @@ function resolveAsOwn(
     })
 }
 
-/** The nearest directory holding both `a` and `b`. */
-function commonDir(a: string, b: string): string {
-  let dir = a
-  while (relative(dir, b).startsWith("..")) dir = dirname(dir)
-  return dir
-}
-
 /**
  * The package's components in the workspace, the library folders of the layers and the Angular packages linked in source are
  * outside the app, and Angular emits a reference to a symbol only inside the compiler's `rootDir`, which defaults to the app's
  * directory (`NG3004`): one that holds them all is its logical project, also as the last of the `rootDirs` the generated tsconfig lists.
  */
 function workspaceRoot(ctx: AdapterBuildContext, base: ts.CompilerOptions): ts.CompilerOptions {
-  const app = real(ctx.rootDir)
-  const root = [
-    ...(ownComponents().length ? [real(dirname(import.meta.dir)), ...modulePackages(ctx.rootDir)] : []),
-    ...(ctx.roots ?? []).map(real),
-    ...sourcePackages(ctx),
-  ].reduce(commonDir, app)
-  if (root === app) return {}
+  const { root } = angularSources(ctx)
+  if (root === real(ctx.rootDir)) return {}
   return { rootDir: root, ...(base.rootDirs ? { rootDirs: [...base.rootDirs, root] } : {}) }
 }
 
