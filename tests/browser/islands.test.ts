@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect } from "bun:test"
-import { mkdir, symlink } from "node:fs/promises"
+import { mkdir, rm, symlink } from "node:fs/promises"
 import { join } from "node:path"
+import { angularWorkspace, workspaceOf } from "../utils/angular-workspace.ts"
 import { browserDescribe, browserTest, editFile, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
 for (const library of ["react", "preact", "vue", "svelte", "solid", "html"])
@@ -438,6 +439,40 @@ browserDescribe("a react app hosting islands of six other libraries", () => {
   browserTest("an island of a layer's library folder hydrates", target, async (page) => {
     await page.goto("/layer")
     await waitHydrated(page, "layer-badge", "Layer 0")
+    expect(page.problems()).toEqual([])
+  })
+})
+
+browserDescribe("a react app hosting Angular islands of a layer beside it, on an Angular package in source", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("islands-angular-layer", "islands-angular-layer", angularWorkspace)
+  }, SERVER_TIMEOUT)
+  afterAll(async () => {
+    const root = server?.root
+    await server?.stop()
+    if (root) await rm(workspaceOf(root), { recursive: true, force: true })
+  })
+  const target = { label: "islands-angular-layer", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  browserTest("the layer's island and the package's dialog hydrate", target, async (page) => {
+    await page.goto("/")
+    await page.waitFor(
+      () =>
+        page.evaluate<string | null>(
+          `(() => { const button = document.getElementById("layer-counter"); if (!button) return null; button.click(); return button.textContent; })()`,
+        ),
+      (text) => text !== null && text !== "Layer 4",
+      "the layer's island to hydrate",
+    )
+    await page.waitFor(
+      () =>
+        page.evaluate<string | null>(
+          `(() => { const dialog = document.querySelector("[role=dialog]"); if (dialog) return dialog.textContent; [...document.querySelectorAll("button")].find((node) => node.textContent === "View notifications")?.click(); return null; })()`,
+        ),
+      (text) => text?.includes("You are all caught up.") === true,
+      "the dialog to open",
+    )
     expect(page.problems()).toEqual([])
   })
 })

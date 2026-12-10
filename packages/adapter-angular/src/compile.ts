@@ -142,6 +142,115 @@ function moduleComponents(rootDir: string): string[] {
   )
 }
 
+/** Whether the package in `dir` names `@angular/core` among its `dependencies` or `peerDependencies`. */
+function dependsOnAngular(dir: string): boolean {
+  try {
+    const { dependencies, peerDependencies } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
+      dependencies?: object
+      peerDependencies?: object
+    }
+    return [dependencies, peerDependencies].some((names) => !!names && "@angular/core" in names)
+  } catch {
+    return false
+  }
+}
+
+/** The real directories of the packages a `node_modules` folder links from outside any `node_modules`. */
+function linkedPackages(modules: string): string[] {
+  return readdirSync(modules, { withFileTypes: true })
+    .flatMap((entry) => {
+      const path = join(modules, entry.name)
+      if (entry.name.startsWith("@") && entry.isDirectory())
+        return readdirSync(path, { withFileTypes: true })
+          .filter((scoped) => scoped.isSymbolicLink())
+          .map((scoped) => real(join(path, scoped.name)))
+      return entry.isSymbolicLink() ? [real(path)] : []
+    })
+    .filter((dir) => !INSTALLED.test(`${dir}${sep}`))
+}
+
+/**
+ * The Angular packages shipped as source that the app, or a layer, links from the workspace: the packages of every `node_modules`
+ * folder above `rootDir` and `roots` that are linked from outside `node_modules` and depend on `@angular/core`. Their decorated
+ * files are compiled with the app, as the browser has no JIT compiler.
+ */
+function sourcePackages({ rootDir, roots = [] }: AdapterBuildContext): string[] {
+  const found = new Set<string>()
+  const seen = new Set<string>()
+  for (const start of [rootDir, ...roots]) {
+    for (let dir = start; ; dir = dirname(dir)) {
+      const modules = join(dir, "node_modules")
+      if (!seen.has(modules)) {
+        seen.add(modules)
+        if (existsSync(modules)) for (const pkg of linkedPackages(modules)) if (dependsOnAngular(pkg)) found.add(pkg)
+      }
+      if (dirname(dir) === dir) break
+    }
+  }
+  return [...found]
+}
+
+/** The Angular packages linked in source, each as a folder prefix. */
+const sourceDirs = (ctx: AdapterBuildContext): string[] => sourcePackages(ctx).map((dir) => `${dir}${sep}`)
+
+/**
+ * The real paths the program emits: the files of `rootDir` but `server/`, the files of `roots` (the library folders of the
+ * layers), and the decorated files of the package's own components, of a module's `./angular` entry and of Angular packages
+ * linked in source; never a file under `node_modules`.
+ */
+function emitScope(ctx: AdapterBuildContext): (path: string, text: string) => boolean {
+  const dirs = [ctx.rootDir, ...(ctx.roots ?? [])].map((dir) => `${real(dir)}${sep}`)
+  const packages = sourceDirs(ctx)
+  const own = new Set([...ownComponents(), ...moduleComponents(ctx.rootDir)].map(real))
+  const server = `${real(join(ctx.rootDir, "server"))}${sep}`
+  return (path, text) =>
+    !INSTALLED.test(path) &&
+    !path.startsWith(server) &&
+    (own.has(path) ||
+      dirs.some((dir) => path.startsWith(dir)) ||
+      (packages.some((dir) => path.startsWith(dir)) && DECORATED.test(text)))
+}
+
+/**
+ * TypeScript takes a file it resolved through `node_modules` for an external library's and never emits it, also when the folder
+ * there is a link to a workspace package: a file of an Angular package linked in source resolves as one of the app's.
+ */
+function resolveAsOwn(
+  typescript: typeof ts,
+  host: AngularCli.CompilerHost,
+  options: ts.CompilerOptions,
+  packages: readonly string[],
+): void {
+  if (!packages.length) return
+  const cache = typescript.createModuleResolutionCache(
+    host.getCurrentDirectory(),
+    (file) => host.getCanonicalFileName(file),
+    options,
+  )
+  host.resolveModuleNameLiterals = (
+    literals,
+    containingFile,
+    redirectedReference,
+    compilerOptions,
+    containingSourceFile,
+  ) =>
+    literals.map((literal) => {
+      const resolution = typescript.resolveModuleName(
+        literal.text,
+        containingFile,
+        compilerOptions,
+        host,
+        cache,
+        redirectedReference,
+        typescript.getModeForUsageLocation(containingSourceFile, literal, compilerOptions),
+      )
+      const module = resolution.resolvedModule
+      if (!module?.isExternalLibraryImport || !packages.some((dir) => module.resolvedFileName.startsWith(dir)))
+        return resolution
+      return { ...resolution, resolvedModule: { ...module, isExternalLibraryImport: false } }
+    })
+}
+
 /** The nearest directory holding both `a` and `b`. */
 function commonDir(a: string, b: string): string {
   let dir = a
@@ -150,12 +259,18 @@ function commonDir(a: string, b: string): string {
 }
 
 /**
- * In the workspace the package's components are roots outside the app, and Angular emits a reference to a symbol only inside
- * the compiler's `rootDir`, which defaults to the app's directory (`NG3004`): one that holds both is its logical project, also as the last of the `rootDirs` the generated tsconfig lists.
+ * The package's components in the workspace, the library folders of the layers and the Angular packages linked in source are
+ * outside the app, and Angular emits a reference to a symbol only inside the compiler's `rootDir`, which defaults to the app's
+ * directory (`NG3004`): one that holds them all is its logical project, also as the last of the `rootDirs` the generated tsconfig lists.
  */
-function workspaceRoot(rootDir: string, base: ts.CompilerOptions): ts.CompilerOptions {
-  if (!ownComponents().length) return {}
-  const root = [...modulePackages(rootDir), real(dirname(import.meta.dir))].reduce(commonDir, real(rootDir))
+function workspaceRoot(ctx: AdapterBuildContext, base: ts.CompilerOptions): ts.CompilerOptions {
+  const app = real(ctx.rootDir)
+  const root = [
+    ...(ownComponents().length ? [real(dirname(import.meta.dir)), ...modulePackages(ctx.rootDir)] : []),
+    ...(ctx.roots ?? []).map(real),
+    ...sourcePackages(ctx),
+  ].reduce(commonDir, app)
+  if (root === app) return {}
   return { rootDir: root, ...(base.rootDirs ? { rootDirs: [...base.rootDirs, root] } : {}) }
 }
 
@@ -322,7 +437,7 @@ const programErrors = (ng: Angular, program: AngularCli.NgtscProgram, rootDir: s
  * Emits the source files whose real path `emits` keeps. TypeScript type-checks each file it emits in full, and in the
  * workspace the program also holds the core's sources that the package's own components import.
  */
-function emitOnly(program: AngularCli.NgtscProgram, emits: (file: string) => boolean): void {
+function emitOnly(program: AngularCli.NgtscProgram, emits: (file: string, text: string) => boolean): void {
   program.emit({
     emitCallback: ({
       program: tsProgram,
@@ -332,7 +447,7 @@ function emitOnly(program: AngularCli.NgtscProgram, emits: (file: string) => boo
       emitOnlyDtsFiles,
       customTransformers,
     }) =>
-      targetSourceFile && !emits(real(targetSourceFile.fileName))
+      targetSourceFile && !emits(real(targetSourceFile.fileName), targetSourceFile.text)
         ? { emitSkipped: true, diagnostics: [] }
         : tsProgram.emit(targetSourceFile, writeFile, cancellationToken, emitOnlyDtsFiles, customTransformers),
   })
@@ -387,12 +502,14 @@ async function emitProgram(
   roots: readonly string[],
   options: AngularCli.CompilerOptions,
   preprocessStyle: AdapterBuildContext["preprocessStyle"],
-  emits: (file: string) => boolean,
+  emits: (file: string, text: string) => boolean,
   parsed?: Map<string, ParsedFile>,
   check?: (program: ts.Program) => Problem[],
+  sources: readonly string[] = [],
 ): Promise<Map<string, AngularEmit>> {
   const files = new Map<string, AngularEmit>()
   const host = compilerHost(ng, options, { rootDir, preprocessStyle, files })
+  resolveAsOwn(ng.ts, host, options, sources)
   if (parsed) reuseSourceFiles(host, parsed, parsedStampOf)
   const program = new ng.cli.NgtscProgram(roots, options, host)
   await program.loadNgStructureAsync()
@@ -404,7 +521,7 @@ async function emitProgram(
   if (problems.length) throw new DiagnosticError("HAMUR_E4605", problems.map((problem) => problem.line).join("\n"))
   // A load file's `#server` pulls `server/` into the program; its emit must not replace the server files in the client build.
   const server = `${real(join(rootDir, "server"))}${sep}`
-  emitOnly(program, (file) => emits(file) && !file.startsWith(server))
+  emitOnly(program, (file, text) => emits(file, text) && !file.startsWith(server))
   return files
 }
 
@@ -440,7 +557,7 @@ function compilerOptions(typescript: typeof ts, ctx: AdapterBuildContext): Angul
   return {
     ...base,
     ...angular,
-    ...workspaceRoot(ctx.rootDir, base),
+    ...workspaceRoot(ctx, base),
     compilationMode: "full",
     strictTemplates: true,
     module: typescript.ModuleKind.ESNext,
@@ -472,8 +589,7 @@ export function angularProgram(ctx: AdapterBuildContext): Promise<Map<string, An
   const key = `${ctx.rootDir}\0${ctx.buildDir}\0${ctx.dev}`
   const hit = programs.get(key)
   if (hit?.stamp === stamp) return hit.files
-  const app = `${real(ctx.rootDir)}${sep}`
-  const own = new Set([...ownComponents(), ...moduleComponents(ctx.rootDir)].map(real))
+  const emits = emitScope(ctx)
   const files = loadAngular(ctx.rootDir).then((ng) =>
     emitProgram(
       ng,
@@ -481,9 +597,10 @@ export function angularProgram(ctx: AdapterBuildContext): Promise<Map<string, An
       roots,
       compilerOptions(ng.ts, ctx),
       ctx.preprocessStyle,
-      (path) => (path.startsWith(app) && !INSTALLED.test(path)) || own.has(path),
+      emits,
       ctx.dev ? undefined : sourcesOf(ng),
       (program) => defaultExportErrors(ng.ts, program, ctx.rootDir, roots),
+      sourceDirs(ctx),
     ),
   )
   programs.set(key, { stamp, files })
@@ -563,9 +680,9 @@ export class AngularDevProgram {
   emitted: string[] = []
   private readonly ctx: AdapterBuildContext
   private readonly root: string
-  private readonly app: string
-  private readonly server: string
-  private readonly own: Set<string>
+  /** The folders whose new files the program takes: `app/` and the library folders of the layers. */
+  private readonly sources: string[]
+  private readonly emits: (path: string, text: string) => boolean
   private readonly files = new Map<string, AngularEmit>()
   /** Real path of each source file of the program to the text it compiled. */
   private readonly texts = new Map<string, string>()
@@ -593,20 +710,14 @@ export class AngularDevProgram {
   constructor(ctx: AdapterBuildContext) {
     this.ctx = ctx
     this.root = `${real(ctx.rootDir)}${sep}`
-    this.app = `${real(join(ctx.rootDir, "app"))}${sep}`
-    this.server = `${real(join(ctx.rootDir, "server"))}${sep}`
-    this.own = new Set([...ownComponents(), ...moduleComponents(ctx.rootDir)].map(real))
-  }
-
-  /** As in a build: a load file's `#server` pulls `server/` into the program, whose emit must not replace the server files in the client. */
-  private emits(path: string): boolean {
-    return (path.startsWith(this.root) && !path.startsWith(this.server) && !INSTALLED.test(path)) || this.own.has(path)
+    this.sources = [join(ctx.rootDir, "app"), ...(ctx.roots ?? [])].map((dir) => `${real(dir)}${sep}`)
+    this.emits = emitScope(ctx)
   }
 
   /** The emit of `path` (a real path) after any build its load calls for; throws the program's errors for that file. */
   async load(path: string): Promise<AngularEmit | undefined> {
-    if (!this.emits(path)) return undefined
     const text = existsSync(path) ? readFileSync(path, "utf8") : undefined
+    if (!this.emits(path, text ?? "")) return undefined
     const next = this.queue.then(async () => {
       const modified = this.modifiedResources()
       if (this.built && modified.length === 0 && !this.stale(path, text)) return
@@ -636,7 +747,12 @@ export class AngularDevProgram {
   private stale(path: string, text: string | undefined): boolean {
     const compiled = this.texts.get(path)
     if (compiled !== undefined) return compiled !== text
-    return text !== undefined && path.startsWith(this.app) && SCRIPT.test(path) && !/\.d\.[cm]?ts$/.test(path)
+    return (
+      text !== undefined &&
+      this.sources.some((dir) => path.startsWith(dir)) &&
+      SCRIPT.test(path) &&
+      !/\.d\.[cm]?ts$/.test(path)
+    )
   }
 
   /** The stamps of the resources the components of `path` read, so `hamur dev`'s cache misses after an edit of one. */
@@ -741,6 +857,7 @@ export class AngularDevProgram {
       },
     })
     host.getModifiedResourceFiles = () => new Set(modified)
+    resolveAsOwn(ng.ts, host, options, sourceDirs(this.ctx))
     reuseSourceFiles(host, this.sourceFiles, parsedStampOf)
     for (const file of modified) this.resources.set(file, stampOf(file))
     const program = new ng.cli.NgtscProgram(roots, options, host, this.program)
@@ -764,7 +881,7 @@ export class AngularDevProgram {
       ...programErrors(ng, program, this.ctx.rootDir),
       ...defaultExportErrors(ng.ts, program.getTsProgram(), this.ctx.rootDir, roots),
     ]
-    emitOnly(program, (path) => this.emits(path))
+    emitOnly(program, (path, text) => this.emits(path, text))
     this.program = program
     this.emitted = [...written.keys()].filter((file) => this.texts.has(file))
     for (const file of this.emitted) this.files.set(file, written.get(file)!)
@@ -777,7 +894,7 @@ export class AngularDevProgram {
     for (const source of program.getTsProgram().getSourceFiles()) {
       if (source.isDeclarationFile) continue
       const path = real(source.fileName)
-      if (!path.startsWith(this.root) && !this.own.has(path)) continue
+      if (!path.startsWith(this.root) && !this.emits(path, source.text)) continue
       this.texts.set(path, source.text)
       this.fileNames.set(path, source.fileName)
     }
