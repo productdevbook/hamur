@@ -239,6 +239,7 @@ function registerEntry(hamur: HamurContext, devBindings: DevBindingsOptions | un
       `import errorPage from "#hamur/error-page";`,
       `import "#hamur/transport";`,
       `import "#hamur/params";`,
+      `import "#hamur/route-paths";`,
       `import "#hamur/search-codec";`,
       `import "#hamur/reroute";`,
       `import redirects from "#hamur/redirects";`,

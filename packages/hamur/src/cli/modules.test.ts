@@ -33,6 +33,22 @@ describe("first-party module list", () => {
   })
 
   for (const item of FIRST_PARTY_MODULES) {
+    test(
+      item.package + (item.kind === "module" ? " has a default export" : " has none and says how to use it"),
+      async () => {
+        const manifest = (await Bun.file(join(packages, item.name, "package.json")).json()) as {
+          exports: Record<string, string>
+        }
+        const entry = manifest.exports["."]
+        const source = entry === undefined ? "" : await Bun.file(join(packages, item.name, entry)).text()
+        const hasDefault = /^export (?:default\b|\{[^}]*\bdefault\b[^}]*\} from)/m.test(source)
+        expect(hasDefault).toBe(item.kind === "module")
+        if (item.kind === "package") expect(item.usage).toContain(item.package)
+      },
+    )
+  }
+
+  for (const item of FIRST_PARTY_MODULES) {
     test(item.package + " matches its package and its meta.compatibility", async () => {
       const manifest = (await Bun.file(join(packages, item.name, "package.json")).json()) as { name: string }
       expect(manifest.name).toBe(item.package)

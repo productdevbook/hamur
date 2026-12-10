@@ -8,6 +8,7 @@ import { realPath } from "./paths.ts"
 import type { ChainStep } from "./transform-chain.ts"
 
 const JSX_FILE = /\.[jt]sx$/
+const SVELTE_MODULE = /\.svelte\.[jt]s$/
 const JSX_PRAGMA = /@jsx(?:ImportSource|Runtime|Frag)?\b/
 /** The JSX libraries and the package each one's files depend on. */
 const JSX_PACKAGES: ReadonlyArray<[library: string, pkg: string]> = [
@@ -42,8 +43,8 @@ export interface FileLibraries {
   /** The library folders of the listed libraries in the app and every layer, highest priority first. */
   folders: LibraryFolder[]
   /**
-   * The library whose adapter compiles `path`: a file of a library folder is its library's; a package's `.vue` is vue's, `.svelte`
-   * svelte's; any file of a library's adapter or of that library's own packages (`vue`, `@vue/*`, `svelte`, ...) is that library's,
+   * The library whose adapter compiles `path`: a file of a library folder is its library's; a package's `.vue` is vue's, `.svelte`, `.svelte.ts`
+   * and `.svelte.js` svelte's; any file of a library's adapter or of that library's own packages (`vue`, `@vue/*`, `svelte`, ...) is that library's,
    * of the framework or a listed one; a `.tsx` or `.jsx` is the one of react, preact and solid its `package.json` names, else the
    * framework's, and any other file of a package is no library's (`undefined`); every other file is the framework's.
    */
@@ -132,7 +133,7 @@ export function fileLibraries(hamur: HamurContext): FileLibraries {
     const pkg = packageOf(path)
     if (pkg === undefined) return framework
     if (path.endsWith(".vue")) return "vue"
-    if (path.endsWith(".svelte")) return "svelte"
+    if (path.endsWith(".svelte") || SVELTE_MODULE.test(path)) return "svelte"
     const read = manifest(pkg)
     const owner = read.name === undefined ? undefined : packageLibraries.find(([, owns]) => owns(read.name!))?.[0]
     if (owner) return owner

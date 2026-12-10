@@ -58,8 +58,8 @@ export interface AppHooks {
   "page:error": (error: HamurError) => void | Promise<void>
   /** Server only: after the adapter render, before the document is joined; `html` is absent for a streamed body. */
   "app:rendered": (ctx: { html?: string; payload: Payload; route: ResolvedRoute }) => void | Promise<void>
-  /** Client only: every client error that reaches the navigator or an adapter's root error hook. */
-  "app:error": (error: HamurError, info: { source: AppErrorSource }) => void | Promise<void>
+  /** Client only: every client error that reaches the navigator or an adapter's root error hook; `island` names the island of source `island`. */
+  "app:error": (error: HamurError, info: { source: AppErrorSource; island?: string }) => void | Promise<void>
   /** Client only, `hamur dev`: the server log records of this document request, before the `[ssr]` group prints (`devServer.ssrLogs`). */
   "app:ssrLogs": (records: WireLogRecord[]) => void | Promise<void>
   /** Client only: a chunk import that failed twice, before the reload or the error page. */

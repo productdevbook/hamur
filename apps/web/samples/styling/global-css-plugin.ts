@@ -1,3 +1,4 @@
+import { definePlugin } from "hamur/app"
 import "../theme.css"
 
-export default () => {}
+export default definePlugin(() => {})

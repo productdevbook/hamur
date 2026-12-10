@@ -587,7 +587,8 @@ export function generateAngular(spec: PartsSpec): Record<string, string> {
       `  protected readonly part = ${popup ? (portal ? 'injectPopupPortal' : 'injectPopupPart') : 'injectPart'}(PRIMITIVE, ${named?.slot ? `${named.slot.name}()` : name ? quote(name) : 'null'}, this${named?.hooks ? `, ${named.hooks.name}(this)` : formParts.has(name) ? ', undefined' : ''}${formParts.has(name) ? ', injectFormControl' : ''}${popup && anchored && !portal ? (named?.hooks || formParts.has(name) ? '' : ', undefined') + ', anchoredKit' : ''})`,
     )
     if (name) {
-      members.push(`  readonly state = this.part.state`)
+      const taken = members.some((member) => member.includes('  readonly state = input'))
+      members.push(`  readonly ${taken ? 'partState' : 'state'} = this.part.state`)
     }
     for (const [member, key] of Object.entries(named?.members ?? {})) {
       members.push(`  readonly ${member} = computed(() => this.state().${key})`)

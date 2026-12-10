@@ -1842,6 +1842,16 @@ export const DIAGNOSTICS = {
     cause: "A key of `server.graphql.cost` is not a type name or a `Type.field` pair of the schema.",
     fix: 'Write each key as `"Type"` or `"Type.field"`.',
   },
+  HAMUR_E0258: {
+    title: "A package added with hamur module add has no default export",
+    messages: [
+      "<package> has no default export, so it is not a module and hamur.config.ts is unchanged",
+      "<package> has no default export, so it is not a module and hamur.config.ts is unchanged; it is installed, remove it with your package manager if you do not need it",
+    ],
+    cause:
+      "`hamur module add` lists a package in `modules` as its default export, and this package has none. It has only named exports or subpath exports.",
+    fix: "Import what the package exports where you use it. Add a local file or a package that has a default module export to `modules`.",
+  },
   HAMUR_E1001: {
     title: "A page file has the name of a metadata file",
     messages: [
@@ -4432,8 +4442,8 @@ export const DIAGNOSTICS = {
       'tsconfig.json does not reference .hamur/tsconfig.islands-<library>.json; add { "path": "./.hamur/tsconfig.islands-<library>.json" } to its references, so the editor checks app/islands/<library>/ as <Library>',
     ],
     cause:
-      "The app's `tsconfig.json` has `references` but lists no project of an island library, so the editor reads the library folder with the framework's types.",
-    fix: "Add the project the message names to the references of `tsconfig.json`.",
+      "The app's solution `tsconfig.json` (`\"files\": []`) has `references` but lists no project of an island library, so the editor reads the library folder with the framework's types.",
+    fix: "Add the project the message names to the references of `tsconfig.json`. A `tsconfig.json` that lists files of its own cannot reference it (the project is not composite); leave it out, `hamur typecheck` checks it anyway.",
   },
   HAMUR_W1359: {
     title: "A stream rule matches a page that holds a foreign island",

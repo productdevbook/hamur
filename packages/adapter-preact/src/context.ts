@@ -17,6 +17,7 @@ import {
   createRouterApi,
   layoutOf,
   reportClientError,
+  reportIslandError,
   routeBoundary,
   type RouterSource,
 } from "hamur/adapter"
@@ -325,6 +326,8 @@ export function buildElement(ctx: Source): VNode<any> {
 
 interface RootBoundaryProps {
   app: AppContext
+  /** The island's element when the root is an island's: its failure is the island's, and the page stays. */
+  island?: Element
   children: ComponentChildren
 }
 
@@ -332,7 +335,12 @@ interface RootBoundaryProps {
 export class RootBoundary extends Component<RootBoundaryProps, { failed?: ComponentChildren }> {
   override componentDidCatch(error: unknown): void {
     this.setState({ failed: this.props.children })
-    queueMicrotask(() => reportClientError(this.props.app, error, { render: true }))
+    const { app, island } = this.props
+    queueMicrotask(() =>
+      island
+        ? reportIslandError(app, island, error, { render: true })
+        : reportClientError(app, error, { render: true }),
+    )
   }
 
   override render() {
