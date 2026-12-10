@@ -40,10 +40,11 @@ async function staticGraph(app: Fixture, html: string, from = scriptURLs(html)):
   return codes
 }
 
-/** Links `packages/solid-kit` of the copy as `@acme/solid-kit`, a package whose JSX is Solid's. */
+/** Links `packages/solid-kit` of the copy as `@acme/solid-kit`, a package whose JSX is Solid's, and `packages/multi-kit` as `@acme/multi-kit`, one package with a `react/` and a `solid/` folder. */
 async function linkKit(root: string): Promise<void> {
   await mkdir(join(root, "node_modules/@acme"), { recursive: true })
   await symlink(join(root, "packages/solid-kit"), join(root, "node_modules/@acme/solid-kit"))
+  await symlink(join(root, "packages/multi-kit"), join(root, "node_modules/@acme/multi-kit"))
 }
 
 const islandTag = (name: string, library: string) =>
@@ -76,6 +77,16 @@ describe("island libraries · a React app hosting six other libraries", () => {
   test("a .tsx file of a package whose package.json names solid-js compiles with Solid's JSX", async () => {
     const html = plain(await app.html("/"))
     expect(html).toMatch(new RegExp(`${islandTag("solid/KitCounter", "solid").source}[\\s\\S]*?>Kit 7</button>`))
+  })
+
+  test("one package's react/ and solid/ files compile each with its own library's JSX, in a React page and a Solid island", async () => {
+    const html = plain(await app.html("/multi"))
+    expect(html).toMatch(/<button[^>]*id="multi-react"[^>]*>Multi React 1<\/button>/)
+    expect(html).toMatch(
+      new RegExp(
+        `${islandTag("solid/MultiTally", "solid").source}[\\s\\S]*?id="multi-solid"[^>]*>Multi Solid 2</button>`,
+      ),
+    )
   })
 
   test("an island of a layer's library folder renders on the layer's page", async () => {

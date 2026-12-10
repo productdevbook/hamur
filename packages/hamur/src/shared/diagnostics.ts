@@ -4433,8 +4433,8 @@ export const DIAGNOSTICS = {
       "<file>: <package> depends on <library> and <library>, so Hamur cannot tell which library compiles its .tsx files",
     ],
     cause:
-      "A package's `.tsx` or `.jsx` file is imported, and its `package.json` names two of react, preact and solid-js that the app uses, so Hamur cannot pick the compiler.",
-    fix: "Import the package's built JavaScript instead, or split the package by library.",
+      "A package's `.tsx` or `.jsx` file outside a folder named `react`, `preact` or `solid` is imported, and its `package.json` names two of react, preact and solid-js that the app uses, so Hamur cannot pick the compiler.",
+    fix: "Put each library's files of the package in a folder named after it (`react/Button.tsx`, `solid/Button.tsx`), import the package's built JavaScript instead, or split the package by library.",
   },
   HAMUR_W1358: {
     title: "The root tsconfig.json does not reference an island library's project",

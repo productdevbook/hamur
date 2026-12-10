@@ -93,6 +93,36 @@ test("the library of a file: its library folder, a layer's folder, a package's d
   expect(libraries.sees("vue", "vue-style:a.css", "vue-style")).toBe(true)
 })
 
+test("a package's .tsx file in a folder named after a library in use is that library's, the nearest folder first", async () => {
+  const rootDir = await root()
+  const modules = join(rootDir, "node_modules")
+  await pkg(join(modules, "@acme/ui"), {
+    name: "@acme/ui",
+    peerDependencies: { react: "*", "solid-js": "*" },
+  })
+  await pkg(join(modules, "@acme/registry"), { name: "@acme/registry", dependencies: { "@acme/ui-solid": "*" } })
+  await pkg(join(modules, "@acme/solid-only"), { name: "@acme/solid-only", dependencies: { "solid-js": "*" } })
+  const hamur = context(rootDir, adapter("react"), [adapter("solid")])
+  const libraries = fileLibraries(hamur)
+  const of = (path: string) => libraries.of(join(modules, path))
+  expect(of("@acme/ui/react/Button.tsx")).toBe("react")
+  expect(of("@acme/ui/solid/Button.tsx")).toBe("solid")
+  expect(of("@acme/ui/src/solid/parts/Icon.jsx")).toBe("solid")
+  expect(of("@acme/ui/solid/examples/react/Demo.tsx")).toBe("react")
+  expect(of("@acme/ui/solid/styles.ts")).toBeUndefined()
+  expect(of("@acme/registry/solid/Button.tsx")).toBe("solid")
+  expect(of("@acme/registry/react/Button.tsx")).toBe("react")
+  expect(of("@acme/registry/Card.tsx")).toBe("react")
+  expect(of("@acme/solid-only/react/Bridge.tsx")).toBe("react")
+  expect(libraries.sees("react", join(modules, "@acme/ui/solid/Button.tsx"), "file")).toBe(false)
+  expect(libraries.sees("solid", join(modules, "@acme/ui/solid/Button.tsx"), "file")).toBe(true)
+  expect(libraries.sees("solid", join(modules, "@acme/ui/react/Button.tsx"), "file")).toBe(false)
+  expect(() => of("@acme/ui/preact/Button.tsx")).toThrow(
+    "HAMUR_E1357 node_modules/@acme/ui/preact/Button.tsx: @acme/ui depends on react and solid-js, so Hamur cannot tell which library compiles its .tsx files",
+  )
+  expect(() => of("@acme/ui/Button.tsx")).toThrow("HAMUR_E1357")
+})
+
 test("an adapter's package and its library's packages are that library's, so an island library's plugins see them", async () => {
   const rootDir = await root()
   const modules = join(rootDir, "node_modules")
