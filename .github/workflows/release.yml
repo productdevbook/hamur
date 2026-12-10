@@ -88,14 +88,19 @@ jobs:
           package-manager-cache: false
       - name: Publish
         run: |
+          failed=()
           for file in tarballs/*.tgz; do
             read -r name version < <(tar -xOf "$file" package/package.json | jq -r '.name + " " + .version')
             if [ -n "$(npm view "$name@$version" version 2>/dev/null)" ]; then
               echo "$name $version is already on npm"
               continue
             fi
-            npm publish "./$file" --provenance --ignore-scripts --access public
+            npm publish "./$file" --provenance --ignore-scripts --access public || failed+=("$name@$version")
           done
+          if [ ${#failed[@]} -gt 0 ]; then
+            echo "::error::not published: ${failed[*]}"
+            exit 1
+          fi
 
   release:
     needs: publish
