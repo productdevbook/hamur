@@ -1,25 +1,14 @@
-# Showcase server rendering harness
+# Showcase page styles
 
-The server side of `bun scripts/ui/showcase-check.ts --ssr`, which starts and stops it. A Vite server
-(middleware mode, the showcase's plugins, no WebSocket) that renders one showcase example per page
-on the server and hydrates it in the browser. The site in `apps/ui-showcase` is not involved;
-the examples and `examples.css` are read where they are.
+What `bun scripts/ui/showcase-check.ts` lays over the pages of the built showcase (`apps/ui-showcase`, `/<library>/<Example>`):
 
-```sh
-node scripts/ui/showcase-ssr/server.ts [--port 5297]   # a free port when not given; prints `ready <url>`
-# GET /?framework=react|vue|svelte|angular|solid&component=<File>, e.g. component=NumberField
-```
+- Tailwind's preflight, which the examples' styles are written against and the showcase does not load, then `harness.css`: the stage
+  of the docs page's preview (420 px high, the island as `.host` in the middle of it) on the site's dark ground.
 
-- `render.ts` (loaded with `ssrLoadModule`) renders the page; the `x-ssr-messages` header carries
-  what the server logged.
-- `client.ts` hydrates `.host` and sets `window.showcaseHydration` (`done`, `kept`: the first
-  server element is still in place, `error`).
-- `examples.ts` finds the example files; `angular-root.ts` wraps an Angular example in the same
-  `app-root` on both sides.
-- Solid is compiled with `ssr: true` (server code for the render, hydratable code for the browser);
-  its page carries `generateHydrationScript()`. `/@vite/client` is answered with a stub, because
-  Solid's development build imports `injectQuery` from it and the real client would try the
-  WebSocket this server does not have.
+The check builds the showcase with `hamur build --preset bun`, serves it with `hamur preview` on a free port and stops it when it
+ends. It marks each page's `<hamur-island>` `.host`, the element the interactions find the example in, and keeps the island's
+first element as the server rendered it: with `--ssr`, an example whose first element is not the same node after the island
+hydrated was rendered again instead of hydrated, and the check fails on it, on a hydration warning, on a console error, and on a
+warning the build logged while it prerendered the pages.
 
-What the check fails on and how each framework's warning was proved: `docs/design/05-showcase.md`
-(As built, BN-178).
+`package.json` is the workspace that holds `axe-core`, which `showcase-docs-check.ts` resolves from.

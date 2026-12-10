@@ -3,9 +3,6 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "scripts": {
-    "start": "node server.ts"
-  },
   "dependencies": {
     "@angular/common": "22.2.4",
     "@angular/compiler": "22.2.4",
