@@ -15,12 +15,11 @@ import {
   yearOf,
   type PostMeta,
 } from '../../lib/blog'
-import { NAME } from '../../lib/live'
 import '../../lib/blog.css'
 
 export default function Blog() {
   const { posts } = useData<{ posts: PostMeta[] }>()
-  useHead({ title: `Blog · ${NAME}`, meta: [{ name: 'description', content: BLOG_LEAD }] })
+  useHead({ title: `Blog`, meta: [{ name: 'description', content: BLOG_LEAD }] })
   const [fw, setFramework] = useFrameworkParam()
   const years = [...new Set(posts.map((p) => yearOf(p.date)))]
   const toc: TocItem[] =

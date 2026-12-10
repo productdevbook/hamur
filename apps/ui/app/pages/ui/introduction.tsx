@@ -13,7 +13,7 @@ import type { load } from './introduction.load'
 
 export default function UiIntro() {
   const { notice, count } = useData<Awaited<ReturnType<typeof load>>>()
-  useHead({ title: 'Introduction · UI · hamur', meta: [{ name: 'robots', content: 'noindex' }] })
+  useHead({ title: 'Introduction · UI', meta: [{ name: 'robots', content: 'noindex' }] })
   const [noticeOpen, setNoticeOpen] = useState(false)
   return (
     <UiLayout

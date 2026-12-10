@@ -1,5 +1,9 @@
+import css from '@hamur/css'
+import { fromVite } from '@hamur/vite-compat'
 import { defineConfig } from 'hamur'
 import { THEME_SCRIPT } from './app/lib/theme.ts'
+import { uiPreview } from './app/lib/ui-gate.ts'
+import { uiPostcss, uiSection } from './app/lib/ui-vite.ts'
 
 /**
  * Yuva Analytics on the site's own hosts only (hamur.dev and the old ui.productdevbook.com): a
@@ -11,12 +15,34 @@ export default defineConfig({
   framework: 'react',
   preset: 'cloudflare',
   extends: ['../ui-examples'],
+  modules: [css, fromVite(uiSection(uiPreview()))],
+  cssCompilers: { postcss: { plugins: uiPostcss() } },
   site: { url: 'https://hamur.dev', name: 'hamur' },
-  experimental: { islandLibraries: ['vue', 'svelte', 'solid', 'angular'] },
+  experimental: { islandLibraries: ['vue', 'svelte', 'solid', 'angular', 'html'], mcp: true },
   cloudflare: { observability: true },
-  prerender: { routes: ['/'], crawl: false },
+  prerender: {
+    routes: [
+      '/',
+      '/apply',
+      '/blog',
+      '/components',
+      '/compare',
+      '/llms.txt',
+      '/ui',
+      '/ui/cli',
+      '/ui/components',
+      '/ui/components/sonner',
+      '/ui/dark-mode',
+      '/ui/installation',
+      '/ui/introduction',
+      '/ui/themes',
+      '/ui/theming',
+    ],
+    crawl: false,
+  },
   app: {
     head: {
+      templateParams: { separator: '·' },
       htmlAttrs: { lang: 'en' },
       hydrationSafe: ['data-theme'],
       meta: [

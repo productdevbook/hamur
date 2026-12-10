@@ -22,7 +22,7 @@ const CALLS: [string, string][] = [
 export default function UiSonner() {
   const { item, tools } = useData<Awaited<ReturnType<typeof load>>>()
   useHead({
-    title: 'Sonner · UI · hamur',
+    title: 'Sonner · UI',
     meta: [
       { name: 'description', content: 'Toast stands in for shadcn’s Sonner.' },
       { name: 'robots', content: 'noindex' },

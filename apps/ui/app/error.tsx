@@ -9,7 +9,7 @@ export default function ErrorPage() {
   const [fw, setFramework] = useFrameworkParam()
   const { path } = useRoute()
   const title = `Something went wrong: ${path}`
-  useHead({ title: 'Something went wrong · hamur', meta: [{ name: 'robots', content: 'noindex' }] })
+  useHead({ title: 'Something went wrong', meta: [{ name: 'robots', content: 'noindex' }] })
   return (
     <DocsLayout
       framework={fw}

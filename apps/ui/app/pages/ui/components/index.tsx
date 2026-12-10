@@ -16,7 +16,7 @@ const groupId = (name: string) => `g-${name.toLowerCase().replace(/[^a-z0-9]+/g,
 
 export default function UiComponents() {
   const { items } = useData<Awaited<ReturnType<typeof load>>>()
-  useHead({ title: 'Components · UI · hamur', meta: [{ name: 'robots', content: 'noindex' }] })
+  useHead({ title: 'Components · UI', meta: [{ name: 'robots', content: 'noindex' }] })
   const byName = new Map(items.map((item) => [item.name, item]))
   const planned = new Set(UI_GROUPS.flatMap((g) => g.items))
   const more = items.filter((item) => !planned.has(item.name)).map((item) => item.name)

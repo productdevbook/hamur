@@ -34,7 +34,7 @@ const html = (text: string) =>
 export default function UiComponentPage() {
   const page = useData<Page>()
   useHead({
-    title: `${page.title} · UI · hamur`,
+    title: `${page.title} · UI`,
     meta: [
       { name: 'description', content: page.prose?.lead ?? '' },
       { name: 'robots', content: 'noindex' },

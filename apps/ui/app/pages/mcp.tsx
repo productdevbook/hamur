@@ -4,9 +4,11 @@
  */
 import { useHead } from '@hamur/adapter-react'
 import { Tabs } from '@hamur/ui-react/tabs'
+import type { ReactNode } from 'react'
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
 import { DocsLayout, useFrameworkParam, type TocItem } from '../components/DocsLayout'
 import { Code } from '../components/LivePreview'
+import { ScrollBox } from '../components/ScrollBox'
 import '../lib/info-pages.css'
 
 const MCP_URL = 'https://hamur.dev/api/mcp'
@@ -49,8 +51,127 @@ const CLIENTS: { id: string; label: string; lang: string; file?: string; note: s
   },
 ]
 
+const TOOLS: { name: string; input: ReactNode; answers: ReactNode }[] = [
+  {
+    name: 'search_components',
+    input: (
+      <>
+        <code>query</code>, <code>limit?</code> (1 to 20, default 8)
+      </>
+    ),
+    answers: (
+      <>
+        the best matching components, best first: <code>id</code>, <code>name</code>, <code>title</code>,{' '}
+        <code>group</code>, <code>description</code>, <code>parts</code>, the <code>libraries</code> it has
+        an example in, <code>path</code> and <code>url</code>
+      </>
+    ),
+  },
+  {
+    name: 'get_component',
+    input: (
+      <>
+        <code>component</code>, <code>library?</code>
+      </>
+    ),
+    answers: (
+      <>
+        its API as the page lists it: the <code>import</code>, and for each part the element it renders,
+        its <code>props</code> and <code>events</code> under the library&apos;s names, its data attributes
+        and CSS variables
+      </>
+    ),
+  },
+  {
+    name: 'get_example',
+    input: (
+      <>
+        <code>component</code>, <code>library?</code>
+      </>
+    ),
+    answers: (
+      <>
+        the example&apos;s <code>file</code>, <code>language</code> and <code>code</code>, as the page
+        shows it
+      </>
+    ),
+  },
+  {
+    name: 'get_install',
+    input: (
+      <>
+        <code>library</code>, <code>component?</code>
+      </>
+    ),
+    answers: (
+      <>
+        the <code>package</code> and the <code>command</code> that installs it; with a component, the{' '}
+        <code>import</code> that brings it in
+      </>
+    ),
+  },
+  {
+    name: 'search_docs',
+    input: (
+      <>
+        <code>query</code>, <code>limit?</code> (1 to 20, default 8)
+      </>
+    ),
+    answers: (
+      <>
+        the best matching sections of the component pages, best first, each with its page{' '}
+        <code>path</code>, <code>title</code>, <code>section</code>, <code>url</code> and{' '}
+        <code>score</code>
+      </>
+    ),
+  },
+  {
+    name: 'get_page',
+    input: (
+      <>
+        <code>path</code> (<code>/docs/dialog</code>, or the component&apos;s id), <code>library?</code>
+      </>
+    ),
+    answers: (
+      <>
+        the page&apos;s <code>title</code> and its <code>markdown</code> in that library, as the
+        page&apos;s Copy page action gives it
+      </>
+    ),
+  },
+  {
+    name: 'list_api',
+    input: (
+      <>
+        <code>symbol?</code> (<code>Dialog.Root</code>, or a component such as <code>Dialog</code>)
+      </>
+    ),
+    answers: (
+      <>
+        where the API reference documents it: <code>symbol</code>, <code>component</code>,{' '}
+        <code>path</code>, <code>anchor</code> and <code>url</code>; no <code>symbol</code> lists them all
+      </>
+    ),
+  },
+  {
+    name: 'format_bug_report',
+    input: (
+      <>
+        <code>title</code> and the fields of the bug form: <code>component</code>, <code>library</code>,{' '}
+        <code>browser</code>, <code>reproduction</code>
+      </>
+    ),
+    answers: (
+      <>
+        the <code>text</code> of the issue, a <code>link</code> that opens the form filled in, and in{' '}
+        <code>paste</code> the fields that were too long for the link
+      </>
+    ),
+  },
+]
+
 export default function Mcp() {
-  useHead({ title: 'MCP server · hamur', meta: [{ name: 'description', content: DESCRIPTION }] })
+  useHead({ title: 'MCP server', meta: [{ name: 'description', content: DESCRIPTION }] })
   const [fw, setFramework] = useFrameworkParam()
   return (
     <DocsLayout
@@ -109,7 +230,44 @@ export default function Mcp() {
         <h2 id="tools" className="u-h2">
           Tools
         </h2>
-        <p className="u-p">[tool list: to be filled in]</p>
+        <p className="u-p">
+          Every tool only reads. <code>library</code> is <code>react</code>, <code>vue</code>,{' '}
+          <code>svelte</code>, <code>solid</code>, <code>angular</code> or <code>web</code> (the custom
+          elements of <code>@hamur/ui-web</code>). Left out, it is <code>react</code>.
+        </p>
+        <ScrollBox label="Tools">
+        <table className="u-tbl">
+          <caption className="sr">Tools</caption>
+          <thead>
+            <tr>
+              <th scope="col">Tool</th>
+              <th scope="col">Input</th>
+              <th scope="col">Answers</th>
+            </tr>
+          </thead>
+          <tbody>
+            {TOOLS.map((t) => (
+              <tr key={t.name}>
+                <td>
+                  <code>{t.name}</code>
+                </td>
+                <td className="cp-muted">{t.input}</td>
+                <td className="cp-muted">{t.answers}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        </ScrollBox>
+        <p className="u-p">
+          A component is found by its id (<code>alert-dialog</code>), its name (<code>AlertDialog</code>,{' '}
+          <code>Alert Dialog</code>) or its page (<code>/docs/alert-dialog</code>). An example that lives
+          on another component&apos;s page, such as <code>filterable-menu</code>, is found by its own id.
+        </p>
+        <p className="u-p">
+          <code>format_bug_report</code> sends nothing to GitHub and stores nothing. A bug report is
+          public, so your agent shows you the text first and leaves out everything of your project; you
+          open the link and send it yourself.
+        </p>
       </div>
     </DocsLayout>
   )

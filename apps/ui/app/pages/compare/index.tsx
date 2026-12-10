@@ -11,7 +11,7 @@ import type { CompareIndexData } from './index.load'
  */
 export default function CompareIndex() {
   const { comparable } = useData<CompareIndexData>()
-  useHead({ title: 'Compare · hamur', meta: [{ name: 'robots', content: 'noindex' }] })
+  useHead({ title: 'Compare', meta: [{ name: 'robots', content: 'noindex' }] })
   const [fw, setFramework] = useFrameworkParam()
   const { navigate } = useRouter()
   useEffect(() => {

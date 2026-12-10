@@ -102,7 +102,7 @@ function ProvenSteps({
 
 export default function UiInstallation() {
   const { origin, apps, tools, utils } = useData<Awaited<ReturnType<typeof load>>>()
-  useHead({ title: 'Installation · UI · hamur', meta: [{ name: 'robots', content: 'noindex' }] })
+  useHead({ title: 'Installation · UI', meta: [{ name: 'robots', content: 'noindex' }] })
   // The tab the reader picked; it counts only while it belongs to the section's framework, so a
   // change in the header's menu shows that framework's first app.
   const [picked, setPicked] = useState<string | null>(null)

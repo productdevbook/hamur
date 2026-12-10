@@ -84,7 +84,7 @@ function asTyped(path: string) {
 }
 
 export default function NotFound() {
-  useHead({ title: 'Not found · hamur', meta: [{ name: 'robots', content: 'noindex' }] })
+  useHead({ title: 'Not found', meta: [{ name: 'robots', content: 'noindex' }] })
   const [fw, setFramework] = useFrameworkParam()
   const route = useRoute()
   const { navigate } = useRouter()

@@ -6,10 +6,10 @@ import { frameworkById, frameworks } from '../../../ui-showcase/src/site'
 import { hasWebExample, webFramework, type DocsFramework } from '../lib/web'
 
 const IN_APP =
-  /^\/(?:$|privacy$|brand$|apply$|components$|compare$|blog$|ui$|(?:docs|compare|blog|ui)\/)/
+  /^\/(?:$|mcp$|privacy$|brand$|apply$|components$|compare$|blog$|ui$|(?:docs|compare|blog|ui)\/)/
 
 /**
- * A link of the site (`/`, `/components`, `/docs/…`, `/compare/…`, `/blog/…`, `/apply`,
+ * A link of the site (`/`, `/components`, `/docs/…`, `/compare/…`, `/blog/…`, `/apply`, `/mcp`,
  * `/privacy`, `/brand`, and `/ui/…` where the section is built) navigates in the app, not with a reload.
  */
 export function useInAppLinks(after?: () => void) {

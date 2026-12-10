@@ -163,7 +163,7 @@ function FileBox({ name, code, lang }: { name: string; code: string; lang: strin
 
 export default function UiDarkMode() {
   const { variant } = useData<Awaited<ReturnType<typeof load>>>()
-  useHead({ title: 'Dark mode · UI · hamur', meta: [{ name: 'robots', content: 'noindex' }] })
+  useHead({ title: 'Dark mode · UI', meta: [{ name: 'robots', content: 'noindex' }] })
   return (
     <UiLayout
       section="Getting started"

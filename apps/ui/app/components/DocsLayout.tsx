@@ -98,6 +98,7 @@ const overview = (fw: string): NavEntry[] => [
   { label: 'Frameworks' },
   { label: 'Compare', href: '/compare' },
   { label: 'Blog', href: `/blog?framework=${fw}` },
+  { label: 'MCP', href: '/mcp' },
   { label: 'Releases' },
 ]
 /**

@@ -172,7 +172,7 @@ function Smallest({ asset, size, note }: { asset: BrandAsset; size: number; note
 }
 
 export default function Brand() {
-  useHead({ title: 'Brand · hamur', meta: [{ name: 'description', content: DESCRIPTION }] })
+  useHead({ title: 'Brand', meta: [{ name: 'description', content: DESCRIPTION }] })
   const [fw, setFramework] = useFrameworkParam()
   const [copied, copy] = useCopied()
   const label = (key: string, idle: string) =>

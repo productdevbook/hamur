@@ -38,7 +38,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 
 export default function Privacy() {
   useHead({
-    title: 'Privacy and terms · hamur',
+    title: 'Privacy and terms',
     meta: [{ name: 'description', content: DESCRIPTION }],
   })
   const [fw, setFramework] = useFrameworkParam()

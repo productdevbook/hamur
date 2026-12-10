@@ -8,7 +8,7 @@ import { pages } from '../../lib/pages'
  * `/docs/<id>/`, which redirects again when the id is an example on another page.
  */
 export default function DocsIndex() {
-  useHead({ title: 'Docs · hamur' })
+  useHead({ title: 'Docs' })
   const { navigate } = useRouter()
   const [fw, setFramework] = useFrameworkParam()
   useEffect(() => {

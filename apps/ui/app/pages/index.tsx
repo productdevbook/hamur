@@ -25,7 +25,7 @@ import { groups, pages } from '../lib/pages'
 import { runtimeVersion } from '../lib/runtimes'
 import { hrefOf } from '../lib/sections'
 import { Stage } from '../components/Stage'
-import { hasWebExample, isWeb, mountWeb, readWebExample, webFramework, type DocsFramework } from '../lib/web'
+import { hasWebExample, isWeb, webExampleOf, webFramework, type DocsFramework } from '../lib/web'
 import '../lib/home.css'
 
 const DESCRIPTION =
@@ -53,7 +53,9 @@ const TOC: TocItem[] = [
 
 export default function Home() {
   const d = useData<HomeData>()
-  useHead({ title: 'hamur · Unstyled UI for every framework', meta: [{ name: 'description', content: DESCRIPTION }] })
+  useHead({
+    title: 'Unstyled UI for every framework',
+    titleTemplate: '%site.name %separator %s', meta: [{ name: 'description', content: DESCRIPTION }] })
   const [fw, setFramework] = useFrameworkParam()
   const { navigate } = useRouter()
   // Links from the showcase's first site (`/?framework=vue&component=dialog`) open the docs.
@@ -189,33 +191,12 @@ const DEMOS = [
   { label: 'Dialog', file: 'Dialog' },
 ]
 
+function WebDemo({ file }: { file: string }) {
+  const Web = webExampleOf(file)
+  return <div className="u-row hp-card-body">{Web && <Web />}</div>
+}
+
 function Preview({ fw, setFramework }: { fw: DocsFramework; setFramework: (id: string) => void }) {
-  const hosts = useRef<(HTMLDivElement | null)[]>([])
-
-  // Web has no server render: its examples mount in the browser, as their markup and script.
-  useEffect(() => {
-    if (!isWeb(fw)) return
-    const boxes = hosts.current.slice(0, DEMOS.length)
-    const cleanups: (() => void)[] = []
-    let live = true
-    void (async () => {
-      const sources = await Promise.all(DEMOS.map((demo) => readWebExample(demo.file)))
-      for (const [i, html] of sources.entries()) {
-        const box = boxes[i]
-        if (!live || !box) return
-        const target = document.createElement('div')
-        target.className = 'hp-host'
-        box.replaceChildren(target)
-        cleanups.push(await mountWeb(target, html))
-      }
-    })().catch((error) => console.error(error))
-    return () => {
-      live = false
-      for (const stop of cleanups.splice(0)) stop()
-      for (const box of boxes) box?.replaceChildren()
-    }
-  }, [fw])
-
   return (
     <section aria-label="Live preview" className="u-card u-mt hp-preview">
       <Tabs.Root value={fw.id} onValueChange={(v) => v !== fw.id && setFramework(String(v))}>
@@ -234,16 +215,11 @@ function Preview({ fw, setFramework }: { fw: DocsFramework; setFramework: (id: s
           aria-label={`Examples in ${fw.label}`}
         >
           <div className="hp-cards">
-            {DEMOS.map((demo, i) => (
+            {DEMOS.map((demo) => (
               <div key={demo.file} className="hp-card">
                 <div className="u-meta">{demo.label}</div>
                 {isWeb(fw) ? (
-                  <div
-                    className="u-row hp-card-body"
-                    ref={(el) => {
-                      hosts.current[i] = el
-                    }}
-                  />
+                  <WebDemo file={demo.file} />
                 ) : (
                   <Stage file={demo.file} library={fw.id} className="u-row hp-card-body" />
                 )}

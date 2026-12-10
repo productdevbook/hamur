@@ -22,7 +22,7 @@ function useHydrated() {
 
 export default function UiThemes() {
   const { presets, origin, tools } = useData<Awaited<ReturnType<typeof load>>>()
-  useHead({ title: 'Themes · UI · hamur', meta: [{ name: 'robots', content: 'noindex' }] })
+  useHead({ title: 'Themes · UI', meta: [{ name: 'robots', content: 'noindex' }] })
   const hydrated = useHydrated()
   return (
     <UiLayout

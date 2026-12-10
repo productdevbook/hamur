@@ -26,7 +26,8 @@ import type { load } from './index.load'
 
 /** The page's head. */
 const HEAD = {
-  title: 'UI · hamur · Styled components for every framework',
+  title: 'UI',
+  titleTemplate: '%s %separator %site.name %separator Styled components for every framework',
   meta: [
     {
       name: 'description',

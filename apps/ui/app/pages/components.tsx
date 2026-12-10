@@ -43,7 +43,7 @@ const groupId = (name: string) => `g-${name.toLowerCase().replace(/[^a-z0-9]+/g,
 
 export default function Components() {
   const { parts } = useData<ComponentsData>()
-  useHead({ title: 'Components · hamur', meta: [{ name: 'description', content: DESCRIPTION }] })
+  useHead({ title: 'Components', meta: [{ name: 'description', content: DESCRIPTION }] })
   const [fw, setFramework] = useFrameworkParam()
   const { query: search } = useRoute()
   const [query, setQuery] = useState('')

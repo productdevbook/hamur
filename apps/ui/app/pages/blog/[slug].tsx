@@ -13,12 +13,11 @@ import { GITHUB_URL } from '../../../../ui-showcase/src/layout'
 import { DocsLayout, useFrameworkParam, type RailLink } from '../../components/DocsLayout'
 import { PostTags } from '../../components/PostTags'
 import { blogHref, longDate, readingTime, type Post } from '../../lib/blog'
-import { NAME } from '../../lib/live'
 import '../../lib/blog.css'
 
 export default function BlogPost() {
   const post = useData<Post>()
-  useHead({ title: `${post.title} · ${NAME}`, meta: [{ name: 'description', content: post.description }] })
+  useHead({ title: `${post.title}`, meta: [{ name: 'description', content: post.description }] })
   const [fw, setFramework] = useFrameworkParam()
   const [copied, onProseClick] = useCopyCode()
   const links: RailLink[] = [

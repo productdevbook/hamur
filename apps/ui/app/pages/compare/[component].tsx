@@ -105,7 +105,7 @@ const Dot = ({ id }: { id: string }) => (
 export default function ComparePage() {
   const info = useData<CompareData>()
   useHead({
-    title: `Compare ${info.label} · hamur`,
+    title: `Compare ${info.label}`,
     meta: [
       {
         name: 'description',

@@ -12,7 +12,7 @@ import { Button } from '@hamur/ui-react/button'
 import { Collapsible } from '@hamur/ui-react/collapsible'
 import { Tabs } from '@hamur/ui-react/tabs'
 import { Toast } from '@hamur/ui-react/toast'
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { track } from '../../../ui-showcase/src/api'
 import { withoutPlay } from '../../../ui-showcase/src/examples/play-source'
 import { frameworks } from '../../../ui-showcase/src/site'
@@ -30,7 +30,7 @@ import { hasExample, setPlay, type Library } from '../lib/examples'
 import { runtimeVersion } from '../lib/runtimes'
 import { animationCss, type Ctx, type ExampleTab } from '../lib/sections'
 import { shownSource } from '../lib/source'
-import { hasWebExample, isWeb, mountWeb, readWebExample, webFramework, type DocsFramework } from '../lib/web'
+import { hasWebExample, isWeb, webExampleOf, webFramework, type DocsFramework } from '../lib/web'
 import { Stage } from './Stage'
 
 /* Copy feedback. */
@@ -98,33 +98,6 @@ export function Code({ code, lang, id }: { code: string; lang: string; id?: stri
   )
 }
 
-/* Web. */
-
-/** Mounts a Web example's markup and script into `host` in the browser; Web has no server render. */
-function useWeb(fw: DocsFramework, file: string | null, host: RefObject<HTMLDivElement | null>) {
-  useEffect(() => {
-    const box = host.current
-    if (!box || !file || !isWeb(fw)) return
-    let live = true
-    let cleanup: (() => void) | undefined
-    void (async () => {
-      const html = await readWebExample(file)
-      if (!live) return
-      const target = document.createElement('div')
-      target.className = 'cp-host'
-      box.replaceChildren(target)
-      const done = await mountWeb(target, html)
-      if (live) cleanup = done
-      else done()
-    })().catch((error) => console.error(error))
-    return () => {
-      live = false
-      cleanup?.()
-      box.replaceChildren()
-    }
-  }, [fw, file, host])
-}
-
 /* The preview. */
 
 export function Preview({
@@ -141,7 +114,6 @@ export function Preview({
 }) {
   const web = isWeb(fw)
   const data = web ? null : ctx.data
-  const hostRef = useRef<HTMLDivElement>(null)
   const file =
     ctx.comp.file && (web ? hasWebExample(ctx.comp.file) : hasExample(fw.id as Library, ctx.comp.file))
       ? ctx.comp.file
@@ -174,7 +146,7 @@ export function Preview({
     setPlay(library, rootPlan(data, root, library, (label, args) => onEventRef.current(label, args)))
     return () => setPlay(library, {})
   }, [fw.id, web, data, root])
-  useWeb(fw, web ? file : null, hostRef)
+  const Web = web && file ? webExampleOf(file) : null
   const readout = pairs
     .map((p) => `${p.name} = ${showValue(p.key in state ? state[p.key] : p.initial)}`)
     .join(' · ')
@@ -220,7 +192,7 @@ export function Preview({
           data-stage=""
         >
           {web ? (
-            <div ref={hostRef} className="cp-mount" />
+            <div className="cp-mount">{Web && <Web />}</div>
           ) : (
             ctx.comp.file && <Stage file={ctx.comp.file} library={fw.id} className="cp-mount" />
           )}

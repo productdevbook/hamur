@@ -132,7 +132,7 @@ function Stage({ id, children }: { id: string; children: React.ReactNode }) {
 
 export default function UiTypography() {
   useHead({
-    title: 'Typography · UI · hamur',
+    title: 'Typography · UI',
     meta: [
       { name: 'description', content: 'Headings, text, lists and code styled with the theme’s classes.' },
       { name: 'robots', content: 'noindex' },

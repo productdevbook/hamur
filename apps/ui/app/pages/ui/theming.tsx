@@ -24,7 +24,7 @@ const ADD_TOKEN = `:root {
 
 export default function UiTheming() {
   const { light, dark, base, origin, tools } = useData<Awaited<ReturnType<typeof load>>>()
-  useHead({ title: 'Theming · UI · hamur', meta: [{ name: 'robots', content: 'noindex' }] })
+  useHead({ title: 'Theming · UI', meta: [{ name: 'robots', content: 'noindex' }] })
   // The tokens base.css maps, in its order, then any the theme sets that it does not map (radius).
   const mapped = new Map(base.colors.map((c) => [c.token, c.utility]))
   const names = [

@@ -64,9 +64,9 @@ export default function DocsPage() {
   const data = useData<DocsPageData | Redirect>()
   useHead(
     'redirect' in data
-      ? { title: 'Moved · hamur', meta: [{ name: 'robots', content: 'noindex' }] }
+      ? { title: 'Moved', meta: [{ name: 'robots', content: 'noindex' }] }
       : {
-          title: `${pageOf(data.id)?.label ?? 'Component'} · hamur`,
+          title: `${pageOf(data.id)?.label ?? 'Component'}`,
           meta: [{ name: 'description', content: plain(data.content?.sections.get('Intro') ?? '') }],
         },
   )

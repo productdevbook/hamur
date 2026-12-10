@@ -53,7 +53,7 @@ const NEXT = [
 export default function Apply() {
   const { components, dialogReact } = useData<ApplyData>()
   useHead({
-    title: 'Apply for early access · hamur',
+    title: 'Apply for early access',
     meta: [{ name: 'description', content: DESCRIPTION }],
   })
   const [fw, setFramework] = useFrameworkParam()

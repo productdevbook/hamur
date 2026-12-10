@@ -22,7 +22,7 @@ const HOLDS: Record<string, string> = {
 
 export default function UiCli() {
   const { origin, tools, layout, dialog, versions } = useData<Awaited<ReturnType<typeof load>>>()
-  useHead({ title: 'CLI · UI · hamur', meta: [{ name: 'robots', content: 'noindex' }] })
+  useHead({ title: 'CLI · UI', meta: [{ name: 'robots', content: 'noindex' }] })
   return (
     <UiLayout
       section="Getting started"
