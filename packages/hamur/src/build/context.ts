@@ -131,7 +131,7 @@ export interface Manifest {
   root?: { js: string[]; css: string[] }
   /** The islands runtime `#hamur/islands`, and the assets of each island chunk (`islands/Counter`) and directive module (`island-directives/visible`) by key; only when an island page and an island exist. */
   islands?: { runtime?: string; js: string[]; chunks: Record<string, { js: string[]; css: string[] }> }
-  /** The route names, `layout:<name>`, `:not-found` (the root not-found page) and `root` (the app root, plugins and error page) whose module graph, dynamic imports included, reaches an island of a library folder: such a page is buffered and loads `islands-runtime`. */
+  /** The route names, `layout:<name>`, `<name>:not-found` (a route's not-found components) and `:not-found` (the root not-found page), held only on a miss or a failure, and `root` (the app root, plugins and error page) whose module graph, dynamic imports included, reaches an island of a library folder: such a page is buffered and loads `islands-runtime`. */
   foreignIslands?: string[]
   /**
    * Every client JS file a record's `js` names and every file those import statically, in chunk specifier order, and by position the positions

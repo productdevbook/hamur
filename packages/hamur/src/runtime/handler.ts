@@ -2255,6 +2255,7 @@ export function createAppHandler({
       // An island page's runtime script, stylesheets and payload depend on the islands its whole render wrote.
       // A shell's held values never settle, so its render streams and is read until the adapter waits on them.
       // A page holding a foreign island is sent whole, as its islands' heads, stylesheets and chunks are known only at the end.
+      const missed = lost !== undefined || failure !== undefined
       const foreign =
         !islandPage &&
         serverRendered &&
@@ -2262,8 +2263,8 @@ export function createAppHandler({
           (key) =>
             key === "root" ||
             key === `layout:${layout}` ||
-            (key === ":not-found" && lost !== undefined) ||
-            chain.some((entry) => entry.name === key),
+            (missed && key === ":not-found") ||
+            chain.some((entry) => entry.name === key || (missed && key === `${entry.name}:not-found`)),
         )
       const streaming =
         building !== undefined ||

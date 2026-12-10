@@ -218,7 +218,7 @@ describe("records of their own files and the chunk table", () => {
     ])
   })
 
-  test("foreignIslands holds what reaches an island reference: a dynamic import, a slot's page under its owner, the root not-found page; a dynamic import of another page is that page's", () => {
+  test("foreignIslands holds what reaches an island reference: a dynamic import, a slot's page under its owner, a not-found component apart from its page; a dynamic import of another page is that page's", () => {
     const withInputs = (base: Outputs[string], inputs: string[]): Outputs[string] => ({
       ...base,
       inputs: Object.fromEntries(inputs.map((input) => [input, { bytesInOutput: 1 }])),
@@ -237,6 +237,7 @@ describe("records of their own files and the chunk table", () => {
     }
     const owner: RouteRecord = {
       ...page("owner"),
+      notFound: "/app/pages/_not-found.ts",
       slots: { side: { routes: [{ ...page("panel"), file: "/app/pages/@side/panel.ts" }], intercepts: [] } },
     }
     const seen: Array<[string, string[]]> = []
@@ -248,7 +249,7 @@ describe("records of their own files and the chunk table", () => {
       reference: (input) => (input === vue ? "vue" : undefined),
       onForeign: (key, libraries) => void seen.push([key, libraries]),
     })
-    expect(manifest.foreignIslands?.toSorted()).toEqual([":not-found", "held", "lazy", "owner"])
+    expect(manifest.foreignIslands?.toSorted()).toEqual([":not-found", "held", "lazy", "owner", "owner:not-found"])
     expect(seen).toContainEqual(["lazy", ["vue"]])
   })
 

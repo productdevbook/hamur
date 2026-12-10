@@ -220,15 +220,9 @@ export function createManifest({
     const visit = (list: RouteRecord[], owner?: string) => {
       for (const route of list) {
         const key = owner ?? route.name
-        for (const file of [
-          pageFile(route),
-          route.template,
-          route.error,
-          route.notFound,
-          route.outletNotFound,
-          route.pending,
-        ])
-          add(key, file)
+        for (const file of [pageFile(route), route.template, route.error, route.pending]) add(key, file)
+        // A route's not-found component renders only on a miss or a failure below it.
+        for (const file of [route.notFound, route.outletNotFound]) add(`${key}:not-found`, file)
         for (const slot of Object.values(route.slots ?? {})) {
           add(key, slot.default)
           visit(slot.routes, key)
