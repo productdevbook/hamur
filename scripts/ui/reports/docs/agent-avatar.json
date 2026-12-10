@@ -1,0 +1,694 @@
+{
+  "component": "AgentAvatar",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "primitive": "packages/ui-dom/src/agent-avatar.ts"
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/agent-avatar/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/agent-avatar/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/agent-avatar/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/agent-avatar/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/agent-avatar/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Face",
+      "export": "AgentAvatarFace",
+      "description": "The canvas the face is drawn on, hidden from assistive technology. CSS sizes it, and its\ncolour is `--agent-avatar-color` or the CSS `color`. Optional: anything else in the Root can\nread `data-state` and `data-motion`.\nRenders a `<canvas>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: AgentAvatarFaceState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: AgentAvatarFaceState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, AgentAvatarFaceState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-agent-avatar-face",
+      "dataAttributes": [
+        {
+          "name": "data-state",
+          "description": "The state as given."
+        },
+        {
+          "name": "data-motion",
+          "description": "The motion in use: `full`, `calm` or `still`."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": [
+        {
+          "name": "--agent-avatar-color",
+          "description": "The colour of the face. Without it the face takes the CSS `color`.",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "Root",
+      "export": "AgentAvatarRoot",
+      "description": "Groups all parts of the avatar: an `img` named by the agent and its state, with a polite\nstatus region as its last child. Renders a `<div>` element.",
+      "props": [
+        {
+          "name": "state",
+          "type": "AgentAvatarState | (string & {})",
+          "default": null,
+          "required": true,
+          "description": "What the agent is doing: `idle`, `listening`, `thinking`, `working`, `speaking`, `done`,\n`error` or `asleep`. A state of your own draws the face of `idle` and takes its name from\n`labels`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "state",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "state",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "state",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "state",
+              "via": "input"
+            },
+            "solid": {
+              "name": "state",
+              "via": "prop"
+            },
+            "web": {
+              "name": "state",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The agent's name, said in the accessible name and the announcements. Defaults to\n`labels.name`, `Agent`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "name",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "name",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "name",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "name",
+              "via": "input"
+            },
+            "solid": {
+              "name": "name",
+              "via": "prop"
+            },
+            "web": {
+              "name": "name",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "AgentAvatarLabelOverrides",
+          "default": null,
+          "required": false,
+          "description": "The texts, in English by default: one per state, with `{name}` for the name, and `name`.\nA key that is not a state names a state of your own.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "motion",
+          "type": "\"auto\" | \"full\" | \"calm\" | \"still\"",
+          "default": "'auto'",
+          "required": false,
+          "description": "`auto` follows the person's reduced motion setting live, `calm` when it is set; `full` moves\nas designed, `calm` is slower and keeps the face without the hops, tilts and shakes, `still`\ndraws one frame per state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "motion",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "motion",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "motion",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "motion",
+              "via": "input"
+            },
+            "solid": {
+              "name": "motion",
+              "via": "prop"
+            },
+            "web": {
+              "name": "motion",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "speed",
+          "type": "number",
+          "default": "1",
+          "required": false,
+          "description": "Multiplies the pace of the animation, 0 to 4; `0` is `still`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "speed",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "speed",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "speed",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "speed",
+              "via": "input"
+            },
+            "solid": {
+              "name": "speed",
+              "via": "prop"
+            },
+            "web": {
+              "name": "speed",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "seed",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "From 0 to 1: moves the blinks and the phases, so a row of avatars does not move together.\nEach avatar has its own by default.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "seed",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "seed",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "seed",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "seed",
+              "via": "input"
+            },
+            "solid": {
+              "name": "seed",
+              "via": "prop"
+            },
+            "web": {
+              "name": "seed",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "look",
+          "type": "Partial<AgentAvatarLook>",
+          "default": null,
+          "required": false,
+          "description": "Where the eyes look, `x` and `y` from -1 to 1. The component adds no listener: wire it to a\npointer, a caret or anything else.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "look",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "look",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "look",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "look",
+              "via": "input"
+            },
+            "solid": {
+              "name": "look",
+              "via": "prop"
+            },
+            "web": {
+              "name": "look",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "announce",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether a state that holds is said in the status region. Turn it off when the page already\nprints the state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "announce",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "announce",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "announce",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "announce",
+              "via": "input"
+            },
+            "solid": {
+              "name": "announce",
+              "via": "prop"
+            },
+            "web": {
+              "name": "announce",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "announceDelay",
+          "type": "number",
+          "default": "1000",
+          "required": false,
+          "description": "The milliseconds a state must hold before it is said; `done` and `error` are said at once.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "announceDelay",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "announceDelay",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "announceDelay",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "announceDelay",
+              "via": "input"
+            },
+            "solid": {
+              "name": "announceDelay",
+              "via": "prop"
+            },
+            "web": {
+              "name": "announce-delay",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "decorative",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the face only decorates a state the page says in text: no role, no name, no\nstatus region.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "decorative",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "decorative",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "decorative",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "decorative",
+              "via": "input"
+            },
+            "solid": {
+              "name": "decorative",
+              "via": "prop"
+            },
+            "web": {
+              "name": "decorative",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: AgentAvatarRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: AgentAvatarRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, AgentAvatarRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-agent-avatar",
+      "dataAttributes": [
+        {
+          "name": "data-state",
+          "description": "The state as given."
+        },
+        {
+          "name": "data-motion",
+          "description": "The motion in use: `full`, `calm` or `still`."
+        },
+        {
+          "name": "data-decorative",
+          "description": "Present when the avatar only decorates."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "web:Status:extra",
+      "message": "web has a Status part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}
