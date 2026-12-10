@@ -1781,6 +1781,22 @@
             },
             {
               "kind": "field",
+              "name": "pressedChangeAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onPressedChange` with the new value and its details, which carry a `signal`. While its promise is pending, the toggle shows the new value and has `data-pending`; when it rejects, the toggle shows the last confirmed value again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `pressedChangeAction` fails. Without it, the error is reported with `reportError`."
+            },
+            {
+              "kind": "field",
               "name": "disabled",
               "type": {
                 "text": "boolean"
@@ -3327,6 +3343,22 @@
             },
             {
               "kind": "field",
+              "name": "checkedChangeAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onCheckedChange` with the new value and its details, which carry a `signal`. While its promise is pending, the checkbox shows the new value and its parts have `data-pending`; when it rejects, the checkbox shows the last confirmed value again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `checkedChangeAction` fails. Without it, the error is reported with `reportError`."
+            },
+            {
+              "kind": "field",
               "name": "disabled",
               "type": {
                 "text": "boolean"
@@ -3501,6 +3533,22 @@
                 "text": "unknown"
               },
               "description": "The current value; a write changes it with no `valuechange` event. Names of the checkboxes in the group that should be ticked."
+            },
+            {
+              "kind": "field",
+              "name": "valueChangeAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the group shows the new value and has `data-pending`; when it rejects, the group shows the last confirmed value again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`."
             },
             {
               "kind": "field",
@@ -4192,6 +4240,22 @@
             },
             {
               "kind": "field",
+              "name": "valueChangeAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the group shows the new value and has `data-pending`; when it rejects, the group shows the last confirmed value again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`."
+            },
+            {
+              "kind": "field",
               "name": "disabled",
               "type": {
                 "text": "boolean"
@@ -4318,6 +4382,22 @@
                 "text": "unknown"
               },
               "description": "The current value; a write changes it with no `valuechange` event. The controlled value of the radio item that should be currently selected."
+            },
+            {
+              "kind": "field",
+              "name": "valueChangeAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the group shows the new value and has `data-pending`; when it rejects, the group shows the last confirmed value again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`."
             },
             {
               "kind": "field",
@@ -6241,6 +6321,22 @@
               },
               "default": "0",
               "description": "The current value; a write changes it with no `valuechange` event. The value of the currently active `Tab`. Use when the component is controlled.\nWhen the value is `null`, no Tab will be active."
+            },
+            {
+              "kind": "field",
+              "name": "valueChangeAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onValueChange` with the new value and its details, which carry a `signal`. It runs for a change the user makes, not for an automatic fallback. While its promise is pending, the tabs show the new value and their parts have `data-pending`; when it rejects, the tabs show the last confirmed value again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`."
             },
             {
               "kind": "field",
@@ -21465,6 +21561,22 @@
                 "text": "unknown"
               },
               "description": "The current value; a write changes it with no `valuechange` event. The controlled value of the radio item that should be currently selected."
+            },
+            {
+              "kind": "field",
+              "name": "valueChangeAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the group shows the new value and has `data-pending`; when it rejects, the group shows the last confirmed value again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`."
             },
             {
               "kind": "field",

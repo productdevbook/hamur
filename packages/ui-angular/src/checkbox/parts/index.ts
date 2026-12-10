@@ -11,6 +11,7 @@ import type { ClassNameInput, StyleInput } from '../../internals/hostProps'
 import type { RefInput } from '../../internals/refs'
 import { injectPart, providePrimitive } from '../../internals/primitive'
 import { injectFormControl } from '../../internals/primitiveForm'
+import { actionTransform } from '../../internals/actionTransform'
 import { injectCheckboxRoot } from '../checkboxParts'
 
 type Options = OptionsOf<PrimitiveOptions<typeof PRIMITIVE>>
@@ -48,6 +49,7 @@ export type CheckboxRootState = SlotStateOf<typeof PRIMITIVE, 'root'>
     '[attr.data-disabled]': "part.attr('data-disabled')",
     '[attr.data-readonly]': "part.attr('data-readonly')",
     '[attr.data-required]': "part.attr('data-required')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.id]': 'part.id()',
   },
 })
@@ -63,6 +65,15 @@ export class CheckboxRoot {
   readonly defaultChecked = input<boolean | undefined, unknown>(undefined, {
     transform: booleanAttribute,
   })
+  /** An async function run after `onCheckedChange` with the new value and its details, which carry a `signal`. While its promise is pending, the checkbox shows the new value and its parts have `data-pending`; when it rejects, the checkbox shows the last confirmed value again. */
+  readonly checkedChangeAction = input<
+    NonNullable<Options['checkedChangeAction']> | undefined,
+    NonNullable<Options['checkedChangeAction']> | undefined
+  >(undefined, {
+    transform: actionTransform<NonNullable<Options['checkedChangeAction']> | undefined>(),
+  })
+  /** Called with the reason when `checkedChangeAction` fails. Without it, the error is reported with `reportError`. */
+  readonly onActionError = input<NonNullable<Options['onActionError']> | undefined>(undefined)
   /** Whether the component should ignore user interaction. */
   readonly disabled = input<boolean, unknown>(false, { transform: booleanAttribute })
   /** Whether the user should be unable to tick or untick the checkbox. */
@@ -120,6 +131,7 @@ export type CheckboxIndicatorState = SlotStateOf<typeof PRIMITIVE, 'indicator'>
     '[attr.data-disabled]': "part.attr('data-disabled')",
     '[attr.data-readonly]': "part.attr('data-readonly')",
     '[attr.data-required]': "part.attr('data-required')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.data-starting-style]': "part.attr('data-starting-style')",
     '[attr.data-ending-style]': "part.attr('data-ending-style')",
   },

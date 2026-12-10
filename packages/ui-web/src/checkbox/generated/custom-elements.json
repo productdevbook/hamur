@@ -147,6 +147,22 @@
             },
             {
               "kind": "field",
+              "name": "checkedChangeAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onCheckedChange` with the new value and its details, which carry a `signal`. While its promise is pending, the checkbox shows the new value and its parts have `data-pending`; when it rejects, the checkbox shows the last confirmed value again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `checkedChangeAction` fails. Without it, the error is reported with `reportError`."
+            },
+            {
+              "kind": "field",
               "name": "disabled",
               "type": {
                 "text": "boolean"

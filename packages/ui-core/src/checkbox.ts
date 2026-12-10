@@ -24,6 +24,14 @@ export interface CheckboxState {
   indeterminate: boolean
 }
 
+/** The state `checkedChangeAction` adds (decision 210). */
+export interface CheckboxActionState {
+  /** Whether a `checkedChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last run failed, until the next change starts. */
+  actionError: unknown
+}
+
 /** `data-indeterminate` comes from the `indeterminate` state key, so it replaces `data-checked`. */
 export function getCheckboxStateAttributesMapping(state: {
   indeterminate: boolean

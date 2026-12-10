@@ -221,7 +221,7 @@ class ActionKey implements ControlledKey {
     callback?.(value, details)
     if (!details.isCanceled) change.beforeWrite?.(details)
     if (details.isCanceled) return undefined
-    if (!this.request(value, details)) this.base.set(value)
+    if (change.automatic || !this.request(value, details)) this.base.set(value)
     return details
   }
 

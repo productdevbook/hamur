@@ -4,6 +4,23 @@
 
 A component for toggling between related panels on the same page. One tab is active at a time and shows its panel; an indicator can follow the active tab.
 
+Tabs that save to a server take `valueChangeAction`: an async function called after `onValueChange` with the new value and the same details, plus a `signal`. While its promise is pending, the tabs show the new value and every part gets `data-pending`. The action runs for a change the user makes, not for the automatic fallback to an enabled tab. When it resolves, the value is kept; when it rejects or throws, the tabs show the last confirmed value again and `onActionError` is called with the reason (without it, the browser's reportError gets it). A change made while one is pending waits for it, and a later change replaces the waiting one. `details.cancel()` in `onValueChange` stops the action. A controlled tabs shows its `value` prop again once nothing is pending, so update your state inside the action. In React the action runs inside a Transition (startTransition).
+
+```tsx
+<Tabs.Root
+  defaultValue="overview"
+  valueChangeAction={async (tab, { signal }) => {
+    await fetch('/api/last-tab', { method: 'PUT', body: JSON.stringify({ tab }), signal })
+  }}
+  onActionError={() => setError('Could not save. The tabs are back to the last saved tab.')}
+>
+  <Tabs.List>
+    <Tabs.Tab value="overview">Overview</Tabs.Tab>
+    <Tabs.Tab value="billing">Billing</Tabs.Tab>
+  </Tabs.List>
+</Tabs.Root>
+```
+
 ## Pattern
 
 Tabs (manual activation by default)
@@ -28,6 +45,9 @@ Tabs (manual activation by default)
 | Panel     | `role="tabpanel"`, `aria-labelledby` to its tab               | the panel is read with the tab's name                                   |
 | Panel     | `tabindex="0"` while active                                   | keyboard users can reach a panel that has no focusable content          |
 | Indicator | `role="presentation"`                                         | the moving highlight is not read                                        |
+
+- Pending sets no `aria-busy` and announces nothing, and pending tabs stay focusable and operable.
+- A rejected action rolls the tabs back, which a screen reader reads as a plain state change. Describe the failure in text (WCAG 3.3.1) that assistive technology reads without moving focus (WCAG 4.1.3): render it in the Field's error, or call `announce(text, 'assertive')` from [Live Announcer](live-announcer) in `onActionError`. A visible "Saving…" or "Saved" is yours to announce politely.
 
 ## Focus order
 

@@ -1,8 +1,9 @@
-import type { ChangeEventDetails, CheckboxState, FieldRootState } from '@hamur/ui-core'
+import type { ActionDetails, ChangeEventDetails } from '@hamur/ui-core'
+import type { CheckboxActionState, CheckboxState, FieldRootState } from '@hamur/ui-core'
 import type { PartProps } from '../internals/primitive.svelte'
 import type { TransitionStatus } from '../internals/internals.svelte'
 
-export type CheckboxRootState = FieldRootState & CheckboxState
+export type CheckboxRootState = FieldRootState & CheckboxState & CheckboxActionState
 
 export type CheckboxRootChangeEventReason = 'none'
 export type CheckboxRootChangeEventDetails = ChangeEventDetails<'none'>
@@ -39,6 +40,16 @@ export interface CheckboxRootProps extends PartProps<CheckboxRootState> {
   onCheckedChange?:
     | ((checked: boolean, details: CheckboxRootChangeEventDetails) => void)
     | undefined
+  /**
+   * An async function run after `onCheckedChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the checkbox shows the new value and its parts have
+   * `data-pending`; when it rejects, the checkbox shows the last confirmed value again.
+   */
+  checkedChangeAction?:
+    | ((checked: boolean, details: ActionDetails<CheckboxRootChangeEventDetails>) => unknown)
+    | undefined
+  /** Called with the reason when `checkedChangeAction` fails. Without it, the error is reported with `reportError`. */
+  onActionError?: ((error: unknown, details: CheckboxRootChangeEventDetails) => void) | undefined
   /**
    * Whether the user should be unable to tick or untick the checkbox.
    * @default false

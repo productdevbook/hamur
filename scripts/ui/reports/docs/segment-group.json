@@ -1203,6 +1203,54 @@
       "message": "web Item lacks `inputRef`",
       "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
       "tracked": null
+    },
+    {
+      "id": "vue:Root:valueChangeAction:extra",
+      "message": "vue Root declares `valueChangeAction`, which React does not",
+      "allowed": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
+      "tracked": null
+    },
+    {
+      "id": "vue:Root:onActionError:extra",
+      "message": "vue Root declares `onActionError`, which React does not",
+      "allowed": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
+      "tracked": null
+    },
+    {
+      "id": "svelte:Root:valueChangeAction:extra",
+      "message": "svelte Root declares `valueChangeAction`, which React does not",
+      "allowed": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
+      "tracked": null
+    },
+    {
+      "id": "svelte:Root:onActionError:extra",
+      "message": "svelte Root declares `onActionError`, which React does not",
+      "allowed": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Root:valueChangeAction:extra",
+      "message": "angular Root declares `valueChangeAction`, which React does not",
+      "allowed": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Root:onActionError:extra",
+      "message": "angular Root declares `onActionError`, which React does not",
+      "allowed": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:valueChangeAction:extra",
+      "message": "web Root declares `valueChangeAction`, which React does not",
+      "allowed": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:onActionError:extra",
+      "message": "web Root declares `onActionError`, which React does not",
+      "allowed": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
+      "tracked": null
     }
   ],
   "upstream": []

@@ -31,8 +31,8 @@
           "gzip": 83979
         },
         "ceiling": {
-          "min": 378997,
-          "gzip": 109069
+          "min": 384488,
+          "gzip": 110878
         }
       },
       "page": {
@@ -63,8 +63,8 @@
           "gzip": 80646
         },
         "ceiling": {
-          "min": 387837,
-          "gzip": 112782
+          "min": 393216,
+          "gzip": 114509
         }
       },
       "page": {
@@ -95,8 +95,8 @@
           "gzip": 86529
         },
         "ceiling": {
-          "min": 405360,
-          "gzip": 112889
+          "min": 411120,
+          "gzip": 114548
         }
       },
       "page": {
@@ -105,8 +105,8 @@
           "gzip": 215169
         },
         "ceiling": {
-          "min": 878600,
-          "gzip": 228428
+          "min": 887085,
+          "gzip": 230719
         }
       }
     },
@@ -127,8 +127,8 @@
           "gzip": 88963
         },
         "ceiling": {
-          "min": 446316,
-          "gzip": 120115
+          "min": 452486,
+          "gzip": 122013
         }
       },
       "page": {
@@ -159,8 +159,8 @@
           "gzip": 83178
         },
         "ceiling": {
-          "min": 381842,
-          "gzip": 110469
+          "min": 388322,
+          "gzip": 112433
         }
       },
       "page": {
@@ -169,8 +169,8 @@
           "gzip": 203219
         },
         "ceiling": {
-          "min": 800403,
-          "gzip": 220740
+          "min": 809416,
+          "gzip": 223076
         }
       }
     }
@@ -189,6 +189,55 @@
       "set": "dialog",
       "from": 43402,
       "to": 43964
+    },
+    {
+      "decision": "210",
+      "column": "next-react",
+      "set": "form",
+      "from": 109069,
+      "to": 110878
+    },
+    {
+      "decision": "210",
+      "column": "vue",
+      "set": "form",
+      "from": 112782,
+      "to": 114509
+    },
+    {
+      "decision": "210",
+      "column": "svelte",
+      "set": "page",
+      "from": 228428,
+      "to": 230719
+    },
+    {
+      "decision": "210",
+      "column": "svelte",
+      "set": "form",
+      "from": 112889,
+      "to": 114548
+    },
+    {
+      "decision": "210",
+      "column": "angular",
+      "set": "form",
+      "from": 120115,
+      "to": 122013
+    },
+    {
+      "decision": "210",
+      "column": "solid",
+      "set": "page",
+      "from": 220740,
+      "to": 223076
+    },
+    {
+      "decision": "210",
+      "column": "solid",
+      "set": "form",
+      "from": 110469,
+      "to": 112433
     }
   ]
 }
