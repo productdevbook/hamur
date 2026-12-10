@@ -159,7 +159,7 @@ export function detectSupportedEmojiVersion(
 // The view
 // ---------------------------------------------------------------------------------------------
 
-interface EmojiPickerBox {
+export interface EmojiPickerBox {
   cache: { deps: readonly unknown[]; view: EmojiPickerView } | undefined
   items: Map<string, HTMLElement>
   keys: WeakMap<Element, string>
