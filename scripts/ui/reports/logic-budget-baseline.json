@@ -1568,7 +1568,7 @@
         "eventKey": 0
       },
       "solid": {
-        "lines": 966,
+        "lines": 970,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -5826,21 +5826,21 @@
         "eventKey": 0
       },
       "svelte": {
-        "lines": 3386,
+        "lines": 3387,
         "addEventListener": 3,
         "setTimeout": 0,
         "requestAnimationFrame": 1,
         "eventKey": 0
       },
       "angular": {
-        "lines": 4691,
+        "lines": 4692,
         "addEventListener": 5,
         "setTimeout": 1,
         "requestAnimationFrame": 1,
         "eventKey": 1
       },
       "solid": {
-        "lines": 4598,
+        "lines": 4599,
         "addEventListener": 8,
         "setTimeout": 0,
         "requestAnimationFrame": 1,
