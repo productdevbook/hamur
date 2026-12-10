@@ -1331,7 +1331,13 @@ async function writeIslandTsconfigs(hamur: HamurContext, app: TsConfigFile): Pro
   return written
 }
 
-/** The editor finds a file's project through the root `tsconfig.json`'s references: one that has references but lacks an island library's project warns. */
+const SOLUTION_FILES = /"files"\s*:\s*\[\s*\]/
+const OWN_INCLUDE = /"include"\s*:\s*\[\s*[^\]\s]/
+
+/** Whether a `tsconfig.json` text lists no files of its own, the form whose references `tsc -b` checks one by one; a root with files of its own cannot reference a project that is not composite. */
+export const isSolutionTsconfig = (text: string): boolean => SOLUTION_FILES.test(text) && !OWN_INCLUDE.test(text)
+
+/** The editor finds a file's project through the references of a solution `tsconfig.json`: one that has references but lacks an island library's project warns. */
 async function warnIslandReferences(hamur: HamurContext, written: string[]): Promise<void> {
   const { rootDir, buildDir } = hamur.options
   let text: string
@@ -1340,7 +1346,7 @@ async function warnIslandReferences(hamur: HamurContext, written: string[]): Pro
   } catch {
     return
   }
-  if (!/"references"\s*:/.test(text)) return
+  if (!/"references"\s*:/.test(text) || !isSolutionTsconfig(text)) return
   for (const file of written) {
     if (text.includes(file)) continue
     const library = file.slice("tsconfig.islands-".length, -".json".length)

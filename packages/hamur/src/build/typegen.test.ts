@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test"
+import { afterEach, expect, spyOn, test } from "bun:test"
 import { mkdir, mkdtemp, readdir, realpath, rm, stat, symlink, utimes } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -7,7 +7,7 @@ import { addWasm } from "../../../../tests/utils/wasm.ts"
 import { ASSET_EXTENSIONS } from "./assets.ts"
 import { addLayout, addRouteMiddleware } from "../kit/index.ts"
 import { createContext } from "./context.ts"
-import { declaredPluginName, providedKeys } from "./typegen.ts"
+import { declaredPluginName, isSolutionTsconfig, providedKeys } from "./typegen.ts"
 import { writePageTypes } from "./typegen-pages.ts"
 
 const apps: FakeApp[] = []
@@ -910,4 +910,26 @@ test("the Solid island project takes the JSX types of @solidjs/web, which has th
   }
   expect(project.compilerOptions.jsx).toBe("preserve")
   expect(project.compilerOptions.jsxImportSource).toBe("@solidjs/web")
+})
+
+test("isSolutionTsconfig: a root that lists no files of its own", () => {
+  expect(isSolutionTsconfig(`{ "files": [], "include": [], "references": [] }`)).toBe(true)
+  expect(isSolutionTsconfig(`{\n  "files": [\n  ],\n  "references": []\n}`)).toBe(true)
+  expect(isSolutionTsconfig(`{ "include": ["app"], "references": [] }`)).toBe(false)
+  expect(isSolutionTsconfig(`{ "files": [], "include": ["app/**/*"], "references": [] }`)).toBe(false)
+})
+
+test("typegen asks for the island projects in the references of a solution tsconfig.json only, which the other form cannot reference", async () => {
+  const warned = (text: string) => async () => {
+    const warn = spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      await typegenApp({ ...solidAdapter, "tsconfig.json": text }, ISLANDS)
+      return warn.mock.calls.map((call) => String(call[0])).filter((line) => line.includes("HAMUR_W1358"))
+    } finally {
+      warn.mockRestore()
+    }
+  }
+  const ref = `"references": [{ "path": "./.hamur/tsconfig.app.json" }]`
+  expect(await warned(`{ "files": [], "include": [], ${ref} }`)()).toHaveLength(1)
+  expect(await warned(`{ "include": ["app"], ${ref} }`)()).toEqual([])
 })
