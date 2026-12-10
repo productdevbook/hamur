@@ -1,9 +1,9 @@
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { findConfigFile, loadConfig } from "../../config/load.ts"
 import { importName } from "../../config/imports.ts"
 import { jsxOf } from "../../build/source-scan.ts"
 import { addModule } from "../config-edit.ts"
-import { FIRST_PARTY_MODULES, findFirstPartyModule, moduleRange } from "../modules.ts"
+import { FIRST_PARTY_MODULES, findFirstPartyModule, moduleRange, type FirstPartyModule } from "../modules.ts"
 import { dependencySpans, registryJson, registryURL, unifiedDiff } from "../upgrade.ts"
 import { codedDiagnostic } from "../diagnostic.ts"
 import { CliError, type Command } from "../types.ts"
@@ -18,11 +18,26 @@ export interface Target {
   package: string
   range: string
   libraries?: string[]
+  kind: "module" | "package"
+  dev: boolean
+  usage?: string
+  firstParty: boolean
 }
+
+const firstPartyTarget = (name: string, item: FirstPartyModule): Target => ({
+  name,
+  package: item.package,
+  range: moduleRange(item.package),
+  libraries: item.libraries,
+  kind: item.kind,
+  dev: item.dev === true,
+  usage: item.usage,
+  firstParty: true,
+})
 
 export function resolveTarget(name: string): Target {
   const known = findFirstPartyModule(name)
-  if (known) return { name, package: known.package, range: moduleRange(known.package), libraries: known.libraries }
+  if (known) return firstPartyTarget(name, known)
   if (name.startsWith(".") || name.startsWith("/") || name.startsWith("~"))
     throw new CliError("HAMUR_E0122", "hamur module add takes a package name; list a local file in modules yourself")
   if (name.length > 214 || !PACKAGE_NAME.test(name))
@@ -34,8 +49,8 @@ export function resolveTarget(name: string): Target {
     )
   const first = FIRST_PARTY_MODULES.find((item) => item.package === name)
   return first
-    ? { name, package: name, range: moduleRange(name), libraries: first.libraries }
-    : { name, package: name, range: "latest" }
+    ? firstPartyTarget(name, first)
+    : { name, package: name, range: "latest", kind: "module", dev: false, firstParty: false }
 }
 
 export function assertSupports(targets: Target[], framework: string): void {
@@ -60,6 +75,10 @@ export function addToModules(
   let next = source ?? ""
   const lines: string[] = []
   for (const target of targets) {
+    if (target.kind === "package") {
+      lines.push(target.package + " is not a module, so hamur.config.ts is unchanged. " + target.usage!)
+      continue
+    }
     if (source === undefined) {
       lines.push("No hamur.config.ts; " + importLine(target.package) + " and list it in modules yourself")
       continue
@@ -81,20 +100,62 @@ export function addToModules(
 }
 
 /** `source` with `"<name>": "<range>"` added to `dependencies` in name order, the file's indentation kept. */
-export function addDependencies(source: string, additions: Array<{ package: string; range: string }>): string {
+export function addDependencies(
+  source: string,
+  additions: Array<{ package: string; range: string; dev?: boolean }>,
+): string {
   const listed = new Set(dependencySpans(source).map((span) => span.name))
   const missing = additions.filter((item) => !listed.has(item.package))
   if (!missing.length) return source
   const manifest = JSON.parse(source) as Record<string, unknown>
   const indent = /^\{\r?\n([ \t]+)"/.exec(source)?.[1] ?? "  "
-  const current =
-    typeof manifest.dependencies === "object" && manifest.dependencies !== null
-      ? (manifest.dependencies as Record<string, string>)
-      : {}
-  const merged = { ...current, ...Object.fromEntries(missing.map((item) => [item.package, item.range])) }
-  const sorted = Object.fromEntries(Object.entries(merged).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-  const next = { ...manifest, dependencies: sorted }
+  const next: Record<string, unknown> = { ...manifest }
+  for (const section of ["dependencies", "devDependencies"] as const) {
+    const added = missing.filter((item) => (item.dev === true) === (section === "devDependencies"))
+    if (!added.length) continue
+    const current =
+      typeof manifest[section] === "object" && manifest[section] !== null
+        ? (manifest[section] as Record<string, string>)
+        : {}
+    const merged = { ...current, ...Object.fromEntries(added.map((item) => [item.package, item.range])) }
+    next[section] = Object.fromEntries(Object.entries(merged).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+  }
   return JSON.stringify(next, null, indent) + (source.endsWith("\n") ? "\n" : "")
+}
+
+async function installed(root: string, name: string): Promise<boolean> {
+  for (let dir = root; ; dir = dirname(dir)) {
+    if (await Bun.file(join(dir, "node_modules", name, "package.json")).exists()) return true
+    if (dirname(dir) === dir) return false
+  }
+}
+
+/** True when `name` is installed for `root` and has no default export to list in `modules`; a package that is not installed or does not load is not judged. */
+async function lacksDefaultExport(root: string, name: string): Promise<boolean> {
+  if (!(await installed(root, name))) return false
+  let entry: string
+  try {
+    entry = Bun.resolveSync(name, root)
+  } catch {
+    return true
+  }
+  try {
+    return !("default" in ((await import(entry)) as object))
+  } catch {
+    return false
+  }
+}
+
+async function assertModules(root: string, targets: Target[], installedNow: boolean): Promise<void> {
+  for (const target of targets) {
+    if (target.kind !== "module" || target.firstParty || !(await lacksDefaultExport(root, target.package))) continue
+    throw new CliError(
+      "HAMUR_E0258",
+      target.package +
+        " has no default export, so it is not a module and hamur.config.ts is unchanged" +
+        (installedNow ? "; it is installed, remove it with your package manager if you do not need it" : ""),
+    )
+  }
 }
 
 async function add(
@@ -132,6 +193,7 @@ async function add(
   const { next, lines } = addToModules(configFile ? source : undefined, targets, configFile ? jsxOf(configFile) : false)
 
   if (values["dry-run"] === true) {
+    await assertModules(root, targets, false)
     if (configFile) for (const line of unifiedDiff("hamur.config.ts", source, next)) out.line(line)
     for (const line of unifiedDiff("package.json", manifestSource, nextManifest)) out.line(line)
     for (const line of lines) if (!line.startsWith("Added ")) out.line(line)
@@ -139,22 +201,33 @@ async function add(
   }
 
   if (values["no-install"] === true) {
+    await assertModules(root, targets, false)
     if (nextManifest !== manifestSource) await Bun.write(manifestFile, nextManifest)
   } else {
     const detected = (await packageManager(root)).split(" ")[0]!
     const manager = detected === "unknown" ? "bun" : detected
-    const argv = [manager, ADD_VERB[manager] ?? "add", ...targets.map((target) => target.package)]
-    const command = argv.join(" ")
-    const bin = Bun.which(manager)
-    if (!bin) throw new CliError("HAMUR_E0128", "Install failed: " + manager + " is not on PATH; run " + command)
-    const child = Bun.spawn([bin, ...argv.slice(1)], {
-      cwd: root,
-      stdin: "inherit",
-      stdout: out.childStdout,
-      stderr: "inherit",
-    })
-    const code = await child.exited
-    if (code !== 0) throw new CliError("HAMUR_E0129", "Install failed: " + command + " exited with " + code)
+    for (const dev of [false, true]) {
+      const group = targets.filter((target) => target.dev === dev)
+      if (!group.length) continue
+      const argv = [
+        manager,
+        ADD_VERB[manager] ?? "add",
+        ...(dev ? ["-D"] : []),
+        ...group.map((target) => target.package),
+      ]
+      const command = argv.join(" ")
+      const bin = Bun.which(manager)
+      if (!bin) throw new CliError("HAMUR_E0128", "Install failed: " + manager + " is not on PATH; run " + command)
+      const child = Bun.spawn([bin, ...argv.slice(1)], {
+        cwd: root,
+        stdin: "inherit",
+        stdout: out.childStdout,
+        stderr: "inherit",
+      })
+      const code = await child.exited
+      if (code !== 0) throw new CliError("HAMUR_E0129", "Install failed: " + command + " exited with " + code)
+    }
+    await assertModules(root, targets, true)
   }
   if (configFile && next !== source) await Bun.write(configFile, next)
   for (const line of lines) out.line(line)

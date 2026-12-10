@@ -492,7 +492,7 @@ async function askQuestions(out: Output, known: Known): Promise<Settings> {
     (await confirm(out, { message: "Initialize a git repository?", flag: "--git-init", default: false }))
   let { modules } = known
   if (modules === undefined && framework !== undefined) {
-    const offered = FIRST_PARTY_MODULES.filter((item) => item.libraries.includes(framework!))
+    const offered = FIRST_PARTY_MODULES.filter((item) => item.kind === "module" && item.libraries.includes(framework!))
     const picked = await multiselect(out, {
       message: "Modules",
       flag: "--modules",

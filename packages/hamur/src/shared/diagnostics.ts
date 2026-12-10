@@ -1842,6 +1842,16 @@ export const DIAGNOSTICS = {
     cause: "A key of `server.graphql.cost` is not a type name or a `Type.field` pair of the schema.",
     fix: 'Write each key as `"Type"` or `"Type.field"`.',
   },
+  HAMUR_E0258: {
+    title: "A package added with hamur module add has no default export",
+    messages: [
+      "<package> has no default export, so it is not a module and hamur.config.ts is unchanged",
+      "<package> has no default export, so it is not a module and hamur.config.ts is unchanged; it is installed, remove it with your package manager if you do not need it",
+    ],
+    cause:
+      "`hamur module add` lists a package in `modules` as its default export, and this package has none. It has only named exports or subpath exports.",
+    fix: "Import what the package exports where you use it. Add a local file or a package that has a default module export to `modules`.",
+  },
   HAMUR_E1001: {
     title: "A page file has the name of a metadata file",
     messages: [
