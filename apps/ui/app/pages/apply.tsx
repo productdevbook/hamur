@@ -1,40 +1,23 @@
 /**
- * `/apply`: early access, a page of its own in the docs shell (`Apply.dc.html`, BN-336), no longer
- * a sheet. The components are built; this round hunts bugs and measures performance before the
- * first release. Where it stands reads its numbers at build time: the pages of `pages.ts` and the
- * Dialog tests passing in React (`scripts/ui/reports/tests-by-component.json`). No date anywhere (07 · Rules).
+ * `/apply`: early access, a page of its own in the docs shell. The components are built; this round
+ * hunts bugs and measures performance before the first release. Where it stands reads its numbers
+ * at build time (`apply.load.ts`). No date anywhere.
  */
-import { useLoaderData } from 'react-router'
+import { useData, useHead } from '@hamur/adapter-react'
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
 import { frameworks } from '../../../ui-showcase/src/site'
 import { DocsLayout, useFrameworkParam, type TocItem } from '../components/DocsLayout'
 import { EarlyAccess } from '../components/EarlyAccess'
-import { loadTestsByComponent, nf, suiteFramework } from '../lib/data'
-import { pages } from '../lib/pages'
+import { nf } from '../lib/data'
 import { hrefOf } from '../lib/sections'
 import '../lib/takepart.css'
+import type { ApplyData } from './apply.load'
 
 const DESCRIPTION =
   'The components are built. Apply to try them early and help find bugs and measure performance. No account, no sign-in.'
 
-export const meta = () => [
-  { title: 'Apply for early access · hamur' },
-  { name: 'description', content: DESCRIPTION },
-]
-
-/** What the page shares when its link is posted (`root.tsx`). */
-export const handle = { share: { title: 'Apply for early access', text: DESCRIPTION } }
-
-/** Only what the page shows: the page count and Dialog's tests passing in React. */
-export async function loader() {
-  const tests = await loadTestsByComponent()
-  let dialogReact: number | null = null
-  for (const [suite, counts] of Object.entries(tests.components.dialog ?? {})) {
-    if (suiteFramework(suite) !== 'react') continue
-    dialogReact = (dialogReact ?? 0) + counts.passed
-  }
-  return { components: pages.length, dialogReact }
-}
+/** What the page shares when its link is posted (`app.tsx`). */
+export const meta = { share: { title: 'Apply for early access', text: DESCRIPTION } }
 
 const TOC: TocItem[] = [
   { id: 'testing', label: 'What we are testing' },
@@ -68,7 +51,11 @@ const NEXT = [
 ]
 
 export default function Apply() {
-  const { components, dialogReact } = useLoaderData<typeof loader>()
+  const { components, dialogReact } = useData<ApplyData>()
+  useHead({
+    title: 'Apply for early access · hamur',
+    meta: [{ name: 'description', content: DESCRIPTION }],
+  })
   const [fw, setFramework] = useFrameworkParam()
   const links = [
     { href: `${GITHUB_URL}/issues/new`, label: 'Found a bug? Report it', icon: 'code' as const },

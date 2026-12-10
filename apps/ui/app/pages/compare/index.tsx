@@ -1,28 +1,19 @@
+import { useData, useHead, useRouter } from '@hamur/adapter-react'
 import { useEffect } from 'react'
-import { useLoaderData, useNavigate } from 'react-router'
-import { components } from '../../../ui-showcase/src/site'
-import { DocsLayout, useFrameworkParam } from '../components/DocsLayout'
-import { isComparable } from '../lib/comparable'
-import { loadComponent } from '../lib/data'
-
-export const meta = () => [{ title: 'Compare · hamur' }, { name: 'robots', content: 'noindex' }]
-
-/** The components with a Compare page, read at build time. */
-export async function loader() {
-  const ids: string[] = []
-  for (const c of components) if (isComparable(await loadComponent(c.id))) ids.push(c.id)
-  return { comparable: ids }
-}
+import { components } from '../../../../ui-showcase/src/site'
+import { DocsLayout, useFrameworkParam } from '../../components/DocsLayout'
+import type { CompareIndexData } from './index.load'
 
 /**
  * `/compare` and `/compare?component=<id>` (the showcase's form of the link) open
  * `/compare/<id>`, Dialog when none is named. The showcase compared every component; one without a
- * Compare page here (no popup, 07 · Compare page) opens its docs page instead.
+ * Compare page here (no popup) opens its docs page instead.
  */
 export default function CompareIndex() {
-  const { comparable } = useLoaderData<typeof loader>()
+  const { comparable } = useData<CompareIndexData>()
+  useHead({ title: 'Compare · hamur', meta: [{ name: 'robots', content: 'noindex' }] })
   const [fw, setFramework] = useFrameworkParam()
-  const navigate = useNavigate()
+  const { navigate } = useRouter()
   useEffect(() => {
     const params = new URLSearchParams(location.search)
     const id = params.get('component') ?? 'dialog'

@@ -1,9 +1,6 @@
 /**
- * Any address the site does not have (the NotFound board of 2026-11-05), in the docs shell. The
- * worker answers it with `404.html` (the SPA fallback, `wrangler.jsonc`), whose router lands here;
- * a docs or Compare page that does not exist lands on the root's ErrorBoundary, which shows the
- * same page with `head` (no route meta reaches a root boundary, so the page writes its own title
- * and `noindex`).
+ * Any address the site does not have, in the docs shell, answered with status 404. A docs or
+ * Compare page that calls `notFound()` shows it too.
  *
  * Did you mean: up to three pages of `lib/pages.ts` closest to the query by edit distance on its
  * letters; the query starts as the address's last segment and follows the search field. The
@@ -11,8 +8,8 @@
  */
 import { Button } from '@hamur/ui-react/button'
 import { Input } from '@hamur/ui-react/input'
+import { useHead, useRoute, useRouter } from '@hamur/adapter-react'
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router'
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
 import { frameworks } from '../../../ui-showcase/src/site'
 import {
@@ -24,10 +21,6 @@ import {
 import { pages, type DocPage } from '../lib/pages'
 import { hrefOf } from '../lib/sections'
 import '../lib/info-pages.css'
-
-const TITLE = 'Not found · hamur'
-
-export const meta = () => [{ title: TITLE }, { name: 'robots', content: 'noindex' }]
 
 const TOC: TocItem[] = [
   { id: 'maybe', label: 'Did you mean' },
@@ -90,14 +83,16 @@ function asTyped(path: string) {
   }
 }
 
-export function NotFoundPage({ head = false }: { head?: boolean }) {
+export default function NotFound() {
+  useHead({ title: 'Not found · hamur', meta: [{ name: 'robots', content: 'noindex' }] })
   const [fw, setFramework] = useFrameworkParam()
-  const location = useLocation()
-  const navigate = useNavigate()
-  const path = asTyped(location.pathname + location.search)
-  const [query, setQuery] = useState(() => lastSegment(location.pathname))
+  const route = useRoute()
+  const { navigate } = useRouter()
+  const pathname = route.path
+  const path = asTyped(route.fullPath.replace(/#.*$/, ''))
+  const [query, setQuery] = useState(() => lastSegment(pathname))
   // Another missing address, reached in the app, starts its own query.
-  useEffect(() => setQuery(lastSegment(location.pathname)), [location.pathname])
+  useEffect(() => setQuery(lastSegment(pathname)), [pathname])
   // The site's origin is the reader's: the prerendered page knows none.
   const [origin, setOrigin] = useState('')
   useEffect(() => setOrigin(window.location.origin), [])
@@ -114,12 +109,6 @@ export function NotFoundPage({ head = false }: { head?: boolean }) {
 
   return (
     <DocsLayout framework={fw} onFrameworkChange={setFramework} toc={TOC} links={links}>
-      {head && (
-        <>
-          <title>{TITLE}</title>
-          <meta name="robots" content="noindex" />
-        </>
-      )}
       <p className="u-row u-eyebrow">
         Error 404 <span aria-hidden="true">·</span> <b>Not found</b>
       </p>
@@ -217,10 +206,6 @@ export function NotFoundPage({ head = false }: { head?: boolean }) {
       </ul>
     </DocsLayout>
   )
-}
-
-export default function NotFound() {
-  return <NotFoundPage />
 }
 
 const SEARCH_ICON = (
