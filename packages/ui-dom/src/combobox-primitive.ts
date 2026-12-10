@@ -24,7 +24,14 @@ import {
   pressable,
   ref,
 } from '@hamur/ui-core/primitive/index'
-import type { AnyInstance, FieldState, Keyed, Tracker } from '@hamur/ui-core/primitive/index'
+import type {
+  AnyInstance,
+  ChangeAction,
+  ChangeDetails,
+  FieldState,
+  Keyed,
+  Tracker,
+} from '@hamur/ui-core/primitive/index'
 import { listboxRoot } from './listbox-engine'
 import type { ListboxRootApi } from './listbox-engine'
 import { createComboboxRuntime } from './popups/comboboxRuntime'
@@ -51,6 +58,8 @@ type Preventable = Event & { preventBaseUIHandler(): void }
 /** The kernel keys every combobox renders from (`createComboboxRuntime`'s mirror). */
 export interface ComboboxView {
   readonly value?: unknown
+  readonly pending?: boolean
+  readonly actionError?: unknown
   readonly inputValue?: unknown
   readonly open: boolean
   readonly mounted: boolean
@@ -95,6 +104,8 @@ export interface ComboboxKind {
   readonly input: (state: ComboboxView, options: Flags) => string
   /** The Root's props as the runtime reads them. */
   readonly aria: (state: ComboboxView, options: Flags) => Partial<ComboboxAria>
+  /** Whether the kind has a `valueChangeAction`: its input and trigger carry the pending state. */
+  readonly pending?: boolean
   readonly changeSelected: (kernel: PopupKernel, value: unknown, details: any) => void
   readonly changeInput: (kernel: PopupKernel, value: string, details: any) => void
   readonly itemHighlighted?: (kernel: PopupKernel, value: unknown, details: any) => void
@@ -160,10 +171,39 @@ export const comboboxSharedOptions = {
 
 const comboboxOptions = /* @__PURE__ */ defineOptions({
   ...comboboxSharedOptions,
-  value: /* @__PURE__ */ opt.value<any, string>({
-    controlled: true,
-    reasons: [REASONS.itemPress, REASONS.clearPress, REASONS.chipRemovePress, REASONS.none],
-    doc: 'The selected value of the combobox. Use when controlled.',
+  value: /* @__PURE__ */ opt.action(
+    /* @__PURE__ */ opt.value<any, string>({
+      controlled: true,
+      reasons: [REASONS.itemPress, REASONS.clearPress, REASONS.chipRemovePress, REASONS.none],
+      doc: 'The selected value of the combobox. Use when controlled.',
+    }),
+  ),
+  valueChangeAction: /* @__PURE__ */ opt.value<
+    ChangeAction<
+      any,
+      ChangeDetails<
+        | typeof REASONS.itemPress
+        | typeof REASONS.clearPress
+        | typeof REASONS.chipRemovePress
+        | typeof REASONS.none
+      >
+    >
+  >({
+    action: true,
+    doc: 'An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the combobox shows the new value and its parts have `data-pending`; when it rejects, the combobox shows the last confirmed value again.',
+  }),
+  onActionError: /* @__PURE__ */ opt.value<
+    (
+      error: unknown,
+      details: ChangeDetails<
+        | typeof REASONS.itemPress
+        | typeof REASONS.clearPress
+        | typeof REASONS.chipRemovePress
+        | typeof REASONS.none
+      >,
+    ) => void
+  >({
+    doc: 'Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`.',
   }),
   inputValue: /* @__PURE__ */ opt.value<string | number | readonly string[], string>({
     controlled: true,
@@ -195,6 +235,7 @@ export const autoHighlightMode = (value: unknown): false | 'always' | 'input-cha
   value === true ? 'input-change' : value === 'always' || value === 'input-change' ? value : false
 
 export const comboboxKind: ComboboxKind = {
+  pending: true,
   selectionMode: (options) => (options.multiple ? 'multiple' : 'single'),
   selected: (state, options) => state.value ?? (options.multiple ? NO_VALUES : null),
   input: (state) => String(state.inputValue ?? ''),
@@ -500,7 +541,10 @@ export function comboboxSlots(slot: (def: any) => any, kind: ComboboxKind) {
       on(disabledOf(state, options) || Boolean(props.disabled)),
     'data-readonly': (_: ComboboxView, options: Flags) => on(options.readOnly),
     'data-required': (_: ComboboxView, options: Flags) => on(options.required),
+    ...(kind.pending && { 'data-pending': (state: ComboboxView) => on(state.pending === true) }),
   }
+  const pendingState = (state: ComboboxView) =>
+    kind.pending ? { pending: state.pending === true, actionError: state.actionError } : {}
   return {
     input: slot({
       props: {
@@ -572,6 +616,7 @@ export function comboboxSlots(slot: (def: any) => any, kind: ComboboxKind) {
         readOnly: options.readOnly,
         popupSide: state.popupSide,
         listEmpty: state.empty,
+        ...pendingState(state),
       }),
     }),
     trigger: slot({
@@ -637,6 +682,7 @@ export function comboboxSlots(slot: (def: any) => any, kind: ComboboxKind) {
         readOnly: options.readOnly,
         popupSide: state.popupSide,
         listEmpty: state.empty,
+        ...pendingState(state),
       }),
     }),
     inputGroup: slot({

@@ -31,6 +31,7 @@ import {
 } from '../../internals/primitive-popup'
 import { anchoredKit, providePopupPositioner } from '../../internals/primitive-popup-anchored'
 import type { ComboboxOpenChangeEvent, ComboboxStore } from '../types'
+import { actionTransform } from '../../internals/actionTransform'
 import {
   injectComboboxRoot,
   provideComboboxRoot,
@@ -98,6 +99,15 @@ export class ComboboxRoot implements OnInit {
   /** The selected value of the combobox. Use when controlled. */
   readonly value = input<any | undefined>(undefined)
   readonly defaultValue = input<any | undefined>(undefined)
+  /** An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the combobox shows the new value and its parts have `data-pending`; when it rejects, the combobox shows the last confirmed value again. */
+  readonly valueChangeAction = input<
+    NonNullable<Options['valueChangeAction']> | undefined,
+    NonNullable<Options['valueChangeAction']> | undefined
+  >(undefined, {
+    transform: actionTransform<NonNullable<Options['valueChangeAction']> | undefined>(),
+  })
+  /** Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`. */
+  readonly onActionError = input<NonNullable<Options['onActionError']> | undefined>(undefined)
   /** The input value of the combobox. Use when controlled. */
   readonly inputValue = input<NonNullable<Options['inputValue']> | undefined>(undefined)
   readonly defaultInputValue = input<NonNullable<Options['inputValue']> | undefined>(undefined)
@@ -161,6 +171,7 @@ export type ComboboxInputState = SlotStateOf<typeof PRIMITIVE, 'input'>
     '[attr.data-disabled]': "part.attr('data-disabled')",
     '[attr.data-readonly]': "part.attr('data-readonly')",
     '[attr.data-required]': "part.attr('data-required')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.autocomplete]': "part.attr('autocomplete')",
     '[attr.spellcheck]': "part.attr('spellcheck')",
     '[attr.autocorrect]': "part.attr('autocorrect')",
@@ -264,6 +275,7 @@ export type ComboboxTriggerState = SlotStateOf<typeof PRIMITIVE, 'trigger'>
     '[attr.data-disabled]': "part.attr('data-disabled')",
     '[attr.data-readonly]': "part.attr('data-readonly')",
     '[attr.data-required]': "part.attr('data-required')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.type]': "part.attr('type')",
     '[attr.tabindex]': "part.attr('tabindex')",
     '[attr.role]': "part.attr('role')",

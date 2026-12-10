@@ -14,6 +14,10 @@ export interface ComboboxTriggerState extends FieldRootState {
   popupSide: string | null
   listEmpty: boolean
   placeholder: boolean
+  /** Whether a `valueChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last `valueChangeAction` run failed, until the next change starts. */
+  actionError: unknown
 }
 
 export interface ComboboxTriggerProps extends PartProps<ComboboxTriggerState> {

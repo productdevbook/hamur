@@ -2008,6 +2008,10 @@
           "description": "Present when the corresponding items list is empty."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -5442,6 +5446,71 @@
           }
         },
         {
+          "name": "valueChangeAction",
+          "type": "((value: ComboboxOutputValue<Value, Multiple> | (Multiple extends true ? never : null), eventDetails: ActionDetails<AriaCombobox.ChangeEventDetails>) => unknown)",
+          "default": null,
+          "required": false,
+          "description": "An async function run after `onValueChange` with the new value and its details, which carry a\n`signal`. While its promise is pending, the combobox shows the new value and its parts have\n`data-pending`; when it rejects, the combobox shows the last confirmed value again.\nIt runs inside `startTransition`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChangeAction",
+              "via": "input"
+            },
+            "solid": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valueChangeAction",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onActionError",
+          "type": "((error: unknown, eventDetails: AriaCombobox.ChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Called with the reason when `valueChangeAction` fails.\nWithout it, the error is reported with `reportError`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onActionError",
+              "via": "property"
+            }
+          }
+        },
+        {
           "name": "isItemDisabled",
           "type": "((itemValue: Value, index: number) => boolean)",
           "default": null,
@@ -5489,6 +5558,12 @@
           {
             "name": "update:open",
             "reason": "v-model of `open`"
+          }
+        ],
+        "angular": [
+          {
+            "name": "onActionError",
+            "reason": "inherited from @types/react, undocumented upstream"
           }
         ]
       },
@@ -6234,6 +6309,10 @@
           "description": "Present when the combobox doesn't have a value."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -6382,6 +6461,12 @@
       "tracked": null
     },
     {
+      "id": "angular:Root:onActionError:missing",
+      "message": "angular Root lacks `onActionError` (expected `actionError`)",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+      "tracked": null
+    },
+    {
       "id": "web:Root:inputRef:missing",
       "message": "web Root lacks `inputRef`",
       "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
@@ -6408,15 +6493,63 @@
   ],
   "upstream": [
     {
+      "id": "react:Input:data-pending:extra",
+      "message": "Input dataAttributes `data-pending` is not in react",
+      "allowed": "Decision 210 adds `valueChangeAction` and `onActionError` to the Root, and `data-pending` to the Input and Trigger. Upstream 1.9.0 has none of them.",
+      "tracked": null
+    },
+    {
+      "id": "types.md:Input:data-pending:extra",
+      "message": "Input data attribute `data-pending` is not in types.md",
+      "allowed": "Decision 210 adds `valueChangeAction` and `onActionError` to the Root, and `data-pending` to the Input and Trigger. Upstream 1.9.0 has none of them.",
+      "tracked": null
+    },
+    {
+      "id": "react:Root:valueChangeAction:extra",
+      "message": "Root prop `valueChangeAction` is not in react",
+      "allowed": "Decision 210 adds `valueChangeAction` and `onActionError` to the Root, and `data-pending` to the Input and Trigger. Upstream 1.9.0 has none of them.",
+      "tracked": null
+    },
+    {
+      "id": "react:Root:onActionError:extra",
+      "message": "Root prop `onActionError` is not in react",
+      "allowed": "Decision 210 adds `valueChangeAction` and `onActionError` to the Root, and `data-pending` to the Input and Trigger. Upstream 1.9.0 has none of them.",
+      "tracked": null
+    },
+    {
       "id": "react:Root:isItemDisabled:extra",
       "message": "Root prop `isItemDisabled` is not in react",
       "allowed": "Decision 39 of docs/design/log/virtualizer.md: `isItemDisabled(value, index)` is added to the Root, so keyboard navigation can skip disabled items that are not mounted in a virtualized list. Upstream 1.9.0 has no such prop.",
       "tracked": null
     },
     {
+      "id": "types.md:Root:valueChangeAction:extra",
+      "message": "Root prop `valueChangeAction` is not in types.md",
+      "allowed": "Decision 210 adds `valueChangeAction` and `onActionError` to the Root, and `data-pending` to the Input and Trigger. Upstream 1.9.0 has none of them.",
+      "tracked": null
+    },
+    {
+      "id": "types.md:Root:onActionError:extra",
+      "message": "Root prop `onActionError` is not in types.md",
+      "allowed": "Decision 210 adds `valueChangeAction` and `onActionError` to the Root, and `data-pending` to the Input and Trigger. Upstream 1.9.0 has none of them.",
+      "tracked": null
+    },
+    {
       "id": "types.md:Root:isItemDisabled:extra",
       "message": "Root prop `isItemDisabled` is not in types.md",
       "allowed": "Decision 39 of docs/design/log/virtualizer.md: `isItemDisabled(value, index)` is added to the Root, so keyboard navigation can skip disabled items that are not mounted in a virtualized list. Upstream 1.9.0 has no such prop.",
+      "tracked": null
+    },
+    {
+      "id": "react:Trigger:data-pending:extra",
+      "message": "Trigger dataAttributes `data-pending` is not in react",
+      "allowed": "Decision 210 adds `valueChangeAction` and `onActionError` to the Root, and `data-pending` to the Input and Trigger. Upstream 1.9.0 has none of them.",
+      "tracked": null
+    },
+    {
+      "id": "types.md:Trigger:data-pending:extra",
+      "message": "Trigger data attribute `data-pending` is not in types.md",
+      "allowed": "Decision 210 adds `valueChangeAction` and `onActionError` to the Root, and `data-pending` to the Input and Trigger. Upstream 1.9.0 has none of them.",
       "tracked": null
     }
   ]

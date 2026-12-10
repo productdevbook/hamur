@@ -1,5 +1,7 @@
 'use client'
-import type * as React from 'react'
+import * as React from 'react'
+import { setActionScope } from '@hamur/ui-core/action'
+import type { ActionDetails } from '@hamur/ui-core/action'
 import { comboboxKind, comboboxPrimitive, comboboxTags } from '@hamur/ui-dom/combobox-primitive'
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext'
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId'
@@ -16,6 +18,9 @@ export const comboboxParts = anchoredPopupParts(
 )
 
 const Root = comboboxParts.Root
+
+// An action prop runs in a Transition, as React's `*Action` props do (decision 210, row 18).
+setActionScope(React.startTransition)
 
 /**
  * Groups all parts of the combobox.
@@ -164,6 +169,25 @@ export type ComboboxRootProps<
         value: ComboboxOutputValue<Value, Multiple> | (Multiple extends true ? never : null),
         eventDetails: ComboboxRoot.ChangeEventDetails,
       ) => void)
+    | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the combobox shows the new value and its parts have
+   * `data-pending`; when it rejects, the combobox shows the last confirmed value again.
+   * It runs inside `startTransition`.
+   */
+  valueChangeAction?:
+    | ((
+        value: ComboboxOutputValue<Value, Multiple> | (Multiple extends true ? never : null),
+        eventDetails: ActionDetails<ComboboxRoot.ChangeEventDetails>,
+      ) => unknown)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?:
+    | ((error: unknown, eventDetails: ComboboxRoot.ChangeEventDetails) => void)
     | undefined
 }
 

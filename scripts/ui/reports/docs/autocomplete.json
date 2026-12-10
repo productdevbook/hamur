@@ -1519,6 +1519,10 @@
           "description": "Present when the corresponding items list is empty."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -5352,6 +5356,18 @@
       "tracked": null
     },
     {
+      "id": "svelte:Root:valueChangeAction:extra",
+      "message": "svelte Root declares `valueChangeAction`, which React does not",
+      "allowed": "The Svelte Autocomplete Root is generated from the combobox primitive, which declares the action props; React's Autocomplete does not expose them.",
+      "tracked": null
+    },
+    {
+      "id": "svelte:Root:onActionError:extra",
+      "message": "svelte Root declares `onActionError`, which React does not",
+      "allowed": "The Svelte Autocomplete Root is generated from the combobox primitive, which declares the action props; React's Autocomplete does not expose them.",
+      "tracked": null
+    },
+    {
       "id": "svelte:Root:autoComplete:extra",
       "message": "svelte Root declares `autoComplete`, which React does not",
       "allowed": "The generated Autocomplete Root reads every option of the primitive, and its prop type declares the two it has no use for (typed `undefined`): the input value is its value, and it has no selection to compare.",
@@ -5401,6 +5417,18 @@
     }
   ],
   "upstream": [
+    {
+      "id": "react:Input:data-pending:extra",
+      "message": "Input dataAttributes `data-pending` is not in react",
+      "allowed": "The Autocomplete Input shares the combobox primitive's `data-pending` attribute; no Autocomplete action prop sets it.",
+      "tracked": null
+    },
+    {
+      "id": "types.md:Input:data-pending:extra",
+      "message": "Input data attribute `data-pending` is not in types.md",
+      "allowed": "The Autocomplete Input shares the combobox primitive's `data-pending` attribute; no Autocomplete action prop sets it.",
+      "tracked": null
+    },
     {
       "id": "react:Root:isItemDisabled:extra",
       "message": "Root prop `isItemDisabled` is not in react",
