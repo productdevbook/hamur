@@ -38,15 +38,18 @@ const template = `<div
     <output data-testid="out">{{ r.state().count }}</output>
   </div>`
 
+const selected = vi.fn()
+const value = signal<string | null>(null)
+
+@Component({ selector: 'emoji-picker-host', imports: [EmojiPicker, EmojiPickerListContent], template })
+class Host {
+  data = emojiFixture
+  selected = selected
+  value = value
+}
+
 function setup() {
-  const selected = vi.fn()
-  const value = signal<string | null>(null)
-  @Component({ selector: 'emoji-picker-host', imports: [EmojiPicker, EmojiPickerListContent], template })
-  class Host {
-    data = emojiFixture
-    selected = selected
-    value = value
-  }
+  value.set(null)
   return { Host, selected, value }
 }
 
