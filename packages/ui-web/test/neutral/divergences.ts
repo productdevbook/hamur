@@ -749,6 +749,12 @@ export const noStateCallback = [
   '<Switch.Root /> prop: checkedChangeAction > keeps actionError in the render state until the next change starts',
   '<Button /> prop: clickAction > calls onActionError with the reason on a rejection and keeps actionError until the next click',
   '<Form /> prop: submitAction > calls onActionError with the reason on a rejection and keeps actionError until the next submit',
+  '<Checkbox.Root /> prop: checkedChangeAction > keeps actionError in the render state until the next change starts',
+  '<Toggle /> prop: pressedChangeAction > keeps actionError in the render state until the next change starts',
+  '<ToggleGroup /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
+  '<CheckboxGroup /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
+  '<RadioGroup /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
+  '<Tabs.Root /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
 ]
 
 /**
@@ -772,6 +778,12 @@ export const noControlledMode = [
   '<Switch.Root /> prop: checkedChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Select.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Combobox.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<Checkbox.Root /> prop: checkedChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<Toggle /> prop: pressedChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<ToggleGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<CheckboxGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<RadioGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<Tabs.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Collapsible.Root /> > open state > does not change controlled open state without an external update',
   '<Collapsible.Panel /> > prop: hiddenUntilFound > re-collapses the panel when the open state never arrives',
   '<Collapsible.Panel /> > prop: hiddenUntilFound > re-collapses a keyframe panel when the open state never arrives',

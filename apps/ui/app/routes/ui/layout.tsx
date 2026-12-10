@@ -6,7 +6,7 @@
  */
 import { Outlet } from 'react-router'
 import type { UiNavItem } from '../../components/Sections'
-import { POINTERS, soonOf, titleOf } from '../../lib/ui-plan'
+import { DOCS_ONLY, POINTERS, soonOf, titleOf } from '../../lib/ui-plan'
 import { uiItems } from '../../lib/ui-registry.server'
 
 const byTitle = (a: UiNavItem, b: UiNavItem) => a.title.localeCompare(b.title, 'en')
@@ -14,7 +14,7 @@ const byTitle = (a: UiNavItem, b: UiNavItem) => a.title.localeCompare(b.title, '
 export async function loader() {
   const built: UiNavItem[] = [
     ...uiItems().map(({ name, title }) => ({ name, title })),
-    ...Object.keys(POINTERS).map((name) => ({ name, title: titleOf(name) })),
+    ...[...Object.keys(POINTERS), ...DOCS_ONLY].map((name) => ({ name, title: titleOf(name) })),
   ]
   const names = new Set(built.map((item) => item.name))
   const soon = soonOf(names).map((name): UiNavItem => ({ name, title: titleOf(name), soon: true }))

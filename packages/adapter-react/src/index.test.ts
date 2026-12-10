@@ -2741,3 +2741,22 @@ test("a Link to a named route inside an island is HAMUR_E4002: an island ships n
     'HAMUR_E4002 Link to the route "blog-slug" cannot render in an island; give it a path',
   )
 })
+
+test("an island root's uncaught error fails the island: app:error hears source island with its name, not a render failure of the page", async () => {
+  const run = Bun.spawn(["bun", join(import.meta.dir, "test/island-error-client.ts")], {
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  const [out, err, code] = await Promise.all([
+    new Response(run.stdout).text(),
+    new Response(run.stderr).text(),
+    run.exited,
+  ])
+  expect(err).toBe("")
+  expect(code).toBe(0)
+  expect(JSON.parse(out)).toEqual({
+    reports: [{ source: "island", island: "Broken", message: "island broke" }],
+    logged: ["Island Broken failed to hydrate"],
+    children: 0,
+  })
+})

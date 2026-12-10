@@ -8,6 +8,7 @@ import { pages as components, type DocPage } from './pages'
 import {
   SHARED_PROPS,
   hasProp,
+  type ApiFw,
   type ComponentData,
   type ComponentHistory,
   type Fw,
@@ -151,7 +152,7 @@ export const animationCss = (ctx: Ctx) =>
 /* API reference: the rows per part, the shared props once. */
 
 /** A part's own props in the framework: the shared ones are listed once, apart. */
-export const ownProps = (part: PartData, fw: Fw) =>
+export const ownProps = (part: PartData, fw: ApiFw) =>
   part.props.filter((p) => !SHARED_PROPS.includes(p.name) && hasProp(p, fw))
 
 /** Previous and next pages, A to Z, wrapping. */

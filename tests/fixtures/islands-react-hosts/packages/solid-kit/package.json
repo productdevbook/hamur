@@ -1,0 +1,9 @@
+{
+  "name": "@acme/solid-kit",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.tsx",
+  "peerDependencies": {
+    "solid-js": "*"
+  }
+}

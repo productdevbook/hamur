@@ -6,6 +6,7 @@ import { clipboardPrimitive, clipboardTags } from '@hamur/ui-dom/clipboard'
 import { getClipboardInputValue } from '@hamur/ui-core/clipboard'
 import { compositePrimitive, compositeTags, guessCompositeIndex } from '@hamur/ui-dom/composite'
 import { qrCodePrimitive, qrCodeTags } from '@hamur/ui-dom/qr-code'
+import { agentAvatarPrimitive, agentAvatarTags } from '@hamur/ui-dom/agent-avatar'
 import type { Primitive } from '@hamur/ui-core/primitive/index'
 import { attributesOf, authoredOf, element, nameOf, optionNames, serverInstance } from './builders'
 import type { WebBuilder } from './builders'
@@ -16,6 +17,7 @@ import '../../src/focus-trap/index'
 import '../../src/clipboard/index'
 import '../../src/composite/index'
 import '../../src/qr-code/index'
+import '../../src/agent-avatar/index'
 
 const kebab = (name: string) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
 
@@ -119,6 +121,12 @@ const clipboard = () =>
     },
   )
 
+/** A Face and the status region. */
+const agentAvatar = () =>
+  tree(agentAvatarPrimitive as unknown as Primitive, agentAvatarTags, (at) =>
+    at('root', at('face') + at('status')),
+  )
+
 /** Three Items, the third disabled (and skipped with `skipped`); `grid` lays them in two columns. */
 function composite(): WebBuilder {
   const target = compositePrimitive as unknown as Primitive
@@ -211,4 +219,5 @@ export const utilityBuilders = (): Record<string, WebBuilder> => ({
   clipboard: clipboard(),
   composite: composite(),
   'qr-code': qrCode(),
+  'agent-avatar': agentAvatar(),
 })

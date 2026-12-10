@@ -1,5 +1,6 @@
 // The Solid 2 adapter. Components land here from BN-199 (Switch) on; each is also its own entry
 // (`@hamur/ui-solid/<id>`).
+export { AgentAvatar } from './agent-avatar'
 export { AngleSlider } from './angle-slider'
 export { Breadcrumb } from './breadcrumb'
 export { Calendar } from './calendar'

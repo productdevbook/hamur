@@ -14,6 +14,7 @@ import { globDirs, globState, refreshGlobs } from "../build/glob.ts"
 import { dropCachedTransforms, enableInspect, inspectStoreOf, withTransforms } from "../build/transforms.ts"
 import { serverOnlyFile } from "../build/import-guard.ts"
 import { adapterContext, defines, DoorImportError, placedHooks, publicPath, serverOnlyGuard } from "../build/shared.ts"
+import { libraryPlugins } from "../build/island-plugins.ts"
 import { peerPlugin } from "../build/peers.ts"
 import {
   hasNoPages,
@@ -390,7 +391,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
         markdownPagePlugin(hamur),
         ...[
           cssModulesPlugin(hamur, "client"),
-          ...(hamur.adapter.plugins?.(adapterContext(hamur, "client", true)) ?? []),
+          ...libraryPlugins(hamur, (adapter) => adapterContext(hamur, "client", true, adapter)),
           ...hamur.options.build.plugins,
           ...kitState(hamur).clientPlugins,
         ].map(sourceCss.wrap),

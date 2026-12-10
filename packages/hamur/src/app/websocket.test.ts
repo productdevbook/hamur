@@ -35,6 +35,11 @@ class FakeSocket {
   }
 
   close(code?: number, reason?: string) {
+    if (code !== undefined && code !== 1000 && !(code >= 3000 && code <= 4999))
+      throw new DOMException(
+        `Failed to execute 'close' on 'WebSocket': The close code must be either 1000, or between 3000 and 4999. ${code} is neither.`,
+        "InvalidAccessError",
+      )
     this.closedWith = [code, reason]
     this.onclose?.({ code: code ?? 1005, reason: reason ?? "" })
   }
@@ -257,7 +262,7 @@ test("reconnect: false stays closed and listens for nothing", () => {
   expect([sockets.length, client.status, last().sent]).toEqual([1, "closed", []])
 })
 
-test("pagehide closes an open or connecting client with 1001 and no backoff; pageshow persisted reopens at once and flushes the queue", () => {
+test("pagehide closes an open or connecting client with 1000 and tells its listeners 1001, with no backoff; pageshow persisted reopens at once and flushes the queue", () => {
   jest.useFakeTimers()
   const client = connectWebSocket("/ws")
   const closes: [number, string][] = []
@@ -267,8 +272,8 @@ test("pagehide closes an open or connecting client with 1001 and no backoff; pag
   expect(listenerCount("pagehide")).toBe(1)
   fire("pagehide")
   expect([sockets[0]!.closedWith, sockets[1]!.closedWith]).toEqual([
-    [1001, "pagehide"],
-    [1001, "pagehide"],
+    [1000, "pagehide"],
+    [1000, "pagehide"],
   ])
   expect([client.status, connecting.status, closes]).toEqual(["closed", "closed", [[1001, "pagehide"]]])
   client.send("while hidden")

@@ -2,6 +2,7 @@
 import { Directive, booleanAttribute, computed, input, output } from '@angular/core'
 import type {
   ChangeDetailsOf,
+  OptionsOf,
   PrimitiveOptions,
   SlotPropsOf,
   SlotStateOf,
@@ -9,6 +10,7 @@ import type {
 import { tabsPrimitive as PRIMITIVE } from '@hamur/ui-dom/tabs'
 import type { ClassNameInput, StyleInput } from '../../internals/hostProps'
 import { injectPart, providePrimitive } from '../../internals/primitive'
+import { actionTransform } from '../../internals/actionTransform'
 import {
   injectTabsRoot,
   provideTabsRootContext,
@@ -26,6 +28,8 @@ import {
   injectTabsIndicator,
 } from '../tabsParts'
 
+type Options = OptionsOf<PrimitiveOptions<typeof PRIMITIVE>>
+
 export type TabsListState = SlotStateOf<typeof PRIMITIVE, 'list'>
 
 @Directive({
@@ -38,6 +42,7 @@ export type TabsListState = SlotStateOf<typeof PRIMITIVE, 'list'>
     '[attr.aria-orientation]': "part.attr('aria-orientation')",
     '[attr.data-orientation]': "part.attr('data-orientation')",
     '[attr.data-activation-direction]': "part.attr('data-activation-direction')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class TabsList {
@@ -73,6 +78,7 @@ export type TabsTabState = SlotStateOf<typeof PRIMITIVE, 'tab'>
     '[attr.data-active]': "part.attr('data-active')",
     '[attr.data-orientation]': "part.attr('data-orientation')",
     '[attr.data-activation-direction]': "part.attr('data-activation-direction')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.id]': 'part.id()',
   },
 })
@@ -110,6 +116,7 @@ export type TabsRootState = SlotStateOf<typeof PRIMITIVE, 'root'>
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.data-orientation]': "part.attr('data-orientation')",
     '[attr.data-activation-direction]': "part.attr('data-activation-direction')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class TabsRoot {
@@ -117,6 +124,15 @@ export class TabsRoot {
 When the value is `null`, no Tab will be active. */
   readonly value = input<any | undefined>(undefined)
   readonly defaultValue = input<any | undefined>(undefined)
+  /** An async function run after `onValueChange` with the new value and its details, which carry a `signal`. It runs for a change the user makes, not for an automatic fallback. While its promise is pending, the tabs show the new value and their parts have `data-pending`; when it rejects, the tabs show the last confirmed value again. */
+  readonly valueChangeAction = input<
+    NonNullable<Options['valueChangeAction']> | undefined,
+    NonNullable<Options['valueChangeAction']> | undefined
+  >(undefined, {
+    transform: actionTransform<NonNullable<Options['valueChangeAction']> | undefined>(),
+  })
+  /** Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`. */
+  readonly onActionError = input<NonNullable<Options['onActionError']> | undefined>(undefined)
   /** The component orientation (layout flow direction). */
   readonly orientation = input<'horizontal' | 'vertical'>('horizontal')
   readonly valueChange = output<{
@@ -148,6 +164,7 @@ export type TabsPanelState = SlotStateOf<typeof PRIMITIVE, 'panel'>
     '[attr.data-index]': "part.attr('data-index')",
     '[attr.data-orientation]': "part.attr('data-orientation')",
     '[attr.data-activation-direction]': "part.attr('data-activation-direction')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.data-hidden]': "part.attr('data-hidden')",
     '[attr.data-starting-style]': "part.attr('data-starting-style')",
     '[attr.data-ending-style]': "part.attr('data-ending-style')",
@@ -175,6 +192,7 @@ export type TabsIndicatorState = SlotStateOf<typeof PRIMITIVE, 'indicator'>
     '[attr.role]': "part.attr('role')",
     '[attr.data-orientation]': "part.attr('data-orientation')",
     '[attr.data-activation-direction]': "part.attr('data-activation-direction')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.hidden]': "part.attr('hidden')",
   },
 })

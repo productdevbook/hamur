@@ -4,6 +4,20 @@
 
 An easily stylable checkbox. It renders its own element for the box and a hidden native input beside it, so it submits with a form and works with a `<label>`.
 
+A checkbox that saves to a server takes `checkedChangeAction`: an async function called after `onCheckedChange` with the new value and the same details, plus a `signal`. While its promise is pending, the checkbox shows the new value, Root and Indicator get `data-pending`, and the hidden input submits the new value. When it resolves, the value is kept; when it rejects or throws, the checkbox shows the last confirmed value again and `onActionError` is called with the reason (without it, the browser's reportError gets it). A change made while one is pending waits for it, and a later change replaces the waiting one. `details.cancel()` in `onCheckedChange` stops the action. A controlled checkbox shows its `checked` prop again once nothing is pending, so update your state inside the action. In React the action runs inside a Transition (startTransition).
+
+```tsx
+<Checkbox.Root
+  defaultChecked={settings.newsletter}
+  checkedChangeAction={async (checked, { signal }) => {
+    await fetch('/api/settings', { method: 'PATCH', body: JSON.stringify({ newsletter: checked }), signal })
+  }}
+  onActionError={() => setError('Could not save. The checkbox is back to its last saved value.')}
+>
+  <Checkbox.Indicator />
+</Checkbox.Root>
+```
+
 ## Pattern
 
 Checkbox (two-state, or mixed with `indeterminate`)
@@ -24,6 +38,9 @@ Checkbox (two-state, or mixed with `indeterminate`)
 | Root      | `aria-labelledby` to an associated label                                         | a `<label>` or Field.Label names the checkbox                      |
 | Root      | a hidden `<input type="checkbox">` with `aria-hidden="true"` and `tabindex="-1"` | the form gets the value without a second control to read or tab to |
 | Indicator | renders a `<span>` with your mark                                                | the tick is decoration; the state is on Root                       |
+
+- Pending sets no `aria-busy` and announces nothing, and a pending checkbox stays focusable and operable.
+- A rejected action rolls the checkbox back, which a screen reader reads as a plain state change. Describe the failure in text (WCAG 3.3.1) that assistive technology reads without moving focus (WCAG 4.1.3): render it in the Field's error, or call `announce(text, 'assertive')` from [Live Announcer](live-announcer) in `onActionError`. A visible "Saving…" or "Saved" is yours to announce politely.
 
 ## Focus order
 

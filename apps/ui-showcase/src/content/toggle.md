@@ -4,6 +4,20 @@
 
 A two-state button that can be on or off. It is a native `<button>` that stays pressed, alone or inside a ToggleGroup.
 
+A toggle that saves to a server takes `pressedChangeAction`: an async function called after `onPressedChange` with the new value and the same details, plus a `signal`. While its promise is pending, the toggle shows the new value and gets `data-pending`. When it resolves, the value is kept; when it rejects or throws, the toggle shows the last confirmed value again and `onActionError` is called with the reason (without it, the browser's reportError gets it). A change made while one is pending waits for it, and a later change replaces the waiting one. `details.cancel()` in `onPressedChange` stops the action. A controlled toggle shows its `pressed` prop again once nothing is pending, so update your state inside the action. In React the action runs inside a Transition (startTransition).
+
+```tsx
+<Toggle
+  defaultPressed={bookmarked}
+  pressedChangeAction={async (pressed, { signal }) => {
+    await fetch('/api/bookmark', { method: pressed ? 'PUT' : 'DELETE', signal })
+  }}
+  onActionError={() => setError('Could not save. The toggle is back to its last saved state.')}
+>
+  Bookmark
+</Toggle>
+```
+
 ## Pattern
 
 Toggle button
@@ -18,6 +32,9 @@ Toggle has no keys of its own; as a native `<button>` it takes `Enter` and `Spac
 | ------ | ----------------------------------------------- | ------------------------------------------- |
 | Toggle | `aria-pressed` from `pressed`                   | a screen reader says whether it is on       |
 | Toggle | renders a `<button>` while `nativeButton` is on | it is reached and activated like any button |
+
+- Pending sets no `aria-busy` and announces nothing, and a pending toggle stays focusable and operable.
+- A rejected action rolls the toggle back, which a screen reader reads as a plain state change. Describe the failure in text (WCAG 3.3.1) that assistive technology reads without moving focus (WCAG 4.1.3): render it in the Field's error, or call `announce(text, 'assertive')` from [Live Announcer](live-announcer) in `onActionError`. A visible "Saving…" or "Saved" is yours to announce politely.
 
 ## Focus order
 

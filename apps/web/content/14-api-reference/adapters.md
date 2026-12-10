@@ -304,16 +304,18 @@ export const meta = { hydrate: "islands" } satisfies PageMeta
 export default () => `<article>…${island(counter, { start: 2 }, { on: "visible" })}</article>`
 ```
 
-An html app may hold islands of a second UI library: `experimental.islands: { libraries: ["react", "svelte"] }` (only with `framework: "html"`) makes the files of `app/islands/**` with those libraries' extensions (`.tsx` and `.jsx`, `.svelte`) islands rendered by that library's `renderComponent` and hydrated by its island entry, and the page writes `island(Counter, props, { on })` with the imported component, as for an html island. `<hamur-island>` carries the island's library in `library`. The page, its layouts and the html islands stay string functions. `libraries` names `react`, `preact`, `vue`, `svelte` or `solid`; in any other adapter it fails at load with `experimental.islands.libraries is only for html apps`, a library whose adapter is not installed is named (`@hamur/adapter-react is not installed; experimental.islands.libraries lists react`), and two listed libraries that compile one extension fail with `experimental.islands.libraries lists react and solid, which both compile .tsx; an island file could be either`. A file under `app/islands/` and its name in two libraries (`Counter.tsx` and `Counter.svelte`) is one island defined twice. Each library's compiler plugins run only for the files under `app/islands/`, with the library's own JSX settings (a preact island is compiled with preact's JSX), so a component an island imports sits under `app/islands/` too. The client loads a library's island entry as a chunk of its own, preloaded on the pages whose islands use that library and absent from the others.
+Any app may hold islands of other UI libraries: `experimental.islandLibraries: ["react", "svelte"]` makes the files of `app/islands/react/` and `app/islands/svelte/` (of the app and every layer) islands of those libraries, rendered by that library's `renderComponent` and hydrated by its island entry. The folder names the library, so `react`, `preact` and `solid` `.tsx` islands sit in one app; each library's compiler plugins and transforms see only its folders, with its own JSX settings. A page imports such an island by its `imports` specifier without an extension (`#app/islands/react/Counter`) and gives it to its own `Island`, or to `island(Counter, props, { on })` in an html app, on island pages and on fully hydrated pages. In the browser that import is an island reference (`IslandComponent`), so the page's code holds none of the island's. `<hamur-island>` carries the island's library in `library`. `islandLibraries` names `react`, `preact`, `vue`, `svelte`, `solid`, `angular` or `html`; a library whose adapter is not installed is named (`@hamur/adapter-react is not installed; experimental.islandLibraries lists react`), and listing the framework fails. The client loads a library's island entry as a chunk of its own, preloaded on the pages whose islands use that library and absent from the others. See [Islands and streaming](/islands-and-streaming#islands-of-other-libraries).
 
 ```ts
 // hamur.config.ts
-export default { framework: "html", experimental: { islands: { libraries: ["react"] } } }
+export default { framework: "html", experimental: { islands: true, islandLibraries: ["react"] } }
+
+// package.json: "imports": { "#app/*": "./app/*" }
 
 // app/pages/index.ts
 import { island } from "@hamur/adapter-html"
 import type { PageMeta } from "hamur/app"
-import Counter from "../islands/Counter.tsx"
+import Counter from "#app/islands/react/Counter"
 
 export const meta = { hydrate: "islands" } satisfies PageMeta
 

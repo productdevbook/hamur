@@ -56,3 +56,7 @@ export const filled = 'data-filled'
  * Present when the checkbox is focused (when wrapped in Field.Root).
  */
 export const focused = 'data-focused'
+/**
+ * Present while a `checkedChangeAction` run is pending or waiting.
+ */
+export const pending = 'data-pending'

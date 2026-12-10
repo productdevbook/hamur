@@ -190,7 +190,7 @@ function Docs({ page }: { page: DocsPageData }) {
             />
           )}
         </section>
-        <ApiReference ctx={ctx} note={web ? <WebNames /> : undefined} />
+        <ApiReference ctx={ctx} web={web} note={web ? <WebNames /> : undefined} />
         <Keyboard ctx={ctx} />
         {coming && <ComingFrom section={coming} />}
         <Pagination ctx={ctx} />
@@ -297,14 +297,13 @@ function Installation({ ctx, fw }: { ctx: Ctx; fw: DocsFramework }) {
   )
 }
 
-/** The names a web element goes by, above the API tables, which list React's. */
+/** How the web names read, above the API tables. */
 function WebNames() {
   return (
     <p className="u-p">
-      The tables name the props as React writes them. On the web elements, a string, number, boolean
-      or enum option is a kebab-case attribute (<code>loopFocus</code> is <code>loop-focus</code>)
-      with a camel-case property, any other option is a property only, and each{' '}
-      <code>on&lt;Key&gt;Change</code> is a <code>&lt;key&gt;change</code> event with{' '}
+      A plain name is an attribute (<code>loop-focus</code>) or an event, and a name that starts with
+      a dot is a property (<code>.value</code>). A string, number, boolean or enum option is an
+      attribute with a camel-case property of the same name; each change callback is an event with{' '}
       <code>detail: {'{ value, details }'}</code>.
     </p>
   )

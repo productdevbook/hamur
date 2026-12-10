@@ -224,7 +224,7 @@ function rootFile(spec: PartsSpec, internals: string) {
       : [key],
   )
   const values = options.flatMap(({ key, controlled }) => {
-    if (!controlled) return [key]
+    if (!controlled) return [primitive.options[key]?.action ? `${key}: ${key} as any` : key]
     const change = `on${capitalize(key)}Change`
     return [
       `${key}: ${key}Prop`,

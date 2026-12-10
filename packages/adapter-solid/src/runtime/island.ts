@@ -2,7 +2,7 @@ import { Errored, createComponent, createSignal, untrack } from "solid-js"
 import type { Accessor } from "solid-js"
 import { hydrate, render } from "@solidjs/web"
 import type { JSX } from "@solidjs/web"
-import { reportClientError } from "hamur/adapter"
+import { reportIslandError } from "hamur/adapter"
 import type { IslandContext } from "hamur/adapter"
 import { Root, islandState } from "../context.ts"
 import type { AppState, IslandSlot } from "../context.ts"
@@ -20,7 +20,7 @@ const root = (el: Element, component: unknown, props: Record<string, unknown>, c
   return (): JSX.Element =>
     createComponent(Errored, {
       fallback: (error: Accessor<unknown>) => {
-        reportClientError(ctx.app, untrack(error), { render: true })
+        reportIslandError(ctx.app, el, untrack(error), { render: true })
         return undefined
       },
       get children() {

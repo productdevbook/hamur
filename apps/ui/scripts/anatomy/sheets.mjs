@@ -1002,6 +1002,59 @@ export function marqueeCover() {
   ])
 }
 
+export function agentAvatarDrawing() {
+  const S = 1.25,
+    x0 = 56,
+    w = 330,
+    cx = x0 + w / 2
+  const R = { face: 74, status: 168, root: 244 }
+  const dots = (y, rows) =>
+    Array.from({ length: rows }, (_, r) =>
+      Array.from({ length: 11 }, (_, c) =>
+        (r + c) % 3 === 0 || r === 1 ? dot(cx - 100 + c * 20, y - 20 + r * 20) : '',
+      ).join(''),
+    ).join('')
+  return frame({
+    name: 'AgentAvatar',
+    total: 3,
+    scale: S,
+    parts: [
+      ['Face', 'canvas · aria-hidden'],
+      ['Status', 'polite · atomic'],
+      ['Root', 'role img · named'],
+    ],
+    body: [
+      HATCH,
+      vline(x0, 20, R.root + 36, 'axis'),
+      vline(x0 + w, 20, R.root + 36, 'axis'),
+      box(x0 + 60, R.face, w - 120, 90, 14, 'part'),
+      dots(R.face, 3),
+      text(cx, R.face + 62, 'dots drawn in --agent-avatar-color or the CSS color', 'dim'),
+      box(x0 + 60, R.status, w - 120, 22, 4, 'thin dashed'),
+      text(cx, R.status + 4, 'role="status" · aria-live polite · empty until a state holds', 'tn'),
+      box(x0 - 10, R.root, w + 20, 60, 6, 'part'),
+      text(cx, R.root + 2, 'role="img" · aria-label "Researcher is thinking"', 'tn'),
+      text(cx, R.root + 18, 'data-state · data-motion', 'dim'),
+    ],
+    bals: [
+      [1, x0 + w - 60, R.face, 74],
+      [2, x0 + w - 60, R.status, 168],
+      [3, x0 + w + 10, R.root, 244],
+    ],
+  })
+}
+export function agentAvatarCover() {
+  const x = 90,
+    y = 50
+  return cover('AgentAvatar', [
+    HATCH,
+    box(x, y, 100, 56, 10, 'part'),
+    ...[0, 1, 2, 3, 4].map((i) => dot(x + 20 + i * 15, y - 6)),
+    ...[1, 2, 3].map((i) => dot(x + 20 + i * 15, y + 10)),
+    box(x + 10, y + 36, 80, 8, 3, 'thin dashed'),
+  ])
+}
+
 // ── Scheduler: Root role group, the Heading and the navigation buttons over a week time grid
 // (Grid role grid, HeaderCells, RowHeaders on the hour, Slots as gridcells); Events placed by
 // their CSS variables, two of them overlapping in two columns, a ResizeHandle on an end ────────

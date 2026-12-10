@@ -24,3 +24,7 @@ export const startingStyle = 'data-starting-style'
  * Present when the panel is animating out.
  */
 export const endingStyle = 'data-ending-style'
+/**
+ * Present while a `valueChangeAction` run is pending or waiting.
+ */
+export const pending = 'data-pending'

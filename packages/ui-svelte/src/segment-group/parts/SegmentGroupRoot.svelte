@@ -7,10 +7,10 @@
   import type { SegmentGroupRootProps } from '../types'
   import { segmentGroupPrimitive as primitive } from '@hamur/ui-dom/segment-group'
 
-  let { orientation, value = $bindable(), value: valueProp, defaultValue, onValueChange, disabled, readOnly, required, name, form, inputRef, ref = $bindable(null), ...rest }: SegmentGroupRootProps<Value> = $props()
+  let { orientation, value = $bindable(), value: valueProp, defaultValue, onValueChange, valueChangeAction, onActionError, disabled, readOnly, required, name, form, inputRef, ref = $bindable(null), ...rest }: SegmentGroupRootProps<Value> = $props()
   const uid = $props.id()
-  const internal = useSegmentGroupFlags(uid, () => ({ orientation, value, onValueChange, disabled, readOnly, required, name, form, inputRef }))
-  const options = () => ({ orientation, value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next }, disabled, readOnly, required, name, form, inputRef, ...internal() })
+  const internal = useSegmentGroupFlags(uid, () => ({ orientation, value, onValueChange, valueChangeAction, onActionError, disabled, readOnly, required, name, form, inputRef }))
+  const options = () => ({ orientation, value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next }, valueChangeAction: valueChangeAction as any, onActionError, disabled, readOnly, required, name, form, inputRef, ...internal() })
   const instance = usePrimitive(primitive, options, uid)
   provideInstance(instance)
   const hooked = useSegmentGroup(instance, uid, options, () => rest)

@@ -172,7 +172,7 @@ export function connectWebSocket<P extends string>(
       ws.onopen = ws.onmessage = ws.onclose = null
       socket = undefined
       status = "closed"
-      ws.close(1001, "pagehide")
+      ws.close(1000, "pagehide")
       for (const cb of [...listeners.close]) cb(1001, "pagehide")
     },
     show() {

@@ -1,4 +1,5 @@
 import type {
+  ActionDetails,
   ChangeEventDetails,
   SegmentGroupChangeEventReason,
   SegmentGroupOrientation,
@@ -34,6 +35,18 @@ export interface SegmentGroupRootProps<Value = any> extends PartProps<SegmentGro
   /** Called when the value changes. Call `details.cancel()` to keep the old value. */
   onValueChange?:
     | ((value: Value, eventDetails: SegmentGroupRootChangeEventDetails) => void)
+    | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the group shows the new value and has `data-pending`;
+   * when it rejects, the group shows the last confirmed value again.
+   */
+  valueChangeAction?:
+    | ((value: Value | null, details: ActionDetails<SegmentGroupRootChangeEventDetails>) => unknown)
+    | undefined
+  /** Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`. */
+  onActionError?:
+    | ((error: unknown, details: SegmentGroupRootChangeEventDetails) => void)
     | undefined
   /**
    * The layout direction of the segments.

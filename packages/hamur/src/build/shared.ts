@@ -2,13 +2,13 @@ import type { HamurContext } from "./context.ts"
 import { formatLog } from "../config/errors.ts"
 import { missingDoorExport } from "./functions.ts"
 import { serverOnlyGuard } from "./import-guard.ts"
-import type { AdapterBuildContext } from "../adapter/types.ts"
+import type { Adapter, AdapterBuildContext } from "../adapter/types.ts"
 import { kitState } from "../kit/context.ts"
 import { withTransforms } from "./transforms.ts"
 import { virtualMetafile, type BuildTarget } from "./vfs.ts"
 import { importMapExternals } from "./import-map.ts"
 import { peerPlugin } from "./peers.ts"
-import { islandLibraryPlugins } from "./island-plugins.ts"
+import { adapterRoots, libraryPlugins } from "./island-plugins.ts"
 import { envImportPlugin, reactOptions, staticEnvImport } from "./env.ts"
 import { targetDefines } from "./defines.ts"
 import { withIgnoreList } from "../shared/sourcemap.ts"
@@ -50,7 +50,13 @@ export function defines(hamur: HamurContext, target: BuildTarget): Record<string
 
 export { serverOnlyGuard }
 
-export function adapterContext(hamur: HamurContext, target: BuildTarget, dev = hamur.options.dev): AdapterBuildContext {
+/** The build context of `adapter`, the framework's by default: its `roots` and `excluded`, and the experimental keys of its library. */
+export function adapterContext(
+  hamur: HamurContext,
+  target: BuildTarget,
+  dev = hamur.options.dev,
+  adapter: Adapter = hamur.adapter,
+): AdapterBuildContext {
   const { rootDir, buildDir } = hamur.options
   const style = kitState(hamur).stylePreprocessor
   return {
@@ -59,9 +65,10 @@ export function adapterContext(hamur: HamurContext, target: BuildTarget, dev = h
     hmr: dev && hamur.options.devServer.hmr,
     rootDir,
     buildDir,
-    ...(hamur.options.experimental.svelteAsync ? { svelteAsync: true } : {}),
-    ...(hamur.options.experimental.reactCompiler ? { reactCompiler: true } : {}),
-    ...(hamur.options.framework === "react" ? { react: reactOptions(hamur.options) } : {}),
+    ...adapterRoots(hamur, adapter.name),
+    ...(hamur.options.experimental.svelteAsync && adapter.name === "svelte" ? { svelteAsync: true } : {}),
+    ...(hamur.options.experimental.reactCompiler && adapter.name === "react" ? { reactCompiler: true } : {}),
+    ...(adapter.name === "react" ? { react: reactOptions(hamur.options) } : {}),
     ...(style ? { preprocessStyle: style.preprocess } : {}),
   }
 }
@@ -82,13 +89,12 @@ export function plugins(
       hamur.vfs.plugin(target),
       markdownPagePlugin(hamur),
       ...(target === "client" ? [cssModulesPlugin(hamur, "client")] : []),
-      ...(hamur.adapter.plugins?.(adapterContext(hamur, target)) ?? []),
-      ...islandLibraryPlugins(hamur, adapterContext(hamur, target)),
+      ...libraryPlugins(hamur, (adapter) => adapterContext(hamur, target, hamur.options.dev, adapter)),
       ...hamur.options.build.plugins,
       peerPlugin(hamur, { target: target === "client" ? "browser" : "bun", define: defines(hamur, target) }),
     ],
     assetUrl,
-    { guard, islands: true },
+    { guard },
   )
 }
 

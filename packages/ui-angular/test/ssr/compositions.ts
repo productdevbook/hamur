@@ -37,6 +37,7 @@ import { MeterIndicator, MeterLabel, MeterRoot, MeterTrack, MeterValue } from '.
 import { MeterGroup } from '../../src/meter-group'
 import { ProgressGroup } from '../../src/progress-group'
 import { QrCode } from '../../src/qr-code'
+import { AgentAvatar } from '../../src/agent-avatar'
 import { NavigationMenu } from '../../src/navigation-menu'
 import { NumberField } from '../../src/number-field'
 import { OTPField } from '../../src/otp-field'
@@ -693,6 +694,14 @@ export const compositions: Record<string, Type<unknown>> = {
       <svg hamurQrCodeFrame><path hamurQrCodePattern /></svg>
       <div hamurQrCodeOverlay><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" /></div>
       <button hamurQrCodeDownloadTrigger><span aria-hidden="true">↓</span></button>
+    </div>
+    <p>after</p>`,
+  ),
+  'agent-avatar': root(
+    [AgentAvatar],
+    `
+    <div hamurAgentAvatarRoot state="thinking" name="Researcher">
+      <canvas hamurAgentAvatarFace></canvas>
     </div>
     <p>after</p>`,
   ),

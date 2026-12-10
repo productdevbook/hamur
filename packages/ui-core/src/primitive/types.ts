@@ -90,6 +90,8 @@ export interface ChangeInit<Reason extends string, Extra> {
    * here vetoes the write too (Toggle's group shares the details).
    */
   beforeWrite?: ((details: ChangeDetails) => void) | undefined
+  /** A change the user did not make (Tabs' fallback tab): it runs no `<key>ChangeAction`. */
+  automatic?: boolean | undefined
 }
 
 /** What the `api` factory receives (rule 3). */

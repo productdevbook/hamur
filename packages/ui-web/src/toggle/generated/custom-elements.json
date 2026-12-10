@@ -75,6 +75,22 @@
             },
             {
               "kind": "field",
+              "name": "pressedChangeAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onPressedChange` with the new value and its details, which carry a `signal`. While its promise is pending, the toggle shows the new value and has `data-pending`; when it rejects, the toggle shows the last confirmed value again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `pressedChangeAction` fails. Without it, the error is reported with `reportError`."
+            },
+            {
+              "kind": "field",
               "name": "disabled",
               "type": {
                 "text": "boolean"

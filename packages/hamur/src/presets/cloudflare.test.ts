@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test"
 import { readdir, rm } from "node:fs/promises"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { createApp, publicDotfiles, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
@@ -320,6 +320,62 @@ describe("an app-level wrangler config", () => {
     await app.write("wrangler.json", "{")
     await expect(rebuild()).rejects.toThrow("Cannot parse wrangler.json")
   })
+})
+
+describe("the paths of an app-level wrangler config", () => {
+  const config = `{
+  "main": "src/other.ts",
+  "tsconfig": "tsconfig.worker.json",
+  "build": { "cwd": "worker", "watch_dir": ["worker/src", "../layer/src"] },
+  "text_blobs": { "NOTICE": "notice.txt" },
+  "d1_databases": [
+    { "binding": "DB", "database_id": "a", "migrations_dir": "migrations" },
+    { "binding": "SHARED", "database_id": "b", "migrations_dir": "../layer/migrations", "migrations_pattern": "../layer/migrations/*.sql" },
+    { "binding": "ABS", "database_id": "c", "migrations_dir": "/srv/migrations" },
+  ],
+  "containers": [{ "class_name": "Box", "image": "./Dockerfile", "image_build_context": "." }, { "class_name": "Remote", "image": "registry.cloudflare.com/acct/img:1" }],
+}`
+
+  const built = async (preset: string) => {
+    const app = await createApp(
+      {
+        "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+        "wrangler.jsonc": config,
+        Dockerfile: "FROM scratch\n",
+      },
+      `export default { framework: "fake", preset: ${JSON.stringify(preset)} };`,
+    )
+    await build(await createContext({ rootDir: app.root }))
+    const output = (await Bun.file(join(app.root, ".output/wrangler.json")).json()) as Record<string, any>
+    return { app, output, fromOutput: (path: string) => resolve(app.root, ".output", path) }
+  }
+
+  for (const preset of ["cloudflare", "cloudflare-static"]) {
+    test(`${preset} points every relative path at the folder it named`, async () => {
+      const { app, output, fromOutput } = await built(preset)
+      try {
+        expect(output.d1_databases[0].migrations_dir).toBe("../migrations")
+        expect(fromOutput(output.d1_databases[0].migrations_dir)).toBe(join(app.root, "migrations"))
+        expect(fromOutput(output.d1_databases[1].migrations_dir)).toBe(resolve(app.root, "../layer/migrations"))
+        expect(fromOutput(output.d1_databases[1].migrations_pattern.replace("/*.sql", ""))).toBe(
+          resolve(app.root, "../layer/migrations"),
+        )
+        expect(output.d1_databases[2].migrations_dir).toBe("/srv/migrations")
+        expect(fromOutput(output.tsconfig)).toBe(join(app.root, "tsconfig.worker.json"))
+        expect(fromOutput(output.build.cwd)).toBe(join(app.root, "worker"))
+        expect(output.build.watch_dir.map(fromOutput)).toEqual([
+          join(app.root, "worker/src"),
+          resolve(app.root, "../layer/src"),
+        ])
+        expect(fromOutput(output.text_blobs.NOTICE)).toBe(join(app.root, "notice.txt"))
+        expect(fromOutput(output.containers[0].image)).toBe(join(app.root, "Dockerfile"))
+        expect(fromOutput(output.containers[0].image_build_context)).toBe(app.root)
+        expect(output.containers[1].image).toBe("registry.cloudflare.com/acct/img:1")
+      } finally {
+        await app.cleanup()
+      }
+    })
+  }
 })
 
 describe("a wrangler.toml", () => {

@@ -1,6 +1,6 @@
 import { watch, type FSWatcher } from "node:fs"
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { dirname, isAbsolute, join, relative, sep } from "node:path"
 import { DiagnosticError, addTask, addTemplate, createResolver, useLogger, type HamurContext } from "hamur/kit"
 import { checksumOf, compareIds, migrate, withoutBom, type Migration } from "../runtime/migrate.ts"
 import type { DbSetup, ResolvedDbOptions } from "../types.ts"
@@ -138,12 +138,6 @@ async function writeD1Migrations(hamur: HamurContext, options: ResolvedDbOptions
   const all = await loadMigrations(hamur, options)
   const wranglerFile = join(outputDir, "wrangler.json")
   const wrangler = JSON.parse(await readFile(wranglerFile, "utf8")) as { d1_databases?: Array<Record<string, unknown>> }
-  for (const database of wrangler.d1_databases ?? []) {
-    const own = database.migrations_dir
-    // The preset copies the app's entry as it is, but wrangler reads its paths against .output/wrangler.json.
-    if (typeof own === "string" && !isAbsolute(own))
-      database.migrations_dir = relative(outputDir, resolve(hamur.options.rootDir, own)).split(sep).join("/")
-  }
   for (const [name, { binding }] of d1) {
     if (wrangler.d1_databases?.some((database) => database.binding === binding)) continue
     const id = cloudflareId(hamur, binding!)

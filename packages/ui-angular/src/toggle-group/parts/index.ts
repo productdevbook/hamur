@@ -9,6 +9,7 @@ import type {
 import { toggleGroupPrimitive as PRIMITIVE } from '@hamur/ui-dom/toggle-group'
 import type { ClassNameInput, StyleInput } from '../../internals/hostProps'
 import { injectPart, providePrimitive } from '../../internals/primitive'
+import { actionTransform } from '../../internals/actionTransform'
 import { injectToggleGroup, injectToggleGroupContext } from '../toggleGroupParts'
 
 type Options = OptionsOf<PrimitiveOptions<typeof PRIMITIVE>>
@@ -25,12 +26,22 @@ export type ToggleGroupState = SlotStateOf<typeof PRIMITIVE, 'root'>
     '[attr.data-disabled]': "part.attr('data-disabled')",
     '[attr.data-orientation]': "part.attr('data-orientation')",
     '[attr.data-multiple]': "part.attr('data-multiple')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class ToggleGroup {
   /** The pressed state of the toggle group represented by an array of the values of all pressed toggle buttons. */
   readonly value = input<NonNullable<Options['value']> | undefined>(undefined)
   readonly defaultValue = input<NonNullable<Options['value']> | undefined>(undefined)
+  /** An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the group shows the new value and has `data-pending`; when it rejects, the group shows the last confirmed value again. */
+  readonly valueChangeAction = input<
+    NonNullable<Options['valueChangeAction']> | undefined,
+    NonNullable<Options['valueChangeAction']> | undefined
+  >(undefined, {
+    transform: actionTransform<NonNullable<Options['valueChangeAction']> | undefined>(),
+  })
+  /** Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`. */
+  readonly onActionError = input<NonNullable<Options['onActionError']> | undefined>(undefined)
   /** Whether the toggle group should ignore user interaction. */
   readonly disabled = input<boolean, unknown>(false, { transform: booleanAttribute })
   readonly orientation = input<'horizontal' | 'vertical'>('horizontal')

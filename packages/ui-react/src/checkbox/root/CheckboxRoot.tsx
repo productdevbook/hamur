@@ -1,5 +1,7 @@
 'use client'
 import * as React from 'react'
+import { setActionScope } from '@hamur/ui-core/action'
+import type { ActionDetails } from '@hamur/ui-core/action'
 import { checkboxGroupPrimitive } from '@hamur/ui-core/checkbox-group'
 import { checkboxPrimitive, checkboxTags, isCheckboxDisabled } from '@hamur/ui-dom/checkbox'
 import type { CheckboxApi } from '@hamur/ui-dom/checkbox'
@@ -25,6 +27,9 @@ const checkboxControl: RootCapability = (instance, options, props) => {
 }
 
 export const parts = createParts(checkboxPrimitive, checkboxTags, checkboxControl)
+
+// An action prop runs in a Transition, as React's `*Action` props do (decision 210, row 18).
+setActionScope(React.startTransition)
 
 /**
  * Represents the checkbox itself.
@@ -57,6 +62,10 @@ export interface CheckboxRootState extends FieldRootState {
    * Whether the checkbox is in a mixed state: neither ticked, nor unticked.
    */
   indeterminate: boolean
+  /** Whether a `checkedChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last `checkedChangeAction` run failed, until the next change starts. */
+  actionError: unknown
 }
 
 export interface CheckboxRootProps
@@ -101,6 +110,25 @@ export interface CheckboxRootProps
    */
   onCheckedChange?:
     | ((checked: boolean, eventDetails: CheckboxRootChangeEventDetails) => void)
+    | undefined
+  /**
+   * An async function run after `onCheckedChange` with the new value and its details, which
+   * carry a `signal`. While its promise is pending, the checkbox shows the new value and its parts
+   * have `data-pending`; when it rejects, the checkbox shows the last confirmed value again.
+   * It runs inside `startTransition`.
+   */
+  checkedChangeAction?:
+    | ((
+        checked: boolean,
+        eventDetails: ActionDetails<CheckboxRootChangeEventDetails>,
+      ) => unknown | Promise<unknown>)
+    | undefined
+  /**
+   * Called with the reason when `checkedChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?:
+    | ((error: unknown, eventDetails: CheckboxRootChangeEventDetails) => void)
     | undefined
   /**
    * Whether the user should be unable to tick or untick the checkbox.

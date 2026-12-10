@@ -1,0 +1,8 @@
+{
+  "name": "islands-host-html",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  }
+}

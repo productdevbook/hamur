@@ -49,7 +49,7 @@ test("the compiled app still renders its pages", async () => {
 
 test("the key is a load error outside a react app and for a non-boolean", async () => {
   await expect(buildFixture("conformance-vue", { config: { experimental: { reactCompiler: true } } })).rejects.toThrow(
-    `experimental.reactCompiler needs the react adapter (framework is "vue")`,
+    `experimental.reactCompiler needs react as the framework or in experimental.islandLibraries (framework is "vue")`,
   )
   await expect(
     buildFixture("conformance-react", { config: { experimental: { reactCompiler: "yes" as never } } }),

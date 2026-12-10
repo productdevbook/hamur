@@ -26,3 +26,7 @@ export const startingStyle = TransitionStatusDataAttributes.startingStyle
  * Present when the panel is animating out.
  */
 export const endingStyle = TransitionStatusDataAttributes.endingStyle
+/**
+ * Present while a `valueChangeAction` run is pending or waiting.
+ */
+export const pending = 'data-pending'

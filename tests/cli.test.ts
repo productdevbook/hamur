@@ -2369,6 +2369,93 @@ describe("hamur module add and hamur module search", () => {
     expect(await Bun.file(log).exists()).toBe(false)
   })
 
+  test("test-utils is installed as a dev dependency and vite-compat as a dependency, and the config is left alone", async () => {
+    const { dir, log, env } = await app()
+    const config = await read(dir, "hamur.config.ts")
+    const result = await hamur(["module", "add", "test-utils", "vite-compat"], { cwd: dir, env: env() })
+    expect(result.code, result.stderr).toBe(0)
+    expect((await Bun.file(log).text()).split("\n").filter(Boolean)).toEqual([
+      expect.stringMatching(/ add @hamur\/vite-compat$/),
+      expect.stringMatching(/ add -D @hamur\/test-utils$/),
+    ])
+    expect(result.stdout).toBe(
+      '@hamur/test-utils is not a module, so hamur.config.ts is unchanged. Use it in a test: import { mountSuspended } from "@hamur/test-utils/react" (or vue, preact, svelte, solid)\n' +
+        '@hamur/vite-compat is not a module, so hamur.config.ts is unchanged. Wrap a Vite plugin: import { fromVite } from "@hamur/vite-compat" and modules: [fromVite(plugin)] in hamur.config.ts\n',
+    )
+    expect(await read(dir, "hamur.config.ts")).toBe(config)
+  })
+
+  test("--dry-run for test-utils and vite-compat shows the dependency lines, no config diff and the same usage lines", async () => {
+    const { dir, log, env } = await app()
+    const config = await read(dir, "hamur.config.ts")
+    const manifest = await read(dir, "package.json")
+    const result = await hamur(["module", "add", "test-utils", "vite-compat", "--dry-run"], { cwd: dir, env: env() })
+    expect(result.code, result.stderr).toBe(0)
+    expect(result.stdout).not.toContain("--- hamur.config.ts")
+    expect(result.stdout).not.toContain("+import")
+    expect(result.stdout).toContain('+    "@hamur/vite-compat": "^')
+    expect(result.stdout).toContain('+    "@hamur/test-utils": "^')
+    expect(result.stdout).toContain('import { mountSuspended } from "@hamur/test-utils/react"')
+    expect(result.stdout).toContain('import { fromVite } from "@hamur/vite-compat"')
+    expect(await read(dir, "hamur.config.ts")).toBe(config)
+    expect(await read(dir, "package.json")).toBe(manifest)
+    expect(await Bun.file(log).exists()).toBe(false)
+  })
+
+  test("--no-install writes test-utils to devDependencies", async () => {
+    const { dir, env } = await app()
+    const result = await hamur(["module", "add", "test-utils", "--no-install"], { cwd: dir, env: env() })
+    expect(result.code, result.stderr).toBe(0)
+    const manifest = JSON.parse(await read(dir, "package.json")) as Record<string, Record<string, string>>
+    expect(manifest.devDependencies!["@hamur/test-utils"]).toStartWith("^")
+    expect(manifest.dependencies!["@hamur/test-utils"]).toBeUndefined()
+  })
+
+  async function plainPackage(dir: string, files: Record<string, string>): Promise<void> {
+    const root = join(dir, "node_modules", "@acme", "plain")
+    await mkdir(root, { recursive: true })
+    for (const [name, text] of Object.entries(files)) await writeFile(join(root, name), text)
+  }
+
+  test("an installed package with no default export is refused and the config is left alone", async () => {
+    const { dir, env } = await app()
+    const config = await read(dir, "hamur.config.ts")
+    await plainPackage(dir, {
+      "package.json": '{"name":"@acme/plain","type":"module","exports":{".":"./index.js"}}',
+      "index.js": "export const helper = 1\n",
+    })
+    const installed = await hamur(["module", "add", "@acme/plain"], { cwd: dir, env: env() })
+    expect(installed.code).toBe(1)
+    expect(installed.stderr).toBe(
+      `${failureText("HAMUR_E0258", "@acme/plain has no default export, so it is not a module and hamur.config.ts is unchanged; it is installed, remove it with your package manager if you do not need it")}\n`,
+    )
+    const dry = await hamur(["module", "add", "@acme/plain", "--dry-run"], { cwd: dir, env: env() })
+    expect(dry.code).toBe(1)
+    expect(dry.stderr).toBe(
+      `${failureText("HAMUR_E0258", "@acme/plain has no default export, so it is not a module and hamur.config.ts is unchanged")}\n`,
+    )
+    expect(await read(dir, "hamur.config.ts")).toBe(config)
+  })
+
+  test("an installed package with subpath exports only is refused, one with a default export is listed", async () => {
+    const { dir, env } = await app()
+    await plainPackage(dir, {
+      "package.json": '{"name":"@acme/plain","type":"module","exports":{"./react":"./react.js"}}',
+      "react.js": "export const helper = 1\n",
+    })
+    const subpath = await hamur(["module", "add", "@acme/plain", "--no-install"], { cwd: dir, env: env() })
+    expect(subpath.code).toBe(1)
+    expect(subpath.stderr).toContain("HAMUR_E0258")
+    await plainPackage(dir, {
+      "package.json": '{"name":"@acme/plain","type":"module","exports":{".":"./index.js"}}',
+      "index.js": "export default { name: 'plain' }\n",
+    })
+    const listed = await hamur(["module", "add", "@acme/plain", "--no-install"], { cwd: dir, env: env() })
+    expect(listed.code, listed.stderr).toBe(0)
+    expect(listed.stdout).toBe("Added @acme/plain to hamur.config.ts\n")
+    expect(await read(dir, "hamur.config.ts")).toContain("modules: [devtools, plain]")
+  })
+
   test("a name that is a path or could be a flag is refused", async () => {
     const { dir, log, env } = await app()
     const local = await hamur(["module", "add", "./x"], { cwd: dir, env: env() })

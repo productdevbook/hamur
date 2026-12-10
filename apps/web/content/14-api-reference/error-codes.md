@@ -26,8 +26,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0018](/errors/HAMUR_E0018) | The config holds invalid values |  |
 | [HAMUR_E0019](/errors/HAMUR_E0019) | app.head.titleTemplate is a function in the config |  |
 | [HAMUR_E0020](/errors/HAMUR_E0020) | A vercel or netlify option has the wrong type |  |
-| [HAMUR_E0021](/errors/HAMUR_E0021) | experimental.svelteAsync is set without the svelte adapter |  |
-| [HAMUR_E0022](/errors/HAMUR_E0022) | experimental.reactCompiler is set without the react adapter |  |
+| [HAMUR_E0021](/errors/HAMUR_E0021) | experimental.svelteAsync is set without svelte |  |
+| [HAMUR_E0022](/errors/HAMUR_E0022) | experimental.reactCompiler is set without react |  |
 | [HAMUR_E0023](/errors/HAMUR_E0023) | The react option is set without the react adapter |  |
 | [HAMUR_E0024](/errors/HAMUR_E0024) | Trusted Types are on with the solid adapter | retired |
 | [HAMUR_E0025](/errors/HAMUR_E0025) | Client trace reports are on without server tracing |  |
@@ -263,6 +263,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0255](/errors/HAMUR_E0255) | A value of server.graphql is out of range |  |
 | [HAMUR_E0256](/errors/HAMUR_E0256) | The GraphQL document limit is above the body limit |  |
 | [HAMUR_E0257](/errors/HAMUR_E0257) | A GraphQL cost key is not a schema coordinate |  |
+| [HAMUR_E0258](/errors/HAMUR_E0258) | A package added with hamur module add has no default export |  |
 
 ## Scan, build and dev (1001 – 1999)
 
@@ -574,8 +575,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1304](/errors/HAMUR_E1304) | An adapter does not export what defineAdapter returns |  |
 | [HAMUR_E1305](/errors/HAMUR_E1305) | An adapter is not the one the config selects |  |
 | [HAMUR_E1306](/errors/HAMUR_E1306) | The packages an adapter needs are not installed |  |
-| [HAMUR_E1307](/errors/HAMUR_E1307) | experimental.islands.libraries lists a library that cannot render islands |  |
-| [HAMUR_E1308](/errors/HAMUR_E1308) | Two island libraries compile the same file extension |  |
+| [HAMUR_E1307](/errors/HAMUR_E1307) | experimental.islandLibraries lists a library that cannot render islands |  |
+| [HAMUR_E1308](/errors/HAMUR_E1308) | Two island libraries compile the same file extension | retired |
 | [HAMUR_E1309](/errors/HAMUR_E1309) | The wrangler binding proxy cannot start |  |
 | [HAMUR_E1310](/errors/HAMUR_E1310) | The dev certificate is being written by another process |  |
 | [HAMUR_E1311](/errors/HAMUR_E1311) | A dev handler returned something that is not a response |  |
@@ -619,6 +620,14 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1349](/errors/HAMUR_E1349) | A CSS url() names no file of public/ |  |
 | [HAMUR_E1350](/errors/HAMUR_E1350) | An adapter's renderImports() returned the wrong shape |  |
 | [HAMUR_E1351](/errors/HAMUR_E1351) | An adapter's renderImports() names a module the client build does not have |  |
+| [HAMUR_E1352](/errors/HAMUR_E1352) | A folder of app/islands/ is named after a library the app does not list |  |
+| [HAMUR_E1353](/errors/HAMUR_E1353) | A library folder holds a file its library does not compile |  |
+| [HAMUR_E1354](/errors/HAMUR_E1354) | A file imports a module of a library folder that is not an island |  |
+| [HAMUR_E1355](/errors/HAMUR_E1355) | An island of another library is imported by a relative path or with an extension |  |
+| [HAMUR_E1356](/errors/HAMUR_E1356) | A file of a library folder imports an app file of another library |  |
+| [HAMUR_E1357](/errors/HAMUR_E1357) | A package's JSX file could belong to two libraries |  |
+| [HAMUR_W1358](/errors/HAMUR_W1358) | The root tsconfig.json does not reference an island library's project |  |
+| [HAMUR_W1359](/errors/HAMUR_W1359) | A stream rule matches a page that holds a foreign island |  |
 
 ## Server (2001 – 2999)
 
@@ -788,7 +797,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E3035](/errors/HAMUR_E3035) | An island component is outside app/islands/ |  |
 | [HAMUR_E3036](/errors/HAMUR_E3036) | An island with children has on="only" |  |
 | [HAMUR_E3037](/errors/HAMUR_E3037) | Two islands of a page share a persist id |  |
-| [HAMUR_E3038](/errors/HAMUR_E3038) | An island's library is not in experimental.islands.libraries |  |
+| [HAMUR_E3038](/errors/HAMUR_E3038) | An island's library is not in experimental.islandLibraries |  |
 | [HAMUR_E3039](/errors/HAMUR_E3039) | A page's serialization export is not a mode |  |
 | [HAMUR_E3040](/errors/HAMUR_E3040) | A navigation names a route that does not exist |  |
 | [HAMUR_E3041](/errors/HAMUR_E3041) | A route middleware is not a function |  |

@@ -1,5 +1,7 @@
 'use client'
-import type * as React from 'react'
+import * as React from 'react'
+import { setActionScope } from '@hamur/ui-core/action'
+import type { ActionDetails } from '@hamur/ui-core/action'
 import { checkboxGroupPrimitive, checkboxGroupTags } from '@hamur/ui-core/checkbox-group'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { CheckboxGroupFieldLink } from '@hamur/ui-dom/checkbox-group'
@@ -40,6 +42,9 @@ const groupField: RootCapability = (instance, _options, props) => {
 const parts = createParts(checkboxGroupPrimitive, checkboxGroupTags, groupField)
 parts.Root.displayName = 'CheckboxGroup'
 
+// An action prop runs in a Transition, as React's `*Action` props do (decision 210, row 18).
+setActionScope(React.startTransition)
+
 /**
  * Provides a shared state to a series of checkboxes.
  *
@@ -54,6 +59,10 @@ export interface CheckboxGroupState extends FieldRootState {
    * Whether the component should ignore user interaction.
    */
   disabled: boolean
+  /** Whether a `valueChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last `valueChangeAction` run failed, until the next change starts. */
+  actionError: unknown
 }
 
 export interface CheckboxGroupProps extends BaseUIComponentProps<'div', CheckboxGroupState> {
@@ -75,6 +84,25 @@ export interface CheckboxGroupProps extends BaseUIComponentProps<'div', Checkbox
    */
   onValueChange?:
     | ((value: string[], eventDetails: CheckboxGroupChangeEventDetails) => void)
+    | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the group shows the new value and has `data-pending`;
+   * when it rejects, the group shows the last confirmed value again.
+   * It runs inside `startTransition`.
+   */
+  valueChangeAction?:
+    | ((
+        value: string[],
+        eventDetails: ActionDetails<CheckboxGroupChangeEventDetails>,
+      ) => unknown | Promise<unknown>)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?:
+    | ((error: unknown, eventDetails: CheckboxGroupChangeEventDetails) => void)
     | undefined
   /**
    * Names of all checkboxes in the group. Use this when creating a parent checkbox.

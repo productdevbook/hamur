@@ -16,6 +16,7 @@ import {
   islandPageFile,
   islandServerFile,
   islandsRuntimeModule,
+  writeIslandReferences,
 } from "./islands.ts"
 import { pageComponentFile } from "./server-only-pages.ts"
 
@@ -170,7 +171,14 @@ test("a module's directive is a client entry under its directive chunk key, and 
 test("#hamur/islands lists the second libraries by name and imports none of their entries", () => {
   const hamur = {
     options: { dev: false, rootDir: "/app" },
-    islands: [{ name: "Like", key: "islands/Like", file: "/app/app/islands/Like.svelte", library: "svelte" }],
+    islands: [
+      {
+        name: "svelte/Like",
+        key: "islands/svelte/Like",
+        file: "/app/app/islands/svelte/Like.svelte",
+        library: "svelte",
+      },
+    ],
     islandLibraries: [adapter("svelte", import.meta.path), { ...adapter("vue", "/x/vue-island.ts") }],
   } as unknown as HamurContext
   const text = islandsRuntimeModule(hamur, "/x/island.ts")
@@ -180,18 +188,31 @@ test("#hamur/islands lists the second libraries by name and imports none of thei
   expect(text).not.toContain(import.meta.path)
 })
 
-test("each used second library's island entry is a chunk entry beside the islands", () => {
-  const island = { name: "Like", key: "islands/Like", file: "/app/app/islands/Like.svelte", library: "svelte" }
-  const hamur = {
-    options: { rootDir: "/app", experimental: { islands: true } },
-    adapter: adapter("html", "x"),
-    routes: [post],
-    islands: [island],
-    islandLibraries: [adapter("svelte", import.meta.path), adapter("vue", "/x/vue-island.ts")],
-  } as unknown as HamurContext
-  expect(islandChunkEntries(hamur).filter((entry) => entry.key.startsWith("island-libraries/"))).toEqual([
-    { key: "island-libraries/svelte", file: import.meta.path },
-  ])
+test("each used second library's island entry is a chunk entry beside the islands, after the islands runtime", async () => {
+  const { rootDir } = await appWith("")
+  const island = {
+    name: "svelte/Like",
+    key: "islands/svelte/Like",
+    file: "/app/app/islands/svelte/Like.svelte",
+    library: "svelte",
+  }
+  const hamur = (routes: RouteRecord[], islands: boolean) =>
+    ({
+      options: { rootDir, buildDir: join(rootDir, ".hamur"), experimental: { islands } },
+      adapter: adapter("react", "x"),
+      routes,
+      islands: [island],
+      islandLibraries: [adapter("svelte", import.meta.path), adapter("vue", "/x/vue-island.ts")],
+    }) as unknown as HamurContext
+  for (const app of [hamur([post], true), hamur([about], false)]) {
+    const entries = islandChunkEntries(app)
+    expect(entries[0]).toEqual({ key: "islands-runtime", file: join(rootDir, ".hamur/islands/runtime-client.js") })
+    expect(entries.filter((entry) => entry.key.startsWith("island-libraries/"))).toEqual([
+      { key: "island-libraries/svelte", file: import.meta.path },
+    ])
+  }
+  const runtime = await readFile(join(rootDir, ".hamur/islands/runtime-client.js"), "utf8")
+  expect(runtime).toContain(`libraries: ["svelte"]`)
 })
 
 test("a second library's island server module imports that library's server entry and hands it to markIsland", async () => {
@@ -199,10 +220,36 @@ test("a second library's island server module imports that library's server entr
   const serverEntry = join(rootDir, "svelte-server.ts")
   await Bun.write(serverEntry, "export {};\n")
   const withLibrary = { ...hamur, islandLibraries: [{ ...adapter("svelte"), serverEntry }] } as unknown as HamurContext
-  const file = join(rootDir, "app/islands/Like.svelte")
-  const module = islandServerFile(withLibrary, { name: "Like", key: "islands/Like", file, library: "svelte" })
+  const file = join(rootDir, "app/islands/svelte/Like.svelte")
+  const module = islandServerFile(withLibrary, {
+    name: "svelte/Like",
+    key: "islands/svelte/Like",
+    file,
+    library: "svelte",
+  })
   const text = await readFile(module, "utf8")
   const imported = /^import \* as library from ("\.[^"]+");$/m.exec(text)?.[1]
   expect(imported && realpathSync(resolve(dirname(module), JSON.parse(imported)))).toBe(realpathSync(serverEntry))
-  expect(text).toContain(`export default markIsland(component, "islands/Like", "svelte", library);`)
+  expect(text).toContain(`export default markIsland(component, "islands/svelte/Like", "svelte", library);`)
+})
+
+test("each island of a library folder gets a reference module that names its chunk key and library, the framework's own none", async () => {
+  const { hamur, rootDir } = await appWith("")
+  const app = {
+    ...hamur,
+    islands: [
+      { name: "Counter", key: "islands/Counter", file: join(rootDir, "app/islands/Counter.tsx") },
+      {
+        name: "solid/Chart",
+        key: "islands/solid/Chart",
+        file: join(rootDir, "app/islands/solid/Chart.tsx"),
+        library: "solid",
+      },
+    ],
+  } as unknown as HamurContext
+  writeIslandReferences(app)
+  expect(await readFile(join(rootDir, ".hamur/islands/solid/Chart.ts"), "utf8")).toBe(
+    `import { islandReference } from "hamur/adapter";\n\nexport default islandReference("islands/solid/Chart", "solid");\n`,
+  )
+  expect(existsSync(join(rootDir, ".hamur/islands/Counter.ts"))).toBe(false)
 })

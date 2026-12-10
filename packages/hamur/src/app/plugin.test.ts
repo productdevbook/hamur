@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import type { ResolvedRoute } from "../adapter/types.ts"
 import { createAppContext, type AppContext } from "./app.ts"
 import { createHead } from "./head.ts"
-import { definePlugin, runAppPlugins, type AppPluginRecord } from "./plugin.ts"
+import { definePlugin, runAppPlugins, type AppPluginRecord, type ProvidesOf } from "./plugin.ts"
 import { createState } from "./state.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
@@ -320,4 +320,22 @@ test("a rejected parallel plugin fails start, and no plugin starts after it", as
   ]
   await expect(runAppPlugins(plugins, context)).rejects.toThrow("tracker down")
   expect(calls).toEqual([])
+})
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
+const same = <_T extends true>() => {}
+
+test("an untyped plugin provides nothing, so it leaves the app context alone", () => {
+  const untyped = () => {}
+  const empty = definePlugin(() => {})
+  const object = { setup() {} }
+  const typed = definePlugin(() => ({ provide: { track: (event: string) => event } }))
+  same<Equal<ProvidesOf<typeof untyped>, {}>>()
+  same<Equal<ProvidesOf<typeof empty>, {}>>()
+  same<Equal<ProvidesOf<typeof object>, {}>>()
+  same<Equal<ProvidesOf<typeof typed>, { track: (event: string) => string }>>()
+  interface Merged extends ProvidesOf<typeof untyped>, ProvidesOf<typeof typed> {}
+  const merged = {} as AppContext & Merged
+  same<Equal<typeof merged.state, AppContext["state"]>>()
+  expect(typeof merged).toBe("object")
 })

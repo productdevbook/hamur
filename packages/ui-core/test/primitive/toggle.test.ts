@@ -34,6 +34,7 @@ describe('togglePrimitive', () => {
       'aria-pressed',
       'data-pressed',
       'data-disabled',
+      'data-pending',
     ])
     expect(root.press).toHaveLength(2)
     expect(Object.keys(root.props)).toEqual(['type', 'form'])
@@ -59,35 +60,35 @@ describe('togglePrimitive', () => {
       options: {},
       parent: {},
       attrs: { tabindex: '0', 'aria-pressed': 'false', 'aria-disabled': undefined },
-      state: { pressed: false, disabled: false },
+      state: { pressed: false, disabled: false, pending: false },
     },
     {
       name: 'a pressed toggle',
       options: { defaultPressed: true },
       parent: {},
       attrs: { tabindex: '0', 'aria-pressed': 'true', 'data-pressed': '' },
-      state: { pressed: true, disabled: false },
+      state: { pressed: true, disabled: false, pending: false },
     },
     {
       name: 'a disabled toggle',
       options: { disabled: true },
       parent: {},
       attrs: { tabindex: '0', 'aria-pressed': 'false', disabled: '', 'data-disabled': '' },
-      state: { pressed: false, disabled: true },
+      state: { pressed: false, disabled: true, pending: false },
     },
     {
       name: 'a toggle pressed by its group',
       options: { value: 'a' },
       parent: { value: ['a'], composite: true },
       attrs: { 'aria-pressed': 'true', 'data-pressed': '', 'aria-disabled': 'false' },
-      state: { pressed: true, disabled: false },
+      state: { pressed: true, disabled: false, pending: false },
     },
     {
       name: 'a toggle its group leaves unpressed',
       options: { value: 'a', defaultPressed: true },
       parent: { value: ['b'], composite: true },
       attrs: { 'aria-pressed': 'false', 'aria-disabled': 'false' },
-      state: { pressed: false, disabled: false },
+      state: { pressed: false, disabled: false, pending: false },
     },
     {
       name: 'a toggle disabled by its group',
@@ -99,14 +100,14 @@ describe('togglePrimitive', () => {
         disabled: '',
         'data-disabled': '',
       },
-      state: { pressed: false, disabled: true },
+      state: { pressed: false, disabled: true, pending: false },
     },
     {
       name: 'a toggle without a value, by its generated id',
       options: {},
       parent: { value: ['id-1'], composite: true, id: 'id-1' },
       attrs: { 'aria-pressed': 'true', 'data-pressed': '', 'aria-disabled': 'false' },
-      state: { pressed: true, disabled: false },
+      state: { pressed: true, disabled: false, pending: false },
     },
   ])('renders $name', (row) => {
     const instance = create(row.options)
@@ -121,6 +122,7 @@ describe('togglePrimitive', () => {
       'aria-disabled': undefined,
       'data-pressed': undefined,
       'data-disabled': undefined,
+      'data-pending': undefined,
       ...row.attrs,
     })
     expect(root.result.state).toEqual(row.state)
