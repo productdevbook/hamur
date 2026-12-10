@@ -1,4 +1,4 @@
-import { cp, mkdir, rm, stat } from "node:fs/promises"
+import { cp, mkdir, readdir, rename, rm, stat } from "node:fs/promises"
 import { basename, join, relative, sep } from "node:path"
 import pkg from "../../package.json" with { type: "json" }
 import { copyModulePublic, discardEmits, writeEmitted } from "../kit/assets.ts"
@@ -39,7 +39,7 @@ import { emitIcons, scanIcons } from "./icons.ts"
 import { checkMetadataImages, emitMetadataImages } from "./metadata-images.ts"
 import { writeFixedParams } from "./fixed-params.ts"
 import { writeShells } from "./shells.ts"
-import { prerender, type PrerenderOptions, type PrerenderRun } from "./prerender.ts"
+import { leaves, prerender, type PrerenderOptions, type PrerenderRun } from "./prerender.ts"
 import { checkRedirectFiles } from "./redirects.ts"
 import { writeRouteManifest } from "./route-manifest.ts"
 import { buildServiceWorker, checkServiceWorkerConflict } from "./service-worker.ts"
@@ -52,6 +52,8 @@ import { scriptsWarnings } from "./scripts.ts"
 import type { BuildOutputs, HamurContext, Manifest } from "./context.ts"
 import { buildIdOf } from "../runtime/build-id.ts"
 import { copyServerAssets, serverAssetsWarning } from "./server-assets.ts"
+import { directoryBytes, fileOnlyRecords, holdsDraftMode, servesPageFiles, withFileOnly } from "./file-only.ts"
+import { formatSize } from "./report.ts"
 import { writeAnalyze, type RouteInsight } from "./analyze.ts"
 import { writeLicenses } from "./license.ts"
 import { buildServer, edgeOutDir, serverOutDir } from "./server.ts"
@@ -164,7 +166,7 @@ async function compile(
       }),
     )
   }
-  const serverMetafile = metafiles || analyze !== undefined || !hasRewriter(options.preset)
+  const serverMetafile = metafiles || analyze !== undefined || !hasRewriter(options.preset) || servesPageFiles(hamur)
   let server!: Bun.BuildOutput
   let analyzed: string[] | undefined
   let edgeBuild: Bun.BuildOutput | undefined
@@ -191,6 +193,29 @@ async function compile(
     ...(analyzed ? { analyzed } : {}),
     sizes,
   }
+}
+
+/** What the server build writes beside what later steps add below `.output/server/` (the isr seeds, a module's files). */
+const REBUILT = ["index.mjs", "index.mjs.map", "chunks", "assets", "node_modules", "bundles.json", "manifest.json"]
+
+/** The `trim` phase: the server built again with `fileOnly` left out, in place of the first build, which the prerender imported. */
+async function trimServer(hamur: HamurContext, fileOnly: Set<RouteRecord>): Promise<{ before: number; after: number }> {
+  const dir = serverOutDir(hamur)
+  const first = join(hamur.options.outputDir, "server-untrimmed")
+  const before = await directoryBytes(dir)
+  await rm(first, { recursive: true, force: true })
+  await rename(dir, first)
+  await withFileOnly(hamur, fileOnly, () => buildServer(hamur))
+  const rebuilt = new Set([...REBUILT, ...Object.keys(hamur.options.build.serverBundles)])
+  const written = new Set(await readdir(dir))
+  for (const entry of await readdir(first))
+    if (!rebuilt.has(entry) && !written.has(entry)) await rename(join(first, entry), join(dir, entry))
+  await rm(first, { recursive: true, force: true })
+  await copyServerAssets(hamur, dir)
+  await Bun.write(join(dir, "manifest.json"), `${JSON.stringify(hamur.manifest, null, 2)}\n`)
+  await writeFixedParams(hamur, dir)
+  await writeShells(hamur, dir)
+  return { before, after: await directoryBytes(dir) }
 }
 
 const notBuilt = (): Bun.BuildOutput => ({ outputs: [], success: true, logs: [] })
@@ -289,6 +314,7 @@ async function runSteps(
       "public",
       "server",
       "server-edge",
+      "server-untrimmed",
       "hamur.json",
       "report.json",
       "trace.json",
@@ -315,6 +341,7 @@ async function runSteps(
   const cacheEnd = performance.now()
   let built: Compiled | undefined
   let sizes: ClientSizes
+  let draftMode = true
   if (lookup && !lookup.restored) log.debug(`Build cache: miss, ${lookup.reason}`)
   if (cache && lookup?.restored) {
     hamur.manifest = (await Bun.file(join(serverOutDir(hamur), "manifest.json")).json()) as Manifest
@@ -324,15 +351,19 @@ async function runSteps(
     sizes = await trace.step("client-sizes", () => clientSizes(hamur, sizesArgs), sizesArgs)
     const unreached = unreachedWarning(hamur)
     if (unreached) log.warn(diagnostic("HAMUR_W1186", unreached))
+    draftMode = lookup.draftMode
     log.info(`Build cache: restored the client and server build (${cache.key.slice(0, 12)})`)
     for (const phase of ["client", "server", "store"] as const) trace.add(phase, cacheEnd, cacheEnd)
   } else {
     built = await compile(hamur, edge, cache !== undefined, analyze)
     sizes = built.sizes
     const compiled = built
+    draftMode =
+      !compiled.server.metafile ||
+      (await holdsDraftMode(compiled.server.metafile, options.rootDir, serverOutDir(hamur)))
     if (cache)
       await trace.step("store", () =>
-        cache.store([compiled.client.metafile, compiled.server.metafile, compiled.edge?.metafile]),
+        cache.store([compiled.client.metafile, compiled.server.metafile, compiled.edge?.metafile], draftMode),
       )
     else {
       const storeStart = performance.now()
@@ -366,7 +397,7 @@ async function runSteps(
     ...(hamur.routeFilter ? { routeFilter: hamur.routeFilter.patterns } : {}),
   }
   const writeInfo = () => Bun.write(join(options.outputDir, "hamur.json"), `${JSON.stringify(info, null, 2)}\n`)
-  const { prerendered, checkPass } = await trace.step("prerender", async () => {
+  const { prerendered, checkPass, fileOnly } = await trace.step("prerender", async () => {
     await writeInfo()
 
     const counts: TraceArgs = {}
@@ -406,8 +437,22 @@ async function runSteps(
     }
     const checkPass = checkLinks && preset.prerender === undefined
     if (checkLinks && !checkPass) log.info("--check-links: the static preset checks links while it prerenders")
-    return { prerendered, checkPass }
+    const fileOnly = await fileOnlyRecords(hamur, prerendered, draftMode)
+    if (fileOnly.kept.length)
+      log.debug(
+        `Prerendered pages the server bundle keeps:\n${fileOnly.kept.map(({ path, reason }) => `  ${path}: ${reason}`).join("\n")}`,
+      )
+    return { prerendered, checkPass, fileOnly: fileOnly.records }
   })
+  const trimStart = performance.now()
+  hamur.fileOnlySummary = undefined
+  if (fileOnly.size)
+    await trace.step("trim", async () => {
+      const { before, after } = await trimServer(hamur, fileOnly)
+      const pages = leaves(hamur.routes).filter((route) => fileOnly.has(route)).length
+      hamur.fileOnlySummary = `${pages} prerendered ${pages === 1 ? "page is served as a file" : "pages are served as files"} only; the server bundle is ${formatSize(after)} instead of ${formatSize(before)}`
+    })
+  else trace.add("trim", trimStart, trimStart)
   await trace.step("output", async () => {
     await hamur.hooks.callHook("prerender:done", prerendered.pages, {
       checkOnly: false,
@@ -456,7 +501,7 @@ async function runSteps(
   })
   await memo.finish(trace)
 
-  const report = trace.step("report", () => createReport(hamur, sizes, prerendered.routes))
+  const report = trace.step("report", () => createReport(hamur, sizes, prerendered.routes, fileOnly))
   const outputs = {
     client: built?.client ?? notBuilt(),
     server: built?.server ?? notBuilt(),

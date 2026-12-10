@@ -6,7 +6,7 @@ import { linkPackages } from "./utils/app.ts"
 
 const BIN = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const FIXTURE = join(import.meta.dir, "fixtures/reproducible")
-const PHASES = ["scan", "checks", "cache", "client", "server", "store", "prerender", "output"]
+const PHASES = ["scan", "checks", "cache", "client", "server", "store", "prerender", "trim", "output"]
 const STEPS = [
   "startup",
   "scan/config",
@@ -190,7 +190,7 @@ test("hamur build --trace writes every step in Chrome's trace event format, its 
   }
 }, 240_000)
 
-test("without --trace there is no trace.json and report.json has its eight phases", async () => {
+test("without --trace there is no trace.json and report.json has its nine phases", async () => {
   const root = await copy("untraced")
   await mkdir(join(root, ".output"), { recursive: true })
   await writeFile(join(root, ".output/trace.json"), "{}")

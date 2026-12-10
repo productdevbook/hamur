@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs"
+import { copyFile, rm } from "node:fs/promises"
 import { dirname, join, sep } from "node:path"
 import { pathToFileURL } from "node:url"
 import {
@@ -130,9 +131,12 @@ function compileWasmImports(entry: string): void {
 /** Imports the built server the way the in-process prerender always has: untraced, with a fresh module, and one shared-data map. */
 export async function loadServer({ entry, sharedData }: ServerEntry): Promise<PrerenderFetch> {
   compileWasmImports(entry)
-  const url = pathToFileURL(entry)
-  url.search = `?prerender=${Date.now()}`
-  const loaded = (await loadPrerenderServer(() => import(url.href))).default as {
+  // Bun keys a file module by its path alone, so a query would not keep `index.mjs` free for a later import of the trimmed build.
+  const copy = join(dirname(entry), `index.prerender-${crypto.randomUUID()}.mjs`)
+  await copyFile(entry, copy)
+  const loaded = (
+    await loadPrerenderServer(() => import(pathToFileURL(copy).href)).finally(() => rm(copy, { force: true }))
+  ).default as {
     fetch(request: Request): Promise<Response>
   }
   const shared = createSharedData()

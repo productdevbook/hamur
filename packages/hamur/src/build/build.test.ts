@@ -1,7 +1,7 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
-import { readdir, rm, symlink } from "node:fs/promises"
+import { readdir, readFile, rm, symlink } from "node:fs/promises"
 import { join } from "node:path"
-import { createApp, linkPackages, type FakeApp } from "../../../../tests/utils/app.ts"
+import { createApp, linkPackages, serveOutput, type FakeApp } from "../../../../tests/utils/app.ts"
 import { addRouteRules, defineModule } from "../kit/index.ts"
 import { build } from "./build.ts"
 import { listOutput } from "./report.ts"
@@ -127,7 +127,7 @@ test("a route rule with appMiddleware fails at load and names the folder config"
   )
 }, 60_000)
 
-const PHASE_NAMES = ["scan", "checks", "cache", "client", "server", "store", "prerender", "output"] as const
+const PHASE_NAMES = ["scan", "checks", "cache", "client", "server", "store", "prerender", "trim", "output"] as const
 
 function expectPhases(report: BuildReport, from: number, to: number) {
   expect(Object.keys(report.phases)).toEqual([...PHASE_NAMES])
@@ -186,6 +186,8 @@ test("the report times every build phase and says the cache is off", async () =>
   expect(report.cache).toBe("off")
   expect(report.phases.cache.ms).toBe(0)
   expect(report.phases.store.ms).toBe(0)
+  expect(report.phases.trim.ms).toBe(0)
+  expect(report.routes.map((route) => [route.path, route.serverModule])).toEqual([["/", true]])
 }, 60_000)
 
 test("with build.cache the first build is a miss that stores, the second a hit that builds nothing", async () => {
@@ -214,3 +216,41 @@ test("hamur generate's build has every phase too", async () => {
   expect(report.cache).toBe("off")
   expect(await reportFile(app)).toEqual(report)
 }, 60_000)
+
+const ABOUT = "about-page-text-only-the-page-module-has"
+
+for (const preset of ["bun", "node"] as const)
+  test(`on the ${preset} preset a prerendered page leaves the server bundle and its URL still answers its file`, async () => {
+    app = await createApp(
+      {
+        "app/pages/index.ts": `export default () => "home";`,
+        "app/pages/about.ts": `export default () => "<h1>${ABOUT}</h1>";`,
+      },
+      `export default { framework: "fake", preset: "${preset}", routeRules: { "/about": { prerender: true } } };`,
+    )
+    await linkPackages(app.root)
+    const { report } = await build(await createContext({ rootDir: app.root }))
+    expect(report.phases.trim.ms).toBeGreaterThan(0)
+    expect(report.routes.map((route) => [route.path, route.serverModule])).toEqual([
+      ["/", true],
+      ["/about", false],
+    ])
+    const server = join(app.root, ".output/server")
+    const bundled = (await walk(server)).filter((file) => file.endsWith(".mjs") && !file.startsWith("node_modules/"))
+    expect(bundled).toContain("index.mjs")
+    for (const file of bundled)
+      expect([file, (await readFile(join(server, file), "utf8")).includes(ABOUT)]).toEqual([file, false])
+    const file = await Bun.file(join(app.root, ".output/public/about/index.html")).text()
+    expect(file).toContain(ABOUT)
+    const served = await serveOutput(app.root, preset)
+    try {
+      const html = { headers: { accept: "text/html" } }
+      const about = await fetch(`${served.origin}/about`, html)
+      expect([about.status, await about.text()]).toEqual([200, file])
+      const home = await fetch(`${served.origin}/`, html)
+      expect([home.status, await home.text()]).toEqual([200, expect.stringContaining("home")])
+      expect((await fetch(`${served.origin}/nope`, html)).status).toBe(404)
+    } finally {
+      await served.stop()
+    }
+  }, 120_000)

@@ -6,6 +6,7 @@ import { createRouter } from "../router/router.ts"
 import { cachesAnswers, createRouteRules, finiteRouteRule, isrSeconds, type RouteRule } from "../shared/route-rules.ts"
 import { clientOutDir } from "./client.ts"
 import type { HamurContext } from "./context.ts"
+import type { RouteRecord } from "../scan/types.ts"
 import { isDynamicPage, leaves, pageUrl, probeOf } from "./prerender.ts"
 import { BUILD_PHASES, type BuildPhase, type PhaseTime } from "./phases.ts"
 import { formatSize } from "./report.ts"
@@ -25,6 +26,8 @@ export interface BuildReport {
     firstLoad: { bytes: number; gzip: number; files: string[] }
     /** The files the navigator preloads for the route's render imports beyond `firstLoad`; only when the adapter reports render imports. */
     navigation?: { bytes: number; gzip: number; files: string[] }
+    /** `false` for a page served as its prerendered file only, whose modules the deployed server bundle leaves out. */
+    serverModule: boolean
   }>
   server: Array<{ path: string; methods: string[] }>
   /** Where the build's time went; `start` is `performance.now()` at the beginning of the phase, both in milliseconds with one decimal. */
@@ -209,6 +212,7 @@ export function createReport(
   hamur: HamurContext,
   sizes: ClientSizes,
   prerendered: string[],
+  fileOnly: ReadonlySet<RouteRecord> = new Set(),
 ): Pick<BuildReport, "routes" | "server"> {
   const { options, manifest } = hamur
   const rules = createRouteRules(hamur.routeRules)
@@ -254,6 +258,7 @@ export function createReport(
       ...(preloaded
         ? { navigation: total(preloaded.filter((url) => !loaded.has(url)).flatMap((url) => sizes.get(url) ?? [])) }
         : {}),
+      serverModule: !fileOnly.has(route),
     })
   }
   routes.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))

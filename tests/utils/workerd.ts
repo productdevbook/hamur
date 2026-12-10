@@ -36,6 +36,20 @@ export default {
 };
 `
 
+/** What Cloudflare's assets do with a page's path before the disk: a path whose last segment has no dot is answered by its `index.html` when there is one, as the derived `html_handling` serves a prerendered page. */
+export const ASSETS_HTML = String.raw`export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (!/\/[^/.]*$/.test(url.pathname)) return env.DISK.fetch(request);
+    url.pathname = url.pathname.replace(/\/?$/, "/index.html");
+    const page = await env.DISK.fetch(new Request(url, request));
+    if (page.status !== 404) return page;
+    await page.body?.cancel();
+    return env.DISK.fetch(request);
+  },
+};
+`
+
 /** A KV stand-in for workerd, which has no KV of its own: an in-memory map with `get`, `put` and `delete`, reached through a service binding's RPC. */
 export const KV_STAND_IN = `import { WorkerEntrypoint } from "cloudflare:workers";
 const values = new Map();
@@ -67,7 +81,7 @@ const runsFirst = (wrangler: WranglerOutput): boolean =>
   wrangler.assets?.run_worker_first === true ||
   (Array.isArray(wrangler.assets?.run_worker_first) && wrangler.assets.run_worker_first.length > 0)
 
-/** A `workerd serve` config for a cloudflare build in `root`: the worker from `.output/server/index.mjs` (its other `.mjs` and `.wasm` files as modules) with the date and flags of `.output/wrangler.json`, an `ASSETS` disk service on `public/`, its Durable Object bindings in memory, one HTTP socket. */
+/** A `workerd serve` config for a cloudflare build in `root`: the worker from `.output/server/index.mjs` (its other `.mjs` and `.wasm` files as modules) with the date and flags of `.output/wrangler.json`, an `ASSETS` service that serves a page's `index.html` over a disk service on `public/`, its Durable Object bindings in memory, one HTTP socket. */
 export function workerdConfig(
   wrangler: WranglerOutput,
   port: number,
@@ -121,7 +135,12 @@ const config :Workerd.Config = (
       compatibilityFlags = [${flags}],${objects}
       bindings = [(name = "ASSETS", service = "assets")${key}${vars}${bound}],
     )),
-    (name = "assets", disk = (path = ".output/public", writable = false)),${
+    (name = "assets", worker = (
+      modules = [(name = "assets.mjs", esModule = embed "assets.mjs")],
+      compatibilityDate = ${JSON.stringify(wrangler.compatibility_date)},
+      bindings = [(name = "DISK", service = "disk")],
+    )),
+    (name = "disk", disk = (path = ".output/public", writable = false)),${
       trusted
         ? `
     (name = "internet", network = (
@@ -178,6 +197,7 @@ async function serveWorkerdOn(
   // workerd runs the first module as the worker, and readdir has no order.
   files.sort((a, b) => Number(b === "index.mjs") - Number(a === "index.mjs"))
   await Bun.write(config, workerdConfig(wrangler, port, files, env, trusted))
+  await Bun.write(join(root, "assets.mjs"), ASSETS_HTML)
   if (runsFirst(wrangler)) await Bun.write(join(root, "front.mjs"), ASSETS_FRONT)
   if (wrangler.kv_namespaces?.length) await Bun.write(join(root, "kv.mjs"), KV_STAND_IN)
   if (wrangler.send_email?.length) {

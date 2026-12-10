@@ -1,0 +1,213 @@
+import { existsSync, realpathSync } from "node:fs"
+import { readdir, stat } from "node:fs/promises"
+import { join, resolve } from "node:path"
+import { locationHref, type RouteLocation } from "../app/location.ts"
+import { hasIndexChild } from "../app/routes.ts"
+import { getPreset, runtimeName } from "../presets/index.ts"
+import { createRouter } from "../router/router.ts"
+import type { RouteRecord } from "../scan/types.ts"
+import {
+  cachesAnswers,
+  createRouteRules,
+  isrSeconds,
+  splitRuleKey,
+  type RouteRule,
+  type RuleEntry,
+} from "../shared/route-rules.ts"
+import { DRAFT_EVENT_MISSING } from "../server/draft-mode.ts"
+import type { HamurContext } from "./context.ts"
+import { payloadOpen } from "./payload-files.ts"
+import { isDynamicPage, pageUrl, type PrerenderResult } from "./prerender.ts"
+
+/** The module a file-only record's page and load file point at in the trimmed server build. */
+export const FILE_ONLY_MODULE = join(import.meta.dir, "../shared/file-only.ts")
+
+export interface FileOnlyPages {
+  /** The records whose page and load modules the deployed server bundle leaves out. */
+  records: Set<RouteRecord>
+  /** Each prerendered page that stays in the server bundle, with why, sorted by path. */
+  kept: Array<{ path: string; reason: string }>
+}
+
+/** What the prerender wrote: the paths, each page's status and file, and the paths with a payload file. */
+export type WrittenPages = Pick<PrerenderResult, "pages" | "payloads">
+
+const trimming = new WeakMap<HamurContext, Set<RouteRecord>>()
+
+/** Whether the server build running now leaves `route`'s page and load modules out. */
+export function isFileOnly(hamur: HamurContext, route: RouteRecord): boolean {
+  return trimming.get(hamur)?.has(route) ?? false
+}
+
+/** Whether the server build running now is the `trim` phase's. */
+export function trimsServer(hamur: HamurContext): boolean {
+  return trimming.has(hamur)
+}
+
+/** Runs `build` with `records` left out of `#hamur/routes` (server target) and the server bundle branches. */
+export async function withFileOnly<T>(
+  hamur: HamurContext,
+  records: Set<RouteRecord>,
+  build: () => Promise<T>,
+): Promise<T> {
+  trimming.set(hamur, records)
+  try {
+    return await build()
+  } finally {
+    trimming.delete(hamur)
+  }
+}
+
+/** Whether a preset's server can answer a page's file: it serves `.output/public` itself, or reaches it through the `ASSETS` binding. */
+export function servesPageFiles(hamur: HamurContext): boolean {
+  const preset = getPreset(hamur.options.preset)
+  return !preset.prerender && (preset.serveStatic || runtimeName(hamur.options.preset) === "cloudflare")
+}
+
+/**
+ * Whether the server build written to `outdir` holds `useDraftMode`: an output with bytes of its module that also holds a message of its body.
+ * Without code splitting Bun keeps a lazy-init wrapper of every module it reached, so bytes of the module alone do not say it.
+ */
+export async function holdsDraftMode(metafile: Bun.BuildMetafile, rootDir: string, outdir: string): Promise<boolean> {
+  const draftMode = realpathSync(join(import.meta.dir, "../server/draft-mode.ts"))
+  for (const [path, output] of Object.entries(metafile.outputs)) {
+    const holds = Object.entries(output.inputs).some(
+      ([input, { bytesInOutput }]) =>
+        bytesInOutput > 0 &&
+        input.endsWith("draft-mode.ts") &&
+        [resolve(input), resolve(rootDir, input)].some((file) => existsSync(file) && realpathSync(file) === draftMode),
+    )
+    if (!holds) continue
+    const file = resolve(outdir, path)
+    if (!existsSync(file) || (await Bun.file(file).text()).includes(DRAFT_EVENT_MISSING)) return true
+  }
+  return false
+}
+
+const trimSlash = (path: string) => path.replace(/(.)\/+$/, "$1")
+
+function ruleReason(rule: RouteRule): string | undefined {
+  if (cachesAnswers(rule)) return `route rule ${isrSeconds(rule) !== undefined ? "isr" : rule.cache ? "cache" : "swr"}`
+  if (rule.ssr === false) return "route rule ssr: false"
+  if (rule.prerender === false) return "route rule prerender: false"
+  if (rule.prerender === "shell") return 'route rule prerender: "shell"'
+  return undefined
+}
+
+/**
+ * The page route records `hamur build` leaves out of the deployed server bundle, decided after the prerender from the route
+ * table, the rule table, the config, what the prerender wrote and whether the first server build holds `useDraftMode`.
+ */
+export async function fileOnlyRecords(
+  hamur: HamurContext,
+  written: WrittenPages,
+  draftMode: boolean,
+): Promise<FileOnlyPages> {
+  const { options } = hamur
+  const records = new Set<RouteRecord>()
+  const kept: FileOnlyPages["kept"] = []
+  if (getPreset(options.preset).prerender) return { records, kept }
+  const appWide = !servesPageFiles(hamur)
+    ? `preset ${options.preset} cannot answer a page's file`
+    : options.site.tenants?.length
+      ? "site.tenants"
+      : options.experimental.runtimeBaseURL
+        ? "experimental.runtimeBaseURL"
+        : draftMode
+          ? "useDraftMode"
+          : undefined
+
+  const files = new Map<string, string>()
+  for (const page of written.pages)
+    if (page.status >= 200 && page.status < 300) files.set(trimSlash(page.path), page.file)
+  const payloads = new Set(written.payloads.map(trimSlash))
+  const rules = createRouteRules(hamur.routeRules)
+  const scoped = Object.entries(hamur.routeRules ?? {}).flatMap(([key, value]) => {
+    const { method, pattern } = splitRuleKey(key)
+    const entries: RuleEntry[] = Array.isArray(value) ? value : [value]
+    const what = method !== undefined ? "a method" : entries.some((entry) => entry.when) ? "a when entry" : undefined
+    return what ? [{ key, what, rules: createRouteRules({ [pattern]: {} }) }] : []
+  })
+  const router = (pattern: string) => {
+    const found = createRouter<true>({ caseSensitive: options.app.caseSensitive, escapes: true })
+    found.insert(pattern, true)
+    return found
+  }
+
+  const pathReason = async (path: string): Promise<string | undefined> => {
+    const file = files.get(trimSlash(path))
+    if (file === undefined) return `${path} was not written`
+    const ruled = ruleReason(rules.match(path).rule)
+    if (ruled) return ruled
+    const rule = scoped.find((entry) => entry.rules.match(path).matches.length)
+    if (rule) return `route rule ${rule.key} has ${rule.what}`
+    if (
+      !payloads.has(trimSlash(path)) &&
+      (await Bun.file(join(options.outputDir, "public", file)).text()).includes(payloadOpen(options.appId))
+    )
+      return `the payload file of ${path} was not written`
+    return undefined
+  }
+
+  const pageReason = async (route: RouteRecord): Promise<string | undefined> => {
+    if (route.notFound || route.outletNotFound) return "not-found component"
+    if (route.slots) return "slots"
+    if (isDynamicPage(route.path)) {
+      if (!route.fixedParams) return "params without dynamicParams = false"
+      const fixed = hamur.fixedParams?.[route.name]
+      if (!fixed?.sets.length) return "no entry was written"
+      for (const set of fixed.sets) {
+        const params = Object.fromEntries(
+          fixed.names.flatMap((name, at) => (set[at] === null ? [] : [[name, set[at]]])),
+        )
+        const reason = await pathReason(locationHref(hamur.routes, { name: route.name, params } as RouteLocation, "/"))
+        if (reason) return reason
+      }
+    } else {
+      const reason = await pathReason(pageUrl(route.path))
+      if (reason) return reason
+    }
+    for (const alias of route.aliases ?? []) {
+      if (isDynamicPage(alias)) return `alias ${alias} has params`
+      const reason = await pathReason(pageUrl(alias))
+      if (reason) return reason
+    }
+    return undefined
+  }
+
+  const prerendered = (route: RouteRecord): boolean => {
+    if (!isDynamicPage(route.path)) return files.has(trimSlash(pageUrl(route.path)))
+    const matcher = router(route.path)
+    return [...files.keys()].some((path) => matcher.match(path) !== undefined)
+  }
+
+  const visit = async (route: RouteRecord): Promise<boolean> => {
+    let below = true
+    for (const child of route.children) if (!(await visit(child))) below = false
+    if (route.pathless || hasIndexChild(route)) {
+      const own = !(route.notFound || route.outletNotFound || route.slots)
+      if (own && below && !appWide) records.add(route)
+      return own && below && !appWide
+    }
+    const reason =
+      appWide ?? (await pageReason(route)) ?? (below ? undefined : "a page below it stays in the server bundle")
+    if (reason === undefined) {
+      records.add(route)
+      return true
+    }
+    if (prerendered(route)) kept.push({ path: route.path, reason })
+    return false
+  }
+  for (const route of hamur.routes) await visit(route)
+  kept.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+  return { records, kept }
+}
+
+/** The bytes of every file below `dir`. */
+export async function directoryBytes(dir: string): Promise<number> {
+  const entries = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => [])
+  const sizes = await Promise.all(
+    entries.filter((entry) => entry.isFile()).map((entry) => stat(join(entry.parentPath, entry.name))),
+  )
+  return sizes.reduce((sum, info) => sum + info.size, 0)
+}

@@ -60,6 +60,7 @@ import { templateLoader, type BuildTarget } from "./vfs.ts"
 import { realPath } from "./paths.ts"
 import { discoversLazily, partitionRoutes } from "./route-manifest.ts"
 import { serverBundles, type ServerBundles } from "./server-bundles.ts"
+import { FILE_ONLY_MODULE, isFileOnly } from "./file-only.ts"
 import { pageComponentFile, prepareServerOnlyPages, wrapsServerPage, writeGenerated } from "./server-only-pages.ts"
 import { highlightThemeCss } from "../markdown/highlight/themes.ts"
 import {
@@ -526,11 +527,13 @@ function routeValue(
   const id = bundles?.branchOf.get(route)
   const branch = id === undefined ? undefined : bundles!.branches.get(id)
   const load = (file: string) => new Load(file, branch && { entry: branch.entry, name: branch.exports.get(file)! })
+  const fileOnly = target === "server" && isFileOnly(hamur, route)
+  const own = (file: string) => (fileOnly ? new Load(FILE_ONLY_MODULE) : load(file))
   const value: Record<string, unknown> = {
     name: route.name,
     path: route.path,
     file: target === "server" && hamur.options.dev ? route.file : shownFile(rootDir, route.file),
-    component: load(pageComponentFile(hamur, route, target)),
+    component: own(pageComponentFile(hamur, route, target)),
   }
   const serverPage = wrapsServerPage(hamur, route)
   if (serverPage) value.serverOnly = true
@@ -540,9 +543,9 @@ function routeValue(
   if (target === "server" && route.loader)
     Object.assign(value, {
       loaderFile: hamur.options.dev ? route.loader : shownFile(rootDir, route.loader),
-      loader: load(route.loader),
+      loader: own(route.loader),
     })
-  if (route.sharedLoader && route.loader && browserLoads) value.sharedLoader = load(route.loader)
+  if (route.sharedLoader && route.loader && browserLoads) value.sharedLoader = own(route.loader)
   if (target === "client" && route.hasLoader && browserLoads) value.hasLoader = true
   if (hamur.options.dev && target === "client" && route.hasLoader && browserLoads)
     value.loadFile = shownFile(rootDir, route.loader ?? route.file)

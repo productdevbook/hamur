@@ -7064,3 +7064,36 @@ describe("preloads walked from manifest.chunks", () => {
     }
   }, 180_000)
 })
+
+test("a file-only page whose file this server cannot read answers the error page with 500 and logs the missing file each time", async () => {
+  const lines: string[] = []
+  const handler = createAppHandler({
+    routes: [
+      {
+        name: "about",
+        path: "/about",
+        children: [],
+        component: () => import("../shared/file-only.ts") as Promise<PageModule>,
+      },
+    ],
+    adapter: stringAdapter,
+    rootId: "r",
+    errorPage: "E",
+    files: { read: async () => undefined },
+    writeLine: (_level, line) => void lines.push(line),
+  })
+  const html = { headers: { accept: "text/html" } }
+  for (const path of ["/about", "/about?x=1", "/about"]) {
+    const answer = await handler.fetch(new Request(`http://localhost${path}`, html))
+    expect([path, answer.status]).toEqual([path, 500])
+    expect(await answer.text()).toContain("<p>page</p>")
+  }
+  const logged = lines.filter((line) => line.includes("HAMUR_E2122"))
+  expect(logged).toHaveLength(3)
+  expect(logged[0]).toContain(
+    diagnostic(
+      "HAMUR_E2122",
+      "/about is a prerendered page whose file this server could not read; its code is not in this server bundle. Deploy .output/public with .output/server",
+    ),
+  )
+})

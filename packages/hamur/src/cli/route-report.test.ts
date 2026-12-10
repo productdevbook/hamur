@@ -87,6 +87,22 @@ test("each first-load size is the gzip sum of the route's chunks read from disk"
   }
 })
 
+test("the prerendered page leaves the server bundle, and the build says what that saved after the prerender summary", () => {
+  expect(report.routes.map((route) => [route.path, route.serverModule])).toEqual([
+    ["/", true],
+    ["/about", false],
+    ["/cached", true],
+    ["/free", true],
+    ["/post/:slug", true],
+    ["/spa", true],
+  ])
+  const lines = stdout.split("\n")
+  const summary = lines.findIndex((line) => /^\d+ prerendered, \d+ on demand$/.test(line))
+  expect(lines[summary + 1]).toMatch(
+    /^1 prerendered page is served as a file only; the server bundle is \d+(\.\d+)? (B|kB|MB) instead of \d+(\.\d+)? (B|kB|MB)$/,
+  )
+})
+
 test("server routes list their methods and the legend closes the report", () => {
   expect(stdout).toContain("Server routes:\n  GET,POST  /api/hello\n")
   expect(stdout).toContain(`\n${LEGEND}\n`)
@@ -116,13 +132,13 @@ test("--debug prints the resolved route rules and redirects", () => {
 test("--debug prints the Phases block after the route rules, the cache state and the total included", () => {
   const block = stdout.slice(stdout.indexOf("\nPhases:\n") + 1)
   expect(stdout.indexOf("Redirects:")).toBeLessThan(stdout.indexOf("Phases:"))
-  const names = ["scan", "checks", "cache", "client", "server", "store", "prerender", "output"] as const
-  const lines = block.split("\n").slice(1, 10)
+  const names = ["scan", "checks", "cache", "client", "server", "store", "prerender", "trim", "output"] as const
+  const lines = block.split("\n").slice(1, 11)
   expect(lines.map((line) => line.trim().split(/\s+/)[0])).toEqual([...names, "total"])
   expect(lines[2]).toMatch(/^ {2}cache +\d+\.\d s {2}off$/)
   const seconds = lines.map((line) => Number(/(\d+\.\d) s/.exec(line)![1]))
   const sum = names.reduce((all, name) => all + report.phases[name].ms, 0) / 1000
-  expect(Math.abs(seconds[8]! - sum)).toBeLessThanOrEqual(0.05)
+  expect(Math.abs(seconds[9]! - sum)).toBeLessThanOrEqual(0.05)
 })
 
 test("report.json has the phases and the cache state", () => {
@@ -134,6 +150,7 @@ test("report.json has the phases and the cache state", () => {
     "server",
     "store",
     "prerender",
+    "trim",
     "output",
   ])
   expect(report.cache).toBe("off")
