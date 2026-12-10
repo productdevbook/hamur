@@ -231,7 +231,8 @@ class ActionKey implements ControlledKey {
 
   change(...[value, change, source, callback]: Parameters<ControlledKey['change']>) {
     if (this.suffix === 'CommittedAction') {
-      if (change.commit) return this.commit(value, change.shared as ChangeEventDetails) ? change.shared : undefined
+      if (change.commit)
+        return this.commit(value, change.shared as ChangeEventDetails) ? change.shared : undefined
       if (!this.known) this.remember(this.base.view(undefined))
       return this.base.change(value, change, source, callback)
     }

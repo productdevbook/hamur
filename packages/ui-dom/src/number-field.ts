@@ -773,7 +773,12 @@ function createNumberFieldRuntime(context: NumberFieldContext): NumberFieldRunti
     pendingCommit = false
     const details = createGenericEventDetails(reason, event)
     options().onValueCommitted?.(value, details)
-    context.change('value', value, { reason: reason as never, event, shared: details as never, commit: true })
+    context.change('value', value, {
+      reason: reason as never,
+      event,
+      shared: details as never,
+      commit: true,
+    })
   }
 
   /** Validates (clamps, snaps, rounds) and stores a value, unless the change is canceled. */

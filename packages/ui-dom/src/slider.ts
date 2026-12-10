@@ -1140,7 +1140,12 @@ function createSliderRuntime(context: {
   const commit = (value: number | readonly number[], reason: string, event: Event) => {
     const details = createGenericEventDetails(reason, event) as unknown as SliderCommitDetails
     options.onValueCommitted?.(value, details)
-    context.change('value', value, { reason: reason as never, event, shared: details as never, commit: true })
+    context.change('value', value, {
+      reason: reason as never,
+      event,
+      shared: details as never,
+      commit: true,
+    })
   }
 
   const changeInput = (
