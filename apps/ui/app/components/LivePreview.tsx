@@ -1,6 +1,6 @@
 /**
- * The live parts of the component page (Main3 board, BN-334): the preview (thick framework tabs,
- * the stage with the registered example, "Rendered by …", the Root's state, the
+ * The live parts of the component page: the preview (thick framework tabs,
+ * the stage with the registered example, "Rendered by … · mounted in N ms", the Root's state, the
  * code bar with the example's files), each example's block (its own live demo and its code
  * clamped to 148px), the highlighted code and copy feedback (our Toast).
  *
@@ -28,6 +28,7 @@ import {
 } from '../lib/live'
 import { hasExample, setPlay, type Library } from '../lib/examples'
 import { runtimeVersion } from '../lib/runtimes'
+import { useMountedMs } from './mounted'
 import { animationCss, type Ctx, type ExampleTab } from '../lib/sections'
 import { shownSource } from '../lib/source'
 import { hasWebExample, isWeb, webExampleOf, webFramework, type DocsFramework } from '../lib/web'
@@ -147,6 +148,8 @@ export function Preview({
     return () => setPlay(library, {})
   }, [fw.id, web, data, root])
   const Web = web && file ? webExampleOf(file) : null
+  const stage = useRef<HTMLDivElement>(null)
+  const ms = useMountedMs(stage, fw.id, `${fw.id}/${ctx.comp.id}`)
   const readout = pairs
     .map((p) => `${p.name} = ${showValue(p.key in state ? state[p.key] : p.initial)}`)
     .join(' · ')
@@ -190,6 +193,7 @@ export function Preview({
           className="u-stage cp-stage cp-stage-main"
           aria-label={`${ctx.comp.label} in ${fw.label}`}
           data-stage=""
+          ref={stage}
         >
           {web ? (
             <div className="cp-mount">{Web && <Web />}</div>
@@ -209,6 +213,7 @@ export function Preview({
               <span>
                 Rendered by{' '}
                 <b>{web ? 'custom elements' : `${fw.label} ${runtimeVersion[fw.id]}`}</b>
+                {ms != null && ` · mounted in ${ms} ms`}
               </span>
             </p>
           )}

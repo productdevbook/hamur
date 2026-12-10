@@ -25,6 +25,7 @@ import { groups, pages } from '../lib/pages'
 import { runtimeVersion } from '../lib/runtimes'
 import { hrefOf } from '../lib/sections'
 import { Stage } from '../components/Stage'
+import { useMountedMs } from '../components/mounted'
 import { hasWebExample, isWeb, webExampleOf, webFramework, type DocsFramework } from '../lib/web'
 import '../lib/home.css'
 
@@ -197,6 +198,8 @@ function WebDemo({ file }: { file: string }) {
 }
 
 function Preview({ fw, setFramework }: { fw: DocsFramework; setFramework: (id: string) => void }) {
+  const cards = useRef<HTMLDivElement>(null)
+  const ms = useMountedMs(cards, fw.id, fw.id)
   return (
     <section aria-label="Live preview" className="u-card u-mt hp-preview">
       <Tabs.Root value={fw.id} onValueChange={(v) => v !== fw.id && setFramework(String(v))}>
@@ -214,7 +217,7 @@ function Preview({ fw, setFramework }: { fw: DocsFramework; setFramework: (id: s
           className="u-stage hp-stage"
           aria-label={`Examples in ${fw.label}`}
         >
-          <div className="hp-cards">
+          <div className="hp-cards" ref={cards}>
             {DEMOS.map((demo) => (
               <div key={demo.file} className="hp-card">
                 <div className="u-meta">{demo.label}</div>
@@ -231,6 +234,7 @@ function Preview({ fw, setFramework }: { fw: DocsFramework; setFramework: (id: s
             <span>
               Rendered by{' '}
               <b>{isWeb(fw) ? 'Web Components' : `${fw.label} ${runtimeVersion[fw.id]}`}</b>
+              {ms != null && ` · mounted in ${ms} ms`}
             </span>
           </p>
         </Tabs.Panel>
