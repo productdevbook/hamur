@@ -1,7 +1,9 @@
 import { emptyClientPaths, hasPayloadFile, listedPath, type ClientPaths } from "../app/client-paths.ts"
 import { readSocketKeys, socketFraming } from "../presets/socket-routes.ts"
 import { overlaps } from "../presets/vercel-proxy.ts"
+import { parsePattern, type Segment } from "../router/index.ts"
 import type { ServerRouteRecord } from "../scan/server.ts"
+import type { RouteRecord } from "../scan/types.ts"
 import {
   appRules,
   createAccessRules,
@@ -18,7 +20,7 @@ import {
 } from "../shared/route-rules.ts"
 import { isPublicPath, routeOfFile } from "../shared/static.ts"
 
-/** A `public/` directory holding more than this many files (at any depth) is one `/<dir>/**` entry. */
+/** A `public/` directory holding more than this many files (at any depth) and no page under it is one `/<dir>/**` entry. */
 export const MAX_DIR_FILES = 50
 
 /** The files below the `public/` dirs as decoded URL paths, each path once; none for a dir that does not exist. */
@@ -37,8 +39,37 @@ export async function scanPublicFiles(publicDirs: string | string[]): Promise<st
   return [...found].sort()
 }
 
-/** Files as they are, and each topmost directory holding more than `MAX_DIR_FILES` files as `/<dir>/**`. */
-function collapse(files: string[]): string[] {
+/** Every path a page answers, aliases, slot pages and intercepting routes included, as router patterns. */
+export function pagePatterns(routes: RouteRecord[]): string[] {
+  const out = new Set<string>()
+  const walk = (records: RouteRecord[]) => {
+    for (const route of records) {
+      if (!route.pathless) for (const path of [route.path, ...(route.aliases ?? [])]) out.add(path)
+      walk(route.children)
+      for (const slot of Object.values(route.slots ?? {})) {
+        walk(slot.routes)
+        walk(slot.intercepts)
+      }
+    }
+  }
+  walk(routes)
+  return [...out]
+}
+
+/** A page of `page` can answer a URL below the directory `dir` (its segments), or is the directory's own index. */
+function pageUnder(page: Segment[], dir: string[]): boolean {
+  for (const [at, text] of dir.entries()) {
+    const segment = page[at]
+    if (!segment) return false
+    if (segment.kind === "catchAll" || segment.kind === "optionalCatchAll") return true
+    if (segment.kind === "static" && segment.text !== text) return false
+  }
+  return page.length > dir.length || page.every((segment) => segment.kind === "static")
+}
+
+/** Files as they are, and each topmost directory holding more than `MAX_DIR_FILES` files and no page as `/<dir>/**`. */
+function collapse(files: string[], pages: string[]): string[] {
+  const parsed = pages.map((page) => parsePattern(page))
   const out: string[] = []
   const walk = (prefix: string, entries: string[]) => {
     const dirs = new Map<string, string[]>()
@@ -51,7 +82,8 @@ function collapse(files: string[]): string[] {
       }
     }
     for (const [dir, inside] of dirs) {
-      if (inside.length > MAX_DIR_FILES) out.push(`${dir}/**`)
+      const segments = dir.slice(1).split("/")
+      if (inside.length > MAX_DIR_FILES && !parsed.some((page) => pageUnder(page, segments))) out.push(`${dir}/**`)
       else walk(dir, inside)
     }
   }
@@ -171,6 +203,7 @@ export function clientPaths(
   routeRules: RouteRuleTable = {},
   synced?: string,
   fallbackProxy = false,
+  pages: string[] = [],
 ): ClientPaths {
   const server = serverRoutes
     .filter(({ method }) => !method || method === "GET" || method === "HEAD")
@@ -179,7 +212,7 @@ export function clientPaths(
   const sockets = socketsOf(serverRoutes)
   return {
     server: [...new Set(server)].sort(),
-    public: [...new Set(collapse(publicFiles))].sort(),
+    public: [...new Set(collapse(publicFiles, pages))].sort(),
     proxy: patternsWith(routeRules, "proxy"),
     redirect: patternsWith(routeRules, "redirect"),
     ...(rewrite.length ? { rewrite } : {}),

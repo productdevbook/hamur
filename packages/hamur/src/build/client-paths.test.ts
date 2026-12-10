@@ -138,6 +138,25 @@ test("a directory with more than 50 files, at any depth, is one /<dir>/** entry"
   ])
 })
 
+test("a directory with a page under it is listed file by file; a sibling without one is still collapsed", () => {
+  const api = many("/api")
+  const docs = [...many("/api/files/a", 30), ...many("/api/files/b", 30)]
+  const pages = ["/api/object", "/docs/:slug"]
+  const list = clientPaths(
+    [],
+    [...api, ...docs, ...many("/fonts"), ...many("/docs")],
+    {},
+    undefined,
+    false,
+    pages,
+  ).public
+  expect(list).toEqual([...api, "/api/files/**", ...many("/docs"), "/fonts/**"].sort())
+  expect(clientPaths([], api, {}, undefined, false, ["/api"]).public).toEqual([...api].sort())
+  expect(clientPaths([], api, {}, undefined, false, ["/:slug"]).public).toEqual(["/api/**"])
+  expect(clientPaths([], api, {}, undefined, false, ["/:all(.*)*"]).public).toEqual([...api].sort())
+  expect(clientPaths([], api, {}, undefined, false, ["/other/page"]).public).toEqual(["/api/**"])
+})
+
 test("scanPublicFiles lists nested files and .well-known/ but no other dotfile, and nothing for a missing directory", async () => {
   app = await createApp({
     "public/robots.txt": "x",
