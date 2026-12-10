@@ -1,6 +1,8 @@
 'use client'
 import * as React from 'react'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
+import { setActionScope } from '@hamur/ui-core/action'
+import type { ActionDetails } from '@hamur/ui-core/action'
 import { getSerializedSelectValue, hasSelectedValue, isGroupedItems } from '@hamur/ui-core'
 import {
   SelectFieldLink,
@@ -29,6 +31,9 @@ import { getHiddenInputType } from '../../internals/getHiddenInputType'
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid'
 import { NOOP } from '../../internals/noop'
 import { VirtualizerHostProvider } from '../../virtualizer/VirtualizerHostContext'
+
+// An action prop runs in a Transition, as React's `*Action` props do (decision 210, row 18).
+setActionScope(React.startTransition)
 
 const linkOf = memo((instance: AnyInstance) => new SelectFieldLink(instance))
 const valueOf = (state: any, options: any) => selectValueOf(state, options)
@@ -325,6 +330,23 @@ export interface SelectRootProps<Value, Multiple extends boolean | undefined = f
         eventDetails: SelectRootChangeEventDetails,
       ) => void)
     | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the select shows the new value and its parts have
+   * `data-pending`; when it rejects, the select shows the last confirmed value again.
+   * It runs inside `startTransition`.
+   */
+  valueChangeAction?:
+    | ((
+        value: SelectOutputValue<Value, Multiple> | (Multiple extends true ? never : null),
+        eventDetails: ActionDetails<SelectRootChangeEventDetails>,
+      ) => unknown)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?: ((error: unknown, eventDetails: SelectRootChangeEventDetails) => void) | undefined
 }
 
 export interface SelectRootState {}

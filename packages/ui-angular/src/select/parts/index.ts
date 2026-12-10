@@ -30,6 +30,7 @@ import {
 } from '../../internals/primitive-popup'
 import { anchoredKit, providePopupPositioner } from '../../internals/primitive-popup-anchored'
 import type { SelectOpenChangeEvent, SelectStore } from '../types'
+import { actionTransform } from '../../internals/actionTransform'
 import {
   injectSelectRoot,
   provideSelectRoot,
@@ -71,6 +72,15 @@ export class SelectRoot implements OnInit {
   /** The value of the select. Use when controlled. */
   readonly value = input<any | undefined>(undefined)
   readonly defaultValue = input<any | undefined>(undefined)
+  /** An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the select shows the new value and its parts have `data-pending`; when it rejects, the select shows the last confirmed value again. */
+  readonly valueChangeAction = input<
+    NonNullable<Options['valueChangeAction']> | undefined,
+    NonNullable<Options['valueChangeAction']> | undefined
+  >(undefined, {
+    transform: actionTransform<NonNullable<Options['valueChangeAction']> | undefined>(),
+  })
+  /** Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`. */
+  readonly onActionError = input<NonNullable<Options['onActionError']> | undefined>(undefined)
   readonly open = input<NonNullable<Options['open']> | undefined>(undefined)
   readonly defaultOpen = input<boolean, unknown>(false, { transform: booleanAttribute })
   readonly actionsRef = input<{ current: import('../types').SelectRootActions | null } | undefined>(
@@ -223,6 +233,7 @@ export type SelectTriggerState = SlotStateOf<typeof PRIMITIVE, 'trigger'>
     '[attr.data-required]': "part.attr('data-required')",
     '[attr.data-placeholder]': "part.attr('data-placeholder')",
     '[attr.data-popup-side]': "part.attr('data-popup-side')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.id]': 'part.id()',
   },
 })
@@ -281,6 +292,7 @@ export type SelectValueState = SlotStateOf<typeof PRIMITIVE, 'value'>
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.data-placeholder]': "part.attr('data-placeholder')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class SelectValue {
@@ -309,6 +321,7 @@ export type SelectIconState = SlotStateOf<typeof PRIMITIVE, 'icon'>
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.aria-hidden]': "part.attr('aria-hidden')",
     '[attr.data-popup-open]': "part.attr('data-popup-open')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class SelectIcon implements AfterContentInit {

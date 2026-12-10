@@ -6,10 +6,10 @@
   import type { SelectRootProps } from '../types'
   import { selectPrimitive as primitive } from '@hamur/ui-dom/select'
 
-  let { value, defaultValue, onValueChange, open, defaultOpen, onOpenChange, onOpenChangeComplete, actionsRef, modal, multiple, disabled, readOnly, required, highlightItemOnHover, name, form, autoComplete, id, items, itemToStringLabel, itemToStringValue, isItemEqualToValue, isItemDisabled, inputRef, children }: SelectRootProps<any> = $props()
+  let { value, defaultValue, onValueChange, valueChangeAction, onActionError, open, defaultOpen, onOpenChange, onOpenChangeComplete, actionsRef, modal, multiple, disabled, readOnly, required, highlightItemOnHover, name, form, autoComplete, id, items, itemToStringLabel, itemToStringValue, isItemEqualToValue, isItemDisabled, inputRef, children }: SelectRootProps<any> = $props()
   const uid = $props.id()
-  const options = () => ({ value, defaultValue, onValueChange, open, defaultOpen, onOpenChange, onOpenChangeComplete, actionsRef, modal, multiple, disabled, readOnly, required, highlightItemOnHover, name, form, autoComplete, id, items, itemToStringLabel, itemToStringValue, isItemEqualToValue, isItemDisabled, inputRef })
-  const popup = useAnchoredPopupRoot(primitive, () => ({ value, defaultValue, onValueChange, open, defaultOpen, onOpenChange, onOpenChangeComplete, actionsRef, modal, multiple, disabled, readOnly, required, highlightItemOnHover, name, form, autoComplete, id, items, itemToStringLabel, itemToStringValue, isItemEqualToValue, isItemDisabled }), uid)
+  const options = () => ({ value, defaultValue, onValueChange, valueChangeAction, onActionError, open, defaultOpen, onOpenChange, onOpenChangeComplete, actionsRef, modal, multiple, disabled, readOnly, required, highlightItemOnHover, name, form, autoComplete, id, items, itemToStringLabel, itemToStringValue, isItemEqualToValue, isItemDisabled, inputRef })
+  const popup = useAnchoredPopupRoot(primitive, () => ({ value, defaultValue, onValueChange, valueChangeAction, onActionError, open, defaultOpen, onOpenChange, onOpenChangeComplete, actionsRef, modal, multiple, disabled, readOnly, required, highlightItemOnHover, name, form, autoComplete, id, items, itemToStringLabel, itemToStringValue, isItemEqualToValue, isItemDisabled }), uid)
   useSelectRoot(popup.instance, uid, options)
 </script>
 
