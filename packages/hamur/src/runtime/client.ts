@@ -1,5 +1,5 @@
 import type { AdapterClientEntry, ClientContext, Payload, RenderTree, ResolvedRoute } from "../adapter/types.ts"
-import { connectIslands, ISLAND_ELEMENT } from "../app/island.ts"
+import { connectIslands, ISLAND_ELEMENT, readServerIslands } from "../app/island.ts"
 import { setIslandHost } from "../app/island-host.ts"
 import { createAppContext, normalizeRuntimeApp, type AppConfigs, type AppContext } from "../app/app.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
@@ -694,7 +694,10 @@ async function startApp(
   setCookieJar(app.cookies)
   setClientApp(app)
   setRestoreState(restoreState)
-  if (hydrating) readServerHTML(app, root)
+  if (hydrating) {
+    readServerHTML(app, root)
+    readServerIslands(app, root)
+  }
   markBrowserApp(app)
   setLayoutTarget({ app })
   const payloadTypes = payloadTypesOf(app)

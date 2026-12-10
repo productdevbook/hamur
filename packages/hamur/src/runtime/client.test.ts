@@ -67,7 +67,7 @@ function install(payload: object | string, hasChildren = true, modules?: object)
               : null
             : id === "__hamur_loader"
               ? null
-              : { hasChildNodes: () => hasChildren },
+              : { hasChildNodes: () => hasChildren, querySelectorAll: () => [] },
       querySelector: () => null,
       addEventListener() {},
       removeEventListener() {},
@@ -614,7 +614,7 @@ for (const [mode, serverRendered, hasChildren] of [
 }
 
 test("the element with id app.rootId reaches the adapter as ctx.root, and a missing one fails before plugins run", async () => {
-  const element = { hasChildNodes: () => true }
+  const element = { hasChildNodes: () => true, querySelectorAll: () => [] }
   const fake = document as unknown as { getElementById: (id: string) => unknown }
   const payloadElement = fake.getElementById("__hamur_payload")
   fake.getElementById = (id) => (id === "__hamur_payload" ? payloadElement : id === "app" ? element : null)
