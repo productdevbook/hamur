@@ -28,7 +28,7 @@ import { asksKeepAlive, asksTransition, asksViewTransition, type ClientFeatures 
 import type { HamurContext } from "./context.ts"
 import { graphqlErrorReport } from "./graphql.ts"
 import { operationBinding } from "./graphql-operations.ts"
-import { clientPaths, payloadPatterns, scanPublicFiles } from "./client-paths.ts"
+import { clientPaths, pagePatterns, payloadPatterns, scanPublicFiles } from "./client-paths.ts"
 import { readsPayloadFiles } from "./payload-files.ts"
 import { doorFiles, doorTable, functionTableModule, serverExports, serverRootOrder } from "./functions.ts"
 import type { McpMetadataRecord } from "../server/mcp/metadata.ts"
@@ -1608,6 +1608,7 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
       hamur.routeRules,
       syncedState ? (syncedState.path ?? SYNCED_PATH) : undefined,
       fallbackProxy !== undefined,
+      pagePatterns(hamur.routes),
     )
     if (!readsPayloadFiles(options)) return `export default ${q(paths)};\n`
     const prerender = payloadPatterns(hamur.routeRules)

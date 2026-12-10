@@ -16,7 +16,7 @@ import type { RouteTable } from "./routes.ts"
 export interface ClientPaths {
   /** Patterns of server routes that answer `GET`. */
   server: string[]
-  /** Decoded file paths of `public/`; a directory with many files is one `/<dir>/**` entry. */
+  /** Decoded file paths of `public/`; a directory with many files and no page under it is one `/<dir>/**` entry. */
   public: string[]
   /** Route-rule patterns whose merged rule has `proxy`. */
   proxy: string[]

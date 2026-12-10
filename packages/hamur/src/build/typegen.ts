@@ -22,7 +22,7 @@ import { operationBinding, type GraphQLOperation } from "./graphql-operations.ts
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext, TsConfigFile } from "./context.ts"
 import { ASSET_EXTENSIONS } from "./assets.ts"
-import { clientPaths, scanPublicFiles } from "./client-paths.ts"
+import { clientPaths, pagePatterns, scanPublicFiles } from "./client-paths.ts"
 import { doorFiles, doorOf, doorRoots, doorTable, isFile, type DoorRoot } from "./functions.ts"
 import { realPath } from "./paths.ts"
 import { envExample, envNamesDts, envVarsDts } from "./env.ts"
@@ -143,7 +143,14 @@ async function routePathsDts(hamur: HamurContext): Promise<string[]> {
     proxy,
     redirect,
     rewrite = [],
-  } = clientPaths(hamur.serverRoutes, await scanPublicFiles(publicDirs(hamur.options)), hamur.routeRules)
+  } = clientPaths(
+    hamur.serverRoutes,
+    await scanPublicFiles(publicDirs(hamur.options)),
+    hamur.routeRules,
+    undefined,
+    false,
+    pagePatterns(hamur.routes),
+  )
   const listed = (list: string, paths: string[], patterns: (path: string) => string[]) =>
     paths.map((path) => `    ${q(`${list} ${path}`)}: ${union(patterns(path))};`)
   const schemes = hamur.options.app.linkProtocols.map((scheme) => `    ${q(scheme)}: true;`)
