@@ -14,10 +14,10 @@ const SHOWCASE = resolve(DIR, '../ui-showcase')
 // Solid's JSX, as in the showcase: its Solid examples and the Solid package's sources.
 // The /ui section adds the styled layer's Solid files and its Solid previews.
 const SOLID_JSX = [
-  /\/showcase\/src\/examples\/solid\//,
+  /\/ui-showcase\/src\/examples\/solid\//,
   /\/packages\/ui-solid\/src\//,
   /\/packages\/ui\/solid\//,
-  /\/docs-site\/app\/ui-examples\/solid\//,
+  /\/apps\/ui\/app\/ui-examples\/solid\//,
 ]
 const PLAY = resolve(DIR, 'app/lib/play.ts')
 const ANGULAR = [
