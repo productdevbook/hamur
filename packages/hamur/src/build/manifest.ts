@@ -43,8 +43,10 @@ export interface ManifestOptions {
   plugins?: string[]
   /** Every chunk specifier and the URL of its file; `chunks` lists files in specifier order, so a renamed file keeps its position. */
   chunkURLs?: Record<string, string>
-  /** Whether a metafile input is an island reference (`.hamur/islands/<library>/…`). */
-  reference?: (input: string) => boolean
+  /** The library of a metafile input that is an island reference (`.hamur/islands/<library>/…`); `undefined` for any other input. */
+  reference?: (input: string) => string | undefined
+  /** Called with each key of `foreignIslands` and the libraries of the island references its chunks reach. */
+  onForeign?: (key: string, libraries: string[]) => void
 }
 
 /** Every record, with the pages and intercepting routes of each slot. */
@@ -69,6 +71,7 @@ export function createManifest({
   plugins = [],
   chunkURLs = {},
   reference,
+  onForeign,
 }: ManifestOptions): Manifest {
   const outputs = metafile.outputs
   const url = (output: string) => `${publicPath}${output.replace(/^\.\//, "")}`
@@ -183,47 +186,48 @@ export function createManifest({
     manifest.islands = { ...(runtime ? { runtime: url(runtime) } : {}), js: [], chunks }
   }
   if (reference) {
-    const holds = holdsInput(outputs, reference)
+    const librariesOf = reachedValues(outputs, reference)
     const found: string[] = []
-    for (const route of flatten(routes)) {
-      const chunk = byEntry.get(realPath(pageFile(route)))
-      if (chunk && holds(chunk)) found.push(route.name)
+    const add = (key: string, chunk: string | undefined) => {
+      const libraries = chunk ? librariesOf(chunk) : []
+      if (!libraries.length) return
+      found.push(key)
+      onForeign?.(key, libraries)
     }
-    for (const layout of layouts) {
-      const chunk = byEntry.get(realPath(layout.file))
-      if (chunk && holds(chunk)) found.push(`layout:${layout.name}`)
-    }
-    const rootChunk = root ? byEntry.get(realPath(root)) : undefined
-    if (rootChunk && holds(rootChunk)) found.push("root")
+    for (const route of flatten(routes)) add(route.name, byEntry.get(realPath(pageFile(route))))
+    for (const layout of layouts) add(`layout:${layout.name}`, byEntry.get(realPath(layout.file)))
+    if (root) add("root", byEntry.get(realPath(root)))
     if (found.length) manifest.foreignIslands = found
   }
   if (!stylesOnly) manifest.chunks = chunkTable(outputs, named, entry, url, chunkURLs)
   return manifest
 }
 
-/** Whether a chunk, or a chunk it imports statically, holds an input `matches` takes. */
-function holdsInput(
+/** The values `of` gives the inputs of a chunk and of the chunks it imports statically, sorted, each once. */
+function reachedValues(
   outputs: Bun.BuildMetafile["outputs"],
-  matches: (input: string) => boolean,
-): (chunk: string) => boolean {
-  const own = new Map<string, boolean>()
-  const ownHolds = (path: string) => {
-    let held = own.get(path)
-    if (held === undefined) own.set(path, (held = Object.keys(outputs[path]?.inputs ?? {}).some(matches)))
-    return held
+  of: (input: string) => string | undefined,
+): (chunk: string) => string[] {
+  const own = new Map<string, string[]>()
+  const ownValues = (path: string) => {
+    let values = own.get(path)
+    if (values === undefined)
+      own.set(path, (values = Object.keys(outputs[path]?.inputs ?? {}).flatMap((input) => of(input) ?? [])))
+    return values
   }
   return (chunk) => {
+    const found = new Set<string>()
     const seen = new Set([chunk])
     const queue = [chunk]
     for (let at = 0; at < queue.length; at++) {
-      if (ownHolds(queue[at]!)) return true
+      for (const value of ownValues(queue[at]!)) found.add(value)
       for (const dependency of outputs[queue[at]!]?.imports ?? [])
         if (dependency.kind === "import-statement" && !seen.has(dependency.path)) {
           seen.add(dependency.path)
           queue.push(dependency.path)
         }
     }
-    return false
+    return [...found].sort()
   }
 }
 
