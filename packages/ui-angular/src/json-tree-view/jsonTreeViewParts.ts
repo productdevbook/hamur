@@ -15,7 +15,13 @@ import {
   signal,
   untracked,
 } from '@angular/core'
-import type { Provider, Signal, TemplateRef, WritableSignal } from '@angular/core'
+import type {
+  Provider,
+  Signal,
+  TemplateRef,
+  ViewContainerRef,
+  WritableSignal,
+} from '@angular/core'
 import { isJsonTreeViewContainerType } from '@hamur/ui-core'
 import type { JsonTreeViewNode, JsonTreeViewType } from '@hamur/ui-core'
 import { TreeNameCheck, checkJsonTreeViewParts } from '@hamur/ui-dom'
@@ -60,6 +66,8 @@ export interface JsonTreeViewContext {
   readonly template: WritableSignal<TemplateRef<JsonTreeViewTemplateContext> | null>
   /** The anchor the top-level rows are inserted before (the template's comment). */
   readonly templateAnchor: WritableSignal<Node | null>
+  /** The template's view container, where the top-level rows are created. */
+  readonly templateContainer: WritableSignal<ViewContainerRef | null>
   /** Set by a renderer that makes the rows itself (the neutral layer), instead of a template. */
   readonly customRows: WritableSignal<boolean>
   readonly isVirtualized: Signal<boolean>
@@ -142,6 +150,7 @@ export function injectJsonTreeViewRoot(owner: Owner): PartHooks {
   const isVirtualized = computed(() => model().value.virtualized)
   const template = signal<TemplateRef<JsonTreeViewTemplateContext> | null>(null)
   const templateAnchor = signal<Node | null>(null)
+  const templateContainer = signal<ViewContainerRef | null>(null)
   const customRows = signal(false)
   const rows = injectTreeRows(root)
   const shownRoots = computed(() => model().value.roots, { equal: sameNodes })
@@ -153,6 +162,7 @@ export function injectJsonTreeViewRoot(owner: Owner): PartHooks {
     root,
     template,
     templateAnchor,
+    templateContainer,
     customRows,
     isVirtualized,
     revision,
@@ -167,9 +177,9 @@ export function injectJsonTreeViewRoot(owner: Owner): PartHooks {
     isShown: (id) => api(root).isShown(id),
   } satisfies JsonTreeViewContext)
 
-  const status = injectSlotElement(root, 'status', 'div')
-  const descriptions = injectSlotElement(root, 'descriptions', 'div')
-  const empty = injectSlotElement(root, 'empty', 'div')
+  const status = injectSlotElement(root, 'status', 'div', host.parentNode)
+  const descriptions = injectSlotElement(root, 'descriptions', 'div', host.parentNode)
+  const empty = injectSlotElement(root, 'empty', 'div', host)
   effect(() => {
     untracked(() => {
       placeAfter(host, status.element)
@@ -179,17 +189,23 @@ export function injectJsonTreeViewRoot(owner: Owner): PartHooks {
   effect(() => {
     const items = descriptionItems()
     const renderer = host.ownerDocument
-    untracked(() =>
+    untracked(() => {
+      const kept = Array.from(descriptions.element.children)
       replaceContent(
         descriptions.element,
-        items.map((description) => {
-          const span = markAdded(renderer.createElement('span'))
+        items.map((description, index) => {
+          const span = markAdded(
+            (kept[index] as HTMLElement | undefined) ??
+              ssr.adopt<HTMLElement>(descriptions.element, 'span') ??
+              renderer.createElement('span'),
+          )
           if (description.id) span.id = description.id
-          span.textContent = description.text
+          else span.removeAttribute('id')
+          if (span.textContent !== description.text) span.textContent = description.text
           return span
         }),
-      ),
-    )
+      )
+    })
   })
   const ready = signal(false)
   ready$.set(host, () => {
@@ -220,10 +236,10 @@ export function injectJsonTreeViewRoot(owner: Owner): PartHooks {
     )
   })
 
-  const rootViews = new NodeViews(appRef, host, () => templateAnchor())
+  const rootViews = new NodeViews(() => templateContainer())
   effect(() => {
     const current = template()
-    templateAnchor()
+    templateContainer()
     const nodes = isVirtualized() ? EMPTY : shownRoots()
     untracked(() => rootViews.sync(current, nodes as JsonTreeViewNode[]))
   })
@@ -246,7 +262,10 @@ export function injectJsonTreeViewRoot(owner: Owner): PartHooks {
         return
       }
       if (windowRef) return
-      const element = markAdded(host.ownerDocument.createElement('div')) as HTMLElement
+      const element = markAdded(
+        ssr.adopt<HTMLElement>(host, 'div', (candidate) => candidate.getAttribute('data-slot') === 'virtualizer') ??
+          host.ownerDocument.createElement('div'),
+      )
       host.insertBefore(element, templateAnchor())
       windowRef = createComponent(JsonTreeViewWindow, {
         environmentInjector,

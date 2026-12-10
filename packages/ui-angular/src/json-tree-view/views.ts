@@ -1,7 +1,6 @@
 import { Injector } from '@angular/core'
-import type { ApplicationRef, EmbeddedViewRef, Provider, TemplateRef } from '@angular/core'
+import type { EmbeddedViewRef, Provider, TemplateRef, ViewContainerRef } from '@angular/core'
 import type { JsonTreeViewNode } from '@hamur/ui-core'
-import { markAdded } from '../internals/ssr'
 
 /** What a row template receives: `let-node` or `let-node="node"`. */
 export interface JsonTreeViewTemplateContext {
@@ -9,30 +8,28 @@ export interface JsonTreeViewTemplateContext {
   node: JsonTreeViewNode
 }
 
-interface Entry {
-  view: EmbeddedViewRef<JsonTreeViewTemplateContext>
-}
-
 /**
- * The rows of a list of nodes, rendered from the app's template into `parent`, before `anchor()`
- * (the end of `parent` without one). A node keeps its view while its id is in the list, so a new
- * value of the same shape updates the rows instead of mounting them again.
+ * The rows of a list of nodes, rendered from the app's template into a view container. A node
+ * keeps its view while its id is in the list, so a new value of the same shape updates the rows
+ * instead of mounting them again. The container is Angular's, so the rows the server rendered are
+ * the ones hydration claims.
  */
 export class NodeViews {
-  private entries = new Map<string, Entry>()
+  private entries = new Map<string, EmbeddedViewRef<JsonTreeViewTemplateContext>>()
   private template: TemplateRef<JsonTreeViewTemplateContext> | null = null
 
-  constructor(
-    private readonly appRef: ApplicationRef,
-    private readonly parent: HTMLElement,
-    private readonly anchor: () => Node | null,
-  ) {}
+  constructor(private readonly container: () => ViewContainerRef | null) {}
 
   sync(
     template: TemplateRef<JsonTreeViewTemplateContext> | null,
     nodes: readonly JsonTreeViewNode[],
     providers: Provider[] = [],
   ) {
+    const container = this.container()
+    if (!container) {
+      this.clear()
+      return
+    }
     if (template !== this.template) {
       this.clear()
       this.template = template
@@ -41,42 +38,31 @@ export class NodeViews {
       return
     }
     const wanted = new Set(nodes.map((node) => node.id))
-    for (const [id, entry] of this.entries) {
+    for (const [id, view] of this.entries) {
       if (!wanted.has(id)) {
-        this.destroy(entry)
+        view.destroy()
         this.entries.delete(id)
       }
     }
     const injector = providers.length > 0 ? Injector.create({ providers }) : undefined
     const pending: Array<EmbeddedViewRef<JsonTreeViewTemplateContext>> = []
-    for (const node of nodes) {
-      let entry = this.entries.get(node.id)
-      if (!entry) {
-        const view = template.createEmbeddedView({ $implicit: node, node }, injector)
-        this.appRef.attachView(view)
-        for (const root of view.rootNodes as Node[]) {
-          markAdded(root)
-        }
-        entry = { view }
-        this.entries.set(node.id, entry)
+    nodes.forEach((node, index) => {
+      let view = this.entries.get(node.id)
+      if (!view) {
+        view = container.createEmbeddedView(template, { $implicit: node, node }, { index, injector })
+        this.entries.set(node.id, view)
         pending.push(view)
-      } else if (entry.view.context.$implicit !== node) {
-        entry.view.context.$implicit = node
-        entry.view.context.node = node
-        pending.push(entry.view)
+        return
       }
-    }
-    let reference = this.anchor()
-    for (let index = nodes.length - 1; index >= 0; index -= 1) {
-      const roots = this.entries.get(nodes[index].id)!.view.rootNodes as Node[]
-      for (let position = roots.length - 1; position >= 0; position -= 1) {
-        const root = roots[position]
-        if (root.parentNode !== this.parent || root.nextSibling !== reference) {
-          this.parent.insertBefore(root, reference)
-        }
-        reference = root
+      if (container.indexOf(view) !== index) {
+        container.move(view, index)
       }
-    }
+      if (view.context.$implicit !== node) {
+        view.context.$implicit = node
+        view.context.node = node
+        pending.push(view)
+      }
+    })
     for (const view of pending) {
       if (!view.destroyed) {
         view.detectChanges()
@@ -85,18 +71,10 @@ export class NodeViews {
   }
 
   clear() {
-    for (const entry of this.entries.values()) {
-      this.destroy(entry)
+    for (const view of this.entries.values()) {
+      view.destroy()
     }
     this.entries.clear()
-  }
-
-  private destroy(entry: Entry) {
-    const roots = [...(entry.view.rootNodes as Node[])]
-    entry.view.destroy()
-    for (const root of roots) {
-      root.parentNode?.removeChild(root)
-    }
   }
 }
 
