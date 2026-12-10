@@ -40,8 +40,6 @@ export interface ControlledKey {
     source: ChangeSource,
     callback: ((value: unknown, details: ChangeDetails) => void) | undefined,
   ): ChangeDetails | undefined
-  /** Runs the key's committed action (`opt.action(descriptor, 'committed')`); false when it has none. */
-  commit?(value: unknown, details: object): boolean
 }
 
 /**

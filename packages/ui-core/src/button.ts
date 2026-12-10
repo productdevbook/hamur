@@ -201,9 +201,9 @@ export function getButtonProps(
 export interface ButtonState {
   disabled: boolean
   /** Whether a `clickAction` run is pending. */
-  pending: boolean
+  pending?: boolean
   /** The reason the last `clickAction` run failed, until the next click starts. */
-  actionError: unknown
+  actionError?: unknown
 }
 
 /** What `clickAction` receives besides the click: its details, with the run's `signal`. */

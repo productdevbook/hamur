@@ -6,7 +6,7 @@
  * fails at runtime with "JIT compiler unavailable" (BN-269).
  */
 import { NgtscProgram, createCompilerHost, readConfiguration } from '@angular/compiler-cli'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
@@ -22,6 +22,9 @@ const arrays = readdirSync(SRC)
     let text = ''
     try {
       text = readFileSync(resolve(SRC, entry, 'index.ts'), 'utf8')
+      if (existsSync(resolve(SRC, entry, 'base.ts'))) {
+        text += readFileSync(resolve(SRC, entry, 'base.ts'), 'utf8')
+      }
     } catch {
       return []
     }

@@ -8,9 +8,9 @@ export interface ButtonState {
   /** Whether the button should ignore user interaction. */
   disabled: boolean
   /** Whether a `clickAction` run is pending. */
-  pending: boolean
+  pending?: boolean
   /** The reason the last `clickAction` run failed, until the next click starts. */
-  actionError: unknown
+  actionError?: unknown
 }
 
 export const ButtonDataAttributes = {

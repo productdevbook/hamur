@@ -85,6 +85,8 @@ export interface ChangeInit<Reason extends string, Extra> {
    * shares): passed to `on<Key>Change` in place of new ones, so a cancel stops both.
    */
   shared?: ChangeDetails | undefined
+  /** A committed value (`opt.action(descriptor, 'committed')`): runs the key's `<key>CommittedAction` and writes nothing. */
+  commit?: boolean | undefined
   /**
    * Runs with the details after `on<Key>Change` and before the write, unless canceled; canceling
    * here vetoes the write too (Toggle's group shares the details).
@@ -106,8 +108,6 @@ export interface Context<O, S> {
     value: TypeOf<O[K]>,
     init: ChangeInit<ReasonOf<O[K]>, ExtraOf<O[K]>>,
   ): boolean
-  /** Runs the key's `<key>CommittedAction` (`opt.action(descriptor, 'committed')`) with a committed value; false when it has none. */
-  commit<K extends ControlledKeys<O>>(key: K, value: TypeOf<O[K]>, details: object): boolean
   /** Writes a key of `state(options)`. */
   set<K extends keyof S & string>(key: K, value: StateValues<S>[K]): void
   /** Runs `cleanup` when the instance is destroyed (at once if it already is). */

@@ -96,8 +96,17 @@ export const action = <D extends OptionDescriptor>(descriptor: D): D =>
 export const lazyAction = <D extends OptionDescriptor>(descriptor: D, when?: 'committed'): D =>
   ({
     ...descriptor,
-    '~controlled': (init: ControlledInit) =>
-      registeredActions()?.[when ?? 'change'](init) ?? controlledKey(init),
+    '~controlled': (init: ControlledInit) => {
+      const base = controlledKey(init)
+      return (
+        registeredActions()?.[when ?? 'change'](init) ?? {
+          view: (tracker) => base.view(tracker),
+          set: (value) => base.set(value),
+          change: (value, change, source, callback) =>
+            change.commit ? undefined : base.change(value, change, source, callback),
+        }
+      )
+    },
   }) as D
 
 /** The extra fields a controlled key's change details carry (type only). */

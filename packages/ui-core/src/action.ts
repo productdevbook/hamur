@@ -194,7 +194,7 @@ export function actionKey(init: ControlledInit): ControlledKey {
 /**
  * A controlled key with a committed action (`opt.action(descriptor, 'committed')`): the key
  * changes as it does without one, and the option `<key>CommittedAction` runs when the value is
- * committed (`context.commit`). A failure writes the last confirmed value back.
+ * committed (`context.change` with `commit: true`). A failure writes the last confirmed value back.
  */
 export function committedActionKey(init: ControlledInit): ControlledKey {
   return new ActionKey(init, controlledKey(init), 'CommittedAction')
@@ -231,6 +231,7 @@ class ActionKey implements ControlledKey {
 
   change(...[value, change, source, callback]: Parameters<ControlledKey['change']>) {
     if (this.suffix === 'CommittedAction') {
+      if (change.commit) return this.commit(value, change.shared as ChangeEventDetails) ? change.shared : undefined
       if (!this.known) this.remember(this.base.view(undefined))
       return this.base.change(value, change, source, callback)
     }

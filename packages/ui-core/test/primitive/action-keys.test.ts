@@ -22,7 +22,12 @@ async function load() {
     api: (context) => ({
       move: (value: number) => context.change('value', value, { reason: 'none' }),
       commit: (value: number, details: object = { reason: 'none' }) =>
-        context.commit('value', value, details),
+        context.change('value', value, {
+          reason: 'none',
+          event: undefined,
+          shared: details as never,
+          commit: true,
+        }),
     }),
     slots: (slot) => ({
       root: slot({
