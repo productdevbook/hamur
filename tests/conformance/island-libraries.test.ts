@@ -40,10 +40,11 @@ async function staticGraph(app: Fixture, html: string, from = scriptURLs(html)):
   return codes
 }
 
-/** Links `packages/solid-kit` of the copy as `@acme/solid-kit`, a package whose JSX is Solid's. */
+/** Links `packages/solid-kit` of the copy as `@acme/solid-kit`, a package whose JSX is Solid's, and `packages/multi-kit` as `@acme/multi-kit`, one package with a `react/` and a `solid/` folder. */
 async function linkKit(root: string): Promise<void> {
   await mkdir(join(root, "node_modules/@acme"), { recursive: true })
   await symlink(join(root, "packages/solid-kit"), join(root, "node_modules/@acme/solid-kit"))
+  await symlink(join(root, "packages/multi-kit"), join(root, "node_modules/@acme/multi-kit"))
 }
 
 const islandTag = (name: string, library: string) =>
@@ -76,6 +77,16 @@ describe("island libraries · a React app hosting six other libraries", () => {
   test("a .tsx file of a package whose package.json names solid-js compiles with Solid's JSX", async () => {
     const html = plain(await app.html("/"))
     expect(html).toMatch(new RegExp(`${islandTag("solid/KitCounter", "solid").source}[\\s\\S]*?>Kit 7</button>`))
+  })
+
+  test("one package's react/ and solid/ files compile each with its own library's JSX, in a React page and a Solid island", async () => {
+    const html = plain(await app.html("/multi"))
+    expect(html).toMatch(/<button[^>]*id="multi-react"[^>]*>Multi React 1<\/button>/)
+    expect(html).toMatch(
+      new RegExp(
+        `${islandTag("solid/MultiTally", "solid").source}[\\s\\S]*?id="multi-solid"[^>]*>Multi Solid 2</button>`,
+      ),
+    )
   })
 
   test("an island of a layer's library folder renders on the layer's page", async () => {
@@ -170,6 +181,17 @@ describe("island libraries · a React app hosting six other libraries", () => {
     expect(html).toMatch(islandTag("vue/Counter", "vue"))
     expect(plain(html)).toContain("Lazy 30")
     expect(scriptURLs(html)).toContain(importMap(html)["#hamur-chunk/islands-runtime"])
+  })
+
+  test("a page sent whole writes a large React.lazy boundary in place, with no segment for a script to move", async () => {
+    const html = await (await app.fetch("/lazy-long", { headers: { accept: "text/html" } })).text()
+    expect(html).not.toContain('<template id="B:')
+    expect(html).not.toContain('<div hidden id="S:')
+    expect(plain(html)).toMatch(
+      new RegExp(
+        `<h1>Lazy long</h1>${islandTag("vue/Counter", "vue").source}[\\s\\S]*?>Lazy 30</button>[\\s\\S]*?<p>Line 300 of the text around the lazy island.</p><p>After the boundary</p></main>`,
+      ),
+    )
   })
 
   test("an island of the root not-found page renders on its 404", async () => {

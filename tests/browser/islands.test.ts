@@ -366,6 +366,7 @@ browserDescribe("a react app hosting islands of six other libraries", () => {
     server = await previewFixture("islands-react-hosts", "islands-react-hosts", async (root) => {
       await mkdir(join(root, "node_modules/@acme"), { recursive: true })
       await symlink(join(root, "packages/solid-kit"), join(root, "node_modules/@acme/solid-kit"))
+      await symlink(join(root, "packages/multi-kit"), join(root, "node_modules/@acme/multi-kit"))
     })
   }, SERVER_TIMEOUT)
   afterAll(() => server?.stop())
@@ -396,6 +397,17 @@ browserDescribe("a react app hosting islands of six other libraries", () => {
     await waitHydrated(page, "kit-counter", "Kit 7")
     expect(page.problems()).toEqual([])
   })
+
+  browserTest(
+    "one package's React file hydrates in the page and its Solid file in a Solid island",
+    target,
+    async (page) => {
+      await page.goto("/multi")
+      await waitHydrated(page, "multi-react", "Multi React 1")
+      await waitHydrated(page, "multi-solid", "Multi Solid 2")
+      expect(page.problems()).toEqual([])
+    },
+  )
 
   browserTest("new props from the React page reach the Vue island, which keeps its state", target, async (page) => {
     await page.goto("/")
@@ -480,6 +492,22 @@ browserDescribe("a react app hosting Angular islands of a layer beside it, on an
         ),
       (selected) => selected === "true",
       "the tabs to switch",
+    )
+    expect(page.problems()).toEqual([])
+  })
+
+  browserTest("a field a package class sets from its base constructor survives hydration", target, async (page) => {
+    await page.goto("/examples/DefineFields")
+    await page.waitFor(
+      () =>
+        page.evaluate<string | null>(
+          `(() => { const button = document.getElementById("fields-count"); if (!button) return null; button.click(); return button.textContent; })()`,
+        ),
+      (text) => text !== null && text !== "Count 0",
+      "the island to hydrate",
+    )
+    expect(await page.evaluate<string | null>(`document.getElementById("fields-label")?.textContent ?? null`)).toBe(
+      "Set from the base constructor",
     )
     expect(page.problems()).toEqual([])
   })
@@ -821,6 +849,67 @@ browserDescribe("partial swaps on an html island page", () => {
       expect(await page.evaluate<string>(`document.getElementById("counter").textContent`)).toBe(count)
       expect(await page.evaluate<string | null>(`document.activeElement?.localName ?? null`)).toBe("h1")
       expect(await page.evaluate<boolean>("window.__style.isConnected")).toBe(true)
+      expect(page.problems()).toEqual([])
+    },
+  )
+})
+
+/** An island whose link handler calls `preventDefault` keeps the URL and its own state, then a plain link of the same island still navigates. */
+async function keepsHandledLink(page: Page, prefix: string): Promise<void> {
+  const state = () =>
+    page.evaluate<string | null>(`document.getElementById("${prefix}-pager-state")?.textContent ?? null`)
+  await page.waitFor(
+    async () => {
+      await page.evaluate(`document.getElementById("${prefix}-pager-tap")?.click()`)
+      return state()
+    },
+    (value) => value !== null && !value.startsWith("0/"),
+    `the ${prefix} pager to hydrate`,
+  )
+  const taps = (await state())!.split("/")[0]
+  const entries = await page.evaluate<number>(`history.length`)
+  await page.evaluate(`document.getElementById("${prefix}-pager-handled").click()`)
+  await page.waitFor(state, (value) => value === `${taps}/1`, "the handled link's own handler to run")
+  await page.evaluate(`document.getElementById("${prefix}-pager-plain").click()`)
+  await page.waitFor(
+    () => page.evaluate<string>(`location.search`),
+    (search) => search === "?y=1",
+    "the plain link to navigate",
+  )
+  expect(await page.evaluate<number>(`history.length`)).toBe(entries + 1)
+}
+
+browserDescribe("a link whose click handler prevents the default, inside an island", () => {
+  let html: Awaited<ReturnType<typeof previewFixture>> | undefined
+  let react: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    html = await previewFixture("islands-host-html", "islands-prevented-html")
+    react = await previewFixture("islands-react-hosts", "islands-prevented-react", async (root) => {
+      await mkdir(join(root, "node_modules/@acme"), { recursive: true })
+      await symlink(join(root, "packages/solid-kit"), join(root, "node_modules/@acme/solid-kit"))
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(async () => {
+    await html?.stop()
+    await react?.stop()
+  })
+
+  browserTest(
+    "on an html page a React island's handled link neither navigates nor remounts the island",
+    { label: "islands-host-html", origin: () => html!.origin, output: () => html?.output() ?? "" },
+    async (page) => {
+      await page.goto("/prevented")
+      await keepsHandledLink(page, "react")
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest(
+    "on a React page a Preact island's handled link neither navigates nor remounts the island",
+    { label: "islands-react-hosts", origin: () => react!.origin, output: () => react?.output() ?? "" },
+    async (page) => {
+      await page.goto("/prevented")
+      await keepsHandledLink(page, "preact")
       expect(page.problems()).toEqual([])
     },
   )

@@ -95,6 +95,7 @@ for (const [host, fixture, libraries, working] of [
         if (fixture !== "islands-react-hosts") return
         await mkdir(join(root, "node_modules/@acme"), { recursive: true })
         await symlink(join(root, "packages/solid-kit"), join(root, "node_modules/@acme/solid-kit"))
+        await symlink(join(root, "packages/multi-kit"), join(root, "node_modules/@acme/multi-kit"))
       })
     }, SERVER_TIMEOUT)
     afterAll(() => server?.stop())
@@ -208,6 +209,7 @@ for (const [runtime, fixture, inner, fullPage] of [
         if (fixture !== "islands-react-hosts") return
         await mkdir(join(root, "node_modules/@acme"), { recursive: true })
         await symlink(join(root, "packages/solid-kit"), join(root, "node_modules/@acme/solid-kit"))
+        await symlink(join(root, "packages/multi-kit"), join(root, "node_modules/@acme/multi-kit"))
       })
     }, SERVER_TIMEOUT)
     afterAll(() => server?.stop())
