@@ -11,7 +11,7 @@ export const allExamples: Record<string, Record<string, IslandComponent>> = {
   react: byName(import.meta.glob<IslandComponent<'react'>>('#examples/islands/react/*.tsx', { eager: true, import: 'default' })),
   vue: byName(import.meta.glob<IslandComponent<'vue'>>('#examples/islands/vue/*.vue', { eager: true, import: 'default' })),
   svelte: byName(
-    import.meta.glob<IslandComponent<'svelte'>>('#examples/islands/svelte/*.svelte', { eager: true, import: 'default' }),
+    import.meta.glob<IslandComponent<'svelte'>>(['#examples/islands/svelte/*.svelte', '!#examples/islands/svelte/_*.svelte'], { eager: true, import: 'default' }),
   ),
   solid: byName(import.meta.glob<IslandComponent<'solid'>>('#examples/islands/solid/*.tsx', { eager: true, import: 'default' })),
   angular: byName(

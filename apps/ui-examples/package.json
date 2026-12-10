@@ -3,11 +3,6 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": {
-    "./examples": "./app/examples.ts",
-    "./play": "./app/play.ts",
-    "./all-examples": "./app/all-examples.ts"
-  },
   "imports": {
     "#examples/*": "./app/*"
   },
@@ -15,6 +10,7 @@
     "@angular/common": "22.3.2",
     "@angular/core": "22.3.2",
     "@hamur/ui-angular": "workspace:*",
+    "@hamur/ui-core": "workspace:*",
     "@hamur/ui-react": "workspace:*",
     "@hamur/ui-solid": "workspace:*",
     "@hamur/ui-svelte": "workspace:*",

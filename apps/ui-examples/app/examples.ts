@@ -6,18 +6,19 @@
 import type { IslandComponent } from 'hamur/adapter'
 import type { ComponentType } from 'react'
 
-type Module<T> = { default: T }
-
 const byName = <T>(files: Record<string, T>): Record<string, T> =>
   Object.fromEntries(Object.entries(files).map(([path, value]) => [path.replace(/^.*\/|\.\w+$/g, ''), value]))
 
 export const examples = {
-  react: byName(import.meta.glob<Module<ComponentType | IslandComponent<'react'>>>('#examples/islands/react/*.tsx')),
-  vue: byName(import.meta.glob<Module<IslandComponent<'vue'>>>('#examples/islands/vue/*.vue')),
-  svelte: byName(import.meta.glob<Module<IslandComponent<'svelte'>>>('#examples/islands/svelte/*.svelte')),
-  solid: byName(import.meta.glob<Module<IslandComponent<'solid'>>>('#examples/islands/solid/*.tsx')),
+  react: byName(import.meta.glob<ComponentType | IslandComponent<'react'>>('#examples/islands/react/*.tsx', { import: 'default' })),
+  vue: byName(import.meta.glob<IslandComponent<'vue'>>('#examples/islands/vue/*.vue', { import: 'default' })),
+  svelte: byName(import.meta.glob<IslandComponent<'svelte'>>(['#examples/islands/svelte/*.svelte', '!#examples/islands/svelte/_*.svelte'], { import: 'default' })),
+  solid: byName(import.meta.glob<IslandComponent<'solid'>>('#examples/islands/solid/*.tsx', { import: 'default' })),
   angular: byName(
-    import.meta.glob<Module<IslandComponent<'angular'>>>(['#examples/islands/angular/*.ts', '!#examples/islands/angular/_*.ts']),
+    import.meta.glob<IslandComponent<'angular'>>(
+      ['#examples/islands/angular/*.ts', '!#examples/islands/angular/_*.ts'],
+      { import: 'default' },
+    ),
   ),
 }
 
@@ -26,7 +27,7 @@ export type ExampleLibrary = keyof typeof examples
 const sources = {
   react: byName(import.meta.glob<string>('#examples/islands/react/*.tsx', { query: '?raw', import: 'default' })),
   vue: byName(import.meta.glob<string>('#examples/islands/vue/*.vue', { query: '?raw', import: 'default' })),
-  svelte: byName(import.meta.glob<string>('#examples/islands/svelte/*.svelte', { query: '?raw', import: 'default' })),
+  svelte: byName(import.meta.glob<string>(['#examples/islands/svelte/*.svelte', '!#examples/islands/svelte/_*.svelte'], { query: '?raw', import: 'default' })),
   solid: byName(import.meta.glob<string>('#examples/islands/solid/*.tsx', { query: '?raw', import: 'default' })),
   angular: byName(
     import.meta.glob<string>(['#examples/islands/angular/*.ts', '!#examples/islands/angular/_*.ts'], {

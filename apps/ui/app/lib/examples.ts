@@ -1,14 +1,14 @@
 /**
- * The examples of `@hamur/ui-examples`, each loaded when a page renders it. React is the site's
+ * The examples of `../ui-examples`, each loaded when a page renders it. React is the site's
  * framework, so its examples are plain components; the other libraries' are islands.
  */
 import { Island } from '@hamur/adapter-react'
 import { createElement, lazy, type ComponentType, type LazyExoticComponent } from 'react'
-import { examples, type ExampleLibrary } from '@hamur/ui-examples/examples'
+import { examples, type ExampleLibrary } from '../../../ui-examples/app/examples'
 import type { IslandComponent } from 'hamur/adapter'
 
-export { hasExample, readExample } from '@hamur/ui-examples/examples'
-export { onPlay, setPlay, type Library, type PartProps } from '@hamur/ui-examples/play'
+export { hasExample, readExample } from '../../../ui-examples/app/examples'
+export { onPlay, setPlay, type Library, type PartProps } from '../../../ui-examples/app/play'
 
 const loaded = new Map<string, LazyExoticComponent<ComponentType>>()
 
@@ -24,9 +24,9 @@ export function exampleOf(library: ExampleLibrary, file: string): LazyExoticComp
   if (!component) {
     component =
       library === 'react'
-        ? lazy(load as () => Promise<{ default: ComponentType }>)
+        ? lazy(async () => ({ default: (await load()) as ComponentType }))
         : lazy(async () => {
-            const island = (await load()).default as IslandComponent
+            const island = (await load()) as IslandComponent
             return { default: () => createElement(Island, { component: island, on: 'visible' }) }
           })
     loaded.set(key, component)

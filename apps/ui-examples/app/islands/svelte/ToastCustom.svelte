@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Toast, createToastManager } from '@hamur/ui-svelte/toast'
   // The list reads the provider's toasts, so it is a component inside it.
-  import ToastCustomList, { type CustomToastData } from './ToastCustomList.svelte'
+  import ToastCustomList, { type CustomToastData } from './_ToastCustomList.svelte'
 
   const toastManager = createToastManager()
 

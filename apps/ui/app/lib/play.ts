@@ -1,11 +1,11 @@
 /**
- * The examples' playground props (`play('<Part>')`, `@hamur/ui-examples/play`), one set per
+ * The examples' playground props (`play('<Part>')`, `ui-examples/app/play.ts`), one set per
  * framework. The showcase keeps one set for the page, which is enough for one example at a time;
  * Compare mounts the five at once, each controlled on its own. `vite.config.ts` gives the examples
  * of each framework their own `play` (`playFor('<fw>')`), so the page sets each framework's props
  * here without touching the others'. The example files stay as they are.
  */
-import { withOwn, type PartProps } from '@hamur/ui-examples/play'
+import { withOwn, type PartProps } from '../../../ui-examples/app/play'
 import type { Fw } from './data'
 
 export type { PartProps }

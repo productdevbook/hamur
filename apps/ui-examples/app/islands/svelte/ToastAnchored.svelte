@@ -2,7 +2,7 @@
   import { Toast, createToastManager } from '@hamur/ui-svelte/toast'
   import { Button } from '@hamur/ui-svelte/button'
   // The toasts read the provider's list, so they are a component inside it.
-  import ToastAnchoredList from './ToastAnchoredList.svelte'
+  import ToastAnchoredList from './_ToastAnchoredList.svelte'
 
   const anchoredToastManager = createToastManager()
 

@@ -1,6 +1,6 @@
 /**
  * An example in each of the five libraries, all rendered on the server: React's as a component of
- * the page, the others as islands (`@hamur/ui-examples`).
+ * the page, the others as islands (`../ui-examples`).
  */
 import { Suspense, useEffect, useReducer } from 'react'
 import { exampleOf, onPlay, type Library } from '../lib/examples'
