@@ -302,6 +302,15 @@
     "svelte:Root:defaultInputValue:extra": "The Svelte Root is generated from the primitive, whose controlled `inputValue` has a `defaultInputValue` beside it; the draft always starts from the value when an edit starts, so the React mirror takes none.",
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
+  "emoji-picker": {
+    "web:Group:group:missing": "The web Group takes its `group` as a JavaScript property set before the element attaches: the model object is not an attribute, and the generated manifest declares no option for it.",
+    "web:GroupLabel:group:missing": "The web GroupLabel takes its `group` as a JavaScript property set before the element attaches: the model object is not an attribute, and the generated manifest declares no option for it.",
+    "web:Row:row:missing": "The web Row takes its `row` as a JavaScript property set before the element attaches: the model object is not an attribute, and the generated manifest declares no option for it.",
+    "web:Item:cell:missing": "The web Item takes its `cell` as a JavaScript property set before the element attaches: the model object is not an attribute, and the generated manifest declares no option for it.",
+    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+    "svelte:Root:inputRef:extra": "The Svelte Root is generated from the primitive's form control, which declares `inputRef` for the hidden input; the React Root takes no `inputRef` and the picker's value is read from its own state.",
+    "angular:Root:inputRef:extra": "The Angular Root is generated from the primitive's form control, which declares `inputRef` for the hidden input; the React Root takes no `inputRef` and the picker's value is read from its own state."
+  },
   "grid-list": {
     "angular:Item:onAction:missing": "Item's `onAction` is a function input in Angular, not an `action` output: whether a row has an action decides what Enter does, and an output cannot tell whether anything listens.",
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."

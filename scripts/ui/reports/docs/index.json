@@ -529,6 +529,23 @@
       "issues": []
     },
     {
+      "id": "emoji-picker",
+      "component": "EmojiPicker",
+      "parts": 17,
+      "props": 83,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "field",
       "component": "Field",
       "parts": 7,

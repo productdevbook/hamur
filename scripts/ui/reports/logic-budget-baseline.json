@@ -1487,6 +1487,54 @@
       }
     }
   },
+  "emoji-picker": {
+    "core": 806,
+    "dom": 1661,
+    "packages": {
+      "react-next": {
+        "lines": 894,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "vue": {
+        "lines": 293,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "svelte": {
+        "lines": 647,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "angular": {
+        "lines": 665,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "solid": {
+        "lines": 966,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "web": {
+        "lines": 225,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      }
+    }
+  },
   "field": {
     "core": 467,
     "dom": 886,
@@ -5712,8 +5760,8 @@
     }
   },
   "internals": {
-    "core": 6692,
-    "dom": 37640,
+    "core": 6693,
+    "dom": 37641,
     "packages": {
       "react-next": {
         "lines": 5228,
@@ -5730,21 +5778,21 @@
         "eventKey": 0
       },
       "svelte": {
-        "lines": 3384,
+        "lines": 3385,
         "addEventListener": 3,
         "setTimeout": 0,
         "requestAnimationFrame": 1,
         "eventKey": 0
       },
       "angular": {
-        "lines": 4673,
+        "lines": 4674,
         "addEventListener": 5,
         "setTimeout": 1,
         "requestAnimationFrame": 1,
         "eventKey": 1
       },
       "solid": {
-        "lines": 4597,
+        "lines": 4598,
         "addEventListener": 8,
         "setTimeout": 0,
         "requestAnimationFrame": 1,
