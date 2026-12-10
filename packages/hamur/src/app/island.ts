@@ -103,6 +103,12 @@ export function islandAttributes(
 export const islandReferenceKey = (component: IslandComponent): string => (component as unknown as Reference).key
 
 const connected = new WeakSet<object>()
+const serverIslands = new WeakMap<AppContext, Element[]>()
+
+/** The client entry, before the page hydrates: the island elements the server wrote under `root`, for the islands runtime. */
+export function readServerIslands(app: AppContext, root: ParentNode): void {
+  serverIslands.set(app, [...root.querySelectorAll(`${ISLAND_ELEMENT}[ssr]`)])
+}
 
 /**
  * Loads the islands runtime of a fully hydrated page once per app and defines `<hamur-island>` with `app` as every foreign island's
@@ -113,7 +119,9 @@ export function connectIslands(app: AppContext): void {
   connected.add(app)
   const specifier = `${chunkPrefix()}islands-runtime`
   import(/* @hamur-ignore */ specifier)
-    .then((runtime: { defineIslands(options: { app: AppContext }): void }) => runtime.defineIslands({ app }))
+    .then((runtime: { defineIslands(options: { app: AppContext; server?: readonly Element[] }): void }) =>
+      runtime.defineIslands({ app, server: serverIslands.get(app) ?? [] }),
+    )
     .catch((error: unknown) => logClient("error", error))
 }
 
