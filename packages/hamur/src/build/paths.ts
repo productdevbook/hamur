@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs"
 import { dirname, isAbsolute, join, posix, relative, resolve, sep, win32 } from "node:path"
+import { SOURCE_CONDITION } from "./source-condition.ts"
 
 /** Where a server build puts each `.wasm` file, below its output directory. */
 export const WASM_DIR = "wasm"
@@ -82,18 +83,66 @@ export function importPath(from: string, file: string): string {
     : `./${specifier}`
 }
 
-const packages = new Map<string, { dir: string; name: string } | null>()
+interface NamedPackage {
+  dir: string
+  name: string
+  /** The folder, relative to `dir` and ending in `/`, where its `types` condition puts the declaration of each source (`dist/types/` of a published package). */
+  declarations?: string
+}
 
-function namedPackage(dir: string): { dir: string; name: string } | null {
+const packages = new Map<string, NamedPackage | null>()
+
+function namedPackage(dir: string): NamedPackage | null {
   let found = packages.get(dir)
   if (found !== undefined) return found
   found = null
   try {
-    const name = (JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: unknown }).name
-    if (typeof name === "string" && name !== "") found = { dir, name }
+    const { name, exports } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
+      name?: unknown
+      exports?: unknown
+    }
+    if (typeof name === "string" && name !== "") {
+      const declarations = declarationsFolder(exports)
+      found = declarations === undefined ? { dir, name } : { dir, name, declarations }
+    }
   } catch {}
   packages.set(dir, found)
   return found
+}
+
+const SCRIPT = /\.[jt]sx?$/
+const SOURCE_KEYS = [SOURCE_CONDITION, "bun", "import", "default"]
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
+
+/** The folder of an `exports` entry whose `types` names its source's declaration below it (`./dist/types/src/x.d.ts` for `./src/x.ts`). */
+function declarationsFolder(exports: unknown): string | undefined {
+  if (!isObject(exports)) return undefined
+  const entries = Object.keys(exports).some((key) => key.startsWith(".")) ? Object.values(exports) : [exports]
+  for (const entry of entries) {
+    if (!isObject(entry) || typeof entry.types !== "string") continue
+    const source = SOURCE_KEYS.map((key) => entry[key]).find((value) => typeof value === "string")
+    if (typeof source !== "string") continue
+    const declaration = posix.normalize(source).replace(SCRIPT, ".d.ts")
+    const types = posix.normalize(entry.types)
+    if (types.endsWith(`/${declaration}`)) return types.slice(0, -declaration.length)
+  }
+  return undefined
+}
+
+/**
+ * The file that tsc types an import of `file` from. A package whose `types` condition names a declaration beside each source
+ * is read there, whatever other condition a build resolves, so a type file that imported the source would hold the package
+ * twice. `file` itself when it has no such declaration, as in a workspace whose packages export their sources alone.
+ */
+export function typedFile(file: string): string {
+  for (let dir = dirname(file); dir !== dirname(dir); dir = dirname(dir)) {
+    const found = namedPackage(dir)
+    if (!found) continue
+    if (found.declarations === undefined) return file
+    const declaration = join(dir, found.declarations, relative(dir, file).replace(SCRIPT, ".d.ts"))
+    return existsSync(declaration) ? declaration : file
+  }
+  return file
 }
 
 const within = (dir: string, file: string) => file === dir || file.startsWith(dir.endsWith(sep) ? dir : dir + sep)

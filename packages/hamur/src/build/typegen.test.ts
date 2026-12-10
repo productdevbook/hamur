@@ -195,6 +195,74 @@ test("routes.d.ts names each layout of the app, its layers and modules, and no m
   expect(none).not.toContain("HamurLayouts")
 })
 
+test("a module's files are typed from the declarations its package's types condition names, or from their sources when it names none", async () => {
+  const published = "node_modules/@acme/published"
+  const workspace = "node_modules/@acme/workspace"
+  const module = (name: string, setup: string) =>
+    `import { addAppPlugin, addServer, addTask, defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "${name}" }, setup() { ${setup} } });\n`
+  const task = `import { defineTask } from "hamur/server";\nexport default defineTask({ run: () => 1 });\n`
+  const sources: Record<string, string> = {
+    "src/module.ts": module(
+      "published",
+      `addServer(import.meta.dir + "/server/door.ts"); addTask({ name: "published:run", file: import.meta.dir + "/server/task.ts" }); addAppPlugin(import.meta.dir + "/runtime/plugin.ts");`,
+    ),
+    "src/server/door.ts": `export { ping } from "./ping.ts";\n`,
+    "src/server/ping.ts": `import { defineHandler } from "hamur/server";\nexport const ping = defineHandler({ route: "/_acme/ping", method: "GET", handler: () => "pong" });\n`,
+    "src/server/task.ts": task,
+    "src/runtime/plugin.ts": `import { definePlugin } from "hamur/app";\nexport default definePlugin(() => {});\n`,
+  }
+  const files: Record<string, string> = {
+    [`${published}/package.json`]: JSON.stringify({
+      name: "@acme/published",
+      type: "module",
+      exports: {
+        ".": {
+          types: "./dist/types/src/module.d.ts",
+          bun: "./src/module.ts",
+          "hamur-source": "./src/module.ts",
+          node: "./dist/src/module.js",
+          default: "./src/module.ts",
+        },
+      },
+    }),
+    [`${workspace}/package.json`]: JSON.stringify({
+      name: "@acme/workspace",
+      type: "module",
+      exports: { ".": "./src/module.ts" },
+    }),
+    [`${workspace}/src/module.ts`]: module(
+      "workspace",
+      `addTask({ name: "workspace:run", file: import.meta.dir + "/task.ts" });`,
+    ),
+    [`${workspace}/src/task.ts`]: task,
+    [`${workspace}/dist/types/src/task.d.ts`]: "declare const _default: unknown;\nexport default _default;\n",
+  }
+  for (const [path, text] of Object.entries(sources)) {
+    files[`${published}/${path}`] = text
+    files[`${published}/dist/types/${path.replace(/\.ts$/, ".d.ts")}`] = "export {};\n"
+  }
+  const app = await createApp(
+    files,
+    `import published from "@acme/published";\nimport workspace from "@acme/workspace";\nexport default { framework: "fake", modules: [published, workspace] };`,
+  )
+  apps.push(app)
+  await createContext({ rootDir: app.root })
+  const written = new Map<string, string>()
+  for (const dir of [".hamur/types", ".hamur/types-server", ".hamur/types-shared"])
+    for (const name of await readdir(join(app.root, dir), { recursive: true }).catch(() => []))
+      if (name.endsWith(".ts")) written.set(`${dir}/${name}`, await Bun.file(join(app.root, dir, name)).text())
+  const tasks = written.get(".hamur/types/tasks.d.ts")!
+  expect(tasks).toContain(
+    `"published:run": TaskTypes<typeof import("../../${published}/dist/types/src/server/task").default>;`,
+  )
+  expect(tasks).toContain(`"workspace:run": TaskTypes<typeof import("../../${workspace}/src/task").default>;`)
+  expect(written.get(".hamur/types/functions.d.ts")).toContain(
+    `import("../../${published}/dist/types/src/server/ping")`,
+  )
+  expect(written.get(".hamur/types/plugins.d.ts")).toContain(`from "../../${published}/dist/types/src/runtime/plugin";`)
+  expect([...written].filter(([, text]) => text.includes(`${published}/src`)).map(([file]) => file)).toEqual([])
+})
+
 test("typescript.strict and typescript.tsConfig reach .hamur/tsconfig.json and the four contexts; prepare:types changes a context before it is written", async () => {
   const hook = `hooks: { "prepare:types": (contexts) => { contexts.shared.include.push("../extra"); contexts.app.compilerOptions.types.push("node"); globalThis.__hamurContexts = Object.keys(contexts); } }`
   const app = await typegenApp(
