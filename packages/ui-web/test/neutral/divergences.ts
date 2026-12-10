@@ -186,6 +186,9 @@ export const noRender = [
   '<Tabs.Indicator /> > rendering > keeps observing a tab whose rendered element type changes',
   '<Tabs.Indicator /> > rendering > perf: single tab resize does not fan out excessive indicator rerenders',
   '<Tabs.List /> > keyboard navigation > skips a natively disabled tab in a single keypress',
+  '<Tabs.Root /> > activation direction > should set the `data-activation-direction` attribute on the tabs root with ',
+  '<Tabs.Root /> > activation direction > should update `data-activation-direction` on programmatic value changes with ',
+  '<Tabs.Root /> > activation direction > should compute correct direction ',
   '<Tabs.Tab /> > prop: nativeButton > renders as an anchor and toggles selection when `nativeButton` is false',
   '<Tabs.Tab /> > prop: nativeButton > settles when the rendered component recreates its merged ref',
   '<Tabs.Tab /> > state > exposes tab activation direction through the render prop',
@@ -243,6 +246,7 @@ export const customElementRef = [
   '<Toolbar.Root /> > Base UI component API > ref > attaches the ref',
   '<Toolbar.Group /> > Base UI component API > ref > attaches the ref',
   '<Toolbar.Separator /> > Base UI component API > ref > attaches the ref',
+  '<Tabs.Root /> > Base UI component API > ref > attaches the ref',
   '<Tabs.List /> > Base UI component API > ref > attaches the ref',
   '<Tabs.Panel /> > Base UI component API > ref > attaches the ref',
   '<Tabs.Indicator /> > Base UI component API > ref > attaches the ref',
@@ -449,6 +453,7 @@ export const absentPartKeepsElement = [
   '<Tabs.Indicator /> > rendering > should not render when no tab is active',
   '<Tabs.Panel /> > animations > triggers enter animation via data-starting-style when mounting',
   '<Tabs.Panel /> > animations > applies data-ending-style before unmount',
+  '<Tabs.Root /> > activation direction > resets `data-activation-direction` when the selection is cleared and restored',
   '<ScrollArea.Root /> > sizing > recomputes corner size when content starts overflowing',
   '<ScrollArea.Root /> > sizing > clears corner, overflow attributes, and metrics when content stops overflowing',
 ]
@@ -535,6 +540,8 @@ export const inlineByDefault = [
 /** The test renders a component the web package does not have yet (after "//"). */
 export const dependsOnLaterWave = [
   // Popover and Dialog
+  '<Tabs.Root /> > popups > works inside Popover',
+  '<Tabs.Root /> > popups > works inside Dialog',
 ]
 
 /**
@@ -744,6 +751,7 @@ export const noStateCallback = [
   '<ToggleGroup /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
   '<CheckboxGroup /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
   '<RadioGroup /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
+  '<Tabs.Root /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
 ]
 
 /**
@@ -770,6 +778,7 @@ export const noControlledMode = [
   '<ToggleGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<CheckboxGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<RadioGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<Tabs.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Collapsible.Root /> > open state > does not change controlled open state without an external update',
   '<Collapsible.Panel /> > prop: hiddenUntilFound > re-collapses the panel when the open state never arrives',
   '<Collapsible.Panel /> > prop: hiddenUntilFound > re-collapses a keyframe panel when the open state never arrives',
@@ -780,6 +789,10 @@ export const noControlledMode = [
   '<NumberField.Input /> > commits dirty text on blur after a cursor key when the controlled value does not mirror it',
   '<Switch.Root /> > Form > preserves Field validation props through canceled changes, submit, and reset',
   // A Tabs root is never controlled: it falls back to an enabled tab when its tab is disabled or removed
+  '<Tabs.Root /> > disabled tabs > continues honoring an initially disabled explicit defaultValue after defaultValue changes',
+  '<Tabs.Root /> > disabled tabs > does not set tabIndex=0 on disabled tabs when they are programmatically selected',
+  '<Tabs.Root /> > prop: onValueChange > does not call onValueChange when a controlled selected tab becomes disabled',
+  '<Tabs.Root /> > prop: onValueChange > keeps a roving focus entry point when a controlled selected tab is removed',
   '<Tabs.List /> > roving focus after tab removal > can fall back to a tab that is focusable when disabled',
   '<Tabs.List /> > roving focus after tab removal > keeps tracking a successor through subsequent removals',
   // The arrow key checks `c`, and the group's `value="b"` is not written again: once `c` leaves,

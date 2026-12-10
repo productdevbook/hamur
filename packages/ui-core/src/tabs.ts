@@ -15,6 +15,14 @@ export interface TabMetadata {
   value: TabValue | undefined
 }
 
+/** The state `valueChangeAction` adds (decision 210). */
+export interface TabsActionState {
+  /** Whether a `valueChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last run failed, until the next change starts. */
+  actionError: unknown
+}
+
 export interface TabsState {
   orientation: TabsOrientation
   tabActivationDirection: TabActivationDirection

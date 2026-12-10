@@ -6,9 +6,9 @@
   import type { TabsRootProps } from '../types'
   import { tabsPrimitive as primitive } from '@hamur/ui-dom/tabs'
 
-  let { value = $bindable(), value: valueProp, defaultValue, onValueChange, orientation, ref = $bindable(null), ...rest }: TabsRootProps = $props()
+  let { value = $bindable(), value: valueProp, defaultValue, onValueChange, valueChangeAction, onActionError, orientation, ref = $bindable(null), ...rest }: TabsRootProps = $props()
   const uid = $props.id()
-  const options = () => ({ value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next }, orientation })
+  const options = () => ({ value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next }, valueChangeAction: valueChangeAction as any, onActionError, orientation })
   const instance = usePrimitive(primitive, options, uid)
   provideInstance(instance)
   const hooked = useTabsRoot(instance, uid, options, () => rest)

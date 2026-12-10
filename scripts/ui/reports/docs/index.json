@@ -175,7 +175,7 @@
       "id": "checkbox",
       "component": "Checkbox",
       "parts": 2,
-      "props": 22,
+      "props": 24,
       "ported": [
         "vue",
         "svelte",
@@ -192,7 +192,7 @@
       "id": "checkbox-group",
       "component": "CheckboxGroup",
       "parts": 1,
-      "props": 8,
+      "props": 10,
       "ported": [
         "vue",
         "svelte",
@@ -1229,7 +1229,7 @@
       "id": "radio-group",
       "component": "RadioGroup",
       "parts": 1,
-      "props": 12,
+      "props": 14,
       "ported": [
         "vue",
         "svelte",
@@ -1535,7 +1535,7 @@
       "id": "tabs",
       "component": "Tabs",
       "parts": 5,
-      "props": 27,
+      "props": 29,
       "ported": [
         "vue",
         "svelte",
@@ -1654,7 +1654,7 @@
       "id": "toggle",
       "component": "Toggle",
       "parts": 1,
-      "props": 9,
+      "props": 11,
       "ported": [
         "vue",
         "svelte",
@@ -1671,7 +1671,7 @@
       "id": "toggle-group",
       "component": "ToggleGroup",
       "parts": 1,
-      "props": 10,
+      "props": 12,
       "ported": [
         "vue",
         "svelte",
