@@ -42,17 +42,21 @@ export async function scanPublicFiles(publicDirs: string | string[]): Promise<st
 /** Every path a page answers, aliases, slot pages and intercepting routes included, as router patterns. */
 export function pagePatterns(routes: RouteRecord[]): string[] {
   const out = new Set<string>()
-  const walk = (records: RouteRecord[]) => {
+  const join = (parent: string, path: string) =>
+    path.startsWith("/") ? path : `${parent.replace(/\/+$/, "")}/${path}`.replace(/\/+$/, "") || "/"
+  const walk = (records: RouteRecord[], parent: string) => {
     for (const route of records) {
-      if (!route.pathless) for (const path of [route.path, ...(route.aliases ?? [])]) out.add(path)
-      walk(route.children)
+      const own = join(parent, route.path)
+      if (!route.pathless)
+        for (const path of [own, ...(route.aliases ?? []).map((alias) => join(parent, alias))]) out.add(path)
+      walk(route.children, own)
       for (const slot of Object.values(route.slots ?? {})) {
-        walk(slot.routes)
-        walk(slot.intercepts)
+        walk(slot.routes, own)
+        walk(slot.intercepts, own)
       }
     }
   }
-  walk(routes)
+  walk(routes, "/")
   return [...out]
 }
 
