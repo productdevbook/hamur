@@ -18,6 +18,7 @@ export default component$(() => {
         Proceed
       </button>
       <Link to="/about">Leave</Link>
+      <Link to="/prevent">Prevent page</Link>
     </main>
   )
 })

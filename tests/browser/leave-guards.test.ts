@@ -15,25 +15,6 @@ const enter = async (page: Page, link: string, heading: string, path: string, va
   await type(page, value)
 }
 
-/** Enters /k60-dirty and types, then waits until the blocker is armed: it listens for `beforeunload` once it runs and the form is dirty. Qwik's runs once its `shouldBlock` QRL has loaded, after the page shows. */
-const enterDirty = async (page: Page) => {
-  await enter(page, "K60 dirty page", "K60 dirty", "/k60-dirty", "typed")
-  await page.waitFor(
-    async () => {
-      const { result } = await page.session.send<{ result: { objectId: string } }>("Runtime.evaluate", {
-        expression: "window",
-      })
-      const { listeners } = await page.session.send<{ listeners: { type: string }[] }>(
-        "DOMDebugger.getEventListeners",
-        { objectId: result.objectId },
-      )
-      return listeners.some((listener) => listener.type === "beforeunload")
-    },
-    Boolean,
-    "the blocker's beforeunload listener on window",
-  )
-}
-
 const guardRan = (page: Page) =>
   page.waitFor(
     () => page.text(),
@@ -78,7 +59,7 @@ browserDescribe("K60 · leave guards and blockers", () => {
       "K60 · /k60-dirty · with a dirty form, a Link click shows the app's dialog and reset() keeps the URL and the DOM",
       target,
       async (page) => {
-        await enterDirty(page)
+        await enter(page, "K60 dirty page", "K60 dirty", "/k60-dirty", "typed")
         await page.click("K60 dirty leave")
         await page.waitForText("Unsaved changes. Leave for /about?")
         expect(await page.path()).toBe("/k60-dirty")
@@ -96,7 +77,7 @@ browserDescribe("K60 · leave guards and blockers", () => {
       "K60 · /k60-dirty · with a dirty form, proceed() navigates to the link's target",
       target,
       async (page) => {
-        await enterDirty(page)
+        await enter(page, "K60 dirty page", "K60 dirty", "/k60-dirty", "typed")
         await page.click("K60 dirty leave")
         await page.waitForText("Unsaved changes. Leave for /about?")
         await page.click("Leave")
@@ -110,7 +91,7 @@ browserDescribe("K60 · leave guards and blockers", () => {
       "K60 · /k60-dirty · with a dirty form, browser back shows the dialog and location.pathname is unchanged after reset()",
       target,
       async (page) => {
-        await enterDirty(page)
+        await enter(page, "K60 dirty page", "K60 dirty", "/k60-dirty", "typed")
         await page.back()
         await page.waitForText("Unsaved changes. Leave for /about?")
         await page.waitFor(
