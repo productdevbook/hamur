@@ -29,6 +29,7 @@ export const PACKAGES = [
   'ui-solid',
   'ui-web',
   'ui-mcp',
+  'ui-emoji-data',
 ]
 
 type Json = Record<string, any>
@@ -53,15 +54,16 @@ function run(command: string, args: string[], cwd: string): string {
 }
 
 /** What is wrong with a package's publish manifest. */
-export function manifestProblems(manifest: Json, source: Json, version: string): string[] {
+export function manifestProblems(manifest: Json, source: Json, version: string, dir: string): string[] {
   const problems: string[] = []
   if (manifest.name !== source.name) problems.push(`name is ${manifest.name}`)
   if (manifest.version !== version) problems.push(`version is ${manifest.version}`)
   if (manifest.private) problems.push('private')
-  if (manifest.license !== 'MIT') problems.push('license is not MIT')
+  if (manifest.license !== source.license || !String(source.license).startsWith('MIT'))
+    problems.push(`license is ${manifest.license}`)
   if (manifest.repository?.url !== 'git+https://github.com/productdevbook/hamur.git')
     problems.push('repository.url')
-  if (manifest.repository?.directory !== `packages/${String(source.name).split('/')[1]}`)
+  if (manifest.repository?.directory !== `packages/${dir}`)
     problems.push('repository.directory')
   if (manifest.homepage !== 'https://hamur.dev') problems.push('homepage')
   if (manifest.publishConfig?.access !== 'public') problems.push('publishConfig.access')
@@ -99,7 +101,7 @@ if (import.meta.main) {
     const pkgDir = join(ROOT, 'packages', dir)
     if (!args.includes('--skip-build')) run('bun', ['run', 'build'], pkgDir)
     const dist = join(pkgDir, 'dist')
-    const problems = manifestProblems(read(join(dist, 'package.json')), source, version)
+    const problems = manifestProblems(read(join(dist, 'package.json')), source, version, dir)
     if (problems.length > 0) {
       console.error(`${source.name}: ${problems.join('; ')}`)
       bad = true
