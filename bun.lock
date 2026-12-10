@@ -967,6 +967,12 @@
         "vue": "3.5.44",
         "vue-tsc": "3.3.14",
       },
+      "peerDependencies": {
+        "@angular/core": "^22.2.0",
+      },
+      "optionalPeers": [
+        "@angular/core",
+      ],
     },
     "packages/ui-angular": {
       "name": "@hamur/ui-angular",
