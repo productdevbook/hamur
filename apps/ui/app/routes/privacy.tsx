@@ -105,8 +105,7 @@ export default function Privacy() {
 
         <Section id="terms" title="Terms">
           <p className="ip-p">
-            This is an early preview, provided as it is. It can change or stop at any time, and the
-            packages are not published yet.
+            This is an early preview, provided as it is. It can change or stop at any time.
           </p>
         </Section>
       </div>

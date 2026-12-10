@@ -5,7 +5,7 @@
  *
  * A step is data, not code: a command (`run`), a file written whole (`write`), keys merged into a
  * JSON file (`json`), a line changed in a file (`replace`), or the adapter's install (`adapter`,
- * which the proof does with the workspace's packed build, as the package is not on npm yet). A
+ * which the proof does with the workspace's packed build, so it proves the code it ships with). A
  * command's `proof` arguments are the ones the proof adds so that no tool stops at a prompt; the
  * page leaves them out. An app the proof does not create yet has no steps and says why.
  */
@@ -187,7 +187,7 @@ const createVite = (template: string): Step => ({
 
 const ADAPTER: Step = {
   kind: 'adapter',
-  text: 'Install the headless package of your framework (not on npm yet: it goes out under the chosen name):',
+  text: 'Install the headless package of your framework:',
 }
 
 /** Tailwind CSS through its Vite plugin and the `@/` alias, as shadcn's Vite guide sets them up. */

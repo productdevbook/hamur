@@ -896,7 +896,7 @@ async function sectionOrder(page: Page, ids: string[]) {
 /**
  * A component's Web page (BN-658, `?framework=web`): the sixth tab marks Web, the preview says
  * custom elements rendered it and holds `hamur-*` elements that are all defined, the code bar shows
- * the example's HTML, Installation says the package is not on npm yet, and the sections that are
+ * the example's HTML, Installation gives the npm command, and the sections that are
  * the five frameworks' (Anatomy, the status card) are absent.
  */
 async function webProblems(page: Page, source: string) {
@@ -940,8 +940,8 @@ async function webProblems(page: Page, source: string) {
   for (const line of [lines[0], lines.at(-1)!])
     if (!compact(seen.code).includes(compact(line)))
       notes.push(`the code bar lacks "${line.trim()}"`)
-  if (!seen.install.includes('npm i @hamur/ui-web') || !seen.install.includes('Not on npm yet'))
-    notes.push('Installation does not say the web package is not on npm yet')
+  if (!seen.install.includes('npm i @hamur/ui-web'))
+    notes.push('Installation does not give npm i @hamur/ui-web')
   if (seen.anatomy) notes.push('Anatomy shows on a Web page')
   if (seen.status) notes.push('the status card shows on a Web page')
   return notes
