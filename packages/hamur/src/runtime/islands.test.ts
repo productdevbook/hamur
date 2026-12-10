@@ -509,7 +509,7 @@ async function onIslandPage(
   }) => Promise<void>,
 ): Promise<void> {
   const g = globalThis as Record<string, unknown>
-  const names = ["HTMLElement", "customElements", "document", "location", "reportError"]
+  const names = ["HTMLElement", "customElements", "document", "window", "location", "reportError"]
   const saved = new Map(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const))
   let defined: (new () => IslandElement) | undefined
   const reports = { infos: [] as unknown[], logged: [] as string[] }
@@ -526,6 +526,7 @@ async function onIslandPage(
       head: null,
       addEventListener: () => {},
     },
+    window: { addEventListener: () => {} },
     location: { href: "http://localhost/" },
     reportError: (error: Error) => void reports.logged.push(`${error.message} (${(error.cause as Error).message})`),
   }

@@ -13,6 +13,9 @@ const COMPILED = /\.(?:[cm]?[jt]sx?|vue|svelte|mdx)$/
 const FROM_DISK = /\.(?:[cm]?[jt]sx?|mdx)$/
 const CALL = /import\.meta\.glob\b/
 const OPTIONS = ["eager", "import", "query", "base", "exhaustive"]
+const MENTION = /(?<![\w$.])import\.meta\.glob(?![\w$])/g
+const UNREADABLE =
+  "import.meta.glob: the call cannot be read; write import.meta.glob<Type>(patterns, options) with string literals"
 export const GLOB_CHARS = /[*?[\]{}]/
 
 export interface GlobSpec {
@@ -142,10 +145,14 @@ export async function rewriteGlobs(
   const { rootDir } = hamur.options
   const masked = mask(code, { jsx })
   const calls = findCalls(masked, ["import\\.meta\\.glob"])
-  if (!calls.length) return undefined
   const shown = fromRealPath([rootDir])(file)
   const fail = (offset: number, message: string) =>
     new Error(formatPosition(rootDir, message, { file: shown, ...position(code, offset) }))
+  for (const mention of masked.matchAll(MENTION)) {
+    if (!calls.some((call) => mention.index >= call.start && mention.index <= call.close))
+      throw fail(mention.index, UNREADABLE)
+  }
+  if (!calls.length) return undefined
   const LITERALS = "import.meta.glob takes string literals"
   const text = (start: number, end: number) => {
     const raw = code.slice(start, end)
