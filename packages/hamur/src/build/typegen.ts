@@ -1293,6 +1293,32 @@ function islandJsx(adapter: Adapter): Record<string, unknown> {
   return {}
 }
 
+/**
+ * `paths` for the `*` keys of the `imports` of the app's and each layer's `package.json` that name a folder (`"#app/*": "./app/*"`),
+ * so a specifier without an extension (`#app/play`) resolves as Bun resolves it; TypeScript tries no extension for an `imports` target.
+ * A key two roots share lists both folders, the app's first.
+ */
+async function importPaths(hamur: HamurContext, rel: (path: string) => string): Promise<Record<string, string[]>> {
+  const paths: Record<string, string[]> = {}
+  for (const root of [hamur.options.rootDir, ...hamur.options.layers.map((layer) => layer.rootDir)]) {
+    let imports: Record<string, unknown> = {}
+    try {
+      imports =
+        ((await Bun.file(join(root, "package.json")).json()) as { imports?: Record<string, unknown> }).imports ?? {}
+    } catch {
+      continue
+    }
+    for (const [key, value] of Object.entries(imports)) {
+      const target = typeof value === "string" ? value : (value as { default?: unknown } | null)?.default
+      if (!key.endsWith("/*") || typeof target !== "string" || !target.startsWith("./") || !target.endsWith("/*"))
+        continue
+      const folder = rel(join(root, target))
+      if (!paths[key]?.includes(folder)) (paths[key] ??= []).push(folder)
+    }
+  }
+  return paths
+}
+
 /** `.hamur/tsconfig.islands-<library>.json` of each island library with a folder: its folders, with that library's types and JSX. */
 async function writeIslandTsconfigs(hamur: HamurContext, app: TsConfigFile): Promise<string[]> {
   const { buildDir } = hamur.options
@@ -1301,6 +1327,7 @@ async function writeIslandTsconfigs(hamur: HamurContext, app: TsConfigFile): Pro
     return value.startsWith(".") ? value : `./${value}`
   }
   const written: string[] = []
+  const imports = await importPaths(hamur, rel)
   for (const adapter of hamur.islandLibraries ?? []) {
     const roots = adapterRoots(hamur, adapter.name).roots ?? []
     if (!roots.some((dir) => existsSync(dir))) continue
@@ -1312,6 +1339,7 @@ async function writeIslandTsconfigs(hamur: HamurContext, app: TsConfigFile): Pro
         ...options,
         ...islandJsx(adapter),
         paths: {
+          ...imports,
           ...Object.fromEntries(
             Object.entries(app.compilerOptions.paths ?? {}).filter(([key]) => !key.includes("islands/")),
           ),

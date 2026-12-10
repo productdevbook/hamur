@@ -933,3 +933,33 @@ test("typegen asks for the island projects in the references of a solution tscon
   expect(await warned(`{ "files": [], "include": [], ${ref} }`)()).toHaveLength(1)
   expect(await warned(`{ "include": ["app"], ${ref} }`)()).toEqual([])
 })
+
+test("an island project maps the folder keys of package.json imports, so a specifier without an extension resolves as Bun resolves it", async () => {
+  const app = await typegenApp(
+    {
+      ...solidAdapter,
+      "package.json": JSON.stringify({
+        name: "fixture",
+        type: "module",
+        imports: {
+          "#app/*": "./app/*",
+          "#examples/*": { default: "./examples/*" },
+          "#pure/*": "./pure/*.ts",
+          "#exact": "./app/exact.ts",
+          "#dep/*": "some-package/*",
+        },
+      }),
+      "layers/base/hamur.config.ts": "export default {};",
+      "layers/base/package.json": JSON.stringify({ name: "base", type: "module", imports: { "#app/*": "./app/*" } }),
+      "layers/base/app/pages/index.ts": `export default () => "layer";`,
+    },
+    `extends: ["./layers/base"], ${ISLANDS}`,
+  )
+  const project = (await Bun.file(join(app.root, ".hamur/tsconfig.islands-solid.json")).json()) as {
+    compilerOptions: { paths: Record<string, string[]> }
+  }
+  const { paths } = project.compilerOptions
+  expect(paths["#app/*"]).toEqual(["../app/*", "../layers/base/app/*"])
+  expect(paths["#examples/*"]).toEqual(["../examples/*"])
+  expect(Object.keys(paths).filter((key) => /^#(?:pure|exact|dep)/.test(key))).toEqual([])
+})
