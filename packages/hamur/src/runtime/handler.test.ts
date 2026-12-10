@@ -6840,6 +6840,67 @@ describe("a resumable adapter's document", () => {
     expect(text).toContain('"integrity":{"/_hamur/e.js":"sha384-ZW50cnk="}')
   })
 
+  describe("with a chunk graph", () => {
+    const EARLY = "function earlyImport(n,g,p){}"
+    const graphManifest = {
+      ...resumedManifest,
+      importMap: { ...resumedManifest.importMap, "#hamur-chunk/graph": "/_hamur/g.js" },
+    }
+    const early = `(${EARLY})("__hamur_import","/_hamur/g.js","#hamur-chunk/")`
+    const graphHandler = (options: Partial<Parameters<typeof createAppHandler>[0]> = {}) =>
+      resumedHandler({ manifest: graphManifest, earlyImport: EARLY, ...options })
+
+    test("the core's early chunk importer follows the import map, before the payload, with the request's nonce or listed by its hash", async () => {
+      const text = await (await graphHandler().fetch(html())).text()
+      const map = text.indexOf('<script type="importmap">')
+      const tag = `<script>${early}</script>`
+      expect(map).toBeGreaterThan(-1)
+      expect(text.indexOf(tag)).toBe(text.indexOf("</script>", map) + "</script>".length)
+      expect(text.indexOf(tag)).toBeLessThan(text.indexOf('id="__hamur_payload"'))
+      const nonced = await (await graphHandler({ server: { csp: resolveCsp({}) } }).fetch(html())).text()
+      const nonce = /<script type="importmap" nonce="([^"]+)">/.exec(nonced)![1]!
+      expect(nonced).toContain(`<script nonce="${nonce}">${early}</script>`)
+      const hashed = await graphHandler({ server: { csp: resolveCsp({ mode: "hash" }) } }).fetch(html())
+      expect(hashed.headers.get("content-security-policy")).toContain(await cspHash(early))
+      expect(await hashed.text()).toContain(tag)
+    })
+
+    test("a page that runs no script carries no early importer, and a build without one or without a graph writes none", async () => {
+      const bare = await (
+        await graphHandler({
+          routes: [
+            {
+              ...route("index", "/"),
+              component: async () => ({ default: "index", meta: { scripts: false } }) as PageModule,
+            },
+          ],
+        }).fetch(html())
+      ).text()
+      expect(bare).not.toContain("earlyImport")
+      expect(await (await graphHandler({ earlyImport: undefined }).fetch(html())).text()).not.toContain("earlyImport")
+      expect(await (await resumedHandler({ earlyImport: EARLY }).fetch(html())).text()).not.toContain("earlyImport")
+    })
+
+    test("a document that loads the entry preloads the graph right after it, with its integrity; one the trigger starts preloads neither", async () => {
+      const scripted = await (
+        await graphHandler({
+          startTrigger: undefined,
+          manifest: {
+            ...graphManifest,
+            integrity: { "/_hamur/e.js": "sha384-ZW50cnk=", "/_hamur/g.js": "sha384-Zw==" },
+          },
+        }).fetch(html())
+      ).text()
+      const links = [...scripted.matchAll(/<link rel="modulepreload"[^>]*>/g)].map(([tag]) => tag)
+      expect(links.slice(0, 2)).toEqual([
+        '<link rel="modulepreload" href="/_hamur/e.js" integrity="sha384-ZW50cnk=">',
+        '<link rel="modulepreload" href="/_hamur/g.js" integrity="sha384-Zw==">',
+      ])
+      const triggered = await (await graphHandler().fetch(html())).text()
+      expect(triggered).not.toContain("modulepreload")
+    })
+  })
+
   test("a page the server did not render keeps the entry script and writes the route's name", async () => {
     const text = await (await resumedHandler({ ssr: false }).fetch(html())).text()
     expect(text).toContain('<script type="module" src="/_hamur/e.js"></script>')
@@ -6972,7 +7033,7 @@ describe("preloads walked from manifest.chunks", () => {
     return order
   }
 
-  test("every route of basic-react preloads, in its document and its early hints, the URLs and the order the closure lists gave", async () => {
+  test("every route of basic-react preloads, in its document and its early hints, the entry, the chunk graph and the URLs and the order the closure lists gave", async () => {
     const fixture = await buildFixture("basic-react", { config: { server: { earlyHints: true } } })
     try {
       const manifest = (await Bun.file(join(fixture.root, ".output/server/manifest.json")).json()) as Manifest
@@ -6985,6 +7046,7 @@ describe("preloads walked from manifest.chunks", () => {
         const expected = [
           ...new Set([
             manifest.entry,
+            manifest.importMap!["#hamur-chunk/graph"]!,
             ...listedOf(manifest, manifest.app!.js),
             ...listedOf(manifest, manifest.root?.js ?? []),
             ...listedOf(manifest, manifest.routes[name]!.js),

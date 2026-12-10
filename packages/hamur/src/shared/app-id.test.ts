@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test"
 import { applyEdits, entrySpecifier, importEdits } from "../build/chunks.ts"
-import { cssImportMap } from "../build/manifest.ts"
 import { appHistory, memoryHistory } from "../app/history.ts"
 import {
   envScript,
@@ -18,10 +17,10 @@ import {
   appGlobal,
   appRoots,
   chunkPrefix,
-  cssPrefix,
   defaultRootId,
   deferPartId,
   globalReference,
+  graphSpecifier,
   historyField,
   islandElement,
   nearestRoot,
@@ -46,16 +45,7 @@ test("the default appId keeps every browser-side name as it was", () => {
     sessionKey("reload"),
     historyField("Key"),
     chunkPrefix(),
-    cssPrefix(),
-  ]).toEqual([
-    "__hamur_payload",
-    "__hamur",
-    "__hamur_preload",
-    "hamur:reload",
-    "hamurKey",
-    "#hamur-chunk/",
-    "#hamur-css/",
-  ])
+  ]).toEqual(["__hamur_payload", "__hamur", "__hamur_preload", "hamur:reload", "hamurKey", "#hamur-chunk/"])
   expect(scopedApp("hamur")).toBe(false)
   expect(payloadScript({ a: 1 })).toStartWith('<script type="application/json" id="__hamur_payload">')
   expect(resolveScript(0, 0, "2")).toBe('<script>(self.__hamur_resolve||=[]).push([0,0,"2"])</script>')
@@ -111,23 +101,17 @@ test('an appId with a "-" reaches its globals through a property, since it is no
   )
 })
 
-test("appId renames the chunk specifiers, the import() rewrite and the stylesheet specifiers of the import map", () => {
+test("appId renames the chunk specifiers, the graph's specifier and the import() rewrite", () => {
   expect(entrySpecifier("a")).toBe("#a-chunk/entry")
   expect(chunkPrefix("my-app")).toBe("#my-app-chunk/")
+  expect(graphSpecifier("a")).toBe("#a-chunk/graph")
   const targets = new Map([["/_hamur/lazy.js", { specifier: "#a-chunk/0000000a" }]])
   const code = `const lazy=()=>import("/_hamur/lazy.js");`
-  expect(applyEdits(code, importEdits(code, targets))).toBe(
-    `const lazy=()=>__hamur_import(import("#a-chunk/0000000a"),"#a-chunk/0000000a");`,
-  )
-  expect(applyEdits(code, importEdits(code, targets, "a"))).toBe(
-    `const lazy=()=>__a_import(import("#a-chunk/0000000a"),"#a-chunk/0000000a");`,
-  )
+  expect(applyEdits(code, importEdits(code, targets))).toBe(`const lazy=()=>__hamur_import("#a-chunk/0000000a");`)
+  expect(applyEdits(code, importEdits(code, targets, "a"))).toBe(`const lazy=()=>__a_import("#a-chunk/0000000a");`)
   expect(applyEdits(code, importEdits(code, targets, "my-app"))).toBe(
-    `const lazy=()=>globalThis["__my-app_import"](import("#a-chunk/0000000a"),"#a-chunk/0000000a");`,
+    `const lazy=()=>globalThis["__my-app_import"]("#a-chunk/0000000a");`,
   )
-  const manifest = { entry: "/_hamur/e.js", css: [], routes: {}, app: { js: [], css: ["/a/_hamur/app.css"] } }
-  expect(cssImportMap(manifest as never, "a")).toEqual({ "#a-css/app": "/a/_hamur/app.css" })
-  expect(cssImportMap(manifest as never)).toEqual({ "#hamur-css/app": "/a/_hamur/app.css" })
 })
 
 test('a handler with appId "a" writes __a_payload; the root id is the config\'s', async () => {

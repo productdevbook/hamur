@@ -12,10 +12,10 @@ import { metafilePath, realPath, realPathOf } from "./paths.ts"
 import { publicPath } from "./shared.ts"
 import { islandChunkEntries } from "./islands.ts"
 import { memoKey, type ContentMemo, type MemoStep } from "./memo.ts"
-import { appGlobal, chunkPrefix, DEFAULT_APP_ID, globalReference } from "../shared/app-id.ts"
+import { appGlobal, chunkPrefix, DEFAULT_APP_ID, globalReference, graphSpecifier } from "../shared/app-id.ts"
 
+export { graphSpecifier }
 export const entrySpecifier = (appId: string): string => `${chunkPrefix(appId)}entry`
-export const graphSpecifier = (appId: string): string => `${chunkPrefix(appId)}graph`
 /** The graph's key for the entry, listed last only when a module with render imports or a component file is bundled into it; every render walk starts there too. */
 export const ENTRY_KEY = "entry"
 export const MODULE_PRELOAD_ERROR = "build:client:config set modulePreload; Hamur preloads client chunks itself."
@@ -30,9 +30,17 @@ export interface ImportTarget {
   specifier: string
 }
 
+/** The chunk graph before the build names its CSS: what `chunkGraph` returns, and the file of each chunk once `stableChunks` named it. */
+export type ChunkEdges = Omit<ChunkGraph, "files" | "styles" | "css">
+
 export interface StableChunks {
   metafile: Bun.BuildMetafile
+  /** The chunk entries of the document's import map, the entry first: the entry, every chunk some chunk imports with a static import, and the island chunks, which the islands runtime imports by specifier. */
   importMap: Record<string, string>
+  /** Every chunk specifier and the URL of its file, the entry first. */
+  urls: Record<string, string>
+  /** The chunk graph without its CSS, which `writeChunkGraph` adds once the CSS files have their names. */
+  graph: ChunkEdges & Pick<ChunkGraph, "files">
 }
 
 export const WORKER_PLACEHOLDER = /(["'`])__HAMUR_WORKER_([0-9a-f]{8})__\1/g
@@ -161,7 +169,7 @@ function importLiterals(targets: Map<string, ImportTarget>): (code: string) => I
 export function importEditor(
   targets: Map<string, ImportTarget>,
   appId = DEFAULT_APP_ID,
-): { edits: (code: string) => Edit[]; dynamic: (code: string) => string[] } {
+): { edits: (code: string) => Edit[]; dynamic: (code: string) => string[]; bare: (code: string) => string[] } {
   const importer = globalReference(appGlobal("_import", appId))
   const scan = importLiterals(targets)
   return {
@@ -170,16 +178,18 @@ export function importEditor(
       for (const literal of scan(code)) {
         const specifier = JSON.stringify(targets.get(literal.url)!.specifier)
         if (literal.dynamic && literal.closed)
-          edits.push({ start: literal.start, end: literal.end, text: `${importer}(import(${specifier}),${specifier})` })
+          edits.push({ start: literal.start, end: literal.end, text: `${importer}(${specifier})` })
         else edits.push({ start: literal.quote, end: literal.quote + literal.url.length + 2, text: specifier })
       }
       return edits
     },
     dynamic: (code) => scan(code).flatMap((literal) => (literal.dynamic && literal.closed ? literal.url : [])),
+    /** The URLs `edits` turns into a bare specifier, which only the import map resolves: a static import and an `import()` with options. */
+    bare: (code) => scan(code).flatMap((literal) => (literal.dynamic && literal.closed ? [] : literal.url)),
   }
 }
 
-/** The edits that turn each import of another client JS file's URL into its chunk specifier; a dynamic one goes through the app's `__<appId>_import`. */
+/** The edits that turn each import of another client JS file's URL into its chunk specifier; a dynamic one becomes a call of the app's `__<appId>_import`. */
 export const importEdits = (code: string, targets: Map<string, ImportTarget>, appId = DEFAULT_APP_ID): Edit[] =>
   importEditor(targets, appId).edits(code)
 
@@ -243,7 +253,7 @@ export function chunkGraph(
   entry: string,
   dynamic: Record<string, string[]> = {},
   render?: RenderImports,
-): ChunkGraph {
+): ChunkEdges {
   const prefix = specifiers.get(entry)!.slice(0, -"entry".length)
   const paths = [...specifiers.keys()]
     .filter((path) => path !== entry)
@@ -265,7 +275,7 @@ export function chunkGraph(
     const positions = targets.flatMap((target) => bySpecifier.get(target) ?? [])
     if (from !== undefined && positions.length) lazy[String(from)] = positions
   }
-  const graph: ChunkGraph = { keys, imports, dynamic: lazy }
+  const graph: ChunkEdges = { keys, imports, dynamic: lazy }
   if (!render || !Object.keys(render.imports).length) return graph
   // A module bundled into the entry (the app root) gets the entry as a last key with no imports, which the entry already loaded.
   let entryAt: number | undefined
@@ -506,7 +516,8 @@ interface ChunkFile {
 
 /**
  * Rewrites the client build in `outdir` so that each JS file imports the others through chunk specifiers
- * and is named after its own rewritten text; returns the updated metafile and the import map.
+ * and is named after its own rewritten text; returns the updated metafile, the import map's chunk entries, every chunk's URL and the
+ * chunk graph without its CSS.
  */
 export async function stableChunks(
   hamur: HamurContext,
@@ -581,7 +592,7 @@ export async function stableChunks(
     entry,
     hamur.appRoot ? realPath(resolve(process.cwd(), hamur.appRoot)) : undefined,
   )
-  const graph = chunkGraphModule(chunkGraph(outputs, specifiers, entry, dynamic, render))
+  const edges = chunkGraph(outputs, specifiers, entry, dynamic, render)
 
   const perFile = minifiesIdentifiers(minify)
   const hinted = compileHintFiles ? compileHintChunks(outputs, js, entry, compileHintFiles) : new Set<string>()
@@ -703,7 +714,6 @@ export async function stableChunks(
     }
     files.push({ path, renamed, text, ...(map ? { map } : {}) })
   }
-  const graphFile = `${fileHash(graph, salt)}.js`
   const seen = new Map<string, string>()
   for (const file of files) {
     const other = seen.get(file.renamed)
@@ -723,7 +733,6 @@ export async function stableChunks(
       ...(file.map ? [writeFile(join(outdir, `${file.renamed}.map`), JSON.stringify(file.map))] : []),
     ]),
   )
-  await writeFile(join(outdir, graphFile), graph)
 
   const renames = new Map(files.map((file) => [file.path, `./${file.renamed}`]))
   const bytes = new Map(files.map((file) => [file.path, Buffer.byteLength(file.text)]))
@@ -738,16 +747,72 @@ export async function stableChunks(
       })),
     }
   }
-  updated[`./${graphFile}`] = { bytes: Buffer.byteLength(graph), inputs: {}, imports: [], exports: ["default"] }
 
-  const importMap: Record<string, string> = {
-    [entrySpecifier(hamur.options.appId)]: `${base}${name(renames.get(entry)!)}`,
+  const urlOf = (path: string) => `${base}${name(renames.get(path) ?? path)}`
+  const mapped = new Set<string>([entry])
+  for (const path of js)
+    for (const url of editor.bare(codes.get(path)!)) {
+      const target = byURL.get(url)
+      if (target !== undefined) mapped.add(target)
+    }
+  for (const meta of Object.values(outputs))
+    for (const dependency of meta.imports)
+      if (dependency.kind === "import-statement" && specifiers.has(dependency.path)) mapped.add(dependency.path)
+  for (const path of js) {
+    const point = outputs[path]!.entryPoint
+    if (point !== undefined && !point.startsWith("hamur-virtual:") && islands.has(realPath(metafilePath(point))))
+      mapped.add(path)
   }
-  const listed: Array<[string, string]> = [...specifiers, [`./${graphFile}`, graphSpecifier(hamur.options.appId)]]
-  for (const [path, specifier] of listed.sort(([, a], [, b]) => (a < b ? -1 : 1))) {
-    if (path !== entry) importMap[specifier] = `${base}${name(renames.get(path) ?? path)}`
+  const urls: Record<string, string> = {}
+  const importMap: Record<string, string> = {}
+  for (const [path, specifier] of [...specifiers].sort(([a, x], [b, y]) =>
+    a === entry ? -1 : b === entry ? 1 : x < y ? -1 : 1,
+  )) {
+    urls[specifier] = urlOf(path)
+    if (mapped.has(path)) importMap[specifier] = urls[specifier]
   }
-  return { metafile: { ...output.metafile!, outputs: updated }, importMap }
+  const bySpecifier = new Map([...specifiers].map(([path, specifier]) => [specifier, path]))
+  const prefix = chunkPrefix(hamur.options.appId)
+  const fileNames = edges.keys.map((key) =>
+    name(renames.get(bySpecifier.get(`${prefix}${key}`)!)!).replace(/\.js$/, ""),
+  )
+  return { metafile: { ...output.metafile!, outputs: updated }, importMap, urls, graph: { ...edges, files: fileNames } }
+}
+
+/** `map` with the chunk graph's specifier, the entry first and the other chunks in specifier order. */
+export function withGraph(map: Record<string, string>, appId: string, url: string): Record<string, string> {
+  const entry = entrySpecifier(appId)
+  const all = { ...map, [graphSpecifier(appId)]: url }
+  return Object.fromEntries(
+    Object.entries(all).sort(([a], [b]) => (a === entry ? -1 : b === entry ? 1 : a < b ? -1 : 1)),
+  )
+}
+
+/**
+ * Writes the chunk graph's file `<16 hex>.js` into `outdir` with `styles` and `css` from `css`, each CSS key and the URL of its file, and
+ * adds it to `metafile`; returns its URL. It holds every chunk's file name, so it is written after the CSS files have theirs.
+ */
+export async function writeChunkGraph(
+  hamur: HamurContext,
+  graph: ChunkEdges & Pick<ChunkGraph, "files">,
+  css: Record<string, string>,
+  outdir: string,
+  metafile: Bun.BuildMetafile,
+): Promise<string> {
+  const base = publicPath(hamur)
+  const fileOf = (url: string) => (url.startsWith(base) ? url.slice(base.length) : url).replace(/\.css$/, "")
+  const styles = [...new Set(Object.values(css).map(fileOf))].sort()
+  const positions = new Map(styles.map((file, at) => [file, at]))
+  const full: ChunkGraph = {
+    ...graph,
+    styles,
+    css: Object.fromEntries(Object.entries(css).map(([key, url]) => [key, positions.get(fileOf(url))!])),
+  }
+  const text = chunkGraphModule(full)
+  const file = `${fileHash(text, hamur.options.build.hashSalt)}.js`
+  await writeFile(join(outdir, file), text)
+  metafile.outputs[`./${file}`] = { bytes: Buffer.byteLength(text), inputs: {}, imports: [], exports: ["default"] }
+  return `${base}${file}`
 }
 
 /** Renames each CSS file of the client build to `<16 hex>.css` over its bytes and `build.hashSalt`, in the files, the metafile and its `cssBundle` and import paths. */

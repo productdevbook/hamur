@@ -54,12 +54,13 @@ export function routeManifestURL(baseURL: string, buildAssetsDir: string, buildI
   return `${baseURL.replace(/\/*$/, "")}/${dir ? `${dir}/` : ""}manifest/${encodeURIComponent(buildId)}/${encodeURIComponent(segment)}.json`
 }
 
+/** A chunk of the route manifest: through `__<appId>_import`, which resolves a chunk the import map does not name through the chunk graph. */
 function chunk<T>(specifier: string): () => Promise<T> {
   return () => {
-    ;(globalThis as unknown as Record<string, ((specifier: string) => void) | undefined>)[appGlobal("_preload")]?.(
-      specifier,
-    )
-    return import(specifier) as Promise<T>
+    const load = (globalThis as unknown as Record<string, ((specifier: string) => Promise<unknown>) | undefined>)[
+      appGlobal("_import")
+    ]
+    return (load ? load(specifier) : import(specifier)) as Promise<T>
   }
 }
 
@@ -71,7 +72,7 @@ function lazySlot(slot: NonNullable<ManifestRoute["slots"]>[string]): LazySlot {
   }
 }
 
-/** The `LazyRoute` of a route manifest record, each chunk specifier loaded through the import map. */
+/** The `LazyRoute` of a route manifest record, each chunk specifier loaded through `__<appId>_import`. */
 export function manifestRoute(record: ManifestRoute): LazyRoute {
   const {
     component,

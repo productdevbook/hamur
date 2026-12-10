@@ -6,7 +6,6 @@ import type { Layout, RouteRecord } from "../scan/types.ts"
 import type { Manifest } from "./context.ts"
 import { metafilePath, realPath } from "./paths.ts"
 import { VIRTUAL_NAMESPACE, virtualKey, virtualKeys } from "./vfs.ts"
-import { cssPrefix, DEFAULT_APP_ID } from "../shared/app-id.ts"
 
 // Bun reports metafile input paths relative to the process cwd, not to the `root` option.
 export const CLIENT_ENTRY_INPUT = "hamur-virtual:#hamur/client-entry"
@@ -42,8 +41,8 @@ export interface ManifestOptions {
   islands?: Array<{ key: string; file: string }>
   /** The app plugin files that run in the browser before the app mounts. */
   plugins?: string[]
-  /** The build's import map, URL by chunk specifier; `chunks` lists files in specifier order, so a renamed file keeps its position. */
-  importMap?: Record<string, string>
+  /** Every chunk specifier and the URL of its file; `chunks` lists files in specifier order, so a renamed file keeps its position. */
+  chunkURLs?: Record<string, string>
 }
 
 /** Every record, with the pages and intercepting routes of each slot. */
@@ -66,7 +65,7 @@ export function createManifest({
   pageFile = (route) => route.file,
   islands = [],
   plugins = [],
-  importMap = {},
+  chunkURLs = {},
 }: ManifestOptions): Manifest {
   const outputs = metafile.outputs
   const url = (output: string) => `${publicPath}${output.replace(/^\.\//, "")}`
@@ -181,7 +180,7 @@ export function createManifest({
     named.add(runtime)
     manifest.islands = { runtime: url(runtime), js: [], chunks }
   }
-  if (!stylesOnly) manifest.chunks = chunkTable(outputs, named, entry, url, importMap)
+  if (!stylesOnly) manifest.chunks = chunkTable(outputs, named, entry, url, chunkURLs)
   return manifest
 }
 
@@ -191,7 +190,7 @@ function chunkTable(
   named: Set<string>,
   entry: string,
   url: (path: string) => string,
-  importMap: Record<string, string>,
+  chunkURLs: Record<string, string>,
 ): NonNullable<Manifest["chunks"]> {
   const reached = new Set<string>()
   const queue = [...named]
@@ -202,7 +201,7 @@ function chunkTable(
         reached.add(dependency.path)
         queue.push(dependency.path)
       }
-  const specifiers = new Map(Object.entries(importMap).map(([specifier, at]) => [at, specifier]))
+  const specifiers = new Map(Object.entries(chunkURLs).map(([specifier, at]) => [at, specifier]))
   const order = new Map([...reached].map((path) => [path, specifiers.get(url(path)) ?? url(path)]))
   const paths = [...reached].sort((a, b) =>
     order.get(a)! < order.get(b)! ? -1 : order.get(a)! > order.get(b)! ? 1 : 0,
@@ -224,10 +223,10 @@ function chunkTable(
 /** The chunk specifier of each file the client build emitted a chunk for, by the file's real path. */
 export function chunkSpecifiers(
   metafile: Bun.BuildMetafile,
-  importMap: Record<string, string>,
+  chunkURLs: Record<string, string>,
   publicPath: string,
 ): Map<string, string> {
-  const byURL = new Map(Object.entries(importMap).map(([specifier, url]) => [url, specifier]))
+  const byURL = new Map(Object.entries(chunkURLs).map(([specifier, url]) => [url, specifier]))
   const specifiers = new Map<string, string>()
   for (const [path, output] of Object.entries(metafile.outputs)) {
     if (!output.entryPoint || output.entryPoint.startsWith("hamur-virtual:") || !path.endsWith(".js")) continue
@@ -285,11 +284,11 @@ export async function inlineStyleTexts(
   return texts
 }
 
-/** The import-map lines that name the CSS URL of the app modules, the root, each layout and each route that has CSS. */
-export function cssImportMap(manifest: Manifest, appId = DEFAULT_APP_ID): Record<string, string> {
+/** The CSS key of the app modules, the root, each layout, route and route component that has CSS, and the URL of its file: the chunk graph's `styles` and `css`. */
+export function cssKeys(manifest: Manifest): Record<string, string> {
   const imports: Record<string, string> = {}
   const add = (key: string, css: string[] | undefined) => {
-    if (css?.[0]) imports[`${cssPrefix(appId)}${key}`] = css[0]
+    if (css?.[0]) imports[key] = css[0]
   }
   add("app", manifest.app?.css)
   add("root", manifest.root?.css)

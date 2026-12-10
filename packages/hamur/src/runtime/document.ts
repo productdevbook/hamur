@@ -8,6 +8,7 @@ import { stringify, type DeferredWrite, type TaintCheck } from "../shared/serial
 import { mergeAttributes, type DocumentTemplate } from "../shared/document-template.ts"
 import {
   appGlobal,
+  chunkPrefix,
   DEFAULT_APP_ID,
   deferPartId,
   envTagId,
@@ -98,7 +99,7 @@ export function assetTags(
   ]
 }
 
-/** Preloads of the linked stylesheets. They go before the import map, which names every chunk and would hold back the links after it. */
+/** Preloads of the linked stylesheets. They go before the import map, which would hold back the links after it. */
 export function stylePreloads(
   { css, routeCss = [] }: Pick<DocumentAssets, "css" | "routeCss">,
   nonce?: string,
@@ -114,13 +115,12 @@ export function stylePreloads(
 
 /**
  * The text of the import map script, or `""` without one; its hash is what a hash policy lists for it. With
- * `integrity` the map gains an `integrity` section for the URLs it names that have a digest.
+ * `integrity` the map gains an `integrity` section with every digest of it: the browser checks every module it fetches, an `import()`
+ * of a URL the map does not name included, against the map's `integrity`, and the client reads a stylesheet's digest there.
  */
 export function importMapText(imports: Record<string, string> | undefined, integrity?: Record<string, string>): string {
   if (!imports || !Object.keys(imports).length) return ""
-  const digests: Record<string, string> = {}
-  if (integrity) for (const url of Object.values(imports)) if (integrity[url]) digests[url] = integrity[url]
-  return jsonForScript(Object.keys(digests).length ? { imports, integrity: digests } : { imports })
+  return jsonForScript(integrity && Object.keys(integrity).length ? { imports, integrity } : { imports })
 }
 
 /** The import map script of a text from `importMapText`, or `""` for an empty one. */
@@ -418,6 +418,12 @@ export function startTriggerText(
   return `(${source})(${jsonForScript(appGlobal("_start", appId))},${jsonForScript(entry)},${jsonForScript(baseURL)}${scope})`
 }
 
+/** The early importer's call: `source` is the minified `earlyImport` the build wrote, given its global, the chunk graph's URL and the chunk prefix. */
+export function earlyImportText(source: string, graph: string, appId = DEFAULT_APP_ID): string {
+  return `(${source})(${jsonForScript(appGlobal("_import", appId))},${jsonForScript(graph)},${jsonForScript(chunkPrefix(appId))})`
+}
+
+/** An inline classic script of `text`: the start trigger's or the early importer's. */
 export function startTriggerScript(text: string, nonce?: string): string {
   return `<script${nonceAttr(nonce)}>${text}</script>`
 }

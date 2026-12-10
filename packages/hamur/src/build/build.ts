@@ -157,7 +157,7 @@ async function compile(
           metafile: client.output.metafile!,
           outdir: clientOutDir(hamur),
           rootDir: options.rootDir,
-          importMap: hamur.manifest.importMap,
+          importMap: hamur.chunkURLs,
         },
         ...(server.metafile
           ? { server: { metafile: server.metafile, outdir: serverOutDir(hamur), rootDir: options.rootDir } }

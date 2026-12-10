@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test"
-import { cp, mkdtemp, readFile, rm } from "node:fs/promises"
+import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
@@ -13,7 +13,7 @@ afterAll(async () => {
   for (const root of roots) await rm(root, { recursive: true, force: true })
 })
 
-test("the production client of basic-react maps its chunk graph's own file, with its integrity under build.sri, and the entry holds none of it", async () => {
+test("the production client of basic-react maps its chunk graph's own file, which names every other chunk's file, with its integrity under build.sri, and the entry holds none of it", async () => {
   const root = await mkdtemp(join(tmpdir(), "hamur-chunk-graph-"))
   roots.push(root)
   await cp(join(import.meta.dir, "fixtures/basic-react"), root, {
@@ -30,10 +30,17 @@ test("the production client of basic-react maps its chunk graph's own file, with
   const url = manifest.importMap!["#hamur-chunk/graph"]!
   expect(url).toMatch(/^\/_hamur\/[0-9a-f]{16}\.js$/)
   const graph = ((await import(file(url))) as { default: ChunkGraph }).default
-  const chunks = Object.keys(manifest.importMap!)
+  const files = (await readdir(join(root, ".output/public/_hamur"))).filter((name) => name.endsWith(".js"))
+  expect(graph.files.map((name) => `${name}.js`).toSorted()).toEqual(
+    files
+      .filter((name) => name !== url.slice("/_hamur/".length) && name !== manifest.entry.slice("/_hamur/".length))
+      .toSorted(),
+  )
+  const mapped = Object.keys(manifest.importMap!)
     .filter((specifier) => /^#hamur-chunk\/(?!entry$|graph$)/.test(specifier))
     .map((specifier) => specifier.slice("#hamur-chunk/".length))
-  expect(graph.keys).toEqual(chunks.toSorted())
+  for (const key of mapped) expect(graph.keys).toContain(key)
+  expect(graph.keys.length).toBeGreaterThan(mapped.length)
   expect(graph.imports).toHaveLength(graph.keys.length)
   expect(graph.imports.flat().length).toBeGreaterThan(0)
   for (const [from, targets] of Object.entries(graph.dynamic)) {

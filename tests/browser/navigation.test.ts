@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect } from "bun:test"
 import { join } from "node:path"
 import { chunkClosure } from "../../packages/hamur/src/runtime/chunk-closure.ts"
 import type { Manifest } from "../../packages/hamur/src/build/context.ts"
+import type { ChunkGraph } from "../../packages/hamur/src/runtime/preload.ts"
 import {
   browserDescribe,
   browserTest,
@@ -412,6 +413,7 @@ const heavyModule = `export function heavy(count: number): string {
 }
 `
 const lazyModule = `export const lazyValue = "lazy loaded";\n`
+const navOnlyCss = `.nav-only { color: rgb(1, 2, 3); }\n`
 
 const stablePages: Record<string, Record<string, string>> = {
   html: {
@@ -428,6 +430,11 @@ export default function DepsB(): string {
     "app/pages/dyn.ts": `if (typeof document !== "undefined") import("../utils/lazy.ts").then((module) => { document.body.dataset.lazy = module.lazyValue; });
 export default function Dyn(): string {
   return "<main><h1>Dyn</h1></main>";
+}
+`,
+    "app/pages/css-page.ts": `import "../assets/nav-only.css";
+export default function CssPage(): string {
+  return '<main><h1>CSS page</h1><p class="nav-only">styled</p></main>';
 }
 `,
   },
@@ -450,6 +457,11 @@ export default function Dyn() {
   return (<main><h1>Dyn</h1></main>);
 }
 `,
+    "app/pages/css-page.tsx": `import "../assets/nav-only.css";
+export default function CssPage() {
+  return (<main><h1>CSS page</h1><p className="nav-only">styled</p></main>);
+}
+`,
   },
 }
 
@@ -458,6 +470,8 @@ browserDescribe("stable client chunks through the import map", () => {
     describe(`${library} · preview`, () => {
       let server: Awaited<ReturnType<typeof previewChanged>>
       let manifest: Manifest & { importMap: Record<string, string> }
+      /** Every client chunk's URL: the import map's and the chunk graph's. */
+      let chunkFiles: Set<string>
       beforeAll(async () => {
         server = await previewChanged(library, "c200", async (root) => {
           await editFile(root, "hamur.config.ts", (source) =>
@@ -465,9 +479,16 @@ browserDescribe("stable client chunks through the import map", () => {
           )
           await Bun.write(join(root, "app/utils/heavy.ts"), heavyModule)
           await Bun.write(join(root, "app/utils/lazy.ts"), lazyModule)
+          await Bun.write(join(root, "app/assets/nav-only.css"), navOnlyCss)
           for (const [path, text] of Object.entries(files)) await Bun.write(join(root, path), text)
         })
         manifest = await Bun.file(join(server.root, ".output/server/manifest.json")).json()
+        const graphURL = manifest.importMap["#hamur-chunk/graph"]!
+        const graph = ((await import(join(server.root, ".output/public", graphURL))) as { default: ChunkGraph }).default
+        chunkFiles = new Set([
+          ...Object.values(manifest.importMap),
+          ...graph.files.map((file) => `${graphURL.slice(0, graphURL.lastIndexOf("/") + 1)}${file}.js`),
+        ])
       }, SERVER_TIMEOUT)
       afterAll(() => server?.stop())
       const target = { label: `c200-${library}`, origin: () => server.origin, output: () => server?.output() ?? "" }
@@ -475,8 +496,8 @@ browserDescribe("stable client chunks through the import map", () => {
         page.evaluate<string[]>(
           `performance.getEntriesByType("resource").map((entry) => new URL(entry.name).pathname).filter((path) => path.endsWith(".js"))`,
         )
-      const outsideMap = async (page: Page) =>
-        (await scripts(page)).filter((path) => !Object.values(manifest.importMap).includes(path))
+      const outsideChunks = async (page: Page) => (await scripts(page)).filter((path) => !chunkFiles.has(path))
+      const mapped = (url: string) => Object.values(manifest.importMap).includes(url)
 
       browserTest("hovering the About link fetches the about chunk", target, async (page) => {
         await page.goto("/")
@@ -490,7 +511,7 @@ browserDescribe("stable client chunks through the import map", () => {
           (paths) => paths.includes(about),
           `a request for ${about}`,
         )
-        expect(await outsideMap(page)).toEqual([])
+        expect(await outsideChunks(page)).toEqual([])
         expect(page.problems()).toEqual([])
       })
 
@@ -529,34 +550,33 @@ browserDescribe("stable client chunks through the import map", () => {
           for (const url of dependencies) expect(hrefs.filter((href) => href === url)).toHaveLength(1)
           expect(new Set(hrefs).size).toBe(hrefs.length)
           expect(page.documents).toHaveLength(1)
-          expect(await outsideMap(page)).toEqual([])
+          expect(await outsideChunks(page)).toEqual([])
           expect(page.problems()).toEqual([])
         },
       )
 
       browserTest(
-        "a chunk graph request that fails once reports no chunk error and the navigation completes",
+        "a chunk graph request that fails once costs the first page at most one reload, and the client then starts and navigates",
         target,
         async (page) => {
           const graph = manifest.importMap["#hamur-chunk/graph"]!
           const failing = await page.failRequests(graph, 1)
           await page.goto("/")
+          expect(failing.failed()).toBe(1)
+          // Whether import() fetches a URL whose modulepreload failed again, or reuses the failure, differs between Chromium builds.
+          const documents = page.documents.length
+          expect(documents).toBeLessThanOrEqual(2)
           await navigate(page, "/deps-a")
           await page.waitForPage("Deps A", "/deps-a")
           await page.waitForText("heavy 5 abc")
           await navigate(page, "/")
           await page.waitForPage("Home", "/")
-          await navigate(page, "/deps-a")
-          await page.waitForPage("Deps A", "/deps-a")
-          expect(failing.failed()).toBe(1)
-          expect(await chunkErrors(page)).toEqual([])
-          expect(page.documents).toHaveLength(1)
-          expect(page.problems((entry) => entry.url !== undefined && new URL(entry.url).pathname === graph)).toEqual([])
+          expect(page.documents).toHaveLength(documents)
         },
       )
 
       browserTest(
-        "a chunk graph that answers 404 is asked for at most twice, and every navigation completes without a chunk error",
+        "a chunk graph that answers 404 is imported at most twice a document, reloads the page once and leaves the server-rendered page in place",
         target,
         async (page) => {
           const graph = manifest.importMap["#hamur-chunk/graph"]!
@@ -570,30 +590,80 @@ browserDescribe("stable client chunks through the import map", () => {
               .catch(() => {})
           })
           await page.session.send("Fetch.enable", { patterns: [{ urlPattern: `*${graph}*` }] })
-          await page.goto("/")
-          for (let round = 0; round < 3; round++) {
-            await navigate(page, "/deps-a")
-            await page.waitForPage("Deps A", "/deps-a")
-            await page.waitForText("heavy 5 abc")
-            await navigate(page, "/")
-            await page.waitForPage("Home", "/")
-          }
+          await page.gotoScriptFree("/deps-a")
+          await page.waitFor(
+            async () => page.documents.length,
+            (count) => count === 2,
+            "the reload after the chunk error",
+          )
+          await Bun.sleep(1000)
+          expect(page.documents).toHaveLength(2)
           expect(asked).toBeGreaterThan(0)
-          expect(asked).toBeLessThanOrEqual(2)
-          expect(await chunkErrors(page)).toEqual([])
-          expect(page.documents).toHaveLength(1)
-          expect(page.problems((entry) => entry.url !== undefined && new URL(entry.url).pathname === graph)).toEqual([])
+          // Each of the two documents: its modulepreload request and two imports, which a Chromium build may answer from the failed preload.
+          expect(asked).toBeLessThanOrEqual(2 * 3)
+          expect(await page.heading()).toBe("Deps A")
+          expect(await page.text()).toContain("heavy 5 abc")
         },
       )
 
-      browserTest("a dynamic import() in a page loads through the import map", target, async (page) => {
+      browserTest("a dynamic import() in a page loads through the chunk graph", target, async (page) => {
         await page.goto("/dyn")
         await page.waitFor(
           () => page.evaluate<string | undefined>("document.body.dataset.lazy"),
           (value) => value === "lazy loaded",
           "the lazy module",
         )
-        expect(await outsideMap(page)).toEqual([])
+        expect(await outsideChunks(page)).toEqual([])
+        expect(page.problems()).toEqual([])
+      })
+
+      browserTest(
+        "a route chunk reached only by import() loads with the import map lacking its key",
+        target,
+        async (page) => {
+          const chunk = manifest.routes["deps-a"]!.js.at(-1)!
+          expect(mapped(chunk)).toBe(false)
+          expect(Object.keys(manifest.importMap).length).toBeLessThan(chunkFiles.size)
+          await page.goto("/")
+          expect(await scripts(page)).not.toContain(chunk)
+          await navigate(page, "/deps-a")
+          await page.waitForPage("Deps A", "/deps-a")
+          await page.waitForText("heavy 5 abc")
+          expect(await scripts(page)).toContain(chunk)
+          expect(page.documents).toHaveLength(1)
+          expect(await chunkErrors(page)).toEqual([])
+          expect(page.problems()).toEqual([])
+        },
+      )
+
+      browserTest("a navigation to a route with its own CSS links it before the swap", target, async (page) => {
+        const css = manifest.routes["css-page"]!.css
+        expect(css).toHaveLength(1)
+        expect(mapped(css[0]!)).toBe(false)
+        await page.goto("/")
+        expect(
+          await page.evaluate<boolean>(
+            `[...document.querySelectorAll('link[rel="stylesheet"]')].some((link) => link.getAttribute("href") === ${JSON.stringify(css[0])})`,
+          ),
+        ).toBe(false)
+        await page.evaluate(`(() => {
+          window.__swapColor = undefined;
+          new MutationObserver((_, observer) => {
+            const styled = document.querySelector(".nav-only");
+            if (!styled) return;
+            window.__swapColor = getComputedStyle(styled).color;
+            observer.disconnect();
+          }).observe(document.body, { childList: true, subtree: true });
+        })()`)
+        await navigate(page, "/css-page")
+        await page.waitForPage("CSS page", "/css-page")
+        expect(await page.evaluate<string>("window.__swapColor")).toBe("rgb(1, 2, 3)")
+        expect(
+          await page.evaluate<string[]>(
+            `[...document.querySelectorAll('link[rel="stylesheet"][data-hamur-css]')].map((link) => link.getAttribute("href"))`,
+          ),
+        ).toContain(css[0]!)
+        expect(page.documents).toHaveLength(1)
         expect(page.problems()).toEqual([])
       })
     })

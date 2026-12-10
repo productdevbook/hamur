@@ -12,7 +12,15 @@ import type { SriAlgorithm } from "../config/types.ts"
 import type { HamurContext, Manifest } from "./context.ts"
 import { warnComputedImports } from "./dynamic-import.ts"
 import { envReadMessage, findEnvReads } from "./env-reads.ts"
-import { hashCssFiles, MODULE_PRELOAD_ERROR, stableChunks, withoutIdentifiers, type RenderImports } from "./chunks.ts"
+import {
+  hashCssFiles,
+  MODULE_PRELOAD_ERROR,
+  stableChunks,
+  withGraph,
+  withoutIdentifiers,
+  writeChunkGraph,
+  type RenderImports,
+} from "./chunks.ts"
 import { shownType } from "../adapter/load.ts"
 import { adapterLabelOf } from "../kit/context.ts"
 import { isPlainObject } from "../shared/merge.ts"
@@ -21,7 +29,7 @@ import {
   chunkSpecifiers,
   clientIntegrity,
   createManifest,
-  cssImportMap,
+  cssKeys,
   entryCssError,
   inlineStyleTexts,
   ROUTE_CHUNKS_INPUT,
@@ -141,14 +149,14 @@ function styleEntries(hamur: HamurContext): string[] {
 /** `#hamur/route-chunks` only made the build emit a chunk for every page the client entry no longer imports; its own file is deleted. */
 async function dropRouteChunks(
   metafile: Bun.BuildMetafile,
-  importMap: Record<string, string>,
+  chunkURLs: Record<string, string>,
   outdir: string,
   base: string,
 ): Promise<void> {
   for (const [path, output] of Object.entries(metafile.outputs)) {
     if (output.entryPoint !== ROUTE_CHUNKS_INPUT || !path.endsWith(".js")) continue
     const name = path.replace(/^\.\//, "")
-    for (const [specifier, url] of Object.entries(importMap)) if (url === `${base}${name}`) delete importMap[specifier]
+    for (const [specifier, url] of Object.entries(chunkURLs)) if (url === `${base}${name}`) delete chunkURLs[specifier]
     delete metafile.outputs[path]
     await Promise.all([rm(join(outdir, name), { force: true }), rm(join(outdir, `${name}.map`), { force: true })])
   }
@@ -275,7 +283,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const workers = await trace.step("client/workers", () =>
     buildWorkers(hamur, output.metafile!, { ...config, outdir: config.outdir! }),
   )
-  const { metafile, importMap } = await trace.step("client/stable-chunks", () =>
+  const { metafile, importMap, urls, graph } = await trace.step("client/stable-chunks", () =>
     stableChunks(hamur, output, {
       outdir: config.outdir!,
       sourcemap: config.sourcemap,
@@ -288,7 +296,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   )
   output.metafile = metafile
   await cssNames(metafile)
-  if (lazy) await dropRouteChunks(metafile, importMap, config.outdir!, publicPath(hamur))
+  if (lazy) await dropRouteChunks(metafile, urls, config.outdir!, publicPath(hamur))
   const manifest = createManifest({
     metafile,
     routes: hamur.routes,
@@ -299,11 +307,13 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     pageFile: (route) => pageComponentFile(hamur, route, "client"),
     islands,
     plugins: pluginsFor(hamur.plugins, "client").map((plugin) => plugin.src),
-    importMap,
+    chunkURLs: urls,
   })
-  manifest.importMap = { ...hamur.options.app.importMap, ...importMap, ...cssImportMap(manifest, hamur.options.appId) }
+  const graphURL = await writeChunkGraph(hamur, graph, cssKeys(manifest), config.outdir!, metafile)
+  hamur.chunkURLs = withGraph(urls, options.appId, graphURL)
+  manifest.importMap = { ...options.app.importMap, ...withGraph(importMap, options.appId, graphURL) }
   if (options.build.sri) manifest.integrity = await integrity(metafile, options.build.sri)
   if (options.build.inlineStyles)
     manifest.inline = await inlineStyleTexts(manifest, config.outdir!, publicPath(hamur), options.build.inlineStyles)
-  return { output, manifest, ...(lazy ? { specifiers: chunkSpecifiers(metafile, importMap, publicPath(hamur)) } : {}) }
+  return { output, manifest, ...(lazy ? { specifiers: chunkSpecifiers(metafile, urls, publicPath(hamur)) } : {}) }
 }

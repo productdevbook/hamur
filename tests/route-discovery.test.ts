@@ -28,6 +28,7 @@ interface Built {
   assets: string
   entry: string
   manifest: Manifest
+  chunkURLs: Record<string, string>
 }
 
 async function buildApp(discovery: "initial" | "lazy"): Promise<Built> {
@@ -42,7 +43,7 @@ async function buildApp(discovery: "initial" | "lazy"): Promise<Built> {
   const assets = join(app.root, ".output/public/_hamur")
   const manifest = JSON.parse(await readFile(join(app.root, ".output/server/manifest.json"), "utf8")) as Manifest
   const name = manifest.entry.split("/").at(-1)!
-  return { app, assets, entry: await readFile(join(assets, name), "utf8"), manifest }
+  return { app, assets, entry: await readFile(join(assets, name), "utf8"), manifest, chunkURLs: hamur.chunkURLs! }
 }
 
 const apps: FakeApp[] = []
@@ -75,15 +76,16 @@ test(`${SECTIONS * PAGES + 2} pages: the lazy client entry leaves out the route 
   expect(section.map((record) => record.path).sort()).toEqual(
     Array.from({ length: PAGES }, (_, page) => `/section-57/page-${page}`).sort(),
   )
-  const importMap = lazy.manifest.importMap!
+  const urls = lazy.chunkURLs
   for (const record of section) {
     expect(record.file).toBe(`app/pages/section-57/page-${record.path.split("-").pop()}.ts`)
-    expect(importMap[record.component], record.component).toMatch(/^\/_hamur\/[0-9a-f]{16}\.js$/)
+    expect(urls[record.component], record.component).toMatch(/^\/_hamur\/[0-9a-f]{16}\.js$/)
+    expect(lazy.manifest.importMap![record.component], record.component).toBeUndefined()
   }
 
-  const served = new Set(Object.values(importMap).map((url) => url.slice("/_hamur/".length)))
+  const served = new Set(Object.values(urls).map((url) => url.slice("/_hamur/".length)))
   for (const file of (await readdir(lazy.assets)).filter((name) => name.endsWith(".js")))
-    expect({ file, inImportMap: served.has(file) }).toEqual({ file, inImportMap: true })
+    expect({ file, hasSpecifier: served.has(file) }).toEqual({ file, hasSpecifier: true })
 
   const initialBytes = Buffer.byteLength(initial.entry)
   const lazyBytes = Buffer.byteLength(lazy.entry)

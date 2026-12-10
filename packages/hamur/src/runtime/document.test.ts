@@ -67,7 +67,7 @@ test("without a nonce every tag is what it was", () => {
   expect(entryScript("", N)).toBe("")
 })
 
-test("integrity and crossorigin go on the entry script, each modulepreload and each stylesheet, after the nonce; the import map lists the digests it names", () => {
+test("integrity and crossorigin go on the entry script, each modulepreload and each stylesheet, after the nonce; the import map lists every digest", () => {
   const integrity = {
     "/_hamur/entry-1.js": "sha384-ZW50cnk=",
     "/_hamur/a.js": "sha384-YQ==",
@@ -88,7 +88,7 @@ test("integrity and crossorigin go on the entry script, each modulepreload and e
     `<link rel="modulepreload" href="/_hamur/entry-1.js" crossorigin="use-credentials">`,
   )
   expect(importMapTag(importMapText(imports, integrity))).toBe(
-    `<script type="importmap">{"imports":{"#hamur-chunk/entry":"/_hamur/entry-1.js"},"integrity":{"/_hamur/entry-1.js":"sha384-ZW50cnk="}}</script>`,
+    `<script type="importmap">{"imports":{"#hamur-chunk/entry":"/_hamur/entry-1.js"},"integrity":{"/_hamur/entry-1.js":"sha384-ZW50cnk=","/_hamur/a.js":"sha384-YQ==","/_hamur/app.css":"sha384-Y3Nz","/_hamur/other.js":"sha384-b3RoZXI="}}</script>`,
   )
   expect(importMapTag(importMapText(imports, {}))).toBe(importMapTag(importMapText(imports)))
 })

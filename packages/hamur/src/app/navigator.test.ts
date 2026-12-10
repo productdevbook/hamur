@@ -4190,7 +4190,11 @@ const CSS: Record<string, string> = {
   "route/fast": "/layout.css",
 }
 
-function cssNavigator(update: (route: string) => void, extraRoutes: LazyRoute[] = []) {
+function cssNavigator(
+  update: (route: string) => void,
+  extraRoutes: LazyRoute[] = [],
+  cssURL: (key: string) => Promise<string | undefined> = async (key) => CSS[key],
+) {
   navigator = makeNavigator({
     root,
     routes: [...routes, ...extraRoutes],
@@ -4199,7 +4203,7 @@ function cssNavigator(update: (route: string) => void, extraRoutes: LazyRoute[] 
     payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
     adapter: { update: (ctx) => update(ctx.route.name) },
     fetch: async () => routesAnswer({ fast: {} }),
-    cssURL: (key) => CSS[key],
+    cssURL,
   })
   return navigator
 }
@@ -4285,7 +4289,7 @@ test("a stylesheet a navigation links gets integrity and crossorigin; a style pr
       payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
       adapter: { update: () => {} },
       fetch: async () => routesAnswer({ fast: {} }),
-      cssURL: (key) => CSS[key],
+      cssURL: async (key) => CSS[key],
       subresource: (url) => ({ ...(integrity[url] ? { integrity: integrity[url] } : {}), crossOrigin: "anonymous" }),
     }))
   const prefetched = installHead([
@@ -4401,6 +4405,92 @@ test("a navigation that stops removes the stylesheets it added and keeps the pag
   await first
   expect(seen).toEqual([])
   expect(dom.hrefs()).toEqual(["/global.css (global)", "/root.css", "/layout.css", "/index.css"])
+})
+
+test("a stylesheet lookup that fails on a prefetch is not kept: the navigation asks again and links the page's stylesheets", async () => {
+  const dom = installHead([
+    { href: "/global.css", scoped: false },
+    { href: "/root.css" },
+    { href: "/layout.css" },
+    { href: "/index.css" },
+  ])
+  let failing = true
+  const asked: string[] = []
+  const seen: Array<{ route: string; head: string[] }> = []
+  const nav = cssNavigator(
+    (route) => void seen.push({ route, head: dom.hrefs() }),
+    [],
+    async (key) => {
+      asked.push(key)
+      if (failing) throw new TypeError("Failed to fetch dynamically imported module: http://localhost/_hamur/g.js")
+      return CSS[key]
+    },
+  )
+  await nav.prefetch("/plain")
+  await idle()
+  expect(dom.hrefs()).toEqual(["/global.css (global)", "/root.css", "/layout.css", "/index.css"])
+  failing = false
+  const before = asked.filter((key) => key === "route/plain").length
+  const done = nav.navigate("/plain")
+  await idle()
+  expect(asked.filter((key) => key === "route/plain").length).toBe(before + 1)
+  dom.find("/plain.css").fire("load")
+  await done
+  expect(seen).toEqual([
+    { route: "plain", head: ["/global.css (global)", "/root.css", "/layout.css", "/index.css", "/plain.css"] },
+  ])
+  expect(dom.hrefs()).toEqual(["/global.css (global)", "/root.css", "/layout.css", "/plain.css"])
+})
+
+test("a stylesheet lookup that fails during a navigation fails it as a chunk error: no render, and the page keeps its stylesheets", () =>
+  quiet(async () => {
+    const dom = installHead([
+      { href: "/global.css", scoped: false },
+      { href: "/root.css" },
+      { href: "/layout.css" },
+      { href: "/index.css" },
+    ])
+    const seen: string[] = []
+    const nav = cssNavigator(
+      (route) => void seen.push(route),
+      [],
+      async () => {
+        throw new TypeError("Failed to fetch dynamically imported module: http://localhost/_hamur/g.js")
+      },
+    )
+    await nav.navigate("/plain")
+    expect(seen).toEqual([])
+    expect(assigned).toEqual(["http://localhost/plain"])
+    expect(dom.hrefs()).toEqual(["/global.css (global)", "/root.css", "/layout.css", "/index.css"])
+  }))
+
+test("a navigation whose stylesheet lookup answers after a newer one started links nothing and keeps the newer one's", async () => {
+  const dom = installHead([
+    { href: "/global.css", scoped: false },
+    { href: "/root.css" },
+    { href: "/layout.css" },
+    { href: "/index.css" },
+  ])
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  const seen: string[] = []
+  const nav = cssNavigator(
+    (route) => void seen.push(route),
+    [],
+    async (key) => {
+      if (key === "route/plain") await gate
+      return CSS[key]
+    },
+  )
+  const older = nav.navigate("/plain")
+  await idle()
+  await nav.navigate("/fast")
+  expect(seen).toEqual(["fast"])
+  release()
+  await older
+  await idle()
+  expect(seen).toEqual(["fast"])
+  expect(dom.hrefs()).toEqual(["/global.css (global)", "/root.css", "/layout.css"])
 })
 
 test("prefetch adds rel=prefetch as=style for each target stylesheet the document lacks", async () => {

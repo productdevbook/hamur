@@ -277,11 +277,11 @@ test("build:manifest gets the client metafile under the served chunk names, with
     `export default { framework: "fake", preset: "bun" };`,
   )
   await linkPackages(root)
-  let seen: { manifest: { importMap?: Record<string, string> }; metafile: Bun.BuildMetafile } | undefined
+  let seen: { metafile: Bun.BuildMetafile } | undefined
   const module = defineModule({
     meta: { name: "metafile" },
     setup(_options, hamur) {
-      hamur.hooks.hook("build:manifest", (manifest, client) => void (seen = { manifest, metafile: client.metafile }))
+      hamur.hooks.hook("build:manifest", (_manifest, client) => void (seen = { metafile: client.metafile }))
     },
   })
   const hamur = await createContext({ rootDir: root, overrides: { modules: [module] } })
@@ -289,7 +289,7 @@ test("build:manifest gets the client metafile under the served chunk names, with
   const [key, output] = Object.entries(seen!.metafile.outputs).find(([, out]) => out.exports.includes("aboutMarker"))!
   expect(key).toMatch(/^\.\/[0-9a-f]{16}\.js$/)
   expect(output.exports).toContain("default")
-  expect(Object.values(seen!.manifest.importMap ?? {})).toContain(`/_hamur/${key.slice(2)}`)
+  expect(Object.values(hamur.chunkURLs ?? {})).toContain(`/_hamur/${key.slice(2)}`)
 }, 60_000)
 
 test("a failing page import calls build:error once with the build error", async () => {

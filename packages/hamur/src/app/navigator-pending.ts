@@ -43,7 +43,7 @@ export function createPending(host: NavigatorHost): ShowPending {
       return
     }
     const above = match.chain.slice(0, at)
-    const css = cssURL?.(`pending/${match.chain[at]!.name}`)
+    const css = cssURL?.(`pending/${match.chain[at]!.name}`).then((url) => (url ? addStyles(id, [url]) : undefined))
     let loaded: [
       unknown,
       ResolvedLayout | undefined,
@@ -60,7 +60,7 @@ export function createPending(host: NavigatorHost): ShowPending {
         loadAppRoot(appRootOf(appRoot, route.meta)),
         loadBoundaries(above),
         loadTemplates(above),
-        css ? addStyles(id, [css]) : undefined,
+        css,
         elapsed,
       ])
     } catch {

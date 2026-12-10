@@ -137,7 +137,7 @@ export interface Manifest {
    * `chunkClosure` adds what they import. Absent in dev.
    */
   chunks?: { urls: string[]; imports: number[][] }
-  /** Each chunk specifier and the URL of its file, the entry first; absent in dev. */
+  /** The document's import map: the entry, the chunk graph, each chunk some chunk imports with a static import, the island chunks and `app.importMap`, the entry first; absent in dev. Every other chunk resolves through the chunk graph. */
   importMap?: Record<string, string>
   /** The text of each stylesheet of at most `build.inlineStyles` bytes by its URL, which the document writes as `<style data-hamur-href>`; only with that key. */
   inline?: Record<string, string>
@@ -257,6 +257,8 @@ export interface HamurContext {
   adapter: Adapter
   vfs: Vfs
   manifest: Manifest
+  /** Every chunk specifier of the last client build and the URL of its file, the chunk graph's included, the entry first; not written to `manifest.json`. Absent in dev and for a build without chunks. */
+  chunkURLs?: Record<string, string>
   /** `buildIdOf(manifest)` once the client build and `build:manifest` have run; absent in dev, where it is computed when read. */
   buildId?: string
   /** Door handlers a build found no client code to reach; `undefined` in dev, where every export stays live. */

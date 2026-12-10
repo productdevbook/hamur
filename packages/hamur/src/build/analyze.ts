@@ -45,7 +45,7 @@ export interface TargetInput {
   /** The directory the metafile's output paths are relative to. */
   outdir: string
   rootDir: string
-  /** The import map of the client build, specifier to URL. */
+  /** Every chunk specifier of the client build and the URL of its file, `hamur.chunkURLs`. */
   importMap?: Record<string, string>
 }
 

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { readFile } from "node:fs/promises"
+import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { Manifest } from "../packages/hamur/src/build/context.ts"
 import { buildFixture, type Fixture } from "./utils/app.ts"
@@ -65,13 +65,14 @@ describe("build.sri with a hash policy: the digests of the served files, crossor
       imports: Record<string, string>
       integrity: Record<string, string>
     }
-    const scripts = Object.values(map.imports).filter((url) => url.endsWith(".js"))
-    expect(Object.keys(map.integrity).sort()).toEqual([...new Set(Object.values(map.imports))].sort())
-    expect(scripts.length).toBeGreaterThan(1)
+    const manifest = JSON.parse(await readFile(join(fixture.root, ".output/server/manifest.json"), "utf8")) as Manifest
+    const files = (await readdir(join(fixture.root, ".output/public/_hamur"))).filter((file) => file.endsWith(".js"))
+    expect(files.length).toBeGreaterThan(Object.keys(map.imports).length)
+    for (const file of files) expect(Object.keys(map.integrity)).toContain(`/_hamur/${file}`)
+    expect(Object.keys(map.integrity).sort()).toEqual(Object.keys(manifest.integrity!).sort())
     for (const [url, integrity] of Object.entries(map.integrity))
       expect({ url, integrity }).toEqual({ url, integrity: digest("sha384", await served(url)) })
 
-    const manifest = JSON.parse(await readFile(join(fixture.root, ".output/server/manifest.json"), "utf8")) as Manifest
     for (const [url, integrity] of Object.entries(manifest.integrity!)) {
       expect({ url, integrity }).toEqual({
         url,

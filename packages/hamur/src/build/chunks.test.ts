@@ -13,10 +13,12 @@ import {
   dynamicImports,
   editShifts,
   importEdits,
+  importEditor,
   minifyFile,
   MODULE_PRELOAD_ERROR,
   stableChunks,
   withoutTrailer,
+  type ChunkEdges,
   type ImportTarget,
 } from "./chunks.ts"
 import { buildClient } from "./client.ts"
@@ -72,17 +74,27 @@ describe("importEdits", () => {
       `import{a}from"#hamur-chunk/0000000a";`,
       `export{b}from "#hamur-chunk/entry";`,
       `import"#hamur-chunk/0000000a";`,
-      `const lazy=()=>__hamur_import(import("#hamur-chunk/0000000a"),"#hamur-chunk/0000000a");`,
+      `const lazy=()=>__hamur_import("#hamur-chunk/0000000a");`,
       `const url="/_hamur/chunk-aaaa1111.js";`,
       `import{c}from"/_hamur/chunk-unknown0.js";`,
     ])
   })
 
-  test("wraps every import() in __hamur_import with its specifier, and leaves a static import alone", () => {
+  test("turns every import() into __hamur_import of its specifier, and leaves a static import alone", () => {
     expect(rewrite(`a=()=>import("/_hamur/chunk-bbbb2222.js"),b=()=>import("/_hamur/chunk-aaaa1111.js")`)).toBe(
-      `a=()=>__hamur_import(import("#hamur-chunk/0000000b"),"#hamur-chunk/0000000b"),b=()=>__hamur_import(import("#hamur-chunk/0000000a"),"#hamur-chunk/0000000a")`,
+      `a=()=>__hamur_import("#hamur-chunk/0000000b"),b=()=>__hamur_import("#hamur-chunk/0000000a")`,
     )
     expect(rewrite(`import{x}from"/_hamur/chunk-bbbb2222.js"`)).toBe(`import{x}from"#hamur-chunk/0000000b"`)
+  })
+
+  test("an import() with options keeps them and gets a bare specifier, which bare() lists so the import map names it", () => {
+    const code = `a=()=>import("/_hamur/chunk-bbbb2222.js",{with:{}});b=()=>import("/_hamur/chunk-aaaa1111.js");import"/_hamur/client-entry-cccc3333.js"`
+    expect(rewrite(code)).toBe(
+      `a=()=>import("#hamur-chunk/0000000b",{with:{}});b=()=>__hamur_import("#hamur-chunk/0000000a");import"#hamur-chunk/entry"`,
+    )
+    const editor = importEditor(targets)
+    expect(editor.bare(code)).toEqual(["/_hamur/chunk-bbbb2222.js", "/_hamur/client-entry-cccc3333.js"])
+    expect(editor.dynamic(code)).toEqual(["/_hamur/chunk-aaaa1111.js"])
   })
 
   test("reads the imports the way a scan of every position does, a quote a literal closes included", () => {
@@ -459,10 +471,11 @@ describe("the walked chunk graph against each chunk's closure", () => {
     return links
   }
 
-  /** The links `installPreload` makes walking `graph`, in a document whose import map names every chunk. */
-  async function walkedLinks(graph: ChunkGraph, calls: Call[]) {
+  /** The links `installPreload` makes walking `graph`, each chunk's file named as its key, in a document whose import map names the graph. */
+  async function walkedLinks(edges: ChunkEdges, calls: Call[]) {
+    const graph: ChunkGraph = { ...edges, files: edges.keys, styles: [], css: {} }
     const added: Array<{ rel: string; href: string }> = []
-    const imports = Object.fromEntries(graph.keys.map((key) => [`#hamur-chunk/${key}`, key]))
+    const imports = { "#hamur-chunk/graph": "/g/graph.js" }
     const saved = Object.getOwnPropertyDescriptor(globalThis, "document")
     Object.defineProperty(globalThis, "document", {
       configurable: true,
@@ -488,7 +501,7 @@ describe("the walked chunk graph against each chunk's closure", () => {
       delete globalThis.__hamur_preload
       delete globalThis.__hamur_prefetch
     }
-    return added.map((link) => `${link.rel} #hamur-chunk/${link.href}`)
+    return added.map((link) => `${link.rel} #hamur-chunk/${link.href.slice("/g/".length, -".js".length)}`)
   }
 
   /** A seeded app graph of `size` chunks: static imports toward later chunks, and with `cyclic` some back to earlier ones; some import the entry. */
@@ -653,34 +666,73 @@ describe("stableChunks", () => {
     const second = await build()
     expect(first.app.root).not.toBe(second.app.root)
     expect(second.manifest.importMap).toEqual(first.manifest.importMap!)
+    expect(second.hamur.chunkURLs).toEqual(first.hamur.chunkURLs!)
     expect(second.manifest).toEqual(first.manifest)
-    for (const specifier of Object.keys(first.manifest.importMap!)) expect(specifier).toMatch(SPECIFIER)
+    for (const specifier of Object.keys(first.hamur.chunkURLs!)) expect(specifier).toMatch(SPECIFIER)
     expect(Object.keys(first.manifest.importMap!)[0]).toBe("#hamur-chunk/entry")
+    expect(Object.keys(first.hamur.chunkURLs!)[0]).toBe("#hamur-chunk/entry")
     expect(first.manifest.importMap!["#hamur-chunk/entry"]).toBe(first.manifest.entry)
     const files = (await readdir(first.dir)).filter((file) => file.endsWith(".js"))
-    expect(files.map((file) => `/_hamur/${file}`).sort()).toEqual(Object.values(first.manifest.importMap!).sort())
+    expect(files.map((file) => `/_hamur/${file}`).sort()).toEqual(Object.values(first.hamur.chunkURLs!).sort())
     for (const file of files) expect(file).toMatch(/^[0-9a-f]{16}\.js$/)
   }, 60_000)
 
   test("two pages of one text get a chunk each, so each keeps its own module state", async () => {
     const page = `let runs = 0;\nexport default () => String(++runs);\n`
-    const { manifest } = await build({
+    const { hamur } = await build({
       "app/pages/a.ts": page,
       "app/pages/b.ts": page,
       "app/pages/index.ts": `export default () => "home";`,
     })
-    const urls = Object.values(manifest.importMap!)
+    const urls = Object.values(hamur.chunkURLs!)
     expect(new Set(urls).size).toBe(urls.length)
   }, 60_000)
 
   test("two modules the entry imports and import() loads too each get a chunk that re-exports them, under keys of their own", async () => {
-    const { manifest } = await build(
+    const { hamur } = await build(
       PAGES,
       `export default { framework: "fake", app: { pageTransition: { name: "page" }, viewTransition: true } };`,
     )
-    const urls = Object.values(manifest.importMap!)
+    const urls = Object.values(hamur.chunkURLs!)
     expect(new Set(urls).size).toBe(urls.length)
-    expect(new Set(Object.keys(manifest.importMap!)).size).toBe(urls.length)
+    expect(new Set(Object.keys(hamur.chunkURLs!)).size).toBe(urls.length)
+  }, 60_000)
+
+  test("the import map names the entry, the graph and each chunk a chunk imports statically; a chunk only import() reaches is not in it", async () => {
+    const { manifest, hamur, output } = await build()
+    const urls = hamur.chunkURLs!
+    const specifierOf = new Map(Object.entries(urls).map(([specifier, url]) => [url, specifier]))
+    const statics = new Set<string>()
+    for (const meta of Object.values(output.metafile!.outputs))
+      for (const dependency of meta.imports)
+        if (dependency.kind === "import-statement" && dependency.path.endsWith(".js"))
+          statics.add(specifierOf.get(`/_hamur/${dependency.path.replace(/^\.\//, "")}`)!)
+    statics.delete("#hamur-chunk/entry")
+    expect(statics.size).toBeGreaterThan(0)
+    expect(Object.keys(manifest.importMap!).sort()).toEqual(
+      ["#hamur-chunk/entry", "#hamur-chunk/graph", ...statics].sort(),
+    )
+    for (const specifier of statics) expect(manifest.importMap![specifier]).toBe(urls[specifier]!)
+    const about = specifierOf.get(manifest.routes.about!.js.at(-1)!)!
+    expect(urls[about]).toBeDefined()
+    expect(manifest.importMap![about]).toBeUndefined()
+    expect(Object.keys(urls).length).toBeGreaterThan(Object.keys(manifest.importMap!).length)
+  }, 60_000)
+
+  test("every specifier a chunk keeps bare, as an import() with options does, is in the import map", async () => {
+    const { manifest, read, hamur } = await build({
+      ...PAGES,
+      "app/utils/lazy.ts": `export const lazy = () => "lazy";\n`,
+      "app/pages/lazy.ts": `export default async () => (await import("../utils/lazy.ts", {})).lazy();`,
+    })
+    const texts = await Promise.all(Object.values(hamur.chunkURLs!).map(read))
+    const bare = texts.flatMap((text) =>
+      [...text.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)"(#hamur-chunk\/[0-9a-z]+)"/g)].map(
+        ([, specifier]) => specifier!,
+      ),
+    )
+    expect(bare.length).toBeGreaterThan(0)
+    for (const specifier of bare) expect(manifest.importMap![specifier], specifier).toBe(hamur.chunkURLs![specifier]!)
   }, 60_000)
 
   test("the chunk graph is a file of its own in the import map, the entry holds none of it, and import() of a page preloads", async () => {
@@ -694,26 +746,30 @@ describe("stableChunks", () => {
     const text = await read(url)
     const graph = (await import(join(hamur.options.outputDir, "public", url))).default as ChunkGraph
     expect(text).toBe(`export default JSON.parse(${JSON.stringify(JSON.stringify(graph))});\n`)
-    const chunks = Object.keys(manifest.importMap!).filter(
+    expect(hamur.chunkURLs!["#hamur-chunk/graph"]).toBe(url)
+    const chunks = Object.keys(hamur.chunkURLs!).filter(
       (specifier) => specifier !== "#hamur-chunk/entry" && specifier !== "#hamur-chunk/graph",
     )
     expect(graph.keys).toEqual(chunks.map((specifier) => specifier.slice("#hamur-chunk/".length)).sort())
+    expect(graph.files.map((file, at) => [`#hamur-chunk/${graph.keys[at]}`, `/_hamur/${file}.js`])).toEqual(
+      graph.keys.map((key) => [`#hamur-chunk/${key}`, hamur.chunkURLs![`#hamur-chunk/${key}`]!]),
+    )
     expect(graph.imports).toHaveLength(graph.keys.length)
     for (const edges of graph.imports) for (const to of edges) expect(graph.keys[to]).toBeDefined()
     expect(entry).not.toContain("__HAMUR_CHUNK_GRAPH__")
     expect(entry).not.toContain("__HAMUR_DYNAMIC_IMPORTS__")
     expect(entry).toContain('"#hamur-chunk/graph"')
     for (const key of graph.keys) expect(entry).not.toContain(`"${key}"`)
-    const specifierOf = (url: string) => Object.entries(manifest.importMap!).find(([, value]) => value === url)![0]
+    const specifierOf = (url: string) => Object.entries(hamur.chunkURLs!).find(([, value]) => value === url)![0]
     const page = specifierOf(manifest.routes.lazy!.js.at(-1)!)
     const lazy = graph.dynamic[String(graph.keys.indexOf(page.slice("#hamur-chunk/".length)))]!
     expect(lazy).toHaveLength(1)
     expect(`#hamur-chunk/${graph.keys[lazy[0]!]}`).not.toBe(page)
     const about = specifierOf(manifest.routes.about!.js.at(-1)!)
     const plain = specifierOf(manifest.routes.plain!.js.at(-1)!)
-    expect(entry).toContain(`__hamur_import(import("${about}"),"${about}")`)
-    expect(entry).toContain(`__hamur_import(import("${plain}"),"${plain}")`)
-    for (const url of Object.values(manifest.importMap!))
+    expect(entry).toContain(`__hamur_import("${about}")`)
+    expect(entry).toContain(`__hamur_import("${plain}")`)
+    for (const url of Object.values(hamur.chunkURLs!))
       expect(await read(url)).not.toMatch(/(from|import)\s*\(?\s*"\/_hamur\//)
   }, 60_000)
 

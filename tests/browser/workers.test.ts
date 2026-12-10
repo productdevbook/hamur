@@ -2,7 +2,15 @@ import { beforeAll, describe, expect } from "bun:test"
 import { createHash } from "node:crypto"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
-import { browserDescribe, browserTest, dev, editFileAtomically, previewChanged, SERVER_TIMEOUT } from "./runner.ts"
+import {
+  browserDescribe,
+  browserTest,
+  chunkFileNames,
+  dev,
+  editFileAtomically,
+  previewChanged,
+  SERVER_TIMEOUT,
+} from "./runner.ts"
 
 const HELPER = `export const double = (n: number): number => n * 2;\n`
 const WORKER = `import { double } from "./helper.ts";\nonmessage = (event: MessageEvent<number>) => postMessage(double(event.data));\n`
@@ -80,15 +88,7 @@ browserDescribe("web workers", () => {
             target,
             async () => {
               const dir = join(server!.root, ".output/public/_hamur")
-              const chunks = new Set(
-                Object.values(
-                  (
-                    JSON.parse(await Bun.file(join(server!.root, ".output/server/manifest.json")).text()) as {
-                      importMap: Record<string, string>
-                    }
-                  ).importMap,
-                ).map((url) => url.split("/").at(-1)),
-              )
+              const chunks = await chunkFileNames(server!.root)
               const files = (await readdir(dir)).filter((file) => /^[0-9a-f]{16}\.js$/.test(file) && !chunks.has(file))
               expect(files).toHaveLength(1)
               const text = await Bun.file(join(dir, files[0]!)).text()

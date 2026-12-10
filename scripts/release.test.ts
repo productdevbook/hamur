@@ -190,6 +190,7 @@ test("the published hamur has no runtime export but still ships the runtime file
       "dev-console",
       "document",
       "dynamic",
+      "early-import",
       "env",
       "error-page",
       "form-restore",

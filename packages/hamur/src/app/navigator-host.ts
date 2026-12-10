@@ -225,7 +225,7 @@ export interface NavigatorHost {
   settle(nav: Attempt, outcome: { commit: true } | { failure: NavigationFailure }): void
   addStyles(id: number, urls: string[]): Promise<Element[]>
   dropStyles(id: number, added: Element[]): void
-  targetCss(chain: LazyRoute[], layout: string | undefined, slots?: string[]): string[]
+  targetCss(chain: LazyRoute[], layout: string | undefined, slots?: string[]): Promise<string[]>
   writeEntry(href: string, replace: boolean | undefined, state?: Record<string, unknown>, extra?: EntryState): void
   afterNavigate(nav: Navigation): void
 }

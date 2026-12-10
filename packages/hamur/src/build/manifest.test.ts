@@ -8,6 +8,8 @@ import { APP_MODULES_INPUT, CLIENT_ENTRY_INPUT, createManifest, noVirtualOutput 
 import { createVfs, virtualKey } from "./vfs.ts"
 import { chunkClosure } from "../runtime/chunk-closure.ts"
 import type { RouteRecord } from "../scan/types.ts"
+import type { Manifest } from "./context.ts"
+import type { ChunkGraph } from "../runtime/preload.ts"
 
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -35,6 +37,13 @@ async function build(extra: Record<string, string> = {}, minChunkSize = 0) {
 }
 
 const MARKS = ["--global-mark", "--main-mark", "--about-mark"]
+
+/** Each CSS key of the chunk graph the build wrote, and the URL of its file. */
+async function graphCss(root: string, manifest: Manifest): Promise<Record<string, string>> {
+  const url = manifest.importMap!["#hamur-chunk/graph"]!
+  const graph = (await import(join(root, ".output/public", url))).default as ChunkGraph
+  return Object.fromEntries(Object.entries(graph.css).map(([key, at]) => [key, `/_hamur/${graph.styles[at]}.css`]))
+}
 
 test.each([0, 16384])(
   "the global CSS is the app modules' bundle, and each layout and route links only its own chunk's CSS (minChunkSize %d)",
@@ -65,14 +74,12 @@ test.each([0, 16384])(
     )
     expect(output.filter((file) => file.endsWith(".css")).filter((file) => !listed.has(file))).toEqual([])
 
-    expect(manifest.importMap!["#hamur-css/app"]).toBe(manifest.css[0]!)
-    expect(manifest.importMap!["#hamur-css/layout/default"]).toBe(manifest.layouts!.default!.css[0]!)
-    expect(manifest.importMap!["#hamur-css/route/about"]).toBe(manifest.routes.about!.css[0]!)
-    expect(
-      Object.keys(manifest.importMap!)
-        .filter((key) => key.startsWith("#hamur-css/"))
-        .sort(),
-    ).toEqual(["#hamur-css/app", "#hamur-css/layout/default", "#hamur-css/route/about"])
+    const css = await graphCss(app.root, manifest)
+    expect(css.app).toBe(manifest.css[0]!)
+    expect(css["layout/default"]).toBe(manifest.layouts!.default!.css[0]!)
+    expect(css["route/about"]).toBe(manifest.routes.about!.css[0]!)
+    expect(Object.keys(css).sort()).toEqual(["app", "layout/default", "route/about"])
+    expect(Object.values(manifest.importMap!).some((url) => url.endsWith(".css"))).toBe(false)
   },
 )
 
@@ -89,7 +96,7 @@ test("a pending component's chunk and CSS are listed under each route it covers"
   expect(assets.js.length).toBeGreaterThan(0)
   expect(assets.js).not.toEqual(manifest.routes["dash-a"]!.js)
   expect(await Bun.file(join(app.root, ".output/public", assets.css[0]!)).text()).toContain("--pending-mark")
-  expect(manifest.importMap!["#hamur-css/pending/dash-a"]).toBe(assets.css[0]!)
+  expect((await graphCss(app.root, manifest))["pending/dash-a"]).toBe(assets.css[0]!)
 })
 
 test.each([0, 16384])(
