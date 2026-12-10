@@ -9,7 +9,7 @@
 
   let { id, checked = $bindable(), checked: checkedProp, defaultChecked, onCheckedChange, checkedChangeAction, onActionError, disabled, name, form, readOnly, required, value, uncheckedValue, nativeButton, inputRef, ref = $bindable(null), ...rest }: SwitchRootProps = $props()
   const uid = $props.id()
-  const options = (): any => ({ id, checked: checkedProp, defaultChecked, onCheckedChange: (next: any, details: any) => { onCheckedChange?.(next, details); if (!details.isCanceled) checked = next }, checkedChangeAction, onActionError, disabled, name, form, readOnly, required, value, uncheckedValue, nativeButton })
+  const options = (): any => ({ id, checked: checkedProp, defaultChecked, onCheckedChange: (next: any, details: any) => { onCheckedChange?.(next, details); if (!details.isCanceled) checked = next }, checkedChangeAction: checkedChangeAction as any, onActionError, disabled, name, form, readOnly, required, value, uncheckedValue, nativeButton })
   const instance = usePrimitive(primitive, options, uid)
   provideInstance(instance)
   const control = useFormControl(instance, uid, options, () => rest, () => inputRef)

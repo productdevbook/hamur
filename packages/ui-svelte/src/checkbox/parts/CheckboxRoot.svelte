@@ -7,9 +7,9 @@
   import type { CheckboxRootProps } from '../types'
   import { checkboxPrimitive as primitive } from '@hamur/ui-dom/checkbox'
 
-  let { id, name, form, checked = $bindable(), checked: checkedProp, defaultChecked, onCheckedChange, disabled, readOnly, required, indeterminate, parent, uncheckedValue, value, nativeButton, inputRef, ref = $bindable(null), ...rest }: CheckboxRootProps = $props()
+  let { id, name, form, checked = $bindable(), checked: checkedProp, defaultChecked, onCheckedChange, checkedChangeAction, onActionError, disabled, readOnly, required, indeterminate, parent, uncheckedValue, value, nativeButton, inputRef, ref = $bindable(null), ...rest }: CheckboxRootProps = $props()
   const uid = $props.id()
-  const options = (): any => ({ id, name, form, checked: checkedProp, defaultChecked, onCheckedChange: (next: any, details: any) => { onCheckedChange?.(next, details); if (!details.isCanceled) checked = next }, disabled, readOnly, required, indeterminate, parent, uncheckedValue, value, nativeButton })
+  const options = (): any => ({ id, name, form, checked: checkedProp, defaultChecked, onCheckedChange: (next: any, details: any) => { onCheckedChange?.(next, details); if (!details.isCanceled) checked = next }, checkedChangeAction: checkedChangeAction as any, onActionError, disabled, readOnly, required, indeterminate, parent, uncheckedValue, value, nativeButton })
   const instance = usePrimitive(primitive, options, uid)
   provideInstance(instance)
   const control = useCheckboxRoot(instance, uid, options, () => rest, () => inputRef)

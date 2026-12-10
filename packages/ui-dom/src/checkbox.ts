@@ -8,6 +8,7 @@ import {
   isCheckboxGroupDisabled,
 } from '@hamur/ui-core/checkbox-group'
 import type { CheckboxGroupApi, checkboxGroupPrimitive } from '@hamur/ui-core/checkbox-group'
+import type { ChangeAction } from '@hamur/ui-core/action'
 import { dispatchClickWithModifiers, REASONS } from '@hamur/ui-core/events'
 import {
   defineOptions,
@@ -21,6 +22,7 @@ import {
 import type {
   AnyInstance,
   Behavior,
+  ChangeDetails,
   FieldState,
   Linked,
   PartContext,
@@ -115,11 +117,24 @@ const checkboxOptions = /* @__PURE__ */ defineOptions({
   id: /* @__PURE__ */ opt.id({ doc: 'The id of the input element.' }),
   name: /* @__PURE__ */ opt.string({ doc: 'Identifies the field when a form is submitted.' }),
   form: /* @__PURE__ */ opt.string({ doc: 'Identifies the form that owns the hidden input.' }),
-  checked: /* @__PURE__ */ opt.boolean({
-    controlled: true,
-    default: false,
-    reasons: [REASONS.none],
-    doc: 'Whether the checkbox is currently ticked.',
+  checked: /* @__PURE__ */ opt.action(
+    /* @__PURE__ */ opt.boolean({
+      controlled: true,
+      default: false,
+      reasons: [REASONS.none],
+      doc: 'Whether the checkbox is currently ticked.',
+    }),
+  ),
+  checkedChangeAction: /* @__PURE__ */ opt.value<
+    ChangeAction<boolean, ChangeDetails<typeof REASONS.none>>
+  >({
+    action: true,
+    doc: 'An async function run after `onCheckedChange` with the new value and its details, which carry a `signal`. While its promise is pending, the checkbox shows the new value and its parts have `data-pending`; when it rejects, the checkbox shows the last confirmed value again.',
+  }),
+  onActionError: /* @__PURE__ */ opt.value<
+    (error: unknown, details: ChangeDetails<typeof REASONS.none>) => void
+  >({
+    doc: 'Called with the reason when `checkedChangeAction` fails. Without it, the error is reported with `reportError`.',
   }),
   disabled: /* @__PURE__ */ opt.boolean({
     default: false,
@@ -169,6 +184,8 @@ const checkboxState = (options: CheckboxFlags & { defaultChecked?: boolean | und
 
 export interface CheckboxView {
   readonly checked: boolean
+  readonly pending?: boolean
+  readonly actionError?: unknown
   readonly group: Group | undefined
   readonly itemDisabled: boolean
   readonly field: FieldState
@@ -236,6 +253,7 @@ const styleHooks = {
     present(isDisabled(state, options)),
   'data-readonly': (_: CheckboxView, options: CheckboxFlags) => present(options.readOnly),
   'data-required': (_: CheckboxView, options: CheckboxFlags) => present(options.required),
+  'data-pending': (state: CheckboxView) => present(state.pending === true),
 }
 const partState = (state: CheckboxView, options: CheckboxFlags) => ({
   checked: isChecked(state, options),
@@ -243,6 +261,8 @@ const partState = (state: CheckboxView, options: CheckboxFlags) => ({
   readOnly: options.readOnly,
   required: options.required,
   indeterminate: isIndeterminate(state, options),
+  pending: state.pending === true,
+  actionError: state.actionError,
 })
 
 export interface CheckboxApi {
@@ -578,6 +598,7 @@ export const checkboxDocs = {
         'data-dirty': "Present when the checkbox's value has changed (when wrapped in Field.Root).",
         'data-filled': 'Present when the checkbox is checked (when wrapped in Field.Root).',
         'data-focused': 'Present when the checkbox is focused (when wrapped in Field.Root).',
+        'data-pending': 'Present while a `checkedChangeAction` run is pending or waiting.',
       },
     },
     Root: {
@@ -600,6 +621,7 @@ export const checkboxDocs = {
         'data-dirty': "Present when the checkbox's value has changed (when wrapped in Field.Root).",
         'data-filled': 'Present when the checkbox is checked (when wrapped in Field.Root).',
         'data-focused': 'Present when the checkbox is focused (when wrapped in Field.Root).',
+        'data-pending': 'Present while a `checkedChangeAction` run is pending or waiting.',
       },
       internal: ['data-parent'],
       props: {

@@ -116,15 +116,6 @@ export const noRender = [
   '<Checkbox.Root /> with the React 17 id fallback > drops an explicit id when the prop is removed (nativeButton=true)',
   '<Checkbox.Root /> with the React 17 id fallback > wires parent aria-controls once the fallback ids are assigned (nativeButton=false)',
   '<Checkbox.Root /> with the React 17 id fallback > wires parent aria-controls once the fallback ids are assigned (nativeButton=true)',
-  '<CheckboxGroup /> > Field > ignores a disabled required checkbox when validating the group',
-  '<CheckboxGroup /> > Field > revalidates when the controlled value changes externally',
-  '<CheckboxGroup /> > Field > validates with the group value when toggling the parent checkbox',
-  '<CheckboxGroup /> > Field.Label > keeps checkbox ids unique in a shared Field.Root during SSR (nativeButton=false)',
-  '<CheckboxGroup /> > Field.Label > keeps checkbox ids unique in a shared Field.Root during SSR (nativeButton=true)',
-  '<CheckboxGroup /> > Field.Label > keeps checkbox ids unique when the group shares one Field.Root (nativeButton=false)',
-  '<CheckboxGroup /> > Field.Label > keeps checkbox ids unique when the group shares one Field.Root (nativeButton=true)',
-  '<CheckboxGroup /> > Field.Label > keeps ids unique without allValues in a shared Field.Root (nativeButton=false)',
-  '<CheckboxGroup /> > Field.Label > keeps ids unique without allValues in a shared Field.Root (nativeButton=true)',
   '<Field.Control /> > avoids rerendering for uncontrolled input changes',
   '<Field.Control /> > renders once per keystroke for controlled input changes',
   '<Field.Control /> > sets filled state from a controlled value on a custom element',
@@ -141,12 +132,6 @@ export const noRender = [
   '<Radio.Root /> > prop: onClick > does not propagate to ancestors when stopPropagation() is called (nativeButton=true)',
   '<Radio.Root /> > prop: onClick > propagates a single click event to ancestors per user click (nativeButton=false)',
   '<Radio.Root /> > prop: onClick > propagates a single click event to ancestors per user click (nativeButton=true)',
-  '<RadioGroup /> > Fieldset > keeps inputRef available after an ancestor fieldset is enabled',
-  '<RadioGroup /> > Fieldset > labels the radio group from the fieldset legend',
-  '<RadioGroup /> > Fieldset > updates label precedence without retaining replaced or unmounted IDs',
-  '<RadioGroup /> > cleans up inputRef bindings when selecting, clearing, and unmounting',
-  '<RadioGroup /> > points inputRef to the first radio input when nativeButton wraps a button',
-  '<RadioGroup /> > skips disabled radios when assigning inputRef',
   '<Switch.Root /> > Field > Field.Description',
   '<Switch.Root /> > Field > Field.Label > explicit association > when rendering a non-native button',
   '<Switch.Root /> > Field > Field.Label > explicit association > when rendering a non-native label',
@@ -186,9 +171,6 @@ export const noRender = [
   '<Tabs.Indicator /> > rendering > keeps observing a tab whose rendered element type changes',
   '<Tabs.Indicator /> > rendering > perf: single tab resize does not fan out excessive indicator rerenders',
   '<Tabs.List /> > keyboard navigation > skips a natively disabled tab in a single keypress',
-  '<Tabs.Root /> > activation direction > should set the `data-activation-direction` attribute on the tabs root with ',
-  '<Tabs.Root /> > activation direction > should update `data-activation-direction` on programmatic value changes with ',
-  '<Tabs.Root /> > activation direction > should compute correct direction ',
   '<Tabs.Tab /> > prop: nativeButton > renders as an anchor and toggles selection when `nativeButton` is false',
   '<Tabs.Tab /> > prop: nativeButton > settles when the rendered component recreates its merged ref',
   '<Tabs.Tab /> > state > exposes tab activation direction through the render prop',
@@ -219,7 +201,6 @@ export const customElementRef = [
   '<Avatar.Fallback /> > Base UI component API > ref > attaches the ref',
   '<Avatar.Root /> > Base UI component API > ref > attaches the ref',
   '<Checkbox.Root /> > Base UI component API > ref > attaches the ref',
-  '<CheckboxGroup /> > Base UI component API > ref > attaches the ref',
   '<Field.Description /> > Base UI component API > ref > attaches the ref',
   '<Field.Error /> > Base UI component API > ref > attaches the ref',
   '<Field.Item /> > Base UI component API > ref > attaches the ref',
@@ -227,7 +208,6 @@ export const customElementRef = [
   '<Fieldset.Legend /> > Base UI component API > ref > attaches the ref',
   '<Radio.Indicator /> > Base UI component API > ref > attaches the ref',
   '<Radio.Root /> > Base UI component API > ref > attaches the ref',
-  '<RadioGroup /> > Base UI component API > ref > attaches the ref',
   '<Switch.Root /> > Base UI component API > ref > attaches the ref',
   '<Switch.Thumb /> > Base UI component API > ref > attaches the ref',
   '<NumberField.Group /> > Base UI component API > ref > attaches the ref',
@@ -242,11 +222,9 @@ export const customElementRef = [
   '<Slider.Indicator /> > Base UI component API > ref > attaches the ref',
   '<Slider.Thumb /> > Base UI component API > ref > attaches the ref',
   '<OTPField.Root /> > Base UI component API > ref > attaches the ref',
-  '<ToggleGroup /> > Base UI component API > ref > attaches the ref',
   '<Toolbar.Root /> > Base UI component API > ref > attaches the ref',
   '<Toolbar.Group /> > Base UI component API > ref > attaches the ref',
   '<Toolbar.Separator /> > Base UI component API > ref > attaches the ref',
-  '<Tabs.Root /> > Base UI component API > ref > attaches the ref',
   '<Tabs.List /> > Base UI component API > ref > attaches the ref',
   '<Tabs.Panel /> > Base UI component API > ref > attaches the ref',
   '<Tabs.Indicator /> > Base UI component API > ref > attaches the ref',
@@ -295,13 +273,6 @@ export const partWaitsForRoot = [
 export const serverRendering = [
   ' > server-side rendering > ',
   '<Avatar.Image /> > prop: keepMounted > renders the image in the server HTML and resolves cached images on hydration',
-  '<CheckboxGroup /> > Field.Label > associates Field.Label with a grouped Checkbox during SSR (nativeButton=false, parent=false)',
-  '<CheckboxGroup /> > Field.Label > associates Field.Label with a grouped Checkbox during SSR (nativeButton=false, parent=true)',
-  '<CheckboxGroup /> > Field.Label > associates Field.Label with a grouped Checkbox during SSR (nativeButton=true, parent=false)',
-  '<CheckboxGroup /> > Field.Label > associates Field.Label with a grouped Checkbox during SSR (nativeButton=true, parent=true)',
-  '<CheckboxGroup /> > Field.Label > labels the group rather than pointing Field.Label at one checkbox inside it',
-  '<CheckboxGroup /> > Field.Label > points parent aria-controls at the children once they register (nativeButton=false)',
-  '<CheckboxGroup /> > Field.Label > points parent aria-controls at the children once they register (nativeButton=true)',
   '<Field.Control /> > should sync focused state when autoFocus is used with SSR',
   '<Field.Root /> > does not set `aria-labelledby` during SSR when Field.Label is absent',
   '<Field.Root /> > falls back to a generated id when the control id is removed',
@@ -401,10 +372,6 @@ export const absentPartKeepsElement = [
   '<Form /> > prop: errors > removes errors for every field that changes within a single commit',
   '<Checkbox.Root /> > Form > clears external errors on change',
   '<Checkbox.Root /> > Form > triggers native HTML validation on submit',
-  '<CheckboxGroup /> > Field > keeps a required error while another required checkbox in the group is unchecked',
-  '<CheckboxGroup /> > Field > keeps validating the remaining required checkbox after a checked sibling unmounts',
-  '<CheckboxGroup /> > Field > validationMode=onBlur keeps the error until every required checkbox is ticked',
-  '<CheckboxGroup /> > Field > validationMode=onChange keeps the error until every required checkbox is ticked',
   '<Field.Error /> > prop: match > ignores empty Form error arrays',
   '<Field.Error /> > prop: match > ignores inherited Form error properties',
   '<Field.Error /> > prop: match > uses `match={false}` as the default slot for client validation errors',
@@ -434,17 +401,10 @@ export const absentPartKeepsElement = [
   '<Form /> > re-runs an onBlur cross-field validator on submit',
   '<Form /> > removes the previous registered field id when another control takes over',
   '<Form /> > retires a stale async validation result on the next submit',
-  '<RadioGroup /> > Form > appends the id attribute of the error to aria-describedby of individual radios',
-  '<RadioGroup /> > Form > clears external errors on change',
-  '<RadioGroup /> > Form > clears required validation when a value is selected',
-  '<RadioGroup /> > Form > submits null when the selected radio in a required group is disabled, matching native validity',
-  '<RadioGroup /> > Form > triggers native HTML validation on submit',
-  '<RadioGroup /> > Form > validates when inputRef is a function',
   '<Switch.Root /> > Field > prop: validationMode=onSubmit',
   '<Switch.Root /> > Form > clears external errors on change',
   '<Switch.Root /> > Form > triggers native HTML validation on submit',
   // Measured as in batch 35 (a `hidden` element read as absent): they pass.
-  '<CheckboxGroup /> > Form > clears a custom error when an inputless group becomes valid after submission',
   '<Field.Control /> > does not validate when a controlled value is reset to the initial value on blur',
   '<Field.Root /> > prop: validationMode > onBlur > revalidation > handles both `required` and `typeMismatch`',
   '<Field.Root /> > prop: validationMode > onBlur > should apply [data-field] style hooks to field components',
@@ -453,7 +413,6 @@ export const absentPartKeepsElement = [
   '<Tabs.Indicator /> > rendering > should not render when no tab is active',
   '<Tabs.Panel /> > animations > triggers enter animation via data-starting-style when mounting',
   '<Tabs.Panel /> > animations > applies data-ending-style before unmount',
-  '<Tabs.Root /> > activation direction > resets `data-activation-direction` when the selection is cleared and restored',
   '<ScrollArea.Root /> > sizing > recomputes corner size when content starts overflowing',
   '<ScrollArea.Root /> > sizing > clears corner, overflow attributes, and metrics when content stops overflowing',
 ]
@@ -540,8 +499,6 @@ export const inlineByDefault = [
 /** The test renders a component the web package does not have yet (after "//"). */
 export const dependsOnLaterWave = [
   // Popover and Dialog
-  '<Tabs.Root /> > popups > works inside Popover',
-  '<Tabs.Root /> > popups > works inside Dialog',
 ]
 
 /**
@@ -567,17 +524,6 @@ export const noHiddenInput = [
   '<Field.Root /> > prop: validate > unmounted fields are excluded from the validate fn',
   '<Field.Root /> > prop: validateDebounceTime > should debounce validation for field-aware controls',
   '<Radio.Root /> > updates fallback `aria-labelledby` when the hidden input id changes',
-  '<RadioGroup /> > Field > Field.Root > should receive name prop from Field.Root',
-  '<RadioGroup /> > Field > passes the `name` prop to the radio input',
-  '<RadioGroup /> > detaches inputRef when a radio selected after mount unmounts',
-  '<RadioGroup /> > detaches inputRef when its current radio unmounts',
-  '<RadioGroup /> > keeps inputRef pointing to the first radio when the value is cleared',
-  '<RadioGroup /> > points inputRef to the checked radio input when present',
-  '<RadioGroup /> > prop: disabled > should have the `aria-disabled` attribute',
-  '<RadioGroup /> > prop: onValueChange > does not change state when canceled via a hidden input click',
-  '<RadioGroup /> > should set the name attribute on each radio input',
-  '<RadioGroup /> > should update its state if the underlying input is toggled',
-  '<RadioGroup /> > supports inputRef as a function',
   '<Switch.Root /> > Field > should receive name prop from Field.Root',
   '<Switch.Root /> > extra props > updates fallback `aria-labelledby` when the hidden input id changes',
   '<Switch.Root /> > hidden input size > grows from zero size to an on-screen 1px box when reported invalid',
@@ -629,13 +575,7 @@ export const noHiddenInput = [
   // root, which holds the author's `id`.
   '<Checkbox.Root /> > Field > Field.Label > explicit association > when label and checkbox are siblings',
   '<Checkbox.Root /> > Field > Field.Label > implicit association > sets `for` on the label',
-  '<CheckboxGroup /> > Field > clears custom validity from disabled registered inputs when the group becomes valid',
-  '<CheckboxGroup /> > Field.Label > explicit association',
-  '<CheckboxGroup /> > Field.Label > implicit association',
   '<Field.Item /> > associates a Field.Item label with a parent checkbox',
-  '<RadioGroup /> > Field > Field.Label > associates explicitly',
-  '<RadioGroup /> > prop: onValueChange > does not change state when canceled via a root click',
-  '<RadioGroup /> > prop: onValueChange > does not change state when canceled via arrow key navigation',
   'useCheckboxGroupParent > does not select a child without an identifying value',
   'useCheckboxGroupParent > references the exposed child rather than its custom-id input without nativeButton',
 ]
@@ -651,15 +591,11 @@ export const disabledIsOption = [
   // A disabled form-associated element takes no focus in a browser: `focus()` leaves it unfocused,
   // and one disabled while focused loses focus (they pass in jsdom).
   '<Radio.Root /> > prop: disabled > does not acquire the field focused state when focused programmatically',
-  '<RadioGroup /> > Field > [data-focused] without a blur event > is not acquired when focus lands on a disabled radio',
-  '<RadioGroup /> > Field > [data-focused] without a blur event > is not reacquired when a radio disabled while focused is refocused',
-  '<RadioGroup /> > Field > [data-focused] without a blur event > is reacquired when a radio that kept focus while disabled is re-enabled',
   // A disabled radio matches `:disabled`, so the roving stop leaves it: kept on a checked disabled
   // radio, it would take the group out of the tab order, as the browser skips that element.
   '<Radio.Root /> > prop: disabled > keeps the tab stop on a checked radio that is disabled',
   // The radio disabled while focused loses focus in a browser, and the arrow key has no radio to
   // move from (jsdom keeps the focus, but the group's stop has left the `:disabled` radio).
-  '<RadioGroup /> > Field > [data-focused] without a blur event > is reacquired when an arrow key moves focus from a disabled radio to an enabled sibling',
 ]
 
 /**
@@ -668,10 +604,8 @@ export const disabledIsOption = [
  */
 export const partOwnsRole = [
   '<Checkbox.Root /> > extra props > can override the built-in attributes',
-  '<RadioGroup /> > extra props > can override the built-in attributes',
   '<Switch.Root /> > extra props > should override the built-in attributes',
   // The radio's `tabindex` is the group's roving tab index, not the author's.
-  '<RadioGroup /> > prop: disabled > lets a tabIndex prop override the disabled group tab index',
   // The scroll area parts own their `aria-hidden`, and the viewport its `tabindex` (from whether it scrolls)
   '<ScrollArea.Corner /> > allows overriding aria-hidden',
   '<ScrollArea.Scrollbar /> > allows overriding aria-hidden',
@@ -702,7 +636,6 @@ export const noActionsRef = [
   '<Form /> > prop: actionsRef > targets only the current Strict Mode registration after name, id, and control replacement',
   '<Form /> > prop: actionsRef > validates a field when the `validate` method is called with the field name',
   '<Form /> > prop: actionsRef > validates the form when the `validate` method is called',
-  '<CheckboxGroup /> > Form > validates an initially empty group through the imperative action',
   '<Field.Root /> > prop: actionsRef > validates a logical field without a mounted control',
   '<Field.Root /> > prop: actionsRef > validates the current control value when the `validate` method is called',
   // They validate through `actionsRef.current.validate()`, which stays `null`.
@@ -746,6 +679,7 @@ export const noStateCallback = [
   'useNumberFieldStepperButton > <NumberField.Increment /> > disabled and read-only states > passes disabled state to className when ',
   '<Collapsible.Root /> > state callbacks > passes state to className and style callbacks',
   '<Switch.Root /> prop: checkedChangeAction > keeps actionError in the render state until the next change starts',
+  '<Checkbox.Root /> prop: checkedChangeAction > keeps actionError in the render state until the next change starts',
 ]
 
 /**
@@ -767,6 +701,7 @@ export const reactOnly = [
  */
 export const noControlledMode = [
   '<Switch.Root /> prop: checkedChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<Checkbox.Root /> prop: checkedChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Collapsible.Root /> > open state > does not change controlled open state without an external update',
   '<Collapsible.Panel /> > prop: hiddenUntilFound > re-collapses the panel when the open state never arrives',
   '<Collapsible.Panel /> > prop: hiddenUntilFound > re-collapses a keyframe panel when the open state never arrives',
@@ -777,15 +712,10 @@ export const noControlledMode = [
   '<NumberField.Input /> > commits dirty text on blur after a cursor key when the controlled value does not mirror it',
   '<Switch.Root /> > Form > preserves Field validation props through canceled changes, submit, and reset',
   // A Tabs root is never controlled: it falls back to an enabled tab when its tab is disabled or removed
-  '<Tabs.Root /> > disabled tabs > continues honoring an initially disabled explicit defaultValue after defaultValue changes',
-  '<Tabs.Root /> > disabled tabs > does not set tabIndex=0 on disabled tabs when they are programmatically selected',
-  '<Tabs.Root /> > prop: onValueChange > does not call onValueChange when a controlled selected tab becomes disabled',
-  '<Tabs.Root /> > prop: onValueChange > keeps a roving focus entry point when a controlled selected tab is removed',
   '<Tabs.List /> > roving focus after tab removal > can fall back to a tab that is focusable when disabled',
   '<Tabs.List /> > roving focus after tab removal > keeps tracking a successor through subsequent removals',
   // The arrow key checks `c`, and the group's `value="b"` is not written again: once `c` leaves,
   // no radio is checked and the stop falls back to the first.
-  '<RadioGroup /> > item removal > moves the tab stop to the checked radio when the highlighted radio is removed',
 ]
 
 /**
@@ -832,14 +762,8 @@ export const reactPortal = [
   '<Slider.Label /> > focuses the thumb in its shadow root when the outer document has a matching ID',
   '<Slider.Label /> > focuses a thumb in the light DOM from a label in a shadow root',
   // The portaled radio is outside its RadioGroup and Field in the document, so it joins neither.
-  '<RadioGroup /> > Form > includes a context-portaled radio without native form association in onFormSubmit',
   // A checkbox or a Field portaled out of its group or Form joins neither: the submitted value
   // leaves it out, or the Form has no field.
-  '<CheckboxGroup /> > Form values > includes a group fully portaled outside the form element',
-  '<CheckboxGroup /> > Form values > includes a context-portaled checkbox without native form association',
-  '<CheckboxGroup /> > Form values > includes a portaled checkbox explicitly associated with the Form',
-  '<CheckboxGroup /> > Form > validates and focuses required portaled checkboxes within the form',
-  '<RadioGroup /> > Form > includes a group fully portaled outside the form element in onFormSubmit',
   '<Form /> > keeps the registration-order focus fallback stable across disconnected trees',
 ]
 
@@ -915,7 +839,6 @@ export const composedPathRouting = [
  */
 const absentPartKeepsElementInBrowser = [
   '<Avatar.Image /> > animations > applies data-ending-style before unmount',
-  '<CheckboxGroup /> > Form > focuses the first checkbox when the field receives an error from Form',
 ]
 
 /** The divergences of a jsdom run. */
