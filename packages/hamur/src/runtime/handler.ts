@@ -275,6 +275,8 @@ import { cacheFetch } from "../server/fetch-cache.ts"
 import "../server/app-side.ts"
 import { createForwardedCookies, flushSignedCookies, type ForwardedCookies } from "../server/cookie.ts"
 import { isDraftRequest, readDraftMode } from "../server/draft.ts"
+import { FILE_ONLY } from "../shared/file-only.ts"
+import { useRuntimeEnv } from "../server/runtime-env.ts"
 import { isHtmlString } from "../server/html.ts"
 import {
   acceptsHtml,
@@ -1869,6 +1871,37 @@ export function createAppHandler({
     return notFoundTable.match(url.pathname)
   }
 
+  /** A file-only page whose URL reached the server: the file a request from outside gets for the page's canonical path, else a 500 that names the missing file. */
+  async function fileOnlyAnswer(event: HamurEvent, url: URL, page: TableMatch): Promise<Response> {
+    const asked = new URL(url)
+    asked.search = ""
+    if (page.canonical) asked.pathname = `${baseURL.replace(/\/+$/, "")}${page.canonical}`
+    const request = new Request(asked, {
+      method: event.method === "HEAD" ? "HEAD" : "GET",
+      headers: event.request.headers,
+    })
+    let answer: Response | undefined
+    if (files) answer = await servePublic(request, { ...files, baseURL })
+    else if (runtime.name === "cloudflare") {
+      // An in-process $fetch has no env of its own; the platform's env holds the binding.
+      const binding = (runtimeInfo(event).env?.ASSETS ??
+        (useRuntimeEnv() as unknown as Record<string, unknown>).ASSETS) as
+        { fetch(request: Request): Promise<Response> } | undefined
+      if (typeof binding?.fetch === "function") {
+        answer = await binding.fetch(request)
+        if (answer.status === 404) {
+          await answer.body?.cancel().catch(() => {})
+          answer = undefined
+        }
+      }
+    }
+    if (answer) return answer
+    throw new DiagnosticError(
+      "HAMUR_E2122",
+      `${asked.pathname} is a prerendered page whose file this server could not read; its code is not in this server bundle. Deploy .output/public with .output/server`,
+    )
+  }
+
   /**
    * `cached`: a route rule caches the document, so it carries no `traceparent` meta. `formPost`: the handler of a form
    * post already ran. `marked`: the request is the static 404 page, which shows the root not-found component. `lostOnly`:
@@ -1911,6 +1944,7 @@ export function createAppHandler({
     const serverRendered = chosen.mode !== false
     const caught = serverRendered ? boundaryCatch(chain, normalizeError) : undefined
     if (page) await refuseUnlisted(page, fixedSource, caught)
+    if (page && !caught?.failure && modules.at(-1)?.default === FILE_ONLY) return fileOnlyAnswer(event, url, page)
     const route = await resolveSearch(resolved, modules, caught)
     const rewritten = rewriteOf(event)
     if (rewritten) route.mask = rewritten.from

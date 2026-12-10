@@ -830,6 +830,35 @@ if (!findWorkerd()) {
     }
   }, 120_000)
 
+  test("with run_worker_first: true a prerendered page left out of the Worker answers its file through env.ASSETS, also to a $fetch from a server route", async () => {
+    const text = "about-page-text-only-the-page-module-has"
+    const app = await createApp(
+      {
+        "app/pages/index.ts": `export default () => "home";`,
+        "app/pages/about.ts": `export default () => "<h1>${text}</h1>";`,
+        "/via": `import { $fetch } from "hamur/server";\nexport default async () => new Response(await $fetch("/about", { responseType: "text", headers: { accept: "text/html" } }), { headers: { "content-type": "text/plain" } });`,
+      },
+      `export default { framework: "fake", preset: "cloudflare", cloudflare: { runWorkerFirst: true }, routeRules: { "/about": { prerender: true } } };`,
+    )
+    let served: Awaited<ReturnType<typeof serveWorkerd>> | undefined
+    try {
+      await linkPackages(app.root)
+      const { report } = await build(await createContext({ rootDir: app.root }))
+      expect(report.routes.find((route) => route.path === "/about")!.serverModule).toBe(false)
+      expect(await Bun.file(join(app.root, ".output/server/index.mjs")).text()).not.toContain(text)
+      const file = await Bun.file(join(app.root, ".output/public/about/index.html")).text()
+      expect(file).toContain(text)
+      served = await serveWorkerd(app.root)
+      const about = await fetch(`${served.origin}/about`, { headers: { accept: "text/html" } })
+      expect([about.status, await about.text()]).toEqual([200, file])
+      const via = await fetch(`${served.origin}/via`)
+      expect([via.status, await via.text()]).toEqual([200, file])
+    } finally {
+      await served?.stop()
+      await app.cleanup()
+    }
+  }, 120_000)
+
   test("an exact basicAuth rule under trailingSlash always answers 401 at /admin/, which the assets would otherwise serve", async () => {
     const app = await createApp(
       {

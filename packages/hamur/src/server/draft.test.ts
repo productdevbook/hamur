@@ -2,16 +2,8 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bu
 import { defineCachedFunction, cachedHandler } from "./cache.ts"
 import { flushSignedCookies, getCookie, setCookie } from "./cookie.ts"
 import { configureAppKey } from "./crypto/app-key.ts"
-import {
-  DRAFT_COOKIE,
-  DRAFT_KEY_MISSING,
-  DRAFT_MAX_AGE,
-  isDraftRequest,
-  readDraftMode,
-  setDraftBypass,
-  useDraftMode,
-  VERCEL_BYPASS_COOKIE,
-} from "./draft.ts"
+import { DRAFT_COOKIE, isDraftRequest, readDraftMode, VERCEL_BYPASS_COOKIE } from "./draft.ts"
+import { DRAFT_KEY_MISSING, DRAFT_MAX_AGE, setDraftBypass, useDraftMode } from "./draft-mode.ts"
 import { createEvent, eventInternals } from "./event.ts"
 import { runHandler } from "./handler.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"

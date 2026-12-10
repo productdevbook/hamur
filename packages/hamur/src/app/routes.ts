@@ -28,6 +28,7 @@ import type { HeadInput } from "./head.ts"
 import type { AppRule } from "../shared/route-rules.ts"
 import { isListed, type FixedParams } from "../shared/fixed-params.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { FILE_ONLY } from "../shared/file-only.ts"
 
 export interface LazyRoute {
   name: string
@@ -362,6 +363,7 @@ export function loadModules(chain: LazyRoute[], retry = true): Promise<PageModul
   return Promise.all(
     chain.map(async (route) => {
       const module = await loadChunk(route.component, retry, (loaded) => {
+        if (loaded.default === FILE_ONLY) return
         if (loaded.default === undefined)
           throw new DiagnosticError(
             "HAMUR_E3060",

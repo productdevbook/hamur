@@ -5243,6 +5243,15 @@ export const DIAGNOSTICS = {
     cause: "`HAMUR_APP_CDN_URL` is set to something that is not an absolute `http` or `https` URL.",
     fix: 'Set it to a URL such as `"https://cdn.example.com/"`, set it to an empty string for no CDN, or unset it to use `app.cdnURL`.',
   },
+  HAMUR_E2122: {
+    title: "A prerendered page's file is missing beside a server bundle that left the page out",
+    messages: [
+      "<path> is a prerendered page whose file this server could not read; its code is not in this server bundle. Deploy .output/public with .output/server",
+    ],
+    cause:
+      "The build served this page as its prerendered file only, so the server bundle holds no code to render it, and the server found no file for its URL: `.output/public` and `.output/server` come from different builds, or the public files were not deployed.",
+    fix: "Deploy `.output/public` and `.output/server` of the same build together.",
+  },
   HAMUR_W3001: {
     title: "A page's transition meta is not a value Hamur reads",
     messages: [

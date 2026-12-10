@@ -231,6 +231,7 @@ async function buildOnce(
     }
     for (const file of outputs.analyzed ?? []) out.line(`Wrote ${relative(process.cwd(), file) || file}`)
     if (hamur.prerenderSummary) out.line(hamur.prerenderSummary)
+    if (hamur.fileOnlySummary) out.line(hamur.fileOnlySummary)
     if (docker)
       await writeDockerFiles(hamur.options.rootDir, docker, out.line, {
         http3: flag(process.env, "HAMUR_HTTP3", hamur.options.server.http3),

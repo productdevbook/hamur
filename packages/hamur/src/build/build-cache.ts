@@ -42,13 +42,15 @@ interface StoredInputs {
   inputs: Record<string, string>
   /** The real `rootDir` of a build whose output holds it, which restores only there. */
   root?: string
+  /** Whether the stored server build holds `useDraftMode`; a page served as a file only needs it to be false. */
+  draftMode?: boolean
 }
 
 export interface BuildCache {
   key: string
   /** Extracts the archive into `outputDir` when every stored input hashes as before and the listed files are the stored ones; else says why not. */
-  restore(): Promise<{ restored: true } | { restored: false; reason: string }>
-  store(metafiles: Array<Bun.BuildMetafile | undefined>): Promise<void>
+  restore(): Promise<{ restored: true; draftMode: boolean } | { restored: false; reason: string }>
+  store(metafiles: Array<Bun.BuildMetafile | undefined>, draftMode: boolean): Promise<void>
 }
 
 /**
@@ -275,13 +277,14 @@ const isHashes = (value: unknown): value is Record<string, string> =>
 
 function isStored(value: unknown): value is StoredInputs {
   if (typeof value !== "object" || value === null) return false
-  const { parts, files, inputs, root } = value as Record<string, unknown>
+  const { parts, files, inputs, root, draftMode } = value as Record<string, unknown>
   return (
     isHashes(parts) &&
     Array.isArray(files) &&
     files.every((file) => typeof file === "string") &&
     isHashes(inputs) &&
-    (root === undefined || typeof root === "string")
+    (root === undefined || typeof root === "string") &&
+    (draftMode === undefined || typeof draftMode === "boolean")
   )
 }
 
@@ -423,9 +426,9 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
       }
       const now = new Date()
       await utimes(archive, now, now).catch(() => {})
-      return { restored: true as const }
+      return { restored: true as const, draftMode: stored.draftMode ?? true }
     },
-    async store(metafiles) {
+    async store(metafiles, draftMode) {
       const hashes = new Map(known)
       const built = builtInputs(hamur, metafiles).filter((file) => !known.has(file) && !isGenerated(file))
       // a file under the output, build or cache directory is written by a build; what it is made from is in the key or the inputs
@@ -460,7 +463,7 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
         )
         await Bun.write(
           `${index}.tmp-${suffix}`,
-          `${JSON.stringify({ parts, files: listed.map(shown), inputs, ...(root ? { root } : {}) } satisfies StoredInputs)}\n`,
+          `${JSON.stringify({ parts, files: listed.map(shown), inputs, ...(root ? { root } : {}), draftMode } satisfies StoredInputs)}\n`,
         )
         await rename(`${index}.tmp-${suffix}`, index)
       } catch (error) {

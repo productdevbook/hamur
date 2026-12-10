@@ -4,6 +4,7 @@ import { getPreset } from "../presets/index.ts"
 import { createRouteRules } from "../shared/route-rules.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
+import { isFileOnly } from "./file-only.ts"
 import { pageComponentFile } from "./server-only-pages.ts"
 import { importPath } from "./paths.ts"
 
@@ -38,9 +39,10 @@ function records(routes: RouteRecord[]): RouteRecord[] {
 }
 
 function moduleFiles(hamur: HamurContext, route: RouteRecord): string[] {
+  const fileOnly = isFileOnly(hamur, route)
   const files = [
-    pageComponentFile(hamur, route, "server"),
-    route.loader,
+    fileOnly ? undefined : pageComponentFile(hamur, route, "server"),
+    fileOnly ? undefined : route.loader,
     route.error,
     route.template,
     ...(route.folderConfig ?? []),
@@ -91,6 +93,11 @@ export function serverBundles(hamur: HamurContext): ServerBundles | undefined {
     warnings.push(`build.serverBundles.${id} names no page`)
     branches.delete(id)
   }
+  for (const [route, id] of branchOf)
+    if (!branches.has(id)) {
+      branchOf.delete(route)
+      delete table[route.path]
+    }
   return { dir, main: join(dir, "index.ts"), branches, branchOf, table, warnings }
 }
 

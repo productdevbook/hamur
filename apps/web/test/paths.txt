@@ -692,6 +692,7 @@
 /errors/HAMUR_E2119
 /errors/HAMUR_E2120
 /errors/HAMUR_E2121
+/errors/HAMUR_E2122
 /errors/HAMUR_E3015
 /errors/HAMUR_E3018
 /errors/HAMUR_E3019

@@ -193,16 +193,17 @@ interface BuildReport {
     mode: "script-free" | "spa" | "prerendered" | "cached" | "request"
     firstLoad: { bytes: number; gzip: number; files: string[] }
     navigation?: { bytes: number; gzip: number; files: string[] }
+    serverModule: boolean
   }>
   server: Array<{ path: string; methods: string[] }>
   phases: Record<BuildPhase, { start: number; ms: number }>
   cache: "off" | "miss" | "hit"
 }
 
-type BuildPhase = "scan" | "checks" | "cache" | "client" | "server" | "store" | "prerender" | "output"
+type BuildPhase = "scan" | "checks" | "cache" | "client" | "server" | "store" | "prerender" | "trim" | "output"
 ```
 
-`phases` times the eight stretches of the build: `start` is `performance.now()` at the beginning of the phase, the clock `bun --cpu-prof` starts its samples from, and `ms` its length, both with one decimal. A phase that does not run has `ms: 0`. `cache` is `"off"` without `build.cache` or under `--analyze`, which skips the cache, `"hit"` when the client and server build came from the archive and `"miss"` otherwise.
+`serverModule` is `false` for a page [served as a file only](/build-output#pages-served-as-files-only), whose component and `load` modules the deployed server bundle leaves out. `phases` times the nine stretches of the build; `trim` is the second server build that leaves those pages out, `ms: 0` without one: `start` is `performance.now()` at the beginning of the phase, the clock `bun --cpu-prof` starts its samples from, and `ms` its length, both with one decimal. A phase that does not run has `ms: 0`. `cache` is `"off"` without `build.cache` or under `--analyze`, which skips the cache, `"hit"` when the client and server build came from the archive and `"miss"` otherwise.
 
 ### `HamurHooks`, `TsConfigFile`
 
