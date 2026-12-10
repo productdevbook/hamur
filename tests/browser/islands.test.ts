@@ -461,10 +461,12 @@ for (const [host, first, second] of [
 
     const hydrated = (page: Page, starts: readonly [number, number]) =>
       Promise.all(
-        ([
-          [first, starts[0]],
-          [second, starts[1]],
-        ] as const).map(([library, start]) =>
+        (
+          [
+            [first, starts[0]],
+            [second, starts[1]],
+          ] as const
+        ).map(([library, start]) =>
           page.waitFor(
             () =>
               page.evaluate<string | null>(
@@ -483,16 +485,24 @@ for (const [host, first, second] of [
     })
 
     if (host === "svelte" || host === "angular")
-      browserTest("after a client navigation the next page's islands mount with their own library", target, async (page) => {
-        await page.goto("/")
-        await hydrated(page, [1, 2])
-        await page.evaluate(`window.__kept = true`)
-        await page.click("Other")
-        await page.waitFor(() => heading(page), (value) => value === "Other", "the other page")
-        await hydrated(page, [11, 12])
-        expect(await page.evaluate<boolean>(`window.__kept === true`)).toBe(true)
-        expect(page.problems()).toEqual([])
-      })
+      browserTest(
+        "after a client navigation the next page's islands mount with their own library",
+        target,
+        async (page) => {
+          await page.goto("/")
+          await hydrated(page, [1, 2])
+          await page.evaluate(`window.__kept = true`)
+          await page.click("Other")
+          await page.waitFor(
+            () => heading(page),
+            (value) => value === "Other",
+            "the other page",
+          )
+          await hydrated(page, [11, 12])
+          expect(await page.evaluate<boolean>(`window.__kept === true`)).toBe(true)
+          expect(page.problems()).toEqual([])
+        },
+      )
 
     if (host === "preact")
       browserTest(
@@ -502,9 +512,15 @@ for (const [host, first, second] of [
           await page.goto("/")
           await hydrated(page, [1, 2])
           await page.click("Visible")
-          await page.waitFor(() => heading(page), (value) => value === "Visible", "the visible page")
+          await page.waitFor(
+            () => heading(page),
+            (value) => value === "Visible",
+            "the visible page",
+          )
           expect(
-            await page.evaluate<string | null>(`document.querySelector('[library="react"]')?.getAttribute("on") ?? null`),
+            await page.evaluate<string | null>(
+              `document.querySelector('[library="react"]')?.getAttribute("on") ?? null`,
+            ),
           ).toBe("visible")
           expect(await page.evaluate<boolean>(`document.getElementById("react-counter") === null`)).toBe(true)
           await page.evaluate(`document.getElementById("react-counter")?.scrollIntoView({ block: "center" })`)
@@ -564,7 +580,11 @@ browserDescribe('an angular app under appId "acme" hosting react and vue islands
     await counter(page, "react-counter", 1)
     await counter(page, "vue-counter", 2)
     await page.click("Other")
-    await page.waitFor(() => heading(page), (value) => value === "Other", "the other page")
+    await page.waitFor(
+      () => heading(page),
+      (value) => value === "Other",
+      "the other page",
+    )
     await counter(page, "react-counter", 11)
     await counter(page, "vue-counter", 12)
     expect(await page.evaluate<number>(`document.querySelectorAll("acme-island").length`)).toBe(2)

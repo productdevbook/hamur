@@ -203,7 +203,11 @@ export function createManifest({
     ].flatMap((file) => (file === undefined ? [] : (byEntry.get(realPath(file)) ?? [])))
     const routeChunks = byEntry.get(ROUTE_CHUNKS_INPUT)
     // A dynamic import of a page, a layout or the route table is a navigation's, not this chunk's render.
-    const librariesOf = reachedValues(outputs, reference, new Set([...components, ...(routeChunks ? [routeChunks] : [])]))
+    const librariesOf = reachedValues(
+      outputs,
+      reference,
+      new Set([...components, ...(routeChunks ? [routeChunks] : [])]),
+    )
     const found = new Map<string, Set<string>>()
     const add = (key: string, file: string | undefined) => {
       const chunk = file === undefined ? undefined : byEntry.get(realPath(file))
@@ -217,7 +221,14 @@ export function createManifest({
     const visit = (list: RouteRecord[], owner?: string) => {
       for (const route of list) {
         const key = owner ?? route.name
-        for (const file of [pageFile(route), route.template, route.error, route.notFound, route.outletNotFound, route.pending])
+        for (const file of [
+          pageFile(route),
+          route.template,
+          route.error,
+          route.notFound,
+          route.outletNotFound,
+          route.pending,
+        ])
           add(key, file)
         for (const slot of Object.values(route.slots ?? {})) {
           add(key, slot.default)

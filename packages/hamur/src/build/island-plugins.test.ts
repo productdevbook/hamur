@@ -96,9 +96,15 @@ test("the library of a file: its library folder, a layer's folder, a package's d
 test("an adapter's package and its library's packages are that library's, so an island library's plugins see them", async () => {
   const rootDir = await root()
   const modules = join(rootDir, "node_modules")
-  await pkg(join(modules, "@hamur/adapter-svelte"), { name: "@hamur/adapter-svelte", peerDependencies: { svelte: "*" } })
+  await pkg(join(modules, "@hamur/adapter-svelte"), {
+    name: "@hamur/adapter-svelte",
+    peerDependencies: { svelte: "*" },
+  })
   await pkg(join(modules, "@hamur/adapter-react"), { name: "@hamur/adapter-react", peerDependencies: { react: "*" } })
-  await pkg(join(modules, "@hamur/adapter-solid"), { name: "@hamur/adapter-solid", peerDependencies: { "solid-js": "*" } })
+  await pkg(join(modules, "@hamur/adapter-solid"), {
+    name: "@hamur/adapter-solid",
+    peerDependencies: { "solid-js": "*" },
+  })
   await pkg(join(modules, "svelte"), { name: "svelte" })
   await pkg(join(modules, "vue"), { name: "vue" })
   await pkg(join(modules, "@vue/runtime-core"), { name: "@vue/runtime-core" })
