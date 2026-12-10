@@ -12,5 +12,5 @@ export default function Showcase(): string {
     })
     return `<tr><th scope="row">${file}</th>${cells.join('')}</tr>`
   })
-  return `<main><h1>Examples</h1><table><thead><tr><th></th>${head}</tr></thead><tbody>${rows.join('')}</tbody></table></main>`
+  return `<header><a href="/names">Name it</a></header><main><h1>Examples</h1><table><thead><tr><th></th>${head}</tr></thead><tbody>${rows.join('')}</tbody></table></main>`
 }
