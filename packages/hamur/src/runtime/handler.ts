@@ -1096,10 +1096,11 @@ function routeAssets(manifest: Manifest, chain: LazyRoute[], layout?: string, lo
 function islandAssets(manifest: Manifest, islands: NonNullable<Manifest["islands"]>, keys: string[], lazy: string[]) {
   const chunks = keys.flatMap((key) => islands.chunks[key] ?? [])
   const eager = keys.filter((key) => !lazy.includes(key)).flatMap((key) => islands.chunks[key] ?? [])
+  const { runtime = "" } = islands
   return {
-    entry: islands.runtime,
-    js: chunkClosure(manifest, [islands.runtime, ...islands.js, ...eager.flatMap((chunk) => chunk.js)]).filter(
-      (url) => url !== islands.runtime,
+    entry: runtime,
+    js: chunkClosure(manifest, [runtime, ...islands.js, ...eager.flatMap((chunk) => chunk.js)]).filter(
+      (url) => url !== runtime,
     ),
     css: chunks.flatMap((chunk) => chunk.css),
   }
