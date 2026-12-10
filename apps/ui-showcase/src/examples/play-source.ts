@@ -12,7 +12,12 @@ export interface Mark {
   own: [string, string][]
 }
 
-const IMPORT = /^[ \t]*import \{ play \} from '\.\.\/play'\n/m
+const IMPORT = /^[ \t]*import \{ play \} from '(?:\.\.\/play|\.\/_play)'\n/m
+/** An Angular example's marks: each binding to `play` (`[open]="play.value('Root', 'open')"`) and the class's `play` field. */
+const ANGULAR = /(?:\n[ \t]*| )[[(][\w.-]+[\])]="play\.\w+\([^"]*"(?=[\s>])/g
+const ANGULAR_FIELD = /\{\n[ \t]*protected readonly play = play\n\}/
+/** A tag the marks left with one attribute on lines of its own: `<ng-container\n  hamurDialogRoot\n>`. */
+const ANGULAR_TAG = /<([\w-]+)\n[ \t]*([\w-]+)\n[ \t]*>/g
 const VUE = `v-bind="play('`
 const JSX = `{...play('`
 
@@ -77,7 +82,7 @@ function entries(object: string): [string, string][] {
  * drops the `play` import. A mark on a line of its own gives one attribute per line.
  */
 export function rewriteMarks(code: string, attrs: (mark: Mark) => string[]) {
-  let out = code.replace(IMPORT, '')
+  let out = code.replace(IMPORT, '').replace(ANGULAR, '').replace(ANGULAR_FIELD, '{}').replace(ANGULAR_TAG, '<$1 $2>')
   const next = (from: number) => {
     const v = out.indexOf(VUE, from)
     const j = out.indexOf(JSX, from)

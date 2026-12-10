@@ -20,6 +20,7 @@
     "apps/web",
     "apps/ui",
     "apps/ui-showcase",
+    "apps/ui-examples",
     "tests/ui",
     "tests/ui-upstream/react",
     "tests/ui-upstream/test",

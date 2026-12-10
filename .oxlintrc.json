@@ -27,6 +27,7 @@
     "**/packages/ui-web/**",
     "**/apps/ui/**",
     "**/apps/ui-showcase/**",
+    "**/apps/ui-examples/**",
     "**/tests/ui/**",
     "**/tests/ui-upstream/**",
     "**/scripts/ui/**"

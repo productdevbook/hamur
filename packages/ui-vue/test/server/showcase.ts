@@ -1,7 +1,7 @@
 import { h } from 'vue'
 import type { Component } from 'vue'
 import type { Composition } from './compositions'
-import examplesCss from '../../../../apps/ui-showcase/src/examples.css?inline'
+import examplesCss from '../../../../apps/ui-examples/app/examples.css?inline'
 
 // The site's stylesheet, as the page loads it: an Overflow List's Root is a flex container there,
 // and its controller measures it (and warns when it is not one).
@@ -13,12 +13,15 @@ if (typeof document !== 'undefined' && !document.getElementById('showcase-exampl
 }
 
 /**
- * The Vue showcase examples (`apps/ui-showcase/src/examples/vue`), read where they are, as
+ * The Vue showcase examples (`apps/ui-showcase/src/examples/vue` and `apps/ui-examples/app/islands/vue`), read where they are, as
  * compositions for the server rendering tests. `vitest.config.mts` compiles the single-file
  * components.
  */
 const modules = import.meta.glob<{ default: Component }>(
-  '../../../../apps/ui-showcase/src/examples/vue/*.vue',
+  [
+    '../../../../apps/ui-showcase/src/examples/vue/*.vue',
+    '../../../../apps/ui-examples/app/islands/vue/*.vue',
+  ],
   { eager: true },
 )
 
