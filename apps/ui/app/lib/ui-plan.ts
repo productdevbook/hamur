@@ -159,12 +159,14 @@ export const titleOf = (slug: string) =>
  */
 export const POINTERS: Record<string, string> = { sonner: 'toast' }
 
-/** The slugs still to build: every planned one with no item in `built` and no pointer page. */
-export const soonOf = (built: Set<string>) =>
-  UI_GROUPS.flatMap((g) => g.items).filter((name) => !built.has(name) && !(name in POINTERS))
-
 /** Typography is a page of class examples, not a registry item (BN-331, question 11). */
 export const DOCS_ONLY = new Set(['typography'])
+
+/** The slugs still to build: every planned one with no item in `built`, no pointer page and no docs page. */
+export const soonOf = (built: Set<string>) =>
+  UI_GROUPS.flatMap((g) => g.items).filter(
+    (name) => !built.has(name) && !(name in POINTERS) && !DOCS_ONLY.has(name),
+  )
 
 /**
  * The headless component a styled item wraps where its shadcn name is not Base UI's ID (the docs

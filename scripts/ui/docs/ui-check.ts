@@ -10,6 +10,7 @@
  * - the Dialog preview opens (`data-open`, the theme's popover background) and Escape closes it;
  * - the framework chosen in the header's menu is kept across in-app navigation and a reload;
  * - the Manual tab shows each file of the item's registry JSON, as the JSON has it;
+ * - `/ui/components/typography` is a page of class examples, listed by `/ui/components` and the sidebar;
  * - `/docs/button` links its `/ui` page;
  * - `/ui/installation` has a tab per app of `packages/ui/docs/installation.ts`; a proven app's tab
  *   shows its steps' commands and files as that file has them, an unproven one says so with its
@@ -29,6 +30,7 @@
 import { chromium, type Locator, type Page } from '@playwright/test'
 import { apps, SHADCN, SHADCN_SVELTE_PKG } from '../../../packages/ui/docs/installation.ts'
 import { registry, frameworks } from '../../../packages/ui/registry.ts'
+import { soonOf } from '../../../apps/ui/app/lib/ui-plan.ts'
 import {
   baseTokens,
   registryLayout,
@@ -163,9 +165,42 @@ try {
     `/ui/components lists all ${uiItems.length} items`,
     missing.join(', '),
   )
+  const soon = soonOf(new Set(uiItems.map((e) => e.name))).length
   check(
-    (await page.locator('[data-ui-soon]').count()) > 0,
-    '/ui/components lists the components not built yet as coming soon',
+    (await page.locator('[data-ui-soon]').count()) === soon,
+    `/ui/components lists the ${soon} components not built yet as coming soon`,
+    `${await page.locator('[data-ui-soon]').count()} listed`,
+  )
+
+  check(
+    (await page.locator('[data-ui-docs-only="typography"]').count()) === 1 &&
+      (await page.locator('[data-ui-soon="typography"]').count()) === 0,
+    '/ui/components links the Typography docs page and no longer lists it as coming soon',
+  )
+
+  // Typography: a page of class examples, no registry item.
+  const typography = await page.goto(at('/ui/components/typography'))
+  check(typography?.status() === 200, '/ui/components/typography is served', `status ${typography?.status()}`)
+  const samples = await attrs(page.locator('[data-ui-typography]'), 'data-ui-typography')
+  const wantSamples = ['h1', 'h2', 'h3', 'h4', 'p', 'blockquote', 'inline-code', 'lead', 'large', 'small', 'muted', 'list', 'table']
+  check(
+    wantSamples.every((id) => samples.includes(id)),
+    '/ui/components/typography shows its class examples',
+    samples.join(', '),
+  )
+  const styled = await page
+    .locator('[data-ui-typography="h1"] h1')
+    .evaluate((el) => Number.parseFloat((globalThis as unknown as PageGlobals).getComputedStyle(el).fontSize))
+    .catch(() => 0)
+  check(styled >= 32, '/ui/components/typography: the h1 example is styled by its classes', `${styled}px`)
+  check(
+    (await page.locator('.ds-side a[href="/ui/components/typography"]').count()) > 0,
+    'the UI sidebar links /ui/components/typography',
+  )
+  check(
+    (await page.locator('[data-ui-typography="inline-code"] code').count()) === 1 &&
+      (await page.locator('[data-ui-typography="table"] th').count()) === 2,
+    '/ui/components/typography renders its inline code and table',
   )
 
   // The landing: every item linked by group, and its preview's examples live.
