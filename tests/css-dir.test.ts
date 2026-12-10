@@ -11,17 +11,19 @@ afterAll(async () => {
 })
 
 const css = (name: string) =>
-  `.${name}:dir(rtl){top:0}.${name}:is(.a,.b):dir(ltr){top:1px}.${name}:where(:dir(rtl)){top:2px}.${name}:not(:dir(ltr)){top:3px}.${name}{&:dir(rtl){left:4px}}`
+  `.${name}:dir(rtl){top:0}.${name}:is(.a,.b):dir(ltr){top:1px}.${name}:where(:dir(rtl)){top:2px}.${name}:not(:dir(ltr)){top:3px}.${name}{&:dir(rtl){left:4px}}` +
+  `.${name}-l{inset-inline-start:1px;inset-inline-end:2px;border-start-start-radius:3px;transition:opacity 1s,inset-inline-start 1s}`
 
 const written = (name: string) => [
-  `.${name}:dir(rtl)`,
+  `.${name}:dir(rtl){top:0}`,
   `.${name}:is(.a,.b):dir(ltr)`,
   `.${name}:where(:dir(rtl))`,
   `.${name}:not(:dir(ltr))`,
   `.${name}:dir(rtl){left:4px}`,
+  `.${name}-l{inset-inline-start:1px;inset-inline-end:2px;border-start-start-radius:3px;transition:opacity 1s,inset-inline-start 1s}`,
 ]
 
-test("hamur build keeps :dir() as written in a stylesheet, a CSS module and ?inline", async () => {
+test("hamur build keeps :dir() and logical properties as written in a stylesheet, a CSS module and ?inline", async () => {
   const app = await createApp({
     "app/pages/page.css": css("page"),
     "app/pages/part.module.css": css("part"),
@@ -33,10 +35,8 @@ test("hamur build keeps :dir() as written in a stylesheet, a CSS module and ?inl
   await build(await createContext({ rootDir: app.root }))
   const text = await outputText(join(app.root, ".output/public"))
   expect(text).not.toContain(":lang(")
-  expect(text).not.toContain(":dirx-")
-  for (const name of ["page", "text"]) {
-    expect(text).toContain(`.${name}:dir(rtl){top:0}`)
-    for (const selector of written(name)) expect(text).toContain(selector)
-  }
+  expect(text).not.toMatch(/:dirx-|-hamur-(?:inset|border)/)
+  for (const name of ["page", "text"]) for (const selector of written(name)) expect(text).toContain(selector)
   expect(text).toMatch(/\.[\w-]*part[\w-]*:dir\(rtl\)\{top:0\}/)
+  expect(text).toMatch(/-l\{inset-inline-start:1px;inset-inline-end:2px;border-start-start-radius:3px/)
 }, 60_000)
