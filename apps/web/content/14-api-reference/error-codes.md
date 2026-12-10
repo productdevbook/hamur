@@ -899,6 +899,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E4609](/errors/HAMUR_E4609) | A component with a :not() selector cannot be a client or server wrapper |  |
 | [HAMUR_E4610](/errors/HAMUR_E4610) | An Angular inject function or component of Hamur is used outside a Hamur app |  |
 | [HAMUR_E4611](/errors/HAMUR_E4611) | A Angular Link to a named route is rendered in an island |  |
+| [HAMUR_E4612](/errors/HAMUR_E4612) | An Angular package in the workspace is not compiled ahead of time |  |
 
 ## @hamur/adapter-qwik (4701 – 4800)
 

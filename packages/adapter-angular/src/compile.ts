@@ -377,6 +377,10 @@ const errorsOf = (ng: Angular, diagnostics: readonly ts.Diagnostic[], rootDir: s
     .filter((diagnostic) => diagnostic.category === ng.ts.DiagnosticCategory.Error)
     .map((diagnostic) => diagnosticProblem(ng.ts, diagnostic, rootDir))
 
+/** The lines of one message: an error that more than one check found is listed once. */
+const linesOf = (problems: readonly Problem[]): string =>
+  [...new Set(problems.map((problem) => problem.line))].join("\n")
+
 /** The errors that belong to no file's own check. */
 const programErrors = (ng: Angular, program: AngularCli.NgtscProgram, rootDir: string): Problem[] =>
   errorsOf(ng, [...program.getNgOptionDiagnostics(), ...program.getNgStructuralDiagnostics()], rootDir)
@@ -472,7 +476,7 @@ async function emitProgram(
         ...(check?.(program.getTsProgram()) ?? []),
       ]
     : []
-  if (problems.length) throw new DiagnosticError("HAMUR_E4605", problems.map((problem) => problem.line).join("\n"))
+  if (problems.length) throw new DiagnosticError("HAMUR_E4605", linesOf(problems))
   // A load file's `#server` pulls `server/` into the program; its emit must not replace the server files in the client build.
   const server = `${real(join(rootDir, "server"))}${sep}`
   emitOnly(program, (file, text) => emits(file, text) && !file.startsWith(server))
@@ -772,7 +776,7 @@ export class AngularDevProgram {
     if (this.failure) throw this.failure
     if (!this.texts.has(path)) return undefined
     const problems = await this.problemsOf(path)
-    if (problems.length) throw new DiagnosticError("HAMUR_E4605", problems.map((problem) => problem.line).join("\n"))
+    if (problems.length) throw new DiagnosticError("HAMUR_E4605", linesOf(problems))
     return this.files.get(path)
   }
 
@@ -1085,6 +1089,7 @@ ${fields.map((field) => `  ${field}: unknown = undefined;`).join("\n")}
 
 /** The emitted code of a file of the program, of a module the adapter generated, or the wrapper of a client-only or server-only component; any other `.ts` goes on through the chain. */
 export function compileStep(ctx: AdapterBuildContext): AdapterTransform {
+  const reported = new WeakSet<object>()
   let files: Promise<Map<string, AngularEmit>> | undefined
   const dev = ctx.dev ? angularDevProgram(ctx) : undefined
   const key = `${ctx.rootDir}\0${ctx.buildDir}`
@@ -1118,16 +1123,52 @@ export function compileStep(ctx: AdapterBuildContext): AdapterTransform {
         return { code: emitted.code, ...(emitted.map ? { map: emitted.map } : {}), loader: "js" }
       }
       let emitted: AngularEmit | undefined
-      if (dev) emitted = await dev.load(real(id))
-      else {
-        files ??= angularProgram(ctx)
-        emitted = (await files).get(real(id))
+      try {
+        if (dev) emitted = await dev.load(real(id))
+        else {
+          files ??= angularProgram(ctx)
+          emitted = (await files).get(real(id))
+        }
+      } catch (error) {
+        // Every module of the build awaits the same failed program; the build reports its error once.
+        if (reported.has(error as object)) return undefined
+        reported.add(error as object)
+        throw error
       }
-      if (!emitted) return undefined
+      if (!emitted) {
+        if (ctx.target === "client") uncompiledDecorators(ctx, real(id), source)
+        return undefined
+      }
       const code = ctx.hmr ? rewriteHmrInitializer(emitted.code, ctx.target, devBases.get(key) ?? "/") : emitted.code
       return { code, ...(emitted.map ? { map: emitted.map } : {}), loader: "js" }
     },
   }
+}
+
+const ANGULAR_CORE = /from\s*["']@angular\/core["']/
+
+/** The `package.json` that holds `file`, the nearest one above it. */
+function packageOf(file: string): { dir: string; name: string } | undefined {
+  for (let dir = dirname(file); ; dir = dirname(dir)) {
+    try {
+      const { name } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: string }
+      return { dir, name: name ?? dir }
+    } catch {
+      if (dirname(dir) === dir) return undefined
+    }
+  }
+}
+
+/** A file with Angular decorators that the program did not compile would reach the browser as JIT code, which Angular's runtime cannot run. */
+function uncompiledDecorators(ctx: AdapterBuildContext, file: string, source: string): void {
+  if (/\.(?:d|test)\.[cm]?ts$/.test(file) || !DECORATED.test(source) || !ANGULAR_CORE.test(source)) return
+  if (file.startsWith(`${real(join(ctx.rootDir, "server"))}${sep}`)) return
+  const owner = packageOf(file)
+  const root = real(ctx.rootDir)
+  throw new DiagnosticError(
+    "HAMUR_E4612",
+    `${owner?.name ?? "A package"}: ${shown(root, file)} has Angular decorators but is not compiled ahead of time; list @angular/core in the dependencies or peerDependencies of ${owner ? shown(root, join(owner.dir, "package.json")) : "its package.json"}`,
+  )
 }
 
 /** The package may be reached through a symlink, so the client runtime is matched by its path's tail and the import is relative to it. */

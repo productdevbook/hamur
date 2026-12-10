@@ -348,7 +348,12 @@ export function renderIsland(
       `Island ${name} on a fully hydrated page: use defineLazyHydrationComponent for a component that hydrates later, or set meta.hydrate: "islands"`,
     )
   if (!key)
-    throw new DiagnosticError("HAMUR_E3035", `Island component of ${page.file} is not in app/islands/; move it there`)
+    throw new DiagnosticError(
+      "HAMUR_E3035",
+      page.file
+        ? `Island component of ${page.file} is not in app/islands/; move it there`
+        : `Island ${name} is not in app/islands/; move it there`,
+    )
   const trigger = directiveOf(name, on, page.directives ?? [])
   if (slot && trigger === "only")
     throw new DiagnosticError(
