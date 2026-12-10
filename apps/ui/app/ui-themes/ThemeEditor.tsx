@@ -12,8 +12,8 @@
  */
 import { VisAxis, VisGroupedBar } from '@unovis/react'
 import { useMemo, useState } from 'react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Badge } from '@hamur/ui/react/badge'
+import { Button } from '@hamur/ui/react/button'
 import {
   Card,
   CardContent,
@@ -21,9 +21,9 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card'
-import { ChartContainer, type ChartConfig } from '@/components/ui/chart'
-import { Checkbox } from '@/components/ui/checkbox'
+} from '@hamur/ui/react/card'
+import { ChartContainer, type ChartConfig } from '@hamur/ui/react/chart'
+import { Checkbox } from '@hamur/ui/react/checkbox'
 import {
   Dialog,
   DialogClose,
@@ -33,9 +33,9 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+} from '@hamur/ui/react/dialog'
+import { Input } from '@hamur/ui/react/input'
+import { Label } from '@hamur/ui/react/label'
 import {
   Select,
   SelectContent,
@@ -43,10 +43,10 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
-import { Slider } from '@/components/ui/slider'
-import { Switch } from '@/components/ui/switch'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+} from '@hamur/ui/react/select'
+import { Slider } from '@hamur/ui/react/slider'
+import { Switch } from '@hamur/ui/react/switch'
+import { Tabs, TabsList, TabsTrigger } from '@hamur/ui/react/tabs'
 import { Code, useCopyText } from '../components/LivePreview'
 import { Command } from '../components/UiLayout'
 import { useTheme } from '../lib/theme'

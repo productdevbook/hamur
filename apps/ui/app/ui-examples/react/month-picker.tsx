@@ -8,7 +8,7 @@ import {
   MonthPickerPortal,
   MonthPickerPositioner,
   MonthPickerTrigger,
-} from '@/components/ui/month-picker'
+} from '@hamur/ui/react/month-picker'
 
 export default function MonthPickerDemo() {
   return (

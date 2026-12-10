@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button'
+import { Button } from '@hamur/ui/react/button'
 import {
   DataTable,
   DataTableColumnHeader,
@@ -8,7 +8,7 @@ import {
   DataTableViewOptions,
   createDataTableColumnHelper,
   useDataTable,
-} from '@/components/ui/data-table'
+} from '@hamur/ui/react/data-table'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,8 +17,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
+} from '@hamur/ui/react/dropdown-menu'
+import { Input } from '@hamur/ui/react/input'
 
 interface Payment {
   id: string

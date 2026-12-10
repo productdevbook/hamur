@@ -1,4 +1,4 @@
-import { AspectRatio } from '@/components/ui/aspect-ratio'
+import { AspectRatio } from '@hamur/ui/react/aspect-ratio'
 
 export default function AspectRatioDemo() {
   return (

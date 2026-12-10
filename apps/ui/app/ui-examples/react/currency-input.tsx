@@ -2,8 +2,8 @@ import {
   CurrencyInput,
   CurrencyInputInput,
   CurrencyInputSymbol,
-} from '@/components/ui/currency-input'
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
+} from '@hamur/ui/react/currency-input'
+import { Field, FieldDescription, FieldLabel } from '@hamur/ui/react/field'
 
 export default function CurrencyInputDemo() {
   return (

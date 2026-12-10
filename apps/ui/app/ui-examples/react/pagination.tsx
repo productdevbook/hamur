@@ -6,7 +6,7 @@ import {
   PaginationLink,
   PaginationNext,
   PaginationPrevious,
-} from '@/components/ui/pagination'
+} from '@hamur/ui/react/pagination'
 
 export default function PaginationDemo() {
   return (

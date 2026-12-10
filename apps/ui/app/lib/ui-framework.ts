@@ -6,8 +6,8 @@
  * address, so a /ui page never shows a stale one. The prerendered HTML knows neither, so the first
  * render (hydration) uses React, as `useFrameworkParam` does.
  */
+import { useRoute, useRouter } from '@hamur/adapter-react'
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
 import { track } from '../../../ui-showcase/src/api'
 import { frameworkById, frameworks } from '../../../ui-showcase/src/site'
 
@@ -29,37 +29,32 @@ function store(id: string) {
   }
 }
 
+const withoutFramework = () => {
+  const url = new URL(window.location.href)
+  url.searchParams.delete('framework')
+  return url.pathname + url.search + url.hash
+}
+
 export function useUiFramework() {
-  const [params, setParams] = useSearchParams()
-  const navigate = useNavigate()
+  const route = useRoute()
+  const { navigate } = useRouter()
   const [chosen, setChosen] = useState<string | null>(null)
-  const fromUrl = params.get('framework')
+  const param = route.query.framework
+  const fromUrl = typeof param === 'string' ? param : null
   useEffect(() => {
     if (fromUrl && frameworkById(fromUrl)) store(fromUrl)
     setChosen(stored())
-    if (fromUrl !== null) {
-      const next = new URLSearchParams(window.location.search)
-      next.delete('framework')
-      const search = next.size > 0 ? `?${next}` : ''
-      void navigate(
-        { pathname: window.location.pathname, search, hash: window.location.hash },
-        { replace: true, preventScrollReset: true },
-      )
-    }
+    if (fromUrl !== null) void navigate(withoutFramework(), { replace: true, shallow: true, scroll: false })
   }, [fromUrl, navigate])
   const fw = (chosen && frameworkById(chosen)) || frameworks[0]
   const set = useCallback(
     (id: string) => {
       store(id)
       setChosen(id)
-      if (params.has('framework')) {
-        const next = new URLSearchParams(params)
-        next.delete('framework')
-        setParams(next, { replace: true, preventScrollReset: true })
-      }
+      if (fromUrl !== null) void navigate(withoutFramework(), { replace: true, shallow: true, scroll: false })
       track('framework_switch', { framework: id })
     },
-    [params, setParams],
+    [fromUrl, navigate],
   )
   return [fw, set] as const
 }

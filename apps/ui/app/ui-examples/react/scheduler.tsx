@@ -18,7 +18,7 @@ import {
   SchedulerRowHeader,
   SchedulerSlot,
   SchedulerTodayButton,
-} from '@/components/ui/scheduler'
+} from '@hamur/ui/react/scheduler'
 
 const initialEvents: SchedulerEventData[] = [
   { id: 'planning', title: 'Planning', start: '2026-11-09T10:00', end: '2026-11-09T11:30' },

@@ -1,6 +1,6 @@
 import type * as React from 'react'
-import { Button } from '@/components/ui/button'
-import { ButtonGroup } from '@/components/ui/button-group'
+import { Button } from '@hamur/ui/react/button'
+import { ButtonGroup } from '@hamur/ui/react/button-group'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,7 +13,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@hamur/ui/react/dropdown-menu'
 
 function Icon({ children }: { children: React.ReactNode }) {
   return (

@@ -1,4 +1,4 @@
-import { Timer, TimerLabel, TimerTrigger, TimerValue } from '@/components/ui/timer'
+import { Timer, TimerLabel, TimerTrigger, TimerValue } from '@hamur/ui/react/timer'
 
 export default function TimerDemo() {
   return (

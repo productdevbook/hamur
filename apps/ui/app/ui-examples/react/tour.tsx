@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react'
 import type { TourStep } from '@hamur/ui-react/tour'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Button } from '@hamur/ui/react/button'
+import { Input } from '@hamur/ui/react/input'
 import {
   Tour,
   TourArrow,
@@ -17,7 +17,7 @@ import {
   TourSpotlight,
   TourTitle,
   TourTrigger,
-} from '@/components/ui/tour'
+} from '@hamur/ui/react/tour'
 
 interface Copy {
   title: string

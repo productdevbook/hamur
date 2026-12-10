@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button'
+import { Button } from '@hamur/ui/react/button'
 import {
   Card,
   CardContent,
@@ -6,10 +6,10 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+} from '@hamur/ui/react/card'
+import { Input } from '@hamur/ui/react/input'
+import { Label } from '@hamur/ui/react/label'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@hamur/ui/react/tabs'
 
 export default function TabsDemo() {
   return (

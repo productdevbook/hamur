@@ -7,7 +7,7 @@ import {
   MeterGroupLabel,
   MeterGroupTrack,
   MeterGroupValue,
-} from '@/components/ui/meter-group'
+} from '@hamur/ui/react/meter-group'
 
 const kinds = ['Apps', 'Photos', 'System']
 

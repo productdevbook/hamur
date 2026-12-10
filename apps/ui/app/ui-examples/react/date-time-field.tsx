@@ -2,8 +2,8 @@ import {
   DateTimeField,
   DateTimeFieldClear,
   DateTimeFieldInput,
-} from '@/components/ui/date-time-field'
-import { Field, FieldLabel } from '@/components/ui/field'
+} from '@hamur/ui/react/date-time-field'
+import { Field, FieldLabel } from '@hamur/ui/react/field'
 
 // shadcn has no Date Time Field; its box is the Input's, its segments the text inside.
 export default function DateTimeFieldDemo() {

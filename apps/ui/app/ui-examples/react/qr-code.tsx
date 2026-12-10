@@ -4,7 +4,7 @@ import {
   QrCodeFrame,
   QrCodeOverlay,
   QrCodePattern,
-} from '@/components/ui/qr-code'
+} from '@hamur/ui/react/qr-code'
 
 export default function QrCodeDemo() {
   return (

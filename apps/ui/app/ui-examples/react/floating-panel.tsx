@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button'
+import { Button } from '@hamur/ui/react/button'
 import {
   FloatingPanel,
   FloatingPanelBody,
@@ -12,7 +12,7 @@ import {
   FloatingPanelResizeHandle,
   FloatingPanelTitle,
   FloatingPanelTrigger,
-} from '@/components/ui/floating-panel'
+} from '@hamur/ui/react/floating-panel'
 
 export default function FloatingPanelDemo() {
   return (

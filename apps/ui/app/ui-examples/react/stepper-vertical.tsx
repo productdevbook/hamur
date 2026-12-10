@@ -10,7 +10,7 @@ import {
   StepperSeparator,
   StepperTitle,
   StepperTrigger,
-} from '@/components/ui/stepper'
+} from '@hamur/ui/react/stepper'
 
 const steps = [
   {

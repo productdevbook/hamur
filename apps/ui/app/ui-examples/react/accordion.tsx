@@ -3,7 +3,7 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from '@/components/ui/accordion'
+} from '@hamur/ui/react/accordion'
 
 export default function AccordionDemo() {
   return (

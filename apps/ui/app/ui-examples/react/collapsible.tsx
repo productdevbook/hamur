@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { Button } from '@/components/ui/button'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Button } from '@hamur/ui/react/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@hamur/ui/react/collapsible'
 
 export default function CollapsibleDemo() {
   const [isOpen, setIsOpen] = React.useState(false)

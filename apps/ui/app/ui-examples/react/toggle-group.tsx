@@ -1,5 +1,5 @@
 import type * as React from 'react'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { ToggleGroup, ToggleGroupItem } from '@hamur/ui/react/toggle-group'
 
 function Icon({ children }: { children: React.ReactNode }) {
   return (

@@ -6,7 +6,7 @@ import {
   SelectLabel,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
+} from '@hamur/ui/react/select'
 
 const items = [
   { label: 'Apple', value: 'apple' },

@@ -1,4 +1,4 @@
-import { Kbd, KbdGroup } from '@/components/ui/kbd'
+import { Kbd, KbdGroup } from '@hamur/ui/react/kbd'
 
 export default function KbdDemo() {
   return (

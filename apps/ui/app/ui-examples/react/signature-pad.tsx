@@ -1,4 +1,4 @@
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldLabel } from '@hamur/ui/react/field'
 import {
   SignaturePad,
   SignaturePadClear,
@@ -7,7 +7,7 @@ import {
   SignaturePadRedo,
   SignaturePadStrokes,
   SignaturePadUndo,
-} from '@/components/ui/signature-pad'
+} from '@hamur/ui/react/signature-pad'
 
 // shadcn has no Signature Pad; the Control is the Input's box and Undo, Redo and Clear are the Button's.
 export default function SignaturePadDemo() {

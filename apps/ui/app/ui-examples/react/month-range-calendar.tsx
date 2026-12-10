@@ -1,4 +1,4 @@
-import { MonthRangeCalendar } from '@/components/ui/month-range-calendar'
+import { MonthRangeCalendar } from '@hamur/ui/react/month-range-calendar'
 
 export default function MonthRangeCalendarDemo() {
   return (

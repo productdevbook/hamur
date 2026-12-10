@@ -1,8 +1,8 @@
 /**
- * The `/ui` section's gate (docs/design/10-ui.md, Docs: open since 2026-11-21). `vite dev` and a
- * build have it unless `UI_PREVIEW=0`, which builds the site without it. `routes.ts` and
- * `react-router.config.ts` read the choice here; the app's code reads it as `__UI_PREVIEW__` (a
- * `define`), so a build without the section drops every branch that names it.
+ * The `/ui` section's gate (open since 2026-11-21). A dev server and a build have it unless
+ * `UI_PREVIEW=0`, which builds the site without its links. `hamur.config.ts` reads the choice here
+ * (`ui-vite.ts` turns it into `__UI_PREVIEW__`, a `define`), and the app's code reads
+ * `__UI_PREVIEW__`, so a build without the section drops every branch that names it.
  */
 
 declare global {

@@ -1,5 +1,5 @@
-import { TimeField, TimeFieldClear, TimeFieldInput } from '@/components/ui/time-field'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { TimeField, TimeFieldClear, TimeFieldInput } from '@hamur/ui/react/time-field'
+import { Field, FieldLabel } from '@hamur/ui/react/field'
 
 // shadcn has no Time Field; its box is the Input's, its segments the text inside.
 export default function TimeFieldDemo() {

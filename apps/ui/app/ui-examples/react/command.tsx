@@ -8,7 +8,7 @@ import {
   CommandList,
   CommandSeparator,
   CommandShortcut,
-} from '@/components/ui/command'
+} from '@hamur/ui/react/command'
 
 function Icon({ children }: { children: React.ReactNode }) {
   return (

@@ -6,7 +6,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
   type ChartConfig,
-} from '@/components/ui/chart'
+} from '@hamur/ui/react/chart'
 
 type Datum = { month: string; desktop: number; mobile: number }
 

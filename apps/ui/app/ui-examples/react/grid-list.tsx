@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button'
+import { Button } from '@hamur/ui/react/button'
 import {
   GridList,
   GridListItem,
@@ -6,7 +6,7 @@ import {
   GridListItemDescription,
   GridListItemIndicator,
   GridListItemText,
-} from '@/components/ui/grid-list'
+} from '@hamur/ui/react/grid-list'
 
 const files = [
   { value: 'report', name: 'Report.pdf', details: '2.4 MB, edited today' },

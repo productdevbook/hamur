@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { Field, FieldLabel } from '@/components/ui/field'
-import { FocusTrap } from '@/components/ui/focus-trap'
-import { Input } from '@/components/ui/input'
+import { Button } from '@hamur/ui/react/button'
+import { Field, FieldLabel } from '@hamur/ui/react/field'
+import { FocusTrap } from '@hamur/ui/react/focus-trap'
+import { Input } from '@hamur/ui/react/input'
 
 // shadcn has no Focus Trap; the panel is a bordered box around the Field and the Buttons.
 export default function FocusTrapDemo() {

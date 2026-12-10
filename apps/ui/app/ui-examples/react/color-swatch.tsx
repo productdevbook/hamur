@@ -1,4 +1,4 @@
-import { ColorSwatch } from '@/components/ui/color-swatch'
+import { ColorSwatch } from '@hamur/ui/react/color-swatch'
 
 // shadcn has no Color Swatch; the content follows the headless Color Swatch's demo.
 export default function ColorSwatchDemo() {

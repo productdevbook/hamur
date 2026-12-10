@@ -1,5 +1,5 @@
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
+import { Button } from '@hamur/ui/react/button'
+import { Checkbox } from '@hamur/ui/react/checkbox'
 import {
   Field,
   FieldDescription,
@@ -8,8 +8,8 @@ import {
   FieldLegend,
   FieldSeparator,
   FieldSet,
-} from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+} from '@hamur/ui/react/field'
+import { Input } from '@hamur/ui/react/input'
 import {
   Select,
   SelectContent,
@@ -17,8 +17,8 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
+} from '@hamur/ui/react/select'
+import { Textarea } from '@hamur/ui/react/textarea'
 
 // shadcn's demo also has a FieldDescription under each FieldLegend. This item's FieldDescription
 // is Base UI's Field.Description, which needs a Field, so the preview leaves those two out.

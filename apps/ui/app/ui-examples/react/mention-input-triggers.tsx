@@ -9,7 +9,7 @@ import {
   MentionInputPopup,
   MentionInputPortal,
   MentionInputPositioner,
-} from '@/components/ui/mention-input'
+} from '@hamur/ui/react/mention-input'
 
 const people = ['Alice', 'Ben', 'Chloé', 'Dmitri', 'Emma', 'Farah']
 const channels = ['general', 'design', 'engineering', 'releases', 'random']

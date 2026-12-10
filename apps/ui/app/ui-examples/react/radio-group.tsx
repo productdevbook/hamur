@@ -1,5 +1,5 @@
-import { Label } from '@/components/ui/label'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Label } from '@hamur/ui/react/label'
+import { RadioGroup, RadioGroupItem } from '@hamur/ui/react/radio-group'
 
 export default function RadioGroupDemo() {
   return (

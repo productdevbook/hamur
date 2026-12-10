@@ -1,4 +1,4 @@
-import { YearRangeCalendar } from '@/components/ui/year-range-calendar'
+import { YearRangeCalendar } from '@hamur/ui/react/year-range-calendar'
 
 export default function YearRangeCalendarDemo() {
   return (

@@ -1,5 +1,5 @@
-import { Button } from '@/components/ui/button'
-import { Toaster, toast } from '@/components/ui/toast'
+import { Button } from '@hamur/ui/react/button'
+import { Toaster, toast } from '@hamur/ui/react/toast'
 
 export default function ToastDemo() {
   return (

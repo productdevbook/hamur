@@ -13,7 +13,7 @@ import {
   MenubarSubContent,
   MenubarSubTrigger,
   MenubarTrigger,
-} from '@/components/ui/menubar'
+} from '@hamur/ui/react/menubar'
 
 export default function MenubarDemo() {
   return (

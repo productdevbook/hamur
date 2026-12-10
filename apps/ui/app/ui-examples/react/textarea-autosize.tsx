@@ -1,5 +1,5 @@
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
-import { TextareaAutosize } from '@/components/ui/textarea-autosize'
+import { Field, FieldDescription, FieldLabel } from '@hamur/ui/react/field'
+import { TextareaAutosize } from '@hamur/ui/react/textarea-autosize'
 
 export default function TextareaAutosizeDemo() {
   return (

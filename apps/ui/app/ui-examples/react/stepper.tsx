@@ -10,7 +10,7 @@ import {
   StepperTitle,
   StepperTrigger,
   StepperValue,
-} from '@/components/ui/stepper'
+} from '@hamur/ui/react/stepper'
 
 const steps = [
   { value: 'address', title: 'Address', body: 'Ship to 12 Analytical Row, London.' },

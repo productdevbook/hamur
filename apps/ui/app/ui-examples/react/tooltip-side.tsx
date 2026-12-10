@@ -1,5 +1,5 @@
-import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Button } from '@hamur/ui/react/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@hamur/ui/react/tooltip'
 
 const sides = ['left', 'top', 'bottom', 'right'] as const
 

@@ -1,5 +1,5 @@
-import { Switch } from '@/components/ui/switch'
-import { Label } from '@/components/ui/label'
+import { Switch } from '@hamur/ui/react/switch'
+import { Label } from '@hamur/ui/react/label'
 
 export default function SwitchDemo() {
   return (

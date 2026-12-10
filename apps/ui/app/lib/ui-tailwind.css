@@ -19,8 +19,9 @@
 @source '../../../../packages/ui/angular';
 @source '../../../../packages/ui/solid';
 @source '../ui-examples';
+@source '../islands';
 @source '../ui-themes';
-@source '../routes/ui';
+@source '../pages/ui';
 
 /* The site's own rules for its links and focus ring stop at the preview: its parts keep theirs. */
 .ds .ui-surface a {

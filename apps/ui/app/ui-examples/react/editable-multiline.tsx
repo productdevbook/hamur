@@ -1,4 +1,4 @@
-import { Editable, EditableInput, EditablePreview } from '@/components/ui/editable'
+import { Editable, EditableInput, EditablePreview } from '@hamur/ui/react/editable'
 
 // Enter types a line break; Ctrl+Enter or Cmd+Enter saves, and the textarea grows with its text.
 export default function EditableMultilineDemo() {

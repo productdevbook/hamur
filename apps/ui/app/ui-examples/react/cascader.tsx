@@ -13,7 +13,7 @@ import {
   CascaderPositioner,
   CascaderTrigger,
   CascaderValue,
-} from '@/components/ui/cascader'
+} from '@hamur/ui/react/cascader'
 
 const labels: Record<string, string> = {
   asia: 'Asia',

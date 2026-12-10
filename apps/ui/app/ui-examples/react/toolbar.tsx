@@ -4,7 +4,7 @@ import {
   ToolbarGroup,
   ToolbarLink,
   ToolbarSeparator,
-} from '@/components/ui/toolbar'
+} from '@hamur/ui/react/toolbar'
 
 // shadcn has no Toolbar; the content follows the headless Toolbar's demo.
 export default function ToolbarDemo() {

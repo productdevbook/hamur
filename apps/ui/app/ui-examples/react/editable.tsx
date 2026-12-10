@@ -5,7 +5,7 @@ import {
   EditableInput,
   EditablePreview,
   EditableSubmitTrigger,
-} from '@/components/ui/editable'
+} from '@hamur/ui/react/editable'
 
 // shadcn has no Editable; the Preview keeps the Input's box and the triggers are the Button's.
 export default function EditableDemo() {

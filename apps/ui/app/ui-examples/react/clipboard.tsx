@@ -4,7 +4,7 @@ import {
   ClipboardInput,
   ClipboardLabel,
   ClipboardTrigger,
-} from '@/components/ui/clipboard'
+} from '@hamur/ui/react/clipboard'
 
 export default function ClipboardDemo() {
   return (

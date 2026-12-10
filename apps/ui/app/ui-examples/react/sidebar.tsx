@@ -11,7 +11,7 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarTrigger,
-} from '@/components/ui/sidebar'
+} from '@hamur/ui/react/sidebar'
 
 function Icon({ children }: { children: React.ReactNode }) {
   return (

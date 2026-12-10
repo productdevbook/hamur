@@ -6,7 +6,7 @@ import {
   TagGroupTagContent,
   TagGroupTagRemove,
   TagGroupTagText,
-} from '@/components/ui/tag-group'
+} from '@hamur/ui/react/tag-group'
 
 // shadcn has no Tag Group; its chips are the Tags Input's and its remove buttons the Button's.
 export default function TagGroupDemo() {

@@ -1,5 +1,5 @@
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
-import { MaskedInput, MaskedInputGuide, MaskedInputInput } from '@/components/ui/masked-input'
+import { Field, FieldDescription, FieldLabel } from '@hamur/ui/react/field'
+import { MaskedInput, MaskedInputGuide, MaskedInputInput } from '@hamur/ui/react/masked-input'
 
 export default function MaskedInputDemo() {
   return (

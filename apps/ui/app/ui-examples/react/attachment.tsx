@@ -6,7 +6,7 @@ import {
   AttachmentDescription,
   AttachmentMedia,
   AttachmentTitle,
-} from '@/components/ui/attachment'
+} from '@hamur/ui/react/attachment'
 
 function RemoveIcon() {
   return (

@@ -1,5 +1,5 @@
-import { MonthField, MonthFieldClear, MonthFieldInput } from '@/components/ui/month-field'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { MonthField, MonthFieldClear, MonthFieldInput } from '@hamur/ui/react/month-field'
+import { Field, FieldLabel } from '@hamur/ui/react/field'
 
 export default function MonthFieldDemo() {
   return (

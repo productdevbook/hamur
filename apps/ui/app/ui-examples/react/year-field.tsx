@@ -1,5 +1,5 @@
-import { YearField, YearFieldClear, YearFieldInput } from '@/components/ui/year-field'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { YearField, YearFieldClear, YearFieldInput } from '@hamur/ui/react/year-field'
+import { Field, FieldLabel } from '@hamur/ui/react/field'
 
 export default function YearFieldDemo() {
   return (
