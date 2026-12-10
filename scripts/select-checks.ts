@@ -41,6 +41,7 @@ const RULES: Rule[] = [
       "tests/ui/**",
       "tests/ui-upstream/**",
       "tsconfig/ui-base.json",
+      ".github/workflows/ui-*.yml",
     ],
     skip: OPTIONAL,
     tests: [],
