@@ -5,6 +5,7 @@ import { defineModule } from "hamur/kit"
 import { buildFixture, type Fixture } from "../../../tests/utils/app.ts"
 import { builtClient, mappingOf, type Segment } from "./build-state.ts"
 import { compileLibrary } from "./library.ts"
+import { RENDER_CONTEXTS, renderImports } from "./segments.ts"
 
 const ADAPTER = join(import.meta.dir, "..")
 const CORE_FILE = /@qwik\.dev[\\/]core[\\/]dist[\\/](core[^\\/]*\.mjs)$/
@@ -12,15 +13,17 @@ const CORE_FILE = /@qwik\.dev[\\/]core[\\/]dist[\\/](core[^\\/]*\.mjs)$/
 let fixture: Fixture
 let buildDir = ""
 let clientMeta: Bun.BuildMetafile
+let graphUrl: string | undefined
 let serverMeta: Bun.BuildMetafile | undefined
 let html = ""
 
 const probe = defineModule({
   meta: { name: "qwik-build-probe" },
   setup(_options, hamur) {
-    hamur.hooks.hook("build:manifest", (_manifest, client) => {
+    hamur.hooks.hook("build:manifest", (manifest, client) => {
       buildDir = hamur.options.buildDir
       clientMeta = client.metafile
+      graphUrl = manifest.importMap?.["#hamur-chunk/graph"]
     })
     hamur.hooks.hook("build:server:config", (config) => {
       config.metafile = true
@@ -109,6 +112,36 @@ test("a default-exported component$ gets the segment <file>_<folder>_component_<
     names.some((name) => /^index\.tsx_pages_component_\w+\.js$/.test(name)),
     names.join(", "),
   ).toBe(true)
+})
+
+test("renderImports maps the page to its render segment and the child's file to the child's, and lists no onClick$ segment", () => {
+  const imports = renderImports({ metafile: clientMeta, cwd: process.cwd() })
+  const keyOf = (path: string) => Object.keys(clientMeta.inputs).find((key) => resolve(process.cwd(), key) === path)
+  const all = [...(builtClient(buildDir)?.segments ?? [])]
+  const of = (origin: string, pick: (segment: Segment) => boolean) =>
+    all.filter(([, segment]) => segment.origin === origin && pick(segment)).map(([path]) => keyOf(path)!)
+  const render = (origin: string) => of(origin, (segment) => segment.ctxName === "component$")
+  const fileOf = (origin: string) => keyOf(all.find(([, segment]) => segment.origin === origin)![1].file)!
+  expect(render("app/pages/index.tsx")).toHaveLength(1)
+  expect(imports[fileOf("app/pages/index.tsx")]).toEqual(render("app/pages/index.tsx"))
+  expect(imports[fileOf("app/pages/_Editor.tsx")]).toEqual(render("app/pages/_Editor.tsx"))
+  const clicks = of("app/pages/index.tsx", (segment) => segment.ctxKind === "eventHandler")
+  expect(clicks.length).toBeGreaterThan(0)
+  const listed = Object.values(imports).flat()
+  for (const click of clicks) expect(listed).not.toContain(click)
+  for (const [path, segment] of all)
+    if (listed.includes(keyOf(path)!)) expect(RENDER_CONTEXTS.has(segment.ctxName), segment.ctxName).toBe(true)
+})
+
+test("the chunk graph holds the render edges and the chunk of the index route", async () => {
+  expect(graphUrl).toBeDefined()
+  const text = await (await fixture.fetch(graphUrl!)).text()
+  const graph = JSON.parse(JSON.parse(text.slice(text.indexOf("(") + 1, text.lastIndexOf(")")))) as {
+    render?: Record<string, number[]>
+    routes?: Record<string, number>
+  }
+  expect(graph.routes?.index).toBeNumber()
+  expect(graph.render?.[String(graph.routes!.index)]?.length).toBeGreaterThan(0)
 })
 
 test("a _ component file beside a page, with no default export, builds and renders", () => {

@@ -16,6 +16,8 @@ import { appGlobal, chunkPrefix, DEFAULT_APP_ID, globalReference } from "../shar
 
 export const entrySpecifier = (appId: string): string => `${chunkPrefix(appId)}entry`
 export const graphSpecifier = (appId: string): string => `${chunkPrefix(appId)}graph`
+/** The graph's key for the entry, listed last only when a module with render imports or a component file is bundled into it; every render walk starts there too. */
+export const ENTRY_KEY = "entry"
 export const MODULE_PRELOAD_ERROR = "build:client:config set modulePreload; Hamur preloads client chunks itself."
 
 export interface Edit {
@@ -222,15 +224,25 @@ export function chunkKey(inputs: string[], rootDir: string, kind = ""): string {
   return sha(kind + paths.sort().join("\n"))
 }
 
+/** What `chunkGraph` writes `render` and `routes` from. */
+export interface RenderImports {
+  /** `Adapter.renderImports`' result: each module's render imports, by the metafile's `inputs` keys. */
+  imports: Record<string, string[]>
+  /** Each route name, `layout:<name>` and `app:root`, and the absolute path of its component file. */
+  components: Record<string, string>
+}
+
 /**
  * The chunk graph: every chunk's key but the entry's, sorted, and by position the chunks each one imports statically (direct imports, in
- * the metafile's order) and the chunks `dynamic`, by specifier as `dynamicImports` returns it, lists for it.
+ * the metafile's order) and the chunks `dynamic`, by specifier as `dynamicImports` returns it, lists for it. With `render`, the chunks
+ * each chunk's render imports are in and the chunk of each route, layout and the root.
  */
 export function chunkGraph(
   outputs: Bun.BuildMetafile["outputs"],
   specifiers: Map<string, string>,
   entry: string,
   dynamic: Record<string, string[]> = {},
+  render?: RenderImports,
 ): ChunkGraph {
   const prefix = specifiers.get(entry)!.slice(0, -"entry".length)
   const paths = [...specifiers.keys()]
@@ -253,7 +265,49 @@ export function chunkGraph(
     const positions = targets.flatMap((target) => bySpecifier.get(target) ?? [])
     if (from !== undefined && positions.length) lazy[String(from)] = positions
   }
-  return { keys, imports, dynamic: lazy }
+  const graph: ChunkGraph = { keys, imports, dynamic: lazy }
+  if (!render || !Object.keys(render.imports).length) return graph
+  // A module bundled into the entry (the app root) gets the entry as a last key with no imports, which the entry already loaded.
+  let entryAt: number | undefined
+  const positionOf = (path: string | undefined): number | undefined => {
+    if (path !== entry) return path === undefined ? undefined : at.get(path)
+    if (entryAt === undefined) {
+      entryAt = keys.length
+      keys.push(ENTRY_KEY)
+      imports.push([])
+    }
+    return entryAt
+  }
+  const chunkOf = new Map<string, string>()
+  const byFile = new Map<string, string>()
+  for (const path of [entry, ...paths])
+    for (const input of Object.keys(outputs[path]?.inputs ?? {})) {
+      chunkOf.set(input, path)
+      if (!/^[\w-]+:/.test(input)) byFile.set(realPath(metafilePath(input)), path)
+    }
+  const edges: Record<string, number[]> = {}
+  for (const [module, targets] of Object.entries(render.imports)) {
+    const owner = chunkOf.get(module)
+    const reached = targets.flatMap((target) => {
+      const path = chunkOf.get(target)
+      return path === undefined || path === owner || path === entry ? [] : [at.get(path)!]
+    })
+    if (owner === undefined || !reached.length) continue
+    const list = (edges[String(positionOf(owner))] ??= [])
+    for (const to of reached) if (!list.includes(to)) list.push(to)
+  }
+  const byEntry = new Map<string, string>()
+  for (const path of paths) {
+    const point = outputs[path]?.entryPoint
+    if (point !== undefined && !point.startsWith("hamur-virtual:")) byEntry.set(realPath(metafilePath(point)), path)
+  }
+  const routes: Record<string, number> = {}
+  for (const [name, file] of Object.entries(render.components)) {
+    const real = realPath(file)
+    const position = positionOf(byEntry.get(real) ?? byFile.get(real))
+    if (position !== undefined) routes[name] = position
+  }
+  return { ...graph, render: edges, routes }
 }
 
 /** The client file that holds `graph`, an ES module whose default export it is. */
@@ -358,6 +412,8 @@ export interface ChunkOptions {
   /** Where the per-file minify looks up a body before it minifies it, and stores what it minified. */
   memo?: ContentMemo
   minifyFile?: typeof minifyFile
+  /** The adapter's render imports and the component files of the routes, layouts and root, for the graph's `render` and `routes`. */
+  render?: RenderImports
 }
 
 export const COMPILE_HINT = "//# allFunctionsCalledOnLoad"
@@ -463,6 +519,7 @@ export async function stableChunks(
     compileHintFiles,
     memo,
     minifyFile: minifyOne = minifyFile,
+    render,
   }: ChunkOptions,
 ): Promise<StableChunks> {
   const { rootDir } = hamur.options
@@ -524,7 +581,7 @@ export async function stableChunks(
     entry,
     hamur.appRoot ? realPath(resolve(process.cwd(), hamur.appRoot)) : undefined,
   )
-  const graph = chunkGraphModule(chunkGraph(outputs, specifiers, entry, dynamic))
+  const graph = chunkGraphModule(chunkGraph(outputs, specifiers, entry, dynamic, render))
 
   const perFile = minifiesIdentifiers(minify)
   const hinted = compileHintFiles ? compileHintChunks(outputs, js, entry, compileHintFiles) : new Set<string>()

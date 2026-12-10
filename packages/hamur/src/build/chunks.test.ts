@@ -253,6 +253,135 @@ describe("chunkGraph", () => {
     })
   })
 
+  describe("render imports", () => {
+    const module = (inputs: string[], imports: Array<[string, Bun.ImportKind]>, entryPoint?: string) => ({
+      ...output(imports),
+      inputs: Object.fromEntries(inputs.map((input) => [input, { bytesInOutput: 1 }])),
+      ...(entryPoint ? { entryPoint } : {}),
+    })
+    const PAGE = "app/pages/guide.tsx"
+    const PAGE_RENDER = "app/pages/guide.tsx_guide_component_a.js"
+    const INLINE = "app/pages/guide.tsx_Inline_component_c.js"
+    const CHILD = "app/components/child.tsx"
+    const CHILD_RENDER = "app/components/child.tsx_Child_component_b.js"
+    const CLICK = "app/components/child.tsx_Child_onClick_d.js"
+    const outputs: Bun.BuildMetafile["outputs"] = {
+      "./entry.js": module(["hamur-virtual:client-entry"], [["./page.js", "dynamic-import"]], CLIENT_ENTRY_INPUT),
+      "./page.js": module([PAGE, INLINE], [["./segment.js", "dynamic-import"]], PAGE),
+      "./segment.js": module([PAGE_RENDER], [["./child.js", "import-statement"]], PAGE_RENDER),
+      "./child.js": module(
+        [CHILD],
+        [
+          ["./child-segment.js", "dynamic-import"],
+          ["./click.js", "dynamic-import"],
+        ],
+      ),
+      "./child-segment.js": module([CHILD_RENDER], [], CHILD_RENDER),
+      "./click.js": module([CLICK], [], CLICK),
+    }
+    const specifiers = new Map([
+      ["./entry.js", "#hamur-chunk/entry"],
+      ["./page.js", "#hamur-chunk/00000001"],
+      ["./segment.js", "#hamur-chunk/00000002"],
+      ["./child.js", "#hamur-chunk/00000003"],
+      ["./child-segment.js", "#hamur-chunk/00000004"],
+      ["./click.js", "#hamur-chunk/00000005"],
+    ])
+    const components = { guide: resolve(process.cwd(), PAGE), other: resolve(process.cwd(), "app/pages/other.tsx") }
+
+    test("a page whose render segment imports a child module with a render segment of its own gives two render edges and the page's chunk in routes", () => {
+      const graph = chunkGraph(
+        outputs,
+        specifiers,
+        "./entry.js",
+        {},
+        {
+          imports: { [PAGE]: [PAGE_RENDER, INLINE], [CHILD]: [CHILD_RENDER] },
+          components,
+        },
+      )
+      expect(graph.keys).toEqual(["00000001", "00000002", "00000003", "00000004", "00000005"])
+      expect(graph.imports).toEqual([[], [2], [], [], []])
+      expect(graph.render).toEqual({ "0": [1], "2": [3] })
+      expect(graph.routes).toEqual({ guide: 0 })
+    })
+
+    test("an app root bundled into the entry gets the entry as a last key, with no imports, for its render edges", () => {
+      const ROOT = "app/app.tsx"
+      const ROOT_RENDER = "app/app.tsx_app_component_e.js"
+      const withRoot: Bun.BuildMetafile["outputs"] = {
+        ...outputs,
+        "./entry.js": module(
+          ["hamur-virtual:client-entry", ROOT],
+          [
+            ["./page.js", "dynamic-import"],
+            ["./root-segment.js", "dynamic-import"],
+          ],
+          CLIENT_ENTRY_INPUT,
+        ),
+        "./root-segment.js": module([ROOT_RENDER], [["./child.js", "import-statement"]], ROOT_RENDER),
+      }
+      const graph = chunkGraph(
+        withRoot,
+        new Map([...specifiers, ["./root-segment.js", "#hamur-chunk/00000006"]]),
+        "./entry.js",
+        {},
+        {
+          imports: { [ROOT]: [ROOT_RENDER], [CHILD]: [CHILD_RENDER] },
+          components: { ...components, "app:root": resolve(process.cwd(), ROOT) },
+        },
+      )
+      expect(graph.keys).toEqual(["00000001", "00000002", "00000003", "00000004", "00000005", "00000006", "entry"])
+      expect(graph.imports[6]).toEqual([])
+      expect(graph.render).toEqual({ "6": [5], "2": [3] })
+      expect(graph.routes).toEqual({ guide: 0, "app:root": 6 })
+    })
+
+    test("a page also imported statically keeps its render imports under the entry, and its re-export chunk is its route's", () => {
+      const statically: Bun.BuildMetafile["outputs"] = {
+        "./entry.js": module(
+          ["hamur-virtual:client-entry", PAGE],
+          [
+            ["./reexport.js", "dynamic-import"],
+            ["./segment.js", "dynamic-import"],
+          ],
+          CLIENT_ENTRY_INPUT,
+        ),
+        "./reexport.js": { ...module([], [["./entry.js", "import-statement"]]), entryPoint: PAGE },
+        "./segment.js": module([PAGE_RENDER], [], PAGE_RENDER),
+      }
+      const graph = chunkGraph(
+        statically,
+        new Map([
+          ["./entry.js", "#hamur-chunk/entry"],
+          ["./reexport.js", "#hamur-chunk/00000001"],
+          ["./segment.js", "#hamur-chunk/00000002"],
+        ]),
+        "./entry.js",
+        {},
+        { imports: { [PAGE]: [PAGE_RENDER] }, components },
+      )
+      expect(graph.keys).toEqual(["00000001", "00000002", "entry"])
+      expect(graph.render).toEqual({ "2": [1] })
+      expect(graph.routes).toEqual({ guide: 0 })
+    })
+
+    test("a render import in the chunk of its module gives no edge", () => {
+      const graph = chunkGraph(outputs, specifiers, "./entry.js", {}, { imports: { [PAGE]: [INLINE] }, components })
+      expect(graph.render).toEqual({})
+      expect(graph.routes).toEqual({ guide: 0 })
+    })
+
+    test("without the adapter's render imports the graph has neither member", () => {
+      expect(Object.keys(chunkGraph(outputs, specifiers, "./entry.js"))).toEqual(["keys", "imports", "dynamic"])
+      expect(Object.keys(chunkGraph(outputs, specifiers, "./entry.js", {}, { imports: {}, components }))).toEqual([
+        "keys",
+        "imports",
+        "dynamic",
+      ])
+    })
+  })
+
   test("the keys of an app id's specifiers are the part after its prefix", () => {
     const outputs: Bun.BuildMetafile["outputs"] = {
       "./entry.js": output([]),

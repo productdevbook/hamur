@@ -1,3 +1,4 @@
+import { layoutRenderKey, ROOT_RENDER_KEY } from "../shared/render-keys.ts"
 import { rm } from "node:fs/promises"
 import { DiagnosticError } from "../shared/diagnostics.ts"
 import { join, resolve } from "node:path"
@@ -11,7 +12,10 @@ import type { SriAlgorithm } from "../config/types.ts"
 import type { HamurContext, Manifest } from "./context.ts"
 import { warnComputedImports } from "./dynamic-import.ts"
 import { envReadMessage, findEnvReads } from "./env-reads.ts"
-import { hashCssFiles, MODULE_PRELOAD_ERROR, stableChunks, withoutIdentifiers } from "./chunks.ts"
+import { hashCssFiles, MODULE_PRELOAD_ERROR, stableChunks, withoutIdentifiers, type RenderImports } from "./chunks.ts"
+import { shownType } from "../adapter/load.ts"
+import { adapterLabelOf } from "../kit/context.ts"
+import { isPlainObject } from "../shared/merge.ts"
 import {
   CLIENT_ENTRY_INPUT,
   chunkSpecifiers,
@@ -78,6 +82,37 @@ function compileHintFiles(hamur: HamurContext): string[] {
     ...hamur.layouts.map((layout) => layout.file),
     ...(hamur.appRoot ? [hamur.appRoot] : []),
   ].map((file) => resolve(process.cwd(), file))
+}
+
+/** `Adapter.renderImports` of the client build, checked, with the component file of each route, layout and the root; none without the field. */
+function renderImportsOf(hamur: HamurContext, metafile: Bun.BuildMetafile): RenderImports | undefined {
+  const { adapter } = hamur
+  if (!adapter.renderImports) return undefined
+  const label = adapterLabelOf(hamur)
+  const shape = (value: unknown) =>
+    new DiagnosticError(
+      "HAMUR_E1350",
+      `${label} renderImports() must return an object of string arrays (got ${shownType(value)})`,
+    )
+  const result: unknown = adapter.renderImports({ metafile, cwd: process.cwd() })
+  if (!isPlainObject(result)) throw shape(result)
+  const imports: Record<string, string[]> = {}
+  for (const [module, targets] of Object.entries(result)) {
+    if (!Array.isArray(targets) || targets.some((target) => typeof target !== "string")) throw shape(targets)
+    for (const key of [module, ...(targets as string[])])
+      if (!Object.hasOwn(metafile.inputs, key))
+        throw new DiagnosticError(
+          "HAMUR_E1351",
+          `${label} renderImports(): ${JSON.stringify(key)} is not a module of the client build`,
+        )
+    if (targets.length) imports[module] = targets as string[]
+  }
+  const at = (file: string) => resolve(process.cwd(), file)
+  const components: Record<string, string> = {}
+  for (const route of flatten(hamur.routes)) components[route.name] = at(pageComponentFile(hamur, route, "client"))
+  for (const layout of hamur.layouts) components[layoutRenderKey(layout.name)] = at(layout.file)
+  if (hamur.appRoot) components[ROOT_RENDER_KEY] = at(hamur.appRoot)
+  return { imports, components }
 }
 
 /** The entries of a script-free build are the files that can carry CSS; the scripts they bundle to are deleted afterwards. */
@@ -236,6 +271,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const cssError = entryCssError(output.metafile!, options.rootDir)
   if (cssError) throw new Error(cssError)
   await dropEntryCss(output.metafile!, config.outdir!)
+  const render = options.dev ? undefined : renderImportsOf(hamur, output.metafile!)
   const workers = await trace.step("client/workers", () =>
     buildWorkers(hamur, output.metafile!, { ...config, outdir: config.outdir! }),
   )
@@ -247,6 +283,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       workers,
       ...(options.build.compileHints ? { compileHintFiles: compileHintFiles(hamur) } : {}),
       ...(options.dev ? {} : { memo: contentMemo(hamur) }),
+      ...(render ? { render } : {}),
     }),
   )
   output.metafile = metafile

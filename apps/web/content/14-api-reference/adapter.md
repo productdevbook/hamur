@@ -35,6 +35,7 @@ function defineAdapter(adapter: Adapter): Adapter
 | `islandEntry`                | `string`                                                                                | module specifier of the island runtime (`AdapterIslandEntry`); island pages (`meta.hydrate: "islands"`), optional                                              |
 | `shells`                     | `boolean`                                                                               | its `Await` writes a held value (`isHeld`) as its fallback and the render ends without the value; without it a `prerender: "shell"` route is refused, optional |
 | `resumes`                    | `true`                                                                                  | the server's document resumes with no component code; see below, optional                                                                                      |
+| `renderImports`              | `(input: RenderImportsInput) => Record<string, string[]>`                               | the modules the client render loads with `import()`, by module, optional; see [`RenderImportsInput`](#renderimportsinput)                                      |
 
 `hooks` takes the form of a module's `hooks`: each key a build hook name, each value a function or an array of functions. They are registered for the app's adapter, then each island library, after every module's `setup` and `config:resolved`, so the first hook an adapter sees is `modules:done`, after the modules' own. They run in the Hamur context, so `addDevServerHandler` (in `modules:done`) and `useDevChannel()` of [`hamur/kit`](/api-reference/kit) work in them; a dev handler added there that throws logs `[hamur] dev handler /@ng/component (adapter @hamur/adapter-angular) threw: <message>`. Loading the adapter fails with `<specifier> (<file>) hooks must be an object of hook functions (got array)` when `hooks` is no plain object, `<specifier> (<file>) hooks "dev:change" must be a function or an array of functions (got string)` for another value, and `<specifier> (<file>) hooks "config:resolved" runs before the adapter loads; use "modules:done"`. An unknown name warns `Unknown hook "dev:chnage" (did you mean "dev:change"?)`.
 
@@ -211,6 +212,19 @@ function markdownPageCode(source: MarkdownSource): {
   value: string
   props: string
   head: string | undefined
+}
+```
+
+### `RenderImportsInput`
+
+`renderImports` says which modules a module's component code loads with `import()` while the library renders it in the browser, before the paint: its **render imports**. Only the adapter can tell them from the module's other `import()`s, such as an event handler, code that runs after mount or an app's own lazy component, which it leaves out. `hamur build` calls it once, after the client build and before it names the chunks; not in `hamur dev`, under `build.clientBundle` `"single"` or `"inline"`, or with `app.scripts: false`. Each key of the result is an `inputs` key of `input.metafile`, and its value the `inputs` keys of that module's render imports; a module with none is left out. The chunk graph keeps them as edges between chunks, and a client navigation preloads the target route's in one round, at its start and when the visitor points at, focuses or taps a link ([Build output](/build-output)). Qwik sets it for the segments of `component$`, `useTask$` and the other functions that run while it renders; the other first-party adapters leave it out, as the code of their render is already the static closure of a route's chunks.
+
+A result that is not a plain object, or a value that is not an array of strings, fails the build with `@hamur/adapter-<library> renderImports() must return an object of string arrays (got array)`; a key or a value that is no module of the client build with `@hamur/adapter-<library> renderImports(): "app/pages/a.tsx_A_component_x.js" is not a module of the client build`.
+
+```ts
+interface RenderImportsInput {
+  metafile: Bun.BuildMetafile // the client build's metafile as Bun.build returned it
+  cwd: string // the directory its inputs keys are relative to
 }
 ```
 

@@ -379,6 +379,10 @@ export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
             code: rebaseImports(module.code, dirname(id), dirname(file)),
             symbol: module.segment.name,
             origin: path,
+            file: id,
+            ctxKind: module.segment.ctxKind,
+            ctxName: module.segment.ctxName,
+            parent: module.segment.parent,
           })
         }
       const core = CORE_DIST.test(id)

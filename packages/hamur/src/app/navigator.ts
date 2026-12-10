@@ -1,3 +1,4 @@
+import { layoutRenderKey, ROOT_RENDER_KEY } from "../shared/render-keys.ts"
 import type { AdapterClientEntry, Payload, RenderTree, ResolvedRoute } from "../adapter/types.ts"
 import { reloadsOnNavigate } from "./app-update.ts"
 import {
@@ -1236,6 +1237,24 @@ export function createNavigator({
   })
   const chunkGraphPrefetch = () =>
     (globalThis as unknown as Record<string, (() => void) | undefined>)[appGlobal("_prefetch", appId)]
+  /**
+   * Preloads the render imports of the routes `chain` names and the app root, and of `layout` when the page on screen shows another.
+   * Until a navigation has rendered, the layout on screen of a resumed page never ran in the browser, so it is preloaded too.
+   */
+  function preloadRender(chain: LazyRoute[] | undefined, layout?: string): void {
+    const render = (globalThis as unknown as Record<string, ((names: string[]) => void) | undefined>)[
+      appGlobal("_render", appId)
+    ]
+    if (!render) return
+    const shown = currentRoute && layoutOf(currentRoute)
+    if (chain)
+      render([
+        ...chain.map((record) => record.name),
+        ROOT_RENDER_KEY,
+        ...(!layoutRendered && shown !== undefined ? [layoutRenderKey(shown)] : []),
+      ])
+    if (layout !== undefined && (!layoutRendered || layout !== shown)) render([layoutRenderKey(layout)])
+  }
   let chunkScan = false
   const chunkQueue = createPrefetchQueue<true>(async () => {
     chunkScan = false
@@ -1427,6 +1446,7 @@ export function createNavigator({
   /** The resumed page's hook chain until its modules loaded. */
   let resumedChain: HookChain | undefined
   let resumePending = resumed
+  let layoutRendered = !resumed
   /** The rebuild of the resumed page's route every caller of `resumeShown` awaits; `undefined` in it when no route was rebuilt. */
   let resuming: Promise<{ shown: ResolvedRoute; route: ResolvedRoute } | undefined> | undefined
   if (initialMatch && currentRoute) {
@@ -3270,6 +3290,7 @@ export function createNavigator({
     let modules: PageModule[]
     const chunkStart = now()
     void readPayloadList()
+    preloadRender(match.chain)
     try {
       ;[modules] = await Promise.all([loadModules(match.chain), resumeShown(record)])
     } catch (error) {
@@ -3285,6 +3306,7 @@ export function createNavigator({
     try {
       await refuseUnlisted(match, fixedParams, caught)
       route = target = await resolveSearch(toResolvedRoute(url, match, modules), modules, caught)
+      preloadRender(undefined, layoutOf(route))
       record.nav.to = route
       gate.setMs(route.meta.pendingMs)
       if (route.meta.scripts === false || (route.meta.serverOnly === true && !match.chain.at(-1)!.serverOnly)) {
@@ -3686,6 +3708,7 @@ export function createNavigator({
       logShownError(error)
       commitHistory()
       currentRoute = route = withEntry(route)
+      layoutRendered = true
       const above = new Set(shownLoaders.map((loader) => loader.name))
       const shownData = Object.fromEntries(Object.entries(merged).filter(([name]) => above.has(name)))
       await showBoundary(
@@ -3714,6 +3737,7 @@ export function createNavigator({
     }
     commitHistory()
     currentRoute = route = withEntry(route)
+    layoutRendered = true
     commitRoutes(loaders, match.params, url.search, (name) => !kept.has(name), data.deps ?? {}, marked, {
       data: merged,
       ...(data.urlReads ? { urlReads: data.urlReads } : {}),
@@ -3995,6 +4019,7 @@ export function createNavigator({
     const match = matchPath(url.pathname)
     if (!match) return { type: "skipped" }
     if (hasRedirectRule(match.path, paths)) return prefetchDocument(url)
+    if (!visible) preloadRender(match.chain)
     announcePrefetch(url)
     const shownLayout = shownChain.find(isLayoutRecord)
     const loaders = shownLayout ? [shownLayout, ...match.chain] : match.chain
@@ -4042,6 +4067,7 @@ export function createNavigator({
       const resolved = toResolvedRoute(url, match, modules)
       if (resolved.meta.scripts === false) return prefetchDocument(url)
       const name = layoutName(resolved.meta, layouts)
+      if (!visible) preloadRender(undefined, name)
       if (cssURL) prefetchStyles(targetCss(match.chain, name))
       const loadChunks = loaderChain(match.chain, resolved.meta).flatMap((record) =>
         record.hasLoader && typeof record.sharedLoader === "function" ? [loadChunk(record.sharedLoader, false)] : [],

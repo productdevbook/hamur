@@ -1657,7 +1657,7 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
   vfs.set("#hamur/chunk-graph", () =>
     [
       `import { installPreload } from ${q(join(RUNTIME, "preload.ts"))};`,
-      `installPreload(${q(graphSpecifier(options.appId))}, ${q(options.app.crossOrigin ?? false)});`,
+      `installPreload(${q(graphSpecifier(options.appId))}, ${q(options.app.crossOrigin ?? false)}${adapter.renderImports ? ", undefined, true" : ""});`,
       "",
     ].join("\n"),
   )

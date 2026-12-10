@@ -183,7 +183,7 @@ interface ImageMeta {
 
 ### `BuildReport`
 
-What every `hamur build` writes to `.output/report.json`: the data of the printed route report. `routes` has one entry per page route, sorted by `path`, with the `mode` the report marks (`"script-free"` `∅`, `"spa"` `◌`, `"prerendered"` `○`, `"cached"` `◇`, `"request"` `λ`; the first that holds) and the `firstLoad` of the client entry, the app chunks and the route's chunks, as raw bytes, gzip bytes and the files under `.output/`. `server` lists each server route's path with its methods (`"*"` for a handler that answers every method).
+What every `hamur build` writes to `.output/report.json`: the data of the printed route report. `routes` has one entry per page route, sorted by `path`, with the `mode` the report marks (`"script-free"` `∅`, `"spa"` `◌`, `"prerendered"` `○`, `"cached"` `◇`, `"request"` `λ`; the first that holds) and the `firstLoad` of the client entry, the app chunks and the route's chunks, as raw bytes, gzip bytes and the files under `.output/`. `navigation`, in the same form, is what a client navigation to the route preloads beyond `firstLoad` for its render imports, the code that the adapter's client render loads with `import()`; it is there only when the adapter reports them (Qwik does). `server` lists each server route's path with its methods (`"*"` for a handler that answers every method).
 
 ```ts
 interface BuildReport {
@@ -192,6 +192,7 @@ interface BuildReport {
     name?: string
     mode: "script-free" | "spa" | "prerendered" | "cached" | "request"
     firstLoad: { bytes: number; gzip: number; files: string[] }
+    navigation?: { bytes: number; gzip: number; files: string[] }
   }>
   server: Array<{ path: string; methods: string[] }>
   phases: Record<BuildPhase, { start: number; ms: number }>

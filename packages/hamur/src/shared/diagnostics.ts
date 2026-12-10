@@ -4351,6 +4351,20 @@ export const DIAGNOSTICS = {
       "A stylesheet's `url()` starts with one `/`, so it names a file served from `public/`, a layer's `public/` or a `publicAssets` entry, and no such file is at that path.",
     fix: "Put the file at that path in `public/`, or write the path relative to the stylesheet.",
   },
+  HAMUR_E1350: {
+    title: "An adapter's renderImports() returned the wrong shape",
+    messages: ["<adapter> renderImports() must return an object of string arrays (got <kind>)"],
+    cause:
+      "The adapter's `renderImports` returned something other than a plain object, or one of its values is not an array of strings.",
+    fix: "Return an object whose keys are modules of the client build and whose values are arrays of the modules each one's render imports. The adapter's author fixes this; update the adapter.",
+  },
+  HAMUR_E1351: {
+    title: "An adapter's renderImports() names a module the client build does not have",
+    messages: ['<adapter> renderImports(): "<module>" is not a module of the client build'],
+    cause:
+      "A key or a value of what the adapter's `renderImports` returned is not an `inputs` key of the client build's metafile.",
+    fix: "Name modules as the metafile's `inputs` keys, and only modules of the client build. The adapter's author fixes this; update the adapter.",
+  },
   HAMUR_E2001: {
     title: "A preset breaks the preset contract",
     messages: ['Preset "<name>" <the problem found>'],

@@ -35,7 +35,8 @@ function peerName(specifier: string): string {
 
 const shownContract = (value: unknown): string => (typeof value === "number" ? String(value) : JSON.stringify(value))
 
-const shownType = (value: unknown): string => (Array.isArray(value) ? "array" : value === null ? "null" : typeof value)
+export const shownType = (value: unknown): string =>
+  Array.isArray(value) ? "array" : value === null ? "null" : typeof value
 
 /** What is wrong with an adapter's `hooks`, if anything. */
 function hooksShapeProblem(hooks: unknown): string | undefined {
