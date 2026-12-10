@@ -1,7 +1,9 @@
 import type { PartTree } from './primitive'
-import { dispatchClickWithModifiers } from './events'
-import { defineOptions, definePrimitive, opt, pressable } from './primitive'
-import type { ResolvedOptions } from './primitive'
+import { stateActionRunner } from './action'
+import type { ActionDetails } from './action'
+import { createGenericEventDetails, dispatchClickWithModifiers, REASONS } from './events'
+import { HELD, defineOptions, definePrimitive, opt, pressable } from './primitive'
+import type { ChangeAction, Context, ResolvedOptions } from './primitive'
 import { mergePropsInto, prepareEvent } from './props'
 import type { Props } from './props'
 
@@ -192,6 +194,16 @@ export function getButtonProps(
 
 export interface ButtonState {
   disabled: boolean
+  /** Whether a `clickAction` run is pending. */
+  pending: boolean
+  /** The reason the last `clickAction` run failed, until the next click starts. */
+  actionError: unknown
+}
+
+/** What `clickAction` receives besides the click: its details, with the run's `signal`. */
+export interface ButtonClickDetails {
+  reason: typeof REASONS.none
+  event: Event
 }
 
 // Every adapter reaches `getButtonProps` through the core barrel; the annotations keep the kernel
@@ -209,25 +221,59 @@ const buttonOptions = /* @__PURE__ */ defineOptions({
     default: true,
     doc: 'Whether the component renders a native `<button>` element when replacing it via the `render` prop.',
   }),
+  clickAction: /* @__PURE__ */ opt.value<ChangeAction<Event, ButtonClickDetails>>({
+    action: true,
+    doc: 'An async function run on click, after `onClick`, with the click event and its details, which carry a `signal`. While its promise is pending, the button has `data-pending`, `aria-disabled` and ignores further clicks, and stays focusable.',
+  }),
+  onActionError: /* @__PURE__ */ opt.value<(error: unknown, details: ButtonClickDetails) => void>({
+    doc: 'Called with the reason when `clickAction` fails. Without it, the error is reported with `reportError`.',
+  }),
 })
 
 type ButtonFlags = ResolvedOptions<typeof buttonOptions>
+type ButtonCtx = Context<typeof buttonOptions, { pending: boolean; actionError: unknown }>
+
+export interface ButtonApi {
+  /** Runs `clickAction` for a click that was not prevented. */
+  click(event: Event): void
+}
 
 /** Button as a primitive (01 · The primitive): one pressable part and its `disabled` state. */
 export const buttonPrimitive = /* @__PURE__ */ definePrimitive({
   name: 'button',
   options: buttonOptions,
+  state: () => ({ pending: false, actionError: undefined as unknown }),
   uses: [
     /* @__PURE__ */ pressable({
       disabled: (_: unknown, options: ButtonFlags) => options.disabled,
       native: (options: ButtonFlags) => options.nativeButton,
       focusableWhenDisabled: (options: ButtonFlags) => options.focusableWhenDisabled,
+      busy: (state: unknown) => (state as { pending: boolean }).pending,
     }),
   ],
+  api: (context: ButtonCtx): ButtonApi => ({
+    click(event) {
+      const details = createGenericEventDetails(REASONS.none, event) as ActionDetails<any>
+      stateActionRunner<Event>(context, 'block', () => context.options.clickAction).request(
+        event,
+        details,
+      )
+    },
+  }),
   slots: (slot) => ({
     root: slot({
-      attrs: { 'data-disabled': (_, options) => (options.disabled ? '' : undefined) },
-      state: (_, options): ButtonState => ({ disabled: options.disabled }),
+      attrs: {
+        'data-disabled': (_, options) => (options.disabled ? '' : undefined),
+        'data-pending': (state) => (state.pending ? '' : undefined),
+      },
+      press: ({ api }, event) => {
+        if (!event.defaultPrevented) api.click(event)
+      },
+      state: (state, options) =>
+        Object.assign(
+          { disabled: options.disabled, pending: state.pending, actionError: state.actionError },
+          { [HELD]: options.disabled || state.pending },
+        ) as ButtonState,
     }),
   }),
 })
@@ -248,6 +294,7 @@ export const buttonDocs = {
       options: true,
       attributes: {
         'data-disabled': 'Present when the button is disabled.',
+        'data-pending': 'Present while a `clickAction` run is pending.',
       },
       accepted: ['disabled'],
       props: {

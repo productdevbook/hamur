@@ -28,8 +28,9 @@ describe('buttonPrimitive', () => {
       'disabled',
       'aria-disabled',
       'data-disabled',
+      'data-pending',
     ])
-    expect(root.press).toHaveLength(1)
+    expect(root.press).toHaveLength(2)
     expect(Object.keys(root.on)).toEqual(['pointerdown', 'keydown', 'keyup'])
     const escapes = Object.values(root.attrs).filter(
       (entry) => typeof entry === 'object' && entry !== null && '~names' in entry,
@@ -92,7 +93,10 @@ describe('buttonPrimitive', () => {
       ...attrs,
     }
     expect(root.result.attrs).toEqual(expected)
-    expect(root.result.state).toEqual({ disabled: Boolean(options.disabled) })
+    expect(root.result.state).toMatchObject({
+      disabled: Boolean(options.disabled),
+      pending: false,
+    })
   })
 
   it('renders the same attributes on the server', () => {
