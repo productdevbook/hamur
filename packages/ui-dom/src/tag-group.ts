@@ -24,8 +24,8 @@ import type {
   ResolvedOptions,
   PartTree,
 } from '@hamur/ui-core/primitive/index'
-import { visuallyHidden } from '@base-ui/utils/visuallyHidden'
-import { warn } from '@base-ui/utils/warn'
+import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
+import { warn } from '@hamur/ui-utils/warn'
 import {
   TagListController,
   TagListNameCheck,

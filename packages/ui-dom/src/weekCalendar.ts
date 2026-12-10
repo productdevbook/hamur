@@ -30,8 +30,8 @@ import type {
   WeekCellState,
   WeekRowState,
 } from '@hamur/ui-core'
-import { closest, contains } from '@base-ui/utils/shadowDom'
-import { warn } from '@base-ui/utils/warn'
+import { closest, contains } from '@hamur/ui-utils/shadowDom'
+import { warn } from '@hamur/ui-utils/warn'
 import { CalendarController, getCalendarHiddenInputs } from './calendar'
 import type { CalendarControllerParams, CalendarKeyboardEvent } from './calendar'
 

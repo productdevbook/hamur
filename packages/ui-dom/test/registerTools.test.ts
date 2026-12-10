@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { reset } from '@base-ui/utils/warn'
+import { reset } from '@hamur/ui-utils/warn'
 import { agentTools, createAgent, registerTools } from '../src/agent/index'
 import type { Agent } from '../src/agent/index'
 

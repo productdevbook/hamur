@@ -42,10 +42,10 @@
  *
  * Logic patterns, counted per row in each adapter's files (comments and strings included, as
  * written):
- * - `addEventListener`: `/\baddEventListener\s*\(/` (direct calls and `@base-ui/utils`' helper).
- * - `setTimeout`: a timer made or set: `setTimeout(` and `@base-ui/utils`' `new Timeout(`,
+ * - `addEventListener`: `/\baddEventListener\s*\(/` (direct calls and `@hamur/ui-utils`' helper).
+ * - `setTimeout`: a timer made or set: `setTimeout(` and `@hamur/ui-utils`' `new Timeout(`,
  *   `Timeout.create(` and `useTimeout(` (the adapters use those far more than the global).
- * - `requestAnimationFrame`: a frame asked for: `requestAnimationFrame(` and `@base-ui/utils`'
+ * - `requestAnimationFrame`: a frame asked for: `requestAnimationFrame(` and `@hamur/ui-utils`'
  *   `AnimationFrame.request(`, `new AnimationFrame(`, `AnimationFrame.create(` and
  *   `useAnimationFrame(`. `cancelAnimationFrame(` and `AnimationFrame.cancel(` do not count.
  * - `eventKey`, a read of a keyboard event's key: `.key` after an identifier ending in `event` or

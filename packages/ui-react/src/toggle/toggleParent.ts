@@ -4,7 +4,7 @@
  * (`setGroup`), whose roving focus, or its Toolbar's, the toggle joins.
  */
 import * as React from 'react'
-import { error } from '@base-ui/utils/error'
+import { error } from '@hamur/ui-utils/error'
 import { NO_TOGGLE_PARENT } from '@hamur/ui-core/toggle'
 import type { ToggleParentApi } from '@hamur/ui-core/toggle'
 import { toggleGroupPrimitive } from '@hamur/ui-dom/toggle-group'

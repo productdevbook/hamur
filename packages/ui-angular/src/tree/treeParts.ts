@@ -10,8 +10,8 @@ import {
   untracked,
 } from '@angular/core'
 import type { Provider, Signal } from '@angular/core'
-import { ownerDocument } from '@base-ui/utils/owner'
-import { activeElement, contains } from '@base-ui/utils/shadowDom'
+import { ownerDocument } from '@hamur/ui-utils/owner'
+import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
 import { jsonTreeViewPrimitive } from '@hamur/ui-dom/json-tree-view'
 import {
   TreeFieldLink,

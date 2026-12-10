@@ -1,6 +1,6 @@
 import { createSignal, flush } from 'solid-js'
 import { render } from '@solidjs/testing-library'
-import { reset } from '@base-ui/utils/warn'
+import { reset } from '@hamur/ui-utils/warn'
 import { vi } from 'vitest'
 import { Cascader } from '../src/cascader'
 import { Field } from '../src/field'

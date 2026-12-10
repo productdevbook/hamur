@@ -1,5 +1,5 @@
 import type { PartTree } from '@hamur/ui-core/primitive/index'
-import { AnimationFrame } from '@base-ui/utils/useAnimationFrame'
+import { AnimationFrame } from '@hamur/ui-utils/useAnimationFrame'
 import {
   DEFAULT_VALIDITY_STATE,
   FieldRegistry,

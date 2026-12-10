@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { addEventListener } from '@base-ui/utils/addEventListener';
+import { addEventListener } from '@hamur/ui-utils/addEventListener';
 import { useSyncExternalStore } from 'use-sync-external-store/shim';
 
 export function useMediaQuery(query: string, options: useMediaQuery.Options): boolean {

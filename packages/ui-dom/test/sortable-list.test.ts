@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { reset as resetWarnings } from '@base-ui/utils/warn'
+import { reset as resetWarnings } from '@hamur/ui-utils/warn'
 import { SORTABLE_LIST_STEP_STATUS_DELAY } from '@hamur/ui-core'
 import { SortableListController } from '../src/sortable-list'
 import type { SortableListControllerParams } from '../src/sortable-list'

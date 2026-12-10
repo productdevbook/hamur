@@ -1,6 +1,6 @@
 import { NgClass } from '@angular/common'
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core'
-import { reset } from '@base-ui/utils/warn'
+import { reset } from '@hamur/ui-utils/warn'
 import { describe, expect, it, vi } from 'vitest'
 import { Breadcrumb } from '../src/breadcrumb'
 import { flush, render, screen } from './helpers'

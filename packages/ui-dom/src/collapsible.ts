@@ -1,8 +1,8 @@
-import { addEventListener } from '@base-ui/utils/addEventListener'
-import { AnimationFrame } from '@base-ui/utils/useAnimationFrame'
-import { Timeout } from '@base-ui/utils/useTimeout'
-import { ownerWindow } from '@base-ui/utils/owner'
-import { warn } from '@base-ui/utils/warn'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { AnimationFrame } from '@hamur/ui-utils/useAnimationFrame'
+import { Timeout } from '@hamur/ui-utils/useTimeout'
+import { ownerWindow } from '@hamur/ui-utils/owner'
+import { warn } from '@hamur/ui-utils/warn'
 import {
   COLLAPSIBLE_PANEL_HEIGHT_VAR,
   COLLAPSIBLE_PANEL_WIDTH_VAR,

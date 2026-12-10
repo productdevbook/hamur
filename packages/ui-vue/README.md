@@ -10,11 +10,11 @@ Ported (113): Switch, Field, Fieldset, Form, NumberField, Slider, OTPField, Tool
 
 ## Install
 
-The package is private to this workspace (`"private": true`); add it as a workspace dependency. `vue` `^3.5.0` is a peer dependency.
-
-```json
-{ "dependencies": { "@hamur/ui-vue": "workspace:*", "vue": "^3.5.0" } }
+```sh
+npm install @hamur/ui-vue vue
 ```
+
+`vue` `^3.5.0` is a peer dependency; `@hamur/ui-core` and `@hamur/ui-dom` install with the package.
 
 Each component is its own entry point, `@hamur/ui-vue/<component>` (`package.json` `exports` maps `./*` to `src/*/index.ts`), and exports one namespace object named after it:
 
@@ -514,7 +514,7 @@ const OpenCount = defineComponent({
 
 ## Build
 
-`bun run build` writes `dist/` (tsdown, unbundled ESM and `.d.ts`, one file per source module) and a publishable `dist/package.json`: `exports` maps `./<component>` to `./<component>/index.js`, `sideEffects` is `false`, the workspace versions are resolved, and the `@base-ui/utils` modules the output imports are bundled into `dist/vendor/utils/` with only the names it uses (the published `@base-ui/utils` is behind this workspace's, and its hook modules import React). `bun scripts/ui/pack-check.ts --frameworks vue` packs it with `bun pm pack` and installs it in a fresh Vite app.
+`bun run build` writes `dist/` (tsdown, unbundled ESM and `.d.ts`, one file per source module) and a publishable `dist/package.json`: `exports` maps `./<component>` to `./<component>/index.js`, `sideEffects` is `false`, the workspace versions are resolved, and the `@hamur/ui-utils` modules the output imports are bundled into `dist/vendor/utils/` with only the names it uses (the published `@hamur/ui-utils` is behind this workspace's, and its hook modules import React). `bun scripts/ui/pack-check.ts --frameworks vue` packs it with `bun pm pack` and installs it in a fresh Vite app.
 
 ## Testing
 

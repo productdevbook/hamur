@@ -42,7 +42,13 @@ copy(
 )
 
 const pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'))
-const { private: _private, scripts: _scripts, dependencies: _dependencies, ...rest } = pkg
+const {
+  private: _private,
+  scripts: _scripts,
+  dependencies: _dependencies,
+  devDependencies: _devDependencies,
+  ...rest
+} = pkg
 writeFileSync(
   join(dist, 'package.json'),
   `${JSON.stringify({ ...rest, bin: { 'hamur-mcp': './bin.js' }, files: ['bin.js', 'data'] }, null, 2)}\n`,

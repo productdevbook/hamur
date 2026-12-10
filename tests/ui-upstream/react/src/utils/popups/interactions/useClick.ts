@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
-import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
-import { useTimeout } from '@base-ui/utils/useTimeout';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
-import { getTarget } from '@base-ui/utils/shadowDom';
+import { useAnimationFrame } from '@hamur/ui-utils/useAnimationFrame';
+import { useTimeout } from '@hamur/ui-utils/useTimeout';
+import { EMPTY_OBJECT } from '@hamur/ui-utils/empty';
+import { getTarget } from '@hamur/ui-utils/shadowDom';
 import type { ElementProps, PopupInteractionStore } from '../types';
 import { isTypeableElement } from '../element';
 import { isMouseLikePointerType, isVirtualPointerEvent } from '../event';

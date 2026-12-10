@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
-import { useControlled } from '@base-ui/utils/useControlled';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { warn } from '@base-ui/utils/warn';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { useControlled } from '@hamur/ui-utils/useControlled';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { warn } from '@hamur/ui-utils/warn';
+import { EMPTY_ARRAY } from '@hamur/ui-utils/empty';
 import type { BaseUIComponentProps, Orientation } from '../../internals/types';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { AccordionRootContext } from './AccordionRootContext';

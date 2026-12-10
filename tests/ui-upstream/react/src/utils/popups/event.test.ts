@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { platform } from '@base-ui/utils/platform';
+import { platform } from '@hamur/ui-utils/platform';
 import { isVirtualPointerEvent } from './event';
 
 // The predicate short-circuits under jsdom, so pin the shape checks with the flag off.
-vi.mock('@base-ui/utils/platform', async () => {
+vi.mock('@hamur/ui-utils/platform', async () => {
   const actual =
-    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
+    await vi.importActual<typeof import('@hamur/ui-utils/platform')>('@hamur/ui-utils/platform');
   return {
     platform: {
       ...actual.platform,

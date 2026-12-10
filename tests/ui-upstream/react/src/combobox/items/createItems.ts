@@ -1,5 +1,5 @@
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
-import { error } from '@base-ui/utils/error';
+import { EMPTY_ARRAY } from '@hamur/ui-utils/empty';
+import { error } from '@hamur/ui-utils/error';
 import { flattenLeafItems, stringifyAsLabel } from '../../internals/resolveValueLabel';
 import type { ItemEqualityComparer } from '../../internals/itemEquality';
 import { findCollectionItem } from './itemCollection';

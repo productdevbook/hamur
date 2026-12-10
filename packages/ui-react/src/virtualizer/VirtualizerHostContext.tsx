@@ -9,7 +9,7 @@ import type {
   VirtualizerRegistry,
 } from '@hamur/ui-dom'
 import type { VirtualizerItemAria, VirtualizerLayout } from '@hamur/ui-core'
-import { useRefWithInit } from '@base-ui/utils/useRefWithInit'
+import { useRefWithInit } from '@hamur/ui-utils/useRefWithInit'
 
 /** The host channel: the static host and its reactive state. Internal to the package. */
 export const VirtualizerHostContext = React.createContext<VirtualizerHost | null>(null)

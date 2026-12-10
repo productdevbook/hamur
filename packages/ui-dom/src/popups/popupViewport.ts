@@ -1,4 +1,4 @@
-import { ownerDocument } from '@base-ui/utils/owner'
+import { ownerDocument } from '@hamur/ui-utils/owner'
 import type { Dimensions } from '@floating-ui/utils'
 import * as CommonPopupCssVars from './CommonPopupCssVars'
 

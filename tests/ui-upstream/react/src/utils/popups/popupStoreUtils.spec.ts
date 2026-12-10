@@ -1,4 +1,4 @@
-import type { ReactStore } from '@base-ui/utils/store';
+import type { ReactStore } from '@hamur/ui-utils/store';
 import type { HTMLProps } from '../../internals/types';
 import { usePopupInteractionProps } from './popupStoreUtils';
 import type { PopupStoreContext, PopupStoreState, popupStoreSelectors } from './store';

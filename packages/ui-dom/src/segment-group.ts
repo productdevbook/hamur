@@ -22,10 +22,10 @@ import type {
   PartContext,
   SlotDef,
 } from '@hamur/ui-core/primitive/index'
-import { ownerDocument } from '@base-ui/utils/owner'
-import { closest, getTarget } from '@base-ui/utils/shadowDom'
-import { AnimationFrame } from '@base-ui/utils/useAnimationFrame'
-import { warn } from '@base-ui/utils/warn'
+import { ownerDocument } from '@hamur/ui-utils/owner'
+import { closest, getTarget } from '@hamur/ui-utils/shadowDom'
+import { AnimationFrame } from '@hamur/ui-utils/useAnimationFrame'
+import { warn } from '@hamur/ui-utils/warn'
 import { Timeout } from './popups/timeout'
 import { radioPrimitive, radioTags } from './radio'
 import type { RadioView } from './radio'

@@ -1,4 +1,4 @@
-import { generateId } from '@base-ui/utils/generateId'
+import { generateId } from '@hamur/ui-utils/generateId'
 import { createToastManagerCore } from '@hamur/ui-core'
 import type { ToastManager } from './types'
 

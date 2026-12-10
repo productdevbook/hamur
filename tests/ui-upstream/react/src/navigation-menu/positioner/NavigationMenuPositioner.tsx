@@ -1,10 +1,10 @@
 'use client';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
-import { ownerWindow } from '@base-ui/utils/owner';
-import { useTimeout } from '@base-ui/utils/useTimeout';
+import { addEventListener } from '@hamur/ui-utils/addEventListener';
+import { mergeCleanups } from '@hamur/ui-utils/mergeCleanups';
+import { ownerWindow } from '@hamur/ui-utils/owner';
+import { useTimeout } from '@hamur/ui-utils/useTimeout';
 import {
   disableFocusInside,
   enableFocusInside,

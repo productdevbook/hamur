@@ -1,7 +1,7 @@
-import { contains, getTarget } from '@base-ui/utils/shadowDom'
-import { ownerWindow } from '@base-ui/utils/owner'
-import { visuallyHiddenInput } from '@base-ui/utils/visuallyHidden'
-import { platform } from '@base-ui/utils/platform'
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
+import { ownerWindow } from '@hamur/ui-utils/owner'
+import { visuallyHiddenInput } from '@hamur/ui-utils/visuallyHidden'
+import { platform } from '@hamur/ui-utils/platform'
 import {
   claimComboboxSelectedIndex,
   createChangeEventDetails,
@@ -32,7 +32,7 @@ import type {
   ItemCollection,
   ItemEqualityComparer,
 } from '@hamur/ui-core'
-import { activeElement } from '@base-ui/utils/shadowDom'
+import { activeElement } from '@hamur/ui-utils/shadowDom'
 import {
   ComboboxInputController,
   ComboboxRootController,

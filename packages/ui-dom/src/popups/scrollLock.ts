@@ -1,8 +1,8 @@
 'use client'
 import { isOverflowElement } from '@floating-ui/utils/dom'
-import { addEventListener } from '@base-ui/utils/addEventListener'
-import { platform } from '@base-ui/utils/platform'
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { platform } from '@hamur/ui-utils/platform'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { Frame, Timeout } from './timeout'
 
 let originalHtmlStyles: Partial<CSSStyleDeclaration> = {}

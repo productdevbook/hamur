@@ -7,7 +7,7 @@ import {
   calendarModel,
   calendarStatus,
 } from '@hamur/ui-dom/calendar-primitive'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import { createParts, holdWrites, memo, rootId, usePart, useSelect } from '../primitive'
 import type { RootCapability } from '../primitive'
 import { useDirection } from '../direction-context/DirectionContext'

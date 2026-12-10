@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
-import { useTimeout, Timeout } from '@base-ui/utils/useTimeout';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useTimeout, Timeout } from '@hamur/ui-utils/useTimeout';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
 
 import { getDelay } from '../interactions/useHoverShared';
 import type { PopupInteractionStore, Delay } from '../types';

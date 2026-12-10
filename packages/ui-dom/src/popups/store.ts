@@ -1,4 +1,4 @@
-import { EMPTY_OBJECT } from '@base-ui/utils/empty'
+import { EMPTY_OBJECT } from '@hamur/ui-utils/empty'
 import { REASONS } from '@hamur/ui-core'
 import type { ChangeEventDetails as BaseChangeEventDetails } from '@hamur/ui-core'
 import { createEventEmitter } from './createEventEmitter'

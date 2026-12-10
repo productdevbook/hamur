@@ -1,7 +1,7 @@
 'use client'
 import type * as React from 'react'
 import { dialogPrimitive, dialogTags } from '@hamur/ui-dom/dialog'
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler'
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler'
 import { popupParts } from '../../internals/primitive-popup'
 import type { BaseUIComponentProps, TransitionStatus } from '../../internals/primitive-popup'
 

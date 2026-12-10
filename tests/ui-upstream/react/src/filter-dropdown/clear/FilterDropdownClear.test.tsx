@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { NOOP } from '@base-ui/utils/empty';
+import { NOOP } from '@hamur/ui-utils/empty';
 import { expect, vi, describe, beforeEach, it } from 'vitest';
 import { screen } from '@mui/internal-test-utils';
 import { createRenderer, describeConformance, resetBrowserPointer } from '#test-utils';

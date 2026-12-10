@@ -5,7 +5,7 @@
     "paths": {
       "@base-ui/react": ["./build/index.d.ts"],
       "@base-ui/react/*": ["./build/*"],
-      "@base-ui/utils/*": ["../utils/build/*"]
+      "@hamur/ui-utils/*": ["../utils/build/*"]
     }
   },
   "files": ["src/global.d.ts", "build/index.d.ts"],

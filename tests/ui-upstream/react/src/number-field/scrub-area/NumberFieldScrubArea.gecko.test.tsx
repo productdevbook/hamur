@@ -2,11 +2,11 @@ import { expect, vi, it } from 'vitest';
 import { screen, act } from '@mui/internal-test-utils';
 import { NumberField } from '@base-ui/react/number-field';
 import { createRenderer, isJSDOM } from '#test-utils';
-import { platform } from '@base-ui/utils/platform';
+import { platform } from '@hamur/ui-utils/platform';
 
-vi.mock('@base-ui/utils/platform', async () => {
+vi.mock('@hamur/ui-utils/platform', async () => {
   const actual =
-    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
+    await vi.importActual<typeof import('@hamur/ui-utils/platform')>('@hamur/ui-utils/platform');
 
   return {
     ...actual,

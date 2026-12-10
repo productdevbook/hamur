@@ -13,9 +13,9 @@ import { useDrawerRootContext } from './DrawerRootContext';
 
 const useIdMockState = vi.hoisted(() => ({ returnUndefined: false }));
 
-vi.mock('@base-ui/utils/useId', async () => {
+vi.mock('@hamur/ui-utils/useId', async () => {
   const actual =
-    await vi.importActual<typeof import('@base-ui/utils/useId')>('@base-ui/utils/useId');
+    await vi.importActual<typeof import('@hamur/ui-utils/useId')>('@hamur/ui-utils/useId');
   return {
     ...actual,
     useId(...args: Parameters<typeof actual.useId>) {
@@ -25,9 +25,9 @@ vi.mock('@base-ui/utils/useId', async () => {
   };
 });
 
-vi.mock('@base-ui/utils/platform', async () => {
+vi.mock('@hamur/ui-utils/platform', async () => {
   const actual =
-    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
+    await vi.importActual<typeof import('@hamur/ui-utils/platform')>('@hamur/ui-utils/platform');
   return {
     ...actual,
     platform: {

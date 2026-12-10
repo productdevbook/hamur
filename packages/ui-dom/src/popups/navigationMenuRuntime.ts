@@ -1,6 +1,6 @@
 import { isHTMLElement } from '@floating-ui/utils/dom'
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
-import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import {
   createChangeEventDetails,
   getNavigationMenuActivationDirection,

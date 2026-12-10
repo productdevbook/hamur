@@ -30,11 +30,11 @@ import type {
   ScrollAreaOrientation,
   Size,
 } from '@hamur/ui-core'
-import { addEventListener } from '@base-ui/utils/addEventListener'
-import { NOOP } from '@base-ui/utils/empty'
-import { platform } from '@base-ui/utils/platform'
-import { contains, getTarget } from '@base-ui/utils/shadowDom'
-import { Timeout } from '@base-ui/utils/useTimeout'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { NOOP } from '@hamur/ui-utils/empty'
+import { platform } from '@hamur/ui-utils/platform'
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
+import { Timeout } from '@hamur/ui-utils/useTimeout'
 import { getComputedStyle } from '@floating-ui/utils/dom'
 import { defineOptions, definePrimitive, opt } from '@hamur/ui-core/primitive/index'
 import type { AnyInstance, Context, ResolvedOptions } from '@hamur/ui-core/primitive/index'

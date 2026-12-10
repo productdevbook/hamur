@@ -1,5 +1,5 @@
 import { createAttribute } from './createAttribute'
-import { activeElement, contains } from '@base-ui/utils/shadowDom'
+import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
 import { createChangeEventDetails, REASONS } from '@hamur/ui-core'
 import { getFloatingFocusElement } from './element'
 import { FocusManager, isUntrappedCombobox } from './focusManager'

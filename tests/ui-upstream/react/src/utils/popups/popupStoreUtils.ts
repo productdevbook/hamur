@@ -1,10 +1,10 @@
 'use client';
 import * as React from 'react';
-import type { ReactStore } from '@base-ui/utils/store';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import type { ReactStore } from '@hamur/ui-utils/store';
+import { EMPTY_OBJECT } from '@hamur/ui-utils/empty';
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
 import { FOCUSABLE_ATTRIBUTE } from './constants';
 import type { HTMLProps } from '../../internals/types';
 import type {

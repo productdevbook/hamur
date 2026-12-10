@@ -1,8 +1,8 @@
 'use client';
 import * as React from 'react';
-import { SafeReact } from '@base-ui/utils/safeReact';
-import { warn } from '@base-ui/utils/warn';
-import { platform } from '@base-ui/utils/platform';
+import { SafeReact } from '@hamur/ui-utils/safeReact';
+import { warn } from '@hamur/ui-utils/warn';
+import { platform } from '@hamur/ui-utils/platform';
 import { stopEvent } from '../../utils/popups/event';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import type { BaseUIComponentProps } from '../../internals/types';

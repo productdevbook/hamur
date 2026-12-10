@@ -1,6 +1,6 @@
 import { createEffect, merge, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { error } from '@base-ui/utils/error'
+import { error } from '@hamur/ui-utils/error'
 import { getDefaultLabelId } from '@hamur/ui-core'
 import type { FieldRootState } from '@hamur/ui-core'
 import { handleLabelInteraction } from '@hamur/ui-dom'

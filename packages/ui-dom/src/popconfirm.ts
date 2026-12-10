@@ -7,7 +7,7 @@ import {
 import type { PopconfirmConfirmDetails } from '@hamur/ui-core'
 import { definePrimitive, opt } from '@hamur/ui-core/primitive/index'
 import type { Context } from '@hamur/ui-core/primitive/index'
-import { createLogOnce } from '@base-ui/utils/createLogOnce'
+import { createLogOnce } from '@hamur/ui-utils/createLogOnce'
 import {
   PopoverHandle,
   buttonAttrs,

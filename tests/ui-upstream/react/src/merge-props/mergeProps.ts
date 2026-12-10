@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { mergeObjects } from '@base-ui/utils/mergeObjects';
+import { mergeObjects } from '@hamur/ui-utils/mergeObjects';
 import type { BaseUIEvent, WithBaseUIEvent } from '../internals/types';
 
 type ElementType = React.ElementType;

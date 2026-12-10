@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
-import { visuallyHidden } from '@base-ui/utils/visuallyHidden';
-import { clamp } from '@base-ui/utils/clamp';
+import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden';
+import { clamp } from '@hamur/ui-utils/clamp';
 import { MeterRootContext } from './MeterRootContext';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { formatRangeValue } from '../../utils/formatRangeValue';

@@ -1,7 +1,7 @@
 'use client';
 import type * as React from 'react';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useEnhancedClickHandler } from '@base-ui/utils/useEnhancedClickHandler';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
+import { useEnhancedClickHandler } from '@hamur/ui-utils/useEnhancedClickHandler';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { isVirtualPointerEvent } from '../../utils/popups/event';

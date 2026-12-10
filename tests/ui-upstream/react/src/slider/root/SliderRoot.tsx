@@ -1,13 +1,13 @@
 'use client';
 import * as React from 'react';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { useControlled } from '@base-ui/utils/useControlled';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { warn } from '@base-ui/utils/warn';
-import { clamp } from '@base-ui/utils/clamp';
-import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
-import { activeElement, contains } from '@base-ui/utils/shadowDom';
+import { ownerDocument } from '@hamur/ui-utils/owner';
+import { useControlled } from '@hamur/ui-utils/useControlled';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
+import { warn } from '@hamur/ui-utils/warn';
+import { clamp } from '@hamur/ui-utils/clamp';
+import { areArraysEqual } from '@hamur/ui-utils/areArraysEqual';
+import { activeElement, contains } from '@hamur/ui-utils/shadowDom';
 import type { BaseUIComponentProps, Orientation } from '../../internals/types';
 import {
   createChangeEventDetails,

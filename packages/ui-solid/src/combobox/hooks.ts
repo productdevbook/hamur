@@ -1,4 +1,4 @@
-import { error } from '@base-ui/utils/error'
+import { error } from '@hamur/ui-utils/error'
 import {
   createCollatorItemFilter,
   createItemCollection,

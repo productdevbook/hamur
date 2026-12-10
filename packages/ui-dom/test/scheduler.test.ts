@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { reset as resetWarnings } from '@base-ui/utils/warn'
+import { reset as resetWarnings } from '@hamur/ui-utils/warn'
 import { DEFAULT_SCHEDULER_LABELS, resolveSchedulerModel } from '@hamur/ui-core'
 import type { DateString, SchedulerEvent, SchedulerModelInput } from '@hamur/ui-core'
 import { SchedulerController } from '../src/scheduler'

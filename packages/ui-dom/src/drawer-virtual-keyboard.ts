@@ -1,9 +1,9 @@
 import { getComputedStyle } from '@floating-ui/utils/dom'
-import { addEventListener } from '@base-ui/utils/addEventListener'
-import { clamp } from '@base-ui/utils/clamp'
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
-import { platform } from '@base-ui/utils/platform'
-import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { clamp } from '@hamur/ui-utils/clamp'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { platform } from '@hamur/ui-utils/platform'
+import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import {
   dispatchKeyboardClick,
   findKeyboardScrollTarget,

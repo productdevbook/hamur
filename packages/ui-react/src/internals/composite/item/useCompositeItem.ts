@@ -1,6 +1,6 @@
 'use client'
 import * as React from 'react'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import { getCompositeItemProps } from '@hamur/ui-dom/popups/compositeRoot'
 import { useCompositeRootContext } from '../root/CompositeRootContext'
 import { useCompositeListItem } from '../list/useCompositeListItem'

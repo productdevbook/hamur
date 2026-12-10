@@ -1,7 +1,7 @@
 import { createEffect, createSignal, flush } from 'solid-js'
 import { render } from '@solidjs/testing-library'
 import { vi } from 'vitest'
-import { reset } from '@base-ui/utils/warn'
+import { reset } from '@hamur/ui-utils/warn'
 import { Breadcrumb } from '../src/breadcrumb'
 
 const settle = async () => {

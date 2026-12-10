@@ -6,7 +6,7 @@
  * The Items are the author's markup.
  */
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
-import { activeElement, contains } from '@base-ui/utils/shadowDom'
+import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
 import {
   checkTreeGroup,
   getTreeGroupAnimationOverride,

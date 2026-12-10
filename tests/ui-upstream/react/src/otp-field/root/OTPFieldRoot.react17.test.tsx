@@ -3,8 +3,8 @@ import { OTPField } from '@base-ui/react/otp-field';
 import { screen } from '@mui/internal-test-utils';
 import { createRenderer } from '#test-utils';
 
-vi.mock('@base-ui/utils/safeReact', async (importOriginal) => {
-  const original = await importOriginal<typeof import('@base-ui/utils/safeReact')>();
+vi.mock('@hamur/ui-utils/safeReact', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@hamur/ui-utils/safeReact')>();
 
   return {
     SafeReact: {

@@ -30,7 +30,7 @@ export default neutralProject({
     // The server copy of the package (`?bnssr`) is what `renderToString` renders with.
     solidServerGraph(),
     {
-      // Upstream's popup store tests import `@base-ui/utils/store`. Its dependencies, found late
+      // Upstream's popup store tests import `@hamur/ui-utils/store`. Its dependencies, found late
       // by the browser optimizer, reloaded the page mid-run (the run's file order decides when).
       name: 'neutral-solid-optimize',
       config: () => ({

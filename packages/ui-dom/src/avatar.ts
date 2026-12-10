@@ -6,7 +6,7 @@ import {
 import type { ImageLoadingStatus } from '@hamur/ui-core/avatar'
 import { definePrimitive, defineOptions, opt } from '@hamur/ui-core/primitive/index'
 import type { AnyInstance, Context, StateView } from '@hamur/ui-core/primitive/index'
-import { getTarget } from '@base-ui/utils/shadowDom'
+import { getTarget } from '@hamur/ui-utils/shadowDom'
 import { createAnimationsFinished } from './popups/animations'
 import { Frame, Timeout } from './popups/timeout'
 import type { PartTree } from '@hamur/ui-core/primitive/index'

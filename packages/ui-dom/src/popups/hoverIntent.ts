@@ -1,6 +1,6 @@
-import { ownerDocument } from '@base-ui/utils/owner'
+import { ownerDocument } from '@hamur/ui-utils/owner'
 import { Timeout } from './timeout'
-import { closest, contains, getTarget } from '@base-ui/utils/shadowDom'
+import { closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { isElement } from '@floating-ui/utils/dom'
 import { createChangeEventDetails, REASONS } from '@hamur/ui-core'
 export type Delay = number | { open?: number | undefined; close?: number | undefined }

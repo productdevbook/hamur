@@ -1,8 +1,8 @@
 'use client';
 import * as React from 'react';
-import { Timeout } from '@base-ui/utils/useTimeout';
-import { NOOP } from '@base-ui/utils/empty';
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
+import { Timeout } from '@hamur/ui-utils/useTimeout';
+import { NOOP } from '@hamur/ui-utils/empty';
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler';
 import type { PopoverRoot } from '../root/PopoverRoot';
 import { REASONS } from '../../internals/reasons';
 import { NullStore } from '../../utils/popups/NullStore';

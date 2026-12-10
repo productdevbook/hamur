@@ -1,8 +1,8 @@
 'use client';
 import * as React from 'react';
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { contains, getTarget } from '@base-ui/utils/shadowDom';
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';

@@ -15,8 +15,8 @@ import {
   transferListTags,
 } from '@hamur/ui-dom/transfer-list-primitive'
 import type { TransferListApi, TransferListOptions } from '@hamur/ui-dom/transfer-list-primitive'
-import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails'
 import { useDirection } from '../../internals/direction-context/DirectionContext'
 import {

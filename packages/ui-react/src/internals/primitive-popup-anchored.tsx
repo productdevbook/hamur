@@ -2,7 +2,7 @@
 // The parts only an anchored popup has; a Dialog's parts never import this module.
 import * as React from 'react'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect'
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect'
 import { rootId, usePart, useSelect } from './primitive'
 import type { UsePartProps } from './primitive'
 import { popupParts, Within } from './primitive-popup'

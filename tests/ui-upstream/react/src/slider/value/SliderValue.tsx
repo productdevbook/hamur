@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { formatNumber } from '@base-ui/utils/formatNumber';
+import { formatNumber } from '@hamur/ui-utils/formatNumber';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useFormatLocale } from '../../utils/useFormatLocale';

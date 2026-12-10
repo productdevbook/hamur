@@ -1,4 +1,4 @@
-import { contains } from '@base-ui/utils/shadowDom'
+import { contains } from '@hamur/ui-utils/shadowDom'
 
 /** One open popup on the layer stack (01 · Popup layer). */
 export interface PopupLayer {

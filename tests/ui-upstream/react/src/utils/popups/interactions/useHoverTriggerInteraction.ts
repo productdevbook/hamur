@@ -1,10 +1,10 @@
 'use client';
 import * as React from 'react';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
-import { contains } from '@base-ui/utils/shadowDom';
+import { addEventListener } from '@hamur/ui-utils/addEventListener';
+import { mergeCleanups } from '@hamur/ui-utils/mergeCleanups';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { useValueAsRef } from '@hamur/ui-utils/useValueAsRef';
+import { contains } from '@hamur/ui-utils/shadowDom';
 import { isElement } from '@floating-ui/utils/dom';
 import { REASONS } from '../../../internals/reasons';
 import type { FloatingUIOpenChangeDetails, HTMLProps } from '../../../internals/types';

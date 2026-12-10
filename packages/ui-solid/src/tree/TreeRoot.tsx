@@ -10,8 +10,8 @@ import {
   untrack,
 } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { EMPTY_ARRAY, NOOP } from '@base-ui/utils/empty'
-import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
+import { EMPTY_ARRAY, NOOP } from '@hamur/ui-utils/empty'
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
 import { handleHiddenInputInvalid } from '@hamur/ui-core'
 import type {
   ChangeEventDetails as CoreChangeEventDetails,

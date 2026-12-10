@@ -1,5 +1,5 @@
-import { contains } from '@base-ui/utils/shadowDom'
-import { isElementDisabled } from '@base-ui/utils/isElementDisabled'
+import { contains } from '@hamur/ui-utils/shadowDom'
+import { isElementDisabled } from '@hamur/ui-utils/isElementDisabled'
 import type { CompositeChangeEventDetails } from '@hamur/ui-core'
 import { keyed } from '@hamur/ui-core/primitive/index'
 import type {

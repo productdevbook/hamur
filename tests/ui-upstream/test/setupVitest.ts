@@ -5,8 +5,8 @@ import setupVitest from '@mui/internal-test-utils/setupVitest';
 // eslint-disable-next-line import/no-relative-packages
 import '../react/test/addVitestMatchers';
 import '@testing-library/jest-dom/vitest';
-import { reset as resetBuiltError } from '@base-ui/utils/error';
-import { resetAnimationFrameScheduler as resetBuiltScheduler } from '@base-ui/utils/useAnimationFrame';
+import { reset as resetBuiltError } from '@hamur/ui-utils/error';
+import { resetAnimationFrameScheduler as resetBuiltScheduler } from '@hamur/ui-utils/useAnimationFrame';
 
 declare global {
   // eslint-disable-next-line vars-on-top

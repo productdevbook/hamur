@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { getTarget } from '@base-ui/utils/shadowDom';
+import { getTarget } from '@hamur/ui-utils/shadowDom';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useFilterDropdownRootContext } from '../root/FilterDropdownRootContext';

@@ -1,4 +1,4 @@
-import { getTarget } from '@base-ui/utils/shadowDom'
+import { getTarget } from '@hamur/ui-utils/shadowDom'
 import { createChangeEventDetails, REASONS } from '@hamur/ui-core'
 import { isTypeableElement } from './element'
 import { isMouseLikePointerType, isReactEvent, isVirtualPointerEvent } from './event'

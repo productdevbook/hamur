@@ -63,7 +63,7 @@ import {
 } from "./prerender-server.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
-const ORIGIN = "http://localhost"
+export const ORIGIN = "http://localhost"
 const HREF = /<a\b[^>]*?\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi
 const ENTITIES: Record<string, string> = { "&amp;": "&", "&quot;": '"', "&#39;": "'", "&lt;": "<", "&gt;": ">" }
 const REDIRECT_STATUS = new Set([301, 302, 303, 307, 308])
@@ -160,6 +160,20 @@ export function pageLinks(html: string): string[] {
 const TAG = /<([a-zA-Z][^\s>/]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g
 const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g
 const INERT = /<(script|style)\b[\s\S]*?<\/\1\s*>|<!--[\s\S]*?-->/gi
+
+/** The `action` of each `<form>` of a page and the `formaction` of each other element, by attribute scan; entities decoded. */
+export function formActions(html: string): string[] {
+  const actions: string[] = []
+  for (const [, tag, attributes] of html.replace(INERT, "").matchAll(TAG)) {
+    const own = tag!.toLowerCase() === "form" ? "action" : "formaction"
+    for (const [, name, quoted, single, bare] of attributes!.matchAll(ATTRIBUTE))
+      if (name!.toLowerCase() === own)
+        actions.push(
+          (quoted ?? single ?? bare ?? "").replace(/&(?:amp|quot|#39|lt|gt);/g, (entity) => ENTITIES[entity]!),
+        )
+  }
+  return actions
+}
 
 /** The values of the `id` attributes of a page and the `name` of its `<a>` elements; entities decoded. */
 export function pageIds(html: string): Set<string> {
@@ -646,6 +660,8 @@ export interface PrerenderOptions {
   debug?: boolean
   /** Crawl every static route without writing a file; `prerender:page` runs, `prerender.failOnError` does not fail on a 4xx answer. */
   checkOnly?: boolean
+  /** The folder of the server build to load, `.output/server` when unset. */
+  server?: string
 }
 
 /** The first failing page of a `--debug-prerender` build. */
@@ -656,10 +672,10 @@ export function prerenderWorkers(workers: number | "auto"): number {
   return workers === "auto" ? Math.max(1, navigator.hardwareConcurrency - 1) : workers
 }
 
-function startServer(hamur: HamurContext): Promise<PrerenderServer> {
+function startServer(hamur: HamurContext, server = serverOutDir(hamur)): Promise<PrerenderServer> {
   const { app, prerender } = hamur.options
   const entry = {
-    entry: join(serverOutDir(hamur), "index.mjs"),
+    entry: join(server, "index.mjs"),
     base: app.baseURL.replace(/\/+$/, ""),
     sharedData: prerender.sharedData,
   }
@@ -674,14 +690,21 @@ function startServer(hamur: HamurContext): Promise<PrerenderServer> {
 export async function prerender(
   hamur: HamurContext,
   preset: Preset,
-  { force = false, debug = false, checkOnly = false }: PrerenderOptions = {},
+  { force = false, debug = false, checkOnly = false, server }: PrerenderOptions = {},
 ): Promise<PrerenderResult> {
   await registerParamMatchers(hamur)
   const marked = globalThis as Record<string, unknown>
   if (prerendering++ === 0) marked[PRERENDER_GLOBAL] = true
   const held: { server?: Promise<PrerenderServer> } = {}
   try {
-    return await prerenderRoutes(hamur, preset, force, debug, checkOnly, () => (held.server ??= startServer(hamur)))
+    return await prerenderRoutes(
+      hamur,
+      preset,
+      force,
+      debug,
+      checkOnly,
+      () => (held.server ??= startServer(hamur, server)),
+    )
   } finally {
     await held.server?.then(
       (server) => server.close(),

@@ -8,11 +8,11 @@ that notice and adds its own in [`LICENSE`](./LICENSE).
 
 ## Install
 
-Inside the workspace the package is `@hamur/ui-solid`; it is private until the release work decides the scope (BN-179). It needs `solid-js` and `@solidjs/web` at the same release, Node 22.12 or later, and a Solid compiler in the app (`@solidjs/vite-plugin` 3.0.0-next.56 with Vite 8 or 9).
-
-```bash
-bun add solid-js@2.0.5 @solidjs/web@2.0.5
+```sh
+npm install @hamur/ui-solid solid-js@2.0.5 @solidjs/web@2.0.5
 ```
+
+It needs `solid-js` and `@solidjs/web` at the same release, Node 22.12 or later, and a Solid compiler in the app (`@solidjs/vite-plugin` 3.0.0-next.56 with Vite 8 or 9).
 
 The package ships its sources with the JSX preserved under the `solid` export condition, so the app's Solid compiler builds them for the client, the server or hydration.
 
@@ -26,7 +26,7 @@ The package ships its sources with the JSX preserved under the `solid` export co
 | `dist/browser/` | `browser`, `default`; `types` | compiled with `@solidjs/babel-plugin` to hydratable DOM code, plus the `.d.ts` files                 |
 | `dist/server/`  | `node`, `worker`, `deno`      | compiled to SSR code                                                                                 |
 
-Each subpath (`./switch`, `./menu`, …) maps to `<folder>/<component>/index.js`. The condition order is `@solidjs/web`'s, so a resolver picks the same build of this package as of the runtime. `solid-js` and `@solidjs/web` are peers only; `@base-ui/utils` is vendored into `dist/vendor/utils/`. The build fails when a compiled module imports a name the matching runtime build (`browser` or `node`) does not export.
+Each subpath (`./switch`, `./menu`, …) maps to `<folder>/<component>/index.js`. The condition order is `@solidjs/web`'s, so a resolver picks the same build of this package as of the runtime. `solid-js` and `@solidjs/web` are peers only; `@hamur/ui-utils` is vendored into `dist/vendor/utils/`. The build fails when a compiled module imports a name the matching runtime build (`browser` or `node`) does not export.
 
 Checks: `bun scripts/ui/pack-check.ts --frameworks solid --parts all` (every subpath in a fresh Vite app with `@solidjs/vite-plugin`, plus `./switch` from the `browser` build without the plugin and rendered in Node with `renderToString`); `bun scripts/ui/perf/index.ts size` (every subpath's client build in the size budget).
 

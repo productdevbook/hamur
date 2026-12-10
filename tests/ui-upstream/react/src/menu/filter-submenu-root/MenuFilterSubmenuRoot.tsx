@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { activeElement, contains } from '@base-ui/utils/shadowDom';
+import { ownerDocument } from '@hamur/ui-utils/owner';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
+import { activeElement, contains } from '@hamur/ui-utils/shadowDom';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import type { MenuSubmenuRoot, MenuSubmenuRootProps } from '../submenu-root/MenuSubmenuRoot';
 import { MenuRootInternal } from '../root/MenuRoot';

@@ -33,7 +33,7 @@ import {
   treeTags,
 } from '@hamur/ui-dom/tree'
 import type { TreeApi, TreeItemRow, TreeOptions, TreeView } from '@hamur/ui-dom/tree'
-import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
 import { panelLifeOf } from '../collapsible/panelLife'
 import { useDirection } from '../direction'
 import { useBaseUiId, useFieldContext, useFieldsetContext, useLabelableContext } from '../internals'

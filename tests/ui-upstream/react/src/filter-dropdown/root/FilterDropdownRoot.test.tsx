@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { NOOP } from '@base-ui/utils/empty';
+import { NOOP } from '@hamur/ui-utils/empty';
 import * as ReactDOM from 'react-dom';
 import { expect, describe, beforeEach, it } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';

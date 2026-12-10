@@ -1,5 +1,5 @@
-import { ownerDocument } from '@base-ui/utils/owner'
-import { contains, getTarget } from '@base-ui/utils/shadowDom'
+import { ownerDocument } from '@hamur/ui-utils/owner'
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { getParentNode, isHTMLElement, isLastTraversableNode } from '@floating-ui/utils/dom'
 import { REASONS } from '@hamur/ui-core'
 import { PATIENT_CLICK_THRESHOLD } from './constants'

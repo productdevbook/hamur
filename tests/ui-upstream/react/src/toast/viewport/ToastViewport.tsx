@@ -1,11 +1,11 @@
 'use client';
 import * as React from 'react';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
-import { visuallyHidden } from '@base-ui/utils/visuallyHidden';
-import { useTimeout } from '@base-ui/utils/useTimeout';
-import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
+import { addEventListener } from '@hamur/ui-utils/addEventListener';
+import { mergeCleanups } from '@hamur/ui-utils/mergeCleanups';
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner';
+import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden';
+import { useTimeout } from '@hamur/ui-utils/useTimeout';
+import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom';
 import { FocusGuard } from '../../utils/popups/focus/FocusGuard';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useToastProviderContext } from '../provider/ToastProviderContext';

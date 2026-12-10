@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { contains } from '@base-ui/utils/shadowDom';
+import { contains } from '@hamur/ui-utils/shadowDom';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';

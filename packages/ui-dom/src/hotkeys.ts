@@ -13,11 +13,11 @@ import type {
   HotkeyPlatformOptions,
   RegisterHotkeyOptions,
 } from '@hamur/ui-core'
-import { addEventListener } from '@base-ui/utils/addEventListener'
-import { createLogOnce } from '@base-ui/utils/createLogOnce'
-import { isElementDisabled } from '@base-ui/utils/isElementDisabled'
-import { platform } from '@base-ui/utils/platform'
-import { closest, contains } from '@base-ui/utils/shadowDom'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { createLogOnce } from '@hamur/ui-utils/createLogOnce'
+import { isElementDisabled } from '@hamur/ui-utils/isElementDisabled'
+import { platform } from '@hamur/ui-utils/platform'
+import { closest, contains } from '@hamur/ui-utils/shadowDom'
 import { EDITABLE_SELECTOR } from './editable-target'
 
 // Core's warning text carries the `Base UI:` prefix already.

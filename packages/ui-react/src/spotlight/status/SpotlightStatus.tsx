@@ -1,6 +1,6 @@
 'use client'
 import type * as React from 'react'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { usePart, useSelect } from '../../internals/primitive'
 import { useInitialLiveRegionTextMutation } from '../../internals/useInitialLiveRegionTextMutation'

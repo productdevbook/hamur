@@ -1,6 +1,6 @@
 import { WEEK_PICKER_INITIAL_FOCUS_SELECTOR, WEEK_PICKER_WARNINGS } from '@hamur/ui-core'
 import type { Props } from '@hamur/ui-core'
-import { warn } from '@base-ui/utils/warn'
+import { warn } from '@hamur/ui-utils/warn'
 import { Timeout } from './popups/timeout'
 
 export function getWeekPickerInitialFocus(popup: Element | null): HTMLElement | null {

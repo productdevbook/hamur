@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { platform } from '@base-ui/utils/platform';
+import { platform } from '@hamur/ui-utils/platform';
 import type { HTMLProps } from '../../internals/types';
 import type { MenuStore } from '../store/MenuStore';
 import { REASONS } from '../../internals/reasons';

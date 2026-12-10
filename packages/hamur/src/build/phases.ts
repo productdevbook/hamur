@@ -1,6 +1,6 @@
 import type { BuildTrace } from "./trace.ts"
 
-export type BuildPhase = "scan" | "checks" | "cache" | "client" | "server" | "store" | "prerender" | "output"
+export type BuildPhase = "scan" | "checks" | "cache" | "client" | "server" | "store" | "prerender" | "trim" | "output"
 
 export interface PhaseTime {
   start: number
@@ -15,6 +15,7 @@ export const BUILD_PHASES: readonly BuildPhase[] = [
   "server",
   "store",
   "prerender",
+  "trim",
   "output",
 ]
 

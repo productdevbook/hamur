@@ -1,5 +1,5 @@
 'use client'
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect'
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect'
 import { avatarPrimitive } from '@hamur/ui-dom/avatar'
 import type { AvatarApi } from '@hamur/ui-dom/avatar'
 import type { BaseUIComponentProps } from '../../internals/types'

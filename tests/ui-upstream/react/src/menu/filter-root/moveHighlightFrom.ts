@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { EMPTY_ARRAY } from '@hamur/ui-utils/empty';
 import {
   getMaxListIndex,
   getMinListIndex,

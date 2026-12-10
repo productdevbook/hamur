@@ -2499,7 +2499,7 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/server/draft.ts": [
+  "packages/hamur/src/server/draft-mode.ts": [
     {
       "message": "`useDraftMode maxAge must be a positive whole number of seconds (got ${String(maxAge)})`",
       "reason": "unreviewed"
@@ -2509,7 +2509,7 @@
       "reason": "unreviewed"
     },
     {
-      "message": "useDraftMode needs the event of a request the app handler serves",
+      "message": "DRAFT_EVENT_MISSING",
       "reason": "unreviewed"
     }
   ],

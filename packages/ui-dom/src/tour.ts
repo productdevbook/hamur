@@ -35,9 +35,9 @@ import type {
   TourStepChangeReason,
   TourViewport,
 } from '@hamur/ui-core'
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
-import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom'
-import { warn } from '@base-ui/utils/warn'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
+import { warn } from '@hamur/ui-utils/warn'
 import { isEditableTarget } from './editable-target'
 import { getTrapEdgeTarget } from './popups/focusScope'
 import { isTabbable, tabbable } from './popups/tabbable'

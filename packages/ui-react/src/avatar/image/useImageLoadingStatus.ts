@@ -1,6 +1,6 @@
 'use client'
 import type * as React from 'react'
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect'
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect'
 import type { ImageLoadingStatus } from '@hamur/ui-core'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import type { AvatarApi } from '@hamur/ui-dom/avatar'

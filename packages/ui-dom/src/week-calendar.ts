@@ -47,13 +47,13 @@ import {
   opt,
 } from '@hamur/ui-core/primitive/index'
 import type { AnyInstance, FieldState, PartContext } from '@hamur/ui-core/primitive/index'
-import { contains } from '@base-ui/utils/shadowDom'
+import { contains } from '@hamur/ui-utils/shadowDom'
 import {
   visuallyHidden,
   visuallyHiddenInput,
   visuallyHiddenInputPinned,
-} from '@base-ui/utils/visuallyHidden'
-import { warn } from '@base-ui/utils/warn'
+} from '@hamur/ui-utils/visuallyHidden'
+import { warn } from '@hamur/ui-utils/warn'
 import {
   CalendarNameCheck,
   createCalendarChangeDetails,

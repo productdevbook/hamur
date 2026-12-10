@@ -7,11 +7,12 @@ test("a route with render imports ends its line with what a navigation preloads 
   const files = { bytes: 0, files: [] }
   const report: BuildReport = {
     routes: [
-      { path: "/", name: "index", mode: "prerendered", firstLoad: { ...files, gzip: 52_300 } },
+      { path: "/", name: "index", mode: "prerendered", serverModule: true, firstLoad: { ...files, gzip: 52_300 } },
       {
         path: "/guide",
         name: "guide",
         mode: "prerendered",
+        serverModule: true,
         firstLoad: { ...files, gzip: 900 },
         navigation: { ...files, gzip: 12_400 },
       },

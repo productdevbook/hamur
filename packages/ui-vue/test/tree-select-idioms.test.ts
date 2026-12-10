@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Field } from '../src/field'
 import { Tree } from '../src/tree/index'
 import { TreeSelect } from '../src/tree-select/index'
-import { reset as resetLogOnce } from '@base-ui/utils/error'
+import { reset as resetLogOnce } from '@hamur/ui-utils/error'
 import { render as renderWithUser, screen } from './upstream/helpers'
 
 let logs: { mock: { calls: unknown[][] }; mockRestore(): void }[] = []

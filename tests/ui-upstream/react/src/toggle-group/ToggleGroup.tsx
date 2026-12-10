@@ -1,8 +1,8 @@
 'use client';
 import * as React from 'react';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useControlled } from '@base-ui/utils/useControlled';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { useControlled } from '@hamur/ui-utils/useControlled';
+import { EMPTY_ARRAY } from '@hamur/ui-utils/empty';
 import { useRenderElement } from '../internals/useRenderElement';
 import type { BaseUIComponentProps, HTMLProps, Orientation } from '../internals/types';
 import { CompositeRoot } from '../internals/composite/root/CompositeRoot';

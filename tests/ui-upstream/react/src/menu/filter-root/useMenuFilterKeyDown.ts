@@ -1,8 +1,8 @@
 'use client';
 import type * as React from 'react';
-import { ownerWindow } from '@base-ui/utils/owner';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { ownerWindow } from '@hamur/ui-utils/owner';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { EMPTY_ARRAY } from '@hamur/ui-utils/empty';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { useMenuSubmenuRootContext } from '../submenu-root/MenuSubmenuRootContext';

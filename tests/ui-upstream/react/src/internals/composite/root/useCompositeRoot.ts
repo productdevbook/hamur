@@ -1,11 +1,11 @@
 'use client';
 import * as React from 'react';
-import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
-import { getTarget } from '@base-ui/utils/shadowDom';
+import { isElementDisabled } from '@hamur/ui-utils/isElementDisabled';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
+import { EMPTY_ARRAY } from '@hamur/ui-utils/empty';
+import { getTarget } from '@hamur/ui-utils/shadowDom';
 import type { TextDirection } from '../../direction-context/DirectionContext';
 import {
   COMPOSITE_KEYS,

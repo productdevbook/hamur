@@ -1,5 +1,5 @@
-import { closest } from '@base-ui/utils/shadowDom'
-import { warn } from '@base-ui/utils/warn'
+import { closest } from '@hamur/ui-utils/shadowDom'
+import { warn } from '@hamur/ui-utils/warn'
 import {
   COMPOSITE_COLS_WARNING,
   COMPOSITE_GRID_PROPS_WITHOUT_COLS_WARNING,

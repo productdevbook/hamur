@@ -2,7 +2,7 @@
 import * as React from 'react'
 import { isTransferListItemSelected } from '@hamur/ui-dom/transfer-list-primitive'
 import type { TransferListListView } from '@hamur/ui-dom/transfer-list-primitive'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import { usePart, useSelect } from '../../internals/primitive'
 import type { UsePartProps } from '../../internals/primitive'
 import type { BaseUIComponentProps } from '../../internals/types'

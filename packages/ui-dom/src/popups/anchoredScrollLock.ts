@@ -1,4 +1,4 @@
-import { ownerDocument } from '@base-ui/utils/owner'
+import { ownerDocument } from '@hamur/ui-utils/owner'
 
 // Touch-opened popups normally avoid scroll locking so users can still swipe outside to dismiss.
 // Scroll lock is re-enabled only when the popup is effectively full-width.

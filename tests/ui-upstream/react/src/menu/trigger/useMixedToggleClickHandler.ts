@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { ownerDocument } from '@hamur/ui-utils/owner';
+import { EMPTY_OBJECT } from '@hamur/ui-utils/empty';
 import type { BaseUIEvent } from '../../internals/types';
 
 /**

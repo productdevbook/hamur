@@ -1,1 +1,1 @@
-export { NOOP } from '@base-ui/utils/empty';
+export { NOOP } from '@hamur/ui-utils/empty';

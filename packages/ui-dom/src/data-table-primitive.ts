@@ -20,7 +20,7 @@ import type {
   PartContext,
   ResolvedOptions,
 } from '@hamur/ui-core/primitive/index'
-import { ownerWindow } from '@base-ui/utils/owner'
+import { ownerWindow } from '@hamur/ui-utils/owner'
 import {
   DataTableController,
   DataTableNameCheck,

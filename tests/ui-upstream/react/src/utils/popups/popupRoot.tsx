@@ -1,10 +1,10 @@
 'use client';
 import * as React from 'react';
-import type { ReactStore } from '@base-ui/utils/store';
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
-import { useId } from '@base-ui/utils/useId';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
+import type { ReactStore } from '@hamur/ui-utils/store';
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler';
+import { useId } from '@hamur/ui-utils/useId';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
+import { useRefWithInit } from '@hamur/ui-utils/useRefWithInit';
 import { useFloatingParentNodeId } from './tree/FloatingTree';
 import { useUnmountAfterClose } from '../../internals/useUnmountAfterClose';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';

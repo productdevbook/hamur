@@ -346,7 +346,7 @@ export const drawerDivergences = [
   '<Drawer.Root /> > reports and unregisters the React 17 id fallback before passive effects',
   '<Drawer.SwipeArea /> > cancels an active opening gesture when the swipe area becomes disabled',
   '<Drawer.Viewport /> > clears provider and backdrop swipe state during layout teardown',
-  // Mocks `@base-ui/utils/useId` to return `undefined`, which React 17 does before it mounts.
+  // Mocks `@hamur/ui-utils/useId` to return `undefined`, which React 17 does before it mounts.
   // Ids of the Svelte adapter come from `$props.id()` and are always defined.
   '<Drawer.SwipeArea /> > works before a generated swipe area id is available',
   // Select a range of the first child of an element holding text (`range.setEnd(text.firstChild,

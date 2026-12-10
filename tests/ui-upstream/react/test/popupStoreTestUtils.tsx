@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { vi } from 'vitest';
-import { ReactStore } from '@base-ui/utils/store';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { ReactStore } from '@hamur/ui-utils/store';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
 import {
   createInitialPopupStoreState,
   createPopupStoreContext,

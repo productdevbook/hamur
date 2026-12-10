@@ -1,6 +1,6 @@
 'use client';
 import type * as React from 'react';
-import { fastComponent } from '@base-ui/utils/fastHooks';
+import { fastComponent } from '@hamur/ui-utils/fastHooks';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { REASONS } from '../../internals/reasons';
 import type { DialogHandle } from '../store/DialogHandle';

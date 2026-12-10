@@ -2,7 +2,7 @@
 import * as React from 'react'
 import { getGridListRowInfo } from '@hamur/ui-dom/grid-list'
 import type { GridListOptions, GridListView } from '@hamur/ui-dom/grid-list'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { useTransitionStatus } from '../../internals/useTransitionStatus'
 import type { TransitionStatus } from '../../internals/useTransitionStatus'

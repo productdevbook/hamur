@@ -20,9 +20,9 @@ import type {
   Keyed,
   ResolvedOptions,
 } from '@hamur/ui-core/primitive/index'
-import { contains } from '@base-ui/utils/shadowDom'
+import { contains } from '@hamur/ui-utils/shadowDom'
 import { ACTIVE_COMPOSITE_ITEM } from './popups/compositeRoot'
-import { warn } from '@base-ui/utils/warn'
+import { warn } from '@hamur/ui-utils/warn'
 import { Timeout } from './popups/timeout'
 import { eventsAfterParts } from './keys-after-rows'
 import { ListboxEngine, listboxRoot } from './listbox-engine'

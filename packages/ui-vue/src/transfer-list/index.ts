@@ -33,7 +33,7 @@ import type {
   TransferListRootActions,
 } from '@hamur/ui-dom/transfer-list-primitive'
 import { createVirtualizerHost } from '@hamur/ui-dom/virtualizer-host'
-import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
 import { useDirection } from '../direction'
 import {
   FieldKey,

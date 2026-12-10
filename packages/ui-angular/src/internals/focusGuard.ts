@@ -1,5 +1,5 @@
-import { platform } from '@base-ui/utils/platform'
-import { visuallyHidden } from '@base-ui/utils/visuallyHidden'
+import { platform } from '@hamur/ui-utils/platform'
+import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
 
 const voiceOver = () => platform.screenReader.voiceOver && platform.engine.webkit
 

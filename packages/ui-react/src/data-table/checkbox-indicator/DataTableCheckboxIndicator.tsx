@@ -2,7 +2,7 @@
 import * as React from 'react'
 import { getDataTableCheckboxInfo } from '@hamur/ui-dom/data-table-primitive'
 import type { DataTableView, DataTableOptions } from '@hamur/ui-dom/data-table-primitive'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import { usePart, useSelect } from '../../internals/primitive'
 import type { UsePartProps } from '../../internals/primitive'
 import type { BaseUIComponentProps } from '../../internals/types'

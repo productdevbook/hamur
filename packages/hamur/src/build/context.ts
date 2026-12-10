@@ -265,6 +265,8 @@ export interface HamurContext {
   closedHandlers?: Set<string>
   /** The `<n> prerendered, <m> on demand` line of the last build on a preset without `prerender`; `hamur build` prints it after the size table. */
   prerenderSummary?: string
+  /** The `<k> prerendered pages are served as files only; …` line of the last build that left pages out of its server bundle; `hamur build` prints it after `prerenderSummary`. */
+  fileOnlySummary?: string
   /** Route name to the param sets of a `dynamicParams = false` page, set by the prerender and written by `writeFixedParams`. */
   fixedParams?: FixedParamsTable
   /** App path to the shell of a `prerender: "shell"` page, set by the prerender and written by `writeShells`. */

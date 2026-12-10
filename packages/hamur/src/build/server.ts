@@ -9,6 +9,7 @@ import { queryGuard, queryPlugin } from "./query.ts"
 import { relinkWasm, wasmPlugin } from "./wasm.ts"
 import type { HamurContext } from "./context.ts"
 import { serverBundles, writeServerBundleEntries } from "./server-bundles.ts"
+import { trimsServer } from "./file-only.ts"
 import { defines, plugins, runBuild } from "./shared.ts"
 import { chainPlugin } from "./transform-chain.ts"
 import { cssModulesPlugin } from "./css-modules.ts"
@@ -80,7 +81,8 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
     minify: options.build.minify ? { whitespace: true, syntax: true, identifiers: false, keepNames: true } : false,
     naming: {
       entry: branched ? "[dir]/[name].mjs" : "index.mjs",
-      chunk: "chunks/[hash].mjs",
+      // The prerender keeps the first build's chunks loaded in this process, and Bun's chunk hash leaves out the names a chunk imports
+      chunk: trimsServer(hamur) ? "chunks/[name]-[hash].mjs" : "chunks/[hash].mjs",
       asset: "assets/[name]-[hash].[ext]",
     },
     ...(!edge && options.preset === "bun" ? { banner: BUN_ONLY } : {}),
@@ -118,7 +120,8 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
     options.preset !== "bun-compile"
   const license = options.build.license
   if (trace || metafile || (!edge && license && license !== true && license.includeServer)) config.metafile = true
-  let output = await runBuild(config, "server", hamur, edge ? "server/edge" : "server/bun-build")
+  const phase = trimsServer(hamur) ? "trim" : "server"
+  let output = await runBuild(config, "server", hamur, edge ? "server/edge" : `${phase}/bun-build`)
   let traced = options.build.external
   if (trace) {
     const native = nativePackages(output.metafile).filter((name) => !externalPackages(traced).includes(name))
@@ -126,19 +129,19 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
       // the first pass only finds which packages hold a `.node` file; it is built again with them left bare
       await rm(serverOutDir(hamur), { recursive: true, force: true })
       traced = [...traced, ...native.flatMap((name) => [name, `${name}/*`])]
-      output = await runBuild({ ...config, external: traced }, "server", hamur, "server/bun-build-native")
+      output = await runBuild({ ...config, external: traced }, "server", hamur, `${phase}/bun-build-native`)
     }
     const names = externalPackages(traced)
     if (names.length || options.build.traceInclude.length)
       await hamur.trace.step(
-        "server/trace-externals",
+        `${phase}/trace-externals`,
         () => traceExternals(options.rootDir, serverOutDir(hamur), names, options.build.traceInclude),
         { packages: names.length },
       )
   }
   if (target === "browser") await relinkWasm(config.outdir!)
   if (!edge)
-    await hamur.trace.step("server/source-maps", () => relinkServerMaps(serverOutDir(hamur), "#hamur/manifest"))
+    await hamur.trace.step(`${phase}/source-maps`, () => relinkServerMaps(serverOutDir(hamur), "#hamur/manifest"))
   if (branched)
     await Bun.write(join(serverOutDir(hamur), "bundles.json"), `${JSON.stringify(branched.table, null, 2)}\n`)
   return output

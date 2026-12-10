@@ -11,8 +11,8 @@ import type {
   DatePickerValue,
   Props,
 } from '@hamur/ui-core'
-import { closest, contains } from '@base-ui/utils/shadowDom'
-import { warn } from '@base-ui/utils/warn'
+import { closest, contains } from '@hamur/ui-utils/shadowDom'
+import { warn } from '@hamur/ui-utils/warn'
 
 /**
  * The DOM glue DatePicker and DateRangePicker add to the Popover: where the popup was opened from,

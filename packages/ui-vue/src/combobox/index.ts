@@ -1,7 +1,7 @@
 import { unref } from 'vue'
 import type { PropType as VuePropType } from 'vue'
 import type { Ref } from 'vue'
-import { error } from '@base-ui/utils/error'
+import { error } from '@hamur/ui-utils/error'
 import {
   createCollatorItemFilter,
   createItemCollection,

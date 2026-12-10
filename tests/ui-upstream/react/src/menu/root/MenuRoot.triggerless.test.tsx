@@ -2,7 +2,7 @@ import * as React from 'react';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { act, screen, waitFor } from '@mui/internal-test-utils';
 import { Menu } from '@base-ui/react/menu';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { createRenderer, resetBrowserPointer } from '#test-utils';
 import { useMenuRootContext } from './MenuRootContext';

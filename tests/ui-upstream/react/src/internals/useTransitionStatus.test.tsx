@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { expect, describe, it, vi, afterEach } from 'vitest';
-import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
+import { AnimationFrame } from '@hamur/ui-utils/useAnimationFrame';
 import { act, screen } from '@mui/internal-test-utils';
 import { createRenderer } from '#test-utils';
 import { useTransitionStatus } from './useTransitionStatus';

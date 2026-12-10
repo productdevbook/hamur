@@ -3,7 +3,7 @@ import type { VNode } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Scheduler } from '../src/scheduler/index'
-import { reset as resetLogOnce } from '@base-ui/utils/error'
+import { reset as resetLogOnce } from '@hamur/ui-utils/error'
 import { render as renderWithUser, screen } from './upstream/helpers'
 
 let logs: { mock: { calls: unknown[][] }; mockRestore(): void }[] = []

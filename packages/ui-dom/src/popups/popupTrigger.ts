@@ -1,4 +1,4 @@
-import { platform } from '@base-ui/utils/platform'
+import { platform } from '@hamur/ui-utils/platform'
 import { createClick, createClickState } from './click'
 import type { UseClickProps } from './click'
 import { at } from './popupRuntime'

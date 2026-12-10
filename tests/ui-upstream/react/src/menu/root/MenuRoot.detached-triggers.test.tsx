@@ -2,7 +2,7 @@ import { expect, vi, describe, beforeEach, it } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, ignoreActWarnings, screen, waitFor } from '@mui/internal-test-utils';
 import { Menu } from '@base-ui/react/menu';
-import { StoreInspector } from '@base-ui/utils/store';
+import { StoreInspector } from '@hamur/ui-utils/store';
 import { createRenderer, detachedTriggersConformanceTests, isJSDOM, wait } from '#test-utils';
 
 describe('<MenuRoot />', () => {

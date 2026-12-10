@@ -8,8 +8,8 @@ import {
 import type { BreadcrumbCollapseOptions, BreadcrumbEntry, BreadcrumbLabels } from '@hamur/ui-core'
 import { defineOptions, definePrimitive, opt } from '@hamur/ui-core/primitive/index'
 import type { ResolvedOptions } from '@hamur/ui-core/primitive/index'
-import { contains } from '@base-ui/utils/shadowDom'
-import { warn } from '@base-ui/utils/warn'
+import { contains } from '@hamur/ui-utils/shadowDom'
+import { warn } from '@hamur/ui-utils/warn'
 
 const breadcrumbOptions = /* @__PURE__ */ defineOptions({
   labels: /* @__PURE__ */ opt.value<Partial<BreadcrumbLabels>>({

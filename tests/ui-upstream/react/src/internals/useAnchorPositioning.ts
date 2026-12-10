@@ -2,10 +2,10 @@
 import * as React from 'react';
 import { getSide, getAlignment, getSideAxis } from '@floating-ui/utils';
 import type { Rect } from '@floating-ui/utils';
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
+import { useValueAsRef } from '@hamur/ui-utils/useValueAsRef';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
 import {
   autoUpdate,
   flip,

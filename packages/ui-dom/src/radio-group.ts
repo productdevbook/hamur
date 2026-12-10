@@ -1,4 +1,4 @@
-import { contains } from '@base-ui/utils/shadowDom'
+import { contains } from '@hamur/ui-utils/shadowDom'
 import { REASONS } from '@hamur/ui-core/events'
 import type { ChangeEventDetails } from '@hamur/ui-core/events'
 import { definePrimitive, defineOptions, fieldControl, opt } from '@hamur/ui-core/primitive/index'

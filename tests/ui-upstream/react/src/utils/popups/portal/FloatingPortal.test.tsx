@@ -10,7 +10,7 @@ import {
 } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM } from '#test-utils';
 import { Checkbox } from '@base-ui/react/checkbox';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
 import { FloatingFocusManager } from '../focus/FloatingFocusManager';
 import { FloatingPortal } from './FloatingPortal';
 import { useFloating } from '../../../../test/floating-ui-tests/useFloating';

@@ -1,4 +1,4 @@
-import { contains } from '@base-ui/utils/shadowDom';
+import { contains } from '@hamur/ui-utils/shadowDom';
 import type { FloatingTreeType } from '../../utils/popups/types';
 import { getNodeChildren } from '../../utils/popups/tree/nodes';
 

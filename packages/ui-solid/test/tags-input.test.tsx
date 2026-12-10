@@ -1,6 +1,6 @@
 import { For, createSignal, flush } from 'solid-js'
 import { render } from '@solidjs/testing-library'
-import { reset } from '@base-ui/utils/warn'
+import { reset } from '@hamur/ui-utils/warn'
 import { TagsInput } from '../src/tags-input'
 
 const MISMATCH = 'The <TagsInput.Tag> elements do not match `value`'

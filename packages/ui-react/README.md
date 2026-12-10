@@ -21,6 +21,14 @@ This package is a port of [Base UI](https://github.com/mui/base-ui) and is not a
 endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
 that notice and adds its own in [`LICENSE`](./LICENSE).
 
+## Install
+
+```sh
+npm install @hamur/ui-react react react-dom
+```
+
+`@hamur/ui-core` and `@hamur/ui-dom` install with it.
+
 ## Beyond upstream
 
 `unstable-carousel-controls` is not an upstream module: it re-exports `carouselControls` from
@@ -572,10 +580,10 @@ const OpenCount = () => usePart(trackedPopover, 'count', {}, 'span')
 
 `bun run build` writes `dist/`: ESM and `.d.ts`, one file per source module (tsdown, unbundled,
 `'use client'` kept per module), and a publishable `package.json` whose `exports` map
-`./<component>` to `./<component>/index.js`. `sideEffects` is `false`. The `@base-ui/utils`
-modules it imports are bundled into `dist/vendor/utils/` (the published `@base-ui/utils` is behind
-this workspace's), which adds `reselect` to its dependencies. The package is private: `dist/` is
-packed with `bun pm pack` for `scripts/ui/pack-check.ts`, never published.
+`./<component>` to `./<component>/index.js`. `sideEffects` is `false`. The `@hamur/ui-utils`
+modules it imports are bundled into `dist/vendor/utils/` (upstream's published `@base-ui/utils` is behind
+this workspace's), which adds `reselect` to its dependencies. `dist/` is what gets
+published; `bun pm pack` packs it for `scripts/ui/pack-check.ts`.
 
 ## Upstream tests and moved components
 

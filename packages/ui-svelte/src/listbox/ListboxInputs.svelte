@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { NOOP } from '@base-ui/utils/empty'
-  import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
+  import { NOOP } from '@hamur/ui-utils/empty'
+  import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
   import { handleHiddenInputInvalid, styleToString } from '@hamur/ui-core'
   import type { AnyInstance } from '@hamur/ui-core/primitive/index'
   import { getListboxHiddenInputs, listboxValueOf } from '@hamur/ui-dom/listbox'

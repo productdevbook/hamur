@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
-import { useTimeout } from '@base-ui/utils/useTimeout';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
+import { EMPTY_OBJECT } from '@hamur/ui-utils/empty';
+import { useTimeout } from '@hamur/ui-utils/useTimeout';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { useRefWithInit } from '@hamur/ui-utils/useRefWithInit';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { mergeProps } from '../../merge-props';
 import { DEFAULT_VALIDITY_STATE } from '../../internals/field-constants/constants';

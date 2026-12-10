@@ -1,5 +1,5 @@
-import { EMPTY_ARRAY } from '@base-ui/utils/empty'
-import { contains } from '@base-ui/utils/shadowDom'
+import { EMPTY_ARRAY } from '@hamur/ui-utils/empty'
+import { contains } from '@hamur/ui-utils/shadowDom'
 import { isElementVisible, isListIndexDisabled } from './listIndex'
 import type { DisabledIndices } from './listIndex'
 import { stopEvent } from './event'

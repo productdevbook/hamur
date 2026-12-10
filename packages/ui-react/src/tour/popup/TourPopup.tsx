@@ -1,7 +1,7 @@
 'use client'
 import type * as React from 'react'
 import { tourParts } from '../root/TourRoot'
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler'
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler'
 import type { Side, Align } from '../../internals/useAnchorPositioning'
 import type { BaseUIComponentProps } from '../../internals/types'
 import type { TransitionStatus } from '../../internals/useTransitionStatus'

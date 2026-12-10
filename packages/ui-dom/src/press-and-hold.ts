@@ -1,7 +1,7 @@
-import { addEventListener } from '@base-ui/utils/addEventListener'
-import { ownerWindow } from '@base-ui/utils/owner'
-import { Interval } from '@base-ui/utils/useInterval'
-import { Timeout } from '@base-ui/utils/useTimeout'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { ownerWindow } from '@hamur/ui-utils/owner'
+import { Interval } from '@hamur/ui-utils/useInterval'
+import { Timeout } from '@hamur/ui-utils/useTimeout'
 
 const DEFAULT_TICK_DELAY = 60
 const DEFAULT_START_DELAY = 400

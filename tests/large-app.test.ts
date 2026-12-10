@@ -13,7 +13,7 @@ import { freePort } from "./utils/ports.ts"
 const CHECK_SIZE = 600
 const REPO = join(import.meta.dir, "..")
 const HAMUR = join(REPO, "packages/hamur/bin/hamur.ts")
-const PHASES = ["scan", "checks", "cache", "client", "server", "store", "prerender", "output"]
+const PHASES = ["scan", "checks", "cache", "client", "server", "store", "prerender", "trim", "output"]
 const TIMEOUT = 300_000
 
 interface Report {

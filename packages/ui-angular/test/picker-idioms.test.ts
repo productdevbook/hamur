@@ -1,5 +1,5 @@
 import { Component, Directive, viewChild } from '@angular/core'
-import { reset } from '@base-ui/utils/warn'
+import { reset } from '@hamur/ui-utils/warn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Calendar } from '../src/calendar'
 import { DatePicker } from '../src/date-picker'

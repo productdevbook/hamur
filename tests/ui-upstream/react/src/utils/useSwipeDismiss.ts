@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
-import { clamp } from '@base-ui/utils/clamp';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { closest, contains, getTarget } from '@base-ui/utils/shadowDom';
+import { clamp } from '@hamur/ui-utils/clamp';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { ownerDocument } from '@hamur/ui-utils/owner';
+import { closest, contains, getTarget } from '@hamur/ui-utils/shadowDom';
 import { findScrollableAncestor, findScrollableTouchTarget } from './scrollable';
 import type { ScrollAxis } from './scrollable';
 import { getElementAtPoint } from './getElementAtPoint';

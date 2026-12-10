@@ -9,7 +9,7 @@
  *   `default`), plus the `.d.ts` files (`types`).
  * - `dist/server/`: compiled to SSR code (`node`, `worker` and `deno`, as `@solidjs/web` maps them).
  *
- * `finalize.ts` then vendors `@base-ui/utils` and writes `dist/package.json`.
+ * `finalize.ts` then vendors `@hamur/ui-utils` and writes `dist/package.json`.
  */
 import { transformAsync } from '@babel/core'
 import syntaxTypeScript from '@babel/plugin-syntax-typescript'
@@ -53,7 +53,7 @@ function variant(outDir: string, extra: Partial<UserConfig>): UserConfig {
 }
 
 // The server compiler drops event handlers and refs, so an import only they used is left unused,
-// and rolldown keeps it as a bare `import '@base-ui/utils/x'` in unbundled output (a module may
+// and rolldown keeps it as a bare `import '@hamur/ui-utils/x'` in unbundled output (a module may
 // have side effects; `treeshake.moduleSideEffects` does not change that here, and the import is
 // added after `renderChunk`). The utils modules have none, and `finalize.ts` refuses a bare import
 // of them, so it is removed from the generated bundle.
@@ -62,7 +62,7 @@ const dropBareUtilsImports = {
   generateBundle(_options: unknown, bundle: Record<string, { type: string; code?: string }>) {
     for (const chunk of Object.values(bundle)) {
       if (chunk.type === 'chunk' && chunk.code) {
-        chunk.code = chunk.code.replace(/^import\s*["']@base-ui\/utils\/[\w/-]+["'];?\n/gm, '')
+        chunk.code = chunk.code.replace(/^import\s*["']@hamur\/ui-utils\/[\w/-]+["'];?\n/gm, '')
       }
     }
   },

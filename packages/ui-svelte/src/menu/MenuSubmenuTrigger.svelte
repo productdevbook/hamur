@@ -1,7 +1,7 @@
 <script lang="ts">
   import Part from '../internals/Part.svelte'
-  import { isElementDisabled } from '@base-ui/utils/isElementDisabled'
-  import { warn } from '@base-ui/utils/warn'
+  import { isElementDisabled } from '@hamur/ui-utils/isElementDisabled'
+  import { warn } from '@hamur/ui-utils/warn'
   import { isDevelopment } from '../internals/dev'
   import { requireRoot } from '../internals/options.svelte'
   import { usePart, useSelect } from '../internals/primitive.svelte'

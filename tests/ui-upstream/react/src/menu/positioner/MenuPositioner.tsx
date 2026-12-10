@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
-import { inertValue } from '@base-ui/utils/inertValue';
-import { useTimeout } from '@base-ui/utils/useTimeout';
+import { inertValue } from '@hamur/ui-utils/inertValue';
+import { useTimeout } from '@hamur/ui-utils/useTimeout';
 import { FloatingNode } from '../../utils/popups/tree/FloatingTree';
 import { MenuPositionerContext } from './MenuPositionerContext';
 import { useMenuRootContext } from '../root/MenuRootContext';

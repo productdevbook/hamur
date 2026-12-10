@@ -1,7 +1,7 @@
 'use client'
 import * as React from 'react'
 import { getTreeSelectTriggerAttrs, treeSelectTriggerView } from '@hamur/ui-dom/tree-select'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import { PopoverTrigger } from '../../popover/trigger/PopoverTrigger'
 import type { PopoverTriggerProps, PopoverTriggerState } from '../../popover/trigger/PopoverTrigger'
 import { memo, useSelect } from '../../internals/primitive'

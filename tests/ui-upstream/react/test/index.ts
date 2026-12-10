@@ -1,4 +1,4 @@
-export * from '@base-ui/utils/testUtils';
+export * from '@hamur/ui-utils/testUtils';
 export { advanceReactClock } from './advanceReactClock';
 export { pasteText } from './clipboard';
 export { createFormDataSpy } from './formData';

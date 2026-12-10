@@ -10,7 +10,7 @@ import { MonthPicker } from '../src/month-picker'
 import { MonthRangePicker } from '../src/month-range-picker'
 import { YearPicker } from '../src/year-picker'
 import { YearRangePicker } from '../src/year-range-picker'
-import { reset as resetLogOnce } from '@base-ui/utils/error'
+import { reset as resetLogOnce } from '@hamur/ui-utils/error'
 import { render as renderWithUser, screen } from './upstream/helpers'
 
 let logs: { mock: { calls: unknown[][] }; mockRestore(): void }[] = []

@@ -4,8 +4,8 @@ import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { createRenderer } from '#test-utils';
 import { screen } from '@mui/internal-test-utils';
 
-vi.mock('@base-ui/utils/platform', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@base-ui/utils/platform')>();
+vi.mock('@hamur/ui-utils/platform', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@hamur/ui-utils/platform')>();
   return {
     ...actual,
     platform: {

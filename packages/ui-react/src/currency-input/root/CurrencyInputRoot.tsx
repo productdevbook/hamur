@@ -1,6 +1,6 @@
 'use client'
 import type * as React from 'react'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import { currencyInputPrimitive, currencyInputTags } from '@hamur/ui-dom/currency-input'
 import type { CurrencyInputFormat, CurrencyInputPlacement } from '@hamur/ui-core'
 import type { FieldRootState } from '../../field/root/FieldRoot'

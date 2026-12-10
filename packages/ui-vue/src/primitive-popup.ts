@@ -41,7 +41,7 @@ import {
   placeTriggerGuardAfterPortalNode,
 } from '@hamur/ui-dom/popups/portalOwner'
 import { INITIAL_POSITIONER_STYLE } from '@hamur/ui-dom/popups/popupSlots'
-import { visuallyHidden } from '@base-ui/utils/visuallyHidden'
+import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
 import { styleToString } from '@hamur/ui-core'
 import { useDirection } from './direction'
 import { withState } from './listbox/lives'

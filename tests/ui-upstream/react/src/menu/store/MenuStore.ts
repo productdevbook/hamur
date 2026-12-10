@@ -1,8 +1,8 @@
 import * as React from 'react';
-import { EMPTY_OBJECT, NOOP } from '@base-ui/utils/empty';
-import { platform } from '@base-ui/utils/platform';
-import { Timeout } from '@base-ui/utils/useTimeout';
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
+import { EMPTY_OBJECT, NOOP } from '@hamur/ui-utils/empty';
+import { platform } from '@hamur/ui-utils/platform';
+import { Timeout } from '@hamur/ui-utils/useTimeout';
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler';
 import type { MenuParent, MenuRoot } from '../root/MenuRoot';
 import { FloatingTreeStore } from '../../utils/popups/tree/FloatingTreeStore';
 import type { HTMLProps } from '../../internals/types';
