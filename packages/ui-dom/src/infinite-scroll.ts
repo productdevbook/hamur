@@ -1427,6 +1427,8 @@ export const infiniteScrollPrimitive = /* @__PURE__ */ definePrimitive({
           return size == null ? undefined : String(size)
         },
         'data-index': (_, __, props) => (props.index == null ? undefined : String(props.index)),
+        // Until the Feed knows the order, the first Article is the Tab stop and the others take focus from the keys.
+        tabindex: (_, __, props) => (props.index === 0 ? '0' : '-1'),
       },
       bind: (el, part) => {
         const { controller } = apiOf(part)

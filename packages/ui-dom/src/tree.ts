@@ -2518,7 +2518,10 @@ export interface TreeView {
   readonly revision: number
   /** Whether the Root is bound: before it, the tree is never empty (the server's markup). */
   readonly mounted: boolean
-  /** Whether an enabled Virtualizer is registered with the tree. */
+  /**
+   * Whether an enabled Virtualizer is registered with the tree; a `virtualized` tree counts one from
+   * the start, so the server renders its first rows.
+   */
   readonly hostActive: boolean
   readonly box: TreeBox
 }
@@ -3268,7 +3271,7 @@ export function isTreeRowOn(state: TreeView, options: TreeOptions, row: TreeItem
 export const treeState = (options: TreeOptions) => ({
   revision: 0,
   mounted: false,
-  hostActive: false,
+  hostActive: Boolean(options.virtualized),
   box: {
     controller: undefined,
     view: undefined as never,
