@@ -1164,9 +1164,10 @@ function uncompiledDecorators(ctx: AdapterBuildContext, file: string, source: st
   if (/\.(?:d|test)\.[cm]?ts$/.test(file) || !DECORATED.test(source) || !ANGULAR_CORE.test(source)) return
   if (file.startsWith(`${real(join(ctx.rootDir, "server"))}${sep}`)) return
   const owner = packageOf(file)
+  const root = real(ctx.rootDir)
   throw new DiagnosticError(
     "HAMUR_E4612",
-    `${owner?.name ?? "A package"}: ${shown(ctx.rootDir, file)} has Angular decorators but is not compiled ahead of time; list @angular/core in the dependencies or peerDependencies of ${owner ? shown(ctx.rootDir, join(owner.dir, "package.json")) : "its package.json"}`,
+    `${owner?.name ?? "A package"}: ${shown(root, file)} has Angular decorators but is not compiled ahead of time; list @angular/core in the dependencies or peerDependencies of ${owner ? shown(root, join(owner.dir, "package.json")) : "its package.json"}`,
   )
 }
 

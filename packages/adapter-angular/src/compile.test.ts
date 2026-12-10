@@ -257,3 +257,23 @@ export default class Other {}
   await expect(Promise.resolve(step.transform("", load(bad)))).rejects.toThrow("HAMUR_E4605")
   expect(await step.transform("", load(other))).toBeUndefined()
 }, 60_000)
+
+test("the HAMUR_E4612 path is relative to the real project root when the project is reached through a symlink", async () => {
+  const root = await appWithPackage({
+    name: "fields-package",
+    exports: { ".": "./src/index.ts" },
+    devDependencies: { "@angular/core": "*" },
+  })
+  const link = `${dirname(root)}-link`
+  dirs.push(link)
+  await symlink(dirname(root), link)
+  const linked = join(link, "app")
+  const step = compileStep({ ...context(linked), target: "client" })
+  const file = join(link, "fields/src/Fields.ts")
+  const error = await Promise.resolve(step.transform(await Bun.file(file).text(), load(file))).then(
+    () => undefined,
+    (thrown: unknown) => thrown,
+  )
+  expect((error as Error | undefined)?.message).toContain(" ../fields/src/Fields.ts has Angular decorators")
+  expect((error as Error).message).toContain("../fields/package.json")
+}, 120_000)
