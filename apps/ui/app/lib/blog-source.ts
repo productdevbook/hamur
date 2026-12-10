@@ -1,6 +1,6 @@
 /**
  * Reading a post's file (07 · Blog): its frontmatter, checked, and its body. Plain TypeScript with
- * no Vite in it, so the routes' loaders (`blog.server.ts`) and the build scripts (the sitemap, the
+ * no Vite in it, so the pages' loads (`blog-posts.ts`) and the build scripts (the sitemap, the
  * share cards) read a post the same way.
  *
  * The file starts with frontmatter, `key: value` lines between two `---` lines: `title`,

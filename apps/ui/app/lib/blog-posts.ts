@@ -1,7 +1,7 @@
 /**
- * The blog's posts, read where a loader runs: at build time for the prerendered pages, on the dev
+ * The blog's posts, read where a load runs: at build time for the prerendered pages, on the dev
  * server otherwise (07 · Blog). A post is `content/blog/<slug>.md`; adding a file publishes it
- * (the glob below finds it, `react-router.config.ts` prerenders its page).
+ * (the glob below finds it, `pages/blog/[slug].load.ts` lists its page).
  *
  * The file starts with frontmatter, `key: value` lines between two `---` lines:
  *
