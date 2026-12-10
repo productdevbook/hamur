@@ -123,10 +123,7 @@ export class TreeRoot {
     details: Parameters<NonNullable<Options['onItemHighlighted']>>[1]
   }>()
   readonly highlightChange = output<any>()
-  readonly itemMove = output<{
-    move: Parameters<NonNullable<Options['onItemMove']>>[0]
-    details: Parameters<NonNullable<Options['onItemMove']>>[1]
-  }>()
+  readonly itemMove = output<import('../types').TreeItemMoveEvent>()
   readonly loadChildrenError = output<import('../types').TreeLoadChildrenErrorEvent>()
   readonly className = input<ClassNameInput<TreeRootState>>(undefined)
   readonly styleFn = input<StyleInput<TreeRootState>>(undefined)

@@ -11,7 +11,6 @@ import {
   output,
 } from '@angular/core'
 import type {
-  ChangeDetailsOf,
   OptionsOf,
   PrimitiveOptions,
   SlotPropsOf,
@@ -93,10 +92,7 @@ export class SortableListRoot<Item = any> implements AfterContentInit {
   readonly canMove = input<
     ((details: import('@hamur/ui-core').SortableListCanMoveDetails<Item>) => boolean) | undefined
   >(undefined)
-  readonly valueChange = output<{
-    value: readonly Item[]
-    details: ChangeDetailsOf<PrimitiveOptions<typeof PRIMITIVE>['value']>
-  }>()
+  readonly valueChange = output<import('../index').SortableListValueChangeEvent<Item>>()
   readonly className = input<ClassNameInput<SortableListRootState>>(undefined)
   readonly styleFn = input<StyleInput<SortableListRootState>>(undefined)
   protected readonly part = injectPart(

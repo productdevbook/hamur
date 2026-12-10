@@ -109,7 +109,8 @@ export default class Example {
 
   getItemLabel = (item: VirtualizedItem | null) => (item ? item.name : '')
 
-  onInputValueChange(value: string, reason: string) {
+  onInputValueChange(input: string | number | readonly string[], reason: string) {
+    const value = String(input)
     // Only typing filters; a picked item's label in the input shows every item again.
     this.query.set(reason === 'input-change' ? value : '')
     this.resetScroll()

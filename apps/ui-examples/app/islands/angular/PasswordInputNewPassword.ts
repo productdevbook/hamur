@@ -34,7 +34,7 @@ import { PasswordInput } from '@hamur/ui-angular/password-input'
             autocomplete="new-password"
             required
             minlength="8"
-            (valueChange)="password.set($event.value)"
+            (valueChange)="setPassword($event.value)"
           />
           <button hamurPasswordInputToggle class="password-input-toggle">
             <span hamurPasswordInputIndicator class="password-input-indicator">
@@ -91,4 +91,8 @@ export default class Example {
     () => [8, 12, 16, 20].filter((length) => this.password().length >= length).length,
   )
   strengthText = (_: string, value: number) => this.strengths[value]
+
+  setPassword(next: string | number | readonly string[]) {
+    this.password.set(String(next))
+  }
 }

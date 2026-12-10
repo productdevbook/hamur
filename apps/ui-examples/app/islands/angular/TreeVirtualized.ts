@@ -32,7 +32,7 @@ const getLabel = (value: string) =>
           [getItemChildren]="getItemChildren"
           [itemToStringLabel]="getLabel"
           [expanded]="expanded()"
-          (expandedChange)="expanded.set($event.value)"
+          (expandedChange)="expanded.set([...$event.value])"
           (itemHighlighted)="scrollToIndex(scroller, $event.details.index)"
           [style.height.px]="visible().length * ROW"
         >

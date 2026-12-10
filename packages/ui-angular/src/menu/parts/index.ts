@@ -405,14 +405,7 @@ export class MenuCheckboxItem {
   readonly checked = input<Prop<'checkboxItem', 'checked'> | undefined>(undefined)
   readonly defaultChecked = input<boolean, unknown>(false, { transform: booleanAttribute })
   readonly id = input<string | undefined>(undefined)
-  readonly checkedChange = output<{
-    checked: Parameters<
-      NonNullable<SlotPropsOf<typeof PRIMITIVE, 'checkboxItem'>['onCheckedChange']>
-    >[0]
-    details: Parameters<
-      NonNullable<SlotPropsOf<typeof PRIMITIVE, 'checkboxItem'>['onCheckedChange']>
-    >[1]
-  }>()
+  readonly checkedChange = output<import('../types').MenuCheckedChangeEvent>()
   readonly className = input<ClassNameInput<MenuCheckboxItemState>>(undefined)
   readonly styleFn = input<StyleInput<MenuCheckboxItemState>>(undefined)
   protected readonly part = injectPopupPart(
@@ -476,12 +469,7 @@ export class MenuRadioGroup {
   readonly value = input<Prop<'radioGroup', 'value'> | undefined>(undefined)
   readonly defaultValue = input<Prop<'radioGroup', 'defaultValue'> | undefined>(undefined)
   readonly disabled = input<boolean, unknown>(false, { transform: booleanAttribute })
-  readonly valueChange = output<{
-    value: Parameters<NonNullable<SlotPropsOf<typeof PRIMITIVE, 'radioGroup'>['onValueChange']>>[0]
-    details: Parameters<
-      NonNullable<SlotPropsOf<typeof PRIMITIVE, 'radioGroup'>['onValueChange']>
-    >[1]
-  }>()
+  readonly valueChange = output<import('../types').MenuValueChangeEvent>()
   readonly className = input<ClassNameInput<MenuRadioGroupState>>(undefined)
   readonly styleFn = input<StyleInput<MenuRadioGroupState>>(undefined)
   protected readonly part = injectPopupPart(

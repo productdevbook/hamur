@@ -384,7 +384,7 @@ export function injectTransferListShown() {
   const shown = injectModel(inject(tokenOf(transferListListPrimitive)), (state, options) =>
     transferListShownOf(state as TransferListListView, options as TransferListListFlags),
   )
-  return computed(() => shown().value)
+  return computed(() => shown().value as readonly any[])
 }
 
 /** The Virtualizer host a `Virtualizer` among a List's items registers with. */

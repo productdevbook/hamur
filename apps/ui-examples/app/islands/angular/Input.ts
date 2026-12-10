@@ -11,7 +11,7 @@ import { Input } from '@hamur/ui-angular/input'
         class="input"
         aria-label="Name"
         placeholder="Your name"
-        (valueChange)="value.set($event.value)"
+        (valueChange)="setValue($event.value)"
       />
       <input hamurInput class="input" aria-label="Disabled" placeholder="Disabled" disabled />
       <p class="muted">You typed: {{ value() }}</p>
@@ -20,4 +20,8 @@ import { Input } from '@hamur/ui-angular/input'
 })
 export default class Example {
   value = signal('')
+
+  setValue(next: string | number | readonly string[]) {
+    this.value.set(String(next))
+  }
 }

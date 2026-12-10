@@ -74,8 +74,6 @@ export class Virtualizer<Item = any> extends VirtualizerActionsBase {
   readonly startReachedThreshold = input<number, unknown>(0, { transform: toStartReachedThreshold })
   /** The edge the scroll position stays at as items change. */
   readonly anchor = input<'start' | 'end'>('start')
-  /** The scroller: the Virtualizer itself, the window, an element, or the nearest ancestor. */
-  readonly scrollElement = input<NonNullable<Options['scrollElement']>>('self')
   /** The item scrolled to on mount. */
   readonly initialIndex = input<number | undefined>(undefined)
   /** The rows rendered on the server and before mount. */
@@ -101,6 +99,8 @@ export class Virtualizer<Item = any> extends VirtualizerActionsBase {
   readonly trailing = input<import('@angular/core').TemplateRef<unknown> | null | undefined>(
     undefined,
   )
+  /** The scroller: the Virtualizer itself, the window, an element, or with `null` the nearest ancestor. */
+  readonly scrollElement = input<import('../types').VirtualizerScrollElement>('self')
   readonly endReached = output<void>()
   readonly startReached = output<void>()
   readonly rangeChange = output<import('@hamur/ui-core').VirtualizerRange>()

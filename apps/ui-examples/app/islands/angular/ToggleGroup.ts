@@ -12,7 +12,7 @@ import { ToggleGroup } from '@hamur/ui-angular/toggle-group'
         class="toggle-group"
         aria-label="Alignment"
         [value]="align()"
-        (valueChange)="align.set($event.value)"
+        (valueChange)="align.set([...$event.value])"
       >
         <button hamurToggle class="toggle" value="left">Left</button>
         <button hamurToggle class="toggle" value="center">Center</button>
@@ -23,7 +23,7 @@ import { ToggleGroup } from '@hamur/ui-angular/toggle-group'
         class="toggle-group"
         aria-label="Text style"
         [multiple]="true"
-        (valueChange)="styles.set($event.value)"
+        (valueChange)="styles.set([...$event.value])"
       >
         <button hamurToggle class="toggle" value="bold">Bold</button>
         <button hamurToggle class="toggle" value="italic">Italic</button>

@@ -20,7 +20,7 @@ import { TextareaAutosize } from '@hamur/ui-angular/textarea-autosize'
             placeholder="Write a message"
             [value]="draft()"
             [maxRows]="4"
-            (valueChange)="draft.set($event.value)"
+            (valueChange)="setDraft($event.value)"
             (heightChange)="onHeightChange($event, list)"
           ></textarea>
           <button class="button" type="button" (click)="send(list)">Send</button>
@@ -46,5 +46,9 @@ export default class Example {
     this.messages.update((messages) => [...messages, draft])
     this.draft.set('')
     requestAnimationFrame(() => list.scrollTo({ top: list.scrollHeight }))
+  }
+
+  setDraft(next: string | number | readonly string[]) {
+    this.draft.set(String(next))
   }
 }

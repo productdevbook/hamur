@@ -3858,6 +3858,7 @@ const ANGULAR_NAMES: Record<
   splitter: {
     root: {
       hooks: { from: '../splitterParts', name: 'injectSplitterRoot' },
+      outputs: { valueChange: "import('../index').SplitterValueChangeEvent" },
       providers: [{ from: '../splitterParts', name: 'provideSplitterPanels' }],
       transforms: {
         orientation: {
@@ -4438,6 +4439,7 @@ const ANGULAR_NAMES: Record<
   'masked-input': {
     root: {
       hooks: { from: '../maskedInputParts', name: 'injectMaskedInputRoot' },
+      outputs: { valueChange: "import('../index').MaskedInputValueChangeEvent" },
       providers: [{ from: '../../internals/labelable', name: 'provideScopedLabelable' }],
       afterContent: { from: '../../internals/slotInput', name: 'appendSlotInput' },
       payloads: { onValueComplete: 'value' },
@@ -4508,6 +4510,7 @@ const ANGULAR_NAMES: Record<
   'currency-input': {
     root: {
       hooks: { from: '../currencyInputParts', name: 'injectCurrencyInputRoot' },
+      types: { value: 'string | null', defaultValue: 'string | null' },
       providers: [{ from: '../../internals/labelable', name: 'provideScopedLabelable' }],
       afterContent: { from: '../../internals/slotInput', name: 'appendSlotInput' },
       inputs: {
@@ -5958,6 +5961,7 @@ const ANGULAR_NAMES: Record<
     },
     checkboxItem: {
       hooks: { from: '../menuParts', name: 'injectMenuCheckboxItem' },
+      outputs: { checkedChange: "import('../types').MenuCheckedChangeEvent" },
       providers: [{ from: '../menuParts', name: 'provideMenuItemContext' }],
       inputs: { id: { type: 'string | undefined', initial: 'undefined' } },
       payloads: { onCheckedChange: 'checked' },
@@ -5993,6 +5997,7 @@ const ANGULAR_NAMES: Record<
     },
     radioGroup: {
       hooks: { from: '../menuParts', name: 'injectMenuRadioGroup' },
+      outputs: { valueChange: "import('../types').MenuValueChangeEvent" },
       providers: [{ from: '../menuParts', name: 'provideMenuGroup' }],
       payloads: { onValueChange: 'value' },
     },
@@ -6258,6 +6263,7 @@ const ANGULAR_NAMES: Record<
   carousel: {
     root: {
       hooks: { from: '../carouselParts', name: 'injectCarouselRoot' },
+      outputs: { valueChange: "import('../index').CarouselValueChangeEvent" },
       injected: {
         ɵdefaultInputs: { from: '../carouselParts', name: 'injectDefaults', owner: true },
       },
@@ -7178,7 +7184,7 @@ const ANGULAR_NAMES: Record<
       generics: 'Item = any',
       extends: { from: '../virtualizerParts', name: 'VirtualizerActionsBase' },
       hooks: { from: '../virtualizerParts', name: 'injectVirtualizerRoot' },
-      skipOptions: ['actionsRef'],
+      skipOptions: ['actionsRef', 'scrollElement'],
       types: {
         items: "readonly Item[] | readonly import('../types').VirtualizerGroup<Item>[]",
         onRangeChange: "import('@hamur/ui-core').VirtualizerRange",
@@ -7205,6 +7211,11 @@ const ANGULAR_NAMES: Record<
           type: "import('@angular/core').TemplateRef<unknown> | null | undefined",
           initial: 'undefined',
           doc: 'Content after the last row, such as a loading indicator.',
+        },
+        scrollElement: {
+          type: "import('../types').VirtualizerScrollElement",
+          initial: "'self'",
+          doc: 'The scroller: the Virtualizer itself, the window, an element, or with `null` the nearest ancestor.',
         },
       },
       injected: {
@@ -7384,6 +7395,7 @@ const ANGULAR_NAMES: Record<
     root: {
       generics: 'Item = any',
       hooks: { from: '../sortableListParts', name: 'injectSortableListRoot' },
+      outputs: { valueChange: "import('../index').SortableListValueChangeEvent<Item>" },
       afterContent: { from: '../sortableListParts', name: 'appendSortableListChildren' },
       members: { isDisabled: 'disabled' },
       getters: {
@@ -7540,7 +7552,10 @@ const ANGULAR_NAMES: Record<
       },
       payloads: { onItemMove: 'move', expanded: 'value' },
       skipOptions: ['onLoadChildrenError'],
-      outputs: { loadChildrenError: "import('../types').TreeLoadChildrenErrorEvent" },
+      outputs: {
+        loadChildrenError: "import('../types').TreeLoadChildrenErrorEvent",
+        itemMove: "import('../types').TreeItemMoveEvent",
+      },
       types: {
         value: 'any',
         defaultValue: 'any',
