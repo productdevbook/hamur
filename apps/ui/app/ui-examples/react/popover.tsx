@@ -1,6 +1,6 @@
-import { Button } from '@/components/ui/button'
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { Button } from '@hamur/ui/react/button'
+import { Field, FieldGroup, FieldLabel } from '@hamur/ui/react/field'
+import { Input } from '@hamur/ui/react/input'
 import {
   Popover,
   PopoverContent,
@@ -8,7 +8,7 @@ import {
   PopoverHeader,
   PopoverTitle,
   PopoverTrigger,
-} from '@/components/ui/popover'
+} from '@hamur/ui/react/popover'
 
 const dimensions = [
   { id: 'width', label: 'Width', value: '100%' },

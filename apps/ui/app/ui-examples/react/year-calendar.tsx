@@ -1,4 +1,4 @@
-import { YearCalendar } from '@/components/ui/year-calendar'
+import { YearCalendar } from '@hamur/ui/react/year-calendar'
 
 export default function YearCalendarDemo() {
   return (

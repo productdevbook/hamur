@@ -1,4 +1,4 @@
-import { Rating, RatingClear, RatingItem, RatingValue } from '@/components/ui/rating'
+import { Rating, RatingClear, RatingItem, RatingValue } from '@hamur/ui/react/rating'
 
 const stars = [1, 2, 3, 4, 5]
 

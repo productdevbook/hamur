@@ -21,8 +21,8 @@ import {
   MediaPlayerVolumeIndicator,
   MediaPlayerVolumeThumb,
   MediaPlayerVolumeTrack,
-} from '@/components/ui/media-player'
-import captions from '../../../../ui-examples/app/assets/media-player-captions.vtt?no-inline'
+} from '@hamur/ui/react/media-player'
+import captions from '../../../../ui-examples/app/assets/media-player-captions.vtt'
 import video from '../../../../ui-examples/app/assets/media-player-test-pattern.webm'
 
 export default function MediaPlayerDemo() {

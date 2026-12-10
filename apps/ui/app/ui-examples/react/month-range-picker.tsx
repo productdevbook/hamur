@@ -9,7 +9,7 @@ import {
   MonthRangePickerPositioner,
   MonthRangePickerSeparator,
   MonthRangePickerTrigger,
-} from '@/components/ui/month-range-picker'
+} from '@hamur/ui/react/month-range-picker'
 
 export default function MonthRangePickerDemo() {
   return (

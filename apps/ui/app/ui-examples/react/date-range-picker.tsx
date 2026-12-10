@@ -9,7 +9,7 @@ import {
   DateRangePickerPositioner,
   DateRangePickerSeparator,
   DateRangePickerTrigger,
-} from '@/components/ui/date-range-picker'
+} from '@hamur/ui/react/date-range-picker'
 
 export default function DateRangePickerDemo() {
   return (

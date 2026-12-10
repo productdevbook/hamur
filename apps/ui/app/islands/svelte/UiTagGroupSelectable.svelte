@@ -1,0 +1,20 @@
+<script lang="ts">
+  import { TagGroup, TagGroupTag, TagGroupTagContent, TagGroupTagText } from '@hamur/ui/svelte/tag-group'
+
+  const statuses = [
+    { value: 'open', label: 'Open' },
+    { value: 'in-review', label: 'In review' },
+    { value: 'merged', label: 'Merged' },
+    { value: 'archived', label: 'Archived', disabled: true },
+  ]
+</script>
+
+<TagGroup aria-label="Status" selectable multiple defaultValue={['open']} class="w-md max-w-full">
+  {#each statuses as status (status.value)}
+    <TagGroupTag value={status.value} disabled={status.disabled}>
+      <TagGroupTagContent>
+        <TagGroupTagText>{status.label}</TagGroupTagText>
+      </TagGroupTagContent>
+    </TagGroupTag>
+  {/each}
+</TagGroup>

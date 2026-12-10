@@ -2,7 +2,7 @@ import {
   SegmentGroup,
   SegmentGroupIndicator,
   SegmentGroupItem,
-} from '@/components/ui/segment-group'
+} from '@hamur/ui/react/segment-group'
 
 const views = ['Day', 'Week', 'Month']
 

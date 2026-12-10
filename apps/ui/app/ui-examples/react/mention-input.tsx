@@ -8,7 +8,7 @@ import {
   MentionInputPopup,
   MentionInputPortal,
   MentionInputPositioner,
-} from '@/components/ui/mention-input'
+} from '@hamur/ui/react/mention-input'
 
 interface Person {
   label: string

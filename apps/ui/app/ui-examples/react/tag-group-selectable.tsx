@@ -3,7 +3,7 @@ import {
   TagGroupTag,
   TagGroupTagContent,
   TagGroupTagText,
-} from '@/components/ui/tag-group'
+} from '@hamur/ui/react/tag-group'
 
 const statuses = [
   { value: 'open', label: 'Open' },

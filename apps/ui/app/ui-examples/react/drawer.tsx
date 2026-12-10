@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Button } from '@/components/ui/button'
+import { Button } from '@hamur/ui/react/button'
 import {
   Drawer,
   DrawerClose,
@@ -9,7 +9,7 @@ import {
   DrawerHeader,
   DrawerTitle,
   DrawerTrigger,
-} from '@/components/ui/drawer'
+} from '@hamur/ui/react/drawer'
 
 function Icon({ children }: { children: React.ReactNode }) {
   return (

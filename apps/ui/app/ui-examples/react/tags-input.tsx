@@ -7,7 +7,7 @@ import {
   TagsInputTagContent,
   TagsInputTagRemove,
   TagsInputTagText,
-} from '@/components/ui/tags-input'
+} from '@hamur/ui/react/tags-input'
 
 // shadcn has no Tags Input; its box is the Input's and its remove buttons are the Button's.
 export default function TagsInputDemo() {

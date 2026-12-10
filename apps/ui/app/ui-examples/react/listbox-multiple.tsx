@@ -3,7 +3,7 @@ import {
   ListboxItem,
   ListboxItemIndicator,
   ListboxItemText,
-} from '@/components/ui/listbox'
+} from '@hamur/ui/react/listbox'
 
 const toppings = [
   { value: 'cheese', label: 'Cheese' },

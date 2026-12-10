@@ -5,8 +5,8 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
+} from '@hamur/ui/react/card'
+import { Button } from '@hamur/ui/react/button'
 
 export default function CardDemo() {
   return (

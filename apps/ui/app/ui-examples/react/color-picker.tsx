@@ -6,7 +6,7 @@ import {
   ColorPickerChannelSliderThumb,
   ColorPickerInput,
   ColorPickerSwatch,
-} from '@/components/ui/color-picker'
+} from '@hamur/ui/react/color-picker'
 
 // shadcn has no Color Picker; the content follows the headless Color Picker's demo.
 export default function ColorPickerDemo() {

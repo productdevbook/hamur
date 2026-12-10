@@ -9,7 +9,7 @@ import {
   TagsInputTagEditInput,
   TagsInputTagRemove,
   TagsInputTagText,
-} from '@/components/ui/tags-input'
+} from '@hamur/ui/react/tags-input'
 
 // Enter or a double-click on a tag edits it; typing a topic already there is refused.
 export default function TagsInputEditableDemo() {

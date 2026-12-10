@@ -6,7 +6,7 @@ import {
   TreeItemContent,
   TreeItemText,
   TreeItemToggle,
-} from '@/components/ui/tree'
+} from '@hamur/ui/react/tree'
 
 interface Node {
   value: string

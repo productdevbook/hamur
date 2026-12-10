@@ -6,8 +6,8 @@ import {
   InputGroupInput,
   InputGroupText,
   InputGroupTextarea,
-} from '@/components/ui/input-group'
-import { Separator } from '@/components/ui/separator'
+} from '@hamur/ui/react/input-group'
+import { Separator } from '@hamur/ui/react/separator'
 
 function Icon({ children }: { children: React.ReactNode }) {
   return (

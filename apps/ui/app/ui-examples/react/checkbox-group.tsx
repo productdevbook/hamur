@@ -1,6 +1,6 @@
-import { Checkbox } from '@/components/ui/checkbox'
-import { CheckboxGroup } from '@/components/ui/checkbox-group'
-import { Label } from '@/components/ui/label'
+import { Checkbox } from '@hamur/ui/react/checkbox'
+import { CheckboxGroup } from '@hamur/ui/react/checkbox-group'
+import { Label } from '@hamur/ui/react/label'
 
 // shadcn has no Checkbox Group; the content is the headless Checkbox Group's.
 export default function CheckboxGroupDemo() {

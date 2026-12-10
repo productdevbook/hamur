@@ -7,7 +7,7 @@ import {
   NavigationMenuList,
   NavigationMenuTrigger,
   navigationMenuTriggerStyle,
-} from '@/components/ui/navigation-menu'
+} from '@hamur/ui/react/navigation-menu'
 
 const components: { title: string; href: string; description: string }[] = [
   {

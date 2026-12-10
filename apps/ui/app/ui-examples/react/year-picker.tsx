@@ -8,7 +8,7 @@ import {
   YearPickerPortal,
   YearPickerPositioner,
   YearPickerTrigger,
-} from '@/components/ui/year-picker'
+} from '@hamur/ui/react/year-picker'
 
 export default function YearPickerDemo() {
   return (

@@ -1,6 +1,6 @@
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Button } from '@hamur/ui/react/button'
+import { Input } from '@hamur/ui/react/input'
+import { Label } from '@hamur/ui/react/label'
 import {
   Sheet,
   SheetClose,
@@ -10,7 +10,7 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from '@/components/ui/sheet'
+} from '@hamur/ui/react/sheet'
 
 export default function SheetDemo() {
   return (

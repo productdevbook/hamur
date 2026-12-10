@@ -1,64 +1,20 @@
 /**
- * A `/ui` preview (10 · Docs: Preview/Code): an example of `app/ui-examples/<framework>/` live on
- * the stage, its file under Code. React renders it in the page's own tree; Vue, Svelte, Angular
- * and Solid mount as islands with the showcase's mount code, as the component pages do. An example
- * imports the styled layer as an app does (`@/components/ui/button`), which the site resolves to
- * `packages/ui/<framework>/` (`lib/ui-vite.ts`).
+ * A `/ui` preview (Preview/Code): an example of `lib/ui-examples.ts` live on the stage, its file
+ * under Code. React renders it in the page's own tree; Vue, Svelte, Angular and Solid mount as
+ * islands, in the browser only, since the preview follows the framework the reader chose. An
+ * example imports the styled layer as an app does; the Code tab shows it with the app's own aliases
+ * (`shownExample`).
  */
 import { Button } from '@hamur/ui-react/button'
 import { Collapsible } from '@hamur/ui-react/collapsible'
 import { Tabs } from '@hamur/ui-react/tabs'
-import {
-  Suspense,
-  lazy,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentType,
-  type ReactNode,
-} from 'react'
+import { Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { frameworks, type FrameworkInfo } from '../../../ui-showcase/src/site'
 import { byBoardOrder } from '../lib/live'
 import { runtimeVersion } from '../lib/runtimes'
-import { reloadIfStale } from '../lib/stale'
+import { hasUiExample, readUiExample, uiExampleOf } from '../lib/ui-examples'
 import { Code, useCopyText } from './LivePreview'
 import '../lib/ui-tailwind.css'
-
-type Load = () => Promise<any>
-
-const modules: Record<string, Record<string, Load>> = {
-  react: import.meta.glob('../ui-examples/react/*.tsx'),
-  vue: import.meta.glob('../ui-examples/vue/*.vue'),
-  svelte: import.meta.glob('../ui-examples/svelte/*.svelte'),
-  angular: import.meta.glob('../ui-examples/angular/*.ts'),
-  solid: import.meta.glob('../ui-examples/solid/*.tsx'),
-}
-const sources = {
-  react: import.meta.glob<string>('../ui-examples/react/*.tsx', {
-    query: '?raw',
-    import: 'default',
-  }),
-  vue: import.meta.glob<string>('../ui-examples/vue/*.vue', { query: '?raw', import: 'default' }),
-  svelte: import.meta.glob<string>('../ui-examples/svelte/*.svelte', {
-    query: '?raw',
-    import: 'default',
-  }),
-  angular: import.meta.glob<string>('../ui-examples/angular/*.ts', {
-    query: '?raw',
-    import: 'default',
-  }),
-  solid: import.meta.glob<string>('../ui-examples/solid/*.tsx', {
-    query: '?raw',
-    import: 'default',
-  }),
-} as Record<string, Record<string, () => Promise<string>>>
-
-const pathOf = (fw: FrameworkInfo, id: string) => `../ui-examples/${fw.id}/${id}.${fw.ext}`
-
-/** Whether the example exists in the framework. */
-export const hasUiExample = (fw: FrameworkInfo, id: string) => pathOf(fw, id) in modules[fw.id]
 
 /** The example's file, as the Code tab shows it (and the page's Markdown has it). */
 export function useUiSource(fw: FrameworkInfo, id: string) {
@@ -66,8 +22,7 @@ export function useUiSource(fw: FrameworkInfo, id: string) {
   useEffect(() => {
     let live = true
     setCode('')
-    const read = sources[fw.id][pathOf(fw, id)]
-    if (read) void read().then((text) => live && setCode(text))
+    void readUiExample(fw.id, id).then((text) => live && setCode(text))
     return () => {
       live = false
     }
@@ -82,59 +37,14 @@ function useHydrated() {
   return hydrated
 }
 
-const lazyReact = new Map<string, ComponentType>()
-function reactExample(path: string) {
-  let component = lazyReact.get(path)
-  if (!component) {
-    component = lazy(() => modules.react[path]())
-    lazyReact.set(path, component)
-  }
-  return component
-}
-
 /** Tells the stage when React has committed the example. */
 function Committed({ onCommit, children }: { onCommit: () => void; children: ReactNode }) {
   useEffect(onCommit, [onCommit])
   return children
 }
 
-/** An island: the example mounted into `host` by the framework's own mount code. */
-function useIsland(fw: FrameworkInfo, id: string, enabled: boolean, onMounted: () => void) {
-  const host = useRef<HTMLDivElement>(null)
-  const done = useRef(onMounted)
-  done.current = onMounted
-  useEffect(() => {
-    const element = host.current
-    const load = modules[fw.id][pathOf(fw, id)]
-    if (!element || !enabled || fw.id === 'react' || !load) return
-    let live = true
-    let cleanup: (() => void) | undefined
-    void (async () => {
-      // Angular's examples are compiled just in time: the compiler loads before their decorators.
-      if (fw.id === 'angular') await import('@angular/compiler')
-      const mod = await load()
-      const { mounters } = await import('../../../ui-showcase/src/mount')
-      if (!live) return
-      const target = document.createElement('div')
-      element.replaceChildren(target)
-      const stop = await mounters[fw.id](target, fw.id === 'angular' ? mod.Example : mod.default)
-      if (live) {
-        cleanup = stop
-        done.current()
-      } else stop()
-    })().catch((error) => reloadIfStale(error) || console.error(error))
-    return () => {
-      live = false
-      const stop = cleanup
-      if (stop) setTimeout(stop, 0)
-      element.replaceChildren()
-    }
-  }, [fw, id, enabled])
-  return host
-}
-
 /**
- * The example alone, live: React's in the page's tree, any other framework as an island. For a
+ * The example alone, live: React's in the page's tree, any other library as an island. For a
  * page that shows several at once (the `/ui` landing's preview); `onMounted` runs once it is on
  * the page.
  */
@@ -148,22 +58,39 @@ export function UiMount({
   onMounted?: () => void
 }) {
   const hydrated = useHydrated()
-  const exists = hasUiExample(fw, id)
+  const Example = uiExampleOf(fw.id, id)
+  const host = useRef<HTMLDivElement>(null)
   const done = useRef(onMounted)
   done.current = onMounted
   const mounted = useMemo(() => () => done.current?.(), [])
-  const host = useIsland(fw, id, hydrated && exists, mounted)
-  const Example = fw.id === 'react' && exists ? reactExample(pathOf(fw, id)) : null
-  return Example && hydrated ? (
-    <div className="cp-mount">
-      <Suspense fallback={null}>
-        <Committed onCommit={mounted}>
-          <Example />
-        </Committed>
-      </Suspense>
+  // An island is on the page when its element holds the library's output.
+  useEffect(() => {
+    const element = host.current
+    if (!element || !hydrated || !Example || fw.id === 'react') return
+    const ready = () => element.querySelector('hamur-island')?.firstElementChild
+    if (ready()) return mounted()
+    const observer = new MutationObserver(() => {
+      if (!ready()) return
+      observer.disconnect()
+      mounted()
+    })
+    observer.observe(element, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [Example, fw.id, hydrated, mounted])
+  return (
+    <div ref={host} className="cp-mount">
+      {hydrated && Example && (
+        <Suspense fallback={null}>
+          {fw.id === 'react' ? (
+            <Committed onCommit={mounted}>
+              <Example />
+            </Committed>
+          ) : (
+            <Example />
+          )}
+        </Suspense>
+      )}
     </div>
-  ) : (
-    <div ref={host} className="cp-mount" />
   )
 }
 
@@ -183,7 +110,7 @@ export function UiExample({
   /** Shows the framework tabs above the stage, as the docs pages' previews do. */
   onFramework?: (id: string) => void
 }) {
-  const exists = hasUiExample(fw, id)
+  const exists = hasUiExample(fw.id, id)
   const code = useUiSource(fw, id)
   // A new framework or example measures again, from the render that starts loading it (in
   // render, not an effect: the example's own effects run before this component's).

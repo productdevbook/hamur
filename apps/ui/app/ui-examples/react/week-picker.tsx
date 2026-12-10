@@ -1,4 +1,4 @@
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field, FieldLabel } from '@hamur/ui/react/field'
 import {
   WeekPicker,
   WeekPickerCalendar,
@@ -6,7 +6,7 @@ import {
   WeekPickerPortal,
   WeekPickerPositioner,
   WeekPickerTrigger,
-} from '@/components/ui/week-picker'
+} from '@hamur/ui/react/week-picker'
 
 export default function WeekPickerDemo() {
   return (

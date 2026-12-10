@@ -7,7 +7,7 @@ import {
   ProgressGroupLabel,
   ProgressGroupTrack,
   ProgressGroupValue,
-} from '@/components/ui/progress-group'
+} from '@hamur/ui/react/progress-group'
 
 const stages = ['Upload', 'Process', 'Publish']
 

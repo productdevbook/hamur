@@ -10,7 +10,7 @@ import {
   TransferListList,
   TransferListSource,
   TransferListTarget,
-} from '@/components/ui/transfer-list'
+} from '@hamur/ui/react/transfer-list'
 
 const upgrades = ['Leather seats', 'Front seat warmers', 'Rear bike rack', 'Sunroof']
 const actions = ['moveAllToTarget', 'moveToTarget', 'moveToSource', 'moveAllToSource'] as const

@@ -1,11 +1,11 @@
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent } from '@hamur/ui/react/card'
 import {
   Carousel,
   CarouselContent,
   CarouselItem,
   CarouselNext,
   CarouselPrevious,
-} from '@/components/ui/carousel'
+} from '@hamur/ui/react/carousel'
 
 export default function CarouselDemo() {
   return (

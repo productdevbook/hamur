@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { getImageCropperScreenFlip, type ImageCropperFlip } from '@hamur/ui-core'
-import { Button } from '@/components/ui/button'
+import { Button } from '@hamur/ui/react/button'
 import {
   ImageCropper,
   ImageCropperArea,
@@ -9,8 +9,8 @@ import {
   ImageCropperImage,
   ImageCropperStatus,
   ImageCropperViewport,
-} from '@/components/ui/image-cropper'
-import { Slider } from '@/components/ui/slider'
+} from '@hamur/ui/react/image-cropper'
+import { Slider } from '@hamur/ui/react/slider'
 import photo from '../../../../ui-examples/app/assets/image-cropper-photo.jpg'
 
 const HANDLES = [

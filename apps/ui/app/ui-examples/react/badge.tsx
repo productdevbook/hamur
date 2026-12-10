@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/badge'
+import { Badge } from '@hamur/ui/react/badge'
 
 export default function BadgeDemo() {
   return (

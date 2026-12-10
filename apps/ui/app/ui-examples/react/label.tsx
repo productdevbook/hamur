@@ -1,5 +1,5 @@
-import { Checkbox } from '@/components/ui/checkbox'
-import { Label } from '@/components/ui/label'
+import { Checkbox } from '@hamur/ui/react/checkbox'
+import { Label } from '@hamur/ui/react/label'
 
 export default function LabelDemo() {
   return (

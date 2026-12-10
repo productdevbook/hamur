@@ -1,4 +1,4 @@
-import { Separator } from '@/components/ui/separator'
+import { Separator } from '@hamur/ui/react/separator'
 
 export default function SeparatorDemo() {
   return (

@@ -1,9 +1,9 @@
-import { Label } from '@/components/ui/label'
+import { Label } from '@hamur/ui/react/label'
 import {
   PasswordInput,
   PasswordInputInput,
   PasswordInputToggle,
-} from '@/components/ui/password-input'
+} from '@hamur/ui/react/password-input'
 
 export default function PasswordInputDemo() {
   return (

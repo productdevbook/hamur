@@ -6,7 +6,7 @@ import {
   ListboxItemIndicator,
   ListboxItemText,
   ListboxSeparator,
-} from '@/components/ui/listbox'
+} from '@hamur/ui/react/listbox'
 
 interface Option {
   value: string

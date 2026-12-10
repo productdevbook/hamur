@@ -1,4 +1,4 @@
-import { Input } from '@/components/ui/input'
+import { Input } from '@hamur/ui/react/input'
 
 export default function InputDemo() {
   return (

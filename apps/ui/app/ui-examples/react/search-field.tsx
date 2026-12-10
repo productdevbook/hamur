@@ -1,10 +1,10 @@
-import { Label } from '@/components/ui/label'
+import { Label } from '@hamur/ui/react/label'
 import {
   SearchField,
   SearchFieldClear,
   SearchFieldIcon,
   SearchFieldInput,
-} from '@/components/ui/search-field'
+} from '@hamur/ui/react/search-field'
 
 export default function SearchFieldDemo() {
   return (

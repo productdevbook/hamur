@@ -1,4 +1,4 @@
-import { Label } from '@/components/ui/label'
+import { Label } from '@hamur/ui/react/label'
 import {
   NumberField,
   NumberFieldDecrement,
@@ -6,7 +6,7 @@ import {
   NumberFieldIncrement,
   NumberFieldInput,
   NumberFieldScrubArea,
-} from '@/components/ui/number-field'
+} from '@hamur/ui/react/number-field'
 
 // shadcn has no Number Field; the content follows the headless Number Field's demo.
 export default function NumberFieldDemo() {

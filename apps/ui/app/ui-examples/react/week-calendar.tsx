@@ -1,4 +1,4 @@
-import { WeekCalendar } from '@/components/ui/week-calendar'
+import { WeekCalendar } from '@hamur/ui/react/week-calendar'
 
 export default function WeekCalendarDemo() {
   return (

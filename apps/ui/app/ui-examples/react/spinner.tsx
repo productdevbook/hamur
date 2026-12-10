@@ -1,4 +1,4 @@
-import { Spinner } from '@/components/ui/spinner'
+import { Spinner } from '@hamur/ui/react/spinner'
 
 export default function SpinnerDemo() {
   return (

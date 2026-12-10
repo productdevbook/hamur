@@ -13,7 +13,7 @@ import {
   ContextMenuSubContent,
   ContextMenuSubTrigger,
   ContextMenuTrigger,
-} from '@/components/ui/context-menu'
+} from '@hamur/ui/react/context-menu'
 
 export default function ContextMenuDemo() {
   return (

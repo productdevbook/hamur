@@ -1,4 +1,4 @@
-import { Slider } from '@/components/ui/slider'
+import { Slider } from '@hamur/ui/react/slider'
 
 export default function SliderDemo() {
   return (

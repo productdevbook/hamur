@@ -1,4 +1,4 @@
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
+import { ScrollArea, ScrollBar } from '@hamur/ui/react/scroll-area'
 
 const works = [
   { artist: 'Ornella Binni', hue: 'bg-muted' },

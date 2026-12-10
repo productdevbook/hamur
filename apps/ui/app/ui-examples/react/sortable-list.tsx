@@ -4,7 +4,7 @@ import {
   SortableListItem,
   SortableListList,
   SortableListMoveButton,
-} from '@/components/ui/sortable-list'
+} from '@hamur/ui/react/sortable-list'
 
 const fruits = ['Apples', 'Bananas', 'Cherries', 'Dates', 'Elderberries']
 

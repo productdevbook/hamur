@@ -8,7 +8,7 @@ import {
   DatePickerPortal,
   DatePickerPositioner,
   DatePickerTrigger,
-} from '@/components/ui/date-picker'
+} from '@hamur/ui/react/date-picker'
 
 export default function DatePickerDemo() {
   return (

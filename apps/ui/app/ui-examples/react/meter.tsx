@@ -1,4 +1,4 @@
-import { Meter, MeterLabel, MeterValue } from '@/components/ui/meter'
+import { Meter, MeterLabel, MeterValue } from '@hamur/ui/react/meter'
 
 export default function MeterDemo() {
   return (

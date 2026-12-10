@@ -9,7 +9,7 @@ import {
   YearRangePickerPositioner,
   YearRangePickerSeparator,
   YearRangePickerTrigger,
-} from '@/components/ui/year-range-picker'
+} from '@hamur/ui/react/year-range-picker'
 
 export default function YearRangePickerDemo() {
   return (

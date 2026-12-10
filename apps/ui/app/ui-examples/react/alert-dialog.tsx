@@ -8,8 +8,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
+} from '@hamur/ui/react/alert-dialog'
+import { Button } from '@hamur/ui/react/button'
 
 export default function AlertDialogDemo() {
   return (

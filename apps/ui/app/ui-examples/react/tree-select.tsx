@@ -14,7 +14,7 @@ import {
   TreeSelectTree,
   TreeSelectTrigger,
   TreeSelectValue,
-} from '@/components/ui/tree-select'
+} from '@hamur/ui/react/tree-select'
 
 const labels: Record<string, string> = {
   documents: 'Documents',

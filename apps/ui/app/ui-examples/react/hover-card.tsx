@@ -1,6 +1,6 @@
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Button } from '@/components/ui/button'
-import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
+import { Avatar, AvatarFallback, AvatarImage } from '@hamur/ui/react/avatar'
+import { Button } from '@hamur/ui/react/button'
+import { HoverCard, HoverCardContent, HoverCardTrigger } from '@hamur/ui/react/hover-card'
 
 export default function HoverCardDemo() {
   return (

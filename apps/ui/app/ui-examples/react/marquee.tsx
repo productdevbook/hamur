@@ -3,7 +3,7 @@ import {
   MarqueeContent,
   MarqueePlayControl,
   MarqueeViewport,
-} from '@/components/ui/marquee'
+} from '@hamur/ui/react/marquee'
 
 const headlines = ['Release 2.4 is out', 'New docs search', 'Dark mode for charts', 'Faster builds']
 

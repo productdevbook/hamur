@@ -9,7 +9,7 @@ import {
   FileUploadItemRemove,
   FileUploadItemSize,
   FileUploadList,
-} from '@/components/ui/file-upload'
+} from '@hamur/ui/react/file-upload'
 
 // shadcn has no File Upload; the content follows the headless File Upload's demo.
 export default function FileUploadDemo() {

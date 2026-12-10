@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Button } from '@/components/ui/button'
+import { Button } from '@hamur/ui/react/button'
 import {
   Form,
   FormDescription,
@@ -7,8 +7,8 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
+} from '@hamur/ui/react/form'
+import { Input } from '@hamur/ui/react/input'
 
 // Stands in for a server action: "admin" is taken.
 async function register(username: string): Promise<Record<string, string>> {

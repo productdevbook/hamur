@@ -1,4 +1,4 @@
-import { Avatar, AvatarFallback, AvatarGroup, AvatarImage } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarGroup, AvatarImage } from '@hamur/ui/react/avatar'
 
 export default function AvatarDemo() {
   return (

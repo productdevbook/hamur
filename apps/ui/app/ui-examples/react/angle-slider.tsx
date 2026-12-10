@@ -6,7 +6,7 @@ import {
   AngleSliderMarker,
   AngleSliderThumb,
   AngleSliderValue,
-} from '@/components/ui/angle-slider'
+} from '@hamur/ui/react/angle-slider'
 
 const ticks = Array.from({ length: 12 }, (_, index) => index * 30)
 

@@ -1,4 +1,4 @@
-import { Toggle } from '@/components/ui/toggle'
+import { Toggle } from '@hamur/ui/react/toggle'
 
 export default function ToggleDemo() {
   return (
