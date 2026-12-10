@@ -59,7 +59,9 @@
   </ImageCropper>
   <Slider
     value={[zoom]}
-    onValueChange={(value: number | number[]) => (zoom = (value as number[])[0])}
+    onValueChange={(value) => {
+      zoom = typeof value === 'number' ? value : value[0]
+    }}
     min={1}
     max={5}
     step={0.1}
@@ -67,7 +69,9 @@
   />
   <Slider
     value={[rotation]}
-    onValueChange={(value: number | number[]) => (rotation = (value as number[])[0])}
+    onValueChange={(value) => {
+      rotation = typeof value === 'number' ? value : value[0]
+    }}
     min={-180}
     max={180}
     step={1}

@@ -10,7 +10,7 @@
 <Field class="w-64">
   <FieldLabel>Phone number</FieldLabel>
   <MaskedInput name="phone" mask="(999) 999-9999" defaultValue="555123">
-    <MaskedInputInput autocomplete="tel-national" />
+    <MaskedInputInput autoComplete="tel-national" />
     <MaskedInputGuide />
   </MaskedInput>
   <FieldDescription>10-digit phone number</FieldDescription>

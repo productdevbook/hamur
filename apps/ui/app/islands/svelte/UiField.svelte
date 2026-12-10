@@ -97,7 +97,7 @@
       <FieldSet>
         <FieldGroup>
           <Field>
-            <FieldLabel for="field-demo-comments">Comments</FieldLabel>
+            <FieldLabel>Comments</FieldLabel>
             <Textarea
               id="field-demo-comments"
               placeholder="Add any additional comments"
