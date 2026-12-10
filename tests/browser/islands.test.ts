@@ -360,14 +360,17 @@ browserDescribe("html islands of preact and svelte", () => {
   )
 })
 
+/** The `islands-react-hosts` fixture imports its own packages as `@acme/solid-kit` and `@acme/multi-kit`. */
+async function linkReactHostsKits(root: string) {
+  await mkdir(join(root, "node_modules/@acme"), { recursive: true })
+  await symlink(join(root, "packages/solid-kit"), join(root, "node_modules/@acme/solid-kit"))
+  await symlink(join(root, "packages/multi-kit"), join(root, "node_modules/@acme/multi-kit"))
+}
+
 browserDescribe("a react app hosting islands of six other libraries", () => {
   let server: Awaited<ReturnType<typeof previewFixture>> | undefined
   beforeAll(async () => {
-    server = await previewFixture("islands-react-hosts", "islands-react-hosts", async (root) => {
-      await mkdir(join(root, "node_modules/@acme"), { recursive: true })
-      await symlink(join(root, "packages/solid-kit"), join(root, "node_modules/@acme/solid-kit"))
-      await symlink(join(root, "packages/multi-kit"), join(root, "node_modules/@acme/multi-kit"))
-    })
+    server = await previewFixture("islands-react-hosts", "islands-react-hosts", linkReactHostsKits)
   }, SERVER_TIMEOUT)
   afterAll(() => server?.stop())
   const target = { label: "islands-react-hosts", origin: () => server!.origin, output: () => server?.output() ?? "" }
@@ -884,10 +887,7 @@ browserDescribe("a link whose click handler prevents the default, inside an isla
   let react: Awaited<ReturnType<typeof previewFixture>> | undefined
   beforeAll(async () => {
     html = await previewFixture("islands-host-html", "islands-prevented-html")
-    react = await previewFixture("islands-react-hosts", "islands-prevented-react", async (root) => {
-      await mkdir(join(root, "node_modules/@acme"), { recursive: true })
-      await symlink(join(root, "packages/solid-kit"), join(root, "node_modules/@acme/solid-kit"))
-    })
+    react = await previewFixture("islands-react-hosts", "islands-prevented-react", linkReactHostsKits)
   }, SERVER_TIMEOUT)
   afterAll(async () => {
     await html?.stop()
