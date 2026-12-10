@@ -35,8 +35,8 @@ import {
   ComboboxPositioner,
   ComboboxRow,
   ComboboxSeparator,
-} from '../combobox'
-import type { ComboboxOpenChangeEventDetails } from '../combobox'
+} from '../combobox/base'
+import type { ComboboxOpenChangeEventDetails } from '../combobox/base'
 import { comboboxRoot } from '../combobox/capability'
 
 export type { MentionInputLabels, MentionInputQuery, MentionInputTrigger }

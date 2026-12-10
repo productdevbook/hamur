@@ -131,7 +131,7 @@ describe('Button', () => {
   it('calls the default slot with the state', async () => {
     const slot = vi.fn((_: { state: { disabled: boolean } }) => 'x')
     const { unmount } = await mount(() => h(Button, { disabled: true }, slot))
-    expect(slot.mock.calls[0][0].state).toEqual({ disabled: true })
+    expect(slot.mock.calls[0][0].state).toMatchObject({ disabled: true, pending: false })
     unmount()
   })
 
@@ -314,7 +314,7 @@ describe('Button', () => {
       }),
     )
     expect(second.el.tagName).toBe('DIV')
-    expect(state).toHaveBeenCalledWith({ disabled: true })
+    expect(state).toHaveBeenCalledWith(expect.objectContaining({ disabled: true, pending: false }))
     second.unmount()
   })
 

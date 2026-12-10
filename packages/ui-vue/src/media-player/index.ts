@@ -46,13 +46,19 @@ import { hideLabelling, labelledLife, readLabelling } from '../labelledLife'
 import { withProps } from '../listbox/lives'
 import { createParts, injectInstance, modelChange, useOption, withoutModels } from '../primitive'
 import type { PartLife, Parts, RootCapability } from '../primitive'
-import { SliderControl, SliderIndicator, SliderRoot, SliderThumb, SliderTrack } from '../slider'
+import {
+  SliderControl,
+  SliderIndicator,
+  SliderRoot,
+  SliderThumb,
+  SliderTrack,
+} from '../slider/base'
 import type {
   SliderChangeEventDetails,
   SliderChangeEventReason,
   SliderCommitEventDetails,
   SliderRootState,
-} from '../slider'
+} from '../slider/base'
 import type { RenderProp } from '../useRender'
 
 export interface MediaPlayerRootState extends CoreMediaPlayerRootState {}

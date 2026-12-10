@@ -340,29 +340,29 @@
     "to": 21694
   },
   "next-react/button": {
-    "decision": "183",
-    "from": 9793,
-    "to": 11485
+    "decision": "210",
+    "from": 11744,
+    "to": 12156
   },
   "vue/button": {
-    "decision": "183",
-    "from": 9845,
-    "to": 11768
+    "decision": "210",
+    "from": 11767,
+    "to": 13491
   },
   "svelte/button": {
-    "decision": "183",
-    "from": 9938,
-    "to": 11867
+    "decision": "210",
+    "from": 12610,
+    "to": 13113
   },
   "angular/button": {
-    "decision": "84",
-    "from": 13553,
-    "to": 15470
+    "decision": "210",
+    "from": 13531,
+    "to": 14081
   },
   "solid/button": {
-    "decision": "183",
-    "from": 9787,
-    "to": 11427
+    "decision": "210",
+    "from": 12266,
+    "to": 13967
   },
   "next-react/input": {
     "decision": "183",
@@ -426,13 +426,13 @@
   },
   "svelte/toggle": {
     "decision": "210",
-    "from": 14447,
-    "to": 15716
+    "from": 15716,
+    "to": 15902
   },
   "angular/toggle": {
     "decision": "210",
-    "from": 22696,
-    "to": 24084
+    "from": 24084,
+    "to": 24338
   },
   "solid/toggle": {
     "decision": "210",
@@ -591,8 +591,8 @@
   },
   "next-react/checkbox-group": {
     "decision": "210",
-    "from": 15134,
-    "to": 16409
+    "from": 16409,
+    "to": 16579
   },
   "next-react/clipboard": {
     "decision": "183",
@@ -690,9 +690,9 @@
     "to": 18193
   },
   "next-react/form": {
-    "decision": "183",
-    "from": 3211,
-    "to": 12750
+    "decision": "210",
+    "from": 12357,
+    "to": 12862
   },
   "next-react/grid-list": {
     "decision": "183",
@@ -775,9 +775,9 @@
     "to": 66619
   },
   "next-react/number-field": {
-    "decision": "183",
-    "from": 16963,
-    "to": 31309
+    "decision": "210",
+    "from": 30875,
+    "to": 31280
   },
   "next-react/overflow-list": {
     "decision": "183",
@@ -880,9 +880,9 @@
     "to": 11923
   },
   "next-react/slider": {
-    "decision": "183",
-    "from": 16742,
-    "to": 30440
+    "decision": "210",
+    "from": 29937,
+    "to": 30310
   },
   "next-react/sortable-list": {
     "decision": "183",
@@ -1026,8 +1026,8 @@
   },
   "vue/checkbox-group": {
     "decision": "210",
-    "from": 16100,
-    "to": 17306
+    "from": 17306,
+    "to": 17495
   },
   "vue/clipboard": {
     "decision": "183",
@@ -1130,9 +1130,9 @@
     "to": 18788
   },
   "vue/form": {
-    "decision": "183",
-    "from": 3737,
-    "to": 13254
+    "decision": "210",
+    "from": 12582,
+    "to": 14355
   },
   "vue/grid-list": {
     "decision": "183",
@@ -1220,9 +1220,9 @@
     "to": 68037
   },
   "vue/number-field": {
-    "decision": "183",
-    "from": 17245,
-    "to": 31541
+    "decision": "210",
+    "from": 31373,
+    "to": 31694
   },
   "vue/overflow-list": {
     "decision": "183",
@@ -1310,9 +1310,9 @@
     "to": 38976
   },
   "vue/select": {
-    "decision": "183",
-    "from": 56517,
-    "to": 85542
+    "decision": "210",
+    "from": 82214,
+    "to": 83866
   },
   "vue/signature-pad": {
     "decision": "183",
@@ -1325,9 +1325,9 @@
     "to": 12362
   },
   "vue/slider": {
-    "decision": "183",
-    "from": 17314,
-    "to": 30711
+    "decision": "210",
+    "from": 30474,
+    "to": 30773
   },
   "vue/sortable-list": {
     "decision": "183",
@@ -1490,9 +1490,9 @@
     "to": 30382
   },
   "svelte/combobox": {
-    "decision": "183",
-    "from": 70185,
-    "to": 96380
+    "decision": "210",
+    "from": 92667,
+    "to": 94453
   },
   "svelte/composite": {
     "decision": "183",
@@ -1575,9 +1575,9 @@
     "to": 18481
   },
   "svelte/form": {
-    "decision": "183",
-    "from": 5055,
-    "to": 13215
+    "decision": "210",
+    "from": 13307,
+    "to": 13852
   },
   "svelte/grid-list": {
     "decision": "183",
@@ -1665,9 +1665,9 @@
     "to": 66119
   },
   "svelte/number-field": {
-    "decision": "183",
-    "from": 19512,
-    "to": 32091
+    "decision": "210",
+    "from": 32159,
+    "to": 32583
   },
   "svelte/overflow-list": {
     "decision": "183",
@@ -1755,9 +1755,9 @@
     "to": 39042
   },
   "svelte/select": {
-    "decision": "183",
-    "from": 60815,
-    "to": 81743
+    "decision": "210",
+    "from": 78213,
+    "to": 79863
   },
   "svelte/signature-pad": {
     "decision": "183",
@@ -1770,9 +1770,9 @@
     "to": 12126
   },
   "svelte/slider": {
-    "decision": "183",
-    "from": 19258,
-    "to": 30916
+    "decision": "210",
+    "from": 31044,
+    "to": 31456
   },
   "svelte/sortable-list": {
     "decision": "183",
@@ -2000,9 +2000,9 @@
     "to": 20029
   },
   "angular/form": {
-    "decision": "183",
-    "from": 6205,
-    "to": 14505
+    "decision": "210",
+    "from": 14551,
+    "to": 15158
   },
   "angular/image-cropper": {
     "decision": "183",
@@ -2060,9 +2060,9 @@
     "to": 69168
   },
   "angular/number-field": {
-    "decision": "183",
-    "from": 20789,
-    "to": 34243
+    "decision": "210",
+    "from": 34252,
+    "to": 34699
   },
   "angular/overflow-list": {
     "decision": "183",
@@ -2115,9 +2115,9 @@
     "to": 48416
   },
   "angular/select": {
-    "decision": "183",
-    "from": 62935,
-    "to": 85882
+    "decision": "210",
+    "from": 82027,
+    "to": 83780
   },
   "angular/skip-nav-link": {
     "decision": "183",
@@ -2125,9 +2125,9 @@
     "to": 13292
   },
   "angular/slider": {
-    "decision": "183",
-    "from": 20893,
-    "to": 34297
+    "decision": "210",
+    "from": 34301,
+    "to": 34758
   },
   "angular/splitter": {
     "decision": "183",
@@ -2261,8 +2261,8 @@
   },
   "solid/checkbox-group": {
     "decision": "210",
-    "from": 15713,
-    "to": 16979
+    "from": 16979,
+    "to": 17156
   },
   "solid/clipboard": {
     "decision": "183",
@@ -2360,9 +2360,9 @@
     "to": 17993
   },
   "solid/form": {
-    "decision": "183",
-    "from": 4882,
-    "to": 12832
+    "decision": "210",
+    "from": 13010,
+    "to": 13515
   },
   "solid/grid-list": {
     "decision": "183",
@@ -2445,9 +2445,9 @@
     "to": 65456
   },
   "solid/number-field": {
-    "decision": "183",
-    "from": 18638,
-    "to": 30546
+    "decision": "210",
+    "from": 30652,
+    "to": 30967
   },
   "solid/overflow-list": {
     "decision": "183",
@@ -2535,9 +2535,9 @@
     "to": 38350
   },
   "solid/select": {
-    "decision": "183",
-    "from": 58735,
-    "to": 80812
+    "decision": "210",
+    "from": 77767,
+    "to": 79381
   },
   "solid/signature-pad": {
     "decision": "183",
@@ -2550,9 +2550,9 @@
     "to": 11779
   },
   "solid/slider": {
-    "decision": "183",
-    "from": 18558,
-    "to": 29313
+    "decision": "210",
+    "from": 29365,
+    "to": 29755
   },
   "solid/sortable-list": {
     "decision": "183",
@@ -2655,9 +2655,9 @@
     "to": 39449
   },
   "web/button": {
-    "decision": "200",
-    "from": 11600,
-    "to": 13292
+    "decision": "210",
+    "from": 13410,
+    "to": 15090
   },
   "web/csp-provider": {
     "decision": "200",
@@ -2686,8 +2686,8 @@
   },
   "web/toggle": {
     "decision": "210",
-    "from": 14840,
-    "to": 16105
+    "from": 16105,
+    "to": 16304
   },
   "web/avatar": {
     "decision": "200",
@@ -2715,9 +2715,9 @@
     "to": 14100
   },
   "web/form": {
-    "decision": "200",
-    "from": 13380,
-    "to": 15085
+    "decision": "210",
+    "from": 14531,
+    "to": 16313
   },
   "web/input": {
     "decision": "200",
@@ -2725,9 +2725,9 @@
     "to": 19669
   },
   "web/number-field": {
-    "decision": "200",
-    "from": 30558,
-    "to": 32574
+    "decision": "210",
+    "from": 32332,
+    "to": 34024
   },
   "web/radio": {
     "decision": "200",
@@ -2758,5 +2758,25 @@
     "decision": "210",
     "from": 21075,
     "to": 22311
+  },
+  "web/combobox": {
+    "decision": "210",
+    "from": 89722,
+    "to": 91520
+  },
+  "web/select": {
+    "decision": "210",
+    "from": 76934,
+    "to": 78589
+  },
+  "web/slider": {
+    "decision": "210",
+    "from": 30581,
+    "to": 32154
+  },
+  "angular/media-player": {
+    "decision": "210",
+    "from": 52056,
+    "to": 52578
   }
 }

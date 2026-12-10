@@ -57,3 +57,7 @@ export const listEmpty = 'data-list-empty'
  * Present when the combobox doesn't have a value.
  */
 export const placeholder = 'data-placeholder'
+/**
+ * Present while a `valueChangeAction` run is pending or waiting.
+ */
+export const pending = 'data-pending'

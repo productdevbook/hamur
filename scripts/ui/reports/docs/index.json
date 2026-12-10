@@ -124,7 +124,7 @@
       "id": "button",
       "component": "Button",
       "parts": 1,
-      "props": 5,
+      "props": 7,
       "ported": [
         "vue",
         "svelte",
@@ -311,7 +311,7 @@
       "id": "combobox",
       "component": "Combobox",
       "parts": 26,
-      "props": 145,
+      "props": 147,
       "ported": [
         "vue",
         "svelte",
@@ -634,7 +634,7 @@
       "id": "form",
       "component": "Form",
       "parts": 1,
-      "props": 7,
+      "props": 9,
       "ported": [
         "vue",
         "svelte",
@@ -821,7 +821,7 @@
       "id": "media-player",
       "component": "MediaPlayer",
       "parts": 22,
-      "props": 145,
+      "props": 149,
       "ported": [
         "vue",
         "svelte",
@@ -1025,7 +1025,7 @@
       "id": "number-field",
       "component": "NumberField",
       "parts": 7,
-      "props": 48,
+      "props": 50,
       "ported": [
         "vue",
         "svelte",
@@ -1382,7 +1382,7 @@
       "id": "select",
       "component": "Select",
       "parts": 19,
-      "props": 110,
+      "props": 112,
       "ported": [
         "vue",
         "svelte",
@@ -1450,7 +1450,7 @@
       "id": "slider",
       "component": "Slider",
       "parts": 7,
-      "props": 49,
+      "props": 51,
       "ported": [
         "vue",
         "svelte",

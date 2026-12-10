@@ -27,7 +27,7 @@ import {
   liveLife,
   listLife,
 } from '../combobox/lives'
-import { ComboboxSeparator } from '../combobox'
+import { ComboboxSeparator } from '../combobox/base'
 import { withState } from '../listbox/lives'
 
 const root = popupParts(spotlightPrimitive, spotlightTags, 'Spotlight')

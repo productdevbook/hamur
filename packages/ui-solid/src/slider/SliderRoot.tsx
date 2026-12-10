@@ -1,6 +1,7 @@
 import { createComponent, flush } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { sliderPrimitive, sliderTags } from '@hamur/ui-dom/slider'
+import type { ActionDetails } from '@hamur/ui-core'
 import type { PartProps } from '../internals/Element'
 import { createParts, useRootInstance, useSelect } from '../internals/primitive'
 import { formControl } from '../internals/primitive-form'
@@ -175,6 +176,19 @@ export interface SliderRootProps<
         eventDetails: SliderRootCommitEventDetails,
       ) => void)
     | undefined
+  /**
+   * An async function run after `onValueCommitted` with the committed value and its details, which
+   * carry a `signal`. While its promise is pending, the parts of the slider have `data-pending`;
+   * when it rejects, the slider shows the last confirmed value again.
+   */
+  valueCommittedAction?:
+    | ((
+        value: Value extends number ? number : Value,
+        eventDetails: ActionDetails<SliderRootCommitEventDetails>,
+      ) => unknown)
+    | undefined
+  /** Called with the reason when `valueCommittedAction` fails. Without it, the error is reported with `reportError`. */
+  onActionError?: ((error: unknown, eventDetails: SliderRootCommitEventDetails) => void) | undefined
 }
 
 export namespace SliderRoot {

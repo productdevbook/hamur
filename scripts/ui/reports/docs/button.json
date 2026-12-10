@@ -102,6 +102,71 @@
           }
         },
         {
+          "name": "clickAction",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "An async function run on click, after `onClick`, with the click event and its details, which carry a `signal`. While its promise is pending, the button has `data-pending`, `aria-disabled` and ignores further clicks, and stays focusable.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "clickAction",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "clickAction",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "clickAction",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "clickAction",
+              "via": "input"
+            },
+            "solid": {
+              "name": "clickAction",
+              "via": "prop"
+            },
+            "web": {
+              "name": "clickAction",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onActionError",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "Called with the reason when `clickAction` fails. Without it, the error is reported with `reportError`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onActionError",
+              "via": "property"
+            }
+          }
+        },
+        {
           "name": "className",
           "type": "string | ((state: ButtonState) => string | undefined)",
           "default": null,
@@ -263,6 +328,10 @@
           "description": "Present when the button is disabled."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `clickAction` run is pending."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -271,6 +340,19 @@
     }
   ],
   "otherExports": [],
-  "parity": [],
+  "parity": [
+    {
+      "id": "angular:Button:onActionError:missing",
+      "message": "angular Button lacks `onActionError` (expected `actionError`)",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Button:onActionError:extra",
+      "message": "angular Button declares `onActionError`, which React does not",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+      "tracked": null
+    }
+  ],
   "upstream": []
 }

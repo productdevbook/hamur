@@ -1,6 +1,7 @@
 import { createComponent, flush } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { numberFieldPrimitive, numberFieldTags } from '@hamur/ui-dom/number-field'
+import type { ActionDetails } from '@hamur/ui-core'
 import type { PartProps } from '../internals/Element'
 import { createParts } from '../internals/primitive'
 import { formControl } from '../internals/primitive-form'
@@ -164,6 +165,21 @@ export interface NumberFieldRootProps
    */
   onValueCommitted?:
     | ((value: number | null, eventDetails: NumberFieldRootCommitEventDetails) => void)
+    | undefined
+  /**
+   * An async function run after `onValueCommitted` with the committed value and its details, which
+   * carry a `signal`. While its promise is pending, the parts of the field have `data-pending`;
+   * when it rejects, the field shows the last confirmed value again.
+   */
+  valueCommittedAction?:
+    | ((
+        value: number | null,
+        eventDetails: ActionDetails<NumberFieldRootCommitEventDetails>,
+      ) => unknown)
+    | undefined
+  /** Called with the reason when `valueCommittedAction` fails. Without it, the error is reported with `reportError`. */
+  onActionError?:
+    | ((error: unknown, eventDetails: NumberFieldRootCommitEventDetails) => void)
     | undefined
   /**
    * The locale of the input element.

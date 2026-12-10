@@ -1,6 +1,9 @@
 import { formPrimitive, formTags } from '@hamur/ui-core/form'
 import { formRoot } from '../field-parts'
 import { createBareParts } from '../primitive'
+import { enableActions } from '@hamur/ui-core/action'
+
+enableActions()
 
 const parts = createBareParts(formPrimitive, formTags, formRoot)
 

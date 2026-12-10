@@ -35,6 +35,9 @@ import {
 } from '../listbox/lives'
 import { createStyleApplier } from '../style'
 import { selectRoot, useSelectIds } from './root'
+import { enableActions } from '@hamur/ui-core/action'
+
+enableActions()
 
 export { selectors } from './store'
 export type { SelectState, SelectStoreContext } from './store'

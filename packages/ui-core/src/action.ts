@@ -1,6 +1,7 @@
 import type { ReactiveCell } from './controllable-state'
 import { createChangeEventDetails } from './events'
 import type { ChangeEventDetails } from './events'
+import { registerActions } from './primitive/actionRegistry'
 import { controlledKey } from './primitive/controlled'
 import type { ControlledInit, ControlledKey } from './primitive/controlled'
 import type { Field } from './primitive/store'
@@ -42,6 +43,8 @@ export interface ActionRunnerOptions<T> {
   onError(): ((error: unknown, details: any) => void) | undefined
   /** Reports a change of the runner's state to the instance's `version`. */
   changed(): void
+  /** Puts back what a failed run left written (a committed value the key already holds). */
+  rollback?(): void
 }
 
 export interface ActionRunner<T> {
@@ -115,6 +118,7 @@ export function createActionRunner<T>(options: ActionRunnerOptions<T>): ActionRu
 
   const fail = (run: Run<T>, reason: unknown) => {
     end(reason)
+    options.rollback?.()
     const onError = options.onError()
     if (onError) onError(reason, run.details)
     else report(reason)
@@ -184,18 +188,30 @@ function noop() {}
  * The state keys `pending` and `actionError` read the runner.
  */
 export function actionKey(init: ControlledInit): ControlledKey {
-  return new ActionKey(init, controlledKey(init))
+  return new ActionKey(init, controlledKey(init), 'ChangeAction')
+}
+
+/**
+ * A controlled key with a committed action (`opt.action(descriptor, 'committed')`): the key
+ * changes as it does without one, and the option `<key>CommittedAction` runs when the value is
+ * committed (`context.change` with `commit: true`). A failure writes the last confirmed value back.
+ */
+export function committedActionKey(init: ControlledInit): ControlledKey {
+  return new ActionKey(init, controlledKey(init), 'CommittedAction')
 }
 
 // A class, not closures: a Switch without a run keeps one object and one plain field.
 class ActionKey implements ControlledKey {
   readonly field: Field<ActionSnapshot<unknown>> = { value: IDLE }
   runner: ActionRunner<unknown> | undefined
+  confirmed: unknown
+  known = false
   readonly set: ControlledKey['set']
 
   constructor(
     readonly init: ControlledInit,
     readonly base: ControlledKey,
+    readonly suffix: 'ChangeAction' | 'CommittedAction',
   ) {
     this.set = base.set
     init.core.stores.pending = new ActionStore(this, 'pending')
@@ -208,10 +224,18 @@ class ActionKey implements ControlledKey {
 
   view(tracker: Tracker | undefined) {
     const current = this.snapshot(tracker)
-    return current.pending ? current.value : this.base.view(tracker)
+    return current.pending && this.suffix === 'ChangeAction'
+      ? current.value
+      : this.base.view(tracker)
   }
 
   change(...[value, change, source, callback]: Parameters<ControlledKey['change']>) {
+    if (this.suffix === 'CommittedAction') {
+      if (change.commit)
+        return this.commit(value, change.shared as ChangeEventDetails) ? change.shared : undefined
+      if (!this.known) this.remember(this.base.view(undefined))
+      return this.base.change(value, change, source, callback)
+    }
     const details =
       change.shared ??
       (createChangeEventDetails(change.reason, change.event, change.trigger, {
@@ -225,11 +249,22 @@ class ActionKey implements ControlledKey {
     return details
   }
 
+  commit(value: unknown, details: ChangeEventDetails) {
+    if (!this.known) this.remember(value)
+    return this.request(value, details)
+  }
+
+  remember(value: unknown) {
+    this.known = true
+    this.confirmed = value
+  }
+
   request(value: unknown, details: ChangeEventDetails) {
     const { init, field } = this
-    const option = () => init.core.optionFields[`${init.key}ChangeAction`]?.value
+    const option = () => init.core.optionFields[`${init.key}${this.suffix}`]?.value
     if (!this.runner && !option()) return false
     if (!this.runner) {
+      const committed = this.suffix === 'CommittedAction'
       const runner = (this.runner = createActionRunner<unknown>({
         state: {
           get: () => field.value,
@@ -240,7 +275,8 @@ class ActionKey implements ControlledKey {
         },
         batch: init.reactivity.batch,
         order: 'queue',
-        commit: this.base.set,
+        commit: committed ? (confirmed) => this.remember(confirmed) : this.base.set,
+        rollback: committed ? () => this.base.set(this.confirmed) : undefined,
         action: option as () => ChangeAction<unknown> | undefined,
         onError: () =>
           init.core.optionFields.onActionError?.value as ((error: unknown) => void) | undefined,
@@ -265,3 +301,58 @@ class ActionStore {
     return this.key.snapshot(tracker)[this.name]
   }
 }
+
+/** What a primitive's `api` gives an action that belongs to no controlled key. */
+export interface StateActionContext {
+  readonly options: object
+  readonly instance: { readonly destroyed: boolean; batch<R>(fn: () => R): R }
+  set(key: any, value: any): void
+  own(cleanup: () => void): void
+}
+
+const stateRunners = new WeakMap<object, ActionRunner<any>>()
+
+/**
+ * The runner of an action that belongs to no controlled key (Button's click, Form's submit): its
+ * snapshot is the primitive's state keys `pending` and `actionError`. One per instance.
+ */
+export function stateActionRunner<T>(
+  context: StateActionContext,
+  order: ActionOrder,
+  action: () => ChangeAction<T, any> | undefined,
+): ActionRunner<T> {
+  let runner = stateRunners.get(context.instance)
+  if (!runner) {
+    let snapshot: ActionSnapshot<T> = IDLE
+    const made = (runner = createActionRunner<T>({
+      state: {
+        get: () => snapshot,
+        set(next) {
+          snapshot = next
+          context.set('pending', next.pending)
+          context.set('actionError', next.error)
+        },
+      },
+      batch: context.instance.batch,
+      order,
+      commit: noop,
+      action,
+      onError: () =>
+        (context.options as { onActionError?: (error: unknown) => void }).onActionError,
+      changed: noop,
+    }))
+    stateRunners.set(context.instance, made)
+    const own = () =>
+      context.own(() => queueMicrotask(() => (context.instance.destroyed ? made.dispose() : own())))
+    own()
+  }
+  return runner
+}
+
+/** Makes the runners of the lazy actions (`opt.lazyAction`, Button, Form) available to the instances made from now on. */
+export const enableActions = () =>
+  registerActions({
+    change: actionKey,
+    committed: committedActionKey,
+    state: stateActionRunner,
+  })

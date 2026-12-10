@@ -1,6 +1,8 @@
 /** The option descriptors (01 · The primitive, rule 1), imported as the namespace `opt`. */
 import { actionKey } from '../action'
+import { registeredActions } from './actionRegistry'
 import { controlledKey } from './controlled'
+import type { ControlledInit } from './controlled'
 import type {
   BaseConfig,
   Builder,
@@ -77,11 +79,35 @@ export function id(config?: object) {
 
 /**
  * A controlled key with an async action (decision 210): the option `<key>ChangeAction`, declared
- * beside it with `action: true`, runs after `on<Key>Change`. The descriptor carries the action
- * runner's code, so a primitive with no action ships none.
+ * beside it with `action: true`, runs after `on<Key>Change`. With `'committed'`, the option
+ * `<key>CommittedAction` runs when the value is committed, and the key changes as it does without
+ * one. The descriptor carries the action runner's code, so a primitive with no action ships none.
  */
 export const action = <D extends OptionDescriptor>(descriptor: D): D =>
   ({ ...descriptor, '~controlled': actionKey }) as D
+
+/**
+ * `action` for a primitive that other components embed: the runner is not in its descriptor, it is
+ * looked up when an instance is made, so only an app that enabled the actions (`enableActions` in
+ * the adapter's component entry) ships it. Without it the key is the plain controlled one. With
+ * `'committed'`, the option `<key>CommittedAction` runs when the value is committed, and the key
+ * changes as it does without one.
+ */
+export const lazyAction = <D extends OptionDescriptor>(descriptor: D, when?: 'committed'): D =>
+  ({
+    ...descriptor,
+    '~controlled': (init: ControlledInit) => {
+      const base = controlledKey(init)
+      return (
+        registeredActions()?.[when ?? 'change'](init) ?? {
+          view: (tracker) => base.view(tracker),
+          set: (value) => base.set(value),
+          change: (value, change, source, callback) =>
+            change.commit ? undefined : base.change(value, change, source, callback),
+        }
+      )
+    },
+  }) as D
 
 /** The extra fields a controlled key's change details carry (type only). */
 export const details = <Extra>(): DetailsType<Extra> => ({})

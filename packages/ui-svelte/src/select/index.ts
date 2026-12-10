@@ -1,3 +1,7 @@
+import { enableActions } from '@hamur/ui-core/action'
+
+enableActions()
+
 export * as Select from './parts/index.parts'
 export type {
   SelectRootProps,

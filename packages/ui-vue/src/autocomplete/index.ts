@@ -32,7 +32,7 @@ import {
   ComboboxStatus,
   ComboboxTrigger,
   useFilteredItems,
-} from '../combobox'
+} from '../combobox/base'
 
 const parts = anchoredPopupParts(
   autocompletePrimitive,

@@ -486,6 +486,9 @@ class FakeIsland {
   replaceChildren(...nodes: object[]): void {
     this.childNodes = nodes
   }
+  hasChildNodes(): boolean {
+    return this.childNodes.length > 0
+  }
   querySelectorAll(): never[] {
     return []
   }
@@ -503,7 +506,7 @@ interface IslandElement extends FakeIsland {
  */
 async function onIslandPage(
   body: (page: {
-    make(attributes: Record<string, string>): IslandElement
+    make(attributes: Record<string, string | null>, children?: object[]): IslandElement
     reports: { infos: unknown[]; logged: string[] }
     settle(): Promise<void>
   }) => Promise<void>,
@@ -533,15 +536,16 @@ async function onIslandPage(
   for (const name of names) Object.defineProperty(g, name, { value: values[name], configurable: true, writable: true })
   try {
     await body({
-      make(attributes) {
+      make(attributes, children) {
         const el = new defined!()
+        if (children) el.childNodes = children
         for (const [name, value] of Object.entries({
           uid: "i0",
           ssr: "",
           props: stringify({}, "props"),
           ...attributes,
         }))
-          el.setAttribute(name, value)
+          if (value !== null) el.setAttribute(name, value)
         el.connectedCallback()
         return el
       },
@@ -730,4 +734,114 @@ test("an update that fails gives the element back the nodes from just before tha
     await settle()
     expect(reports.logged).toEqual(["Island vue/Counter failed to update (update broke)"])
     expect(el.childNodes).toEqual([rendered])
+  }))
+
+const COUNTER = "#hamur-chunk/islands/vue/Counter"
+
+/** An island element the server wrote that the page's client render took out of the document before any runtime ran. */
+function serverElement(uid: string, props: Record<string, unknown>, extra: Record<string, string> = {}): FakeIsland {
+  const el = new FakeIsland()
+  for (const [name, value] of Object.entries({
+    uid,
+    ssr: "",
+    component: COUNTER,
+    library: "vue",
+    on: "visible",
+    props: stringify(props, "props"),
+    ...extra,
+  }))
+    el.setAttribute(name, value)
+  el.childNodes = [{ server: uid }]
+  el.isConnected = false
+  return el
+}
+
+/** An island entry that records each hydrate and mount with the element's `uid` as the island's id prefix. */
+function recordingEntry() {
+  const calls: string[] = []
+  const entry: AdapterIslandEntry = {
+    hydrateIsland: (_el, _component, _props, ctx) => void calls.push(`hydrate ${ctx.idPrefix}`),
+    mountIsland: (_el, _component, _props, ctx) => void calls.push(`mount ${ctx.idPrefix}`),
+    unmountIsland: (el) => void calls.push(`unmount ${el.getAttribute("uid")}`),
+  }
+  return { entry, calls }
+}
+
+const made = (props: Record<string, unknown>) => ({
+  component: COUNTER,
+  library: "vue",
+  props: stringify(props, "props"),
+  uid: null,
+  ssr: null,
+})
+
+test("an element the page makes in place of a server element of the same island and props takes its nodes, uid and slot-uid, and hydrates them", () =>
+  onIslandPage(async ({ make, reports, settle }) => {
+    const { entry, calls } = recordingEntry()
+    const server = serverElement("i3", { start: 1 }, { "slot-uid": "si3" })
+    defineIslands({ app: pageApp(reports), server: [server] as unknown as Element[] }, async (specifier) =>
+      specifier.includes("island-libraries/") ? (entry as never) : { default: () => {} },
+    )
+    const other = make({ ...made({ start: 2 }), on: "load" }, [])
+    const el = make({ ...made({ start: 1 }), on: "load" }, [])
+    await settle()
+    expect(el.childNodes).toEqual([{ server: "i3" }])
+    expect([el.getAttribute("uid"), el.hasAttribute("ssr"), el.getAttribute("slot-uid")]).toEqual(["i3", true, "si3"])
+    expect(server.hasAttribute("ssr")).toBe(false)
+    expect(other.getAttribute("uid")).toBe("c0")
+    expect(calls.sort()).toEqual(["hydrate i3", "mount c0"])
+  }))
+
+test("a server element's nodes go to one empty element only, never from one still in the document, and not after the route changed", () =>
+  onIslandPage(async ({ make, reports, settle }) => {
+    const { entry, calls } = recordingEntry()
+    const kept = serverElement("i1", { start: 1 })
+    kept.isConnected = true
+    const left = serverElement("i2", { start: 1 })
+    const written = serverElement("i3", { start: 3 })
+    const later = serverElement("i4", { start: 4 })
+    defineIslands(
+      { app: pageApp(reports), server: [kept, left, written, later] as unknown as Element[] },
+      async (specifier) => (specifier.includes("island-libraries/") ? (entry as never) : { default: () => {} }),
+    )
+    const first = make({ ...made({ start: 1 }), on: "load" }, [])
+    const second = make({ ...made({ start: 1 }), on: "load" }, [])
+    const third = make({ ...made({ start: 3 }), on: "load" }, [{ host: true }])
+    ;(globalThis.location as { href: string }).href = "http://localhost/other"
+    const fourth = make({ ...made({ start: 4 }), on: "load" }, [])
+    await settle()
+    expect([first, second, third, fourth].map((el) => el.getAttribute("uid"))).toEqual(["i2", "c0", "c1", "c2"])
+    expect(third.childNodes).toEqual([{ host: true }])
+    expect([kept, written, later].every((el) => el.hasAttribute("ssr"))).toBe(true)
+    expect(calls.sort()).toEqual(["hydrate i2", "mount c0", "mount c1", "mount c2"])
+  }))
+
+test("a server element that leaves while it waits on its directive keeps its nodes for the element made in its place; one an adapter took does not", () =>
+  onIslandPage(async ({ make, reports, settle }) => {
+    const { entry, calls } = recordingEntry()
+    const waiting = serverElement("i1", { start: 1 })
+    const hydrated = serverElement("i2", { start: 2 }, { on: "load" })
+    defineIslands({ app: pageApp(reports), server: [waiting, hydrated] as unknown as Element[] }, async (specifier) =>
+      specifier.includes("island-libraries/") ? (entry as never) : { default: () => {} },
+    )
+    const defined = (globalThis.customElements as unknown as { get(): new () => IslandElement }).get()
+    const upgraded = [waiting, hydrated].map((el) => {
+      Object.setPrototypeOf(el, defined.prototype)
+      el.isConnected = true
+      ;(el as IslandElement).connectedCallback()
+      return el as IslandElement
+    })
+    await settle()
+    for (const el of upgraded) {
+      el.isConnected = false
+      el.disconnectedCallback()
+    }
+    await settle()
+    const first = make({ ...made({ start: 1 }), on: "visible" }, [])
+    const second = make({ ...made({ start: 2 }), on: "load" }, [])
+    await settle()
+    expect(first.childNodes).toEqual([{ server: "i1" }])
+    expect([first.getAttribute("uid"), first.hasAttribute("ssr")]).toEqual(["i1", true])
+    expect([second.getAttribute("uid"), second.hasAttribute("ssr")]).toEqual(["c0", false])
+    expect(calls).toEqual(["hydrate i2", "unmount i2", "mount c0"])
   }))

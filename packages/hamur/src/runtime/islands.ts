@@ -180,7 +180,16 @@ export async function hydrateElement(
   adapter: AdapterIslandEntry | (() => Promise<AdapterIslandEntry>),
   shared: SharedIslandContext | (() => SharedIslandContext),
   load: LoadIsland = (specifier) => import(/* @hamur-ignore */ specifier),
-  { fresh = false, styles }: { fresh?: boolean; styles?: (key: string) => Promise<void> } = {},
+  {
+    fresh = false,
+    styles,
+    taking,
+  }: {
+    fresh?: boolean
+    styles?: (key: string) => Promise<void>
+    /** Called as the element's nodes go to the adapter: until then they are the server's, untouched. */
+    taking?: () => void
+  } = {},
 ): Promise<void> {
   const specifier = el.getAttribute("component")
   if (!specifier || islandFailed(el)) return
@@ -200,6 +209,7 @@ export async function hydrateElement(
     if (!el.isConnected) return
     const ctx = { ...contextOf(), idPrefix: el.getAttribute("uid") ?? "", slots }
     const unmount = (target: Element) => entry.unmountIsland(target)
+    taking?.()
     if (mounting) {
       noteIslandCall(el, "mount", unmount)
       return void (await entry.mountIsland(
@@ -329,6 +339,8 @@ export function startIslands(
 export interface DefineIslandsOptions {
   /** The page's app: every island's `IslandContext.app`, so islands of every library share its state, config and head. */
   app: AppContext
+  /** The island elements the server wrote, read before the page hydrated (`readServerIslands`). */
+  server?: readonly Element[]
   /** The island libraries with islands in the build; the island entry of one is its own chunk, loaded when its first island starts. */
   libraries?: readonly string[]
   baseURL?: string
@@ -355,22 +367,48 @@ function linkStyles(key: string): Promise<void> {
   })
 }
 
+/** The attributes of a server's island element that an element the page made in its place takes with its nodes. */
+const SERVER_ATTRIBUTES = ["uid", "ssr", SLOT_UID] as const
+
 /**
  * The islands runtime of a fully hydrated page: defines `<hamur-island>` as `startIslands` does, with the page's `app` as every
  * island's app and its route, frozen, as the island starts. An element without `uid` gets `c<n>`; a change of its `props`
  * attribute calls its library's `updateIsland`, or unmounts and mounts it. A click on a link inside an island navigates on the client.
+ * An element the page makes empty, on the route the server rendered, takes the nodes and `uid` of a `server` element of the same
+ * island and props that left the document before any adapter took its nodes, and hydrates them.
  */
 export function defineIslands(
-  { app, baseURL = "/" }: DefineIslandsOptions,
+  { app, baseURL = "/", server = [] }: DefineIslandsOptions,
   load: LoadIsland = (specifier) => import(/* @hamur-ignore */ specifier),
 ): void {
   if (customElements.get(ISLAND_ELEMENT)) return
   const base = `${baseURL.replace(/\/+$/, "")}/`
+  const routeOf = () => islandRouteOf(islandHost()?.route())
   const contextOf = (): SharedIslandContext => ({
     app,
-    route: frozen(islandRouteOf(islandHost()?.route())),
+    route: frozen(routeOf()),
     baseURL: base,
   })
+  const served = routeOf().fullPath
+  const spare = [...server]
+  const taken = new WeakSet<Element>()
+  const same = (a: Element, b: Element) =>
+    ["component", "library", "props"].every((name) => a.getAttribute(name) === b.getAttribute(name))
+  const adopt = (el: Element) => {
+    if (spare.length === 0 || el.hasChildNodes()) return
+    if (routeOf().fullPath !== served) return void (spare.length = 0)
+    const index = spare.findIndex(
+      (old) => !old.isConnected && !taken.has(old) && old.hasAttribute("ssr") && same(old, el),
+    )
+    if (index < 0) return
+    const [old] = spare.splice(index, 1) as [Element]
+    el.replaceChildren(...old.childNodes)
+    for (const name of SERVER_ATTRIBUTES) {
+      const value = old.getAttribute(name)
+      if (value !== null) el.setAttribute(name, value)
+    }
+    old.removeAttribute("ssr")
+  }
   const entries = new Map<string, Promise<AdapterIslandEntry>>()
   const loadedEntries = new Map<string, AdapterIslandEntry>()
   const entryOf = (el: Element) => () => {
@@ -391,15 +429,18 @@ export function defineIslands(
   const start = (el: Element) => {
     // An element the page made after a navigation holds no server HTML, so it is mounted whatever its directive.
     const fresh = el.getAttribute("ssr") === null
-    const running = hydrateElement(el, entryOf(el), contextOf, load, { fresh, styles: linkStyles }).catch(
-      (error: unknown) => reportIslandError(app, el, error, { render: true }),
-    )
+    const running = hydrateElement(el, entryOf(el), contextOf, load, {
+      fresh,
+      styles: linkStyles,
+      taking: () => taken.add(el),
+    }).catch((error: unknown) => reportIslandError(app, el, error, { render: true }))
     started.set(el, running)
   }
   class HamurIsland extends HTMLElement {
     static observedAttributes = ["props", "component"]
     connectedCallback(): void {
       if (started.has(this) || !this.hasAttribute("component")) return
+      if (!this.hasAttribute("ssr")) adopt(this)
       if (!this.hasAttribute("uid")) this.setAttribute("uid", `c${uids++}`)
       start(this)
     }
@@ -435,10 +476,11 @@ export function defineIslands(
       if (!entry) return
       queueMicrotask(() => {
         if (this.isConnected) return
+        started.delete(this)
+        if (!taken.has(this)) return
         entry.unmountIsland(this)
         // Put back, as inside a failed island's nodes, it holds no server HTML and mounts anew.
         this.removeAttribute("ssr")
-        started.delete(this)
       })
     }
   }

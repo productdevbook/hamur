@@ -173,6 +173,10 @@
           "description": "Indicates the orientation of the slider."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueCommittedAction` run is pending or waiting."
+        },
+        {
           "name": "data-disabled",
           "description": "Present when the slider is disabled."
         },
@@ -346,6 +350,10 @@
         {
           "name": "data-orientation",
           "description": "Indicates the orientation of the slider."
+        },
+        {
+          "name": "data-pending",
+          "description": "Present while a `valueCommittedAction` run is pending or waiting."
         },
         {
           "name": "data-disabled",
@@ -625,6 +633,71 @@
             "web": {
               "name": "valuechange",
               "via": "event"
+            }
+          }
+        },
+        {
+          "name": "valueCommittedAction",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "An async function run after `onValueCommitted` with the committed value and its details, which carry a `signal`. While its promise is pending, the parts of the slider have `data-pending`; when it rejects, the slider shows the last confirmed value again.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "valueCommittedAction",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueCommittedAction",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "valueCommittedAction",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueCommittedAction",
+              "via": "input"
+            },
+            "solid": {
+              "name": "valueCommittedAction",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valueCommittedAction",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onActionError",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "Called with the reason when `valueCommittedAction` fails. Without it, the error is reported with `reportError`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onActionError",
+              "via": "property"
             }
           }
         },
@@ -1286,6 +1359,10 @@
           "description": "Indicates the orientation of the slider."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueCommittedAction` run is pending or waiting."
+        },
+        {
           "name": "data-disabled",
           "description": "Present when the slider is disabled."
         },
@@ -1859,6 +1936,10 @@
           "description": "Indicates the orientation of the slider."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueCommittedAction` run is pending or waiting."
+        },
+        {
           "name": "data-disabled",
           "description": "Present when the thumb or the slider is disabled."
         },
@@ -2032,6 +2113,10 @@
         {
           "name": "data-orientation",
           "description": "Indicates the orientation of the slider."
+        },
+        {
+          "name": "data-pending",
+          "description": "Present while a `valueCommittedAction` run is pending or waiting."
         },
         {
           "name": "data-disabled",
@@ -2245,6 +2330,10 @@
           "description": "Indicates the orientation of the slider."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueCommittedAction` run is pending or waiting."
+        },
+        {
           "name": "data-disabled",
           "description": "Present when the slider is disabled."
         },
@@ -2278,6 +2367,18 @@
   ],
   "otherExports": [],
   "parity": [
+    {
+      "id": "angular:Root:onActionError:missing",
+      "message": "angular Root lacks `onActionError` (expected `actionError`)",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Root:onActionError:extra",
+      "message": "angular Root declares `onActionError`, which React does not",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+      "tracked": null
+    },
     {
       "id": "web:Root:renderer:extra",
       "message": "web Root declares `renderer`, which React does not",

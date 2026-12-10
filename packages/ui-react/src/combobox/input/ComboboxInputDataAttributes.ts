@@ -53,3 +53,7 @@ export const focused = 'data-focused'
  * Present when the corresponding items list is empty.
  */
 export const listEmpty = 'data-list-empty'
+/**
+ * Present while a `valueChangeAction` run is pending or waiting.
+ */
+export const pending = 'data-pending'

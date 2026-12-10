@@ -3246,6 +3246,59 @@
             },
             "web": null
           }
+        },
+        {
+          "name": "valueCommittedAction",
+          "type": "((value: number, eventDetails: ActionDetails<SliderRootCommitEventDetails>) => unknown)",
+          "default": null,
+          "required": false,
+          "description": "An async function run after `onValueCommitted` with the committed value and its details, which\ncarry a `signal`. While its promise is pending, the parts of the slider have `data-pending`;\nwhen it rejects, the slider shows the last confirmed value again.\nIt runs inside `startTransition`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "valueCommittedAction",
+              "via": "prop"
+            },
+            "vue": null,
+            "svelte": {
+              "name": "valueCommittedAction",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueCommittedAction",
+              "via": "input"
+            },
+            "solid": {
+              "name": "valueCommittedAction",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "onActionError",
+          "type": "((error: unknown, eventDetails: SliderRootCommitEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Called with the reason when `valueCommittedAction` fails.\nWithout it, the error is reported with `reportError`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "vue": null,
+            "svelte": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "web": null
+          }
         }
       ],
       "frameworkOnly": {
@@ -3268,6 +3321,10 @@
           }
         ],
         "angular": [
+          {
+            "name": "onActionError",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
           {
             "name": "id",
             "reason": "inherited from @types/react, undocumented upstream"
@@ -3889,6 +3946,10 @@
           "description": "Present when the slider is focused (when wrapped in Field.Root)."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueCommittedAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -4053,6 +4114,10 @@
         {
           "name": "data-focused",
           "description": "Present when the slider is focused (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-pending",
+          "description": "Present while a `valueCommittedAction` run is pending or waiting."
         },
         {
           "name": "data-slot",
@@ -4719,6 +4784,10 @@
           "description": "Present when the slider is focused (when wrapped in Field.Root)."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueCommittedAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -5255,6 +5324,59 @@
             },
             "web": null
           }
+        },
+        {
+          "name": "valueCommittedAction",
+          "type": "((value: number, eventDetails: ActionDetails<SliderRootCommitEventDetails>) => unknown)",
+          "default": null,
+          "required": false,
+          "description": "An async function run after `onValueCommitted` with the committed value and its details, which\ncarry a `signal`. While its promise is pending, the parts of the slider have `data-pending`;\nwhen it rejects, the slider shows the last confirmed value again.\nIt runs inside `startTransition`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "valueCommittedAction",
+              "via": "prop"
+            },
+            "vue": null,
+            "svelte": {
+              "name": "valueCommittedAction",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueCommittedAction",
+              "via": "input"
+            },
+            "solid": {
+              "name": "valueCommittedAction",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "onActionError",
+          "type": "((error: unknown, eventDetails: SliderRootCommitEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Called with the reason when `valueCommittedAction` fails.\nWithout it, the error is reported with `reportError`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "vue": null,
+            "svelte": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "web": null
+          }
         }
       ],
       "frameworkOnly": {
@@ -5277,6 +5399,10 @@
           }
         ],
         "angular": [
+          {
+            "name": "onActionError",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
           {
             "name": "id",
             "reason": "inherited from @types/react, undocumented upstream"
@@ -5478,6 +5604,10 @@
           "description": "Present when the slider is focused (when wrapped in Field.Root)."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueCommittedAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -5642,6 +5772,10 @@
         {
           "name": "data-focused",
           "description": "Present when the slider is focused (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-pending",
+          "description": "Present while a `valueCommittedAction` run is pending or waiting."
         },
         {
           "name": "data-slot",
@@ -6308,6 +6442,10 @@
           "description": "Present when the slider is focused (when wrapped in Field.Root)."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueCommittedAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -6317,6 +6455,18 @@
   ],
   "otherExports": [],
   "parity": [
+    {
+      "id": "vue:Seek:valueCommittedAction:missing",
+      "message": "vue Seek lacks `valueCommittedAction` (expected `valueCommittedAction`)",
+      "allowed": "The Seek and Volume parts of the Vue and Angular media player are the slider's options without the action props; the media player has no action of its own.",
+      "tracked": null
+    },
+    {
+      "id": "vue:Seek:onActionError:missing",
+      "message": "vue Seek lacks `onActionError` (expected `actionError`)",
+      "allowed": "The Seek and Volume parts of the Vue and Angular media player are the slider's options without the action props; the media player has no action of its own.",
+      "tracked": null
+    },
     {
       "id": "vue:Seek:value:extra",
       "message": "vue Seek declares `value`, which React does not",
@@ -6369,6 +6519,12 @@
       "id": "vue:Seek:format:extra",
       "message": "vue Seek declares `format`, which React does not",
       "allowed": "Row 24 of docs/design/log/media-player.md: Seek and Volume do not take `format`. The Vue part declares it only to keep it out of the fallthrough attributes, which it passes to Slider's Root, and never reads it (log/media-player.md, As built: Vue); React's type omits it and its mirror drops it.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Seek:onActionError:missing",
+      "message": "angular Seek lacks `onActionError` (expected `actionError`)",
+      "allowed": "The Seek and Volume parts of the Vue and Angular media player are the slider's options without the action props; the media player has no action of its own.",
       "tracked": null
     },
     {
@@ -6456,6 +6612,18 @@
       "tracked": null
     },
     {
+      "id": "vue:Volume:valueCommittedAction:missing",
+      "message": "vue Volume lacks `valueCommittedAction` (expected `valueCommittedAction`)",
+      "allowed": "The Seek and Volume parts of the Vue and Angular media player are the slider's options without the action props; the media player has no action of its own.",
+      "tracked": null
+    },
+    {
+      "id": "vue:Volume:onActionError:missing",
+      "message": "vue Volume lacks `onActionError` (expected `actionError`)",
+      "allowed": "The Seek and Volume parts of the Vue and Angular media player are the slider's options without the action props; the media player has no action of its own.",
+      "tracked": null
+    },
+    {
       "id": "vue:Volume:value:extra",
       "message": "vue Volume declares `value`, which React does not",
       "allowed": "Row 24 of docs/design/log/media-player.md: Seek and Volume do not take `value`. The Vue part declares it only to keep it out of the fallthrough attributes, which it passes to Slider's Root, and never reads it (log/media-player.md, As built: Vue); React's type omits it and its mirror drops it.",
@@ -6507,6 +6675,12 @@
       "id": "vue:Volume:format:extra",
       "message": "vue Volume declares `format`, which React does not",
       "allowed": "Row 24 of docs/design/log/media-player.md: Seek and Volume do not take `format`. The Vue part declares it only to keep it out of the fallthrough attributes, which it passes to Slider's Root, and never reads it (log/media-player.md, As built: Vue); React's type omits it and its mirror drops it.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Volume:onActionError:missing",
+      "message": "angular Volume lacks `onActionError` (expected `actionError`)",
+      "allowed": "The Seek and Volume parts of the Vue and Angular media player are the slider's options without the action props; the media player has no action of its own.",
       "tracked": null
     },
     {

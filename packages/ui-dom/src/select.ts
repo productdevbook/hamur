@@ -38,6 +38,8 @@ import {
 } from '@hamur/ui-core/primitive/index'
 import type {
   AnyInstance,
+  ChangeAction,
+  ChangeDetails,
   FieldState,
   Keyed,
   ResolvedOptions,
@@ -772,10 +774,23 @@ export class SelectItemPressState {
   }
 }
 const selectOptions = /* @__PURE__ */ defineOptions({
-  value: /* @__PURE__ */ opt.value<unknown, string>({
-    controlled: true,
-    reasons: [REASONS.itemPress, REASONS.none],
-    doc: 'The value of the select. Use when controlled.',
+  value: /* @__PURE__ */ opt.lazyAction(
+    /* @__PURE__ */ opt.value<unknown, string>({
+      controlled: true,
+      reasons: [REASONS.itemPress, REASONS.none],
+      doc: 'The value of the select. Use when controlled.',
+    }),
+  ),
+  valueChangeAction: /* @__PURE__ */ opt.value<
+    ChangeAction<any, ChangeDetails<typeof REASONS.itemPress | typeof REASONS.none>>
+  >({
+    action: true,
+    doc: 'An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the select shows the new value and its parts have `data-pending`; when it rejects, the select shows the last confirmed value again.',
+  }),
+  onActionError: /* @__PURE__ */ opt.value<
+    (error: unknown, details: ChangeDetails<typeof REASONS.itemPress | typeof REASONS.none>) => void
+  >({
+    doc: 'Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`.',
   }),
   open: /* @__PURE__ */ opt.value<boolean | undefined>(),
   defaultOpen: /* @__PURE__ */ opt.boolean({ default: false }),
@@ -806,6 +821,8 @@ const selectOptions = /* @__PURE__ */ defineOptions({
 type SelectFlags = ResolvedOptions<typeof selectOptions>
 export interface SelectView {
   readonly value?: unknown
+  readonly pending?: boolean
+  readonly actionError?: unknown
   readonly open: boolean
   readonly mounted: boolean
   readonly forceMounted: boolean
@@ -1180,6 +1197,7 @@ export const selectPrimitive = /* @__PURE__ */ definePrimitive({
           'data-required': (_, options) => on(options.required),
           'data-placeholder': (state, options) => on(!hasValue(state, options)),
           'data-popup-side': (state) => (state.mounted ? state.side : undefined),
+          'data-pending': (state: SelectView) => on(state.pending === true),
         },
         on: {
           pointerdown: triggerEvent('pointerdown'),
@@ -1191,25 +1209,40 @@ export const selectPrimitive = /* @__PURE__ */ definePrimitive({
         press: (part, event) =>
           runtimeOf(part.api).triggerEvent('click', event, part.el, part.props.disabled),
         bind: (el, part) => runtimeOf(part.api).bindTrigger(el as HTMLElement, part),
-        state: (state, options, props) => ({
+        state: (state: SelectView, options, props) => ({
           open: state.open,
           disabled: isSelectDisabled(state, options) || props.disabled,
           readOnly: options.readOnly,
           required: options.required,
           placeholder: !hasValue(state, options),
+          pending: state.pending === true,
+          actionError: state.actionError,
         }),
       }),
       value: slot({
-        attrs: { 'data-placeholder': (state, options) => on(!hasValue(state, options)) },
+        attrs: {
+          'data-placeholder': (state, options) => on(!hasValue(state, options)),
+          'data-pending': (state: SelectView) => on(state.pending === true),
+        },
         bind: (el, part) => runtimeOf(part.api).bindValue(el as HTMLElement),
-        state: (state, options) => ({
+        state: (state: SelectView, options) => ({
           value: selectValueOf(state, options),
           placeholder: !hasValue(state, options),
+          pending: state.pending === true,
+          actionError: state.actionError,
         }),
       }),
       icon: slot({
-        attrs: { 'aria-hidden': 'true', 'data-popup-open': (state) => on(state.open) },
-        state: (state) => ({ open: state.open }),
+        attrs: {
+          'aria-hidden': 'true',
+          'data-popup-open': (state) => on(state.open),
+          'data-pending': (state: SelectView) => on(state.pending === true),
+        },
+        state: (state: SelectView) => ({
+          open: state.open,
+          pending: state.pending === true,
+          actionError: state.actionError,
+        }),
       }),
       label: slot({}),
       portal: slot({
@@ -1487,6 +1520,7 @@ export const selectDocs = {
         'An icon that indicates that the trigger button opens a select popup.\nRenders a `<span>` element.',
       attributes: {
         'data-popup-open': 'Present when the corresponding popup is open.',
+        'data-pending': 'Present while a `valueChangeAction` run is pending or waiting.',
       },
     },
     Item: {
@@ -1961,6 +1995,7 @@ export const selectDocs = {
         'data-filled': 'Present when the select has a value (when wrapped in Field.Root).',
         'data-focused': 'Present when the select trigger is focused (when wrapped in Field.Root).',
         'data-placeholder': "Present when the select doesn't have a value.",
+        'data-pending': 'Present while a `valueChangeAction` run is pending or waiting.',
       },
     },
     Value: {
@@ -1983,6 +2018,7 @@ export const selectDocs = {
       },
       attributes: {
         'data-placeholder': "Present when the select doesn't have a value.",
+        'data-pending': 'Present while a `valueChangeAction` run is pending or waiting.',
       },
     },
   },

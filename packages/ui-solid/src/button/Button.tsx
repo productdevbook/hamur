@@ -1,6 +1,7 @@
 import { createComponent } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { buttonPrimitive, buttonTags } from '@hamur/ui-core/button'
+import type { ActionDetails, ButtonClickDetails } from '@hamur/ui-core'
 import type { PartProps } from '../internals/Element'
 import { createParts } from '../internals/primitive'
 
@@ -21,6 +22,10 @@ export interface ButtonState {
    * Whether the button should ignore user interaction.
    */
   disabled: boolean
+  /** Whether a `clickAction` run is pending. */
+  pending?: boolean
+  /** The reason the last `clickAction` run failed, until the next click starts. */
+  actionError?: unknown
 }
 
 export interface ButtonProps
@@ -43,6 +48,19 @@ export interface ButtonProps
    * @default true
    */
   nativeButton?: boolean | undefined
+  /**
+   * An async function run on click, after `onClick`, with the click event and its details, which
+   * carry a `signal`. While its promise is pending, the button has `data-pending` and
+   * `aria-disabled`, ignores further clicks and stays focusable.
+   */
+  clickAction?:
+    | ((event: Event, eventDetails: ActionDetails<ButtonClickDetails>) => unknown)
+    | undefined
+  /**
+   * Called with the reason when `clickAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?: ((error: unknown, eventDetails: ButtonClickDetails) => void) | undefined
 }
 
 export namespace Button {

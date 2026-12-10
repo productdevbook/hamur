@@ -788,6 +788,7 @@
 /errors/HAMUR_E4609
 /errors/HAMUR_E4610
 /errors/HAMUR_E4611
+/errors/HAMUR_E4612
 /errors/HAMUR_E4701
 /errors/HAMUR_E4702
 /errors/HAMUR_E4703

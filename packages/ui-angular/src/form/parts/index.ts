@@ -5,6 +5,7 @@ import { primitive as PRIMITIVE } from '@hamur/ui-core/form/primitive'
 import type { ClassNameInput, StyleInput } from '../../internals/hostProps'
 import type { RefInput } from '../../internals/refs'
 import { injectPart, providePrimitive } from '../../internals/primitive'
+import { actionTransform } from '../../internals/actionTransform'
 import { injectFormRoot, provideFormContext, injectValidate, toNoValidate } from '../formParts'
 
 type Options = OptionsOf<PrimitiveOptions<typeof PRIMITIVE>>
@@ -17,6 +18,7 @@ export type FormRootState = SlotStateOf<typeof PRIMITIVE, 'root'>
   providers: [providePrimitive(PRIMITIVE), provideFormContext],
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class FormRoot {
@@ -24,6 +26,13 @@ export class FormRoot {
   readonly validationMode = input<'onSubmit' | 'onBlur' | 'onChange'>('onSubmit')
   /** Validation errors returned externally. */
   readonly errors = input<NonNullable<Options['errors']> | undefined>(undefined)
+  /** An async function run after `onFormSubmit` with the form values and their details, which carry a `signal`, once validation passed. It may return `{ errors }`, applied as the `errors` prop is. While its promise is pending, the form has `data-pending` and ignores further submits. */
+  readonly submitAction = input<
+    NonNullable<Options['submitAction']> | undefined,
+    NonNullable<Options['submitAction']> | undefined
+  >(undefined, { transform: actionTransform<NonNullable<Options['submitAction']> | undefined>() })
+  /** Called with the reason when `submitAction` fails. Without it, the error is reported with `reportError`. */
+  readonly onActionError = input<NonNullable<Options['onActionError']> | undefined>(undefined)
   readonly noValidate = input<boolean, unknown>(true, { transform: toNoValidate })
   /** Receives `{ validate }`, upstream's `actionsRef`. */
   readonly actionsRef = input<RefInput<{ validate(fieldName?: string): void }>>(undefined)
