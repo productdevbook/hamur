@@ -6,9 +6,9 @@
   import type { FormRootProps } from '../types'
   import { primitive } from '@hamur/ui-core/form/primitive'
 
-  let { validationMode, errors, onFormSubmit, ref = $bindable(null), ...rest }: FormRootProps = $props()
+  let { validationMode, errors, onFormSubmit, submitAction, onActionError, ref = $bindable(null), ...rest }: FormRootProps = $props()
   const uid = $props.id()
-  const options = () => ({ validationMode, errors, onFormSubmit })
+  const options = () => ({ validationMode, errors, onFormSubmit, submitAction, onActionError })
   const instance = usePrimitive(primitive, options, uid)
   provideInstance(instance)
   const hooked = useFormRoot(instance, uid, options, () => rest)

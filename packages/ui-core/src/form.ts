@@ -1,4 +1,6 @@
 import type { FormRegistry, FormValidationMode } from './field'
+import { stateActionRunner } from './action'
+import type { ChangeAction } from './action'
 import { createGenericEventDetails, REASONS } from './events'
 import type { Ref } from './field'
 import { defineOptions, definePrimitive, opt } from './primitive'
@@ -155,18 +157,24 @@ export function beginFormSubmit(
   return true
 }
 
-/** The second half: hands the values to `onFormSubmit` and prevents the native submit. */
+/**
+ * The second half: hands the values to `onFormSubmit` and prevents the native submit. Returns the
+ * values and the details it passed, or `undefined` without a handler.
+ */
 export function finishFormSubmit(
   event: Event,
   form: FormRegistry,
-  onFormSubmit: FormSubmitOptions['onFormSubmit'],
+  onFormSubmit: FormSubmitOptions['onFormSubmit'] | boolean,
 ) {
   if (onFormSubmit) {
     event.preventDefault()
-    onFormSubmit(getFormValues(form), {
+    const values = getFormValues(form)
+    const details: FormSubmitEventDetails = {
       ...createGenericEventDetails(REASONS.none, event),
       reason: REASONS.none,
-    })
+    }
+    if (typeof onFormSubmit === 'function') onFormSubmit(values, details)
+    return { values, details }
   }
 }
 
@@ -181,6 +189,11 @@ export function handleFormSubmit(event: Event, options: FormSubmitOptions) {
 }
 
 export type FormErrors = Record<string, string | string[]>
+
+/** What a `submitAction` may return: errors, applied as the `errors` option is. */
+export interface FormSubmitResult {
+  errors?: FormErrors | undefined
+}
 
 /** What a Form gives its Fields: each renderer's Form context. */
 export interface FormContextValue {
@@ -221,22 +234,39 @@ const formOptions = /* @__PURE__ */ defineOptions({
   onFormSubmit: /* @__PURE__ */ opt.callback<
     (values: Record<string, any>, details: FormSubmitEventDetails) => void
   >({ doc: 'Event handler called when the form is submitted.' }),
+  submitAction: /* @__PURE__ */ opt.value<
+    ChangeAction<Record<string, any>, FormSubmitEventDetails>
+  >({
+    action: true,
+    doc: 'An async function run after `onFormSubmit` with the form values and their details, which carry a `signal`, once validation passed. It may return `{ errors }`, applied as the `errors` prop is. While its promise is pending, the form has `data-pending` and ignores further submits.',
+  }),
+  onActionError: /* @__PURE__ */ opt.value<
+    (error: unknown, details: FormSubmitEventDetails) => void
+  >({
+    doc: 'Called with the reason when `submitAction` fails. Without it, the error is reported with `reportError`.',
+  }),
 })
 
 export interface FormStateInit {
   /** The errors after a field cleared one, and the `errors` option they come from. */
   errors: FormErrors | undefined
   errorsFrom: FormErrors | undefined
+  /** Whether a `submitAction` run is pending. */
+  pending: boolean
+  /** The reason the last `submitAction` run failed, until the next submit starts. */
+  actionError: unknown
 }
 
 const EMPTY_ERRORS: FormErrors = {}
-const EMPTY_STATE = {}
 
 /** The errors in effect: the option, less what fields cleared until the option changes. */
 const errorsOf = (state: FormStateInit, options: { errors?: FormErrors | undefined }) =>
   state.errorsFrom === options.errors ? state.errors : options.errors
 
 type FormCtx = Context<typeof formOptions, FormStateInit>
+
+const isThenable = (value: unknown): value is PromiseLike<unknown> =>
+  typeof (value as { then?: unknown } | null)?.then === 'function'
 
 function createFormApi(context: FormCtx): FormApi {
   const formRef: Ref<FormRegistry> = { current: { fields: new Map() } }
@@ -252,14 +282,47 @@ function createFormApi(context: FormCtx): FormApi {
     context.set('errors', next)
     context.set('errorsFrom', options.errors)
   }
-  const begin = (event: Event) =>
-    beginFormSubmit(event, {
+  const applyErrors = (result: unknown) => {
+    const errors = (result as FormSubmitResult | null | undefined)?.errors
+    if (errors && typeof errors === 'object') {
+      context.set('errors', errors)
+      context.set('errorsFrom', context.options.errors)
+    }
+    return result
+  }
+  const submitAction = () => {
+    const action = context.options.submitAction
+    return (
+      action &&
+      ((values: Record<string, any>, details: FormSubmitEventDetails) => {
+        const result = action(values, details as never)
+        return isThenable(result) ? Promise.resolve(result).then(applyErrors) : applyErrors(result)
+      })
+    )
+  }
+  const finish = (event: Event) => {
+    const { onFormSubmit, submitAction: action } = context.options
+    const done = finishFormSubmit(event, formRef.current, onFormSubmit ?? action !== undefined)
+    if (done && action) {
+      stateActionRunner<Record<string, any>>(context, 'block', submitAction).request(
+        done.values,
+        done.details as never,
+      )
+    }
+  }
+  const begin = (event: Event) => {
+    if (context.state.pending) {
+      event.preventDefault()
+      return false
+    }
+    return beginFormSubmit(event, {
       form: formRef.current,
       submitCountRef,
       markSubmitted: () => {
         submitted = true
       },
     })
+  }
   return {
     context(state, options) {
       const errors = errorsOf(state as FormStateInit, options as typeof context.options)
@@ -280,10 +343,10 @@ function createFormApi(context: FormCtx): FormApi {
     submit(event, onSubmit) {
       if (!begin(event)) return
       onSubmit?.(event)
-      finishFormSubmit(event, formRef.current, context.options.onFormSubmit)
+      finish(event)
     },
     begin,
-    finish: (event) => finishFormSubmit(event, formRef.current, context.options.onFormSubmit),
+    finish,
     validate: (fieldName) => validateFormFields(formRef.current, fieldName),
     commit() {
       const errors = errorsOf(context.state, context.options)
@@ -314,7 +377,12 @@ const formApis = new WeakMap<object, FormApi>()
 export const formPrimitive = /* @__PURE__ */ definePrimitive({
   name: 'form',
   options: formOptions,
-  state: (options): FormStateInit => ({ errors: options.errors, errorsFrom: options.errors }),
+  state: (options): FormStateInit => ({
+    errors: options.errors,
+    errorsFrom: options.errors,
+    pending: false,
+    actionError: undefined,
+  }),
   api: (context: FormCtx): FormApi => {
     // A destroy and keep (StrictMode) builds the api again: the fields stay registered in `formRef`.
     let api = formApis.get(context.instance)
@@ -323,8 +391,15 @@ export const formPrimitive = /* @__PURE__ */ definePrimitive({
   },
   slots: (slot) => ({
     root: slot({
+      attrs: {
+        'data-pending': (state) => (state.pending ? '' : undefined),
+        'aria-disabled': (state) => (state.pending ? 'true' : undefined),
+      },
       // The state reads the errors, so a commit that changed them reaches `commit`.
-      state: (state, options) => (errorsOf(state, options), EMPTY_STATE),
+      state: (state, options) => (
+        errorsOf(state, options),
+        { pending: state.pending, actionError: state.actionError }
+      ),
       bind: (el, { api, watchProps }) => {
         const detach = api.attachForm(el)
         api.commit()
@@ -352,7 +427,9 @@ export const formDocs = {
       description:
         'A native form element with consolidated error handling.\nRenders a `<form>` element.',
       options: true,
-      attributes: {},
+      attributes: {
+        'data-pending': 'Present while a `submitAction` run is pending.',
+      },
       accepted: ['onSubmit', 'noValidate'],
       props: {
         errors: {

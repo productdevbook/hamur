@@ -1,13 +1,18 @@
 'use client'
-import type * as React from 'react'
+import * as React from 'react'
+import { setActionScope } from '@hamur/ui-core/action'
+import type { ActionDetails } from '@hamur/ui-core/action'
 import { formPrimitive, formTags } from '@hamur/ui-core/form'
-import type { FormApi } from '@hamur/ui-core/form'
+import type { FormApi, FormSubmitResult } from '@hamur/ui-core/form'
 import { createParts, useSelect } from '../internals/primitive'
 import type { RootCapability } from '../internals/primitive'
 import type { BaseUIGenericEventDetails } from '../internals/createBaseUIEventDetails'
 import type { REASONS } from '../internals/reasons'
 import type { BaseUIComponentProps } from '../internals/types'
 import { FormContext } from '../internals/form-context/FormContext'
+
+// An action prop runs in a Transition, as React's `*Action` props do (decision 210, row 18).
+setActionScope(React.startTransition)
 
 /**
  * The Form context its Fields read, the submit that validates before the user's `onSubmit`, and
@@ -55,7 +60,16 @@ export interface FormActions {
   validate: (fieldName?: string | undefined) => void
 }
 
-export interface FormState {}
+export interface FormState {
+  /**
+   * Whether a `submitAction` run is pending.
+   */
+  pending: boolean
+  /**
+   * The reason the last `submitAction` run failed, until the next submit starts.
+   */
+  actionError: unknown
+}
 
 export interface FormProps<
   FormValues extends Record<string, any> = Record<string, any>,
@@ -84,6 +98,23 @@ export interface FormProps<
   onFormSubmit?:
     | ((formValues: FormValues, eventDetails: Form.SubmitEventDetails) => void)
     | undefined
+  /**
+   * An async function run after `onFormSubmit` with the form values and their details, which
+   * carry a `signal`, once validation passed. It may return `{ errors }`, applied as the `errors`
+   * prop is. While its promise is pending, the form has `data-pending` and ignores further
+   * submits. It runs inside `startTransition`.
+   */
+  submitAction?:
+    | ((
+        formValues: FormValues,
+        eventDetails: ActionDetails<Form.SubmitEventDetails>,
+      ) => FormSubmitResult | void | Promise<FormSubmitResult | void>)
+    | undefined
+  /**
+   * Called with the reason when `submitAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?: ((error: unknown, eventDetails: Form.SubmitEventDetails) => void) | undefined
   /**
    * A ref to imperative actions.
    * - `validate`: Validates all fields when called. Optionally pass a field name to validate a single field.

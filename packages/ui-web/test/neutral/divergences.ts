@@ -349,6 +349,7 @@ export const authorListenersFirst = [
   '<Button /> > prop: focusableWhenDisabled > keeps focus and suppresses interactions after becoming disabled',
   '<Toolbar.Button /> > prop: disabled > disables the button',
   '<Toolbar.Button /> > prop: disabled > allows hover handlers while blocking activation',
+  '<Button /> prop: clickAction > ignores a click made while one is pending, and does not call onClick for it',
 ]
 
 /**
@@ -746,6 +747,8 @@ export const noStateCallback = [
   'useNumberFieldStepperButton > <NumberField.Increment /> > disabled and read-only states > passes disabled state to className when ',
   '<Collapsible.Root /> > state callbacks > passes state to className and style callbacks',
   '<Switch.Root /> prop: checkedChangeAction > keeps actionError in the render state until the next change starts',
+  '<Button /> prop: clickAction > calls onActionError with the reason on a rejection and keeps actionError until the next click',
+  '<Form /> prop: submitAction > calls onActionError with the reason on a rejection and keeps actionError until the next submit',
 ]
 
 /**
@@ -767,6 +770,8 @@ export const reactOnly = [
  */
 export const noControlledMode = [
   '<Switch.Root /> prop: checkedChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<Select.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<Combobox.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Collapsible.Root /> > open state > does not change controlled open state without an external update',
   '<Collapsible.Panel /> > prop: hiddenUntilFound > re-collapses the panel when the open state never arrives',
   '<Collapsible.Panel /> > prop: hiddenUntilFound > re-collapses a keyframe panel when the open state never arrives',
