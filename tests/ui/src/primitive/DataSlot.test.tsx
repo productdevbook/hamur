@@ -298,6 +298,7 @@ const UNSHOWN: Record<string, string[]> = {
   'image-cropper': ['Area', 'Grid', 'Handle'],
   'infinite-scroll': ['Article', 'Error', 'Loading'],
   'grid-list': ['Empty', 'Group', 'GroupLabel', 'ItemIndicator'],
+  'emoji-picker': ['Empty', 'Error', 'Loading', 'SearchClear'],
   'sortable-list': ['Handle', 'Item', 'MoveButton'],
   tree: ['Empty', 'Group', 'ItemIndicator'],
   'json-tree-view': ['Key'],

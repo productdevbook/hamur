@@ -93,6 +93,7 @@ import { Virtualizer } from '@base-ui/react/virtualizer'
 import { SortableList } from '@base-ui/react/sortable-list'
 import { TransferList } from '@base-ui/react/transfer-list'
 import { DataTable } from '@base-ui/react/data-table'
+import { EmojiPicker } from '@base-ui/react/emoji-picker'
 import { GridList } from '@base-ui/react/grid-list'
 import { Tree } from '@base-ui/react/tree'
 import { JsonTreeView } from '@base-ui/react/json-tree-view'
@@ -411,6 +412,7 @@ const components: Record<string, unknown> = {
   SortableList,
   TransferList,
   DataTable,
+  EmojiPicker,
   GridList,
   Tree,
   JsonTreeView,

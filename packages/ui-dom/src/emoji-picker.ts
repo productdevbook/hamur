@@ -378,10 +378,17 @@ export class EmojiPickerController {
 
   attachRoot() {
     this.disposed = false
+    const resumed = this.lastSource
     this.lastSource = undefined
     this.lastVersion = undefined
     this.lastSearch = this.state.search
-    this.start()
+    const source = this.options.data
+    if (typeof source === 'function' && source === resumed) {
+      this.lastSource = source
+      this.lastVersion = this.options.emojiVersion
+    } else {
+      this.start()
+    }
     const stop = this.ctx.instance.watch((tracker) => {
       const { state, options } = this.ctx.instance.view(tracker) as unknown as {
         state: EmojiPickerStateView
@@ -410,7 +417,6 @@ export class EmojiPickerController {
     })
     return () => {
       this.disposed = true
-      this.generation += 1
       stop()
     }
   }
@@ -1324,6 +1330,7 @@ export const emojiPickerPrimitive = /* @__PURE__ */ definePrimitive({
       on: {
         keydown: (event, part) => apiOf(part).onSearchKeyDown(event),
         input: (event, part) => apiOf(part).onSearchInput(event),
+        change: () => {},
       },
       bind: (el, part) => apiOf(part).attachSearch(el as HTMLInputElement),
       state: (state, options) => ({
@@ -1698,28 +1705,45 @@ export const emojiPickerTags = {
 export const emojiPickerSamples = {
   skinTone: [undefined, 'medium'],
   search: [undefined, 'smile'],
+  value: [undefined, '🍕'],
+}
+
+const treeData: EmojiData = {
+  locale: 'en',
+  version: 15,
+  groups: [
+    { id: 'smileys', label: 'Smileys' },
+    { id: 'food', label: 'Food' },
+  ],
+  emojis: [
+    { emoji: '😀', name: 'grinning face', tags: ['smile'], group: 'smileys', version: 1 },
+    { emoji: '😂', name: 'face with tears of joy', tags: ['laugh'], group: 'smileys', version: 1 },
+    { emoji: '👋', name: 'waving hand', tags: ['hello'], group: 'smileys', version: 1, skins: { dark: '👋🏿' } },
+    { emoji: '🍕', name: 'pizza', tags: ['cheese'], group: 'food', version: 1 },
+  ],
 }
 
 export const emojiPickerTree: PartTree = {
   component: 'EmojiPicker',
   root: {
     part: 'Root',
+    props: { data: treeData, columns: 3, emojiVersion: 15, virtualized: false },
     options: true,
     children: [
       { part: 'Search' },
       { part: 'SearchClear', children: ['Clear'] },
-      { part: 'Categories' },
+      { part: 'Categories', children: [{ part: 'Category', props: { value: 'smileys' }, children: ['Smileys'] }] },
       {
         part: 'Viewport',
         children: [
           { part: 'Loading', children: ['Loading'] },
-          { part: 'Error' },
-          { part: 'Empty' },
+          { part: 'Error', children: ['Failed'] },
+          { part: 'Empty', children: ['No emoji'] },
           { part: 'List' },
         ],
       },
       { part: 'ActiveEmoji' },
-      { part: 'SkinTone' },
+      { part: 'SkinTone', children: [{ part: 'SkinToneItem', props: { value: 'dark' } }] },
     ],
   },
 }

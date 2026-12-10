@@ -2166,6 +2166,10 @@ export const residues: Record<string, Residue> = {
       },
     ],
   },
+  // Search, categories, the grid of the tree's data, the active emoji and a skin tone; the booleans after the first two vary one at a time.
+  'emoji-picker': {
+    single: ['required', 'readOnly', 'keepSearchFocus', 'virtualized'],
+  },
   // Three rows (none with `empty`), each with its content, handle, indicator, text, description
   // and a button, in a Group with its label with `grouped`, then the Empty part; `itemDisabled`
   // disables the first row. A `multiple` list takes the value as an array.
