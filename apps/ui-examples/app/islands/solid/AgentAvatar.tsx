@@ -26,7 +26,7 @@ export default function AgentAvatarExample() {
             <button
               type="button"
               class="button"
-              aria-pressed={state() === next}
+              aria-pressed={state() === next ? 'true' : 'false'}
               onClick={() => setState(next)}
             >
               {next}
