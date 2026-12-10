@@ -49,8 +49,8 @@
       "gzip": 23559
     },
     "checkbox-group": {
-      "min": 49633,
-      "gzip": 16409
+      "min": 50222,
+      "gzip": 16579
     },
     "clipboard": {
       "min": 48158,
@@ -527,8 +527,8 @@
       "gzip": 23825
     },
     "checkbox-group": {
-      "min": 52689,
-      "gzip": 17306
+      "min": 53278,
+      "gzip": 17495
     },
     "clipboard": {
       "min": 48745,
@@ -1345,8 +1345,8 @@
       "gzip": 42785
     },
     "toggle": {
-      "min": 47841,
-      "gzip": 15716
+      "min": 48484,
+      "gzip": 15902
     },
     "toggle-group": {
       "min": 68272,
@@ -1953,8 +1953,8 @@
       "gzip": 23360
     },
     "checkbox-group": {
-      "min": 51610,
-      "gzip": 16979
+      "min": 52199,
+      "gzip": 17156
     },
     "clipboard": {
       "min": 51287,
@@ -2775,8 +2775,8 @@
       "gzip": 41683
     },
     "toggle": {
-      "min": 49744,
-      "gzip": 16105
+      "min": 50386,
+      "gzip": 16304
     },
     "toggle-group": {
       "min": 72100,

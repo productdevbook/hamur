@@ -426,8 +426,8 @@
   },
   "svelte/toggle": {
     "decision": "210",
-    "from": 14447,
-    "to": 15716
+    "from": 15716,
+    "to": 15902
   },
   "angular/toggle": {
     "decision": "210",
@@ -591,8 +591,8 @@
   },
   "next-react/checkbox-group": {
     "decision": "210",
-    "from": 15134,
-    "to": 16409
+    "from": 16409,
+    "to": 16579
   },
   "next-react/clipboard": {
     "decision": "183",
@@ -1026,8 +1026,8 @@
   },
   "vue/checkbox-group": {
     "decision": "210",
-    "from": 16100,
-    "to": 17306
+    "from": 17306,
+    "to": 17495
   },
   "vue/clipboard": {
     "decision": "183",
@@ -2261,8 +2261,8 @@
   },
   "solid/checkbox-group": {
     "decision": "210",
-    "from": 15713,
-    "to": 16979
+    "from": 16979,
+    "to": 17156
   },
   "solid/clipboard": {
     "decision": "183",
@@ -2686,8 +2686,8 @@
   },
   "web/toggle": {
     "decision": "210",
-    "from": 14840,
-    "to": 16105
+    "from": 16105,
+    "to": 16304
   },
   "web/avatar": {
     "decision": "200",
