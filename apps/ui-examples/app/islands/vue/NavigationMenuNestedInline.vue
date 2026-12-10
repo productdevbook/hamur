@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { NavigationMenu } from '@hamur/ui-vue/navigation-menu'
 
+const repository = 'https://github.com/mui/base-ui'
+
 const audienceMenus = [
   {
     value: 'developers',
@@ -199,7 +201,7 @@ const collisionPadding = { top: 5, bottom: 5, left: 20, right: 20 }
         <NavigationMenu.Link class="nav-trigger" href="#releases">Releases</NavigationMenu.Link>
       </NavigationMenu.Item>
       <NavigationMenu.Item>
-        <NavigationMenu.Link class="nav-trigger" href="https://github.com/mui/base-ui"
+        <NavigationMenu.Link class="nav-trigger" :href="repository"
           >GitHub</NavigationMenu.Link
         >
       </NavigationMenu.Item>

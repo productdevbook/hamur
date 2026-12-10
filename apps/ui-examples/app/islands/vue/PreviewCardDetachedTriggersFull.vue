@@ -5,6 +5,12 @@ type Card = 'typography' | 'design' | 'art'
 
 const demoPreviewCard = PreviewCard.createHandle<Card>()
 
+const articles = {
+  typography: 'https://en.wikipedia.org/wiki/Typography',
+  design: 'https://en.wikipedia.org/wiki/Design',
+  art: 'https://en.wikipedia.org/wiki/Art',
+}
+
 const cardContents = {
   typography: {
     width: 224,
@@ -44,21 +50,21 @@ const cardContents = {
       <PreviewCard.Trigger
         class="preview-link"
         :handle="demoPreviewCard"
-        href="https://en.wikipedia.org/wiki/Typography"
+        :href="articles.typography"
         payload="typography"
         >typography</PreviewCard.Trigger
       >,
       <PreviewCard.Trigger
         class="preview-link"
         :handle="demoPreviewCard"
-        href="https://en.wikipedia.org/wiki/Design"
+        :href="articles.design"
         payload="design"
         >design</PreviewCard.Trigger
       >, or
       <PreviewCard.Trigger
         class="preview-link"
         :handle="demoPreviewCard"
-        href="https://en.wikipedia.org/wiki/Art"
+        :href="articles.art"
         payload="art"
         >art</PreviewCard.Trigger
       >.

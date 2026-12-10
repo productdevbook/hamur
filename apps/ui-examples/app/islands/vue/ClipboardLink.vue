@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { Clipboard } from '@hamur/ui-vue/clipboard'
 
+const link = 'https://example.com/r/42'
 const status = ref('idle')
 const onStatusChange = (next: string, details: { failure?: string }) => {
   status.value = details.failure ? `${next} · ${details.failure}` : next
@@ -12,7 +13,7 @@ const onStatusChange = (next: string, details: { failure?: string }) => {
   <div class="stack">
     <Clipboard.Root
       class="clipboard clipboard-field"
-      value="https://example.com/r/42"
+      :value="link"
       @status-change="onStatusChange"
     >
       <Clipboard.Label class="clipboard-label">Share link</Clipboard.Label>

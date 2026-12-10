@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { QrCode } from '@hamur/ui-vue/qr-code'
+
+const link = 'https://example.com/r/42'
 </script>
 
 <template>
-  <QrCode.Root class="qr-code" value="https://example.com/r/42" error-correction="H">
+  <QrCode.Root class="qr-code" :value="link" error-correction="H">
     <QrCode.Frame class="qr-code-frame">
       <QrCode.Pattern />
     </QrCode.Frame>

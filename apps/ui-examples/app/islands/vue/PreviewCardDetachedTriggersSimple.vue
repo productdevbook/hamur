@@ -2,6 +2,8 @@
 import { PreviewCard } from '@hamur/ui-vue/preview-card'
 
 const demoPreviewCard = PreviewCard.createHandle()
+const article = 'https://en.wikipedia.org/wiki/Typography'
+const photo = 'https://images.unsplash.com/photo-1619615391095-dfa29e1672ef?q=80&w=448&h=300'
 </script>
 
 <template>
@@ -11,7 +13,7 @@ const demoPreviewCard = PreviewCard.createHandle()
       <PreviewCard.Trigger
         class="preview-link"
         :handle="demoPreviewCard"
-        href="https://en.wikipedia.org/wiki/Typography"
+        :href="article"
         >typography</PreviewCard.Trigger
       >
       remain in the digital age.
@@ -27,7 +29,7 @@ const demoPreviewCard = PreviewCard.createHandle()
                 width="224"
                 height="150"
                 class="pc-image"
-                src="https://images.unsplash.com/photo-1619615391095-dfa29e1672ef?q=80&w=448&h=300"
+                :src="photo"
                 alt="Station Hofplein signage in Rotterdam, Netherlands"
               />
               <p class="pc-summary">

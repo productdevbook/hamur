@@ -7,6 +7,12 @@ type Card = 'typography' | 'design' | 'art'
 
 const demoPreviewCard = PreviewCard.createHandle<Card>()
 
+const articles = {
+  typography: 'https://en.wikipedia.org/wiki/Typography',
+  design: 'https://en.wikipedia.org/wiki/Industrial_design',
+  art: 'https://en.wikipedia.org/wiki/Art',
+}
+
 const cardContents = {
   typography: {
     width: 224,
@@ -61,7 +67,7 @@ function openProgrammatically() {
           id="trigger-1"
           class="preview-link"
           :handle="demoPreviewCard"
-          href="https://en.wikipedia.org/wiki/Typography"
+          :href="articles.typography"
           payload="typography"
           >typography</PreviewCard.Trigger
         >,
@@ -69,7 +75,7 @@ function openProgrammatically() {
           id="trigger-2"
           class="preview-link"
           :handle="demoPreviewCard"
-          href="https://en.wikipedia.org/wiki/Industrial_design"
+          :href="articles.design"
           payload="design"
           >design</PreviewCard.Trigger
         >, or
@@ -77,7 +83,7 @@ function openProgrammatically() {
           id="trigger-3"
           class="preview-link"
           :handle="demoPreviewCard"
-          href="https://en.wikipedia.org/wiki/Art"
+          :href="articles.art"
           payload="art"
           >art</PreviewCard.Trigger
         >.
