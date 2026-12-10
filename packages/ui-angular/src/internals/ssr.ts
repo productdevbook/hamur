@@ -105,16 +105,8 @@ function restoreOnce(doc: Document, state: Element | null, restores: Restore[]) 
   }
   const scripts = new Map<Node, HTMLScriptElement>()
   appliedRestores.set(key, scripts)
-  applyRestores(doc, rootOf(doc, state), restores, (script, parent) => scripts.set(parent, script))
+  applyRestores(doc, state, restores, (script, parent) => scripts.set(parent, script))
   return scripts
-}
-
-/**
- * The root element of the application whose transfer state is `script`: the element Angular marks
- * with `ng-version` beside it, in the island or the `<body>` that holds both.
- */
-function rootOf(doc: Document, script: Element | null): Element | null {
-  return (script?.parentElement ?? doc.body)?.querySelector('[ng-version]') ?? null
 }
 
 /**
@@ -339,7 +331,7 @@ function pathOf(node: Node, root: Node): number[] {
   return path
 }
 
-function nodeAt(root: Node, path: number[]): Node | null {
+function nodeAt(root: Node | null, path: number[]): Node | null {
   let current: Node | null = root
   for (const position of path) {
     if (!current) {
@@ -470,17 +462,21 @@ function collectRestores(doc: Document, root: Element | null): Restore[] {
   return restores
 }
 
-/** Applies the changes in reverse document order, so each path still points at its node. */
+/**
+ * Applies the changes in reverse document order, so each path still points at its node. The root
+ * element of the application whose transfer state is `state` is the one Angular marks with
+ * `ng-version` beside it, in the island or the `<body>` that holds both.
+ */
 function applyRestores(
   doc: Document,
-  root: Element | null,
+  state: Element | null,
   restores: Restore[],
   onScript: (script: HTMLScriptElement, parent: Node) => void,
 ) {
+  const root = (state?.parentElement ?? doc.body)?.querySelector('[ng-version]')
   for (let i = restores.length - 1; i >= 0; i -= 1) {
     const restore = restores[i]
-    const base = restore.b || !root ? doc.body : root
-    const node = base && nodeAt(base, restore.p)
+    const node = nodeAt((!restore.b && root) || doc.body, restore.p)
     if (!node?.parentNode) {
       continue
     }
