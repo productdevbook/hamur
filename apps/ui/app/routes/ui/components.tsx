@@ -67,6 +67,25 @@ export default function UiComponents() {
                       </li>
                     )
                   }
+                  if (!item && DOCS_ONLY.has(name)) {
+                    return (
+                      <li key={name}>
+                        <a
+                          href={`/ui/components/${name}`}
+                          className="ip-card"
+                          data-ui-docs-only={name}
+                        >
+                          <span className="u-stage ip-thumb" aria-hidden="true">
+                            <span>{titleOf(name)}</span>
+                          </span>
+                          <span className="u-row">
+                            <span className="ip-card-name">{titleOf(name)}</span>
+                            <span className="u-meta">docs page</span>
+                          </span>
+                        </a>
+                      </li>
+                    )
+                  }
                   if (!item) {
                     return (
                       <li key={name}>
@@ -77,7 +96,7 @@ export default function UiComponents() {
                           <span className="u-row">
                             <span className="ip-card-name">{titleOf(name)}</span>
                             <span className="u-meta">
-                              {DOCS_ONLY.has(name) ? 'docs page, coming soon' : 'coming soon'}
+                              coming soon
                             </span>
                           </span>
                         </div>

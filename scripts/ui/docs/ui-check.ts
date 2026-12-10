@@ -10,6 +10,9 @@
  * - the Dialog preview opens (`data-open`, the theme's popover background) and Escape closes it;
  * - the framework chosen in the header's menu is kept across in-app navigation and a reload;
  * - the Manual tab shows each file of the item's registry JSON, as the JSON has it;
+ * - `/ui/components/typography` is a page of class examples, listed by `/ui/components` and the sidebar;
+ * - the search (⌘K) lists the `/ui` pages beside the docs pages, each result marked Docs or UI, and Enter
+ *   on one opens it (BN-369);
  * - `/docs/button` links its `/ui` page;
  * - `/ui/installation` has a tab per app of `packages/ui/docs/installation.ts`; a proven app's tab
  *   shows its steps' commands and files as that file has them, an unproven one says so with its
@@ -29,6 +32,7 @@
 import { chromium, type Locator, type Page } from '@playwright/test'
 import { apps, SHADCN, SHADCN_SVELTE_PKG } from '../../../packages/ui/docs/installation.ts'
 import { registry, frameworks } from '../../../packages/ui/registry.ts'
+import { soonOf } from '../../../apps/ui/app/lib/ui-plan.ts'
 import {
   baseTokens,
   registryLayout,
@@ -163,9 +167,42 @@ try {
     `/ui/components lists all ${uiItems.length} items`,
     missing.join(', '),
   )
+  const soon = soonOf(new Set(uiItems.map((e) => e.name))).length
   check(
-    (await page.locator('[data-ui-soon]').count()) > 0,
-    '/ui/components lists the components not built yet as coming soon',
+    (await page.locator('[data-ui-soon]').count()) === soon,
+    `/ui/components lists the ${soon} components not built yet as coming soon`,
+    `${await page.locator('[data-ui-soon]').count()} listed`,
+  )
+
+  check(
+    (await page.locator('[data-ui-docs-only="typography"]').count()) === 1 &&
+      (await page.locator('[data-ui-soon="typography"]').count()) === 0,
+    '/ui/components links the Typography docs page and no longer lists it as coming soon',
+  )
+
+  // Typography: a page of class examples, no registry item.
+  const typography = await page.goto(at('/ui/components/typography'))
+  check(typography?.status() === 200, '/ui/components/typography is served', `status ${typography?.status()}`)
+  const samples = await attrs(page.locator('[data-ui-typography]'), 'data-ui-typography')
+  const wantSamples = ['h1', 'h2', 'h3', 'h4', 'p', 'blockquote', 'inline-code', 'lead', 'large', 'small', 'muted', 'list', 'table']
+  check(
+    wantSamples.every((id) => samples.includes(id)),
+    '/ui/components/typography shows its class examples',
+    samples.join(', '),
+  )
+  const styled = await page
+    .locator('[data-ui-typography="h1"] h1')
+    .evaluate((el) => Number.parseFloat((globalThis as unknown as PageGlobals).getComputedStyle(el).fontSize))
+    .catch(() => 0)
+  check(styled >= 32, '/ui/components/typography: the h1 example is styled by its classes', `${styled}px`)
+  check(
+    (await page.locator('.ds-side a[href="/ui/components/typography"]').count()) > 0,
+    'the UI sidebar links /ui/components/typography',
+  )
+  check(
+    (await page.locator('[data-ui-typography="inline-code"] code').count()) === 1 &&
+      (await page.locator('[data-ui-typography="table"] th').count()) === 2,
+    '/ui/components/typography renders its inline code and table',
   )
 
   // The landing: every item linked by group, and its preview's examples live.
@@ -189,6 +226,8 @@ try {
     "/ui's preview renders its examples styled",
     demos.join(', '),
   )
+
+  await checkSearch(page)
 
   // Previews in each framework.
   for (const fw of frameworks) {
@@ -414,6 +453,67 @@ try {
   check(errors.length === 0, 'no page error', errors.slice(0, 3).join(' | '))
 } finally {
   await browser.close()
+}
+
+/**
+ * The shell's search (BN-369): the `/ui` pages are listed beside the docs pages, each result marked
+ * Docs or UI; "dialog" lists `/docs/dialog` and `/ui/components/dialog`, Enter on the UI result
+ * opens it and Escape closes the search.
+ */
+async function checkSearch(page: Page) {
+  await page.goto(at('/docs/button'))
+  await page.locator('[data-ui-framework], .ds-search').first().waitFor({ timeout: 15_000 })
+  const popup = page.locator('.ds-pick')
+  const input = popup.getByPlaceholder('Search components')
+  const open = async () => {
+    for (let i = 0; i < 20 && !(await popup.isVisible()); i++) {
+      await page.keyboard.press('Control+K')
+      await popup.waitFor({ timeout: 1_000 }).catch(() => {})
+    }
+    await input.waitFor({ timeout: 5_000 })
+  }
+  await open()
+  await input.fill('dialog')
+  const docsResult = popup.locator('[data-section=Docs][data-component=dialog]')
+  const uiResult = popup.locator('[data-section=UI][data-href="/ui/components/dialog"]')
+  check(
+    (await docsResult.count()) === 1 && (await uiResult.count()) === 1,
+    'the search for "dialog" lists the docs page and the UI page',
+    `${await docsResult.count()} docs, ${await uiResult.count()} UI`,
+  )
+  const marks = [
+    ((await docsResult.locator('[data-search-mark]').textContent()) ?? '').trim(),
+    ((await uiResult.locator('[data-search-mark]').textContent()) ?? '').trim(),
+  ]
+  check(marks.join() === 'Docs,UI', 'the search marks each result Docs or UI', marks.join())
+  await input.fill('install')
+  check(
+    (await popup.locator('[data-section=UI][data-href="/ui/installation"]').count()) === 1,
+    'the search lists the UI guide pages',
+  )
+  await input.fill('typography')
+  check(
+    (await popup.locator('[data-section=UI][data-href="/ui/components/typography"]').count()) === 1,
+    'the search lists the Typography page',
+  )
+  await input.fill('dialog')
+  for (let i = 0; i < 8; i++) {
+    if ((await popup.locator('[data-highlighted]').getAttribute('data-href')) === '/ui/components/dialog') break
+    await page.keyboard.press('ArrowDown')
+  }
+  await page.keyboard.press('Enter')
+  const opened = await page
+    .waitForURL('**/ui/components/dialog', { timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false)
+  check(opened, 'Enter on the UI result opens /ui/components/dialog', page.url())
+  await open()
+  await page.keyboard.press('Escape')
+  const closed = await popup
+    .waitFor({ state: 'detached', timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false)
+  check(closed, 'Escape closes the search')
 }
 
 /**
