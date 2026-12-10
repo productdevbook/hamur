@@ -1667,6 +1667,7 @@ export const emojiPickerPrimitive = /* @__PURE__ */ definePrimitive({
       attrs: {
         form: (_, options) => (options as any).form,
         disabled: (_, options) => flag((options as any).disabled),
+        readonly: '',
       },
     }),
   }),
