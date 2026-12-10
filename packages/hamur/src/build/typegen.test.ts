@@ -963,3 +963,27 @@ test("an island project maps the folder keys of package.json imports, so a speci
   expect(paths["#examples/*"]).toEqual(["../examples/*"])
   expect(Object.keys(paths).filter((key) => /^#(?:pure|exact|dep)/.test(key))).toEqual([])
 })
+
+test("the app project maps the folder keys of package.json imports, so a layer's page reaches its own extensionless imports", async () => {
+  const app = await typegenApp(
+    {
+      "package.json": JSON.stringify({ name: "fixture", type: "module", imports: { "#app/*": "./app/*" } }),
+      "app/utils/shared.ts": `export const shared: number = 1;`,
+      "layers/base/hamur.config.ts": "export default {};",
+      "layers/base/package.json": JSON.stringify({ name: "base", type: "module", imports: { "#base/*": "./app/*" } }),
+      "layers/base/app/utils/helper.ts": `export const helper: number = 2;`,
+      "layers/base/app/pages/from-layer.ts": `import { helper } from "#base/utils/helper";\nimport { shared } from "#app/utils/shared";\nexport const sum: number = helper + shared;\nexport default () => String(sum);`,
+    },
+    `extends: ["./layers/base"]`,
+  )
+  for (const file of ["tsconfig.json", "tsconfig.app.json"]) {
+    const { compilerOptions } = (await Bun.file(join(app.root, ".hamur", file)).json()) as {
+      compilerOptions: { paths: Record<string, string[]> }
+    }
+    expect(compilerOptions.paths["#app/*"]).toEqual(["../app/*"])
+    expect(compilerOptions.paths["#base/*"]).toEqual(["../layers/base/app/*"])
+  }
+  await mkdir(join(app.root, "node_modules/@types"), { recursive: true })
+  await symlink(join(REPO, "node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
+  expect(await tsc(app, "tsconfig.app.json")).toEqual({ code: 0, errors: [] })
+})

@@ -1165,7 +1165,7 @@ function angular(hamur: HamurContext, rel: (path: string) => string, config: TsC
 }
 
 /** `.hamur/tsconfig.json` and the four context files, from one options object so they cannot drift. */
-function tsconfigs(hamur: HamurContext, wasm: boolean): TsConfigs {
+function tsconfigs(hamur: HamurContext, wasm: boolean, imports: Record<string, string[]>): TsConfigs {
   const { buildDir, srcDir, serverDir, rootDir, typescript, build } = hamur.options
   const { adapter } = hamur
   const rel = (path: string) => {
@@ -1186,7 +1186,7 @@ function tsconfigs(hamur: HamurContext, wasm: boolean): TsConfigs {
   const file = (
     types: string[],
     include: string[],
-    options: { rootDirs?: string[]; conditions?: string[]; lib?: string[] } = {},
+    options: { rootDirs?: string[]; conditions?: string[]; lib?: string[]; imports?: Record<string, string[]> } = {},
     exclude: string[] = [],
   ): TsConfigFile =>
     withFiles({
@@ -1207,7 +1207,7 @@ function tsconfigs(hamur: HamurContext, wasm: boolean): TsConfigs {
         ...(options.conditions?.length ? { customConditions: [...options.conditions] } : {}),
         ...structuredClone(own),
         ...(options.lib ? { lib: [...options.lib] } : {}),
-        paths: { ...structuredClone(paths), ...structuredClone(own.paths) },
+        paths: { ...structuredClone(options.imports ?? {}), ...structuredClone(paths), ...structuredClone(own.paths) },
         ...(options.rootDirs || own.rootDirs
           ? { rootDirs: [...new Set([...(options.rootDirs ?? []), ...(own.rootDirs ?? [])])] }
           : {}),
@@ -1229,7 +1229,7 @@ function tsconfigs(hamur: HamurContext, wasm: boolean): TsConfigs {
     }
   }
   const client = build.conditions.client ?? []
-  const pages = { rootDirs: [rel(rootDir), "./types/pages"], conditions: client }
+  const pages = { rootDirs: [rel(rootDir), "./types/pages"], conditions: client, imports }
   const files = { rootDirs: [rel(rootDir)] }
   const server = build.conditions.server ?? []
   const worker = serviceWorkerEntry(srcDir)
@@ -1294,7 +1294,7 @@ function islandJsx(adapter: Adapter): Record<string, unknown> {
 }
 
 /**
- * `paths` for the `*` keys of the `imports` of the app's and each layer's `package.json` that name a folder (`"#app/*": "./app/*"`),
+ * `paths` of the app and island projects for the `*` keys of the `imports` of the app's and each layer's `package.json` that name a folder (`"#app/*": "./app/*"`),
  * so a specifier without an extension (`#app/play`) resolves as Bun resolves it; TypeScript tries no extension for an `imports` target.
  * A key two roots share lists both folders, the app's first.
  */
@@ -1319,6 +1319,11 @@ async function importPaths(hamur: HamurContext, rel: (path: string) => string): 
   return paths
 }
 
+const buildRel = (hamur: HamurContext) => (path: string) => {
+  const value = relative(hamur.options.buildDir, path).replace(/\\/g, "/") || "."
+  return value.startsWith(".") ? value : `./${value}`
+}
+
 /** `.hamur/tsconfig.islands-<library>.json` of each island library with a folder: its folders, with that library's types and JSX. */
 async function writeIslandTsconfigs(hamur: HamurContext, app: TsConfigFile): Promise<string[]> {
   const { buildDir } = hamur.options
@@ -1327,7 +1332,6 @@ async function writeIslandTsconfigs(hamur: HamurContext, app: TsConfigFile): Pro
     return value.startsWith(".") ? value : `./${value}`
   }
   const written: string[] = []
-  const imports = await importPaths(hamur, rel)
   for (const adapter of hamur.islandLibraries ?? []) {
     const roots = adapterRoots(hamur, adapter.name).roots ?? []
     if (!roots.some((dir) => existsSync(dir))) continue
@@ -1339,7 +1343,6 @@ async function writeIslandTsconfigs(hamur: HamurContext, app: TsConfigFile): Pro
         ...options,
         ...islandJsx(adapter),
         paths: {
-          ...imports,
           ...Object.fromEntries(
             Object.entries(app.compilerOptions.paths ?? {}).filter(([key]) => !key.includes("islands/")),
           ),
@@ -1552,7 +1555,7 @@ export async function typegen(hamur: HamurContext): Promise<void> {
   const elsewhere = kitState(hamur).typeTemplates.filter((template) => !sees(template, "app"))
   await mkdir(dir, { recursive: true })
   const wasm = await writeWasmTypes(hamur)
-  const { root, contexts } = tsconfigs(hamur, wasm)
+  const { root, contexts } = tsconfigs(hamur, wasm, await importPaths(hamur, buildRel(hamur)))
   await hamur.hooks.callHook("prepare:types", contexts)
   await Bun.write(join(buildDir, "tsconfig.json"), tsconfigText(root))
   for (const [name, config] of Object.entries(contexts))
