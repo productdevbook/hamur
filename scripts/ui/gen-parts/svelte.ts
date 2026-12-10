@@ -324,7 +324,7 @@ ${eager}  const control = ${hook?.name ?? 'useFormControl'}(instance, uid, optio
 ${eager}${hasRoot ? `  const part = usePart('${name}', 'root', ${slotValues}, ${content ? '() => ({ ...rest, children: content })' : '() => rest'}, { ref: (node) => (ref = node) })\n` : ''}`
   // No whitespace between the parts: Svelte would render it as text nodes.
   const preface = hasRoot ? spec.svelte?.preface : undefined
-  const after = hasRoot && hook && !formRoot ? spec.svelte?.after : undefined
+  const after = hasRoot && hook ? spec.svelte?.after : undefined
   const markup = hasRoot
     ? `${preface ? `<${preface.name} />` : ''}${content ? `{#snippet content()}<${content.name} {children}${(content.props ?? []).map((prop) => ` {${prop}}`).join('')} />{/snippet}` : ''}<Part {part} tag=${rootTagged ? '{hooked.tag()}' : `"${tags.root}"`} />${after ? `<${after.name} {instance} {uid} {options} rest={() => rest} />` : ''}${formRoot ? inputs.map((slot) => (slot === 'input' ? `<HiddenInput name="${name}" slot="input" ref={control.inputRef} />` : `{#if control.shows('${slot}')}<HiddenInput name="${name}" slot="${slot}" />{/if}`)).join('') : ''}`
     : '{@render rest.children?.()}'
