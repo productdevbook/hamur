@@ -366,6 +366,7 @@ browserDescribe("a react app hosting islands of six other libraries", () => {
     server = await previewFixture("islands-react-hosts", "islands-react-hosts", async (root) => {
       await mkdir(join(root, "node_modules/@acme"), { recursive: true })
       await symlink(join(root, "packages/solid-kit"), join(root, "node_modules/@acme/solid-kit"))
+      await symlink(join(root, "packages/multi-kit"), join(root, "node_modules/@acme/multi-kit"))
     })
   }, SERVER_TIMEOUT)
   afterAll(() => server?.stop())
@@ -396,6 +397,17 @@ browserDescribe("a react app hosting islands of six other libraries", () => {
     await waitHydrated(page, "kit-counter", "Kit 7")
     expect(page.problems()).toEqual([])
   })
+
+  browserTest(
+    "one package's React file hydrates in the page and its Solid file in a Solid island",
+    target,
+    async (page) => {
+      await page.goto("/multi")
+      await waitHydrated(page, "multi-react", "Multi React 1")
+      await waitHydrated(page, "multi-solid", "Multi Solid 2")
+      expect(page.problems()).toEqual([])
+    },
+  )
 
   browserTest("new props from the React page reach the Vue island, which keeps its state", target, async (page) => {
     await page.goto("/")

@@ -45,8 +45,9 @@ export interface FileLibraries {
   /**
    * The library whose adapter compiles `path`: a file of a library folder is its library's; a package's `.vue` is vue's, `.svelte`, `.svelte.ts`
    * and `.svelte.js` svelte's; any file of a library's adapter or of that library's own packages (`vue`, `@vue/*`, `svelte`, ...) is that library's,
-   * of the framework or a listed one; a `.tsx` or `.jsx` is the one of react, preact and solid its `package.json` names, else the
-   * framework's, and any other file of a package is no library's (`undefined`); every other file is the framework's.
+   * of the framework or a listed one; a `.tsx` or `.jsx` is the one of react, preact and solid in use that names its nearest folder
+   * below the package (`solid/Button.tsx`), else the one its `package.json` names, else the framework's, and any other file of a
+   * package is no library's (`undefined`); every other file is the framework's.
    */
   of(path: string): string | undefined
   /** The library folder holding `path`, if any. */
@@ -138,6 +139,10 @@ export function fileLibraries(hamur: HamurContext): FileLibraries {
     const owner = read.name === undefined ? undefined : packageLibraries.find(([, owns]) => owns(read.name!))?.[0]
     if (owner) return owner
     if (!JSX_FILE.test(path)) return undefined
+    const nearest = relative(pkg, dirname(path))
+      .split(sep)
+      .findLast((segment) => jsxLibraries.some(([library]) => library === segment))
+    if (nearest) return nearest
     const named = jsxLibraries.filter(([, name]) => read.names.has(name))
     if (named.length > 1)
       throw new DiagnosticError(
