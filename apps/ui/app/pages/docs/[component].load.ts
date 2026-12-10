@@ -1,7 +1,6 @@
 import { notFound, type Entries, type Load } from 'hamur/app'
-import { hasExample } from '../../lib/examples'
 import { loadPage, redirectOf, type PageData } from '../../lib/model'
-import { pages } from '../../lib/pages'
+import { extraEntries, pages } from '../../lib/pages'
 
 /** A showcase entry that is not a component of its own (`filterable-menu`) moves to its page. */
 export interface Redirect {
@@ -12,10 +11,9 @@ export interface Redirect {
 /** A page, and where the /ui section is built, the styled item for it (`dialog`), or null. */
 export type DocsPageData = PageData & { ui?: string | null }
 
-
-/** The components whose examples are in `../ui-examples`. */
+/** Every component's page, and a page for each showcase entry that is not a component of its own, which moves to its example. */
 export const entries = (() =>
-  pages.filter((page) => page.file && hasExample('react', page.file)).map((page) => ({ component: page.id }))) satisfies Entries
+  [...pages, ...extraEntries].map((page) => ({ component: page.id }))) satisfies Entries
 export const dynamicParams = false
 
 export const load = (async ({ params }): Promise<DocsPageData | Redirect> => {

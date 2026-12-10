@@ -39,8 +39,9 @@ no `.server` file. A page with no params and a `load` is prerendered only when `
 that file belongs to part 11, so a part names such paths in its report and part 11 adds them.
 
 **An example** lives in `apps/ui-examples/app/islands/<library>/` and imports `play` from `./_play`; its assets are in
-`apps/ui-examples/app/assets/`, imported without a query (an imported asset is always a URL). A docs and a compare page exist for every
-component whose React example is in the layer (`entries` of `pages/docs/[component].load.ts` and `pages/compare/[component].load.ts`).
+`apps/ui-examples/app/assets/`, imported without a query (an imported asset is always a URL). A docs page exists for every component of
+`lib/pages.ts`, and one for each example entry that is not a component, which moves to its host's page (`entries` of
+`pages/docs/[component].load.ts`); a compare page for every comparable component (`pages/compare/[component].load.ts`).
 A piece another example renders and that cannot render alone starts with `_`.
 
 **An Angular example** exports its class as the default (`export default class Example`); the build compiles it ahead of time, no
