@@ -2,7 +2,7 @@
 
 ## Intro
 
-A small face that shows what an agent is doing. [Avatar](avatar) is a picture of a person or a place; `AgentAvatar` is a state. `Root` takes the `state` (`idle`, `listening`, `thinking`, `working`, `speaking`, `done`, `error` or `asleep`) and names the agent with `name`; `Face` draws the face on a canvas. The Root renders a visually hidden status region as its last child, and `Face` is optional: anything else in the Root can read `data-state` and `data-motion` and show its own picture.
+A small face that shows what an agent is doing. [Avatar](avatar) is a picture of a person or a place; `AgentAvatar` is a state. `Root` takes the `state` (`idle`, `listening`, `thinking`, `working`, `speaking`, `done`, `error` or `asleep`) and names the agent with `name`; `Face` draws the face on a canvas. The Root renders a visually hidden status region as its last child, and `Face` is optional: anything else in the Root can read `data-state` and `data-motion` and show its own picture. The `custom` example does this with an inline SVG: the eyes move while it thinks, the mouth moves while it speaks, `done` and `error` change the mouth, and `data-motion='still'` stops it.
 
 Each state has a face of its own, so the state is never carried by colour alone. The face is drawn in `--agent-avatar-color`, or in the CSS `color` when that is not set, and takes its size from the CSS of the Root, so dark mode, themes and contrast stay in your stylesheet. `motion` is `auto`, `full`, `calm` or `still`: `auto` follows the person's reduced motion setting while the page is open, and uses `calm` when it is set. `calm` is slower and keeps the eyes, mouth and bars without the hops, tilts and shakes; `still` draws one frame per state. `speed` multiplies the pace, and `0` is `still`. `seed` moves the blinks so a row of avatars does not move together, and `look` turns the eyes, `x` and `y` from -1 to 1, from your own pointer or caret listener. No blink or pulse repeats more than twice a second (WCAG 2.3.1).
 
@@ -49,6 +49,7 @@ Agent Avatar has no keys. Nothing in it is operable and nothing takes focus.
 | -------- | ----------------------------------------------------------------------------------------------------------- |
 | `hero`   | An avatar with a name and a row of buttons that set its state; the buttons say the state, so it is silent.  |
 | `states` | The eight states side by side, each named under its face.                                                   |
+| `custom` | No Face: your own SVG picture in the Root, changed by CSS on `data-state` and `data-motion`.               |
 
 ## Animation
 
