@@ -173,15 +173,15 @@ export async function createAngularHarness(): Promise<RendererHarness> {
       if (integrity?.nodeType === Node.COMMENT_NODE && integrity.textContent === 'nghm') {
         document.body.prepend(integrity)
       }
-      // The restores are paths from `<body>`: the suite hydrates inside a wrapper, so they start
-      // at the wrapper, which follows the integrity comment.
+      // A restore outside the root element is a path from `<body>`: the suite hydrates inside a
+      // wrapper, so it starts at the wrapper, which follows the integrity comment.
       const state = container.querySelector('#ng-state')
       if (state?.textContent) {
         const data = JSON.parse(state.textContent)
-        data['base-ui-hydration'] = data['base-ui-hydration']?.map((restore: { p: number[] }) => ({
-          ...restore,
-          p: [1, restore.p[0] - 1, ...restore.p.slice(1)],
-        }))
+        data['base-ui-hydration'] = data['base-ui-hydration']?.map(
+          (restore: { p: number[]; b?: 1 }) =>
+            restore.b ? { ...restore, p: [1, restore.p[0] - 1, ...restore.p.slice(1)] } : restore,
+        )
         state.textContent = JSON.stringify(data)
       }
       const app = await bootstrapApplication(Host, {

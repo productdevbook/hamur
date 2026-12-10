@@ -455,7 +455,7 @@ browserDescribe("a react app hosting Angular islands of a layer beside it, on an
   })
   const target = { label: "islands-angular-layer", origin: () => server!.origin, output: () => server?.output() ?? "" }
 
-  browserTest("the layer's island and the package's dialog hydrate", target, async (page) => {
+  browserTest("the layer's island and the package's dialog and tabs hydrate", target, async (page) => {
     await page.goto("/")
     await page.waitFor(
       () =>
@@ -472,6 +472,14 @@ browserDescribe("a react app hosting Angular islands of a layer beside it, on an
         ),
       (text) => text?.includes("You are all caught up.") === true,
       "the dialog to open",
+    )
+    await page.waitFor(
+      () =>
+        page.evaluate<string | null>(
+          `(() => { const tab = [...document.querySelectorAll("[role=tab]")].find((node) => node.textContent === "Projects"); tab?.click(); return tab?.getAttribute("aria-selected") ?? null; })()`,
+        ),
+      (selected) => selected === "true",
+      "the tabs to switch",
     )
     expect(page.problems()).toEqual([])
   })
