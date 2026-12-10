@@ -959,6 +959,53 @@ test("$fetch of a route is its JSON answer, load data and a handler call are wha
   }
 }, 240_000)
 
+test("a handler that returns the Markdown AST gives the caller the AST's own type, which MarkdownRenderer takes", async () => {
+  const hamur = join(REPO, "packages/hamur/bin/hamur.ts")
+  const index = await Bun.file(join(root, "server/index.ts")).text()
+  await Bun.write(
+    join(root, "server/ast.ts"),
+    [
+      `import { defineHandler } from "hamur/server";`,
+      `import { parseMarkdown, type MdRoot } from "hamur/markdown";`,
+      `export const getAst = defineHandler({ handler: (): { ast: MdRoot } => ({ ast: ["root", {}, ["p", {}, "hi"]] }) });`,
+      `export const getParsed = defineHandler({ handler: async () => ({ ast: (await parseMarkdown("# hi")).ast }) });`,
+      `export const getDocument = defineHandler({ handler: () => parseMarkdown("# hi") });`,
+      "",
+    ].join("\n"),
+  )
+  await Bun.write(join(root, "server/index.ts"), `${index}export { getAst, getDocument, getParsed } from "./ast.ts";\n`)
+  try {
+    expect((await run([process.execPath, hamur, "typegen", root])).code).toBe(0)
+    await Bun.write(
+      join(root, "app/markdown-ast.tsx"),
+      [
+        `import { MarkdownRenderer } from "@hamur/adapter-react";`,
+        `import type { MdRoot } from "hamur/markdown";`,
+        `import { getAst, getDocument, getParsed } from "#server";`,
+        `type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;`,
+        `const same = <_T extends true>() => {};`,
+        `const value = await getAst();`,
+        `same<Equal<typeof value, { ast: MdRoot }>>();`,
+        `const parsed = await getParsed();`,
+        `same<Equal<typeof parsed, { ast: MdRoot }>>();`,
+        `const document = await getDocument();`,
+        `same<Equal<typeof document.ast, MdRoot>>();`,
+        `export function Page() {`,
+        `  return [<MarkdownRenderer value={value.ast} />, <MarkdownRenderer value={parsed.ast} />, <MarkdownRenderer value={document.ast} />];`,
+        `}`,
+        "",
+      ].join("\n"),
+    )
+    const result = await tsc()
+    expect(result.stdout).toBe("")
+    expect(result.code).toBe(0)
+  } finally {
+    for (const file of ["server/ast.ts", "app/markdown-ast.tsx"]) await rm(join(root, file), { force: true })
+    await Bun.write(join(root, "server/index.ts"), index)
+    await run([process.execPath, hamur, "typegen", root])
+  }
+}, 240_000)
+
 metaNamesTest(
   { root: () => root, run, tsc },
   "react",
