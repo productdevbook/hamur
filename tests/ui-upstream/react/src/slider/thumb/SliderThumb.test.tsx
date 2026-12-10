@@ -10,7 +10,7 @@ import {
   mergeRefs,
   mockRuntimeLocale,
 } from '#test-utils';
-import { platform } from '@base-ui/utils/platform';
+import { platform } from '@hamur/ui-utils/platform';
 import { createTouches, getHorizontalSliderRect } from '../utils/test-utils';
 
 const isWebKit = platform.engine.webkit;

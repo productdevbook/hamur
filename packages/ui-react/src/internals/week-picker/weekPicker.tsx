@@ -9,8 +9,8 @@ import {
 import type { WeekPickerApi } from '@hamur/ui-dom/week-picker'
 import { pickerPopoverOf } from '@hamur/ui-dom/picker-primitive'
 import type { GroupFieldInput } from '@hamur/ui-dom/primitive/groupField'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
-import { useStableCallback } from '@base-ui/utils/useStableCallback'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback'
 import {
   createParts,
   holdWrites,

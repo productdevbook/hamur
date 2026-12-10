@@ -8,7 +8,7 @@ import {
   screen,
   waitFor,
 } from '@mui/internal-test-utils';
-import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
+import { useRefWithInit } from '@hamur/ui-utils/useRefWithInit';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
@@ -24,9 +24,9 @@ import {
 } from '#test-utils';
 
 // Mainline tests assert the non-WebKit path; MenuFilterRoot.webkit.test.tsx covers its compatibility state.
-vi.mock('@base-ui/utils/platform', async () => {
+vi.mock('@hamur/ui-utils/platform', async () => {
   const actual =
-    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
+    await vi.importActual<typeof import('@hamur/ui-utils/platform')>('@hamur/ui-utils/platform');
 
   return {
     platform: {

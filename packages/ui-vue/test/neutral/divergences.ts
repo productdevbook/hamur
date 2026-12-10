@@ -350,7 +350,7 @@ export const previewCardHarness = [
  * hooks run in tree order, so an effect of an earlier sibling comes first. The adapter's own tests
  * (`test/drawer.test.ts`) check the registrations and the teardown without the phase.
  *
- * `works before a generated swipe area id is available` mocks `@base-ui/utils/useId` to return
+ * `works before a generated swipe area id is available` mocks `@hamur/ui-utils/useId` to return
  * `undefined`; a Vue part always has an id. `stops composite navigation keys from escaping the
  * popup` listens on an ancestor of `Drawer.Root` for an ordinary key pressed in the popup; React
  * delivers the event through the portal, a `Teleport` does not (`test/drawer.test.ts` checks that

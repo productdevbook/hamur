@@ -1,12 +1,12 @@
 'use client';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { inertValue } from '@base-ui/utils/inertValue';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
+import { addEventListener } from '@hamur/ui-utils/addEventListener';
+import { ownerDocument } from '@hamur/ui-utils/owner';
+import { inertValue } from '@hamur/ui-utils/inertValue';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import type { ToastObject as ToastObjectType } from '../useToastManager';
 import { ToastRootContext } from './ToastRootContext';

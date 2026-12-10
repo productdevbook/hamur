@@ -13,7 +13,7 @@ import {
 import type { PropType, VNode } from 'vue'
 import { createEvent } from '@testing-library/dom'
 import userEvent from '@testing-library/user-event'
-import { platform } from '@base-ui/utils/platform'
+import { platform } from '@hamur/ui-utils/platform'
 import { REASONS } from '@hamur/ui-core'
 import { Dialog, useDialogRootContext } from '../../src/dialog'
 import { dialogRootSharedTests } from './dialogRootSharedTests'

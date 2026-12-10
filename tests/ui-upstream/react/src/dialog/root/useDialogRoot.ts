@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
 import { isElement } from '@floating-ui/utils/dom';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useScrollLock } from '@base-ui/utils/useScrollLock';
-import { contains, getTarget } from '@base-ui/utils/shadowDom';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
+import { useScrollLock } from '@hamur/ui-utils/useScrollLock';
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import type { DialogStore } from '../store/DialogStore';
 import { usePopupInteractionProps } from '../../utils/popups/popupStoreUtils';

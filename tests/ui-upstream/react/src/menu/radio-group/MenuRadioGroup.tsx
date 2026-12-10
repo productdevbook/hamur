@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
-import { useControlled } from '@base-ui/utils/useControlled';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { useControlled } from '@hamur/ui-utils/useControlled';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
 import { useMenuFilterImpl } from '../filter-root/MenuFilterContext';
 import { MenuRadioGroupContext } from './MenuRadioGroupContext';
 import { MenuGroupContext } from '../group/MenuGroupContext';

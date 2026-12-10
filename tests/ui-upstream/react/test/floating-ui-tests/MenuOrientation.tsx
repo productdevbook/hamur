@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import c from 'clsx';
-import { useMergedRefsN } from '@base-ui/utils/useMergedRefs';
+import { useMergedRefsN } from '@hamur/ui-utils/useMergedRefs';
 import { useTestInteractions } from '#test-utils';
 import { autoUpdate, flip, offset, shift } from '@floating-ui/react-dom';
 import { useBaseUiId } from '../../src/internals/useBaseUiId';

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { ownerDocument } from '@base-ui/utils/owner'
-  import { platform } from '@base-ui/utils/platform'
+  import { ownerDocument } from '@hamur/ui-utils/owner'
+  import { platform } from '@hamur/ui-utils/platform'
   import { shouldRenderScrubCursor } from '@hamur/ui-core'
   import Part from '../internals/Part.svelte'
   import { usePart } from '../internals/primitive.svelte'

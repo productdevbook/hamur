@@ -1,5 +1,5 @@
-import { getDefaultFormSubmitter } from '@base-ui/utils/getDefaultFormSubmitter'
-import { ownerWindow } from '@base-ui/utils/owner'
+import { getDefaultFormSubmitter } from '@hamur/ui-utils/getDefaultFormSubmitter'
+import { ownerWindow } from '@hamur/ui-utils/owner'
 import { getCheckboxInputValue } from '@hamur/ui-core/checkbox'
 import {
   getCheckboxGroupControls,

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
-import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
+import { useRefWithInit } from '@hamur/ui-utils/useRefWithInit';
 import { expect, vi, describe, beforeEach, it } from 'vitest';
 import { createRenderer, describeConformance, resetBrowserPointer } from '#test-utils';
 import { Menu } from '@base-ui/react/menu';

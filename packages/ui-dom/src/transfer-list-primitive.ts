@@ -35,7 +35,7 @@ import {
   pressable,
 } from '@hamur/ui-core/primitive/index'
 import type { Context, FieldState, Linked, ResolvedOptions } from '@hamur/ui-core/primitive/index'
-import { contains } from '@base-ui/utils/shadowDom'
+import { contains } from '@hamur/ui-utils/shadowDom'
 import { getClipboardTriggerText } from './clipboard'
 import { ListboxNameCheck } from './listbox'
 import { listboxRoot } from './listbox-engine'

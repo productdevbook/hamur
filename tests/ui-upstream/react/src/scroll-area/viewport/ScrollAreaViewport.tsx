@@ -1,11 +1,11 @@
 'use client';
 import * as React from 'react';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { platform } from '@base-ui/utils/platform';
-import { useTimeout } from '@base-ui/utils/useTimeout';
-import { clamp } from '@base-ui/utils/clamp';
-import { NOOP } from '@base-ui/utils/empty';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
+import { platform } from '@hamur/ui-utils/platform';
+import { useTimeout } from '@hamur/ui-utils/useTimeout';
+import { clamp } from '@hamur/ui-utils/clamp';
+import { NOOP } from '@hamur/ui-utils/empty';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useScrollAreaRootContext } from '../root/ScrollAreaRootContext';
 import { ScrollAreaViewportContext } from './ScrollAreaViewportContext';

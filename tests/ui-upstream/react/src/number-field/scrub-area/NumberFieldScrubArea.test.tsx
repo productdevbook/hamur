@@ -3,7 +3,7 @@ import * as React from 'react';
 import { screen, act, fireEvent, ignoreActWarnings, reactMajor } from '@mui/internal-test-utils';
 import { NumberField } from '@base-ui/react/number-field';
 import { createRenderer, describeConformance, isJSDOM, wait, pasteText } from '#test-utils';
-import { platform } from '@base-ui/utils/platform';
+import { platform } from '@hamur/ui-utils/platform';
 
 const isWebKit = platform.engine.webkit;
 

@@ -1,7 +1,7 @@
 import { Errored, createEffect, createSignal, flush } from 'solid-js'
 import { render } from '@solidjs/testing-library'
 import { vi } from 'vitest'
-import { reset } from '@base-ui/utils/warn'
+import { reset } from '@hamur/ui-utils/warn'
 import { takeDiagnostics } from './diagnostics'
 import { DirectionProvider } from '../src/direction-provider'
 import { Pagination } from '../src/pagination'

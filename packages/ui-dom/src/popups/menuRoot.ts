@@ -1,4 +1,4 @@
-import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty'
+import { EMPTY_ARRAY, EMPTY_OBJECT } from '@hamur/ui-utils/empty'
 import { createGenericEventDetails, mergeProps, REASONS, toNativeEvent } from '@hamur/ui-core'
 import { FOCUSABLE_POPUP_PROPS, TYPEAHEAD_RESET_MS } from './constants'
 import { Timeout } from './timeout'

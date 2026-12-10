@@ -1,12 +1,12 @@
 'use client';
 import * as React from 'react';
-import { useTimeout } from '@base-ui/utils/useTimeout';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { fastComponentRef } from '@base-ui/utils/fastHooks';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
-import { contains, getTarget } from '@base-ui/utils/shadowDom';
+import { useTimeout } from '@hamur/ui-utils/useTimeout';
+import { ownerDocument } from '@hamur/ui-utils/owner';
+import { fastComponentRef } from '@hamur/ui-utils/fastHooks';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
+import { EMPTY_OBJECT } from '@hamur/ui-utils/empty';
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom';
 import { safePolygon } from '../../utils/popups/interactions/safePolygon';
 import { useClick } from '../../utils/popups/interactions/useClick';
 import {

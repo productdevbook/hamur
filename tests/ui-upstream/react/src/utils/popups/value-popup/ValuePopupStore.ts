@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler';
 import type { Side } from '../../../internals/useAnchorPositioning';
 import { BasePopupStore, popupStoreSelectors } from '../store';
 import type { PopupOpenChangeEventDetails, PopupStoreContext, PopupStoreState } from '../store';

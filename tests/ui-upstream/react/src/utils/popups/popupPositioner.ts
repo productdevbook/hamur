@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
-import type { ReactStore } from '@base-ui/utils/store';
+import { EMPTY_ARRAY } from '@hamur/ui-utils/empty';
+import type { ReactStore } from '@hamur/ui-utils/store';
 import { useAnchorPositioning } from '../../internals/useAnchorPositioning';
 import { POPUP_COLLISION_AVOIDANCE } from '../../internals/constants';
 import type {

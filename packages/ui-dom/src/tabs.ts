@@ -40,8 +40,8 @@ import type {
   PartContext,
   ResolvedOptions,
 } from '@hamur/ui-core/primitive/index'
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
-import { activeElement, closest, contains } from '@base-ui/utils/shadowDom'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { activeElement, closest, contains } from '@hamur/ui-utils/shadowDom'
 import { getParentNode, isHTMLElement, isLastTraversableNode } from '@floating-ui/utils/dom'
 import { createAnimationsFinished } from './popups/animations'
 import { CompositeListController } from './popups/compositeList'

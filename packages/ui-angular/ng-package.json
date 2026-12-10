@@ -7,7 +7,7 @@
   "allowedNonPeerDependencies": [
     "@hamur/ui-core",
     "@hamur/ui-dom",
-    "@base-ui/utils",
+    "@hamur/ui-utils",
     "@floating-ui/dom",
     "@floating-ui/utils"
   ]

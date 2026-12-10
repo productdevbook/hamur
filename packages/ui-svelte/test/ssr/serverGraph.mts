@@ -6,7 +6,7 @@
  * A module id with the `?bnssr` query is the server copy: `.svelte` files and `.svelte.ts` modules
  * are compiled with `generate: 'server'`, `svelte` resolves to its server entry and `esm-env`'s
  * `BROWSER` is false. Imports from a server module stay in the server copy while they are files of
- * `packages/ui-svelte` or Svelte files; everything else (`core`, `dom`, `@base-ui/utils`, the neutral test layer) is
+ * `packages/ui-svelte` or Svelte files; everything else (`core`, `dom`, `@hamur/ui-utils`, the neutral test layer) is
  * one module shared by both copies, as it is one module in an app.
  *
  * Every compiled component (both copies) also gets its absolute file name under

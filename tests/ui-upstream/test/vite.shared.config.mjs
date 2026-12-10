@@ -13,7 +13,7 @@ export default defineConfig({
         ? undefined
         : {
             '@base-ui/react': path.join(process.cwd(), 'tests/ui-upstream/react/src'),
-            '@base-ui/utils': path.join(process.cwd(), 'packages/ui-utils/src'),
+            '@hamur/ui-utils': path.join(process.cwd(), 'packages/ui-utils/src'),
           }),
       stream: '',
       zlib: '',

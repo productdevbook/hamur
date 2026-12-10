@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
-import { useEnhancedClickHandler } from '@base-ui/utils/useEnhancedClickHandler';
-import { platform } from '@base-ui/utils/platform';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler';
+import { useEnhancedClickHandler } from '@hamur/ui-utils/useEnhancedClickHandler';
+import { platform } from '@hamur/ui-utils/platform';
 import { useValueChanged } from '../../../internals/useValueChanged';
 
 export function useOpenMethodTriggerProps(

@@ -1,8 +1,8 @@
 'use client';
 import * as React from 'react';
 import { getParentNode, isHTMLElement, isLastTraversableNode } from '@floating-ui/utils/dom';
-import { useForcedRerendering } from '@base-ui/utils/useForcedRerendering';
-import { ownerWindow } from '@base-ui/utils/owner';
+import { useForcedRerendering } from '@hamur/ui-utils/useForcedRerendering';
+import { ownerWindow } from '@hamur/ui-utils/owner';
 import { script as prehydrationScript } from '#prehydration/tabs/indicator';
 import { PrehydrationScript } from '../../internals/PrehydrationScript';
 import { useRenderElement } from '../../internals/useRenderElement';

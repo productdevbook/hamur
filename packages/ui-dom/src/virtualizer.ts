@@ -1,5 +1,5 @@
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
-import { getTarget } from '@base-ui/utils/shadowDom'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { getTarget } from '@hamur/ui-utils/shadowDom'
 import {
   SizeLedger,
   VIRTUALIZER_HEIGHT_ON_HORIZONTAL_WARNING,

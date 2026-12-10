@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { fastComponentRef } from '@base-ui/utils/fastHooks';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { fastComponentRef } from '@hamur/ui-utils/fastHooks';
 import { usePopoverRootContext } from '../root/PopoverRootContext';
 import { useButton } from '../../internals/use-button/useButton';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';

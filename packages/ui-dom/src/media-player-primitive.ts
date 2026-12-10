@@ -19,7 +19,7 @@ import type {
 import { defineOptions, definePrimitive, opt, pressable } from '@hamur/ui-core/primitive/index'
 import type { AnyInstance, Context, ResolvedOptions } from '@hamur/ui-core/primitive/index'
 import { styleToString } from '@hamur/ui-core/props'
-import { visuallyHidden } from '@base-ui/utils/visuallyHidden'
+import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
 import {
   MediaPlayerController,
   getMediaPlayerButtonAvailability,

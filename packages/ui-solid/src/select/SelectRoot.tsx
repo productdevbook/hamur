@@ -11,8 +11,8 @@ import {
   untrack,
 } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { addEventListener } from '@base-ui/utils/addEventListener'
-import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
 import {
   getSerializedSelectValue,
   handleHiddenInputInvalid,

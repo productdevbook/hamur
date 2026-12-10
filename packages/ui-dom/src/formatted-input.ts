@@ -7,10 +7,10 @@ import {
   isTypedInput,
 } from '@hamur/ui-core'
 import type { MaskedInputHistorySnapshot } from '@hamur/ui-core'
-import { ownerDocument } from '@base-ui/utils/owner'
-import { platform } from '@base-ui/utils/platform'
-import { activeElement } from '@base-ui/utils/shadowDom'
-import { warn } from '@base-ui/utils/warn'
+import { ownerDocument } from '@hamur/ui-utils/owner'
+import { platform } from '@hamur/ui-utils/platform'
+import { activeElement } from '@hamur/ui-utils/shadowDom'
+import { warn } from '@hamur/ui-utils/warn'
 import { Timeout } from './popups/timeout'
 
 export type FormattedInputChangeReason =

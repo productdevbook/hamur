@@ -41,8 +41,8 @@ import type {
   CurrencyInputText,
   MaskedInputHistorySnapshot,
 } from '@hamur/ui-core'
-import { platform } from '@base-ui/utils/platform'
-import { warn } from '@base-ui/utils/warn'
+import { platform } from '@hamur/ui-utils/platform'
+import { warn } from '@hamur/ui-utils/warn'
 import {
   defineOptions,
   definePrimitive,

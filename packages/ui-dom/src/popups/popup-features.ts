@@ -7,8 +7,8 @@ import {
   shift,
   size,
 } from '@floating-ui/dom'
-import { activeElement, contains } from '@base-ui/utils/shadowDom'
-import { warn } from '@base-ui/utils/warn'
+import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
+import { warn } from '@hamur/ui-utils/warn'
 import { Dismiss } from './dismiss'
 import { FocusManager } from './focusManager'
 import type { FocusManagerParams, FocusOption } from './focusManager'

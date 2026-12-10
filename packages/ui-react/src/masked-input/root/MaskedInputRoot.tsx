@@ -1,6 +1,6 @@
 'use client'
 import * as React from 'react'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import { maskedInputPrimitive, maskedInputTags } from '@hamur/ui-dom/masked-input'
 import type { MaskedInputFormValue, MaskedInputMaskProp, MaskedInputTokens } from '@hamur/ui-core'
 import type { FieldRootState } from '../../field/root/FieldRoot'

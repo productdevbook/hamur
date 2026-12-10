@@ -71,10 +71,10 @@ import type {
   ImageLoadingStatus,
   Props,
 } from '@hamur/ui-core'
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
-import { contains, getTarget } from '@base-ui/utils/shadowDom'
-import { visuallyHidden } from '@base-ui/utils/visuallyHidden'
-import { warn } from '@base-ui/utils/warn'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
+import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
+import { warn } from '@hamur/ui-utils/warn'
 import {
   FIELD_STATE,
   defineOptions,

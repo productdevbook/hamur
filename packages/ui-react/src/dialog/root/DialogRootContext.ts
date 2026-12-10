@@ -2,7 +2,7 @@
 import * as React from 'react'
 import { dialogPrimitive } from '@hamur/ui-dom/dialog'
 import type { DialogRuntime } from '@hamur/ui-dom/dialog'
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect'
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect'
 import { instanceContext, useSelect } from '../../internals/primitive'
 
 /** The root as the components composing Dialog's parts read it (Floating Panel). */

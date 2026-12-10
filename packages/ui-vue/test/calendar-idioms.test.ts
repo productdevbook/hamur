@@ -12,7 +12,7 @@ import { MonthRangeCalendar } from '../src/month-range-calendar'
 import { RangeCalendar } from '../src/range-calendar'
 import { YearCalendar } from '../src/year-calendar'
 import { YearRangeCalendar } from '../src/year-range-calendar'
-import { reset as resetLogOnce } from '@base-ui/utils/error'
+import { reset as resetLogOnce } from '@hamur/ui-utils/error'
 import { render as renderWithUser } from './upstream/helpers'
 
 const cleanups: (() => void)[] = []

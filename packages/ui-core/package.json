@@ -1,13 +1,23 @@
 {
   "name": "@hamur/ui-core",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "description": "The framework-agnostic logic of hamur UI: props, state attributes, stores and state machines of every component.",
   "license": "MIT",
+  "keywords": [
+    "ui",
+    "headless",
+    "accessibility",
+    "state-machine"
+  ],
   "author": "productdevbook",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/productdevbook/hamur.git",
     "directory": "packages/ui-core"
+  },
+  "homepage": "https://hamur.dev",
+  "bugs": {
+    "url": "https://github.com/productdevbook/hamur/issues"
   },
   "type": "module",
   "sideEffects": false,
@@ -26,5 +36,8 @@
     "@types/node": "26.6.5",
     "tsdown": "latest",
     "typescript": "npm:@typescript/typescript6@6.0.2"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

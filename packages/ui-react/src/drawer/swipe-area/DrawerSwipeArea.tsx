@@ -3,7 +3,7 @@ import type * as React from 'react'
 import type { SwipeDirection } from '@hamur/ui-core'
 import { drawerPrimitive, drawerTags } from '@hamur/ui-dom/drawer'
 import type { UsePartProps } from '../../internals/primitive'
-import { useId } from '@base-ui/utils/useId'
+import { useId } from '@hamur/ui-utils/useId'
 import { popupParts } from '../../internals/primitive-popup'
 import type { BaseUIComponentProps } from '../../internals/primitive-popup'
 

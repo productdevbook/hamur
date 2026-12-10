@@ -1,10 +1,10 @@
-import { addEventListener } from '@base-ui/utils/addEventListener'
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups'
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
-import { platform } from '@base-ui/utils/platform'
-import { activeElement, getTarget } from '@base-ui/utils/shadowDom'
-import { Timeout } from '@base-ui/utils/useTimeout'
-import { warn } from '@base-ui/utils/warn'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { mergeCleanups } from '@hamur/ui-utils/mergeCleanups'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { platform } from '@hamur/ui-utils/platform'
+import { activeElement, getTarget } from '@hamur/ui-utils/shadowDom'
+import { Timeout } from '@hamur/ui-utils/useTimeout'
+import { warn } from '@hamur/ui-utils/warn'
 import {
   REASONS,
   createFieldFocusTracker,

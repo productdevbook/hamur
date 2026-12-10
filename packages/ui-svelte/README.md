@@ -18,6 +18,14 @@ that notice and adds its own in [`LICENSE`](./LICENSE).
 
 Each part folder exports `index.ts` (`import { Switch } from '.../switch'`) and `index.parts.ts` (`import * as Switch from '.../switch/index.parts'`). Part names match upstream (`Switch.Root`, `Field.Control`, `Fieldset.Legend`).
 
+## Install
+
+```sh
+npm install @hamur/ui-svelte svelte
+```
+
+`@hamur/ui-core` and `@hamur/ui-dom` install with it.
+
 ## Generic renderer (M13)
 
 A part reads its props through one `$derived` per prop change (`memo` in `primitive.svelte.ts`); the cost of a mount is in `docs/design/log/as-built/661.md`.
@@ -955,7 +963,7 @@ Root also takes the primitive's `defaultInputValue`. The Preview's `dblclick` ha
 
 ## Build
 
-`bun run build` runs `svelte-package` (`src` → `dist`: the `.svelte` files as sources with `lang="ts"`, which Svelte 5 compiles, `.ts` to `.js`, and `.d.ts` per file), then `scripts/ui/release/finalize.ts`, which writes a publishable `dist/package.json` (`exports` with `types`, `svelte` and `default` per `./<component>`, `sideEffects: false`, workspace versions resolved) and bundles the `@base-ui/utils` modules the output imports into `dist/vendor/utils/`. Shipping sources rather than compiled components leaves the server and client compilation to the app. `bun scripts/ui/pack-check.ts --frameworks svelte` installs the packed tarball in a fresh Vite app.
+`bun run build` runs `svelte-package` (`src` → `dist`: the `.svelte` files as sources with `lang="ts"`, which Svelte 5 compiles, `.ts` to `.js`, and `.d.ts` per file), then `scripts/ui/release/finalize.ts`, which writes a publishable `dist/package.json` (`exports` with `types`, `svelte` and `default` per `./<component>`, `sideEffects: false`, workspace versions resolved) and bundles the `@hamur/ui-utils` modules the output imports into `dist/vendor/utils/`. Shipping sources rather than compiled components leaves the server and client compilation to the app. `bun scripts/ui/pack-check.ts --frameworks svelte` installs the packed tarball in a fresh Vite app.
 
 ## Tests
 

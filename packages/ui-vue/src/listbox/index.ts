@@ -13,7 +13,7 @@ import {
 } from '@hamur/ui-dom/listbox'
 import type { ListboxApi, ListboxFlags } from '@hamur/ui-dom/listbox'
 import { createVirtualizerHost } from '@hamur/ui-dom/virtualizer-host'
-import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
 import { useBaseUiId, useFieldContext, useFieldsetContext, useLabelableContext } from '../internals'
 import { createParts } from '../primitive'
 import type { RootCapability } from '../primitive'

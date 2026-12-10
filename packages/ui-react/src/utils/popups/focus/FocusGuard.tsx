@@ -1,8 +1,8 @@
 'use client'
 import * as React from 'react'
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect'
-import { platform } from '@base-ui/utils/platform'
-import { visuallyHidden } from '@base-ui/utils/visuallyHidden'
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect'
+import { platform } from '@hamur/ui-utils/platform'
+import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
 
 /**
  * @internal

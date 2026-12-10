@@ -1,13 +1,13 @@
 'use client';
 import * as React from 'react';
 import { isElement } from '@floating-ui/utils/dom';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
-import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
-import { clamp } from '@base-ui/utils/clamp';
-import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
+import { addEventListener } from '@hamur/ui-utils/addEventListener';
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner';
+import { useAnimationFrame } from '@hamur/ui-utils/useAnimationFrame';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { useValueAsRef } from '@hamur/ui-utils/useValueAsRef';
+import { clamp } from '@hamur/ui-utils/clamp';
+import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom';
 import type { Coords } from '@floating-ui/react-dom';
 import type { BaseUIComponentProps } from '../../internals/types';
 import {

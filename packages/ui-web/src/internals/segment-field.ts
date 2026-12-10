@@ -13,7 +13,7 @@ import {
   segmentFieldModel,
 } from '@hamur/ui-dom/segment-field'
 import type { SegmentFieldApi } from '@hamur/ui-dom/segment-field'
-import { contains } from '@base-ui/utils/shadowDom'
+import { contains } from '@hamur/ui-utils/shadowDom'
 import { changeEvents } from './events'
 import { groupRoot, isRtl } from './field'
 import { defineControl } from './form'

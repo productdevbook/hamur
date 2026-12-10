@@ -1,4 +1,4 @@
-import { addEventListener } from '@base-ui/utils/addEventListener'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
 
 export interface MediaQueryOptions {
   /** The value before the browser can be asked, on the server and during the first render. */

@@ -1,10 +1,10 @@
 'use client';
 import * as React from 'react';
-import { useControlled } from '@base-ui/utils/useControlled';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { contains } from '@base-ui/utils/shadowDom';
+import { useControlled } from '@hamur/ui-utils/useControlled';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { contains } from '@hamur/ui-utils/shadowDom';
 import type { BaseUIComponentProps, HTMLProps } from '../internals/types';
 import { useBaseUiId } from '../internals/useBaseUiId';
 import { SHIFT } from '../internals/composite/composite';

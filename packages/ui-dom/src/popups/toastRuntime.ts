@@ -6,8 +6,8 @@ import type {
   ToastManagerEvent,
   ToastState,
 } from '@hamur/ui-core'
-import { ownerDocument } from '@base-ui/utils/owner'
-import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom'
+import { ownerDocument } from '@hamur/ui-utils/owner'
+import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { isElement } from '@floating-ui/utils/dom'
 import {
   measureToastHeight,

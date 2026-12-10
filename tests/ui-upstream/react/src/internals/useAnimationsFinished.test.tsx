@@ -2,8 +2,8 @@ import { afterEach, beforeEach, expect, vi, describe, it, onTestFinished } from 
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { act, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
 import { createRenderer, isJSDOM } from '#test-utils';
 import { useAnimationsFinished } from './useAnimationsFinished';
 

@@ -1,4 +1,4 @@
-import { contains } from '@base-ui/utils/shadowDom'
+import { contains } from '@hamur/ui-utils/shadowDom'
 import {
   createChangeEventDetails,
   defaultItemEquality,

@@ -1,5 +1,5 @@
 import { stringifyAsLabel } from '@hamur/ui-core'
-import { stringifyLocale } from '@base-ui/utils/stringifyLocale'
+import { stringifyLocale } from '@hamur/ui-utils/stringifyLocale'
 
 /**
  * Locale-aware string matching (`Menu.useFilter`, `Combobox.useFilter` upstream). A port of

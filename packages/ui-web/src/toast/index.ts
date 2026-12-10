@@ -1,5 +1,5 @@
 import { createToastManagerCore } from '@hamur/ui-core'
-import { generateId } from '@base-ui/utils/generateId'
+import { generateId } from '@hamur/ui-utils/generateId'
 import {
   keepLast,
   placeToasts,

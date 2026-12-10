@@ -1,5 +1,5 @@
-import { ownerDocument } from '@base-ui/utils/owner'
-import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom'
+import { ownerDocument } from '@hamur/ui-utils/owner'
+import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { focusable, getTabbableNearElement, tabbable } from './popups/tabbable'
 
 /**

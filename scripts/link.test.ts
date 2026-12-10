@@ -20,12 +20,13 @@ function tree(packages: Record<string, Record<string, unknown> | null>): string 
   return root
 }
 
-test("links hamur first, skips private packages and prints one line each", async () => {
+test("links hamur first, skips private packages and the UI libraries and prints one line each", async () => {
   const root = tree({
     "adapter-vue": { name: "@hamur/adapter-vue" },
     css: { name: "@hamur/css" },
     hamur: { name: "hamur" },
     scripts: { name: "@hamur/scripts", private: true },
+    "ui-core": { name: "@hamur/ui-core" },
     notes: null,
   })
   const calls: { cmd: string[]; cwd: string }[] = []

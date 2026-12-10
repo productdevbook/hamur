@@ -1,5 +1,5 @@
-import { platform } from '@base-ui/utils/platform'
-import { closest } from '@base-ui/utils/shadowDom'
+import { platform } from '@hamur/ui-utils/platform'
+import { closest } from '@hamur/ui-utils/shadowDom'
 import { createAttribute } from './createAttribute'
 
 /**

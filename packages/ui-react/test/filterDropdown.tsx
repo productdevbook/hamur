@@ -1,7 +1,7 @@
 import * as React from 'react'
-import { useRefWithInit } from '@base-ui/utils/useRefWithInit'
-import { useStableCallback } from '@base-ui/utils/useStableCallback'
-import { warn } from '@base-ui/utils/warn'
+import { useRefWithInit } from '@hamur/ui-utils/useRefWithInit'
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback'
+import { warn } from '@hamur/ui-utils/warn'
 import {
   MENU_FILTER_MISSING_INPUT_WARNING,
   MenuFilterPopupInteraction,

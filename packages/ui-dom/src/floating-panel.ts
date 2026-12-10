@@ -32,8 +32,8 @@ import type {
   FloatingPanelStageAction,
   FloatingPanelStageChangeReason,
 } from '@hamur/ui-core'
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
-import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import {
   DEFAULT_FLOATING_PANEL_LABELS,
   getFloatingPanelLabels,

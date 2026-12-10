@@ -4,7 +4,7 @@ import { screen } from '@mui/internal-test-utils'
 
 /**
  * Shared by the Visually Hidden suite. Upstream has no public visually hidden component (its
- * `@base-ui/utils/visuallyHidden` objects are internal): decision 77
+ * `@hamur/ui-utils/visuallyHidden` objects are internal): decision 77
  * (`docs/design/log/visually-hidden.md`, rows 1 to 35) is the spec.
  *
  * The module is read through its namespace: an adapter without the port gets the unported stub,

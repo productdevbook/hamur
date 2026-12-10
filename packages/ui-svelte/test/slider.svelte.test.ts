@@ -1,7 +1,7 @@
 import { mount, tick, unmount } from 'svelte'
 import { fireEvent } from '@testing-library/dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { reset as resetLogOnce } from '@base-ui/utils/error'
+import { reset as resetLogOnce } from '@hamur/ui-utils/error'
 import SliderFieldFixture from './fixtures/SliderFieldFixture.svelte'
 import SliderFixture from './fixtures/SliderFixture.svelte'
 import SliderValueFixture from './fixtures/SliderValueFixture.svelte'

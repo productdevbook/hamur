@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { NOOP } from '@base-ui/utils/empty';
+import { NOOP } from '@hamur/ui-utils/empty';
 import type {
   PopupStoreContext,
   PopupStoreState,

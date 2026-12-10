@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { useTimeout } from '@base-ui/utils/useTimeout';
-import { contains, getTarget } from '@base-ui/utils/shadowDom';
+import { addEventListener } from '@hamur/ui-utils/addEventListener';
+import { ownerDocument } from '@hamur/ui-utils/owner';
+import { useTimeout } from '@hamur/ui-utils/useTimeout';
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom';
 import { stopEvent } from '../../utils/popups/event';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useContextMenuRootContext } from '../root/ContextMenuRootContext';

@@ -8,6 +8,14 @@ This package is a port of [Base UI](https://github.com/mui/base-ui) and is not a
 endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
 that notice and adds its own in [`LICENSE`](./LICENSE).
 
+## Install
+
+```sh
+npm install @hamur/ui-dom
+```
+
+Apps do not import it directly: it comes with `@hamur/ui-react`, `@hamur/ui-vue`, `@hamur/ui-svelte`, `@hamur/ui-angular`, `@hamur/ui-solid` and `@hamur/ui-web`.
+
 ## Portal guard placement
 
 `popups/portalOwner` places a non-modal portal's outside focus guards, `aria-owns` owner and a
@@ -609,10 +617,10 @@ point to the root; the root keeps focus and fires no `blur` or `focus` (BN-676).
 
 `bun run build` writes `dist/`: ESM and `.d.ts`, one file per source module (tsdown, unbundled),
 and a publishable `package.json` whose `exports` are `.`, `./<module>` and `./popups/<module>`.
-`sideEffects` is `false`. The `@base-ui/utils` modules it imports (upstream's utils, from this
+`sideEffects` is `false`. The `@hamur/ui-utils` modules it imports (upstream's utils, from this
 workspace) are bundled into `dist/vendor/utils/` with only the names it uses, so the output
-imports no React. The package is private: `dist/` is packed with `bun pm pack` for
-`scripts/ui/pack-check.ts`, never published.
+imports no React. `dist/` is what gets published; `bun pm pack` packs it
+for `scripts/ui/pack-check.ts`.
 
 ## Composite
 

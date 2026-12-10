@@ -1,6 +1,6 @@
 import { createChangeEventDetails, REASONS, toNativeEvent } from '@hamur/ui-core'
-import { platform } from '@base-ui/utils/platform'
-import { getTarget } from '@base-ui/utils/shadowDom'
+import { platform } from '@hamur/ui-utils/platform'
+import { getTarget } from '@hamur/ui-utils/shadowDom'
 import { safePolygon } from './safePolygon'
 
 /**

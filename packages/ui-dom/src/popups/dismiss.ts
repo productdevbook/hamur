@@ -1,8 +1,8 @@
-import { addEventListener } from '@base-ui/utils/addEventListener'
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups'
-import { ownerDocument } from '@base-ui/utils/owner'
-import { platform } from '@base-ui/utils/platform'
-import { contains, getTarget } from '@base-ui/utils/shadowDom'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { mergeCleanups } from '@hamur/ui-utils/mergeCleanups'
+import { ownerDocument } from '@hamur/ui-utils/owner'
+import { platform } from '@hamur/ui-utils/platform'
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import {
   getComputedStyle,
   getParentNode,

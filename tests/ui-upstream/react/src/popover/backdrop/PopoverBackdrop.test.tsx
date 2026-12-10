@@ -2,7 +2,7 @@ import { expect, describe, it } from 'vitest';
 import { Popover } from '@base-ui/react/popover';
 import { createRenderer, describeConformance } from '#test-utils';
 import { screen, waitFor } from '@mui/internal-test-utils';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
 
 describe('<Popover.Backdrop />', () => {
   const { render } = createRenderer();

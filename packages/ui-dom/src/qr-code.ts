@@ -27,9 +27,9 @@ import {
   getQrCodeRootStyle,
   getQrCodeState,
 } from '@hamur/ui-core/qr-code'
-import { error } from '@base-ui/utils/error'
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
-import { warn } from '@base-ui/utils/warn'
+import { error } from '@hamur/ui-utils/error'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { warn } from '@hamur/ui-utils/warn'
 import { observeTriggerText } from './clipboard'
 import type { PartTree } from '@hamur/ui-core/primitive/index'
 

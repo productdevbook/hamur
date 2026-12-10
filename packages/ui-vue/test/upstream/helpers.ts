@@ -6,7 +6,7 @@ import type { SSRContext } from 'vue/server-renderer'
 import { configure, fireEvent as domFireEvent, waitFor as domWaitFor } from '@testing-library/dom'
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
-import { reset as resetLogOnce } from '@base-ui/utils/error'
+import { reset as resetLogOnce } from '@hamur/ui-utils/error'
 
 export { screen } from '@testing-library/dom'
 

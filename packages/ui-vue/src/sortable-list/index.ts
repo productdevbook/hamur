@@ -33,7 +33,7 @@ import {
   sortableListTags,
 } from '@hamur/ui-dom/sortable-list'
 import type { SortableListApi } from '@hamur/ui-dom/sortable-list'
-import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
 import { useDirection } from '../direction'
 import { hideLabelling, readLabelling } from '../labelledLife'
 import {

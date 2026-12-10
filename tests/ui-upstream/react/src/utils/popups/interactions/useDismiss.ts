@@ -1,10 +1,10 @@
 'use client';
 import * as React from 'react';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { Timeout, useTimeout } from '@base-ui/utils/useTimeout';
+import { addEventListener } from '@hamur/ui-utils/addEventListener';
+import { mergeCleanups } from '@hamur/ui-utils/mergeCleanups';
+import { ownerDocument } from '@hamur/ui-utils/owner';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { Timeout, useTimeout } from '@hamur/ui-utils/useTimeout';
 import {
   getComputedStyle,
   getParentNode,
@@ -13,8 +13,8 @@ import {
   isLastTraversableNode,
   isShadowRoot,
 } from '@floating-ui/utils/dom';
-import { platform } from '@base-ui/utils/platform';
-import { contains, getTarget } from '@base-ui/utils/shadowDom';
+import { platform } from '@hamur/ui-utils/platform';
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom';
 import { useFloatingTree } from '../tree/FloatingTree';
 import type { FloatingTreeStore } from '../tree/FloatingTreeStore';
 import type { ElementProps, PopupInteractionStore } from '../types';

@@ -2,7 +2,7 @@
 import * as React from 'react'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { usePart } from '../../internals/primitive'
-import { useId } from '@base-ui/utils/useId'
+import { useId } from '@hamur/ui-utils/useId'
 import { useNavigationMenuInstance } from '../root/NavigationMenuRoot'
 import { NavigationMenuItemContext } from './NavigationMenuItemContext'
 

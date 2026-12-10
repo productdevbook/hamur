@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
+  import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
   import { handleHiddenInputInvalid, stringifyAsValue, styleToString } from '@hamur/ui-core'
   import type { AnyInstance } from '@hamur/ui-core/primitive/index'
   import { comboboxKind } from '@hamur/ui-dom/combobox-primitive'

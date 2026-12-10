@@ -1,8 +1,8 @@
 'use client'
 import * as React from 'react'
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect'
-import { useRefWithInit } from '@base-ui/utils/useRefWithInit'
-import { useStableCallback } from '@base-ui/utils/useStableCallback'
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect'
+import { useRefWithInit } from '@hamur/ui-utils/useRefWithInit'
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback'
 
 type RegisterItem<Key, Item> = (key: Key, item: Item) => () => void
 

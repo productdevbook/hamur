@@ -1,4 +1,4 @@
-import { contains, getTarget } from '@base-ui/utils/shadowDom'
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { isElement } from '@floating-ui/utils/dom'
 
 interface DialogOutsidePressStore {

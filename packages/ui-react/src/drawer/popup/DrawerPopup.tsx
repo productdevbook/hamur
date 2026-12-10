@@ -2,7 +2,7 @@
 import type * as React from 'react'
 import { drawerPrimitive, drawerTags } from '@hamur/ui-dom/drawer'
 import { popupParts } from '../../internals/primitive-popup'
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler'
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler'
 import type { DrawerSwipeDirection } from '@hamur/ui-core'
 import type { BaseUIComponentProps, TransitionStatus } from '../../internals/primitive-popup'
 

@@ -1,7 +1,7 @@
 import { getContext, setContext, untrack } from 'svelte'
 import { createAttachmentKey } from 'svelte/attachments'
-import { ownerDocument } from '@base-ui/utils/owner'
-import { activeElement } from '@base-ui/utils/shadowDom'
+import { ownerDocument } from '@hamur/ui-utils/owner'
+import { activeElement } from '@hamur/ui-utils/shadowDom'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import {
   warnCurrencyInputInputProps,

@@ -6,9 +6,9 @@ import { useClick } from './useClick';
 import { useListNavigation } from './useListNavigation';
 import { useFloating } from '../../../../test/floating-ui-tests/useFloating';
 
-vi.mock('@base-ui/utils/platform', async () => {
+vi.mock('@hamur/ui-utils/platform', async () => {
   const actual =
-    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
+    await vi.importActual<typeof import('@hamur/ui-utils/platform')>('@hamur/ui-utils/platform');
 
   return {
     ...actual,

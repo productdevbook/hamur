@@ -1,6 +1,6 @@
 import { getAlignment, getSide, getSideAxis } from '@floating-ui/utils'
 import type { Rect } from '@floating-ui/utils'
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import type { Middleware, MiddlewareState, Side as PhysicalSide } from '@floating-ui/dom'
 import { arrow } from './arrow'
 import * as CommonPositionerCssVars from './CommonPositionerCssVars'

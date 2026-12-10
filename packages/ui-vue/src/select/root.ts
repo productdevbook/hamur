@@ -15,8 +15,8 @@ import {
   createVirtualizerRegistry,
   getVirtualizerValueKey,
 } from '@hamur/ui-dom/virtualizer-host'
-import { platform } from '@base-ui/utils/platform'
-import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
+import { platform } from '@hamur/ui-utils/platform'
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
 import { useFieldContext, useFormContext, useLabelableContext, useLabelableId } from '../internals'
 import type { RootCapability } from '../primitive'
 import { formControl, toFieldLike, toLabelableLike, useSelect } from '../primitive-form'

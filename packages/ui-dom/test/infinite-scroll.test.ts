@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { reset as resetWarnings } from '@base-ui/utils/warn'
+import { reset as resetWarnings } from '@hamur/ui-utils/warn'
 import { INFINITE_SCROLL_LOADING_STATUS_DELAY } from '@hamur/ui-core'
 import { InfiniteScrollController } from '../src/infinite-scroll'
 import type { InfiniteScrollControllerParams } from '../src/infinite-scroll'

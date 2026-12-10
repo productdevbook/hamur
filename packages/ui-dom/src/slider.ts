@@ -1,10 +1,10 @@
 import { isElement, isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom'
-import { addEventListener } from '@base-ui/utils/addEventListener'
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
-import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom'
-import { AnimationFrame } from '@base-ui/utils/useAnimationFrame'
-import { visuallyHidden } from '@base-ui/utils/visuallyHidden'
-import { warn } from '@base-ui/utils/warn'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
+import { AnimationFrame } from '@hamur/ui-utils/useAnimationFrame'
+import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
+import { warn } from '@hamur/ui-utils/warn'
 import {
   REASONS,
   SLIDER_COMPOSITE_KEYS,

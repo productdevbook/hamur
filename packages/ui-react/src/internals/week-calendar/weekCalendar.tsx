@@ -7,7 +7,7 @@ import {
   weekCalendarPrimitive,
   weekCalendarStatus,
 } from '@hamur/ui-dom/week-calendar'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import type { GroupFieldInput } from '@hamur/ui-dom/primitive/groupField'
 import { createParts, holdWrites, memo, rootId, usePart, useSelect } from '../primitive'
 import type { RootCapability } from '../primitive'

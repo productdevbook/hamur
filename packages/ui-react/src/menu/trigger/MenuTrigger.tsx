@@ -1,7 +1,7 @@
 'use client'
 import * as React from 'react'
 import type { MenuHandle } from '@hamur/ui-dom/menu'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import { useCompositeRootContext } from '../../internals/composite/root/CompositeRootContext'
 import { useCompositeItem } from '../../internals/composite/item/useCompositeItem'
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types'

@@ -23,8 +23,8 @@ import type {
 } from '@hamur/ui-core'
 import { defineOptions, definePrimitive, fieldControl, opt } from '@hamur/ui-core/primitive/index'
 import type { AnyInstance, FieldState } from '@hamur/ui-core/primitive/index'
-import { contains } from '@base-ui/utils/shadowDom'
-import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
+import { contains } from '@hamur/ui-utils/shadowDom'
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
 import { getTodayDate } from './calendar'
 import { WeekFormReset, getWeekCalendarHiddenInput } from './weekCalendar'
 import {

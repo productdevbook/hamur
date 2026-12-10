@@ -1,6 +1,6 @@
 import { For, createSignal, flush, omit } from 'solid-js'
 import { render } from '@solidjs/testing-library'
-import { reset } from '@base-ui/utils/warn'
+import { reset } from '@hamur/ui-utils/warn'
 import { vi } from 'vitest'
 import { Scheduler } from '../src/scheduler'
 import type { SchedulerEventData } from '../src/scheduler'

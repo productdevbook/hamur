@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs';
 import { useButton } from '../../internals/use-button';
 import { mergeProps } from '../../merge-props';
 import type { HTMLProps } from '../../internals/types';

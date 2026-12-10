@@ -1,8 +1,8 @@
 'use client';
 import * as React from 'react';
-import { fastComponent } from '@base-ui/utils/fastHooks';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { fastComponent } from '@hamur/ui-utils/fastHooks';
+import { EMPTY_OBJECT } from '@hamur/ui-utils/empty';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
 import { TooltipRootContext } from './TooltipRootContext';
 import { useClientPoint } from '../../utils/popups/interactions/useClientPoint';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';

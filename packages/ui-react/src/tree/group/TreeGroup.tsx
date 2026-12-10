@@ -8,7 +8,7 @@ import {
   treeGroupTags,
 } from '@hamur/ui-dom/tree'
 import type { TreeApi } from '@hamur/ui-dom/tree'
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect'
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect'
 import { createParts, instanceContext, usePart } from '../../internals/primitive'
 import type { UsePartProps } from '../../internals/primitive'
 import type { BaseUIComponentProps } from '../../internals/types'

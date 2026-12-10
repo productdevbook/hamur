@@ -1,4 +1,4 @@
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 
 /** How close to a scroll container's edge a drag scrolls it. */
 export const AUTO_SCROLL_EDGE = 24

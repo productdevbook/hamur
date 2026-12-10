@@ -1,5 +1,5 @@
-import { addEventListener } from '@base-ui/utils/addEventListener'
-import { closest, getTarget } from '@base-ui/utils/shadowDom'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { closest, getTarget } from '@hamur/ui-utils/shadowDom'
 
 /**
  * The part of an Embla carousel's API (`EmblaCarouselType`, embla-carousel 8) the controls use.

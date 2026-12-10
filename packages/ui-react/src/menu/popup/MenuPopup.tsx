@@ -1,6 +1,6 @@
 'use client'
 import * as React from 'react'
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler'
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler'
 import { menuParts } from '../root/MenuRoot'
 import { resolveRenderedAriaLabel } from '../../internals/resolveRenderedAriaLabel'
 import type { BaseUIComponentProps } from '../../internals/types'

@@ -1,5 +1,5 @@
 import type { Props } from '@hamur/ui-core'
-import { contains } from '@base-ui/utils/shadowDom'
+import { contains } from '@hamur/ui-utils/shadowDom'
 
 export interface RadioGroupInputsParams {
   /** The input the group currently forwards (the group's own ref). */

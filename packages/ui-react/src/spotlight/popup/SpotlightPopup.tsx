@@ -9,7 +9,7 @@ import {
   spotlightPrimitive,
   spotlightTags,
 } from '@hamur/ui-dom/spotlight'
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler'
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler'
 import { instanceContext, memo, useRootInstance, useSelect } from '../../internals/primitive'
 import { popupParts } from '../../internals/primitive-popup'
 import type { BaseUIComponentProps, TransitionStatus } from '../../internals/primitive-popup'

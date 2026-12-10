@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { NOOP } from '@base-ui/utils/empty';
+import { NOOP } from '@hamur/ui-utils/empty';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';

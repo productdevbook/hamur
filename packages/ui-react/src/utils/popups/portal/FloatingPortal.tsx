@@ -2,12 +2,12 @@
 import * as React from 'react'
 import * as ReactDOM from 'react-dom'
 import { isNode } from '@floating-ui/utils/dom'
-import { addEventListener } from '@base-ui/utils/addEventListener'
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups'
-import { useId } from '@base-ui/utils/useId'
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect'
-import { useStableCallback } from '@base-ui/utils/useStableCallback'
-import { EMPTY_OBJECT } from '@base-ui/utils/empty'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { mergeCleanups } from '@hamur/ui-utils/mergeCleanups'
+import { useId } from '@hamur/ui-utils/useId'
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect'
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback'
+import { EMPTY_OBJECT } from '@hamur/ui-utils/empty'
 import { FocusGuard } from '../focus/FocusGuard'
 import {
   enableFocusInside,

@@ -12,7 +12,7 @@ import {
 } from '@hamur/ui-dom/transfer-list-primitive'
 import type { TransferListListApi } from '@hamur/ui-dom/transfer-list-primitive'
 import { createVirtualizerHost } from '@hamur/ui-dom/virtualizer-host'
-import { visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
+import { visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
 import {
   createParts,
   instanceContext,

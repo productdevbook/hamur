@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { reset as resetWarnings } from '@base-ui/utils/warn'
+import { reset as resetWarnings } from '@hamur/ui-utils/warn'
 import {
   OVERFLOW_LIST_NOT_FLEX_WARNING,
   OVERFLOW_LIST_NO_INDICATOR_WARNING,

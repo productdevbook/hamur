@@ -12,12 +12,12 @@ import {
   resolveAlignedPopupPlacement,
 } from '@hamur/ui-core'
 import type { AlignedRect } from '@hamur/ui-core'
-import { addEventListener } from '@base-ui/utils/addEventListener'
-import { clamp } from '@base-ui/utils/clamp'
-import { NOOP } from '@base-ui/utils/empty'
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
-import { platform } from '@base-ui/utils/platform'
-import { contains, getTarget } from '@base-ui/utils/shadowDom'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { clamp } from '@hamur/ui-utils/clamp'
+import { NOOP } from '@hamur/ui-utils/empty'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { platform } from '@hamur/ui-utils/platform'
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { platform as floatingPlatform } from '@floating-ui/dom'
 import {
   defaultItemEquality,

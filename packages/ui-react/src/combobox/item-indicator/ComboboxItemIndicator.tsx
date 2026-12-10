@@ -1,7 +1,7 @@
 'use client'
 import * as React from 'react'
 import { isComboboxValueSelected } from '@hamur/ui-dom/combobox-primitive'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { usePart, useSelect } from '../../internals/primitive'
 import type { TransitionStatus } from '../../internals/useTransitionStatus'

@@ -47,7 +47,7 @@ export interface ControllableState<T> {
 const UNSET: unique symbol = Symbol('unset')
 
 /**
- * Controlled and uncontrolled state as upstream's `useControlled` (`@base-ui/utils`): controlled
+ * Controlled and uncontrolled state as upstream's `useControlled` (`@hamur/ui-utils`): controlled
  * when the prop is defined the first time the state is used, the internal value otherwise. In
  * development, warns with upstream's text when the prop switches between defined and `undefined`
  * or an uncontrolled default changes.
@@ -179,7 +179,7 @@ export function warnControlledSwitch(name: string, state: string, wasControlled:
 
 const loggedMessages = new Set<string>()
 
-// Upstream's `error` from `@base-ui/utils/error`: each message once, prefixed.
+// Upstream's `error` from `@hamur/ui-utils/error`: each message once, prefixed.
 function error(message: string) {
   const output = `Base UI: ${message}`
   if (!loggedMessages.has(output)) {

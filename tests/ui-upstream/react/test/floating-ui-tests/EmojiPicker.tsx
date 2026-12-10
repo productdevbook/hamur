@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import c from 'clsx';
-import { useId } from '@base-ui/utils/useId';
+import { useId } from '@hamur/ui-utils/useId';
 import { useTestInteractions } from '#test-utils';
 import type { Placement } from '@floating-ui/react-dom';
 import { arrow, autoUpdate, flip, offset } from '@floating-ui/react-dom';

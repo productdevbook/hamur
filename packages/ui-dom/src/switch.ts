@@ -1,5 +1,5 @@
-import { ownerDocument } from '@base-ui/utils/owner'
-import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom'
+import { ownerDocument } from '@hamur/ui-utils/owner'
+import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { switchPrimitive as baseSwitchPrimitive, switchTags } from '@hamur/ui-core/switch'
 import { defineBehavior, withBehavior } from '@hamur/ui-core/primitive/index'
 

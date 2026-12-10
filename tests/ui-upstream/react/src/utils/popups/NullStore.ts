@@ -1,4 +1,4 @@
-import { ReactStore } from '@base-ui/utils/store';
+import { ReactStore } from '@hamur/ui-utils/store';
 
 type SelectorFunction<State> = (state: State, ...args: any[]) => any;
 

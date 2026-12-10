@@ -27,12 +27,12 @@ import type {
   OptionDescriptors,
   PartContext,
 } from '@hamur/ui-core/primitive/index'
-import { contains } from '@base-ui/utils/shadowDom'
+import { contains } from '@hamur/ui-utils/shadowDom'
 import {
   visuallyHidden,
   visuallyHiddenInput,
   visuallyHiddenInputPinned,
-} from '@base-ui/utils/visuallyHidden'
+} from '@hamur/ui-utils/visuallyHidden'
 import { DateFieldController, DateFieldNameCheck } from './dateField'
 import type { DateFieldChangeDetails, DateFieldControllerParams, DateFieldModel } from './dateField'
 import type { FieldLike } from './primitive/fieldControl'

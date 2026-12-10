@@ -8,6 +8,14 @@ This package is a port of [Base UI](https://github.com/mui/base-ui) and is not a
 endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
 that notice and adds its own in [`LICENSE`](./LICENSE).
 
+## Install
+
+```sh
+npm install @hamur/ui-core
+```
+
+Apps do not import it directly: it comes with `@hamur/ui-react`, `@hamur/ui-vue`, `@hamur/ui-svelte`, `@hamur/ui-angular`, `@hamur/ui-solid` and `@hamur/ui-web`.
+
 ## Props
 
 `mergeProps` merges framework-neutral props (React-style names): the rightmost value wins, handlers
@@ -19,13 +27,13 @@ for every item of a popup, so they build their result in one object without inte
 
 `bun run build` writes `dist/`: ESM and `.d.ts`, one file per source module (tsdown, unbundled),
 and a publishable `package.json` whose `exports` are `.` and `./<module>` (for example
-`@hamur/ui-core/switch`). `sideEffects` is `false`. The package is private: `dist/` is packed
-with `bun pm pack` for `scripts/ui/pack-check.ts`, never published.
+`@hamur/ui-core/switch`). `sideEffects` is `false`. `dist/` is what gets published; `bun pm pack`
+packs it for `scripts/ui/pack-check.ts`.
 
 ## Controlled state
 
 `createControllableState(host, { controlled, default, name, state })` is upstream's
-`useControlled` (`@base-ui/utils/useControlled`) without a framework: `value` is the prop while
+`useControlled` (`@hamur/ui-utils/useControlled`) without a framework: `value` is the prop while
 controlled and the internal value otherwise, `set` writes the internal value (nothing while
 controlled), and in development it warns with upstream's text when the prop switches between
 defined and `undefined` or an uncontrolled default changes. The mode and the default are taken the

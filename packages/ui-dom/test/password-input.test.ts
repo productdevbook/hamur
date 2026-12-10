@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getPasswordInputProps, getPasswordToggleProps } from '@hamur/ui-core'
 import type { PasswordInputChangeEventDetails } from '@hamur/ui-core'
-import { reset as resetWarnings } from '@base-ui/utils/warn'
+import { reset as resetWarnings } from '@hamur/ui-utils/warn'
 import { PasswordInputController } from '../src'
 
 /**

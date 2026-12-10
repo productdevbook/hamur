@@ -22,9 +22,9 @@ import type {
   SwipePoint,
   SwipeProgressDetails,
 } from '@hamur/ui-core'
-import { clamp } from '@base-ui/utils/clamp'
-import { ownerDocument } from '@base-ui/utils/owner'
-import { closest, contains, getTarget } from '@base-ui/utils/shadowDom'
+import { clamp } from '@hamur/ui-utils/clamp'
+import { ownerDocument } from '@hamur/ui-utils/owner'
+import { closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { findScrollableAncestor, findScrollableTouchTarget, getElementAtPoint } from './scrollable'
 import type { ScrollAxis } from './scrollable'
 import { getElementTransform } from './tabs'

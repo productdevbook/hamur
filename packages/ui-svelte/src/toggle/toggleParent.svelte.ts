@@ -4,7 +4,7 @@
  * the Toolbar's); the composite root only tells `pressable` it sits in one.
  */
 import { untrack } from 'svelte'
-import { error } from '@base-ui/utils/error'
+import { error } from '@hamur/ui-utils/error'
 import { NO_TOGGLE_PARENT } from '@hamur/ui-core/toggle'
 import type { ToggleParentApi } from '@hamur/ui-core/toggle'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'

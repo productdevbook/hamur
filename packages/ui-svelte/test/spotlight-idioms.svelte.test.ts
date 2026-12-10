@@ -1,6 +1,6 @@
 import { flushSync, mount, tick, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { reset as resetLoggedWarnings } from '@base-ui/utils/warn'
+import { reset as resetLoggedWarnings } from '@hamur/ui-utils/warn'
 import { Spotlight } from '../src/spotlight'
 import SpotlightAuditFixture from './fixtures/SpotlightAuditFixture.svelte'
 

@@ -1,7 +1,7 @@
 'use client'
 import type * as React from 'react'
 import { popconfirmPrimitive, popconfirmTags } from '@hamur/ui-dom/popconfirm'
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler'
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler'
 import { anchoredPopupParts } from '../../internals/primitive-popup-anchored'
 import type {
   BaseUIComponentProps,

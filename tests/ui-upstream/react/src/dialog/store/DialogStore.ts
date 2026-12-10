@@ -1,6 +1,6 @@
 import * as React from 'react';
-import { NOOP } from '@base-ui/utils/empty';
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
+import { NOOP } from '@hamur/ui-utils/empty';
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler';
 import type { DialogRoot } from '../root/DialogRoot';
 import { NullStore } from '../../utils/popups/NullStore';
 import type {

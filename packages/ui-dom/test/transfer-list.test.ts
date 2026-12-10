@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { reset as resetWarnings } from '@base-ui/utils/warn'
+import { reset as resetWarnings } from '@hamur/ui-utils/warn'
 import { ListboxController } from '../src/listbox'
 import { TransferListController } from '../src/transfer-list'
 import type { TransferListControllerParams } from '../src/transfer-list'

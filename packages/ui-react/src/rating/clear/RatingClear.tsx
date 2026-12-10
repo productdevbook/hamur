@@ -1,8 +1,8 @@
 'use client'
 import * as React from 'react'
 import { isRatingClearNamed, ratingPrimitive } from '@hamur/ui-dom/rating'
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types'
 import { instanceContext, usePart, useRootInstance } from '../../internals/primitive'
 

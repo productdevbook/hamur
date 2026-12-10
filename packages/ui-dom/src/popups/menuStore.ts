@@ -1,5 +1,5 @@
-import { EMPTY_OBJECT } from '@base-ui/utils/empty'
-import { platform } from '@base-ui/utils/platform'
+import { EMPTY_OBJECT } from '@hamur/ui-utils/empty'
+import { platform } from '@hamur/ui-utils/platform'
 import { REASONS } from '@hamur/ui-core'
 import type { AdaptiveOriginMiddleware } from './adaptiveOriginConstants'
 import { FloatingTreeStore } from './floatingTree'

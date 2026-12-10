@@ -38,9 +38,9 @@ import type {
   InfiniteScrollSideStatus,
   Props,
 } from '@hamur/ui-core'
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
-import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom'
-import { warn } from '@base-ui/utils/warn'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
+import { warn } from '@hamur/ui-utils/warn'
 import { defineOptions, definePrimitive, opt, pressable } from '@hamur/ui-core/primitive/index'
 import type { Context, ResolvedOptions } from '@hamur/ui-core/primitive/index'
 import { HELD } from './primitive/bind'

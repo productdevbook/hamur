@@ -1,7 +1,7 @@
-import { ownerDocument } from '@base-ui/utils/owner'
-import { platform } from '@base-ui/utils/platform'
-import { activeElement, contains } from '@base-ui/utils/shadowDom'
-import { warn } from '@base-ui/utils/warn'
+import { ownerDocument } from '@hamur/ui-utils/owner'
+import { platform } from '@hamur/ui-utils/platform'
+import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
+import { warn } from '@hamur/ui-utils/warn'
 import {
   REASONS,
   clampValue,

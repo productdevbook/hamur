@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { visuallyHidden } from '@base-ui/utils/visuallyHidden'
+  import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
   import { RANGE_PRESENTATION_TEXT, styleToString } from '@hamur/ui-core'
 
   let { children }: { children?: Snippet | undefined } = $props()

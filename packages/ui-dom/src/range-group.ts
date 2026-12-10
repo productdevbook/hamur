@@ -17,7 +17,7 @@ import {
   getRangeGroupTotal,
   getRangeGroupWarnings,
 } from '@hamur/ui-core/range-group'
-import { warn } from '@base-ui/utils/warn'
+import { warn } from '@hamur/ui-utils/warn'
 
 /**
  * MeterGroup and ProgressGroup as primitives (decision 55, `docs/design/log/meter-group.md`):

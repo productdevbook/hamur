@@ -2,7 +2,7 @@
 import * as React from 'react'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { getPickerFieldProps } from '@hamur/ui-dom/picker-primitive'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import { DateFieldRootImpl } from '../../date-field/root/DateFieldRootImpl'
 import type { DateFieldRootState } from '../../date-field/root/DateFieldRootImpl'
 import type { BaseUIComponentProps } from '../../internals/types'

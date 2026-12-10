@@ -1,7 +1,15 @@
 # @hamur/ui-mcp
 
-An MCP server over stdio for the docs data (BN-263). Private until the owner confirms publishing
-(BN-265 question 7).
+An MCP server over stdio for the docs data (BN-263).
+
+## Install
+
+```sh
+npx @hamur/ui-mcp
+```
+
+The package bundles the server and the docs data, so it has no dependencies. Client config:
+`{ "command": "npx", "args": ["-y", "@hamur/ui-mcp"] }`.
 
 It reads `scripts/ui/reports/docs/index.json` and `scripts/ui/reports/docs/<id>.json` (`bun scripts/ui/docs/gen.ts`) and the
 pages' Markdown in `apps/ui-showcase/src/content/`.
@@ -26,8 +34,8 @@ cd packages/ui-mcp && bun run build              # dist/: bin.js (SDK bundled), 
 cd dist && npm pack                           # the tarball `npx` starts from
 ```
 
-Client config, from a packed tarball: `{ "command": "npx", "args": ["-y", "./hamur-ui-mcp-0.0.0.tgz"] }`
-(after publishing, `npx @hamur/ui-mcp`). `HAMUR_MCP_DATA=<dir>` points at a folder with `docs/` and
+Client config, from a packed tarball: `{ "command": "npx", "args": ["-y", "./hamur-ui-mcp-0.1.0.tgz"] }`
+(from npm, `npx @hamur/ui-mcp`). `HAMUR_MCP_DATA=<dir>` points at a folder with `docs/` and
 `content/` instead of the bundled data.
 
 ## Built with

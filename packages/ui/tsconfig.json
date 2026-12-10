@@ -19,7 +19,7 @@
   // ngc (tsconfig.angular.json).
   "include": ["registry.ts", "styles", "scripts", "react", "test", "*.mts"],
   "exclude": ["test/vue", "test/svelte", "test/solid", "test/angular"],
-  // `@hamur/ui-react` sources import `@base-ui/utils`, checked against its declarations as in
+  // `@hamur/ui-react` sources import `@hamur/ui-utils`, checked against its declarations as in
   // packages/ui-react (`tsc -b` builds them).
   "references": [{ "path": "../ui-utils/tsconfig.build.json" }]
 }

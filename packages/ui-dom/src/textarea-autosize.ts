@@ -8,8 +8,8 @@ import {
   normalizeTextareaAutosizeRows,
 } from '@hamur/ui-core'
 import type { TextareaAutosizeActions } from '@hamur/ui-core'
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
-import { warn } from '@base-ui/utils/warn'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { warn } from '@hamur/ui-utils/warn'
 import { defineOptions, definePrimitive, fieldControl, opt } from '@hamur/ui-core/primitive/index'
 import type { AnyInstance, ResolvedOptions, PartTree } from '@hamur/ui-core/primitive/index'
 import { Frame, Timeout } from './popups/timeout'

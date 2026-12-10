@@ -68,7 +68,7 @@ taken as its own item sets its row's `commit` to the upstream commit it ports, i
 The first eleven rows are the ported components. `merge-props`, `internals` and `types` are the
 shared code the first mirror commit copied. `direction-provider`, `filter-dropdown`, `separator` and
 `toolbar` came in with Menu because Menu, Menubar and the filterable menu import them.
-`packages/ui-utils` is not mirrored: react-next depends on it as `@base-ui/utils` (workspace), so its
+`packages/ui-utils` is not mirrored: react-next depends on it as `@hamur/ui-utils` (workspace), so its
 changes reach the mirror without a copy. The script still lists them as dependencies.
 
 ## How the commit was determined

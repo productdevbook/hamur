@@ -1,7 +1,7 @@
 import { flushSync, mount, tick, unmount } from 'svelte'
 import { fireEvent } from '@testing-library/dom'
 import { afterEach, beforeAll, afterAll, describe, expect, it, vi } from 'vitest'
-import { reset as resetLogOnce } from '@base-ui/utils/error'
+import { reset as resetLogOnce } from '@hamur/ui-utils/error'
 import ImageCropperAuditFixture from './fixtures/ImageCropperAuditFixture.svelte'
 
 const isBrowser = !/jsdom/.test(window.navigator.userAgent)

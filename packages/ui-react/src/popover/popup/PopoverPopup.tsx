@@ -1,7 +1,7 @@
 'use client'
 import type * as React from 'react'
 import { popoverPrimitive, popoverTags } from '@hamur/ui-dom/popover'
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler'
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler'
 import { anchoredPopupParts } from '../../internals/primitive-popup-anchored'
 import type {
   BaseUIComponentProps,

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { platform } from '@base-ui/utils/platform'
-  import { visuallyHidden } from '@base-ui/utils/visuallyHidden'
+  import { platform } from '@hamur/ui-utils/platform'
+  import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
   import { styleToString } from '@hamur/ui-core'
 
   // An element that catches Tab and hands focus to the right place. React's `onFocus` listens to

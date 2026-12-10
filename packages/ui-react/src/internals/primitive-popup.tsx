@@ -4,8 +4,8 @@ import * as ReactDOM from 'react-dom'
 import { awakeApi as runtime } from '@hamur/ui-core/primitive/index'
 import type { AnyInstance, Primitive } from '@hamur/ui-core/primitive/index'
 import { outsideGuardAttributes, ownerVisuallyHidden } from '@hamur/ui-dom/popups/portalOwner'
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect'
-import { visuallyHidden } from '@base-ui/utils/visuallyHidden'
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect'
+import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
 import {
   createParts,
   detachedInstance,

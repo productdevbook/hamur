@@ -11,7 +11,7 @@ import { Form } from '../src/form'
 import { MonthField } from '../src/month-field'
 import { TimeField } from '../src/time-field'
 import { YearField } from '../src/year-field'
-import { reset as resetLogOnce } from '@base-ui/utils/error'
+import { reset as resetLogOnce } from '@hamur/ui-utils/error'
 import { render as renderWithUser } from './upstream/helpers'
 
 const cleanups: (() => void)[] = []

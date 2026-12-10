@@ -62,13 +62,13 @@ import {
   opt,
 } from '@hamur/ui-core/primitive/index'
 import type { AnyInstance, FieldState, PartContext } from '@hamur/ui-core/primitive/index'
-import { activeElement, contains } from '@base-ui/utils/shadowDom'
-import { ownerDocument } from '@base-ui/utils/owner'
+import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
+import { ownerDocument } from '@hamur/ui-utils/owner'
 import {
   visuallyHidden,
   visuallyHiddenInput,
   visuallyHiddenInputPinned,
-} from '@base-ui/utils/visuallyHidden'
+} from '@hamur/ui-utils/visuallyHidden'
 import {
   CalendarController,
   CalendarNameCheck,

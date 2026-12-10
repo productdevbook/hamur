@@ -9,8 +9,8 @@ import type {
   PageReader,
   ToolAllowRequest,
 } from '@hamur/ui-core/agent/index'
-import { contains } from '@base-ui/utils/shadowDom'
-import { warn } from '@base-ui/utils/warn'
+import { contains } from '@hamur/ui-utils/shadowDom'
+import { warn } from '@hamur/ui-utils/warn'
 import { isHeld } from '../primitive/bind'
 
 export { agentTools } from '@hamur/ui-core/agent/index'
