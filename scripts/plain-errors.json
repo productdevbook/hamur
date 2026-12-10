@@ -33,6 +33,12 @@
       "reason": "fault"
     }
   ],
+  "packages/adapter-preact/src/test/island-error-client.ts": [
+    {
+      "message": "island broke",
+      "reason": "fault"
+    }
+  ],
   "packages/adapter-preact/src/test/runtime-hook-client.ts": [
     {
       "message": "boom",
@@ -101,6 +107,12 @@
       "reason": "fault"
     }
   ],
+  "packages/adapter-react/src/test/island-error-client.ts": [
+    {
+      "message": "island broke",
+      "reason": "fault"
+    }
+  ],
   "packages/adapter-react/src/test/runtime-hook-client.ts": [
     {
       "message": "boom",
@@ -156,6 +168,12 @@
   "packages/adapter-solid/src/test/head-client.ts": [
     {
       "message": "boom",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-solid/src/test/island-error-client.ts": [
+    {
+      "message": "island broke",
       "reason": "fault"
     }
   ],
@@ -1200,10 +1218,6 @@
     },
     {
       "message": "`The client build produced no chunk for the app root (${root}).`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "The client build produced no output for #hamur/islands.",
       "reason": "unreviewed"
     },
     {

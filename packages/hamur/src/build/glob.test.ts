@@ -162,6 +162,21 @@ test("a non-literal argument fails with file:line:column", async () => {
   )
 })
 
+test("a type argument nested two levels deep is transformed", async () => {
+  const out = (await rewrite(`export const m = import.meta.glob<{ default: Array<Set<string>> }>("./a/*.ts");`))!
+  expect(out).toMatch(/export const m = __hamurGlob0;$/)
+  expect(out).not.toContain("import.meta.glob")
+})
+
+test("a call the scanner cannot read fails with file:line:column", async () => {
+  await expect(rewrite(`\n\nconst x = import.meta.glob<Array<string>("./a/*.ts");`)).rejects.toThrow(
+    "app/pages/x.ts:3:11: import.meta.glob: the call cannot be read",
+  )
+  await expect(rewrite(`const load = import.meta.glob;`)).rejects.toThrow(
+    "app/pages/x.ts:1:14: import.meta.glob: the call cannot be read",
+  )
+})
+
 test("a bare pattern fails and names the pattern", async () => {
   await expect(rewrite(`\n\nconst x = import.meta.glob("posts/*.md");`)).rejects.toThrow(
     `app/pages/x.ts:3:28: import.meta.glob patterns start with "./", "../", "/" or a package.json imports key (got "posts/*.md")`,

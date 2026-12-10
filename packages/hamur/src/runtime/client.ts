@@ -1,4 +1,6 @@
 import type { AdapterClientEntry, ClientContext, Payload, RenderTree, ResolvedRoute } from "../adapter/types.ts"
+import { connectIslands, ISLAND_ELEMENT } from "../app/island.ts"
+import { setIslandHost } from "../app/island-host.ts"
 import { createAppContext, normalizeRuntimeApp, type AppConfigs, type AppContext } from "../app/app.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { setPublicOrigin } from "../app/request.ts"
@@ -807,6 +809,7 @@ async function startApp(
     })
     onNavigator?.(navigator)
     setNavigateTarget({ navigator, href: createHref(named, baseURL, trailingSlash), origin: url.href })
+    setIslandHost({ route: () => navigator.currentRoute })
     setFunctionPage(functionPageOf(navigator))
     setErrorStore(app.error)
     const context: ClientContext = {
@@ -866,6 +869,7 @@ async function startApp(
     app.asyncData.endHydration()
     removeSpaLoader()
     takeClicks(navigator)
+    if (document.querySelector(ISLAND_ELEMENT)) connectIslands(app)
     await app.hooks.callHook("app:mounted", app).catch(logError)
     restoreReloadState(app)
     navigatorReady(navigator)

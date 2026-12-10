@@ -129,6 +129,7 @@ const ROUTED_WHEN_PORTED = [
   'clipboard',
   'virtualizer',
   'qr-code',
+  'agent-avatar',
   'timer',
   'floating-panel',
   'marquee',
@@ -267,7 +268,7 @@ export function neutralProject(options: NeutralProjectOptions) {
         },
         ...routedWhenPorted(options.sourceDir),
         {
-          find: /^@base-ui\/react\/(select|combobox|autocomplete|listbox|calendar|range-calendar|date-field|time-field|date-time-field|date-picker|date-range-picker|pagination|rating|rating-display|file-upload|color-picker|color-swatch|color-swatch-picker|tree|tree-select|carousel|grid-list|emoji-picker|splitter|data-table|stepper|breadcrumb|password-input|tags-input|tag-group|tour|editable|search-field|cascader|image-cropper|signature-pad|composite|focus-trap|meter-group|progress-group|angle-slider|clipboard|virtualizer|qr-code|timer|floating-panel|marquee|segment-group|media-player|scheduler|navigation-menu|toast|drawer|preview-card|number-field|scroll-area|toolbar|slider|tabs|accordion|media-player|mention-input|transfer-list|masked-input|currency-input|month-calendar|month-range-calendar|year-calendar|year-range-calendar|month-field|year-field|month-picker|month-range-picker|year-picker|year-range-picker|textarea-autosize|week-calendar|week-picker|sortable-list|json-tree-view|infinite-scroll|overflow-list|visually-hidden|skip-nav-link|live-announcer|hotkeys|presence|popconfirm)$/,
+          find: /^@base-ui\/react\/(select|combobox|autocomplete|listbox|calendar|range-calendar|date-field|time-field|date-time-field|date-picker|date-range-picker|pagination|rating|rating-display|file-upload|color-picker|color-swatch|color-swatch-picker|tree|tree-select|carousel|grid-list|emoji-picker|splitter|data-table|stepper|breadcrumb|password-input|tags-input|tag-group|tour|editable|search-field|cascader|image-cropper|signature-pad|composite|focus-trap|meter-group|progress-group|angle-slider|clipboard|virtualizer|qr-code|agent-avatar|timer|floating-panel|marquee|segment-group|media-player|scheduler|navigation-menu|toast|drawer|preview-card|number-field|scroll-area|toolbar|slider|tabs|accordion|media-player|mention-input|transfer-list|masked-input|currency-input|month-calendar|month-range-calendar|year-calendar|year-range-calendar|month-field|year-field|month-picker|month-range-picker|year-picker|year-range-picker|textarea-autosize|week-calendar|week-picker|sortable-list|json-tree-view|infinite-scroll|overflow-list|visually-hidden|skip-nav-link|live-announcer|hotkeys|presence|popconfirm)$/,
           replacement: resolve(NEUTRAL, 'shims/unported.tsx'),
         },
         // The form controls the React mirror has (BN-075 to BN-095). An adapter that has the port

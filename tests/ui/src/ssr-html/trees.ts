@@ -60,6 +60,7 @@ import { presenceTree } from '../../../../packages/ui-dom/src/presence'
 import { previewCardTree } from '../../../../packages/ui-dom/src/preview-card'
 import { progressGroupTree } from '../../../../packages/ui-dom/src/progress-group'
 import { qrCodeTree } from '../../../../packages/ui-dom/src/qr-code'
+import { agentAvatarTree } from '../../../../packages/ui-dom/src/agent-avatar'
 import { radioTree } from '../../../../packages/ui-dom/src/radio'
 import { radioGroupTree } from '../../../../packages/ui-dom/src/radio-group'
 import { ratingTree } from '../../../../packages/ui-dom/src/rating'
@@ -171,6 +172,7 @@ export const trees: Record<string, PartTree> = {
   progress: progressTree,
   'progress-group': progressGroupTree,
   'qr-code': qrCodeTree,
+  'agent-avatar': agentAvatarTree,
   radio: radioTree,
   'radio-group': radioGroupTree,
   rating: ratingTree,

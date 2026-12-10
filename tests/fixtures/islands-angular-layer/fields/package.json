@@ -1,0 +1,11 @@
+{
+  "name": "fields-package",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "@angular/core": "*"
+  }
+}

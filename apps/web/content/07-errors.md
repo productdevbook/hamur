@@ -68,7 +68,7 @@ To send the errors of your visitors somewhere, add an app plugin, such as `app/p
 
 @include samples/app-setup/errors.client.ts
 
-The `app:error` hook gets every error that no boundary caught, and where it came from.
+The `app:error` hook gets every error that no boundary caught, and where it came from. An island that fails in the browser calls it with `source` `"island"` and the island's name in `island`, and the page stays: see [When an island fails](/islands-and-streaming#when-an-island-fails).
 
 ## Report an error you handled
 

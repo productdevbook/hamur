@@ -65,6 +65,14 @@ export interface ComboboxInputState extends FieldRootState {
    * Whether the component should ignore user edits.
    */
   readOnly: boolean
+  /**
+   * Whether a `valueChangeAction` run is pending or waiting.
+   */
+  pending: boolean
+  /**
+   * The reason the last `valueChangeAction` run failed, until the next change starts.
+   */
+  actionError: unknown
 }
 
 export interface ComboboxInputProps extends BaseUIComponentProps<'input', ComboboxInputState> {

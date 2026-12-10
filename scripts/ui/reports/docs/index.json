@@ -19,6 +19,23 @@
       "issues": []
     },
     {
+      "id": "agent-avatar",
+      "component": "AgentAvatar",
+      "parts": 2,
+      "props": 16,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "alert-dialog",
       "component": "AlertDialog",
       "parts": 9,
@@ -107,7 +124,7 @@
       "id": "button",
       "component": "Button",
       "parts": 1,
-      "props": 5,
+      "props": 7,
       "ported": [
         "vue",
         "svelte",
@@ -175,7 +192,7 @@
       "id": "checkbox",
       "component": "Checkbox",
       "parts": 2,
-      "props": 22,
+      "props": 24,
       "ported": [
         "vue",
         "svelte",
@@ -192,7 +209,7 @@
       "id": "checkbox-group",
       "component": "CheckboxGroup",
       "parts": 1,
-      "props": 8,
+      "props": 10,
       "ported": [
         "vue",
         "svelte",
@@ -294,7 +311,7 @@
       "id": "combobox",
       "component": "Combobox",
       "parts": 26,
-      "props": 145,
+      "props": 147,
       "ported": [
         "vue",
         "svelte",
@@ -634,7 +651,7 @@
       "id": "form",
       "component": "Form",
       "parts": 1,
-      "props": 7,
+      "props": 9,
       "ported": [
         "vue",
         "svelte",
@@ -821,7 +838,7 @@
       "id": "media-player",
       "component": "MediaPlayer",
       "parts": 22,
-      "props": 145,
+      "props": 149,
       "ported": [
         "vue",
         "svelte",
@@ -1025,7 +1042,7 @@
       "id": "number-field",
       "component": "NumberField",
       "parts": 7,
-      "props": 48,
+      "props": 50,
       "ported": [
         "vue",
         "svelte",
@@ -1246,7 +1263,7 @@
       "id": "radio-group",
       "component": "RadioGroup",
       "parts": 1,
-      "props": 12,
+      "props": 14,
       "ported": [
         "vue",
         "svelte",
@@ -1382,7 +1399,7 @@
       "id": "select",
       "component": "Select",
       "parts": 19,
-      "props": 110,
+      "props": 112,
       "ported": [
         "vue",
         "svelte",
@@ -1450,7 +1467,7 @@
       "id": "slider",
       "component": "Slider",
       "parts": 7,
-      "props": 49,
+      "props": 51,
       "ported": [
         "vue",
         "svelte",
@@ -1552,7 +1569,7 @@
       "id": "tabs",
       "component": "Tabs",
       "parts": 5,
-      "props": 27,
+      "props": 29,
       "ported": [
         "vue",
         "svelte",
@@ -1671,7 +1688,7 @@
       "id": "toggle",
       "component": "Toggle",
       "parts": 1,
-      "props": 9,
+      "props": 11,
       "ported": [
         "vue",
         "svelte",
@@ -1688,7 +1705,7 @@
       "id": "toggle-group",
       "component": "ToggleGroup",
       "parts": 1,
-      "props": 10,
+      "props": 12,
       "ported": [
         "vue",
         "svelte",

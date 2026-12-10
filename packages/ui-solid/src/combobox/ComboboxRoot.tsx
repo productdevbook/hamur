@@ -10,6 +10,7 @@ import {
   untrack,
 } from 'solid-js'
 import type { JSX } from '@solidjs/web'
+import type { ActionDetails } from '@hamur/ui-core'
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
 import {
   flattenLeafItems,
@@ -423,6 +424,16 @@ export interface ComboboxRootProps extends ComboboxSharedProps {
   defaultValue?: any
   /** Event handler called when the selected value of the combobox changes. */
   onValueChange?: ((value: any, details: ComboboxChangeEventDetails) => void) | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the combobox shows the new value and its parts have
+   * `data-pending`; when it rejects, the combobox shows the last confirmed value again.
+   */
+  valueChangeAction?:
+    | ((value: any, details: ActionDetails<ComboboxChangeEventDetails>) => unknown)
+    | undefined
+  /** Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`. */
+  onActionError?: ((error: unknown, details: ComboboxChangeEventDetails) => void) | undefined
   /** The input value of the combobox. Use when controlled. */
   inputValue?: string | number | readonly string[] | undefined
   /** The uncontrolled input value of the combobox when it's initially rendered. */

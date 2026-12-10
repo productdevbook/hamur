@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from "bun:test"
-import { realpathSync } from "node:fs"
-import { mkdtemp, rm } from "node:fs/promises"
+import { realpathSync, symlinkSync } from "node:fs"
+import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { Adapter } from "../adapter/types.ts"
+import type { Adapter, AdapterBuildContext } from "../adapter/types.ts"
 import type { HamurContext } from "./context.ts"
-import { islandJsxSteps, islandLibraryPlugins, islandScope, withJsxImportSource } from "./island-plugins.ts"
+import { adapterRoots, fileLibraries, islandJsxSteps, libraryPlugins, withJsxImportSource } from "./island-plugins.ts"
 import { runChain, withChain } from "./transform-chain.ts"
 
 const dirs: string[] = []
@@ -16,54 +16,265 @@ afterEach(async () => {
 type Load = (args: { path: string; namespace: string; loader: string; defer: () => Promise<void> }) => unknown
 type Resolve = (args: { path: string; importer: string; namespace: string }) => unknown
 
-async function setup(adapter: Partial<Adapter> & { plugins?: Adapter["plugins"] }) {
+const adapter = (name: string, extra: Partial<Adapter> = {}): Adapter =>
+  ({ name, extensions: [".tsx", ".jsx"], clientEntry: "", serverEntry: "", peers: [], ...extra }) as Adapter
+
+async function root(): Promise<string> {
   const rootDir = realpathSync(await mkdtemp(join(tmpdir(), "hamur-island-plugins-")))
   dirs.push(rootDir)
-  const serverEntry = join(rootDir, "adapter/server.ts")
-  await Bun.write(serverEntry, "export {};\n")
-  await Bun.write(join(rootDir, "adapter/package.json"), "{}\n")
-  await Bun.write(join(rootDir, "app/islands/Counter.tsx"), "export default () => <b />;\n")
-  const library = {
-    name: "preact",
-    extensions: [".tsx"],
-    clientEntry: "",
-    serverEntry,
-    peers: [],
-    ...adapter,
-  } as Adapter
-  const hamur = {
-    options: { rootDir, srcDir: join(rootDir, "app") },
-    islandLibraries: [library],
+  await Bun.write(join(rootDir, "package.json"), JSON.stringify({ name: "app", dependencies: { react: "*" } }))
+  return rootDir
+}
+
+function context(rootDir: string, framework: Adapter, listed: Adapter[], layers: string[] = []): HamurContext {
+  return {
+    options: {
+      rootDir,
+      srcDir: join(rootDir, "app"),
+      framework: framework.name,
+      layers: layers.map((layer) => ({ rootDir: layer, srcDir: join(layer, "app") })),
+    },
+    adapter: framework,
+    islandLibraries: listed,
   } as unknown as HamurContext
-  const loads: Array<{ constraints: { filter: RegExp }; callback: Load }> = []
-  const resolves: Array<{ constraints: { filter: RegExp }; callback: Resolve }> = []
-  const builder = {
-    onLoad: (constraints: { filter: RegExp }, callback: Load) => void loads.push({ constraints, callback }),
-    onResolve: (constraints: { filter: RegExp }, callback: Resolve) => void resolves.push({ constraints, callback }),
-    config: {},
-  }
-  for (const plugin of islandLibraryPlugins(hamur, {
-    target: "client",
-    dev: false,
-    hmr: false,
+}
+
+async function pkg(dir: string, json: object, files: Record<string, string> = {}) {
+  await Bun.write(join(dir, "package.json"), JSON.stringify(json))
+  for (const [file, text] of Object.entries(files)) await Bun.write(join(dir, file), text)
+}
+
+test("the library of a file: its library folder, a layer's folder, a package's deps, else the framework's", async () => {
+  const rootDir = await root()
+  const layer = join(rootDir, "layers/base")
+  await pkg(layer, { name: "base" })
+  await pkg(join(rootDir, "node_modules/@acme/solid-tags"), {
+    name: "@acme/solid-tags",
+    peerDependencies: { "solid-js": "*" },
+  })
+  await pkg(join(rootDir, "node_modules/@acme/plain"), { name: "@acme/plain" })
+  await pkg(join(rootDir, "node_modules/@acme/kit"), {
+    name: "@acme/kit",
+    dependencies: { react: "*", "solid-js": "*" },
+  })
+  const linked = join(rootDir, "..", `${rootDir.split("/").at(-1)}-solid-kit`)
+  dirs.push(linked)
+  await pkg(linked, { name: "@acme/solid-kit", dependencies: { "solid-js": "*" } }, { "src/Button.tsx": "" })
+  await mkdir(join(rootDir, "node_modules/@acme"), { recursive: true })
+  symlinkSync(linked, join(rootDir, "node_modules/@acme/solid-kit"))
+  const hamur = context(
     rootDir,
-    buildDir: join(rootDir, ".hamur"),
-  }))
-    await plugin.setup(builder as never)
-  const load = async (path: string, namespace = "file") => {
-    for (const { constraints, callback } of loads) {
-      if (!constraints.filter.test(path)) continue
-      const result = await callback({ path, namespace, loader: "tsx", defer: async () => {} })
-      if (result) return result
+    adapter("react"),
+    [adapter("vue", { extensions: [".vue"] }), adapter("solid")],
+    [layer],
+  )
+  const libraries = fileLibraries(hamur)
+  const of = (path: string) => libraries.of(join(rootDir, path))
+  expect(of("app/islands/vue/Accordion.vue")).toBe("vue")
+  expect(of("app/islands/solid/Accordion.tsx")).toBe("solid")
+  expect(of("app/islands/solid/_format.ts")).toBe("solid")
+  expect(of("layers/base/app/islands/solid/Badge.tsx")).toBe("solid")
+  expect(of("app/islands/Counter.tsx")).toBe("react")
+  expect(of("app/pages/index.tsx")).toBe("react")
+  expect(of("app/lib/store.ts")).toBe("react")
+  expect(of("layers/base/app/pages/about.tsx")).toBe("react")
+  expect(of("node_modules/@acme/solid-tags/src/Tag.tsx")).toBe("solid")
+  expect(of("node_modules/@acme/solid-tags/dist/index.js")).toBeUndefined()
+  expect(of("node_modules/@acme/plain/Card.tsx")).toBe("react")
+  expect(of("node_modules/@acme/plain/Card.vue")).toBe("vue")
+  expect(libraries.of(join(linked, "src/Button.tsx"))).toBe("solid")
+  expect(() => of("node_modules/@acme/kit/src/Button.tsx")).toThrow(
+    "HAMUR_E1357 node_modules/@acme/kit/src/Button.tsx: @acme/kit depends on react and solid-js, so Hamur cannot tell which library compiles its .tsx files",
+  )
+  expect(libraries.sees("react", join(rootDir, "app/islands/solid/Accordion.tsx"), "file")).toBe(false)
+  expect(libraries.sees("solid", join(rootDir, "app/pages/index.tsx"), "file")).toBe(false)
+  expect(libraries.sees("react", join(rootDir, "node_modules/@acme/solid-tags/dist/index.js"), "file")).toBe(true)
+  expect(libraries.sees("solid", join(rootDir, "node_modules/@acme/solid-tags/dist/index.js"), "file")).toBe(false)
+  expect(libraries.sees("vue", "vue-style:a.css", "vue-style")).toBe(true)
+})
+
+test("a package's .tsx file in a folder named after a library in use is that library's, the nearest folder first", async () => {
+  const rootDir = await root()
+  const modules = join(rootDir, "node_modules")
+  await pkg(join(modules, "@acme/ui"), {
+    name: "@acme/ui",
+    peerDependencies: { react: "*", "solid-js": "*" },
+  })
+  await pkg(join(modules, "@acme/registry"), { name: "@acme/registry", dependencies: { "@acme/ui-solid": "*" } })
+  await pkg(join(modules, "@acme/solid-only"), { name: "@acme/solid-only", dependencies: { "solid-js": "*" } })
+  const hamur = context(rootDir, adapter("react"), [adapter("solid")])
+  const libraries = fileLibraries(hamur)
+  const of = (path: string) => libraries.of(join(modules, path))
+  expect(of("@acme/ui/react/Button.tsx")).toBe("react")
+  expect(of("@acme/ui/solid/Button.tsx")).toBe("solid")
+  expect(of("@acme/ui/src/solid/parts/Icon.jsx")).toBe("solid")
+  expect(of("@acme/ui/solid/examples/react/Demo.tsx")).toBe("react")
+  expect(of("@acme/ui/solid/styles.ts")).toBeUndefined()
+  expect(of("@acme/registry/solid/Button.tsx")).toBe("solid")
+  expect(of("@acme/registry/react/Button.tsx")).toBe("react")
+  expect(of("@acme/registry/Card.tsx")).toBe("react")
+  expect(of("@acme/solid-only/react/Bridge.tsx")).toBe("react")
+  expect(libraries.sees("react", join(modules, "@acme/ui/solid/Button.tsx"), "file")).toBe(false)
+  expect(libraries.sees("solid", join(modules, "@acme/ui/solid/Button.tsx"), "file")).toBe(true)
+  expect(libraries.sees("solid", join(modules, "@acme/ui/react/Button.tsx"), "file")).toBe(false)
+  expect(() => of("@acme/ui/preact/Button.tsx")).toThrow(
+    "HAMUR_E1357 node_modules/@acme/ui/preact/Button.tsx: @acme/ui depends on react and solid-js, so Hamur cannot tell which library compiles its .tsx files",
+  )
+  expect(() => of("@acme/ui/Button.tsx")).toThrow("HAMUR_E1357")
+})
+
+test("an adapter's package and its library's packages are that library's, so an island library's plugins see them", async () => {
+  const rootDir = await root()
+  const modules = join(rootDir, "node_modules")
+  await pkg(join(modules, "@hamur/adapter-svelte"), {
+    name: "@hamur/adapter-svelte",
+    peerDependencies: { svelte: "*" },
+  })
+  await pkg(join(modules, "@hamur/adapter-react"), { name: "@hamur/adapter-react", peerDependencies: { react: "*" } })
+  await pkg(join(modules, "@hamur/adapter-solid"), {
+    name: "@hamur/adapter-solid",
+    peerDependencies: { "solid-js": "*" },
+  })
+  await pkg(join(modules, "svelte"), { name: "svelte" })
+  await pkg(join(modules, "vue"), { name: "vue" })
+  await pkg(join(modules, "@vue/runtime-core"), { name: "@vue/runtime-core" })
+  await pkg(join(modules, "@acme/plain"), { name: "@acme/plain" })
+  const hamur = context(rootDir, adapter("react"), [
+    adapter("svelte", { extensions: [".svelte"] }),
+    adapter("vue", { extensions: [".vue"] }),
+  ])
+  const libraries = fileLibraries(hamur)
+  const of = (path: string) => libraries.of(join(modules, path))
+  expect(of("@hamur/adapter-svelte/src/blocker.svelte.ts")).toBe("svelte")
+  expect(of("@hamur/adapter-svelte/src/index.ts")).toBe("svelte")
+  expect(of("svelte/src/internal/client/index.js")).toBe("svelte")
+  expect(of("vue/dist/vue.runtime.esm-bundler.js")).toBe("vue")
+  expect(of("@vue/runtime-core/dist/runtime-core.esm-bundler.js")).toBe("vue")
+  expect(of("@hamur/adapter-react/src/index.ts")).toBe("react")
+  expect(of("@hamur/adapter-solid/src/index.ts")).toBeUndefined()
+  expect(of("@acme/plain/index.js")).toBeUndefined()
+  expect(of("@acme/plain/internals/primitive.svelte.ts")).toBe("svelte")
+  expect(of("@acme/plain/internals/primitive.svelte.js")).toBe("svelte")
+  expect(of("@acme/plain/internals/primitive.ts")).toBeUndefined()
+  expect(libraries.sees("svelte", join(modules, "@acme/plain/internals/primitive.svelte.ts"), "file")).toBe(true)
+  expect(libraries.sees("react", join(modules, "@acme/plain/internals/primitive.svelte.ts"), "file")).toBe(false)
+  expect(libraries.sees("svelte", join(modules, "@hamur/adapter-svelte/src/blocker.svelte.ts"), "file")).toBe(true)
+  expect(libraries.sees("react", join(modules, "@hamur/adapter-svelte/src/blocker.svelte.ts"), "file")).toBe(false)
+  expect(libraries.sees("vue", join(modules, "vue/dist/vue.runtime.esm-bundler.js"), "file")).toBe(true)
+})
+
+test("roots and excluded: the framework's srcDirs but the library folders, an island library its folders", async () => {
+  const rootDir = await root()
+  const layer = join(rootDir, "layers/base")
+  const hamur = context(rootDir, adapter("react"), [adapter("solid")], [layer])
+  expect(adapterRoots(hamur, "react")).toEqual({
+    roots: [join(rootDir, "app"), join(layer, "app")],
+    excluded: [join(rootDir, "app/islands/solid"), join(layer, "app/islands/solid")],
+  })
+  expect(adapterRoots(hamur, "solid")).toEqual({
+    roots: [join(rootDir, "app/islands/solid"), join(layer, "app/islands/solid")],
+    excluded: [],
+  })
+})
+
+async function loaded(hamur: HamurContext) {
+  const loads: Array<{ constraints: { filter: RegExp }; callback: Load; plugin: string }> = []
+  const resolves: Array<{ constraints: { filter: RegExp }; callback: Resolve; plugin: string }> = []
+  const contexts: AdapterBuildContext[] = []
+  for (const plugin of libraryPlugins(hamur, (owner) => {
+    const ctx = { target: "client", dev: false, hmr: false, rootDir: "", buildDir: "", name: owner.name } as never
+    contexts.push(ctx)
+    return ctx
+  })) {
+    const builder = {
+      onLoad: (constraints: { filter: RegExp }, callback: Load) =>
+        void loads.push({ constraints, callback, plugin: plugin.name }),
+      onResolve: (constraints: { filter: RegExp }, callback: Resolve) =>
+        void resolves.push({ constraints, callback, plugin: plugin.name }),
+      config: {},
     }
-    return undefined
+    await plugin.setup(builder as never)
   }
-  const step = async (path: string, loaded?: string) => {
-    const steps = islandJsxSteps(library, islandScope(hamur, library)).filter((candidate) =>
-      candidate.sees(path, "file", loaded !== undefined),
+  const load = async (path: string, namespace = "file") => {
+    const ran: string[] = []
+    for (const { constraints, callback, plugin } of loads) {
+      if (!constraints.filter.test(path)) continue
+      if (await callback({ path, namespace, loader: "tsx", defer: async () => {} })) ran.push(plugin)
+    }
+    return ran
+  }
+  return { load, resolves, contexts }
+}
+
+const compiler = (name: string, filter = /\.tsx$/): Bun.BunPlugin => ({
+  name,
+  setup: (build) => void build.onLoad({ filter }, () => ({ contents: "export {};", loader: "js" })),
+})
+
+test("react's plugins never see app/islands/solid/, and solid's never see app/pages/", async () => {
+  const rootDir = await root()
+  const hamur = context(rootDir, adapter("react", { plugins: () => [compiler("react")] }), [
+    adapter("solid", { plugins: () => [compiler("solid")] }),
+  ])
+  const { load } = await loaded(hamur)
+  expect(await load(join(rootDir, "app/pages/index.tsx"))).toEqual(["react"])
+  expect(await load(join(rootDir, "app/components/Card.tsx"))).toEqual(["react"])
+  expect(await load(join(rootDir, "app/islands/Counter.tsx"))).toEqual(["react"])
+  expect(await load(join(rootDir, "app/islands/solid/Counter.tsx"))).toEqual(["solid"])
+})
+
+test("a module a plugin made in its own namespace is never refused", async () => {
+  const rootDir = await root()
+  const hamur = context(rootDir, adapter("react"), [
+    adapter("vue", {
+      plugins: () => [
+        {
+          name: "vue",
+          setup: (build) =>
+            void build.onLoad({ filter: /.*/, namespace: "vue-style" }, () => ({ contents: "a{}", loader: "css" })),
+        },
+      ],
+    }),
+  ])
+  const { load } = await loaded(hamur)
+  expect(await load("vue-style:a.css", "vue-style")).toEqual(["vue"])
+})
+
+test("onResolve runs for an importer of the library and not for a page", async () => {
+  const rootDir = await root()
+  const hamur = context(rootDir, adapter("react"), [
+    adapter("vue", {
+      plugins: () => [
+        { name: "vue", setup: (build) => void build.onResolve({ filter: /^vue$/ }, () => ({ path: "/runtime.js" })) },
+      ],
+    }),
+  ])
+  const resolve = (await loaded(hamur)).resolves[0]!.callback
+  expect(resolve({ path: "vue", importer: join(rootDir, "app/islands/vue/Counter.vue"), namespace: "file" })).toEqual({
+    path: "/runtime.js",
+  })
+  expect(resolve({ path: "vue", importer: join(rootDir, "app/pages/index.tsx"), namespace: "file" })).toBeUndefined()
+})
+
+test("without island libraries the framework's plugins are its own, unwrapped", async () => {
+  const rootDir = await root()
+  const own = compiler("react")
+  expect(libraryPlugins(context(rootDir, adapter("react", { plugins: () => [own] }), []), () => ({}) as never)).toEqual(
+    [own],
+  )
+})
+
+async function preactInReact() {
+  const rootDir = await root()
+  await Bun.write(join(rootDir, "app/islands/preact/Counter.tsx"), "export default () => <b />;\n")
+  const preact = adapter("preact", { jsx: { runtime: "automatic", importSource: "preact" } })
+  const hamur = context(rootDir, adapter("react", { jsx: { runtime: "automatic", importSource: "react" } }), [preact])
+  const step = async (path: string, loadedText?: string) => {
+    const steps = islandJsxSteps(preact, fileLibraries(hamur)).filter((candidate) =>
+      candidate.sees(path, "file", loadedText !== undefined),
     )
     const out = steps.length
-      ? await runChain(steps, loaded ?? (await Bun.file(path).text()), {
+      ? await runChain(steps, loadedText ?? (await Bun.file(path).text()), {
           id: path,
           path,
           namespace: "file",
@@ -75,85 +286,21 @@ async function setup(adapter: Partial<Adapter> & { plugins?: Adapter["plugins"] 
       : undefined
     return out && { contents: out.code, loader: out.loader }
   }
-  return { rootDir, load, step, resolves, library, hamur }
+  return { rootDir, preact, hamur, step }
 }
 
-test("a library's onLoad runs for the files under app/islands/ and for nothing else of the app", async () => {
-  const seen: string[] = []
-  const { rootDir, load } = await setup({
-    plugins: () => [
-      {
-        name: "fake",
-        setup: (build) =>
-          void build.onLoad(
-            { filter: /\.tsx$/ },
-            ({ path }) => (seen.push(path), { contents: "export {};", loader: "js" }),
-          ),
-      },
-    ],
-  })
-  expect(await load(join(rootDir, "app/pages/index.tsx"))).toBeUndefined()
-  expect(await load(join(rootDir, "app/components/Card.tsx"))).toBeUndefined()
-  expect(seen).toEqual([])
-  expect(await load(join(rootDir, "app/islands/Counter.tsx"))).toEqual({ contents: "export {};", loader: "js" })
-  expect(await load(join(rootDir, "node_modules/x/index.tsx"))).toEqual({ contents: "export {};", loader: "js" })
-  expect(await load(join(rootDir, "adapter/Island.tsx"))).toEqual({ contents: "export {};", loader: "js" })
-  expect(seen).toEqual([
-    join(rootDir, "app/islands/Counter.tsx"),
-    join(rootDir, "node_modules/x/index.tsx"),
-    join(rootDir, "adapter/Island.tsx"),
-  ])
-})
-
-test("a module the plugin made in its own namespace is never refused", async () => {
-  const { load } = await setup({
-    plugins: () => [
-      {
-        name: "fake",
-        setup: (build) =>
-          void build.onLoad({ filter: /.*/, namespace: "fake-style" }, () => ({ contents: "a{}", loader: "css" })),
-      },
-    ],
-  })
-  expect(await load("fake-style:a.css", "fake-style")).toEqual({ contents: "a{}", loader: "css" })
-})
-
-test("onResolve runs for an importer under app/islands/ and not for a page", async () => {
-  const { rootDir, resolves } = await setup({
-    plugins: () => [
-      { name: "fake", setup: (build) => void build.onResolve({ filter: /^vue$/ }, () => ({ path: "/runtime.js" })) },
-    ],
-  })
-  const resolve = resolves[0]!.callback
-  expect(resolve({ path: "vue", importer: join(rootDir, "app/islands/Counter.tsx"), namespace: "file" })).toEqual({
-    path: "/runtime.js",
-  })
-  expect(resolve({ path: "vue", importer: join(rootDir, "app/pages/index.ts"), namespace: "file" })).toBeUndefined()
-})
-
-test("an island of a library with JSX settings gets its import source, from the plugin's result or from the file", async () => {
-  const jsx = { runtime: "automatic" as const, importSource: "preact" }
-  const compiled = await setup({
-    jsx,
-    plugins: () => [
-      {
-        name: "fake",
-        setup: (build) =>
-          void build.onLoad({ filter: /\.tsx$/ }, () => ({ contents: "const a = <b />;", loader: "tsx" })),
-      },
-    ],
-  })
-  expect(await compiled.load(join(compiled.rootDir, "app/islands/Counter.tsx"))).toEqual({
-    contents: "/** @jsxImportSource preact */ const a = <b />;",
-    loader: "tsx",
-  })
-  const plain = await setup({ jsx })
-  expect(await plain.load(join(plain.rootDir, "app/islands/Counter.tsx"))).toBeUndefined()
-  expect(await plain.step(join(plain.rootDir, "app/islands/Counter.tsx"))).toEqual({
+test("a JSX file of a library that is not the framework gets its import source; the framework's files do not", async () => {
+  const { rootDir, step, hamur } = await preactInReact()
+  expect(await step(join(rootDir, "app/islands/preact/Counter.tsx"))).toEqual({
     contents: "/** @jsxImportSource preact */ export default () => <b />;\n",
     loader: "tsx",
   })
-  expect(await plain.step(join(plain.rootDir, "app/pages/index.tsx"))).toBeUndefined()
+  expect(await step(join(rootDir, "app/islands/preact/Counter.tsx"), "export default () => <i />;\n")).toEqual({
+    contents: "/** @jsxImportSource preact */ export default () => <i />;\n",
+    loader: "tsx",
+  })
+  expect(await step(join(rootDir, "app/pages/index.tsx"), "x")).toBeUndefined()
+  expect(islandJsxSteps(hamur.adapter, fileLibraries(hamur))).toEqual([])
 })
 
 test("a source with its own JSX pragma keeps it", () => {
@@ -163,17 +310,8 @@ test("a source with its own JSX pragma keeps it", () => {
   expect(withJsxImportSource("x", "preact")).toBe("/** @jsxImportSource preact */ x")
 })
 
-test("an island another plugin loaded as JSX still gets its import source", async () => {
-  const plain = await setup({ jsx: { runtime: "automatic", importSource: "preact" } })
-  const island = join(plain.rootDir, "app/islands/Counter.tsx")
-  expect(await plain.step(island, "export default () => <i />;\n")).toEqual({
-    contents: "/** @jsxImportSource preact */ export default () => <i />;\n",
-    loader: "tsx",
-  })
-})
-
 test("an island a user /\\.tsx$/ plugin loads is bundled with its library's JSX import source", async () => {
-  const { rootDir, library, hamur } = await setup({ jsx: { runtime: "automatic", importSource: "preact" } })
+  const { rootDir, preact, hamur } = await preactInReact()
   const user: Bun.BunPlugin = {
     name: "user-tsx",
     setup: (build) =>
@@ -182,13 +320,13 @@ test("an island a user /\\.tsx$/ plugin loads is bundled with its library's JSX 
         loader: "tsx",
       })),
   }
-  const plugins = withChain(islandJsxSteps(library, islandScope(hamur, library)), [user], {
+  const plugins = withChain(islandJsxSteps(preact, fileLibraries(hamur)), [user], {
     target: "client",
     dev: false,
     rootDir,
   })
   const result = await Bun.build({
-    entrypoints: [join(rootDir, "app/islands/Counter.tsx")],
+    entrypoints: [join(rootDir, "app/islands/preact/Counter.tsx")],
     target: "browser",
     jsx: { runtime: "automatic" },
     external: ["preact", "preact/*", "react", "react/*"],

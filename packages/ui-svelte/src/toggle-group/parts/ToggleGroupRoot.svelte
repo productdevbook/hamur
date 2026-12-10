@@ -6,9 +6,9 @@
   import type { ToggleGroupRootProps } from '../types'
   import { toggleGroupPrimitive as primitive } from '@hamur/ui-dom/toggle-group'
 
-  let { value = $bindable(), value: valueProp, defaultValue, onValueChange, disabled, orientation, loopFocus, multiple, ref = $bindable(null), ...rest }: ToggleGroupRootProps<Value> = $props()
+  let { value = $bindable(), value: valueProp, defaultValue, onValueChange, valueChangeAction, onActionError, disabled, orientation, loopFocus, multiple, ref = $bindable(null), ...rest }: ToggleGroupRootProps<Value> = $props()
   const uid = $props.id()
-  const options = () => ({ value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next }, disabled, orientation, loopFocus, multiple })
+  const options = () => ({ value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next }, valueChangeAction: valueChangeAction as any, onActionError, disabled, orientation, loopFocus, multiple })
   const instance = usePrimitive(primitive, options, uid)
   provideInstance(instance)
   const hooked = useToggleGroup(instance, uid, options, () => rest)

@@ -7,6 +7,9 @@ import type { NumberFieldView } from '@hamur/ui-dom/number-field'
 import { defineControl } from '../internals/form'
 import { ELEMENT_PREFIX } from '../internals/prefix'
 import { textControl } from '../internals/text'
+import { enableActions } from '@hamur/ui-core/action'
+
+enableActions()
 
 const parts = defineControl(numberFieldPrimitive, numberFieldTags, {
   parts: {
@@ -37,7 +40,15 @@ const parts = defineControl(numberFieldPrimitive, numberFieldTags, {
 })
 
 /** A numeric input with increment and decrement buttons and a scrub area: `<hamur-number-field>`. */
-export const NumberField = {
+export const NumberField: {
+  Root: typeof parts.Root
+  Group: typeof parts.Group
+  Input: typeof parts.Control
+  Increment: typeof parts.Increment
+  Decrement: typeof parts.Decrement
+  ScrubArea: typeof parts.ScrubArea
+  ScrubAreaCursor: typeof parts.ScrubAreaCursor
+} = {
   Root: parts.Root,
   Group: parts.Group,
   Input: parts.Control,

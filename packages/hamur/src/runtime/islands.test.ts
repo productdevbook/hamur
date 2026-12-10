@@ -2,18 +2,25 @@ import { expect, test } from "bun:test"
 import type { AdapterIslandEntry, IslandContext } from "../adapter/types.ts"
 import { can, mergeDecisions, noteCall } from "../app/authz.ts"
 import { stringify } from "../shared/serialize.ts"
+import { createAppContext, type AppContext } from "../app/app.ts"
+import { createHead } from "../app/head.ts"
+import { createState } from "../app/state.ts"
 import {
+  defineIslands,
   hydrateElement,
   islandContext,
   islandSlots,
   releaseElement,
   serverMarked,
+  startIslands,
   swappedIslandContext,
+  type SwapHost,
 } from "./islands.ts"
 
 const element = (attributes: Record<string, string>) =>
   ({
     isConnected: true,
+    childNodes: [],
     getAttribute: (name: string) => attributes[name] ?? null,
     querySelectorAll: () => [],
   }) as unknown as Element
@@ -109,6 +116,7 @@ test("an island removed while its chunk loads, as by a swap, is never hydrated",
     const attributes: Record<string, string> = { uid: "i0", component: "#hamur-chunk/islands/Counter", on }
     const el = {
       isConnected: true,
+      childNodes: [],
       getAttribute: (name: string) => attributes[name] ?? null,
       querySelectorAll: () => [],
     } as unknown as { isConnected: boolean } & Element
@@ -199,6 +207,7 @@ function slotted(attributes: Record<string, string>, slots: Array<[string | null
   const inner = {} as Element
   const island = {
     isConnected: true,
+    childNodes: [],
     getAttribute: (name: string) => attributes[name] ?? null,
     querySelectorAll: (selector: string) =>
       selector === "hamur-slot"
@@ -301,6 +310,7 @@ test("an island element that left the document is unmounted, one moved back with
     get isConnected() {
       return connected.lazy
     },
+    childNodes: [],
     getAttribute: (name: string) => attributes[name] ?? null,
     querySelectorAll: () => [],
   } as unknown as Element
@@ -331,6 +341,7 @@ test("an island waiting on its directive hydrates with the props the server rend
   }
   const lazy = {
     isConnected: true,
+    childNodes: [],
     getAttribute: (name: string) => attributes[name] ?? null,
     querySelectorAll: () => [],
   } as unknown as Element
@@ -454,3 +465,269 @@ test("a module's directive gets its options as the serializer's text parses them
   expect(loaded).toEqual(["#hamur-chunk/island-directives/hover", "#hamur-chunk/islands/Counter"])
   expect(calls).toEqual([["hydrate", Counter, {}]])
 })
+
+/** A stand-in for `<hamur-island>`: attributes, children holding one server node, connected. */
+class FakeIsland {
+  attributes = new Map<string, string>()
+  childNodes: object[] = [{ server: true }]
+  isConnected = true
+  getAttribute(name: string): string | null {
+    return this.attributes.get(name) ?? null
+  }
+  hasAttribute(name: string): boolean {
+    return this.attributes.has(name)
+  }
+  setAttribute(name: string, value: string): void {
+    this.attributes.set(name, value)
+  }
+  removeAttribute(name: string): void {
+    this.attributes.delete(name)
+  }
+  replaceChildren(...nodes: object[]): void {
+    this.childNodes = nodes
+  }
+  querySelectorAll(): never[] {
+    return []
+  }
+}
+
+interface IslandElement extends FakeIsland {
+  connectedCallback(): void
+  disconnectedCallback(): void
+  attributeChangedCallback?(name: string, before: string | null, after: string | null): void
+}
+
+/**
+ * Runs `body` on a page with the globals the islands runtime reads, `<hamur-island>` defined by the runtime `body` starts; `make`
+ * connects an element of it, and `reports` holds each `app:error` info and each logged message of the page's app.
+ */
+async function onIslandPage(
+  body: (page: {
+    make(attributes: Record<string, string>): IslandElement
+    reports: { infos: unknown[]; logged: string[] }
+    settle(): Promise<void>
+  }) => Promise<void>,
+): Promise<void> {
+  const g = globalThis as Record<string, unknown>
+  const names = ["HTMLElement", "customElements", "document", "window", "location", "reportError"]
+  const saved = new Map(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const))
+  let defined: (new () => IslandElement) | undefined
+  const reports = { infos: [] as unknown[], logged: [] as string[] }
+  const values: Record<string, unknown> = {
+    HTMLElement: FakeIsland,
+    customElements: {
+      get: () => defined,
+      define: (_name: string, element: new () => IslandElement) => void (defined = element),
+    },
+    document: {
+      getElementById: () => null,
+      querySelector: () => ({}),
+      querySelectorAll: () => [],
+      head: null,
+      addEventListener: () => {},
+    },
+    window: { addEventListener: () => {} },
+    location: { href: "http://localhost/" },
+    reportError: (error: Error) => void reports.logged.push(`${error.message} (${(error.cause as Error).message})`),
+  }
+  for (const name of names) Object.defineProperty(g, name, { value: values[name], configurable: true, writable: true })
+  try {
+    await body({
+      make(attributes) {
+        const el = new defined!()
+        for (const [name, value] of Object.entries({
+          uid: "i0",
+          ssr: "",
+          props: stringify({}, "props"),
+          ...attributes,
+        }))
+          el.setAttribute(name, value)
+        el.connectedCallback()
+        return el
+      },
+      reports,
+      settle: () => Bun.sleep(5),
+    })
+  } finally {
+    for (const [name, descriptor] of saved)
+      if (descriptor) Object.defineProperty(g, name, descriptor)
+      else delete g[name]
+  }
+}
+
+function pageApp(reports: { infos: unknown[] }): AppContext {
+  const app = createAppContext({ state: createState(), config: { public: {} }, head: createHead() })
+  app.hooks.hook("app:error", (_error, info) => void reports.infos.push(info))
+  return app
+}
+
+/** An island entry whose `hydrateIsland` and `mountIsland` fail for `Broken` as `fail` says, recording each call. */
+function failingEntry(fail: (call: "hydrate" | "mount") => unknown) {
+  const calls: string[] = []
+  const entry: AdapterIslandEntry = {
+    hydrateIsland: (el) => {
+      calls.push(`hydrate ${el.getAttribute("component")}`)
+      if (el.getAttribute("component")!.endsWith("Broken")) return fail("hydrate") as Promise<void>
+    },
+    mountIsland: (el) => {
+      calls.push(`mount ${el.getAttribute("component")}`)
+      if (el.getAttribute("component")!.endsWith("Broken")) return fail("mount") as Promise<void>
+    },
+    unmountIsland: (el) => void calls.push(`unmount ${el.getAttribute("component")}`),
+    updateIsland: (el) => void calls.push(`update ${el.getAttribute("component")}`),
+  }
+  return { entry, calls }
+}
+
+const thrower = (message: string) => () => {
+  throw new Error(message)
+}
+
+for (const [label, fail, on, phase] of [
+  ["hydrateIsland that throws", thrower("hydrate broke"), "load", "hydrate"],
+  ["hydrateIsland that rejects", () => Promise.reject(new Error("hydrate broke")), "load", "hydrate"],
+  ['mountIsland of on="only"', thrower("mount broke"), "only", "mount"],
+] as const)
+  test(`${label} is one island report, the island gets its server nodes back, and another island still hydrates`, () =>
+    onIslandPage(async ({ make, reports, settle }) => {
+      const { entry, calls } = failingEntry(fail)
+      const app = pageApp(reports)
+      defineIslands({ app }, async (specifier) =>
+        specifier.includes("island-libraries/") ? (entry as never) : { default: () => {} },
+      )
+      const broken = make({ component: "#hamur-chunk/islands/react/Broken", library: "react", on })
+      broken.replaceChildren({ client: true })
+      await settle()
+      make({ component: "#hamur-chunk/islands/react/Counter", library: "react" })
+      await settle()
+      expect(reports.infos).toEqual([{ source: "island", island: "react/Broken" }])
+      expect(reports.logged).toEqual([`Island react/Broken failed to ${phase} (${phase} broke)`])
+      expect(broken.childNodes).toEqual([{ server: true }])
+      expect(calls).toEqual([
+        `${phase} #hamur-chunk/islands/react/Broken`,
+        "unmount #hamur-chunk/islands/react/Broken",
+        "hydrate #hamur-chunk/islands/react/Counter",
+      ])
+      broken.attributeChangedCallback!("props", stringify({}, "props"), stringify({ start: 2 }, "props"))
+      await settle()
+      expect(calls.filter((call) => call.startsWith("update"))).toEqual([])
+    }))
+
+test("an island chunk that fails to import and a directive that throws are each one island report", () =>
+  onIslandPage(async ({ make, reports, settle }) => {
+    const { entry, calls } = failingEntry(() => {})
+    const app = pageApp(reports)
+    defineIslands({ app }, async (specifier) => {
+      if (specifier.includes("island-libraries/")) return entry as never
+      if (specifier.endsWith("islands/vue/Missing")) throw new TypeError("Failed to fetch dynamically imported module")
+      if (specifier.includes("island-directives/")) return { default: thrower("directive broke") }
+      return { default: () => {} }
+    })
+    make({ component: "#hamur-chunk/islands/vue/Missing", library: "vue", uid: "i1" })
+    make({ component: "#hamur-chunk/islands/vue/Lazy", library: "vue", uid: "i2", on: "visible" })
+    make({ component: "#hamur-chunk/islands/vue/Counter", library: "vue", uid: "i3" })
+    await settle()
+    expect(reports.infos).toHaveLength(2)
+    expect(reports.infos).toContainEqual({ source: "island", island: "vue/Missing" })
+    expect(reports.infos).toContainEqual({ source: "island", island: "vue/Lazy" })
+    expect(reports.logged.sort()).toEqual([
+      "Island vue/Lazy failed to hydrate (directive broke)",
+      "Island vue/Missing failed to hydrate (Failed to fetch dynamically imported module)",
+    ])
+    expect(calls).toEqual(["hydrate #hamur-chunk/islands/vue/Counter"])
+  }))
+
+test("updateIsland that throws for a swap is one island report, and the failed island is not updated again", () =>
+  onIslandPage(async ({ reports, settle }) => {
+    const updates: unknown[] = []
+    let host: SwapHost | undefined
+    startIslands(
+      {
+        adapter: {
+          hydrateIsland: () => {},
+          mountIsland: () => {},
+          unmountIsland: () => {},
+          updateIsland: (_el, props) => {
+            updates.push(props)
+            throw new Error("update broke")
+          },
+        },
+        serverIslands: (app) => void app.hooks.hook("app:error", (_error, info) => void reports.infos.push(info)),
+      },
+      async () => ({ default: (given: SwapHost) => void (host = given) }),
+    )
+    await settle()
+    const el = new FakeIsland()
+    el.setAttribute("component", "#hamur-chunk/islands/Player")
+    host!.updateIsland!(el as unknown as Element, { track: "two" })
+    host!.updateIsland!(el as unknown as Element, { track: "three" })
+    await settle()
+    expect(updates).toEqual([{ track: "two" }])
+    expect(reports.infos).toEqual([{ source: "island", island: "Player" }])
+    expect(reports.logged).toEqual(["Island Player failed to update (update broke)"])
+  }))
+
+/** Takes `el` out of the document and puts it back after the runtime's microtask, as a failed island's write-back of its nodes does. */
+async function putBack(el: IslandElement, settle: () => Promise<void>): Promise<void> {
+  el.isConnected = false
+  el.disconnectedCallback()
+  await settle()
+  el.isConnected = true
+  el.connectedCallback()
+  await settle()
+}
+
+test("an island unmounted as it left the document mounts again when it is put back, on a full page and on an island page", async () => {
+  await onIslandPage(async ({ make, reports, settle }) => {
+    const { entry, calls } = failingEntry(() => {})
+    defineIslands({ app: pageApp(reports) }, async (specifier) =>
+      specifier.includes("island-libraries/") ? (entry as never) : { default: () => {} },
+    )
+    const el = make({ component: "#hamur-chunk/islands/vue/Counter", library: "vue" })
+    await settle()
+    await putBack(el, settle)
+    expect(calls).toEqual([
+      "hydrate #hamur-chunk/islands/vue/Counter",
+      "unmount #hamur-chunk/islands/vue/Counter",
+      "mount #hamur-chunk/islands/vue/Counter",
+    ])
+    expect(el.hasAttribute("ssr")).toBe(false)
+  })
+  await onIslandPage(async ({ make, settle }) => {
+    const { entry, calls } = failingEntry(() => {})
+    startIslands({ adapter: entry }, async () => ({ default: () => {} }))
+    const el = make({ component: "#hamur-chunk/islands/Counter" })
+    await settle()
+    await putBack(el, settle)
+    el.isConnected = false
+    el.disconnectedCallback()
+    el.isConnected = true
+    el.connectedCallback()
+    await settle()
+    expect(calls).toEqual([
+      "hydrate #hamur-chunk/islands/Counter",
+      "unmount #hamur-chunk/islands/Counter",
+      "mount #hamur-chunk/islands/Counter",
+    ])
+  })
+})
+
+test("an update that fails gives the element back the nodes from just before that update", () =>
+  onIslandPage(async ({ make, reports, settle }) => {
+    const { entry } = failingEntry(() => {})
+    entry.updateIsland = (el) => {
+      el.replaceChildren({ half: true } as never)
+      throw new Error("update broke")
+    }
+    defineIslands({ app: pageApp(reports) }, async (specifier) =>
+      specifier.includes("island-libraries/") ? (entry as never) : { default: () => {} },
+    )
+    const el = make({ component: "#hamur-chunk/islands/vue/Counter", library: "vue" })
+    await settle()
+    const rendered = { rendered: true }
+    el.replaceChildren(rendered)
+    el.attributeChangedCallback!("props", stringify({}, "props"), stringify({ start: 2 }, "props"))
+    await settle()
+    expect(reports.logged).toEqual(["Island vue/Counter failed to update (update broke)"])
+    expect(el.childNodes).toEqual([rendered])
+  }))

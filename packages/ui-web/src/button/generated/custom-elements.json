@@ -72,6 +72,22 @@
               "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
               "attribute": "native-button",
               "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "clickAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run on click, after `onClick`, with the click event and its details, which carry a `signal`. While its promise is pending, the button has `data-pending`, `aria-disabled` and ignores further clicks, and stays focusable."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `clickAction` fails. Without it, the error is reported with `reportError`."
             }
           ],
           "events": []

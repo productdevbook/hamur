@@ -69,6 +69,8 @@ test.each([
   ["javascript", click, anchor("javascript:void(0)"), "protocol"],
   ["same-page hash", click, anchor("#section"), "hash"],
   ["same-page hash with path", click, anchor("/home?a=1#section"), "hash"],
+  ["same-page empty hash", click, anchor("#"), "hash"],
+  ["same-page empty hash with path", click, anchor("/home?a=1#"), "hash"],
 ] as const)("%s is a normal browser load", (_name, event, link, reason) => {
   expect(decideIntercept(event, link, ctx)).toEqual({ intercept: false, reason })
 })

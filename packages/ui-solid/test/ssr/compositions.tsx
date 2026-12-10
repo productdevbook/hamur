@@ -66,6 +66,7 @@ import { PreviewCard } from '../../src/preview-card'
 import { Progress } from '../../src/progress'
 import { ProgressGroup } from '../../src/progress-group'
 import { QrCode } from '../../src/qr-code'
+import { AgentAvatar } from '../../src/agent-avatar'
 import { Scheduler } from '../../src/scheduler'
 import { Listbox } from '../../src/listbox'
 import { Radio } from '../../src/radio'
@@ -1127,6 +1128,14 @@ export const compositions: Record<string, Composition> = {
           <span aria-hidden="true">↓</span>
         </QrCode.DownloadTrigger>
       </QrCode.Root>
+    ),
+  },
+  AgentAvatar: {
+    covers: ['agent-avatar'],
+    render: () => (
+      <AgentAvatar.Root state="thinking" name="Researcher">
+        <AgentAvatar.Face />
+      </AgentAvatar.Root>
     ),
   },
   Radio: {

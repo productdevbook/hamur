@@ -1,5 +1,7 @@
 'use client'
 import * as React from 'react'
+import { setActionScope } from '@hamur/ui-core/action'
+import type { ActionDetails } from '@hamur/ui-core/action'
 import { rovingCompositeList, rovingCompositeRoot } from '@hamur/ui-dom/roving-focus'
 import { tabsPrimitive, tabsTags } from '@hamur/ui-dom/tabs'
 import type { TabsApi } from '@hamur/ui-dom/tabs'
@@ -46,6 +48,9 @@ const tabsRoot: RootCapability = (instance, _options, props) => {
 }
 
 export const tabsParts = createParts(tabsPrimitive, tabsTags, tabsRoot)
+
+// An action prop runs in a Transition, as React's `*Action` props do (decision 210, row 18).
+setActionScope(React.startTransition)
 const InstanceContext = instanceContext(tabsPrimitive)
 
 /** Whether a part is placed within a `Tabs.List`. */
@@ -95,6 +100,14 @@ export interface TabsRootState {
    * The direction used for tab activation.
    */
   tabActivationDirection: TabsTab.ActivationDirection
+  /**
+   * Whether a `valueChangeAction` run is pending or waiting.
+   */
+  pending: boolean
+  /**
+   * The reason the last `valueChangeAction` run failed, until the next change starts.
+   */
+  actionError: unknown
 }
 
 export interface TabsRootProps extends BaseUIComponentProps<'div', TabsRootState> {
@@ -135,6 +148,24 @@ export interface TabsRootProps extends BaseUIComponentProps<'div', TabsRootState
   onValueChange?:
     | ((value: TabsTab.Value, eventDetails: TabsRoot.ChangeEventDetails) => void)
     | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. It runs for a change the user makes, not for an automatic fallback. While its
+   * promise is pending, the tabs show the new value and their parts have `data-pending`; when it
+   * rejects, the tabs show the last confirmed value again.
+   * It runs inside `startTransition`.
+   */
+  valueChangeAction?:
+    | ((
+        value: TabsTab.Value,
+        eventDetails: ActionDetails<TabsRoot.ChangeEventDetails>,
+      ) => unknown | Promise<unknown>)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?: ((error: unknown, eventDetails: TabsRoot.ChangeEventDetails) => void) | undefined
 }
 
 export type TabsRootChangeEventReason =

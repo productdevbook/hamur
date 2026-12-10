@@ -90,6 +90,10 @@ Set `cloudflare.env` to the name of an entry of `env` in your `wrangler.json`. T
 
 @include samples/wrangler-env.jsonc
 
+## Paths in your config
+
+Wrangler reads a relative path against the folder of the config file it is given, and the deploy command is given `.output/wrangler.json`. So the build rewrites each relative path of your own config to resolve from `.output/` to the same file or folder: `base_dir`, `tsconfig`, `build.cwd`, `build.watch_dir`, `site.bucket`, `site.entry-point`, the `text_blobs`, `data_blobs` and `wasm_modules` tables, `migrations_dir` and `migrations_pattern` of a `d1_databases` entry, and the Dockerfile and build context of a container. An absolute path and a container image that is not a file stay as written, so `"migrations_dir": "../layer/migrations"` still names the layer's folder.
+
 ## Bound resources
 
 A D1 database of `@hamur/db`, the R2 bucket of `@hamur/blob` and the namespaces and buckets of `cloudflare-kv` and `cloudflare-r2` storage mounts are bindings. Hamur writes their `d1_databases`, `r2_buckets` and `kv_namespaces` entries into `.output/wrangler.json` when it knows the id: `cloudflare.bindings.<NAME>.id` in the config, else the environment variable `HAMUR_CF_<NAME>_ID` (the name upper-cased, each character outside `A-Z0-9_` turned into `_`, so `my-kv` reads `HAMUR_CF_MY_KV_ID`; an R2 id is the bucket name). A D1 entry also gets the `migrations_dir` of your migrations. An entry in your own `wrangler.json` for the same binding is kept as written and no id is read. A name that another kind of binding, a `vars` key or a durable object already uses fails the build for D1 and `blob`.

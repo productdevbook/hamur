@@ -1,3 +1,7 @@
+import { enableActions } from '@hamur/ui-core/action'
+
+enableActions()
+
 export * as Slider from './parts/index.parts'
 export type {
   SliderRootProps,

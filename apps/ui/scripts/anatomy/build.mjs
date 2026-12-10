@@ -56,6 +56,7 @@ const anatomy = {
   'json-tree-view': [K.jsonTreeViewCover, K.jsonTreeViewDrawing],
   listbox: [K.listboxCover, K.listboxDrawing],
   marquee: [K.marqueeCover, K.marqueeDrawing],
+  'agent-avatar': [K.agentAvatarCover, K.agentAvatarDrawing],
   'live-announcer': [K.liveAnnouncerCover, K.liveAnnouncerDrawing],
   'masked-input': [K.maskedInputCover, K.maskedInputDrawing],
   'media-player': [K.mediaPlayerCover, K.mediaPlayerDrawing],

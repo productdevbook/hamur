@@ -36,6 +36,66 @@ async function app(files: Record<string, string>): Promise<string> {
   return root
 }
 
+const PACKAGE = {
+  "fields/package.json": JSON.stringify({
+    name: "fields-package",
+    exports: { ".": "./src/index.ts" },
+    peerDependencies: { "@angular/core": "*" },
+  }),
+  "fields/tsconfig.json": JSON.stringify({
+    compilerOptions: { target: "ES2022", experimentalDecorators: true, useDefineForClassFields: false },
+  }),
+  "fields/src/index.ts": `export { Fields } from "./Fields"\n`,
+  "fields/src/Fields.ts": `import { Component } from "@angular/core"
+
+@Component({ selector: "fields-label", template: "<p>{{ label() }}</p>", providers: [{ provide: "self", useValue: Fields }] })
+export class Fields {
+  private text: string | undefined
+
+  label(): string {
+    return this.text ?? ""
+  }
+}
+`,
+}
+
+/** An app and, beside it in the folder whose `node_modules` links it, a source package with a `tsconfig.json` of its own options. */
+async function appWithPackage(manifest?: object): Promise<string> {
+  const base = await mkdtemp(join(tmpdir(), "hamur-angular-package-"))
+  dirs.push(base)
+  const files = manifest ? { ...PACKAGE, "fields/package.json": JSON.stringify(manifest) } : PACKAGE
+  for (const [file, text] of Object.entries(files)) {
+    await mkdir(dirname(join(base, file)), { recursive: true })
+    await writeFile(join(base, file), text)
+  }
+  await mkdir(join(base, "node_modules"))
+  await symlink(join(base, "fields"), join(base, "node_modules/fields-package"))
+  await symlink(join(FIXTURE, "node_modules/@angular"), join(base, "node_modules/@angular"))
+  const root = join(base, "app")
+  await mkdir(join(root, "app/pages"), { recursive: true })
+  await symlink(join(FIXTURE, "node_modules"), join(root, "node_modules"))
+  await writeFile(
+    join(root, "app/pages/index.ts"),
+    `import { Component } from "@angular/core"
+import { Fields } from "fields-package"
+
+@Component({ imports: [Fields], template: "<fields-label />" })
+export default class Home {
+  note: string | undefined
+}
+`,
+  )
+  return root
+}
+
+async function emitted(step: ReturnType<typeof compileStep>, file: string): Promise<string> {
+  const result = await step.transform(await Bun.file(file).text(), load(file))
+  if (!result || typeof result !== "object") throw new Error(`no emit for ${file}`)
+  return result.code
+}
+
+const FIELD = (name: string) => new RegExp(`^\\s*${name};$`, "m")
+
 test("a fixture page compiles ahead of time and its server module exports a class with ɵcmp", async () => {
   const page = join(FIXTURE, "app/pages/index.ts")
   const result = await compileStep(context(FIXTURE)).transform(await Bun.file(page).text(), load(page))
@@ -150,3 +210,70 @@ test("a client component file that default-exports no @Component class is HAMUR_
     "HAMUR_E4608 app/components/Chart.client.ts: a .client component must default-export a class with @Component",
   )
 }, 60_000)
+
+test("a source package is compiled with the options of its own tsconfig.json and the app with its own", async () => {
+  const root = await appWithPackage()
+  const step = compileStep(context(root))
+  const page = await emitted(step, join(root, "app/pages/index.ts"))
+  const fields = await emitted(step, join(root, "../fields/src/Fields.ts"))
+  expect(page).toMatch(FIELD("note"))
+  expect(fields).toContain("ɵɵdefineComponent")
+  expect(fields).not.toMatch(FIELD("text"))
+}, 120_000)
+
+test("a package that lists @angular/core only in devDependencies fails the client build with HAMUR_E4612", async () => {
+  const root = await appWithPackage({
+    name: "fields-package",
+    exports: { ".": "./src/index.ts" },
+    devDependencies: { "@angular/core": "*" },
+  })
+  const step = compileStep({ ...context(root), target: "client" })
+  const file = join(root, "../fields/src/Fields.ts")
+  const error = await Promise.resolve(step.transform(await Bun.file(file).text(), load(file))).then(
+    () => undefined,
+    (thrown: unknown) => thrown,
+  )
+  expect((error as Error | undefined)?.message).toStartWith("HAMUR_E4612 fields-package: ")
+  expect((error as Error).message).toContain("../fields/src/Fields.ts")
+  expect((error as Error).message).toContain("peerDependencies")
+}, 120_000)
+
+test("a build error of the program is thrown once and the other modules go on unchanged", async () => {
+  const root = await app({
+    "app/pages/bad.ts": `import { Component } from "@angular/core"
+
+@Component({ template: \`<div [foo]="1"></div>\` })
+export default class Bad {}
+`,
+    "app/pages/other.ts": `import { Component } from "@angular/core"
+
+@Component({ template: "<p></p>" })
+export default class Other {}
+`,
+  })
+  const step = compileStep(context(root))
+  const bad = join(root, "app/pages/bad.ts")
+  const other = join(root, "app/pages/other.ts")
+  await expect(Promise.resolve(step.transform("", load(bad)))).rejects.toThrow("HAMUR_E4605")
+  expect(await step.transform("", load(other))).toBeUndefined()
+}, 60_000)
+
+test("the HAMUR_E4612 path is relative to the real project root when the project is reached through a symlink", async () => {
+  const root = await appWithPackage({
+    name: "fields-package",
+    exports: { ".": "./src/index.ts" },
+    devDependencies: { "@angular/core": "*" },
+  })
+  const link = `${dirname(root)}-link`
+  dirs.push(link)
+  await symlink(dirname(root), link)
+  const linked = join(link, "app")
+  const step = compileStep({ ...context(linked), target: "client" })
+  const file = join(link, "fields/src/Fields.ts")
+  const error = await Promise.resolve(step.transform(await Bun.file(file).text(), load(file))).then(
+    () => undefined,
+    (thrown: unknown) => thrown,
+  )
+  expect((error as Error | undefined)?.message).toContain(" ../fields/src/Fields.ts has Angular decorators")
+  expect((error as Error).message).toContain("../fields/package.json")
+}, 120_000)

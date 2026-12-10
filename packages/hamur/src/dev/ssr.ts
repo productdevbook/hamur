@@ -239,6 +239,7 @@ function registerEntry(hamur: HamurContext, devBindings: DevBindingsOptions | un
       `import errorPage from "#hamur/error-page";`,
       `import "#hamur/transport";`,
       `import "#hamur/params";`,
+      `import "#hamur/route-paths";`,
       `import "#hamur/search-codec";`,
       `import "#hamur/reroute";`,
       `import redirects from "#hamur/redirects";`,
@@ -599,15 +600,17 @@ export function createSsrWorkers(
             env: workerEnv(hamur),
             stdio: ["ignore", "inherit", "inherit"],
             ipc: (message: WorkerMessage) => onMessage(message),
-            onExit: (_proc, code) => {
-              generation.exited = true
-              for (const waiter of generation.runtimeConfigs.splice(0)) waiter.resolve(undefined)
-              for (const done of generation.serverRoutes.splice(0)) done(undefined)
-              for (const done of generation.hooks.splice(0)) done(undefined)
-              generation.stopped?.()
-              taskRuns.ended(generation)
-              onExit(code)
-            },
+            // Bun can call this inside Bun.spawn when the process dies at once, before `generation` exists.
+            onExit: (_proc, code) =>
+              queueMicrotask(() => {
+                generation.exited = true
+                for (const waiter of generation.runtimeConfigs.splice(0)) waiter.resolve(undefined)
+                for (const done of generation.serverRoutes.splice(0)) done(undefined)
+                for (const done of generation.hooks.splice(0)) done(undefined)
+                generation.stopped?.()
+                taskRuns.ended(generation)
+                onExit(code)
+              }),
           },
         )
     } catch (error) {

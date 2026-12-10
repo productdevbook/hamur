@@ -123,10 +123,11 @@ Typed: `import.meta.glob<T>` returns `Record<string, T>` with `eager: true` and 
 
 In `hamur dev` the list follows the disk: adding, removing or renaming a matching file updates the list and the page within a moment, without a restart. Only the directories the patterns name are watched, and editing a listed file changes nothing in the list.
 
-A call that is not made of literals fails the build, as do a pattern that starts with none of those forms and an option that does not exist:
+A call that is not made of literals fails the build, as do a call the build cannot read (a type argument it cannot balance, or `import.meta.glob` used without being called), a pattern that starts with none of those forms and an option that does not exist:
 
 ```text
 app/pages/x.ts:3:28: import.meta.glob takes string literals
+app/pages/x.ts:3:28: import.meta.glob: the call cannot be read; write import.meta.glob<Type>(patterns, options) with string literals
 app/pages/x.ts:3:28: import.meta.glob patterns start with "./", "../", "/" or a package.json imports key (got "posts/*.md")
 app/pages/x.ts:3:42: import.meta.glob: unknown option "as" (eager, import, query, base, exhaustive); use query: "?raw"
 ```

@@ -294,6 +294,11 @@ body {
 .ds-pick-item[data-highlighted] {
   background: var(--line-soft);
 }
+.ds-pick-mark {
+  margin-left: auto;
+  font: 11px var(--font-mono);
+  color: var(--muted);
+}
 .ds-menu-item[data-checked] {
   background: var(--raise);
   font-weight: 500;

@@ -1,7 +1,12 @@
 import { createComponent } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { togglePrimitive, toggleTags } from '@hamur/ui-core/toggle'
-import type { ChangeEventDetails as CoreChangeEventDetails, ToggleState } from '@hamur/ui-core'
+import type {
+  ActionDetails,
+  ChangeEventDetails as CoreChangeEventDetails,
+  ToggleActionState,
+  ToggleState as CoreToggleState,
+} from '@hamur/ui-core'
 import type { PartProps } from '../internals/Element'
 import { createParts } from '../internals/primitive'
 import { toggleParent } from './toggleParent'
@@ -18,7 +23,7 @@ export function Toggle<Value extends string>(props: ToggleProps<Value>): JSX.Ele
   return createComponent(parts.Root, props as never)
 }
 
-export type { ToggleState }
+export interface ToggleState extends CoreToggleState, ToggleActionState {}
 
 export interface ToggleProps<Value extends string = string>
   extends
@@ -47,6 +52,19 @@ export interface ToggleProps<Value extends string = string>
    * Callback fired when the pressed state is changed.
    */
   onPressedChange?: ((pressed: boolean, eventDetails: ToggleChangeEventDetails) => void) | undefined
+  /**
+   * An async function run after `onPressedChange` with the new value and its details, which carry
+   * a `signal`. While its promise is pending, the toggle shows the new value and has
+   * `data-pending`; when it rejects, the toggle shows the last confirmed value again.
+   */
+  pressedChangeAction?:
+    | ((pressed: boolean, eventDetails: ActionDetails<ToggleChangeEventDetails>) => unknown)
+    | undefined
+  /**
+   * Called with the reason when `pressedChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?: ((error: unknown, eventDetails: ToggleChangeEventDetails) => void) | undefined
   /**
    * A unique string that identifies the toggle when used
    * inside a toggle group.

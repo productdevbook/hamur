@@ -2,7 +2,11 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { addBuildLogSink, type LogRecord } from "../../../packages/hamur/src/log/index.ts"
+import { setRoutePaths } from "../../../packages/hamur/src/app/route-paths.ts"
+import { breadcrumbItems, routeOf } from "../../../packages/seo/src/runtime/breadcrumbs.ts"
+import { setSchemaStore, type SchemaStore } from "../../../packages/seo/src/runtime/schema-store.ts"
 import { buildFixture, type Fixture, type FixtureOptions } from "../../utils/app.ts"
+import { devFixture } from "../../utils/vite-compat.ts"
 
 const html = { accept: "text/html" }
 
@@ -421,4 +425,45 @@ describe("the static preset", () => {
       await fixture.close()
     }
   })
+})
+
+describe("hamur dev", () => {
+  test("useBreadcrumbItems renders the same links on the server as the browser computes from the route list", async () => {
+    const dev = await devFixture("seo-basic", "Local:", async (root) => {
+      await mkdir(join(root, "app/pages/zz"), { recursive: true })
+      await writeFile(
+        join(root, "app/pages/zz/crumbs.ts"),
+        [
+          `import { useBreadcrumbItems } from "@hamur/seo/html"`,
+          `export default function Crumbs(): string {`,
+          `  return '<pre id="crumbs">' + JSON.stringify(useBreadcrumbItems().map((item) => item.to ?? null)) + "</pre>"`,
+          `}`,
+          "",
+        ].join("\n"),
+      )
+    })
+    try {
+      const page = await dev.until(
+        async () => (await fetch(`${dev.base}/zz/crumbs`, { headers: html })).text(),
+        (text) => text.includes('id="crumbs"'),
+        "the crumbs page",
+      )
+      const served = JSON.parse(page.match(/<pre id="crumbs">(.*?)<\/pre>/)![1]!)
+
+      const app = {} as never
+      setSchemaStore(app, { titles: {}, base: "" } as unknown as SchemaStore)
+      setRoutePaths([
+        { name: "index", path: "/" },
+        { name: "zz-crumbs", path: "/zz/crumbs" },
+      ])
+      const browser = breadcrumbItems({ path: "/zz/crumbs", resolve: (to) => routeOf(app, to), titles: {} }).map(
+        (item) => item.to ?? null,
+      )
+
+      expect(browser).toEqual(["/", null, "/zz/crumbs"])
+      expect(served).toEqual(browser)
+    } finally {
+      await dev.stop()
+    }
+  }, 120_000)
 })

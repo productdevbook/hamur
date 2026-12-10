@@ -18,6 +18,7 @@ const ui = uiPreview()
         route('ui/components', 'routes/ui/components.tsx'),
         // shadcn's Sonner has no item: its page points to Toast (BN-331, question 9).
         route('ui/components/sonner', 'routes/ui/sonner.tsx'),
+        route('ui/components/typography', 'routes/ui/typography.tsx'),
         route('ui/components/:name', 'routes/ui/component.tsx'),
       ]),
     ]

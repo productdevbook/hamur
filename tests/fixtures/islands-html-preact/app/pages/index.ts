@@ -1,7 +1,7 @@
 import { island } from "@hamur/adapter-html"
 import type { PageMeta } from "hamur/app"
-import PreactCounter from "../islands/PreactCounter.tsx"
-import SvelteCounter from "../islands/SvelteCounter.svelte"
+import PreactCounter from "#app/islands/preact/PreactCounter"
+import SvelteCounter from "#app/islands/svelte/SvelteCounter"
 
 export const meta = { hydrate: "islands" } satisfies PageMeta
 

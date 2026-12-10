@@ -1,6 +1,8 @@
 import { createComponent, createRenderEffect, createUniqueId, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import type {
+  ActionDetails,
+  TabsActionState,
   TabsChangeEventDetails,
   TabsChangeEventReason,
   TabsOrientation,
@@ -61,7 +63,7 @@ export function TabsRoot(props: TabsRootProps): JSX.Element {
 }
 
 export type TabsRootOrientation = TabsOrientation
-export type TabsRootState = TabsState
+export type TabsRootState = TabsState & TabsActionState
 export type TabsRootChangeEventReason = TabsChangeEventReason
 export type TabsRootChangeEventDetails = TabsChangeEventDetails
 
@@ -107,6 +109,20 @@ export interface TabsRootProps
    * `'initial'`, `'disabled'`, or `'missing'` has no effect.
    */
   onValueChange?: ((value: TabValue, eventDetails: TabsRootChangeEventDetails) => void) | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. It runs for a change the user makes, not for an automatic fallback. While its
+   * promise is pending, the tabs show the new value and their parts have `data-pending`; when it
+   * rejects, the tabs show the last confirmed value again.
+   */
+  valueChangeAction?:
+    | ((value: TabValue, eventDetails: ActionDetails<TabsRootChangeEventDetails>) => unknown)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?: ((error: unknown, eventDetails: TabsRootChangeEventDetails) => void) | undefined
 }
 
 export namespace TabsRoot {

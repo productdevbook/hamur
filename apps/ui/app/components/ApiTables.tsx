@@ -12,6 +12,7 @@ import {
   nf,
   partTitle,
   propName,
+  type ApiFw,
   type PartData,
 } from '../lib/data'
 import type { ReactNode } from 'react'
@@ -42,9 +43,19 @@ function PartLine({ part }: { part: PartData }) {
   )
 }
 
-export function ApiReference({ ctx, note }: { ctx: Ctx; note?: ReactNode }) {
+export function ApiReference({
+  ctx,
+  note,
+  web,
+}: {
+  ctx: Ctx
+  note?: ReactNode
+  /** Name the props as the web elements have them, not as the framework of `ctx` does. */
+  web?: boolean
+}) {
   const data = ctx.data
-  const fw = ctx.fwId
+  const fw: ApiFw = web ? 'web' : ctx.fwId
+  const syntax = web ? 'Web' : ctx.fw.label
   if (!data)
     return (
       <section aria-labelledby="api">
@@ -79,7 +90,7 @@ export function ApiReference({ ctx, note }: { ctx: Ctx; note?: ReactNode }) {
         API reference
       </h2>
       <p className="u-p">
-        {nf(count)} props across {nf(data.parts.length)} parts, in {ctx.fw.label} syntax.
+        {nf(count)} props across {nf(data.parts.length)} parts, in {syntax} syntax.
         {shared.length > 0 &&
           ` ${shared.map((s) => s.prop.name).join(', ')} are listed once, under Shared props.`}
       </p>
@@ -90,7 +101,7 @@ export function ApiReference({ ctx, note }: { ctx: Ctx; note?: ReactNode }) {
           <div key={part.name} className="cp-part" data-api-part={part.name}>
             <h3 id={`api-${part.name}`} className="cp-h3">
               {part.name}
-              <code className="u-meta cp-h3-code">{partTitle(data.component, part.name, fw)}</code>
+              <code className="u-meta cp-h3-code">{partTitle(data.component, part.name, fw, part.element)}</code>
             </h3>
             <PartLine part={part} />
             {props.length > 0 && (

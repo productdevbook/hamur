@@ -1,6 +1,6 @@
 import { createElement, useLayoutEffect, type ReactNode } from "react"
 import { createRoot, hydrateRoot, type Root } from "react-dom/client"
-import { reportClientError } from "hamur/adapter"
+import { reportIslandError } from "hamur/adapter"
 import type { IslandContext } from "hamur/adapter"
 import { islandElement } from "../context.ts"
 
@@ -34,7 +34,12 @@ const options = (el: Element, ctx: IslandContext) => ({
   identifierPrefix: ctx.idPrefix,
   onUncaughtError: (error: unknown) => {
     release(el)
-    reportClientError(ctx.app, error, { render: true })
+    reportIslandError(ctx.app, el, error, { render: true })
+  },
+  onRecoverableError: (error: unknown) => {
+    reportIslandError(ctx.app, el, error, { render: false })
+    if (typeof reportError === "function") reportError(error)
+    else console.error(error)
   },
 })
 

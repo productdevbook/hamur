@@ -1,7 +1,16 @@
 import { expect, test } from "bun:test"
 import { createAppContext, type AppContext } from "./app.ts"
 import { createHead } from "./head.ts"
-import { beginIslandPage, markIsland, renderedIslands, renderIsland } from "./island.ts"
+import {
+  beginIslandPage,
+  islandAttributes,
+  islandReference,
+  islandReferenceKey,
+  isIslandReference,
+  markIsland,
+  renderedIslands,
+  renderIsland,
+} from "./island.ts"
 import { createState } from "./state.ts"
 import { parse } from "../shared/serialize.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
@@ -58,7 +67,7 @@ test("an island renders as its own root with the props the browser parses, under
   expect(renderedIslands(app)).toEqual({
     keys: ["islands/Counter", "island-directives/visible"],
     lazy: [],
-    head: ['<link rel="stylesheet" href="/x.css">', '<link rel="stylesheet" href="/x.css">'],
+    head: ['<link rel="stylesheet" href="/x.css">'],
   })
   expect(renderedIslands(appContext())).toBeUndefined()
 })
@@ -76,6 +85,20 @@ test("an island on a full page, a component outside app/islands/ and a function 
   )
   expect(() => renderIsland(app, ":r0:", Counter, { start: 1, onClick: () => {} })).toThrow(
     diagnostic("HAMUR_E3030", `Island prop "onClick" of Counter cannot be serialized`),
+  )
+})
+
+test("an island outside app/islands/ on a fully hydrated page is named in the error", () => {
+  const app = appContext()
+  beginIslandPage(app, {
+    file: "",
+    library: "html",
+    render: async () => ({ html: "" }),
+    context: { app, url: new URL("http://localhost/"), route: {} as never, baseURL: "/" },
+    full: true,
+  })
+  expect(() => renderIsland(app, ":r0:", function Panel() {})).toThrow(
+    diagnostic("HAMUR_E3035", "Island Panel is not in app/islands/; move it there"),
   )
 })
 
@@ -325,10 +348,7 @@ test("a second-library island of a library the page's render does not hold fails
   function Like() {}
   markIsland(Like, "islands/Like", "svelte")
   expect(() => renderIsland(app, "a", Like, {})).toThrow(
-    diagnostic(
-      "HAMUR_E3038",
-      "Island Like is a svelte island, but experimental.islands.libraries does not list svelte",
-    ),
+    diagnostic("HAMUR_E3038", "Island Like is a svelte island, but experimental.islandLibraries does not list svelte"),
   )
 })
 
@@ -371,4 +391,48 @@ test("the library chunk of an island that waits for a directive waits too, unles
   expect(renderedIslands(app)!.lazy).toEqual(["islands/Like", "island-libraries/svelte"])
   renderIsland(app, "b", Other, {})
   expect(renderedIslands(app)!.lazy).toEqual(["islands/Like"])
+})
+
+test("on a fully hydrated page an island of another library renders through it, and one of the page's own library fails", async () => {
+  const app = appContext()
+  beginIslandPage(app, {
+    file: "",
+    library: "react",
+    render: async () => ({ html: "<i>react</i>" }),
+    context: { app, url: new URL("http://localhost/"), route: {} as never, baseURL: "/" },
+    full: true,
+  })
+  function Chart() {}
+  markIsland(Chart, "islands/solid/Chart", "solid", { renderComponent: async () => ({ html: "<i>solid</i>" }) })
+  function Own() {}
+  markIsland(Own, "islands/Own")
+  const chart = renderIsland(app, "a", Chart, { n: 1 })
+  expect(await chart.html).toBe("<i>solid</i>")
+  expect(renderedIslands(app)?.keys).toEqual(["islands/solid/Chart", "island-libraries/solid"])
+  expect(() => renderIsland(app, "b", Own, {})).toThrow(
+    diagnostic(
+      "HAMUR_E3034",
+      'Island Own on a fully hydrated page: use defineLazyHydrationComponent for a component that hydrates later, or set meta.hydrate: "islands"',
+    ),
+  )
+})
+
+test("an island reference names its chunk key and library, and the browser's attributes equal the server's but uid and ssr", () => {
+  const reference = islandReference("islands/solid/Chart", "solid")
+  expect(isIslandReference(reference)).toBe(true)
+  expect(isIslandReference({ key: "islands/solid/Chart", library: "solid" })).toBe(false)
+  expect(islandReferenceKey(reference)).toBe("islands/solid/Chart")
+  const app = appContext()
+  beginIslandPage(app, {
+    file: "",
+    library: "react",
+    render: async () => ({ html: "" }),
+    context: { app, url: new URL("http://localhost/"), route: {} as never, baseURL: "/" },
+    full: true,
+  })
+  function Chart() {}
+  markIsland(Chart, "islands/solid/Chart", "solid", { renderComponent: async () => ({ html: "<i>solid</i>" }) })
+  const server = renderIsland(app, "a", Chart, { n: 1 }, "visible", undefined, { persist: "chart" })
+  const { uid: _uid, ssr: _ssr, ...rest } = server.attributes
+  expect(islandAttributes(reference, { n: 1 }, "visible", { persist: "chart" })).toEqual(rest)
 })

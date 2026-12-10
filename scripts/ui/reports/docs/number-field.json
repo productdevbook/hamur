@@ -229,6 +229,10 @@
           "description": "Present while scrubbing."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueCommittedAction` run is pending or waiting."
+        },
+        {
           "name": "data-disabled",
           "description": "Present when the number field is disabled."
         },
@@ -410,6 +414,10 @@
         {
           "name": "data-scrubbing",
           "description": "Present while scrubbing."
+        },
+        {
+          "name": "data-pending",
+          "description": "Present while a `valueCommittedAction` run is pending or waiting."
         },
         {
           "name": "data-disabled",
@@ -655,6 +663,10 @@
           "description": "Present while scrubbing."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueCommittedAction` run is pending or waiting."
+        },
+        {
           "name": "data-disabled",
           "description": "Present when the number field is disabled."
         },
@@ -858,6 +870,10 @@
         {
           "name": "data-scrubbing",
           "description": "Present while scrubbing."
+        },
+        {
+          "name": "data-pending",
+          "description": "Present while a `valueCommittedAction` run is pending or waiting."
         },
         {
           "name": "data-disabled",
@@ -1418,6 +1434,71 @@
           }
         },
         {
+          "name": "valueCommittedAction",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "An async function run after `onValueCommitted` with the committed value and its details, which carry a `signal`. While its promise is pending, the parts of the field have `data-pending`; when it rejects, the field shows the last confirmed value again.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "valueCommittedAction",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueCommittedAction",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "valueCommittedAction",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueCommittedAction",
+              "via": "input"
+            },
+            "solid": {
+              "name": "valueCommittedAction",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valueCommittedAction",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onActionError",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "Called with the reason when `valueCommittedAction` fails. Without it, the error is reported with `reportError`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onActionError",
+              "via": "property"
+            }
+          }
+        },
+        {
           "name": "allowWheelScrub",
           "type": "boolean",
           "default": "false",
@@ -1760,6 +1841,10 @@
           "description": "Present while scrubbing."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueCommittedAction` run is pending or waiting."
+        },
+        {
           "name": "data-disabled",
           "description": "Present when the number field is disabled."
         },
@@ -2045,6 +2130,10 @@
           "description": "Present while scrubbing."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueCommittedAction` run is pending or waiting."
+        },
+        {
           "name": "data-disabled",
           "description": "Present when the number field is disabled."
         },
@@ -2228,6 +2317,10 @@
           "description": "Present while scrubbing."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueCommittedAction` run is pending or waiting."
+        },
+        {
           "name": "data-disabled",
           "description": "Present when the number field is disabled."
         },
@@ -2277,6 +2370,18 @@
       "id": "web:Input",
       "message": "web has no Input part",
       "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Root:onActionError:missing",
+      "message": "angular Root lacks `onActionError` (expected `actionError`)",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Root:onActionError:extra",
+      "message": "angular Root declares `onActionError`, which React does not",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
       "tracked": null
     },
     {

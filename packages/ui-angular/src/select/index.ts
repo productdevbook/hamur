@@ -19,6 +19,9 @@ import {
   SelectValue,
 } from './parts'
 import { SelectSeparator } from './SelectSeparator'
+import { enableActions } from '@hamur/ui-core/action'
+
+enableActions()
 
 export {
   SelectArrow,

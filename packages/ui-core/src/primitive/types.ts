@@ -85,11 +85,15 @@ export interface ChangeInit<Reason extends string, Extra> {
    * shares): passed to `on<Key>Change` in place of new ones, so a cancel stops both.
    */
   shared?: ChangeDetails | undefined
+  /** A committed value (`opt.action(descriptor, 'committed')`): runs the key's `<key>CommittedAction` and writes nothing. */
+  commit?: boolean | undefined
   /**
    * Runs with the details after `on<Key>Change` and before the write, unless canceled; canceling
    * here vetoes the write too (Toggle's group shares the details).
    */
   beforeWrite?: ((details: ChangeDetails) => void) | undefined
+  /** A change the user did not make (Tabs' fallback tab): it runs no `<key>ChangeAction`. */
+  automatic?: boolean | undefined
 }
 
 /** What the `api` factory receives (rule 3). */

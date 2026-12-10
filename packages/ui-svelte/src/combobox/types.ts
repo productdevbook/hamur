@@ -1,5 +1,5 @@
 import type { Snippet } from 'svelte'
-import type { FieldRootState } from '@hamur/ui-core'
+import type { ActionDetails, FieldRootState } from '@hamur/ui-core'
 import type { PartProps } from '../internals/primitive.svelte'
 import type { AnchorPositioningProps } from '../internals/positionerProps'
 import type {
@@ -43,6 +43,16 @@ export interface ComboboxRootProps<Value = any> {
   /** The uncontrolled value of the combobox when it's initially rendered. */
   defaultValue?: any
   onValueChange?: ((value: any, details: ComboboxChangeEventDetails) => void) | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the combobox shows the new value and its parts have
+   * `data-pending`; when it rejects, the combobox shows the last confirmed value again.
+   */
+  valueChangeAction?:
+    | ((value: any, details: ActionDetails<ComboboxChangeEventDetails>) => unknown)
+    | undefined
+  /** Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`. */
+  onActionError?: ((error: unknown, details: ComboboxChangeEventDetails) => void) | undefined
   defaultInputValue?: string | number | undefined
   inputValue?: string | number | undefined
   onInputValueChange?: ((value: string, details: ComboboxChangeEventDetails) => void) | undefined
@@ -112,6 +122,10 @@ export interface ComboboxInputState extends FieldRootState {
   readOnly: boolean
   popupSide: string | null
   listEmpty: boolean
+  /** Whether a `valueChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last `valueChangeAction` run failed, until the next change starts. */
+  actionError: unknown
 }
 
 export interface ComboboxInputProps extends PartProps<ComboboxInputState> {
@@ -138,6 +152,10 @@ export interface ComboboxTriggerState extends FieldRootState {
   popupSide: string | null
   listEmpty: boolean
   placeholder: boolean
+  /** Whether a `valueChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last `valueChangeAction` run failed, until the next change starts. */
+  actionError: unknown
 }
 
 export interface ComboboxTriggerProps extends PartProps<ComboboxTriggerState> {

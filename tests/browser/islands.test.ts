@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, expect } from "bun:test"
+import { mkdir, rm, symlink } from "node:fs/promises"
+import { join } from "node:path"
+import { angularWorkspace, workspaceOf } from "../utils/angular-workspace.ts"
 import { browserDescribe, browserTest, editFile, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
 for (const library of ["react", "preact", "vue", "svelte", "solid", "html"])
@@ -357,6 +360,317 @@ browserDescribe("html islands of preact and svelte", () => {
   )
 })
 
+/** The `islands-react-hosts` fixture imports its own packages as `@acme/solid-kit` and `@acme/multi-kit`. */
+async function linkReactHostsKits(root: string) {
+  await mkdir(join(root, "node_modules/@acme"), { recursive: true })
+  await symlink(join(root, "packages/solid-kit"), join(root, "node_modules/@acme/solid-kit"))
+  await symlink(join(root, "packages/multi-kit"), join(root, "node_modules/@acme/multi-kit"))
+}
+
+browserDescribe("a react app hosting islands of six other libraries", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("islands-react-hosts", "islands-react-hosts", linkReactHostsKits)
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "islands-react-hosts", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  const text = (page: Page, id: string) =>
+    page.evaluate<string | null>(`document.getElementById(${JSON.stringify(id)})?.textContent ?? null`)
+  const waitHydrated = (page: Page, id: string, start: string) =>
+    page.waitFor(
+      () =>
+        page.evaluate<string | null>(
+          `(() => { const button = document.getElementById(${JSON.stringify(id)}); if (!button) return null; button.click(); return button.textContent; })()`,
+        ),
+      (value) => value !== null && value !== start,
+      `the ${id} island to hydrate`,
+    )
+
+  browserTest("every island of the page hydrates with its own library, beside the React page", target, async (page) => {
+    await page.goto("/")
+    await waitHydrated(page, "vue-counter", "Vue 1")
+    await waitHydrated(page, "react-host", "React 1")
+    await waitHydrated(page, "svelte-counter", "Svelte 2")
+    await waitHydrated(page, "solid-counter", "Solid 3")
+    await waitHydrated(page, "angular-counter", "Angular 4")
+    await waitHydrated(page, "preact-counter", "Preact 5")
+    await waitHydrated(page, "html-counter", "Html 6")
+    await page.evaluate(`document.getElementById("kit-counter").scrollIntoView({ block: "center" })`)
+    await waitHydrated(page, "kit-counter", "Kit 7")
+    expect(page.problems()).toEqual([])
+  })
+
+  browserTest(
+    "one package's React file hydrates in the page and its Solid file in a Solid island",
+    target,
+    async (page) => {
+      await page.goto("/multi")
+      await waitHydrated(page, "multi-react", "Multi React 1")
+      await waitHydrated(page, "multi-solid", "Multi Solid 2")
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest("new props from the React page reach the Vue island, which keeps its state", target, async (page) => {
+    await page.goto("/")
+    await waitHydrated(page, "vue-counter", "Vue 1")
+    const before = await text(page, "vue-counter")
+    await page.click("React 1")
+    await page.waitFor(
+      () => text(page, "vue-counter"),
+      (value) => value === `Vue ${Number(before!.split(" ")[1]) + 10}`,
+      "the Vue island to take the new start",
+    )
+    expect(page.problems()).toEqual([])
+  })
+
+  browserTest(
+    "a link inside the Vue island navigates in the client, and back shows the islands again",
+    target,
+    async (page) => {
+      await page.goto("/")
+      await waitHydrated(page, "svelte-counter", "Svelte 2")
+      await page.evaluate(`window.__kept = true`)
+      await page.click("Second")
+      await page.waitFor(
+        () => text(page, "second"),
+        (value) => value === "Second",
+        "the second page",
+      )
+      expect(await page.evaluate<boolean>(`window.__kept === true`)).toBe(true)
+      await page.back()
+      await page.waitFor(
+        () => text(page, "solid-counter"),
+        (value) => value !== null,
+        "the islands to come back",
+      )
+      await waitHydrated(page, "solid-counter", "Solid 3")
+      expect(await page.evaluate<boolean>(`window.__kept === true`)).toBe(true)
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest("an island of a layer's library folder hydrates", target, async (page) => {
+    await page.goto("/layer")
+    await waitHydrated(page, "layer-badge", "Layer 0")
+    expect(page.problems()).toEqual([])
+  })
+})
+
+browserDescribe("a react app hosting Angular islands of a layer beside it, on an Angular package in source", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("islands-angular-layer", "islands-angular-layer", angularWorkspace)
+  }, SERVER_TIMEOUT)
+  afterAll(async () => {
+    const root = server?.root
+    await server?.stop()
+    if (root) await rm(workspaceOf(root), { recursive: true, force: true })
+  })
+  const target = { label: "islands-angular-layer", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  browserTest("the layer's island and the package's dialog and tabs hydrate", target, async (page) => {
+    await page.goto("/")
+    await page.waitFor(
+      () =>
+        page.evaluate<string | null>(
+          `(() => { const button = document.getElementById("layer-counter"); if (!button) return null; button.click(); return button.textContent; })()`,
+        ),
+      (text) => text !== null && text !== "Layer 4",
+      "the layer's island to hydrate",
+    )
+    await page.waitFor(
+      () =>
+        page.evaluate<string | null>(
+          `(() => { const dialog = document.querySelector("[role=dialog]"); if (dialog) return dialog.textContent; [...document.querySelectorAll("button")].find((node) => node.textContent === "View notifications")?.click(); return null; })()`,
+        ),
+      (text) => text?.includes("You are all caught up.") === true,
+      "the dialog to open",
+    )
+    await page.waitFor(
+      () =>
+        page.evaluate<string | null>(
+          `(() => { const tab = [...document.querySelectorAll("[role=tab]")].find((node) => node.textContent === "Projects"); tab?.click(); return tab?.getAttribute("aria-selected") ?? null; })()`,
+        ),
+      (selected) => selected === "true",
+      "the tabs to switch",
+    )
+    expect(page.problems()).toEqual([])
+  })
+
+  browserTest("a field a package class sets from its base constructor survives hydration", target, async (page) => {
+    await page.goto("/examples/DefineFields")
+    await page.waitFor(
+      () =>
+        page.evaluate<string | null>(
+          `(() => { const button = document.getElementById("fields-count"); if (!button) return null; button.click(); return button.textContent; })()`,
+        ),
+      (text) => text !== null && text !== "Count 0",
+      "the island to hydrate",
+    )
+    expect(await page.evaluate<string | null>(`document.getElementById("fields-label")?.textContent ?? null`)).toBe(
+      "Set from the base constructor",
+    )
+    expect(page.problems()).toEqual([])
+  })
+})
+
+for (const [host, first, second] of [
+  ["preact", "react", "solid"],
+  ["solid", "react", "preact"],
+  ["vue", "react", "svelte"],
+  ["svelte", "vue", "solid"],
+  ["angular", "react", "vue"],
+  ["html", "react", "svelte"],
+] as const)
+  browserDescribe(`a ${host} app hosting ${first} and ${second} islands`, () => {
+    let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+    beforeAll(async () => {
+      server = await previewFixture(`islands-host-${host}`, `islands-host-${host}`)
+    }, SERVER_TIMEOUT)
+    afterAll(() => server?.stop())
+    const target = { label: `islands-host-${host}`, origin: () => server!.origin, output: () => server?.output() ?? "" }
+    const label = (library: string) => `${library[0]!.toUpperCase()}${library.slice(1)}`
+
+    const hydrated = (page: Page, starts: readonly [number, number]) =>
+      Promise.all(
+        (
+          [
+            [first, starts[0]],
+            [second, starts[1]],
+          ] as const
+        ).map(([library, start]) =>
+          page.waitFor(
+            () =>
+              page.evaluate<string | null>(
+                `(() => { const button = document.getElementById(${JSON.stringify(`${library}-counter`)}); if (!button) return null; button.click(); return button.textContent; })()`,
+              ),
+            (value) => value !== null && value !== `${label(library)} ${start}`,
+            `the ${library} island to hydrate from ${start}`,
+          ),
+        ),
+      )
+
+    browserTest("both islands hydrate with their own library", target, async (page) => {
+      await page.goto("/")
+      await hydrated(page, [1, 2])
+      expect(page.problems()).toEqual([])
+    })
+
+    if (host === "svelte" || host === "angular")
+      browserTest(
+        "after a client navigation the next page's islands mount with their own library",
+        target,
+        async (page) => {
+          await page.goto("/")
+          await hydrated(page, [1, 2])
+          await page.evaluate(`window.__kept = true`)
+          await page.click("Other")
+          await page.waitFor(
+            () => heading(page),
+            (value) => value === "Other",
+            "the other page",
+          )
+          await hydrated(page, [11, 12])
+          expect(await page.evaluate<boolean>(`window.__kept === true`)).toBe(true)
+          expect(page.problems()).toEqual([])
+        },
+      )
+
+    if (host === "preact")
+      browserTest(
+        'after a client navigation an island with on="visible" keeps its directive and waits to be seen',
+        target,
+        async (page) => {
+          await page.goto("/")
+          await hydrated(page, [1, 2])
+          await page.click("Visible")
+          await page.waitFor(
+            () => heading(page),
+            (value) => value === "Visible",
+            "the visible page",
+          )
+          expect(
+            await page.evaluate<string | null>(
+              `document.querySelector('[library="react"]')?.getAttribute("on") ?? null`,
+            ),
+          ).toBe("visible")
+          expect(await page.evaluate<boolean>(`document.getElementById("react-counter") === null`)).toBe(true)
+          await page.evaluate(`document.querySelector('[library="react"]').scrollIntoView({ block: "center" })`)
+          await page.waitFor(
+            () =>
+              page.evaluate<string | null>(
+                `(() => { const button = document.getElementById("react-counter"); if (!button) return null; button.click(); return button.textContent; })()`,
+              ),
+            (value) => value !== null && value !== "React 21",
+            "the react island to hydrate once seen",
+          )
+          expect(page.problems()).toEqual([])
+        },
+      )
+
+    if (host === "angular")
+      browserTest("new props from the Angular page reach the Vue island", target, async (page) => {
+        await page.goto("/")
+        await hydrated(page, [1, 2])
+        await page.click("Rename")
+        await page.waitFor(
+          () => page.evaluate<string | null>(`document.getElementById("vue-counter")?.textContent ?? null`),
+          (value) => value?.startsWith("View ") === true,
+          "the Vue island to take the new label",
+        )
+        expect(page.problems()).toEqual([])
+      })
+  })
+
+browserDescribe('an angular app under appId "acme" hosting react and vue islands', () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("islands-host-angular", "islands-host-angular-acme", async (root) => {
+      await editFile(root, "hamur.config.ts", (source) =>
+        source.replace("export default {", 'export default { appId: "acme",'),
+      )
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = {
+    label: "islands-host-angular-acme",
+    origin: () => server!.origin,
+    output: () => server?.output() ?? "",
+  }
+  const counter = (page: Page, id: string, start: number) =>
+    page.waitFor(
+      () =>
+        page.evaluate<string | null>(
+          `(() => { const button = document.getElementById(${JSON.stringify(id)}); if (!button) return null; button.click(); return button.textContent; })()`,
+        ),
+      (value) => value !== null && !value.endsWith(` ${start}`),
+      `${id} to hydrate from ${start}`,
+    )
+
+  browserTest("the islands hydrate, and mount in acme-island after a client navigation", target, async (page) => {
+    await page.session.send("Page.navigate", { url: `${target.origin()}/` })
+    await page.waitFor(
+      () => page.evaluate<boolean>(`document.readyState === "complete" && Boolean(history.state?.acmeKey)`),
+      Boolean,
+      "the client to start",
+    )
+    await counter(page, "react-counter", 1)
+    await counter(page, "vue-counter", 2)
+    await page.click("Other")
+    await page.waitFor(
+      () => heading(page),
+      (value) => value === "Other",
+      "the other page",
+    )
+    await counter(page, "react-counter", 11)
+    await counter(page, "vue-counter", 12)
+    expect(await page.evaluate<number>(`document.querySelectorAll("acme-island").length`)).toBe(2)
+    expect(page.problems()).toEqual([])
+  })
+})
+
 /** Records the URL of each `fetch` the page makes from here on. */
 const countFetches = (page: Page) =>
   page.evaluate(
@@ -538,6 +852,114 @@ browserDescribe("partial swaps on an html island page", () => {
       expect(await page.evaluate<string>(`document.getElementById("counter").textContent`)).toBe(count)
       expect(await page.evaluate<string | null>(`document.activeElement?.localName ?? null`)).toBe("h1")
       expect(await page.evaluate<boolean>("window.__style.isConnected")).toBe(true)
+      expect(page.problems()).toEqual([])
+    },
+  )
+})
+
+const pagerState = (page: Page, prefix: string) =>
+  page.evaluate<string | null>(`document.getElementById("${prefix}-pager-state")?.textContent ?? null`)
+
+/** Taps the pager until its state leaves `0/`, which only a hydrated island does; returns the taps. */
+async function hydratePager(page: Page, prefix: string): Promise<string> {
+  await page.waitFor(
+    async () => {
+      await page.evaluate(`document.getElementById("${prefix}-pager-tap")?.click()`)
+      return pagerState(page, prefix)
+    },
+    (value) => value !== null && !value.startsWith("0/"),
+    `the ${prefix} pager to hydrate`,
+  )
+  return (await pagerState(page, prefix))!.split("/")[0]!
+}
+
+/** An island whose link handler calls `preventDefault` keeps the URL and its own state, then a plain link of the same island still navigates. */
+async function keepsHandledLink(page: Page, prefix: string): Promise<void> {
+  const taps = await hydratePager(page, prefix)
+  const entries = await page.evaluate<number>(`history.length`)
+  await page.evaluate(`document.getElementById("${prefix}-pager-handled").click()`)
+  await page.waitFor(
+    () => pagerState(page, prefix),
+    (value) => value === `${taps}/1`,
+    "the handled link's handler to run",
+  )
+  await page.evaluate(`document.getElementById("${prefix}-pager-plain").click()`)
+  await page.waitFor(
+    () => page.evaluate<string>(`location.search`),
+    (search) => search === "?y=1",
+    "the plain link to navigate",
+  )
+  expect(await page.evaluate<number>(`history.length`)).toBe(entries + 1)
+}
+
+/** A fragment link inside an island scrolls and writes the hash, and the island keeps its nodes and state. */
+async function keepsFragmentLink(page: Page, prefix: string): Promise<void> {
+  const taps = await hydratePager(page, prefix)
+  await page.evaluate(`document.getElementById("${prefix}-pager-state").__kept = true`)
+  await page.evaluate(`document.getElementById("${prefix}-pager-fragment").click()`)
+  await page.waitFor(
+    () => page.evaluate<string>(`location.hash`),
+    (hash) => hash === "#end",
+    "the fragment link to write the hash",
+  )
+  await page.waitFor(
+    () => page.scrollY(),
+    (y) => y > 0,
+    "the page to scroll to the fragment",
+  )
+  await page.evaluate(`new Promise((resolve) => setTimeout(resolve, 500))`)
+  expect(await page.evaluate<boolean>(`document.getElementById("${prefix}-pager-state").__kept === true`)).toBe(true)
+  expect(await pagerState(page, prefix)).toBe(`${taps}/0`)
+}
+
+browserDescribe("a link whose click handler prevents the default, inside an island", () => {
+  let html: Awaited<ReturnType<typeof previewFixture>> | undefined
+  let react: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    html = await previewFixture("islands-host-html", "islands-prevented-html")
+    react = await previewFixture("islands-react-hosts", "islands-prevented-react", linkReactHostsKits)
+  }, SERVER_TIMEOUT)
+  afterAll(async () => {
+    await html?.stop()
+    await react?.stop()
+  })
+
+  browserTest(
+    "on an html page a React island's handled link neither navigates nor remounts the island",
+    { label: "islands-host-html", origin: () => html!.origin, output: () => html?.output() ?? "" },
+    async (page) => {
+      await page.goto("/prevented")
+      await keepsHandledLink(page, "react")
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest(
+    "on a React page a Preact island's handled link neither navigates nor remounts the island",
+    { label: "islands-react-hosts", origin: () => react!.origin, output: () => react?.output() ?? "" },
+    async (page) => {
+      await page.goto("/prevented")
+      await keepsHandledLink(page, "preact")
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest(
+    "on an html page a fragment link inside a React island scrolls and keeps the island",
+    { label: "islands-host-html", origin: () => html!.origin, output: () => html?.output() ?? "" },
+    async (page) => {
+      await page.goto("/prevented")
+      await keepsFragmentLink(page, "react")
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest(
+    "on a React page a fragment link inside a Preact island scrolls and keeps the island",
+    { label: "islands-react-hosts", origin: () => react!.origin, output: () => react?.output() ?? "" },
+    async (page) => {
+      await page.goto("/prevented")
+      await keepsFragmentLink(page, "preact")
       expect(page.problems()).toEqual([])
     },
   )

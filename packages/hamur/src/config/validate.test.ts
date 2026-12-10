@@ -767,6 +767,7 @@ test("experimental is an object whose webmcp is a boolean; unknown keys warn wit
     svelteAsync: false,
     reactCompiler: false,
     islands: false,
+    islandLibraries: [],
     runtimeBaseURL: false,
     mcp: false,
   })
@@ -786,31 +787,29 @@ test("experimental is an object whose webmcp is a boolean; unknown keys warn wit
   ])
   expect(validateConfig({ experimental: { mcp: true } })).toEqual([])
   expect(validateConfig({ experimental: { islands: "yes" } } as never)).toEqual([
-    `experimental.islands must be a boolean or { libraries?: string[] } (got "yes")`,
+    `experimental.islands must be a boolean (got "yes")`,
   ])
-  expect(validateConfig({ framework: "html", experimental: { islands: { libraries: ["react", "svelte"] } } })).toEqual(
-    [],
-  )
-  expect(validateConfig({ framework: "react", experimental: { islands: { libraries: ["svelte"] } } })).toEqual([
-    "experimental.islands.libraries is only for html apps",
-  ])
-  expect(validateConfig({ framework: "html", experimental: { islands: { libraries: "react" } } } as never)).toEqual([
-    `experimental.islands.libraries must be an array of library names (got "react")`,
+  expect(validateConfig({ framework: "html", experimental: { islands: { libraries: ["react"] } } } as never)).toEqual([
+    "experimental.islands.libraries moved to experimental.islandLibraries, and the islands of each library to app/islands/<library>/",
   ])
   expect(
     validateConfig({
-      framework: "html",
-      experimental: { islands: { libraries: ["html", "react", "react"] } },
+      framework: "react",
+      experimental: { islandLibraries: ["vue", "svelte", "solid", "angular", "preact", "html"] },
+    }),
+  ).toEqual([])
+  expect(validateConfig({ framework: "html", experimental: { islandLibraries: "react" } } as never)).toEqual([
+    `experimental.islandLibraries must be an array of library names (got "react")`,
+  ])
+  expect(
+    validateConfig({
+      framework: "react",
+      experimental: { islandLibraries: ["qwik", "vue", "vue", "react"] },
     } as never),
   ).toEqual([
-    `experimental.islands.libraries lists "html"; use react, preact, vue, svelte, solid`,
-    "experimental.islands.libraries lists react twice",
-  ])
-  expect(validateConfig({ framework: "html", experimental: { islands: { libraries: ["angular"] } } } as never)).toEqual(
-    ['experimental.islands.libraries lists angular: Angular islands need framework "angular"'],
-  )
-  expect(validateConfig({ framework: "html", experimental: { islands: { library: [] } } } as never)).toEqual([
-    "experimental.islands.library is not an option",
+    `experimental.islandLibraries lists "qwik"; use react, preact, vue, svelte, solid, angular, html`,
+    "experimental.islandLibraries lists vue twice",
+    "experimental.islandLibraries lists react, which is the framework; its islands are the files of app/islands/ outside the library folders",
   ])
   expect(unknownKeyWarnings(["experimental"], [])).toEqual([])
   expect(configWarnings({ experimental: { webmcpp: true, webmcp: true, zzzzzz: 1 } } as never)).toEqual([

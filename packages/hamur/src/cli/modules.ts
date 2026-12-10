@@ -5,6 +5,10 @@ export interface FirstPartyModule {
   package: string
   description: string
   libraries: string[]
+  /** `package` is installed and the config is left alone; `usage` says how to use it. */
+  kind: "module" | "package"
+  dev?: boolean
+  usage?: string
 }
 
 const ALL = ["html", "preact", "react", "solid", "svelte", "vue"]
@@ -14,6 +18,14 @@ const entry = (name: string, description: string, libraries: string[] = ALL): Fi
   package: "@hamur/" + name,
   description,
   libraries,
+  kind: "module",
+})
+
+const plain = (name: string, description: string, usage: string, dev = false): FirstPartyModule => ({
+  ...entry(name, description),
+  kind: "package",
+  dev,
+  usage,
 })
 
 /** The first-party modules; each has a version of its own, the one `hamur.templateVersions` of this core names. */
@@ -36,8 +48,17 @@ export const FIRST_PARTY_MODULES: FirstPartyModule[] = [
   entry("scripts", "Third-party scripts with a loading policy"),
   entry("seo", "Meta tags, sitemap and robots"),
   entry("tailwind", "Tailwind CSS 4 through Oxide, without PostCSS"),
-  entry("test-utils", "Helpers to test a Hamur app"),
-  entry("vite-compat", "Run Vite plugins in a Hamur build"),
+  plain(
+    "test-utils",
+    "Helpers to test a Hamur app",
+    'Use it in a test: import { mountSuspended } from "@hamur/test-utils/react" (or vue, preact, svelte, solid)',
+    true,
+  ),
+  plain(
+    "vite-compat",
+    "Run Vite plugins in a Hamur build",
+    'Wrap a Vite plugin: import { fromVite } from "@hamur/vite-compat" and modules: [fromVite(plugin)] in hamur.config.ts',
+  ),
 ]
 
 const TEMPLATE_VERSIONS: Record<string, string> = pkg.hamur.templateVersions

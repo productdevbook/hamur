@@ -159,16 +159,22 @@ export const DIAGNOSTICS = {
     fix: "Make the option an object, or remove it.",
   },
   HAMUR_E0021: {
-    title: "experimental.svelteAsync is set without the svelte adapter",
-    messages: ['experimental.svelteAsync needs the svelte adapter (framework is "<framework>")'],
-    cause: "`experimental.svelteAsync` is set, but the app's adapter is not svelte.",
-    fix: "Remove the option, or use `@hamur/adapter-svelte`.",
+    title: "experimental.svelteAsync is set without svelte",
+    messages: [
+      'experimental.svelteAsync needs svelte as the framework or in experimental.islandLibraries (framework is "<framework>")',
+    ],
+    cause:
+      "`experimental.svelteAsync` is set, but svelte is neither the app's framework nor in `experimental.islandLibraries`.",
+    fix: "Remove the option, use `@hamur/adapter-svelte`, or list svelte in `experimental.islandLibraries`.",
   },
   HAMUR_E0022: {
-    title: "experimental.reactCompiler is set without the react adapter",
-    messages: ['experimental.reactCompiler needs the react adapter (framework is "<framework>")'],
-    cause: "`experimental.reactCompiler` is set, but the app's adapter is not react.",
-    fix: "Remove the option, or use `@hamur/adapter-react`.",
+    title: "experimental.reactCompiler is set without react",
+    messages: [
+      'experimental.reactCompiler needs react as the framework or in experimental.islandLibraries (framework is "<framework>")',
+    ],
+    cause:
+      "`experimental.reactCompiler` is set, but react is neither the app's framework nor in `experimental.islandLibraries`.",
+    fix: "Remove the option, use `@hamur/adapter-react`, or list react in `experimental.islandLibraries`.",
   },
   HAMUR_E0023: {
     title: "The react option is set without the react adapter",
@@ -1835,6 +1841,16 @@ export const DIAGNOSTICS = {
     messages: ['server.graphql.cost key <key> is not a schema coordinate; use "Type" or "Type.field"'],
     cause: "A key of `server.graphql.cost` is not a type name or a `Type.field` pair of the schema.",
     fix: 'Write each key as `"Type"` or `"Type.field"`.',
+  },
+  HAMUR_E0258: {
+    title: "A package added with hamur module add has no default export",
+    messages: [
+      "<package> has no default export, so it is not a module and hamur.config.ts is unchanged",
+      "<package> has no default export, so it is not a module and hamur.config.ts is unchanged; it is installed, remove it with your package manager if you do not need it",
+    ],
+    cause:
+      "`hamur module add` lists a package in `modules` as its default export, and this package has none. It has only named exports or subpath exports.",
+    fix: "Import what the package exports where you use it. Add a local file or a package that has a default module export to `modules`.",
   },
   HAMUR_E1001: {
     title: "A page file has the name of a metadata file",
@@ -3945,14 +3961,13 @@ export const DIAGNOSTICS = {
     fix: "Install the packages the message lists.",
   },
   HAMUR_E1307: {
-    title: "experimental.islands.libraries lists a library that cannot render islands",
+    title: "experimental.islandLibraries lists a library that cannot render islands",
     messages: [
-      'experimental.islands.libraries lists angular: Angular islands need framework "angular"',
-      "@hamur/adapter-<library> is not installed; experimental.islands.libraries lists <library>",
-      "experimental.islands.libraries lists <library>, whose adapter renders no islands",
+      "@hamur/adapter-<library> is not installed; experimental.islandLibraries lists <library>",
+      "experimental.islandLibraries lists <library>, whose adapter renders no islands",
     ],
     cause:
-      "A library of `experimental.islands.libraries` is Angular, has no adapter installed, or has an adapter without `islandEntry`.",
+      "A library of `experimental.islandLibraries` has no adapter installed, or has an adapter without `islandEntry`.",
     fix: "Remove the library from the list, or install an adapter that renders islands.",
   },
   HAMUR_E1308: {
@@ -3961,8 +3976,9 @@ export const DIAGNOSTICS = {
       "experimental.islands.libraries lists <library> and <library>, which both compile <extension>; an island file could be either",
     ],
     cause:
-      "Two libraries of `experimental.islands.libraries` share a file extension, so Hamur cannot tell which one an island file belongs to.",
-    fix: "Keep one of the two libraries in the list.",
+      "Two libraries of `experimental.islands.libraries` shared a file extension, so Hamur could not tell which one an island file belonged to. The folder `app/islands/<library>/` now names the library.",
+    fix: "Move each library's islands to `app/islands/<library>/` and list the libraries in `experimental.islandLibraries`.",
+    retired: true,
   },
   HAMUR_E1309: {
     title: "The wrangler binding proxy cannot start",
@@ -4364,6 +4380,79 @@ export const DIAGNOSTICS = {
     cause:
       "A key or a value of what the adapter's `renderImports` returned is not an `inputs` key of the client build's metafile.",
     fix: "Name modules as the metafile's `inputs` keys, and only modules of the client build. The adapter's author fixes this; update the adapter.",
+  },
+  HAMUR_E1352: {
+    title: "A folder of app/islands/ is named after a library the app does not list",
+    messages: [
+      "app/islands/<library>/ holds <library> islands, but experimental.islandLibraries does not list <library>",
+    ],
+    cause:
+      "A top-level folder of `app/islands/` is named after a UI library that is neither the app's framework nor in `experimental.islandLibraries`, so no adapter compiles its files.",
+    fix: "Add the library to `experimental.islandLibraries`, or rename the folder.",
+  },
+  HAMUR_E1353: {
+    title: "A library folder holds a file its library does not compile",
+    messages: [
+      "app/islands/<library>/<file> is a <extension> file in the <library> folder; <library> does not compile <extension>",
+    ],
+    cause:
+      "A file of `app/islands/<library>/` has an extension the library's compiler does not take, such as a `.tsx` file in the vue folder.",
+    fix: "Move the file to the folder of the library it is written for, or give it the library's extension.",
+  },
+  HAMUR_E1354: {
+    title: "A file imports a module of a library folder that is not an island",
+    messages: [
+      "<file> imports <module>, which is not an island; from outside app/islands/<library>/ only its islands are imported",
+    ],
+    cause:
+      "A file outside `app/islands/<library>/` imports a file of that folder that is not one of its islands, such as a `_` file, which only the folder's own islands may import.",
+    fix: "Import the island instead, or move the shared code out of the library folder.",
+  },
+  HAMUR_E1355: {
+    title: "An island of another library is imported by a relative path or with an extension",
+    messages: [
+      'app/<file> imports app/islands/<library>/<island> as "<specifier>"; import an island of another library as "#app/islands/<library>/<island>", without an extension',
+      'app/<file> imports app/islands/<library>/<island> as "<specifier>"; add "#app/*": "./app/*" to imports in package.json and import it as "#app/islands/<library>/<island>"',
+    ],
+    cause:
+      "A file imports an island of a library folder by a relative path or a specifier with an extension, so TypeScript would read the island with the importer's JSX instead of its own library's.",
+    fix: "Import the island by the `package.json` `imports` specifier of `app/`, without an extension, as the message shows.",
+  },
+  HAMUR_E1356: {
+    title: "A file of a library folder imports an app file of another library",
+    messages: [
+      "app/islands/<library>/<file> imports <module>, a <library> file; a <library> island imports its own folder, packages and files of no library",
+    ],
+    cause:
+      "A file of `app/islands/<library>/` imports a component file of the app that another library compiles, such as a React component of `app/components/`.",
+    fix: "Import the other library's island by its specifier, or move a component of this library into the folder.",
+  },
+  HAMUR_E1357: {
+    title: "A package's JSX file could belong to two libraries",
+    messages: [
+      "<file>: <package> depends on <library> and <library>, so Hamur cannot tell which library compiles its .tsx files",
+    ],
+    cause:
+      "A package's `.tsx` or `.jsx` file outside a folder named `react`, `preact` or `solid` is imported, and its `package.json` names two of react, preact and solid-js that the app uses, so Hamur cannot pick the compiler.",
+    fix: "Put each library's files of the package in a folder named after it (`react/Button.tsx`, `solid/Button.tsx`), import the package's built JavaScript instead, or split the package by library.",
+  },
+  HAMUR_W1358: {
+    title: "The root tsconfig.json does not reference an island library's project",
+    messages: [
+      'tsconfig.json does not reference .hamur/tsconfig.islands-<library>.json; add { "path": "./.hamur/tsconfig.islands-<library>.json" } to its references, so the editor checks app/islands/<library>/ as <Library>',
+    ],
+    cause:
+      "The app's solution `tsconfig.json` (`\"files\": []`) has `references` but lists no project of an island library, so the editor reads the library folder with the framework's types.",
+    fix: "Add the project the message names to the references of `tsconfig.json`. A `tsconfig.json` that lists files of its own cannot reference it (the project is not composite); leave it out, `hamur typecheck` checks it anyway.",
+  },
+  HAMUR_W1359: {
+    title: "A stream rule matches a page that holds a foreign island",
+    messages: [
+      "<route> renders islands of another library (<library>), so it is buffered; routeRules[<pattern>].stream: true does not apply to it",
+    ],
+    cause:
+      "A route rule sets `stream: true` on a page that renders islands of another library; such a page is sent whole, since its islands' heads, stylesheets and chunks are known only when the render ends.",
+    fix: "Remove `stream: true` from the rule, or narrow the rule's pattern so it does not match the page.",
   },
   HAMUR_E2001: {
     title: "A preset breaks the preset contract",
@@ -5132,8 +5221,12 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E2106: {
     title: "The adapter cannot render an island",
-    messages: ["The <adapter> adapter exports no renderComponent from its server entry, which island pages need"],
-    cause: "The app has an island page and its adapter's server entry does not export `renderComponent`.",
+    messages: [
+      "The <adapter> adapter exports no renderComponent from its server entry, which island pages need",
+      "The app's adapter exports no renderComponent from its server entry, which an island's children need",
+    ],
+    cause:
+      "The app has an island page, or a foreign island with children, and its adapter's server entry does not export `renderComponent`.",
     fix: "Use an adapter that renders islands, or make the page without islands.",
   },
   HAMUR_E2107: {
@@ -5511,7 +5604,10 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E3035: {
     title: "An island component is outside app/islands/",
-    messages: ["Island component of <file> is not in app/islands/; move it there"],
+    messages: [
+      "Island component of <file> is not in app/islands/; move it there",
+      "Island <name> is not in app/islands/; move it there",
+    ],
     cause: "The component of an `Island` is not a file of `app/islands/`, so the build has no entry for it.",
     fix: "Move the component into `app/islands/`.",
   },
@@ -5531,11 +5627,11 @@ export const DIAGNOSTICS = {
     fix: "Give each island its own `persist` id.",
   },
   HAMUR_E3038: {
-    title: "An island's library is not in experimental.islands.libraries",
-    messages: ["Island <name> is a <library> island, but experimental.islands.libraries does not list <library>"],
+    title: "An island's library is not in experimental.islandLibraries",
+    messages: ["Island <name> is a <library> island, but experimental.islandLibraries does not list <library>"],
     cause:
-      "An `Island` is a component of a UI library other than the page's, and `experimental.islands.libraries` does not name that library.",
-    fix: "Add the library to `experimental.islands.libraries`.",
+      "An `Island` is a component of a UI library other than the page's, and `experimental.islandLibraries` does not name that library.",
+    fix: "Add the library to `experimental.islandLibraries`.",
   },
   HAMUR_E3039: {
     title: "A page's serialization export is not a mode",
@@ -6050,6 +6146,15 @@ export const DIAGNOSTICS = {
     cause:
       "An island renders apart from the app's route table, so a `Link` inside it cannot turn `{ name, params }` into a path.",
     fix: 'Give the `Link` a path, such as `to="/posts/1"`.',
+  },
+  HAMUR_E4612: {
+    title: "An Angular package in the workspace is not compiled ahead of time",
+    messages: [
+      "<package>: <file> has Angular decorators but is not compiled ahead of time; list @angular/core in the dependencies or peerDependencies of <package.json>",
+    ],
+    cause:
+      "A source package of the workspace has a component, directive, pipe, module or service, but its `package.json` names `@angular/core` only in `devDependencies` or not at all, so the adapter does not compile its files and the browser would run them without Angular's compiler.",
+    fix: "Add `@angular/core` to the `peerDependencies` of that package.",
   },
   HAMUR_E4701: {
     title: "The installed Qwik is outside the supported range",

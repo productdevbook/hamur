@@ -46,6 +46,7 @@ import { Presence } from '@base-ui/react/presence'
 import { PreviewCard } from '@base-ui/react/preview-card'
 import { Progress } from '@base-ui/react/progress'
 import { QrCode } from '@base-ui/react/qr-code'
+import { AgentAvatar } from '@base-ui/react/agent-avatar'
 import { ProgressGroup } from '@base-ui/react/progress-group'
 import { Radio } from '@base-ui/react/radio'
 import { RadioGroup } from '@base-ui/react/radio-group'
@@ -364,6 +365,7 @@ const components: Record<string, unknown> = {
   PreviewCard,
   Progress,
   QrCode,
+  AgentAvatar,
   ProgressGroup,
   Radio,
   RadioGroup,

@@ -1,0 +1,106 @@
+import { describe, expect, test } from "bun:test"
+import { protectCssDir, restoreCssDir } from "./css-dir.ts"
+
+const bundle = async (css: string, minify = false): Promise<string> =>
+  (await (await Bun.build({ entrypoints: ["/a/a.css"], files: { "/a/a.css": css }, minify })).outputs[0]!.text()).trim()
+
+/** Every form Bun 1.4.5 lowers to `:lang()` rules, measured one declaration at a time. */
+const LOWERED = [
+  ".x:dir(ltr){top:0}",
+  ".x:dir(rtl){top:0}",
+  ".x{inset-inline:1px 2px}",
+  ".x{inset-inline-start:1px}",
+  ".x{inset-inline-end:1px}",
+  ".x{border-start-start-radius:4px}",
+  ".x{border-start-end-radius:4px}",
+  ".x{border-end-start-radius:4px}",
+  ".x{border-end-end-radius:4px}",
+  ".x{border-start-start-radius:4px 2px}",
+  ".x{transition:inset-inline-start 1s}",
+  ".x{transition:opacity 1s,inset-inline-end 1s}",
+  ".x{transition-property:inset-inline-start}",
+  ".x{transition-property:inset-inline-end}",
+]
+
+/** Logical properties Bun 1.4.5 writes as they are. */
+const KEPT = [
+  "inset-inline:1px",
+  "inset-block:1px 2px",
+  "inset-block-start:1px",
+  "inset-block-end:1px",
+  "margin-inline:1px 2px",
+  "margin-inline-start:1px",
+  "margin-inline-end:1px",
+  "margin-block:1px 2px",
+  "padding-inline:1px 2px",
+  "padding-inline-start:1px",
+  "padding-inline-end:1px",
+  "padding-block:1px 2px",
+  "border-inline:1px solid red",
+  "border-inline-start:1px solid red",
+  "border-inline-end:1px solid red",
+  "border-inline-start-width:1px",
+  "border-inline-end-color:red",
+  "border-block-start:1px solid red",
+  "scroll-margin-inline-start:1px",
+  "scroll-padding-inline-end:1px",
+  "text-align:start",
+  "text-align:end",
+  "text-align-last:end",
+  "float:inline-start",
+  "float:inline-end",
+  "clear:inline-start",
+  "clear:inline-end",
+  "caption-side:inline-start",
+  "transition:margin-inline-start 1s",
+  "transition-property:border-start-start-radius",
+]
+
+describe("Bun still lowers these forms to :lang(): when one fails, Bun is fixed and its protection in css-dir.ts can go", () => {
+  for (const css of LOWERED)
+    test(css, async () => {
+      expect(
+        await bundle(css),
+        `Bun keeps ${css} as written now (oven-sh/bun#40361): remove its pattern from css-dir.ts and this entry`,
+      ).toContain(":lang(")
+    })
+})
+
+describe("Bun still writes these logical properties as they are: when one fails, add it to css-dir.ts and LOWERED", () => {
+  for (const declaration of KEPT)
+    test(declaration, async () => {
+      const text = await bundle(`.x{${declaration}}`)
+      expect(text, `Bun lowers ${declaration} to :lang() rules`).not.toContain(":lang(")
+    })
+})
+
+describe("a protected stylesheet comes back as written", () => {
+  for (const css of LOWERED)
+    test(css, async () => {
+      const held = protectCssDir(css)
+      expect(held).not.toMatch(
+        /:dir\(|(?<![\w-])(?:inset-inline-(?:start|end)|border-(?:start|end)-(?:start|end)-radius)/,
+      )
+      const text = restoreCssDir(await bundle(held, true))
+      expect(text).not.toContain(":lang(")
+      expect(text).not.toMatch(/-hamur-(?:inset|border)|:dirx-/)
+      expect(text.replace(/\s|;(?=})/g, "")).toBe(css.replace(/\s|;(?=})/g, "").replace(/([:,])\s+/g, "$1"))
+    })
+
+  test("in any case and spacing, nested, in @media, with !important and a fallback", async () => {
+    const css =
+      ".a:dir( RTL ),.b:is(:dir(ltr),.c){INSET-INLINE-START :1px;inset-inline-start:var(--x)}.d{&:dir(rtl){inset-inline-end:0!important}}@media (min-width:1px){.e{border-end-start-radius:5px}}.f{--inset-inline-start:1px;left:var(--inset-inline-start)}.g:not(:dir(ltr)){transition:opacity 1s,inset-inline-start 1s}"
+    const text = restoreCssDir(await bundle(protectCssDir(css), true))
+    expect(text).not.toContain(":lang(")
+    for (const written of [
+      ".a:dir(rtl)",
+      ".b:is(:dir(ltr),.c)",
+      "inset-inline-start:1px;inset-inline-start:var(--x)",
+      ".d:dir(rtl){inset-inline-end:0!important}",
+      "border-end-start-radius:5px",
+      "--inset-inline-start:1px;left:var(--inset-inline-start)",
+      ".g:not(:dir(ltr)){transition:opacity 1s,inset-inline-start 1s}",
+    ])
+      expect(text).toContain(written)
+  })
+})

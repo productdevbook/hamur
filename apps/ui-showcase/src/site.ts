@@ -1395,6 +1395,24 @@ const unsorted: ComponentInfo[] = [
     keys: [['—', 'Nothing to press']],
   },
   {
+    id: 'agent-avatar',
+    label: 'Agent Avatar',
+    group: 'Display',
+    blurb: 'A small face that shows what an agent is doing.',
+    more: 'Eight states, each with its own face; a polite status region says a change once it has held.',
+    parts: ['Root', 'Face'],
+    keys: [['—', 'Nothing to press']],
+  },
+  {
+    id: 'agent-avatar-states',
+    label: 'Agent Avatar States',
+    group: 'Display',
+    blurb: 'The eight states side by side, each named under its face.',
+    more: 'The names say the states, so the avatars announce nothing.',
+    parts: ['Root', 'Face'],
+    keys: [['—', 'Nothing to press']],
+  },
+  {
     id: 'qr-code',
     label: 'QR Code',
     group: 'Display',
@@ -5215,6 +5233,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'agent-avatar',
   'spotlight',
   'popconfirm',
   'presence',
@@ -5224,7 +5243,6 @@ export const newComponents = new Set([
   'visually-hidden',
   'overflow-list',
   'infinite-scroll',
-  'json-tree-view',
 ])
 
 /** `0` -> `01` */

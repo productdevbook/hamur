@@ -4988,7 +4988,18 @@ export function createNavigator({
     key = screenKey = popped.hamurKey!
     index = popped.hamurIndex ?? index
     entryType = "pop"
-    if (same)
+    const stay = currentRoute
+    if (
+      same &&
+      stay &&
+      !errorPageRendered &&
+      !interception &&
+      pageOf(target.href) === rendered &&
+      target.hash !== stay.hash
+    ) {
+      currentRoute = withEntry({ ...stay, hash: target.hash, fullPath: `${stay.path}${target.search}${target.hash}` })
+      if (!sameState(stay.state, currentRoute.state)) void showEntryState().catch((error) => logClient("error", error))
+    } else if (same)
       void shallow(counter, target, same, undefined, undefined, undefined, undefined, direction).catch((error) =>
         logClient("error", error),
       )

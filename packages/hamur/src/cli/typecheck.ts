@@ -202,7 +202,7 @@ export interface TypecheckResult {
   diagnostics: Diagnostic[]
 }
 
-/** The app's own checker, from the node_modules of the root, run after typegen. */
+/** The app's own checker, then each island library's on its project, from the node_modules of the root, run after typegen. */
 export async function typecheck(hamur: HamurContext): Promise<TypecheckResult> {
   const { rootDir: root, buildDir, framework } = hamur.options
   const tsconfig = join(root, "tsconfig.json")
@@ -210,13 +210,26 @@ export async function typecheck(hamur: HamurContext): Promise<TypecheckResult> {
   const seen = new Set<string>()
   let skipping = false
   let current: Diagnostic | undefined
+  /** Whether the error line names a file under one of `dirs`; ngc prints a file relative to the folder of its project. */
+  const isIn = (line: string, dirs: readonly string[]) => {
+    const file = (TSC_LINE.exec(line) ?? NGC_LINE.exec(line))?.groups?.file
+    if (!file) return false
+    const path = resolve(realPath(buildDir), file)
+    return dirs.some((dir) => path.startsWith(`${dir}${sep}`))
+  }
   // The app, server and shared contexts all include `shared/`, so one mistake is reported by each project.
-  const add = (output: string[], checker: Checker) => {
+  // Returns whether every error of the output is under `elsewhere`, whose own project reports it.
+  const add = (output: string[], checker: Checker, elsewhere: readonly string[] = []) => {
     if (!result.checkers.includes(checker.bin)) result.checkers.push(checker.bin)
     current = undefined
+    let found = 0
+    let left = 0
     for (const line of output) {
       if (ERROR_LINE.test(line)) {
-        skipping = seen.has(line)
+        found++
+        const away = elsewhere.length > 0 && isIn(line, elsewhere)
+        if (away) left++
+        skipping = away || seen.has(line)
         if (skipping) continue
         seen.add(line)
         result.errors++
@@ -230,6 +243,7 @@ export async function typecheck(hamur: HamurContext): Promise<TypecheckResult> {
       }
       result.output.push(line)
     }
+    return found > 0 && found === left
   }
   const tsLike = async (checker: Checker, runtime: string, args: string[]) => {
     const ran = await run(root, runtime, [await binPath(root, checker), ...args, "--pretty", "false"])
@@ -239,6 +253,21 @@ export async function typecheck(hamur: HamurContext): Promise<TypecheckResult> {
   const runtimeFor = async (checker: Checker) =>
     checker === TSC ? ((await realNode()) ?? process.execPath) : nodeFor(checker)
   const layers = (await readdir(buildDir)).filter((entry) => /^tsconfig\.layers-.+\.json$/.test(entry)).sort()
+  const packages = (await readdir(buildDir))
+    .filter((entry) => /^tsconfig\.packages-angular-.+\.json$/.test(entry))
+    .sort()
+  // An Angular package linked in source is checked on its own project, with its own compiler options, not on the app's.
+  const owned = await Promise.all(
+    packages.map(async (entry) => {
+      const { extends: config } = (await Bun.file(join(buildDir, entry)).json()) as { extends: string }
+      return realPath(dirname(resolve(realPath(buildDir), config)))
+    }),
+  )
+  const ngc = async (project: string, elsewhere: readonly string[] = []) => {
+    await assertTypescriptSupported(root, NGC)
+    const ran = await run(root, await nodeFor(NGC), [await binPath(root, NGC), "-p", project])
+    if (!add(lines(Bun.stripANSI(ran.stdout + ran.stderr)), NGC, elsewhere)) result.code ||= ran.code
+  }
 
   if (framework === "svelte" || framework === "angular") {
     if (framework === "svelte") {
@@ -254,11 +283,7 @@ export async function typecheck(hamur: HamurContext): Promise<TypecheckResult> {
       add(svelteOutput(ran), SVELTE_CHECK)
       result.code ||= ran.code
     } else {
-      await assertTypescriptSupported(root, NGC)
-      const bin = await binPath(root, NGC)
-      const ran = await run(root, await nodeFor(NGC), [bin, "-p", join(buildDir, "tsconfig.app.json")])
-      add(lines(Bun.stripANSI(ran.stdout + ran.stderr)), NGC)
-      result.code ||= ran.code
+      await ngc(join(buildDir, "tsconfig.app.json"), owned)
     }
     const others = ["server", "shared", "node", "sw"].map((name) => join(buildDir, `tsconfig.${name}.json`))
     for (let at = others.length - 1; at >= 0; at--) if (!(await exists(others[at]!))) others.splice(at, 1)
@@ -279,6 +304,29 @@ export async function typecheck(hamur: HamurContext): Promise<TypecheckResult> {
     )
     for (const layer of layers) await tsLike(checker, runtime, ["--noEmit", "-p", join(buildDir, layer)])
   }
+  for (const library of (hamur.islandLibraries ?? []).map(({ name }) => name)) {
+    const project = join(buildDir, `tsconfig.islands-${library}.json`)
+    if (!(await exists(project))) continue
+    if (library === "svelte") {
+      await assertTypescriptSupported(root, SVELTE_CHECK)
+      const ran = await run(root, await nodeFor(SVELTE_CHECK), [
+        await binPath(root, SVELTE_CHECK),
+        "--tsconfig",
+        project,
+        "--output",
+        "machine",
+      ])
+      add(svelteOutput(ran), SVELTE_CHECK)
+      result.code ||= ran.code
+    } else if (library === "angular") {
+      await ngc(project, owned)
+    } else {
+      const checker = library === "vue" ? VUE_TSC : TSC
+      if (checker === VUE_TSC) await assertTypescriptSupported(root, VUE_TSC)
+      await tsLike(checker, await runtimeFor(checker), ["--noEmit", "-p", project])
+    }
+  }
+  for (const entry of packages) await ngc(join(buildDir, entry))
   return result
 }
 

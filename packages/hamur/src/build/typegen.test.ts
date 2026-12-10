@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test"
+import { afterEach, expect, spyOn, test } from "bun:test"
 import { mkdir, mkdtemp, readdir, realpath, rm, stat, symlink, utimes } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -7,7 +7,7 @@ import { addWasm } from "../../../../tests/utils/wasm.ts"
 import { ASSET_EXTENSIONS } from "./assets.ts"
 import { addLayout, addRouteMiddleware } from "../kit/index.ts"
 import { createContext } from "./context.ts"
-import { declaredPluginName, providedKeys } from "./typegen.ts"
+import { declaredPluginName, isSolutionTsconfig, providedKeys } from "./typegen.ts"
 import { writePageTypes } from "./typegen-pages.ts"
 
 const apps: FakeApp[] = []
@@ -193,6 +193,74 @@ test("routes.d.ts names each layout of the app, its layers and modules, and no m
   const bare = await typegenApp({}, "")
   const none = await Bun.file(join(bare.root, ".hamur/types/routes.d.ts")).text()
   expect(none).not.toContain("HamurLayouts")
+})
+
+test("a module's files are typed from the declarations its package's types condition names, or from their sources when it names none", async () => {
+  const published = "node_modules/@acme/published"
+  const workspace = "node_modules/@acme/workspace"
+  const module = (name: string, setup: string) =>
+    `import { addAppPlugin, addServer, addTask, defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "${name}" }, setup() { ${setup} } });\n`
+  const task = `import { defineTask } from "hamur/server";\nexport default defineTask({ run: () => 1 });\n`
+  const sources: Record<string, string> = {
+    "src/module.ts": module(
+      "published",
+      `addServer(import.meta.dir + "/server/door.ts"); addTask({ name: "published:run", file: import.meta.dir + "/server/task.ts" }); addAppPlugin(import.meta.dir + "/runtime/plugin.ts");`,
+    ),
+    "src/server/door.ts": `export { ping } from "./ping.ts";\n`,
+    "src/server/ping.ts": `import { defineHandler } from "hamur/server";\nexport const ping = defineHandler({ route: "/_acme/ping", method: "GET", handler: () => "pong" });\n`,
+    "src/server/task.ts": task,
+    "src/runtime/plugin.ts": `import { definePlugin } from "hamur/app";\nexport default definePlugin(() => {});\n`,
+  }
+  const files: Record<string, string> = {
+    [`${published}/package.json`]: JSON.stringify({
+      name: "@acme/published",
+      type: "module",
+      exports: {
+        ".": {
+          types: "./dist/types/src/module.d.ts",
+          bun: "./src/module.ts",
+          "hamur-source": "./src/module.ts",
+          node: "./dist/src/module.js",
+          default: "./src/module.ts",
+        },
+      },
+    }),
+    [`${workspace}/package.json`]: JSON.stringify({
+      name: "@acme/workspace",
+      type: "module",
+      exports: { ".": "./src/module.ts" },
+    }),
+    [`${workspace}/src/module.ts`]: module(
+      "workspace",
+      `addTask({ name: "workspace:run", file: import.meta.dir + "/task.ts" });`,
+    ),
+    [`${workspace}/src/task.ts`]: task,
+    [`${workspace}/dist/types/src/task.d.ts`]: "declare const _default: unknown;\nexport default _default;\n",
+  }
+  for (const [path, text] of Object.entries(sources)) {
+    files[`${published}/${path}`] = text
+    files[`${published}/dist/types/${path.replace(/\.ts$/, ".d.ts")}`] = "export {};\n"
+  }
+  const app = await createApp(
+    files,
+    `import published from "@acme/published";\nimport workspace from "@acme/workspace";\nexport default { framework: "fake", modules: [published, workspace] };`,
+  )
+  apps.push(app)
+  await createContext({ rootDir: app.root })
+  const written = new Map<string, string>()
+  for (const dir of [".hamur/types", ".hamur/types-server", ".hamur/types-shared"])
+    for (const name of await readdir(join(app.root, dir), { recursive: true }).catch(() => []))
+      if (name.endsWith(".ts")) written.set(`${dir}/${name}`, await Bun.file(join(app.root, dir, name)).text())
+  const tasks = written.get(".hamur/types/tasks.d.ts")!
+  expect(tasks).toContain(
+    `"published:run": TaskTypes<typeof import("../../${published}/dist/types/src/server/task").default>;`,
+  )
+  expect(tasks).toContain(`"workspace:run": TaskTypes<typeof import("../../${workspace}/src/task").default>;`)
+  expect(written.get(".hamur/types/functions.d.ts")).toContain(
+    `import("../../${published}/dist/types/src/server/ping")`,
+  )
+  expect(written.get(".hamur/types/plugins.d.ts")).toContain(`from "../../${published}/dist/types/src/runtime/plugin";`)
+  expect([...written].filter(([, text]) => text.includes(`${published}/src`)).map(([file]) => file)).toEqual([])
 })
 
 test("typescript.strict and typescript.tsConfig reach .hamur/tsconfig.json and the four contexts; prepare:types changes a context before it is written", async () => {
@@ -889,4 +957,101 @@ test("routes.json lists a path with several params and files with / separators",
   const manifest = JSON.parse(await manifestOf(app))
   expect(manifest.pages.map((entry: { path: string }) => entry.path)).toEqual(["/", "/items/:a-:b", "/shop/:a/:b"])
   for (const entry of manifest.pages) expect(entry.file).toMatch(/^app\/pages\/[^\\]+$/)
+})
+
+const solidAdapter = {
+  "node_modules/@hamur/adapter-solid/package.json": JSON.stringify({
+    name: "@hamur/adapter-solid",
+    version: "1.0.0",
+    type: "module",
+    exports: { "./adapter": "./adapter.js" },
+  }),
+  "node_modules/@hamur/adapter-solid/adapter.js": `export default { name: "solid", contract: 1, extensions: [".ts"], clientEntry: "c", serverEntry: "s", islandEntry: "i", peers: [] };`,
+  "app/islands/solid/Counter.ts": `export default () => "counter";`,
+}
+const ISLANDS = `experimental: { islandLibraries: ["solid"] }`
+
+test("the Solid island project takes the JSX types of @solidjs/web, which has the jsx-runtime that solid-js lacks", async () => {
+  const app = await typegenApp(solidAdapter, ISLANDS)
+  const project = (await Bun.file(join(app.root, ".hamur/tsconfig.islands-solid.json")).json()) as {
+    compilerOptions: { jsx: string; jsxImportSource: string }
+  }
+  expect(project.compilerOptions.jsx).toBe("preserve")
+  expect(project.compilerOptions.jsxImportSource).toBe("@solidjs/web")
+})
+
+test("isSolutionTsconfig: a root that lists no files of its own", () => {
+  expect(isSolutionTsconfig(`{ "files": [], "include": [], "references": [] }`)).toBe(true)
+  expect(isSolutionTsconfig(`{\n  "files": [\n  ],\n  "references": []\n}`)).toBe(true)
+  expect(isSolutionTsconfig(`{ "include": ["app"], "references": [] }`)).toBe(false)
+  expect(isSolutionTsconfig(`{ "files": [], "include": ["app/**/*"], "references": [] }`)).toBe(false)
+})
+
+test("typegen asks for the island projects in the references of a solution tsconfig.json only, which the other form cannot reference", async () => {
+  const warned = (text: string) => async () => {
+    const warn = spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      await typegenApp({ ...solidAdapter, "tsconfig.json": text }, ISLANDS)
+      return warn.mock.calls.map((call) => String(call[0])).filter((line) => line.includes("HAMUR_W1358"))
+    } finally {
+      warn.mockRestore()
+    }
+  }
+  const ref = `"references": [{ "path": "./.hamur/tsconfig.app.json" }]`
+  expect(await warned(`{ "files": [], "include": [], ${ref} }`)()).toHaveLength(1)
+  expect(await warned(`{ "include": ["app"], ${ref} }`)()).toEqual([])
+})
+
+test("an island project maps the folder keys of package.json imports, so a specifier without an extension resolves as Bun resolves it", async () => {
+  const app = await typegenApp(
+    {
+      ...solidAdapter,
+      "package.json": JSON.stringify({
+        name: "fixture",
+        type: "module",
+        imports: {
+          "#app/*": "./app/*",
+          "#examples/*": { default: "./examples/*" },
+          "#pure/*": "./pure/*.ts",
+          "#exact": "./app/exact.ts",
+          "#dep/*": "some-package/*",
+        },
+      }),
+      "layers/base/hamur.config.ts": "export default {};",
+      "layers/base/package.json": JSON.stringify({ name: "base", type: "module", imports: { "#app/*": "./app/*" } }),
+      "layers/base/app/pages/index.ts": `export default () => "layer";`,
+    },
+    `extends: ["./layers/base"], ${ISLANDS}`,
+  )
+  const project = (await Bun.file(join(app.root, ".hamur/tsconfig.islands-solid.json")).json()) as {
+    compilerOptions: { paths: Record<string, string[]> }
+  }
+  const { paths } = project.compilerOptions
+  expect(paths["#app/*"]).toEqual(["../app/*", "../layers/base/app/*"])
+  expect(paths["#examples/*"]).toEqual(["../examples/*"])
+  expect(Object.keys(paths).filter((key) => /^#(?:pure|exact|dep)/.test(key))).toEqual([])
+})
+
+test("the app project maps the folder keys of package.json imports, so a layer's page reaches its own extensionless imports", async () => {
+  const app = await typegenApp(
+    {
+      "package.json": JSON.stringify({ name: "fixture", type: "module", imports: { "#app/*": "./app/*" } }),
+      "app/utils/shared.ts": `export const shared: number = 1;`,
+      "layers/base/hamur.config.ts": "export default {};",
+      "layers/base/package.json": JSON.stringify({ name: "base", type: "module", imports: { "#base/*": "./app/*" } }),
+      "layers/base/app/utils/helper.ts": `export const helper: number = 2;`,
+      "layers/base/app/pages/from-layer.ts": `import { helper } from "#base/utils/helper";\nimport { shared } from "#app/utils/shared";\nexport const sum: number = helper + shared;\nexport default () => String(sum);`,
+    },
+    `extends: ["./layers/base"]`,
+  )
+  for (const file of ["tsconfig.json", "tsconfig.app.json"]) {
+    const { compilerOptions } = (await Bun.file(join(app.root, ".hamur", file)).json()) as {
+      compilerOptions: { paths: Record<string, string[]> }
+    }
+    expect(compilerOptions.paths["#app/*"]).toEqual(["../app/*"])
+    expect(compilerOptions.paths["#base/*"]).toEqual(["../layers/base/app/*"])
+  }
+  await mkdir(join(app.root, "node_modules/@types"), { recursive: true })
+  await symlink(join(REPO, "node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
+  expect(await tsc(app, "tsconfig.app.json")).toEqual({ code: 0, errors: [] })
 })

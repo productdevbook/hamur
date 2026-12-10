@@ -1,6 +1,11 @@
 import type { AdapterIslandEntry, IslandContext, ResolvedRoute } from "../adapter/types.ts"
 import { createAppContext, normalizeRuntimeApp, type AppConfigs, type AppContext } from "../app/app.ts"
+import { anchorLike, decideIntercept } from "../app/intercept.ts"
+import { islandHost, islandRouteOf } from "../app/island-host.ts"
+import { navigateToHref } from "../app/redirect.ts"
+import { cssURL } from "./preload.ts"
 import { mergeDecisions } from "../app/authz.ts"
+import { islandFailed, noteIslandCall, reportIslandError } from "../app/client-error.ts"
 import { logClient } from "../app/client-log.ts"
 import { setFetchBaseURL } from "../app/fetch.ts"
 import { setRouteBase } from "../app/route-paths.ts"
@@ -144,10 +149,15 @@ export function islandSlots(el: Element): { default?: string } {
   return { default: own.length === 1 ? own[0]!.innerHTML : "" }
 }
 
-/** An island element that left the document, as one inside a slot its island renders again, has its root unmounted; one moved within a task keeps it. */
-export function releaseElement(el: Element, adapter: AdapterIslandEntry): void {
+/**
+ * An island element that left the document, as one inside a slot its island renders again, has its root unmounted, then
+ * `released` runs; one moved within a task keeps it.
+ */
+export function releaseElement(el: Element, adapter: AdapterIslandEntry, released?: () => void): void {
   queueMicrotask(() => {
-    if (!el.isConnected) adapter.unmountIsland(el)
+    if (el.isConnected) return
+    adapter.unmountIsland(el)
+    released?.()
   })
 }
 
@@ -168,32 +178,43 @@ const TEXT_OPTIONS: ReadonlySet<string> = new Set(BUILT_IN_DIRECTIVES)
 export async function hydrateElement(
   el: Element,
   adapter: AdapterIslandEntry | (() => Promise<AdapterIslandEntry>),
-  shared: SharedIslandContext,
-  load: LoadIsland = (specifier) => import(specifier),
+  shared: SharedIslandContext | (() => SharedIslandContext),
+  load: LoadIsland = (specifier) => import(/* @hamur-ignore */ specifier),
+  { fresh = false, styles }: { fresh?: boolean; styles?: (key: string) => Promise<void> } = {},
 ): Promise<void> {
   const specifier = el.getAttribute("component")
-  if (!specifier) return
+  if (!specifier || islandFailed(el)) return
   const on = el.getAttribute("on") ?? "load"
+  const mounting = on === "only" || fresh
+  // The first call on the element also takes the nodes it holds, before any directive waits.
+  noteIslandCall(el, mounting ? "mount" : "hydrate")
   // The server HTML shows these props: an island hydrates with them, and a later change of the attribute is an update.
   const initial = el.getAttribute("props")
   // Read as the element connects, before any island hydrates and changes the nodes inside its slot.
   const slots = islandSlots(el)
+  const contextOf = () => (typeof shared === "function" ? shared() : shared)
   const start = async () => {
-    if (!el.isConnected) return
+    if (!el.isConnected || islandFailed(el)) return
+    if (fresh && styles) await styles(specifier.slice(chunkPrefix().length))
     const [loaded, entry] = await Promise.all([load(specifier), typeof adapter === "function" ? adapter() : adapter])
     if (!el.isConnected) return
-    const ctx = { ...shared, idPrefix: el.getAttribute("uid") ?? "", slots }
-    if (on === "only")
+    const ctx = { ...contextOf(), idPrefix: el.getAttribute("uid") ?? "", slots }
+    const unmount = (target: Element) => entry.unmountIsland(target)
+    if (mounting) {
+      noteIslandCall(el, "mount", unmount)
       return void (await entry.mountIsland(
         el,
         loaded.default,
         parse(el.getAttribute("props") ?? "{}") as Record<string, unknown>,
         ctx,
       ))
+    }
+    noteIslandCall(el, "hydrate", unmount)
     await entry.hydrateIsland(el, loaded.default, parse(initial ?? "{}") as Record<string, unknown>, ctx)
     const current = el.getAttribute("props")
-    if (current !== initial && el.isConnected)
-      await entry.updateIsland?.(el, parse(current ?? "{}") as Record<string, unknown>)
+    if (current === initial || !el.isConnected || islandFailed(el) || !entry.updateIsland) return
+    noteIslandCall(el, "update")
+    await entry.updateIsland(el, parse(current ?? "{}") as Record<string, unknown>)
   }
   if (on === "load" || on === "only") return start()
   const colon = on.indexOf(":")
@@ -202,7 +223,12 @@ export async function hydrateElement(
   const options = text === undefined || TEXT_OPTIONS.has(name) ? text : parse(text)
   const directive = (await load(`${chunkPrefix()}${DIRECTIVE_CHUNKS}${name}`)).default as IslandDirective
   let started: Promise<void> | undefined
-  directive(() => (started ??= start().catch((error: unknown) => logClient("error", error))), options, el)
+  directive(
+    () =>
+      (started ??= start().catch((error: unknown) => reportIslandError(contextOf().app, el, error, { render: true }))),
+    options,
+    el,
+  )
 }
 
 /** The islands runtime: defines `<hamur-island>`, whose every element hydrates on its own as it connects. */
@@ -215,7 +241,7 @@ export function startIslands(
     serverIslands,
     viewTransition,
   }: IslandsOptions,
-  load: LoadIsland = (specifier) => import(specifier),
+  load: LoadIsland = (specifier) => import(/* @hamur-ignore */ specifier),
 ): void {
   const text = document.getElementById(payloadId())?.textContent
   const sent = text ? (parse(text) as { baseURL?: unknown }).baseURL : undefined
@@ -232,6 +258,8 @@ export function startIslands(
       document: document as unknown as HeadDocument,
     }))
   const started = new WeakSet<Element>()
+  // Unmounted as they left the document: one put back, as inside a failed island's nodes, holds no server HTML and mounts anew.
+  const emptied = new WeakSet<Element>()
   const entries = new Map<string, Promise<AdapterIslandEntry>>()
   const loadedEntries = new Map<string, AdapterIslandEntry>()
   const libraryOf = (el: Element): string | undefined => {
@@ -245,7 +273,9 @@ export function startIslands(
       let entry = entries.get(name)
       if (!entry) {
         const specifier = `${chunkPrefix()}${LIBRARY_CHUNKS}${name}`
-        entry = import(specifier).then((loaded: AdapterIslandEntry) => (loadedEntries.set(name, loaded), loaded))
+        entry = import(/* @hamur-ignore */ specifier).then(
+          (loaded: AdapterIslandEntry) => (loadedEntries.set(name, loaded), loaded),
+        )
         entries.set(name, entry)
       }
       return entry
@@ -255,12 +285,19 @@ export function startIslands(
     connectedCallback(): void {
       if (started.has(this)) return
       started.add(this)
-      hydrateElement(this, entryOf(this), contextOf()).catch((error: unknown) => logClient("error", error))
+      const shared = contextOf()
+      hydrateElement(this, entryOf(this), shared, load, { fresh: emptied.has(this) }).catch((error: unknown) =>
+        reportIslandError(shared.app, this, error, { render: true }),
+      )
     }
     disconnectedCallback(): void {
       const name = libraryOf(this)
       const entry = name === undefined ? adapter : loadedEntries.get(name)
-      if (entry) releaseElement(this, entry)
+      if (entry)
+        releaseElement(this, entry, () => {
+          started.delete(this)
+          emptied.add(this)
+        })
     }
   }
   if (!customElements.get(ISLAND_ELEMENT)) customElements.define(ISLAND_ELEMENT, HamurIsland)
@@ -274,15 +311,147 @@ export function startIslands(
     updateIsland(el, props) {
       const name = libraryOf(el)
       const entry = name === undefined ? adapter : loadedEntries.get(name)
-      if (!entry?.updateIsland) return
+      if (!entry?.updateIsland || islandFailed(el)) return
+      const fail = (error: unknown) => reportIslandError(contextOf().app, el, error, { render: true })
+      noteIslandCall(el, "update")
       try {
-        Promise.resolve(entry.updateIsland(el, props)).catch((error: unknown) => logClient("error", error))
+        Promise.resolve(entry.updateIsland(el, props)).catch(fail)
       } catch (error) {
-        logClient("error", error)
+        fail(error)
       }
     },
   }
   load(SWAP_CHUNK)
     .then((loaded) => (loaded.default as (host: SwapHost) => void)(host))
     .catch((error: unknown) => logClient("error", error))
+}
+
+export interface DefineIslandsOptions {
+  /** The page's app: every island's `IslandContext.app`, so islands of every library share its state, config and head. */
+  app: AppContext
+  /** The island libraries with islands in the build; the island entry of one is its own chunk, loaded when its first island starts. */
+  libraries?: readonly string[]
+  baseURL?: string
+  buildAssetsDir?: string
+}
+
+/** The stylesheets of chunk `key` from the chunk graph, linked and loaded before an island mounts without server HTML. */
+function linkStyles(key: string): Promise<void> {
+  return cssURL(key).then((url) => {
+    if (
+      !url ||
+      [...document.querySelectorAll('link[rel="stylesheet"]')].some((link) => link.getAttribute("href") === url)
+    )
+      return
+    const link = document.createElement("link")
+    link.rel = "stylesheet"
+    link.href = url
+    const loaded = new Promise<void>((resolve) => {
+      link.addEventListener("load", () => resolve(), { once: true })
+      link.addEventListener("error", () => resolve(), { once: true })
+    })
+    document.head.append(link)
+    return loaded
+  })
+}
+
+/**
+ * The islands runtime of a fully hydrated page: defines `<hamur-island>` as `startIslands` does, with the page's `app` as every
+ * island's app and its route, frozen, as the island starts. An element without `uid` gets `c<n>`; a change of its `props`
+ * attribute calls its library's `updateIsland`, or unmounts and mounts it. A click on a link inside an island navigates on the client.
+ */
+export function defineIslands(
+  { app, baseURL = "/" }: DefineIslandsOptions,
+  load: LoadIsland = (specifier) => import(/* @hamur-ignore */ specifier),
+): void {
+  if (customElements.get(ISLAND_ELEMENT)) return
+  const base = `${baseURL.replace(/\/+$/, "")}/`
+  const contextOf = (): SharedIslandContext => ({
+    app,
+    route: frozen(islandRouteOf(islandHost()?.route())),
+    baseURL: base,
+  })
+  const entries = new Map<string, Promise<AdapterIslandEntry>>()
+  const loadedEntries = new Map<string, AdapterIslandEntry>()
+  const entryOf = (el: Element) => () => {
+    const name = el.getAttribute("library") ?? ""
+    let entry = entries.get(name)
+    if (!entry) {
+      entry = load(`${chunkPrefix()}${LIBRARY_CHUNKS}${name}`).then((loaded) => {
+        const module = loaded as unknown as AdapterIslandEntry
+        loadedEntries.set(name, module)
+        return module
+      })
+      entries.set(name, entry)
+    }
+    return entry
+  }
+  let uids = 0
+  const started = new WeakMap<Element, Promise<void>>()
+  const start = (el: Element) => {
+    // An element the page made after a navigation holds no server HTML, so it is mounted whatever its directive.
+    const fresh = el.getAttribute("ssr") === null
+    const running = hydrateElement(el, entryOf(el), contextOf, load, { fresh, styles: linkStyles }).catch(
+      (error: unknown) => reportIslandError(app, el, error, { render: true }),
+    )
+    started.set(el, running)
+  }
+  class HamurIsland extends HTMLElement {
+    static observedAttributes = ["props", "component"]
+    connectedCallback(): void {
+      if (started.has(this) || !this.hasAttribute("component")) return
+      if (!this.hasAttribute("uid")) this.setAttribute("uid", `c${uids++}`)
+      start(this)
+    }
+    attributeChangedCallback(name: string, before: string | null, after: string | null): void {
+      // A host may write the attributes after the element is in the document: it starts once its writes in this task are done.
+      if (name === "component")
+        return void (after !== null && queueMicrotask(() => this.isConnected && this.connectedCallback()))
+      const running = started.get(this)
+      if (name !== "props" || before === after || !running) return
+      void running.then(async () => {
+        const entry = loadedEntries.get(this.getAttribute("library") ?? "")
+        if (!entry || !this.isConnected || islandFailed(this)) return
+        const props = parse(after ?? "{}") as Record<string, unknown>
+        if (entry.updateIsland) {
+          noteIslandCall(this, "update")
+          try {
+            await entry.updateIsland(this, props)
+          } catch (error) {
+            reportIslandError(app, this, error, { render: true })
+          }
+          return
+        }
+        // A failed mount gives back the nodes from before this one.
+        noteIslandCall(this, "update")
+        entry.unmountIsland(this)
+        this.removeAttribute("ssr")
+        started.delete(this)
+        start(this)
+      })
+    }
+    disconnectedCallback(): void {
+      const entry = loadedEntries.get(this.getAttribute("library") ?? "")
+      if (!entry) return
+      queueMicrotask(() => {
+        if (this.isConnected) return
+        entry.unmountIsland(this)
+        // Put back, as inside a failed island's nodes, it holds no server HTML and mounts anew.
+        this.removeAttribute("ssr")
+        started.delete(this)
+      })
+    }
+  }
+  customElements.define(ISLAND_ELEMENT, HamurIsland)
+  // The bubble phase at `window` runs after every handler of the island and of the document, so a click one of them took stays theirs.
+  window.addEventListener("click", (event) => {
+    const anchor = (event.target as Element | null)?.closest?.("a[href]")
+    if (!anchor?.closest(ISLAND_ELEMENT)?.hasAttribute("library")) return
+    const decision = decideIntercept(event, anchorLike(anchor), { current: location.href, baseURL: base })
+    if (!decision.intercept) return
+    event.preventDefault()
+    navigateToHref(decision.to, decision.replace ? { replace: true } : {}).catch((error: unknown) =>
+      logClient("error", error),
+    )
+  })
 }

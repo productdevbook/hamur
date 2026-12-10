@@ -177,3 +177,58 @@ test(
   },
   TIMEOUT,
 )
+
+const KIT = join(import.meta.dir, "../kit/index.ts")
+
+const MODULE_PROBE = `import { renderComponent } from ${JSON.stringify(join(import.meta.dir, "render.ts"))};
+
+const rendered = await renderComponent("app/components/counter.ts", { props: { start: 3 } });
+console.log(JSON.stringify({ status: rendered.status, html: rendered.html }));
+`
+
+test(
+  "renderComponent serves an app plugin of a module that imports its generated #hamur/<name>/options",
+  async () => {
+    const app = await createApp(
+      {
+        "node_modules/fake-module/package.json": JSON.stringify({
+          name: "fake-module",
+          type: "module",
+          exports: { ".": "./index.ts" },
+        }),
+        "node_modules/fake-module/index.ts": `import { addAppPlugin, addTemplate, createResolver } from ${JSON.stringify(KIT)};
+export default {
+  meta: { name: "fake-module" },
+  setup() {
+    addTemplate({ filename: "fake/options", getContents: () => 'export default { mode: "prompt" };\\n' });
+    addAppPlugin(createResolver(import.meta.url).resolve("./plugin.ts"));
+  },
+};
+`,
+        "node_modules/fake-module/plugin.ts": `import options from "#hamur/fake/options";
+export default () => {
+  Reflect.set(globalThis, "fakeModuleMode", options.mode);
+};
+`,
+        "app/pages/index.ts": `export default () => "<p>home</p>";`,
+        "app/components/counter.ts": `export default (props: { start: number }) => "<b>" + props.start + ":" + String(Reflect.get(globalThis, "fakeModuleMode")) + "</b>";`,
+        "probe.ts": MODULE_PROBE,
+      },
+      `import fakeModule from "fake-module";\nexport default { framework: "fake", modules: [fakeModule] };`,
+    )
+    apps.push(app)
+    const root = realpathSync(app.root)
+    const env: Record<string, string | undefined> = { ...process.env, HAMUR_TEST_ROOT: root }
+    delete env.HAMUR_TEST_TARGET
+    delete env.VITEST
+    const child = track(Bun.spawn([process.execPath, "./probe.ts"], { cwd: root, env, stdout: "pipe", stderr: "pipe" }))
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ])
+    expect({ code, stderr }).toMatchObject({ code: 0 })
+    expect(JSON.parse(stdout.trim().split("\n").at(-1) ?? "")).toEqual({ status: 200, html: "<b>3:prompt</b>" })
+  },
+  TIMEOUT,
+)

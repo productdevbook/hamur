@@ -31,8 +31,25 @@ export {
   whenTriggered,
 } from "../app/hydrate-on.ts"
 export type { HydrateOn, HydrateOnOptions } from "../app/hydrate-on.ts"
-export { ISLAND_ELEMENT, renderIsland, SLOT_ELEMENT } from "../app/island.ts"
-export type { HamurIslandDirectives, IslandOn, IslandPersist, IslandRender, IslandSlot } from "../app/island.ts"
+export {
+  connectIslands,
+  ISLAND_ELEMENT,
+  islandAttributes,
+  islandReference,
+  islandReferenceKey,
+  isIslandReference,
+  renderIsland,
+  SLOT_ELEMENT,
+} from "../app/island.ts"
+export type {
+  HamurIslandDirectives,
+  IslandComponent,
+  IslandLibraryName,
+  IslandOn,
+  IslandPersist,
+  IslandRender,
+  IslandSlot,
+} from "../app/island.ts"
 export { SERVER_ISLAND_ELEMENT, renderServerIsland, serverIslandProps } from "../app/server-island.ts"
 export type { ServerIslandRender } from "../app/server-island.ts"
 export type { SvgCode } from "./svg.ts"
@@ -143,7 +160,8 @@ export { createHead, sanitizeHead, seoMetaToHead, SEO_META_KEYS, HEAD_MARK } fro
 export type { CreateHeadOptions } from "../app/head.ts"
 export { createState, stateArguments } from "../app/state.ts"
 export { isPreviewMode } from "../app/preview.ts"
-export { reportClientError } from "../app/client-error.ts"
+export { reportClientError, reportIslandError } from "../app/client-error.ts"
+export type { IslandPhase } from "../app/client-error.ts"
 export { prefetchAttribute } from "../app/prefetch.ts"
 export { viewTransitionAttribute } from "../app/view-transition-option.ts"
 export { checkTransitionName } from "../app/transition-name.ts"

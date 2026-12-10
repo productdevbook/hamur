@@ -189,10 +189,18 @@ export type ResolvedOptions<O> = Simplify<{
 /** The state keys the controlled descriptors make. */
 export type ControlledState<O> = { [K in ControlledKeys<O>]: TypeOf<O[K]> }
 
-/** The state keys a `<key>ChangeAction` option adds (`opt.action`, decision 210). */
+/** The state keys a `<key>ChangeAction` or `<key>CommittedAction` option adds (`opt.action`, decision 210). */
 export type ActionState<O> = {
-  [K in keyof O as K extends `${string}ChangeAction` ? 'pending' : never]: boolean
-} & { [K in keyof O as K extends `${string}ChangeAction` ? 'actionError' : never]: unknown }
+  [
+    K in keyof O as K extends `${string}${'ChangeAction' | 'CommittedAction'}` ? 'pending' : never
+  ]: boolean
+} & {
+  [
+    K in keyof O as K extends `${string}${'ChangeAction' | 'CommittedAction'}`
+      ? 'actionError'
+      : never
+  ]: unknown
+}
 
 /** The `defaultX` of each controlled key, as `asleep` reads them. */
 export type ControlledDefaults<O> = {

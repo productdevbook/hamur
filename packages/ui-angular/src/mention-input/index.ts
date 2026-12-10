@@ -10,7 +10,7 @@ import {
   ComboboxPortal,
   ComboboxRow,
   ComboboxSeparator,
-} from '../combobox'
+} from '../combobox/base'
 import { MentionInputInput, MentionInputPositioner, MentionInputRoot } from './parts'
 
 export { MentionInputInput, MentionInputPositioner, MentionInputRoot }
@@ -40,7 +40,7 @@ export type {
   ComboboxPopupState as MentionInputPopupState,
   ComboboxPortalState as MentionInputPortalState,
   ComboboxRowState as MentionInputRowState,
-} from '../combobox'
+} from '../combobox/base'
 export type {
   MentionInputItemHighlightedEvent,
   MentionInputItemInsertEvent,

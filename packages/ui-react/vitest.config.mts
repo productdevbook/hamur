@@ -127,6 +127,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'live-announcer',
   'clipboard',
   'qr-code',
+  'agent-avatar',
   'meter-group',
   'progress-group',
   'breadcrumb',

@@ -9,6 +9,9 @@ import {
   NumberFieldScrubArea,
   NumberFieldScrubAreaCursor,
 } from './parts'
+import { enableActions } from '@hamur/ui-core/action'
+
+enableActions()
 
 export {
   NumberField,

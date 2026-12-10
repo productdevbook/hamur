@@ -16,6 +16,7 @@ import type { ClientContext } from "hamur/adapter"
 import {
   fetchServerComponent,
   reportClientError,
+  reportIslandError,
   serverComponentAttributes,
   serverComponentProps,
   takeServerHTML,
@@ -43,11 +44,23 @@ const RENDER_INFO = new Set([
 export function rootErrorHandler(app: ClientContext["app"]): NonNullable<AppConfig["errorHandler"]> {
   return (error, _instance, info) => {
     const render = RENDER_INFO.has(info)
-    if (!render) {
-      if (import.meta.hot && typeof reportError === "function") reportError(error)
-      else console.error(error)
-    }
+    // Reported first, so the `window` listener knows the error that `reportError` raises again.
     reportClientError(app, error, { render })
+    if (render) return
+    if (import.meta.hot && typeof reportError === "function") reportError(error)
+    else console.error(error)
+  }
+}
+
+/**
+ * The error handler of an island's own app: a setup or render throw fails the island, and the page stays. Any other error is
+ * uncaught, as a React island's event handler throw is, so it reaches `window`.
+ */
+export function islandErrorHandler(app: ClientContext["app"], el: Element): NonNullable<AppConfig["errorHandler"]> {
+  return (error, _instance, info) => {
+    if (RENDER_INFO.has(info)) return reportIslandError(app, el, error, { render: true })
+    if (typeof reportError === "function") reportError(error)
+    else console.error(error)
   }
 }
 

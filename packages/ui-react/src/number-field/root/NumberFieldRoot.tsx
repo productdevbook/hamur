@@ -1,5 +1,6 @@
 'use client'
 import type * as React from 'react'
+import type { ActionDetails } from '@hamur/ui-core/action'
 import * as ReactDOM from 'react-dom'
 import { SafeReact } from '@hamur/ui-utils/safeReact'
 import { numberFieldPrimitive, numberFieldTags } from '@hamur/ui-dom/number-field'
@@ -14,6 +15,7 @@ import type {
 import type { REASONS } from '../../internals/reasons'
 
 export const parts = createParts(numberFieldPrimitive, numberFieldTags, formControl)
+
 const Root = parts.Root as unknown as React.FC<NumberFieldRoot.Props & { renderer: object }>
 const RENDERER = {
   flushSync: ReactDOM.flushSync,
@@ -156,6 +158,25 @@ export interface NumberFieldRootProps extends Omit<
     | ((value: number | null, eventDetails: NumberFieldRoot.CommitEventDetails) => void)
     | undefined
   /**
+   * An async function run after `onValueCommitted` with the committed value and its details, which
+   * carry a `signal`. While its promise is pending, the parts of the field have `data-pending`;
+   * when it rejects, the field shows the last confirmed value again.
+   * It runs inside `startTransition`.
+   */
+  valueCommittedAction?:
+    | ((
+        value: number | null,
+        eventDetails: ActionDetails<NumberFieldRoot.CommitEventDetails>,
+      ) => unknown)
+    | undefined
+  /**
+   * Called with the reason when `valueCommittedAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?:
+    | ((error: unknown, eventDetails: NumberFieldRoot.CommitEventDetails) => void)
+    | undefined
+  /**
    * The locale of the input element.
    * Defaults to the user's runtime locale.
    */
@@ -191,6 +212,14 @@ export interface NumberFieldRootState extends FieldRootState {
    * Whether the user is currently scrubbing the field.
    */
   scrubbing: boolean
+  /**
+   * Whether a `valueCommittedAction` run is pending or waiting.
+   */
+  pending: boolean
+  /**
+   * The reason the last `valueCommittedAction` run failed, until the next change starts.
+   */
+  actionError: unknown
 }
 
 export type NumberFieldRootChangeEventReason =

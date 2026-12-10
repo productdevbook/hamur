@@ -2137,6 +2137,8 @@ export const residues: Record<string, Residue> = {
   // names the Input and the Trigger only once the client binds them), `text` gives the Trigger
   // text, which names it in place of `labels.copy`.
   clipboard: {},
+  // A Root with a Face.
+  'agent-avatar': {},
   // A Dropzone (with `trigger`, a Trigger inside it), the List of the value's files, each with
   // its preview, name, size, error and remove button, the rejected List and, with `clear`, a
   // Clear; the files are made from the names of the mode's value (`multiple`, so two fit),

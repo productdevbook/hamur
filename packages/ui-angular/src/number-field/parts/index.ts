@@ -11,6 +11,7 @@ import type { ClassNameInput, StyleInput } from '../../internals/hostProps'
 import type { RefInput } from '../../internals/refs'
 import { injectPart, providePrimitive } from '../../internals/primitive'
 import { injectFormControl } from '../../internals/primitiveForm'
+import { actionTransform } from '../../internals/actionTransform'
 import {
   injectNumberFieldRoot,
   toOptionalNumber,
@@ -55,6 +56,7 @@ export type NumberFieldInputState = SlotStateOf<typeof PRIMITIVE, 'control'>
     '[attr.data-readonly]': "part.attr('data-readonly')",
     '[attr.data-required]': "part.attr('data-required')",
     '[attr.data-scrubbing]': "part.attr('data-scrubbing')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.id]': 'part.id()',
   },
 })
@@ -89,6 +91,7 @@ export type NumberFieldRootState = SlotStateOf<typeof PRIMITIVE, 'root'>
     '[attr.data-readonly]': "part.attr('data-readonly')",
     '[attr.data-required]': "part.attr('data-required')",
     '[attr.data-scrubbing]': "part.attr('data-scrubbing')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class NumberFieldRoot {
@@ -119,6 +122,15 @@ export class NumberFieldRoot {
   /** The raw numeric value of the field. */
   readonly value = input<NonNullable<Options['value']> | undefined>(undefined)
   readonly defaultValue = input<NonNullable<Options['value']> | undefined>(undefined)
+  /** An async function run after `onValueCommitted` with the committed value and its details, which carry a `signal`. While its promise is pending, the parts of the field have `data-pending`; when it rejects, the field shows the last confirmed value again. */
+  readonly valueCommittedAction = input<
+    NonNullable<Options['valueCommittedAction']> | undefined,
+    NonNullable<Options['valueCommittedAction']> | undefined
+  >(undefined, {
+    transform: actionTransform<NonNullable<Options['valueCommittedAction']> | undefined>(),
+  })
+  /** Called with the reason when `valueCommittedAction` fails. Without it, the error is reported with `reportError`. */
+  readonly onActionError = input<NonNullable<Options['onActionError']> | undefined>(undefined)
   /** Whether to allow the user to scrub the input value with the mouse wheel while focused and hovering over the input. */
   readonly allowWheelScrub = input<boolean, unknown>(false, { transform: booleanAttribute })
   /** Whether the value should snap to the nearest step when incrementing or decrementing. */
@@ -168,6 +180,7 @@ export type NumberFieldGroupState = SlotStateOf<typeof PRIMITIVE, 'group'>
     '[attr.data-readonly]': "part.attr('data-readonly')",
     '[attr.data-required]': "part.attr('data-required')",
     '[attr.data-scrubbing]': "part.attr('data-scrubbing')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class NumberFieldGroup {
@@ -197,6 +210,7 @@ export type NumberFieldIncrementState = SlotStateOf<typeof PRIMITIVE, 'increment
     '[attr.data-readonly]': "part.attr('data-readonly')",
     '[attr.data-required]': "part.attr('data-required')",
     '[attr.data-scrubbing]': "part.attr('data-scrubbing')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.tabindex]': "part.attr('tabindex')",
     '[attr.disabled]': "part.attr('disabled')",
     '[attr.aria-label]': "part.attr('aria-label')",
@@ -234,6 +248,7 @@ export type NumberFieldDecrementState = SlotStateOf<typeof PRIMITIVE, 'decrement
     '[attr.data-readonly]': "part.attr('data-readonly')",
     '[attr.data-required]': "part.attr('data-required')",
     '[attr.data-scrubbing]': "part.attr('data-scrubbing')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.tabindex]': "part.attr('tabindex')",
     '[attr.disabled]': "part.attr('disabled')",
     '[attr.aria-label]': "part.attr('aria-label')",
@@ -270,6 +285,7 @@ export type NumberFieldScrubAreaState = SlotStateOf<typeof PRIMITIVE, 'scrubArea
     '[attr.data-readonly]': "part.attr('data-readonly')",
     '[attr.data-required]': "part.attr('data-required')",
     '[attr.data-scrubbing]': "part.attr('data-scrubbing')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class NumberFieldScrubArea {
@@ -305,6 +321,7 @@ export type NumberFieldScrubAreaCursorState = SlotStateOf<typeof PRIMITIVE, 'scr
     '[attr.data-readonly]': "part.attr('data-readonly')",
     '[attr.data-required]': "part.attr('data-required')",
     '[attr.data-scrubbing]': "part.attr('data-scrubbing')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class NumberFieldScrubAreaCursor {

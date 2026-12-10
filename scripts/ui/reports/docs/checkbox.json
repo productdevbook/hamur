@@ -255,6 +255,10 @@
           "description": "Present when the checkbox is focused (when wrapped in Field.Root)."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `checkedChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -467,6 +471,71 @@
             "web": {
               "name": "checkedchange",
               "via": "event"
+            }
+          }
+        },
+        {
+          "name": "checkedChangeAction",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "An async function run after `onCheckedChange` with the new value and its details, which carry a `signal`. While its promise is pending, the checkbox shows the new value and its parts have `data-pending`; when it rejects, the checkbox shows the last confirmed value again.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "checkedChangeAction",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "checkedChangeAction",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "checkedChangeAction",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "checkedChangeAction",
+              "via": "input"
+            },
+            "solid": {
+              "name": "checkedChangeAction",
+              "via": "prop"
+            },
+            "web": {
+              "name": "checkedChangeAction",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onActionError",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "Called with the reason when `checkedChangeAction` fails. Without it, the error is reported with `reportError`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onActionError",
+              "via": "property"
             }
           }
         },
@@ -959,6 +1028,10 @@
           "description": "Present when the checkbox is focused (when wrapped in Field.Root)."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `checkedChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -968,6 +1041,18 @@
   ],
   "otherExports": [],
   "parity": [
+    {
+      "id": "angular:Root:onActionError:missing",
+      "message": "angular Root lacks `onActionError` (expected `actionError`)",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Root:onActionError:extra",
+      "message": "angular Root declares `onActionError`, which React does not",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+      "tracked": null
+    },
     {
       "id": "web:Root:inputRef:missing",
       "message": "web Root lacks `inputRef`",

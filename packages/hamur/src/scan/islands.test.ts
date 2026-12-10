@@ -23,20 +23,28 @@ test("every file under app/islands with an adapter extension is an island keyed 
     "app/islands/notes.md",
   ])
   const found = await scanIslands({
-    islandsDir: join(root, "app/islands"),
-    extensions: [".tsx", ".jsx"],
+    islandsDirs: [join(root, "app/islands")],
+    framework: "react",
+    own: [".tsx", ".jsx"],
     rootDir: root,
   })
   expect(found.map(({ name, key, file }) => [name, key, file.slice(root.length + 1)])).toEqual([
     ["Counter", "islands/Counter", "app/islands/Counter.tsx"],
     ["blog/Like", "islands/blog/Like", "app/islands/blog/Like.jsx"],
   ])
-  expect(await scanIslands({ islandsDir: join(root, "app/none"), extensions: [".tsx"], rootDir: root })).toEqual([])
+  expect(
+    await scanIslands({ islandsDirs: [join(root, "app/none")], framework: "react", own: [".tsx"], rootDir: root }),
+  ).toEqual([])
 })
 
 test("two files of one island fail the scan naming both", async () => {
   const root = await tree(["app/islands/Counter.tsx", "app/islands/Counter.jsx"])
-  const scan = scanIslands({ islandsDir: join(root, "app/islands"), extensions: [".tsx", ".jsx"], rootDir: root })
+  const scan = scanIslands({
+    islandsDirs: [join(root, "app/islands")],
+    framework: "react",
+    own: [".tsx", ".jsx"],
+    rootDir: root,
+  })
   await expect(scan).rejects.toThrow(ScanError)
   await expect(scan).rejects.toThrow(
     "Island Counter is defined twice: app/islands/Counter.jsx and app/islands/Counter.tsx",
@@ -46,41 +54,82 @@ test("two files of one island fail the scan naming both", async () => {
 test("an island path that cannot be a chunk key fails the scan", async () => {
   const root = await tree(["app/islands/my counter.tsx"])
   await expect(
-    scanIslands({ islandsDir: join(root, "app/islands"), extensions: [".tsx"], rootDir: root }),
+    scanIslands({ islandsDirs: [join(root, "app/islands")], framework: "react", own: [".tsx"], rootDir: root }),
   ).rejects.toThrow(
     `app/islands/my counter.tsx: HAMUR_E1107 an island's path may hold only letters, digits, "_" and "-"`,
   )
 })
 
-test("a file with a listed library's extension is an island of that library", async () => {
-  const root = await tree(["app/islands/Counter.tsx", "app/islands/Like.svelte", "app/islands/Plain.ts"])
+const LIBRARIES = [
+  { name: "vue", extensions: [".vue"] },
+  { name: "solid", extensions: [".tsx", ".jsx"] },
+  { name: "angular", extensions: [".ts"] },
+]
+
+test("a library folder's files with its extensions are its islands, named with the folder; _ files are none", async () => {
+  const root = await tree([
+    "app/islands/Counter.tsx",
+    "app/islands/react/Badge.tsx",
+    "app/islands/vue/Accordion.vue",
+    "app/islands/vue/use-open.ts",
+    "app/islands/solid/Accordion.tsx",
+    "app/islands/solid/_play.ts",
+    "app/islands/solid/_Inner.tsx",
+    "app/islands/angular/Accordion.ts",
+  ])
   const found = await scanIslands({
-    islandsDir: join(root, "app/islands"),
-    extensions: [".ts", ".js"],
+    islandsDirs: [join(root, "app/islands")],
+    framework: "react",
+    own: [".tsx", ".jsx"],
+    libraries: LIBRARIES,
     rootDir: root,
-    libraries: [
-      { name: "react", extensions: [".tsx", ".jsx"] },
-      { name: "svelte", extensions: [".svelte"] },
-    ],
   })
-  expect(found.map(({ name, library }) => [name, library]).sort()).toEqual([
-    ["Counter", "react"],
-    ["Like", "svelte"],
-    ["Plain", undefined],
+  expect(found.map(({ name, key, library }) => [name, key, library]).sort()).toEqual([
+    ["Counter", "islands/Counter", undefined],
+    ["angular/Accordion", "islands/angular/Accordion", "angular"],
+    ["react/Badge", "islands/react/Badge", undefined],
+    ["solid/Accordion", "islands/solid/Accordion", "solid"],
+    ["vue/Accordion", "islands/vue/Accordion", "vue"],
+  ])
+  const foreignOnly = await scanIslands({
+    islandsDirs: [join(root, "app/islands")],
+    framework: "react",
+    libraries: LIBRARIES,
+    rootDir: root,
+  })
+  expect(foreignOnly.map(({ name }) => name).sort()).toEqual(["angular/Accordion", "solid/Accordion", "vue/Accordion"])
+})
+
+test("the app's islands win over a layer's of one name, and a layer adds its own", async () => {
+  const root = await tree([
+    "app/islands/svelte/Badge.svelte",
+    "layer/app/islands/svelte/Badge.svelte",
+    "layer/app/islands/svelte/Tag.svelte",
+  ])
+  const found = await scanIslands({
+    islandsDirs: [join(root, "app/islands"), join(root, "layer/app/islands")],
+    framework: "react",
+    libraries: [{ name: "svelte", extensions: [".svelte"] }],
+    rootDir: root,
+  })
+  expect(found.map(({ name, file }) => [name, file.slice(root.length + 1)])).toEqual([
+    ["svelte/Badge", "app/islands/svelte/Badge.svelte"],
+    ["svelte/Tag", "layer/app/islands/svelte/Tag.svelte"],
   ])
 })
 
-test("one island name in two libraries fails the scan naming both", async () => {
-  const root = await tree(["app/islands/Counter.tsx", "app/islands/Counter.svelte"])
+test("a folder named after a library the app does not list fails the scan", async () => {
+  const root = await tree(["app/islands/vue/Card.vue"])
+  const scan = scanIslands({ islandsDirs: [join(root, "app/islands")], framework: "react", rootDir: root })
+  await expect(scan).rejects.toThrow(ScanError)
+  await expect(scan).rejects.toThrow(
+    "HAMUR_E1352 app/islands/vue/ holds vue islands, but experimental.islandLibraries does not list vue",
+  )
+})
+
+test("a file its library folder's library does not compile fails the scan", async () => {
+  const root = await tree(["app/islands/vue/Card.tsx"])
   await expect(
-    scanIslands({
-      islandsDir: join(root, "app/islands"),
-      extensions: [".ts"],
-      rootDir: root,
-      libraries: [
-        { name: "react", extensions: [".tsx"] },
-        { name: "svelte", extensions: [".svelte"] },
-      ],
-    }),
-  ).rejects.toThrow("Island Counter is defined twice")
+    scanIslands({ islandsDirs: [join(root, "app/islands")], framework: "react", libraries: LIBRARIES, rootDir: root }),
+  ).rejects.toThrow("HAMUR_E1353 app/islands/vue/Card.tsx is a .tsx file in the vue folder; vue does not compile .tsx")
 })

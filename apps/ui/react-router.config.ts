@@ -57,6 +57,7 @@ export default {
           '/ui/themes',
           '/ui/components',
           '/ui/components/sonner',
+          '/ui/components/typography',
           ...uiItems().map((item) => `/ui/components/${item.name}`),
         ]
       : []),

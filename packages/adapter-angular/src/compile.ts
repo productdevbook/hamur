@@ -5,6 +5,7 @@ import type * as AngularLinker from "@angular/compiler-cli/linker"
 import type * as AngularLinkerBabel from "@angular/compiler-cli/linker/babel"
 import type ts from "typescript"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
+import { sourcePackages } from "hamur/adapter/build"
 import { DiagnosticError } from "hamur/kit"
 import { readDefinition, selectorOf } from "./definition.ts"
 
@@ -18,6 +19,7 @@ const SCRIPT = /\.[cm]?ts$/
 const DECORATED = /^\s*@(?:Component|Directive|Pipe|NgModule|Injectable)\s*\(/m
 const ENTRY = /^(?:(pages|layouts)\/.+|(app|error))\.[cm]?ts$/
 const NOT_AN_ENTRY = /\.load\.[cm]?ts$|\.d\.[cm]?ts$/
+const ISLAND = /\/islands\/angular\/.+\.[cm]?ts$/
 const KINDS: Record<string, string> = { pages: "page", layouts: "layout", app: "app root", error: "error page" }
 const MAP_COMMENT = /\n\/\/# sourceMappingURL=\S+\s*$/
 const STYLE_LANG = /\.(scss|sass|less|styl|stylus)$/
@@ -141,20 +143,82 @@ function moduleComponents(rootDir: string): string[] {
   )
 }
 
-/** The nearest directory holding both `a` and `b`. */
-function commonDir(a: string, b: string): string {
-  let dir = a
-  while (relative(dir, b).startsWith("..")) dir = dirname(dir)
-  return dir
+/** The adapter's own folder in a workspace, whose components are compiled with the app. */
+const ownFolder = (): string[] => (ownComponents().length ? [real(dirname(import.meta.dir))] : [])
+
+/** The Angular packages the app and its layers link in source, and the folder that holds them with the app, its library folders and the adapter. */
+const angularSources = (ctx: AdapterBuildContext) =>
+  sourcePackages(ctx.rootDir, [...(ctx.roots ?? []), ...ownFolder()], "@angular/core")
+
+/** The Angular packages linked in source, each as a folder prefix. */
+const sourceDirs = (ctx: AdapterBuildContext): string[] => angularSources(ctx).packages.map((dir) => `${dir}${sep}`)
+
+/**
+ * The real paths the program emits: the files of `rootDir` but `server/`, the files of `roots` (the library folders of the
+ * layers), and the decorated files of the package's own components, of a module's `./angular` entry and of Angular packages
+ * linked in source; never a file under `node_modules`.
+ */
+function emitScope(ctx: AdapterBuildContext): (path: string, text: string) => boolean {
+  const dirs = [ctx.rootDir, ...(ctx.roots ?? [])].map((dir) => `${real(dir)}${sep}`)
+  const packages = sourceDirs(ctx)
+  const own = new Set([...ownComponents(), ...moduleComponents(ctx.rootDir)].map(real))
+  const server = `${real(join(ctx.rootDir, "server"))}${sep}`
+  return (path, text) =>
+    !INSTALLED.test(path) &&
+    !path.startsWith(server) &&
+    (own.has(path) ||
+      dirs.some((dir) => path.startsWith(dir)) ||
+      (packages.some((dir) => path.startsWith(dir)) && DECORATED.test(text)))
 }
 
 /**
- * In the workspace the package's components are roots outside the app, and Angular emits a reference to a symbol only inside
- * the compiler's `rootDir`, which defaults to the app's directory (`NG3004`): one that holds both is its logical project, also as the last of the `rootDirs` the generated tsconfig lists.
+ * TypeScript takes a file it resolved through `node_modules` for an external library's and never emits it, also when the folder
+ * there is a link to a workspace package: a file of an Angular package linked in source resolves as one of the app's.
  */
-function workspaceRoot(rootDir: string, base: ts.CompilerOptions): ts.CompilerOptions {
-  if (!ownComponents().length) return {}
-  const root = [...modulePackages(rootDir), real(dirname(import.meta.dir))].reduce(commonDir, real(rootDir))
+function resolveAsOwn(
+  typescript: typeof ts,
+  host: AngularCli.CompilerHost,
+  options: ts.CompilerOptions,
+  packages: readonly string[],
+): void {
+  if (!packages.length) return
+  const cache = typescript.createModuleResolutionCache(
+    host.getCurrentDirectory(),
+    (file) => host.getCanonicalFileName(file),
+    options,
+  )
+  host.resolveModuleNameLiterals = (
+    literals,
+    containingFile,
+    redirectedReference,
+    compilerOptions,
+    containingSourceFile,
+  ) =>
+    literals.map((literal) => {
+      const resolution = typescript.resolveModuleName(
+        literal.text,
+        containingFile,
+        compilerOptions,
+        host,
+        cache,
+        redirectedReference,
+        typescript.getModeForUsageLocation(containingSourceFile, literal, compilerOptions),
+      )
+      const module = resolution.resolvedModule
+      if (!module?.isExternalLibraryImport || !packages.some((dir) => module.resolvedFileName.startsWith(dir)))
+        return resolution
+      return { ...resolution, resolvedModule: { ...module, isExternalLibraryImport: false } }
+    })
+}
+
+/**
+ * The package's components in the workspace, the library folders of the layers and the Angular packages linked in source are
+ * outside the app, and Angular emits a reference to a symbol only inside the compiler's `rootDir`, which defaults to the app's
+ * directory (`NG3004`): one that holds them all is its logical project, also as the last of the `rootDirs` the generated tsconfig lists.
+ */
+function workspaceRoot(ctx: AdapterBuildContext, base: ts.CompilerOptions): ts.CompilerOptions {
+  const { root } = angularSources(ctx)
+  if (root === real(ctx.rootDir)) return {}
   return { rootDir: root, ...(base.rootDirs ? { rootDirs: [...base.rootDirs, root] } : {}) }
 }
 
@@ -164,11 +228,14 @@ function generatedTypes(buildDir: string): string[] {
   return existsSync(file) ? [file] : []
 }
 
-/** Every `.ts` file under `app/`, the package's own components, then the generated types; `server/` is never a root. */
-function rootNames({ rootDir, buildDir }: AdapterBuildContext): string[] {
-  const app = join(rootDir, "app")
+/** Every `.ts` file of the folders the core gives (`app/`, or the `app/islands/angular/` folders of an island library) but the ones it leaves out, the package's own components, then the generated types; `server/` is never a root. */
+function rootNames({ rootDir, buildDir, roots, excluded = [] }: AdapterBuildContext): string[] {
+  const inside = (file: string, dir: string) => file.startsWith(`${dir}${sep}`)
   return [
-    ...(existsSync(app) ? scripts(app) : []),
+    ...(roots ?? [join(rootDir, "app")])
+      .filter((dir) => existsSync(dir))
+      .flatMap((dir) => scripts(dir))
+      .filter((file) => !excluded.some((dir) => inside(file, dir))),
     ...ownComponents(),
     ...moduleComponents(rootDir),
     ...generatedTypes(buildDir),
@@ -231,8 +298,9 @@ function defaultExportErrors(
   const errors: Problem[] = []
   for (const file of roots) {
     const rel = shown(app, file)
+    const island = ISLAND.test(file.split(sep).join("/")) && !NOT_AN_ENTRY.test(rel)
     const entry = ENTRY.exec(rel)
-    if (!entry || NOT_AN_ENTRY.test(rel)) continue
+    if (!island && (!entry || NOT_AN_ENTRY.test(rel))) continue
     const source = program.getSourceFile(file)
     const module = source && checker.getSymbolAtLocation(source)
     const exported = module && checker.tryGetMemberInModuleExports("default", module)
@@ -243,7 +311,7 @@ function defaultExportErrors(
     if (kind !== undefined)
       errors.push({
         file: real(file),
-        line: `${shown(rootDir, file)}: the default export of an Angular ${KINDS[entry[1] ?? entry[2]!]} must be a class with @Component (found: ${kind})`,
+        line: `${shown(rootDir, file)}: the default export of an Angular ${island ? "island" : KINDS[entry![1] ?? entry![2]!]} must be a class with @Component (found: ${kind})`,
       })
   }
   return errors
@@ -309,6 +377,10 @@ const errorsOf = (ng: Angular, diagnostics: readonly ts.Diagnostic[], rootDir: s
     .filter((diagnostic) => diagnostic.category === ng.ts.DiagnosticCategory.Error)
     .map((diagnostic) => diagnosticProblem(ng.ts, diagnostic, rootDir))
 
+/** The lines of one message: an error that more than one check found is listed once. */
+const linesOf = (problems: readonly Problem[]): string =>
+  [...new Set(problems.map((problem) => problem.line))].join("\n")
+
 /** The errors that belong to no file's own check. */
 const programErrors = (ng: Angular, program: AngularCli.NgtscProgram, rootDir: string): Problem[] =>
   errorsOf(ng, [...program.getNgOptionDiagnostics(), ...program.getNgStructuralDiagnostics()], rootDir)
@@ -317,7 +389,7 @@ const programErrors = (ng: Angular, program: AngularCli.NgtscProgram, rootDir: s
  * Emits the source files whose real path `emits` keeps. TypeScript type-checks each file it emits in full, and in the
  * workspace the program also holds the core's sources that the package's own components import.
  */
-function emitOnly(program: AngularCli.NgtscProgram, emits: (file: string) => boolean): void {
+function emitOnly(program: AngularCli.NgtscProgram, emits: (file: string, text: string) => boolean): void {
   program.emit({
     emitCallback: ({
       program: tsProgram,
@@ -327,7 +399,7 @@ function emitOnly(program: AngularCli.NgtscProgram, emits: (file: string) => boo
       emitOnlyDtsFiles,
       customTransformers,
     }) =>
-      targetSourceFile && !emits(real(targetSourceFile.fileName))
+      targetSourceFile && !emits(real(targetSourceFile.fileName), targetSourceFile.text)
         ? { emitSkipped: true, diagnostics: [] }
         : tsProgram.emit(targetSourceFile, writeFile, cancellationToken, emitOnlyDtsFiles, customTransformers),
   })
@@ -375,31 +447,39 @@ function sourcesOf(ng: Angular): Map<string, ParsedFile> {
   return parsed
 }
 
-/** One `NgtscProgram` over `roots`, emitted into memory for the files `emits` keeps: real source path to its JavaScript and, with `sourceMap`, its map. */
+/**
+ * One `NgtscProgram` over `roots`, emitted into memory for the files `emits` keeps: real source path to its JavaScript and, with `sourceMap`, its map.
+ * With `diagnose` false the program's errors are not read, which a full check of a large program takes seconds to find.
+ */
 async function emitProgram(
   ng: Angular,
   rootDir: string,
   roots: readonly string[],
   options: AngularCli.CompilerOptions,
   preprocessStyle: AdapterBuildContext["preprocessStyle"],
-  emits: (file: string) => boolean,
+  emits: (file: string, text: string) => boolean,
   parsed?: Map<string, ParsedFile>,
   check?: (program: ts.Program) => Problem[],
+  sources: readonly string[] = [],
+  diagnose = true,
 ): Promise<Map<string, AngularEmit>> {
   const files = new Map<string, AngularEmit>()
   const host = compilerHost(ng, options, { rootDir, preprocessStyle, files })
+  resolveAsOwn(ng.ts, host, options, sources)
   if (parsed) reuseSourceFiles(host, parsed, parsedStampOf)
   const program = new ng.cli.NgtscProgram(roots, options, host)
   await program.loadNgStructureAsync()
-  const problems = [
-    ...programErrors(ng, program, rootDir),
-    ...errorsOf(ng, program.getNgSemanticDiagnostics(), rootDir),
-    ...(check?.(program.getTsProgram()) ?? []),
-  ]
-  if (problems.length) throw new DiagnosticError("HAMUR_E4605", problems.map((problem) => problem.line).join("\n"))
+  const problems = diagnose
+    ? [
+        ...programErrors(ng, program, rootDir),
+        ...errorsOf(ng, program.getNgSemanticDiagnostics(), rootDir),
+        ...(check?.(program.getTsProgram()) ?? []),
+      ]
+    : []
+  if (problems.length) throw new DiagnosticError("HAMUR_E4605", linesOf(problems))
   // A load file's `#server` pulls `server/` into the program; its emit must not replace the server files in the client build.
   const server = `${real(join(rootDir, "server"))}${sep}`
-  emitOnly(program, (file) => emits(file) && !file.startsWith(server))
+  emitOnly(program, (file, text) => emits(file, text) && !file.startsWith(server))
   return files
 }
 
@@ -435,7 +515,7 @@ function compilerOptions(typescript: typeof ts, ctx: AdapterBuildContext): Angul
   return {
     ...base,
     ...angular,
-    ...workspaceRoot(ctx.rootDir, base),
+    ...workspaceRoot(ctx, base),
     compilationMode: "full",
     strictTemplates: true,
     module: typescript.ModuleKind.ESNext,
@@ -447,6 +527,90 @@ function compilerOptions(typescript: typeof ts, ctx: AdapterBuildContext): Angul
     sourceMap: ctx.dev,
     inlineSources: ctx.dev,
     ...(ctx.hmr ? { _enableHmr: true } : {}),
+  }
+}
+
+/** The options of a `tsconfig.json` that change what the compiler emits, which a source package takes from its own file. */
+const PACKAGE_EMIT_OPTIONS = [
+  "useDefineForClassFields",
+  "experimentalDecorators",
+  "emitDecoratorMetadata",
+  "importHelpers",
+  "noEmitHelpers",
+  "downlevelIteration",
+  "verbatimModuleSyntax",
+  "preserveConstEnums",
+] as const
+
+/** The emit options of the package's own `tsconfig.json`, with the `extends` it names; `undefined` for a package that has none. */
+function packageEmitOptions(typescript: typeof ts, dir: string): ts.CompilerOptions | undefined {
+  const file = join(dir, "tsconfig.json")
+  const config = readConfig(typescript, file)
+  if (!config) return undefined
+  const { options } = typescript.parseJsonConfigFileContent(
+    { ...config, files: [], include: [] },
+    typescript.sys,
+    dir,
+    undefined,
+    file,
+  )
+  return {
+    ...Object.fromEntries(PACKAGE_EMIT_OPTIONS.map((name) => [name, options[name]])),
+    ...(options.target === undefined ? {} : { target: options.target }),
+  }
+}
+
+interface PackageEmit {
+  stamp: string
+  files: Map<string, AngularEmit>
+}
+
+/**
+ * Emits the decorated files of each Angular package linked in source under the emit options of that package's own
+ * `tsconfig.json`, in a program of its own: the options of a program apply to every file in it, and a class field set from a
+ * base constructor is only kept when `useDefineForClassFields` is what the package was written for. `files` holds the app
+ * program's emit, whose entries of these files are replaced. In `hamur dev` (`dev`) the errors of these programs are not read and
+ * a package whose files did not change keeps its last emit.
+ */
+async function emitPackages(
+  ng: Angular,
+  ctx: AdapterBuildContext,
+  options: AngularCli.CompilerOptions,
+  files: Map<string, AngularEmit>,
+  parsed: Map<string, ParsedFile> | undefined,
+  dev?: { cache: Map<string, PackageEmit>; modified: boolean },
+): Promise<void> {
+  const packages = sourceDirs(ctx)
+  for (const prefix of packages) {
+    const own = packageEmitOptions(ng.ts, prefix.slice(0, -1))
+    if (!own) continue
+    const roots = [...files.keys()].filter((file) => file.startsWith(prefix))
+    if (!roots.length) continue
+    const stamp = roots
+      .map((file) => `${file}:${stampOf(file)}`)
+      .sort()
+      .join("\n")
+    let emitted = dev && !dev.modified ? dev.cache.get(prefix) : undefined
+    if (emitted?.stamp !== stamp) {
+      const packageOptions = { ...options, ...own }
+      emitted = {
+        stamp,
+        files: await emitProgram(
+          ng,
+          ctx.rootDir,
+          roots,
+          packageOptions,
+          ctx.preprocessStyle,
+          (file, text) => file.startsWith(prefix) && DECORATED.test(text),
+          packageOptions.target === options.target ? parsed : undefined,
+          undefined,
+          packages,
+          !dev,
+        ),
+      }
+      dev?.cache.set(prefix, emitted)
+    }
+    for (const [file, emit] of emitted.files) files.set(file, emit)
   }
 }
 
@@ -467,20 +631,24 @@ export function angularProgram(ctx: AdapterBuildContext): Promise<Map<string, An
   const key = `${ctx.rootDir}\0${ctx.buildDir}\0${ctx.dev}`
   const hit = programs.get(key)
   if (hit?.stamp === stamp) return hit.files
-  const app = `${real(ctx.rootDir)}${sep}`
-  const own = new Set([...ownComponents(), ...moduleComponents(ctx.rootDir)].map(real))
-  const files = loadAngular(ctx.rootDir).then((ng) =>
-    emitProgram(
+  const emits = emitScope(ctx)
+  const files = loadAngular(ctx.rootDir).then(async (ng) => {
+    const options = compilerOptions(ng.ts, ctx)
+    const parsed = ctx.dev ? undefined : sourcesOf(ng)
+    const emitted = await emitProgram(
       ng,
       ctx.rootDir,
       roots,
-      compilerOptions(ng.ts, ctx),
+      options,
       ctx.preprocessStyle,
-      (path) => (path.startsWith(app) && !INSTALLED.test(path)) || own.has(path),
-      ctx.dev ? undefined : sourcesOf(ng),
+      emits,
+      parsed,
       (program) => defaultExportErrors(ng.ts, program, ctx.rootDir, roots),
-    ),
-  )
+      sourceDirs(ctx),
+    )
+    await emitPackages(ng, ctx, options, emitted, parsed)
+    return emitted
+  })
   programs.set(key, { stamp, files })
   return files
 }
@@ -558,10 +726,12 @@ export class AngularDevProgram {
   emitted: string[] = []
   private readonly ctx: AdapterBuildContext
   private readonly root: string
-  private readonly app: string
-  private readonly server: string
-  private readonly own: Set<string>
+  /** The folders whose new files the program takes: `app/` and the library folders of the layers. */
+  private readonly sources: string[]
+  private readonly emits: (path: string, text: string) => boolean
   private readonly files = new Map<string, AngularEmit>()
+  /** The last emit of each Angular package linked in source, by folder. */
+  private readonly packages = new Map<string, PackageEmit>()
   /** Real path of each source file of the program to the text it compiled. */
   private readonly texts = new Map<string, string>()
   /** Real path of each source file of the program to its name there. */
@@ -588,20 +758,14 @@ export class AngularDevProgram {
   constructor(ctx: AdapterBuildContext) {
     this.ctx = ctx
     this.root = `${real(ctx.rootDir)}${sep}`
-    this.app = `${real(join(ctx.rootDir, "app"))}${sep}`
-    this.server = `${real(join(ctx.rootDir, "server"))}${sep}`
-    this.own = new Set([...ownComponents(), ...moduleComponents(ctx.rootDir)].map(real))
-  }
-
-  /** As in a build: a load file's `#server` pulls `server/` into the program, whose emit must not replace the server files in the client. */
-  private emits(path: string): boolean {
-    return (path.startsWith(this.root) && !path.startsWith(this.server) && !INSTALLED.test(path)) || this.own.has(path)
+    this.sources = [join(ctx.rootDir, "app"), ...(ctx.roots ?? [])].map((dir) => `${real(dir)}${sep}`)
+    this.emits = emitScope(ctx)
   }
 
   /** The emit of `path` (a real path) after any build its load calls for; throws the program's errors for that file. */
   async load(path: string): Promise<AngularEmit | undefined> {
-    if (!this.emits(path)) return undefined
     const text = existsSync(path) ? readFileSync(path, "utf8") : undefined
+    if (!this.emits(path, text ?? "")) return undefined
     const next = this.queue.then(async () => {
       const modified = this.modifiedResources()
       if (this.built && modified.length === 0 && !this.stale(path, text)) return
@@ -612,7 +776,7 @@ export class AngularDevProgram {
     if (this.failure) throw this.failure
     if (!this.texts.has(path)) return undefined
     const problems = await this.problemsOf(path)
-    if (problems.length) throw new DiagnosticError("HAMUR_E4605", problems.map((problem) => problem.line).join("\n"))
+    if (problems.length) throw new DiagnosticError("HAMUR_E4605", linesOf(problems))
     return this.files.get(path)
   }
 
@@ -631,7 +795,12 @@ export class AngularDevProgram {
   private stale(path: string, text: string | undefined): boolean {
     const compiled = this.texts.get(path)
     if (compiled !== undefined) return compiled !== text
-    return text !== undefined && path.startsWith(this.app) && SCRIPT.test(path) && !/\.d\.[cm]?ts$/.test(path)
+    return (
+      text !== undefined &&
+      this.sources.some((dir) => path.startsWith(dir)) &&
+      SCRIPT.test(path) &&
+      !/\.d\.[cm]?ts$/.test(path)
+    )
   }
 
   /** The stamps of the resources the components of `path` read, so `hamur dev`'s cache misses after an edit of one. */
@@ -736,6 +905,7 @@ export class AngularDevProgram {
       },
     })
     host.getModifiedResourceFiles = () => new Set(modified)
+    resolveAsOwn(ng.ts, host, options, sourceDirs(this.ctx))
     reuseSourceFiles(host, this.sourceFiles, parsedStampOf)
     for (const file of modified) this.resources.set(file, stampOf(file))
     const program = new ng.cli.NgtscProgram(roots, options, host, this.program)
@@ -759,7 +929,11 @@ export class AngularDevProgram {
       ...programErrors(ng, program, this.ctx.rootDir),
       ...defaultExportErrors(ng.ts, program.getTsProgram(), this.ctx.rootDir, roots),
     ]
-    emitOnly(program, (path) => this.emits(path))
+    emitOnly(program, (path, text) => this.emits(path, text))
+    await emitPackages(ng, this.ctx, options, written, this.sourceFiles, {
+      cache: this.packages,
+      modified: modified.length > 0,
+    })
     this.program = program
     this.emitted = [...written.keys()].filter((file) => this.texts.has(file))
     for (const file of this.emitted) this.files.set(file, written.get(file)!)
@@ -772,7 +946,7 @@ export class AngularDevProgram {
     for (const source of program.getTsProgram().getSourceFiles()) {
       if (source.isDeclarationFile) continue
       const path = real(source.fileName)
-      if (!path.startsWith(this.root) && !this.own.has(path)) continue
+      if (!path.startsWith(this.root) && !this.emits(path, source.text)) continue
       this.texts.set(path, source.text)
       this.fileNames.set(path, source.fileName)
     }
@@ -915,6 +1089,7 @@ ${fields.map((field) => `  ${field}: unknown = undefined;`).join("\n")}
 
 /** The emitted code of a file of the program, of a module the adapter generated, or the wrapper of a client-only or server-only component; any other `.ts` goes on through the chain. */
 export function compileStep(ctx: AdapterBuildContext): AdapterTransform {
+  const reported = new WeakSet<object>()
   let files: Promise<Map<string, AngularEmit>> | undefined
   const dev = ctx.dev ? angularDevProgram(ctx) : undefined
   const key = `${ctx.rootDir}\0${ctx.buildDir}`
@@ -948,16 +1123,52 @@ export function compileStep(ctx: AdapterBuildContext): AdapterTransform {
         return { code: emitted.code, ...(emitted.map ? { map: emitted.map } : {}), loader: "js" }
       }
       let emitted: AngularEmit | undefined
-      if (dev) emitted = await dev.load(real(id))
-      else {
-        files ??= angularProgram(ctx)
-        emitted = (await files).get(real(id))
+      try {
+        if (dev) emitted = await dev.load(real(id))
+        else {
+          files ??= angularProgram(ctx)
+          emitted = (await files).get(real(id))
+        }
+      } catch (error) {
+        // Every module of the build awaits the same failed program; the build reports its error once.
+        if (reported.has(error as object)) return undefined
+        reported.add(error as object)
+        throw error
       }
-      if (!emitted) return undefined
+      if (!emitted) {
+        if (ctx.target === "client") uncompiledDecorators(ctx, real(id), source)
+        return undefined
+      }
       const code = ctx.hmr ? rewriteHmrInitializer(emitted.code, ctx.target, devBases.get(key) ?? "/") : emitted.code
       return { code, ...(emitted.map ? { map: emitted.map } : {}), loader: "js" }
     },
   }
+}
+
+const ANGULAR_CORE = /from\s*["']@angular\/core["']/
+
+/** The `package.json` that holds `file`, the nearest one above it. */
+function packageOf(file: string): { dir: string; name: string } | undefined {
+  for (let dir = dirname(file); ; dir = dirname(dir)) {
+    try {
+      const { name } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: string }
+      return { dir, name: name ?? dir }
+    } catch {
+      if (dirname(dir) === dir) return undefined
+    }
+  }
+}
+
+/** A file with Angular decorators that the program did not compile would reach the browser as JIT code, which Angular's runtime cannot run. */
+function uncompiledDecorators(ctx: AdapterBuildContext, file: string, source: string): void {
+  if (/\.(?:d|test)\.[cm]?ts$/.test(file) || !DECORATED.test(source) || !ANGULAR_CORE.test(source)) return
+  if (file.startsWith(`${real(join(ctx.rootDir, "server"))}${sep}`)) return
+  const owner = packageOf(file)
+  const root = real(ctx.rootDir)
+  throw new DiagnosticError(
+    "HAMUR_E4612",
+    `${owner?.name ?? "A package"}: ${shown(root, file)} has Angular decorators but is not compiled ahead of time; list @angular/core in the dependencies or peerDependencies of ${owner ? shown(root, join(owner.dir, "package.json")) : "its package.json"}`,
+  )
 }
 
 /** The package may be reached through a symlink, so the client runtime is matched by its path's tail and the import is relative to it. */

@@ -26,8 +26,17 @@ export interface AppPluginObject<P extends AppProvides = {}> {
   setup?(app: AppContext): void | AppPluginResult<P> | Promise<void | AppPluginResult<P>>
 }
 
-/** What a plugin provides, `{}` for one that provides nothing. */
-export type ProvidesOf<T> = T extends AppPlugin<infer P> ? P : T extends AppPluginObject<infer P> ? P : {}
+/** What a plugin provides, `{}` for one that provides nothing, including one that names no `provide`: `() => {}` infers `AppProvides` itself. */
+export type ProvidesOf<T> =
+  T extends AppPlugin<infer P>
+    ? string extends keyof P
+      ? {}
+      : P
+    : T extends AppPluginObject<infer P>
+      ? string extends keyof P
+        ? {}
+        : P
+      : {}
 
 /** A `#hamur/plugins` entry; one without `load` is a plugin of the other side, kept so `dependsOn` may name it. */
 export interface AppPluginRecord {

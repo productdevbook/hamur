@@ -7,9 +7,9 @@
   import type { ToggleRootProps } from '../types'
   import { primitive } from '@hamur/ui-core/toggle/primitive'
 
-  let { pressed = $bindable(), pressed: pressedProp, defaultPressed, onPressedChange, disabled, value, nativeButton, type, form, ref = $bindable(null), ...rest }: ToggleRootProps<Value> & Partial<SlotPropsOf<typeof primitive, 'root'>> = $props()
+  let { pressed = $bindable(), pressed: pressedProp, defaultPressed, onPressedChange, pressedChangeAction, onActionError, disabled, value, nativeButton, type, form, ref = $bindable(null), ...rest }: ToggleRootProps<Value> & Partial<SlotPropsOf<typeof primitive, 'root'>> = $props()
   const uid = $props.id()
-  const options = () => ({ pressed: pressedProp, defaultPressed, onPressedChange: (next: any, details: any) => { onPressedChange?.(next, details); if (!details.isCanceled) pressed = next }, disabled, value, nativeButton })
+  const options = () => ({ pressed: pressedProp, defaultPressed, onPressedChange: (next: any, details: any) => { onPressedChange?.(next, details); if (!details.isCanceled) pressed = next }, pressedChangeAction: pressedChangeAction as any, onActionError, disabled, value, nativeButton })
   const instance = usePrimitive(primitive, options, uid)
   provideInstance(instance)
   const hooked = useToggleParent(instance, uid, options, () => rest)

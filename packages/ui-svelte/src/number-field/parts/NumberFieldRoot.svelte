@@ -8,9 +8,9 @@
   import type { NumberFieldRootProps } from '../types'
   import { numberFieldPrimitive as primitive } from '@hamur/ui-dom/number-field'
 
-  let { id, min, max, allowOutOfRange, smallStep, step, largeStep, required, disabled, readOnly, name, form, value = $bindable(), value: valueProp, defaultValue, onValueChange, allowWheelScrub, snapOnStep, format, onValueCommitted, locale, inputRef, ref = $bindable(null), ...rest }: NumberFieldRootProps = $props()
+  let { id, min, max, allowOutOfRange, smallStep, step, largeStep, required, disabled, readOnly, name, form, value = $bindable(), value: valueProp, defaultValue, onValueChange, valueCommittedAction, onActionError, allowWheelScrub, snapOnStep, format, onValueCommitted, locale, inputRef, ref = $bindable(null), ...rest }: NumberFieldRootProps = $props()
   const uid = $props.id()
-  const options = (): any => ({ id, min, max, allowOutOfRange, smallStep, step, largeStep, required, disabled, readOnly, name, form, value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next; instance.update(options()) }, allowWheelScrub, snapOnStep, format, onValueCommitted, locale, renderer: { flushSync } })
+  const options = (): any => ({ id, min, max, allowOutOfRange, smallStep, step, largeStep, required, disabled, readOnly, name, form, value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next; instance.update(options()) }, valueCommittedAction: valueCommittedAction as any, onActionError, allowWheelScrub, snapOnStep, format, onValueCommitted, locale, renderer: { flushSync } })
   const instance = usePrimitive(primitive, options, uid)
   provideInstance(instance)
   commitEagerly(instance)

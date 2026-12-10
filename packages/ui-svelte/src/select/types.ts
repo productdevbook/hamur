@@ -1,5 +1,5 @@
 import type { Snippet } from 'svelte'
-import type { FieldRootState } from '@hamur/ui-core'
+import type { ActionDetails, FieldRootState } from '@hamur/ui-core'
 import type { PartProps } from '../internals/primitive.svelte'
 import type { AnchorPositioningProps } from '../internals/positionerProps'
 import type {
@@ -68,6 +68,16 @@ export interface SelectRootProps<Value = any> {
   /** The selected value. Controlled: pair with `onValueChange`. */
   value?: any
   onValueChange?: ((value: any, details: SelectChangeEventDetails) => void) | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the select shows the new value and its parts have
+   * `data-pending`; when it rejects, the select shows the last confirmed value again.
+   */
+  valueChangeAction?:
+    | ((value: any, details: ActionDetails<SelectChangeEventDetails>) => unknown)
+    | undefined
+  /** Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`. */
+  onActionError?: ((error: unknown, details: SelectChangeEventDetails) => void) | undefined
   children?: Snippet<[{ payload: unknown }]> | undefined
 }
 
@@ -80,6 +90,10 @@ export interface SelectTriggerState extends FieldRootState {
   readOnly: boolean
   popupSide: string | null
   placeholder: boolean
+  /** Whether a `valueChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last `valueChangeAction` run failed, until the next change starts. */
+  actionError: unknown
 }
 
 export interface SelectTriggerProps extends PartProps<SelectTriggerState> {
@@ -94,6 +108,10 @@ export interface SelectValueState {
   value: any
   /** Whether the placeholder is being displayed. */
   placeholder: boolean
+  /** Whether a `valueChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last `valueChangeAction` run failed, until the next change starts. */
+  actionError: unknown
 }
 
 export interface SelectValueProps extends Omit<
@@ -114,6 +132,10 @@ export interface SelectValueProps extends Omit<
 
 export interface SelectIconState {
   open: boolean
+  /** Whether a `valueChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last `valueChangeAction` run failed, until the next change starts. */
+  actionError: unknown
 }
 
 export interface SelectIconProps extends PartProps<SelectIconState> {}
