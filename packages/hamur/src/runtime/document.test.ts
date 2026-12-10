@@ -409,10 +409,10 @@ test("a stylesheet with text in subresources.inline is a <style data-hamur-href>
 
 test("startTriggerText calls the build's function with the app's start global, the entry and the base, each escaped for a script; startTriggerScript carries the nonce", () => {
   expect(startTriggerText("function t(){}", "/_hamur/e.js", "/docs/")).toBe(
-    '(function t(){})("__hamur_start","/_hamur/e.js","/docs/")',
+    '(function t(){})("__hamur_start","/_hamur/e.js","/docs/",null,[])',
   )
   expect(startTriggerText("function t(){}", "/x</script>.js", "/", "shop")).toBe(
-    '(function t(){})("__shop_start","/x\\u003c/script>.js","/")',
+    '(function t(){})("__shop_start","/x\\u003c/script>.js","/",null,[])',
   )
   expect(startTriggerScript("x()", N)).toBe(`<script nonce="${N}">x()</script>`)
   expect(startTriggerScript("x()")).toBe("<script>x()</script>")
@@ -420,9 +420,19 @@ test("startTriggerText calls the build's function with the app's start global, t
 
 test("startTriggerText gives an app other than the default one its root's id, so the trigger listens inside that root only", () => {
   expect(startTriggerText("function t(){}", "/e.js", "/", "shop", "__shop")).toBe(
-    '(function t(){})("__shop_start","/e.js","/","__shop")',
+    '(function t(){})("__shop_start","/e.js","/","__shop",[])',
   )
   expect(startTriggerText("function t(){}", "/e.js", "/", "hamur", "__hamur")).toBe(
-    '(function t(){})("__hamur_start","/e.js","/")',
+    '(function t(){})("__hamur_start","/e.js","/",null,[])',
+  )
+})
+
+test("startTriggerText passes the files to preload, escaped for a script, and app.crossOrigin when it is set", () => {
+  const files = [{ url: "/e.js", integrity: "sha384-ZQ==" }, { url: "/a</script>.js" }]
+  expect(startTriggerText("function t(){}", "/e.js", "/", "hamur", undefined, files, "use-credentials")).toBe(
+    '(function t(){})("__hamur_start","/e.js","/",null,[{"url":"/e.js","integrity":"sha384-ZQ=="},{"url":"/a\\u003c/script>.js"}],"use-credentials")',
+  )
+  expect(startTriggerText("function t(){}", "/e.js", "/", "hamur", undefined, files.slice(0, 1), false)).toBe(
+    '(function t(){})("__hamur_start","/e.js","/",null,[{"url":"/e.js","integrity":"sha384-ZQ=="}])',
   )
 })

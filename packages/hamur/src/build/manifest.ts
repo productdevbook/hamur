@@ -236,6 +236,33 @@ export function chunkSpecifiers(
   return specifiers
 }
 
+/** The chunk specifiers of the files `#hamur/client-entry` imports statically, and of theirs, dependencies first and each once, the entry left out. */
+export function entryImports(
+  metafile: Bun.BuildMetafile,
+  chunkURLs: Record<string, string>,
+  publicPath: string,
+): string[] {
+  const outputs = metafile.outputs
+  const entry = Object.keys(outputs).find(
+    (path) => path.endsWith(".js") && outputs[path]!.entryPoint === CLIENT_ENTRY_INPUT,
+  )
+  if (entry === undefined) return []
+  const byURL = new Map(Object.entries(chunkURLs).map(([specifier, url]) => [url, specifier]))
+  const out: string[] = []
+  const seen = new Set<string>([entry])
+  const visit = (path: string) => {
+    for (const dependency of outputs[path]?.imports ?? []) {
+      if (dependency.kind !== "import-statement" || seen.has(dependency.path)) continue
+      seen.add(dependency.path)
+      visit(dependency.path)
+      const specifier = byURL.get(`${publicPath}${dependency.path.replace(/^\.\//, "")}`)
+      if (specifier) out.push(specifier)
+    }
+  }
+  visit(entry)
+  return out
+}
+
 /** The `integrity` value of each JS and CSS file of the client build by URL, hashed from the file in `outdir` after every rename and rewrite. */
 export async function clientIntegrity(
   metafile: Bun.BuildMetafile,

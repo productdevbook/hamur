@@ -31,6 +31,7 @@ import {
   createManifest,
   cssKeys,
   entryCssError,
+  entryImports,
   inlineStyleTexts,
   ROUTE_CHUNKS_INPUT,
 } from "./manifest.ts"
@@ -311,6 +312,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   })
   const graphURL = await writeChunkGraph(hamur, graph, cssKeys(manifest), config.outdir!, metafile)
   hamur.chunkURLs = withGraph(urls, options.appId, graphURL)
+  hamur.entryImports = entryImports(metafile, urls, publicPath(hamur))
   manifest.importMap = { ...options.app.importMap, ...withGraph(importMap, options.appId, graphURL) }
   if (options.build.sri) manifest.integrity = await integrity(metafile, options.build.sri)
   if (options.build.inlineStyles)

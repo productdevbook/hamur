@@ -68,9 +68,12 @@ test("a resumable adapter's build entry passes resumes, exports started and take
   expect(await hamur.vfs.source("#hamur/app-modules", "client")).toContain(
     `export const errorPage = () => import("#hamur/error-page");`,
   )
+  hamur.entryImports = ["#hamur-chunk/a"]
   const server = await hamur.vfs.source("#hamur/server-entry", "server")
   expect(server).toContain("  resumes: true,\n")
-  expect(server).toContain(`  startTrigger: ${JSON.stringify(startTriggerSource())},\n`)
+  expect(server).toContain(
+    `  startTrigger: ${JSON.stringify(startTriggerSource())},\n  entryImports: ["#hamur-chunk/a"],\n`,
+  )
   const dev = await createContext({ rootDir: app.root, dev: true })
   const devEntry = await dev.vfs.source("#hamur/client-entry", "client")
   expect(devEntry).not.toContain("resumes")
@@ -91,9 +94,11 @@ test("with a client plugin a resumable adapter's entry starts on load, still res
   expect(entry).toContain("  resumes: true,\n")
   expect(entry).not.toContain("__hamur_start")
   expect(await hamur.vfs.source("#hamur/app-modules", "client")).toContain("export const errorPage = undefined;")
+  hamur.entryImports = ["#hamur-chunk/a"]
   const server = await hamur.vfs.source("#hamur/server-entry", "server")
   expect(server).toContain("  resumes: true,\n")
   expect(server).not.toContain("startTrigger")
+  expect(server).not.toContain("entryImports")
 })
 
 test("startTriggerSource is the minified startTrigger, a function expression with no export", () => {

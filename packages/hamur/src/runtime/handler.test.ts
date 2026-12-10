@@ -6810,7 +6810,7 @@ describe("a resumable adapter's document", () => {
     parse(text.match(/<script type="application\/json" id="__hamur_payload"[^>]*>(.*?)<\/script>/s)![1]!) as {
       route: unknown
     }
-  const call = `(${TRIGGER})("__hamur_start","/_hamur/e.js","/")`
+  const call = `(${TRIGGER})("__hamur_start","/_hamur/e.js","/",null,[{"url":"/_hamur/e.js"}])`
 
   test("has no entry script and no modulepreload, keeps the import map and the stylesheets, and carries the trigger after the payload; the payload's route is its meta without functions and its search", async () => {
     const text = await (await resumedHandler().fetch(html())).text()
@@ -6849,6 +6849,64 @@ describe("a resumable adapter's document", () => {
     const early = `(${EARLY})("__hamur_import","/_hamur/g.js","#hamur-chunk/")`
     const graphHandler = (options: Partial<Parameters<typeof createAppHandler>[0]> = {}) =>
       resumedHandler({ manifest: graphManifest, earlyImport: EARLY, ...options })
+
+    describe("the files the trigger preloads once the page is idle", () => {
+      const preloadManifest = {
+        ...graphManifest,
+        publicPath: "/_hamur/",
+        importMap: {
+          ...graphManifest.importMap,
+          "#hamur-chunk/a": "/_hamur/a.js",
+          "#hamur-chunk/b": "/_hamur/b.js",
+        },
+      }
+      const triggerArgs = async (options: Partial<Parameters<typeof createAppHandler>[0]> = {}) => {
+        const text = await (
+          await graphHandler({
+            manifest: preloadManifest,
+            entryImports: ["#hamur-chunk/b", "#hamur-chunk/a"],
+            ...options,
+          }).fetch(html())
+        ).text()
+        const start = text.indexOf(`<script>(${TRIGGER})(`)
+        expect(start).toBeGreaterThan(-1)
+        return text.slice(start + `<script>(${TRIGGER})(`.length, text.indexOf(")</script>", start))
+      }
+
+      test("are the entry, its static imports in order and the chunk graph, each with its integrity under build.sri", async () => {
+        expect(await triggerArgs()).toBe(
+          '"__hamur_start","/_hamur/e.js","/",null,[{"url":"/_hamur/e.js"},{"url":"/_hamur/b.js"},{"url":"/_hamur/a.js"},{"url":"/_hamur/g.js"}]',
+        )
+        expect(
+          await triggerArgs({
+            manifest: {
+              ...preloadManifest,
+              integrity: {
+                "/_hamur/e.js": "sha384-ZQ==",
+                "/_hamur/a.js": "sha384-YQ==",
+                "/_hamur/g.js": "sha384-Zw==",
+              },
+            },
+            crossOrigin: "anonymous",
+          }),
+        ).toBe(
+          '"__hamur_start","/_hamur/e.js","/",null,[{"url":"/_hamur/e.js","integrity":"sha384-ZQ=="},{"url":"/_hamur/b.js"},{"url":"/_hamur/a.js","integrity":"sha384-YQ=="},{"url":"/_hamur/g.js","integrity":"sha384-Zw=="}],"anonymous"',
+        )
+      })
+
+      test("move with a run-time app.cdnURL and carry the Vercel deployment pin", async () => {
+        expect(await triggerArgs({ siteEnv: { HAMUR_APP_CDN_URL: "https://cdn.test/" } })).toBe(
+          '"__hamur_start","https://cdn.test/_hamur/e.js","/",null,[{"url":"https://cdn.test/_hamur/e.js"},{"url":"https://cdn.test/_hamur/b.js"},{"url":"https://cdn.test/_hamur/a.js"},{"url":"https://cdn.test/_hamur/g.js"}]',
+        )
+        expect(await triggerArgs({ manifest: { ...preloadManifest, deploymentId: "dpl_1" } })).toBe(
+          '"__hamur_start","/_hamur/e.js?dpl=dpl_1","/",null,[{"url":"/_hamur/e.js?dpl=dpl_1"},{"url":"/_hamur/b.js?dpl=dpl_1"},{"url":"/_hamur/a.js?dpl=dpl_1"},{"url":"/_hamur/g.js?dpl=dpl_1"}]',
+        )
+      })
+
+      test("are none with app.link.prefetch false", async () => {
+        expect(await triggerArgs({ link: { prefetch: false } })).toBe('"__hamur_start","/_hamur/e.js","/",null,[]')
+      })
+    })
 
     test("the core's early chunk importer follows the import map, before the payload, with the request's nonce or listed by its hash", async () => {
       const text = await (await graphHandler().fetch(html())).text()

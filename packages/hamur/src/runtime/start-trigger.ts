@@ -4,6 +4,12 @@ interface Held {
   href: string
 }
 
+/** A file the trigger preloads once the page is idle, with its `integrity` under `build.sri`. */
+export interface PrefetchFile {
+  url: string
+  integrity?: string
+}
+
 /** The function the trigger defines as `globalThis[name]`; `clicks` is the `HeldClicks` the entry hands to `start`. */
 export interface StartFunction {
   (): Promise<void>
@@ -14,9 +20,19 @@ export interface StartFunction {
  * The inline script of a resumed document with no client entry on load: defines `globalThis[name]()`, which imports `entry` once
  * and settles with its `started`, and calls it on the first hover, focus or plain click of a link the navigator would take
  * (`decideIntercept` without the page probe), with `rootId` only inside that root. A click is decided at `window` in the
- * bubble phase, after the app's handlers on the document and on `window` ran. The build writes this function's text, minified, into the document; it reads nothing outside itself.
+ * bubble phase, after the app's handlers on the document and on `window` ran. After `load`, once the browser is idle, it adds a
+ * `modulepreload` for each of `prefetch` the document does not link yet, with `crossOrigin`, its `integrity` and the script's nonce,
+ * unless the start began or the reader saves data (`canAutoPrefetch`'s rule). The build writes this function's text, minified, into the
+ * document; it reads nothing outside itself.
  */
-export function startTrigger(name: string, entry: string, baseURL: string, rootId?: string): void {
+export function startTrigger(
+  name: string,
+  entry: string,
+  baseURL: string,
+  rootId?: string | null,
+  prefetch: PrefetchFile[] = [],
+  crossOrigin?: string,
+): void {
   const types = ["pointerover", "focusin", "click"]
   const base = baseURL.replace(/\/+$/, "")
   let held: Held | undefined
@@ -24,7 +40,7 @@ export function startTrigger(name: string, entry: string, baseURL: string, rootI
   const hrefOf = (event: Event): string | undefined => {
     const anchor = (event.target as Element | null)?.closest?.("a[href]")
     if (!anchor) return undefined
-    if (rootId !== undefined && !document.getElementById(rootId)?.contains(anchor)) return undefined
+    if (rootId != null && !document.getElementById(rootId)?.contains(anchor)) return undefined
     const target = anchor.getAttribute("target")
     if ((target && target !== "_self") || anchor.hasAttribute("download")) return undefined
     const reload = anchor.closest("[data-hamur-reload]")?.getAttribute("data-hamur-reload")
@@ -97,4 +113,38 @@ export function startTrigger(name: string, entry: string, baseURL: string, rootI
   }
   ;(globalThis as unknown as Record<string, StartFunction>)[name] = start
   for (const type of types) window.addEventListener(type, listen)
+  const connection = (
+    globalThis.navigator as { connection?: { saveData?: boolean; effectiveType?: string } } | undefined
+  )?.connection
+  if (
+    !prefetch.length ||
+    connection?.saveData === true ||
+    connection?.effectiveType?.includes("2g") ||
+    (typeof matchMedia === "function" && matchMedia("(prefers-reduced-data: reduce)").matches)
+  )
+    return
+  const nonce = document.currentScript?.nonce
+  const preload = () => {
+    if (started) return
+    const linked = new Set(
+      Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]'), (link) => link.href),
+    )
+    for (const file of prefetch) {
+      const link = document.createElement("link")
+      link.rel = "modulepreload"
+      link.href = file.url
+      if (linked.has(link.href)) continue
+      linked.add(link.href)
+      if (crossOrigin) link.setAttribute("crossorigin", crossOrigin)
+      if (file.integrity) link.integrity = file.integrity
+      if (nonce) link.nonce = nonce
+      document.head.appendChild(link)
+    }
+  }
+  const idle = () => {
+    if (typeof requestIdleCallback === "function") requestIdleCallback(preload, { timeout: 3000 })
+    else setTimeout(preload, 1)
+  }
+  if (document.readyState === "complete") idle()
+  else window.addEventListener("load", idle, { once: true })
 }
