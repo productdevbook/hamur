@@ -24,7 +24,7 @@ import type { HamurContext, TsConfigFile } from "./context.ts"
 import { ASSET_EXTENSIONS } from "./assets.ts"
 import { clientPaths, pagePatterns, scanPublicFiles } from "./client-paths.ts"
 import { doorFiles, doorOf, doorRoots, doorTable, isFile, type DoorRoot } from "./functions.ts"
-import { realPath } from "./paths.ts"
+import { realPath, typedFile } from "./paths.ts"
 import { envExample, envNamesDts, envVarsDts } from "./env.ts"
 import { readTransportFiles } from "./transport.ts"
 import { isEnvRef } from "../shared/env-ref.ts"
@@ -57,11 +57,11 @@ interface TypeFile {
   getContents(hamur: HamurContext): string | undefined | Promise<string | undefined>
 }
 
-/** A path relative to `from`, with `./` and without a script extension, for `import("...")` in a type file. */
+/** A path relative to `from` of the file tsc types `file` from, with `./` and without a script extension, for `import("...")` in a type file. */
 export function typeImportPath(from: string, file: string): string {
-  const path = relative(from, file)
+  const path = relative(from, typedFile(file))
     .replace(/\\/g, "/")
-    .replace(/\.[cm]?[jt]sx?$/, "")
+    .replace(/(?:\.d)?\.[cm]?[jt]sx?$/, "")
   return path.startsWith(".") ? path : `./${path}`
 }
 

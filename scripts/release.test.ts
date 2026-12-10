@@ -409,6 +409,81 @@ test("every export of every published package has its declaration file", () => {
   }
 })
 
+test("an app on the published mail and auth typechecks a mail template and an augmented User, each package's types read once", async () => {
+  const app = mkdtempSync(join(tmpdir(), "hamur-published-types-"))
+  try {
+    for (const [name, dir] of [
+      ["hamur", "hamur"],
+      ["@hamur/adapter-html", "adapter-html"],
+      ["@hamur/auth", "auth"],
+      ["@hamur/mail", "mail"],
+    ] as const)
+      cpSync(
+        publishDirs.find((path) => basename(path) === dir)!,
+        join(app, "node_modules", name),
+        { recursive: true },
+      )
+    mkdirSync(join(app, "node_modules/@types"), { recursive: true })
+    symlinkSync(join(repo, "node_modules/@types/bun"), join(app, "node_modules/@types/bun"))
+    symlinkSync(join(repo, "node_modules/typescript"), join(app, "node_modules/typescript"))
+    for (const [file, text] of Object.entries({
+      "package.json": JSON.stringify({ name: "published-types", private: true, type: "module" }),
+      "tsconfig.json": JSON.stringify({
+        extends: "./.hamur/tsconfig.json",
+        files: [],
+        include: [],
+        references: ["app", "server", "shared", "node"].map((name) => ({ path: `./.hamur/tsconfig.${name}.json` })),
+      }),
+      "hamur.config.ts": `import auth from "@hamur/auth"
+import mail from "@hamur/mail"
+
+export default {
+  framework: "html",
+  modules: [auth, mail],
+  site: { url: "https://example.com" },
+  mail: { from: "app@example.com" },
+}
+`,
+      "app/pages/index.ts": `export default function Home(): string {\n  return "<h1>Home</h1>"\n}\n`,
+      "app/mail/Welcome.ts": `export default function Welcome(props: { name: string }): string {\n  return \`<p>Hi \${props.name}</p>\`\n}\n`,
+      "shared/auth.d.ts": `declare module "@hamur/auth" {\n  interface User {\n    name: string\n  }\n}\n\nexport {}\n`,
+      "server/index.ts": `export { welcome } from "./welcome.ts"\n`,
+      "server/welcome.ts": `import type { User } from "@hamur/auth"
+import { sendMail } from "@hamur/mail/server"
+import { defineHandler } from "hamur/server"
+
+const user: User = { name: "Ada" }
+
+export const welcome = defineHandler({
+  route: "/api/welcome",
+  method: "POST",
+  handler: () =>
+    sendMail({ to: "ada@example.com", subject: "Hi", template: "Welcome", props: { name: user.name } }),
+})
+`,
+    })) {
+      mkdirSync(dirname(join(app, file)), { recursive: true })
+      writeFileSync(join(app, file), text)
+    }
+    const checked = Bun.spawn([process.execPath, join(app, "node_modules/hamur/bin/hamur.ts"), "typecheck", app], {
+      cwd: app,
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    const [out, err, code] = await Promise.all([
+      new Response(checked.stdout).text(),
+      new Response(checked.stderr).text(),
+      checked.exited,
+    ])
+    expect(`${out}${err}`).not.toContain("error TS")
+    expect(code, `${out}${err}`).toBe(0)
+    const tasks = readFileSync(join(app, ".hamur/types/tasks.d.ts"), "utf8")
+    expect(tasks).toContain(`import("../../node_modules/@hamur/mail/dist/types/src/server/task")`)
+  } finally {
+    rmSync(app, { recursive: true, force: true })
+  }
+}, 120_000)
+
 test("the source package.json keeps workspace:*; a core-versioned one gets hamur's version and an independent one keeps its own", () => {
   const read = (name: string) => JSON.parse(readFileSync(join(copy, "packages", name, "package.json"), "utf8"))
   expect(read("adapter-html").version).toBe(own("adapter-html"))
