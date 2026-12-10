@@ -523,7 +523,7 @@ for (const [host, first, second] of [
             ),
           ).toBe("visible")
           expect(await page.evaluate<boolean>(`document.getElementById("react-counter") === null`)).toBe(true)
-          await page.evaluate(`document.getElementById("react-counter")?.scrollIntoView({ block: "center" })`)
+          await page.evaluate(`document.querySelector('[library="react"]').scrollIntoView({ block: "center" })`)
           await page.waitFor(
             () =>
               page.evaluate<string | null>(
@@ -576,7 +576,12 @@ browserDescribe('an angular app under appId "acme" hosting react and vue islands
     )
 
   browserTest("the islands hydrate, and mount in acme-island after a client navigation", target, async (page) => {
-    await page.goto("/")
+    await page.session.send("Page.navigate", { url: `${target.origin()}/` })
+    await page.waitFor(
+      () => page.evaluate<boolean>(`document.readyState === "complete" && Boolean(history.state?.acmeKey)`),
+      Boolean,
+      "the client to start",
+    )
     await counter(page, "react-counter", 1)
     await counter(page, "vue-counter", 2)
     await page.click("Other")
