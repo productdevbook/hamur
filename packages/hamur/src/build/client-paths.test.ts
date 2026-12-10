@@ -153,7 +153,7 @@ test("a directory with a page under it is listed file by file; a sibling without
   expect(list).toEqual([...api, "/api/files/**", ...many("/docs"), "/fonts/**"].sort())
   expect(clientPaths([], api, {}, undefined, false, ["/api"]).public).toEqual([...api].sort())
   expect(clientPaths([], api, {}, undefined, false, ["/:slug"]).public).toEqual(["/api/**"])
-  expect(clientPaths([], api, {}, undefined, false, ["/:all(.*)*"]).public).toEqual([...api].sort())
+  expect(clientPaths([], api, {}, undefined, false, ["/**:all"]).public).toEqual([...api].sort())
   expect(clientPaths([], api, {}, undefined, false, ["/other/page"]).public).toEqual(["/api/**"])
 })
 
