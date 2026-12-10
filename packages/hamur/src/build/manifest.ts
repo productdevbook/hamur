@@ -12,6 +12,7 @@ export const CLIENT_ENTRY_INPUT = "hamur-virtual:#hamur/client-entry"
 export const APP_MODULES_INPUT = "hamur-virtual:#hamur/app-modules"
 export const ROUTE_CHUNKS_INPUT = "hamur-virtual:#hamur/route-chunks"
 export const ISLANDS_INPUT = "hamur-virtual:#hamur/islands"
+const ERROR_PAGE_INPUT = "hamur-virtual:#hamur/error-page"
 
 /** The error of a client build with no output for the virtual module `input`: the key its path is looked up by, and each entry point Bun reported with its key. */
 export function noVirtualOutput(metafile: Bun.BuildMetafile, input: string): string {
@@ -201,13 +202,11 @@ export function createManifest({
       notFound,
       ...islands.map((island) => island.file),
     ].flatMap((file) => (file === undefined ? [] : (byEntry.get(realPath(file)) ?? [])))
-    const routeChunks = byEntry.get(ROUTE_CHUNKS_INPUT)
-    // A dynamic import of a page, a layout or the route table is a navigation's, not this chunk's render.
-    const librariesOf = reachedValues(
-      outputs,
-      reference,
-      new Set([...components, ...(routeChunks ? [routeChunks] : [])]),
+    const generated = new Set(
+      [...byEntry].flatMap(([input, chunk]) => (input.startsWith("hamur-virtual:") ? [chunk] : [])),
     )
+    // A dynamic import of a page or a layout is a navigation's, not this chunk's render; a generated module is held by what it serves.
+    const librariesOf = reachedValues(outputs, reference, new Set(components), generated)
     const found = new Map<string, Set<string>>()
     const add = (key: string, file: string | undefined) => {
       const chunk = file === undefined ? undefined : byEntry.get(realPath(file))
@@ -243,8 +242,10 @@ export function createManifest({
     add(":not-found", notFound)
     // What every page may render: the app root, the plugins and the app modules, which hold the error page.
     for (const file of [root, ...plugins]) add("root", file)
-    const appLibraries = librariesOf(appChunk)
-    if (appLibraries.length) found.set("root", new Set([...(found.get("root") ?? []), ...appLibraries]))
+    for (const chunk of [appChunk, byEntry.get(ERROR_PAGE_INPUT)]) {
+      const libraries = chunk ? librariesOf(chunk) : []
+      if (libraries.length) found.set("root", new Set([...(found.get("root") ?? []), ...libraries]))
+    }
     for (const [key, libraries] of found) onForeign?.(key, [...libraries].sort())
     if (found.size) manifest.foreignIslands = [...found.keys()]
   }
@@ -252,11 +253,12 @@ export function createManifest({
   return manifest
 }
 
-/** The values `of` gives the inputs of a chunk and of the chunks it imports, statically or dynamically but for a chunk of `stops`, sorted, each once. */
+/** The values `of` gives the inputs of a chunk and of the chunks it imports, statically or dynamically but for a chunk of `stops`, never through one of `walls`, sorted, each once. */
 function reachedValues(
   outputs: Bun.BuildMetafile["outputs"],
   of: (input: string) => string | undefined,
   stops: ReadonlySet<string>,
+  walls: ReadonlySet<string>,
 ): (chunk: string) => string[] {
   const own = new Map<string, string[]>()
   const ownValues = (path: string) => {
@@ -274,6 +276,7 @@ function reachedValues(
       for (const dependency of outputs[queue[at]!]?.imports ?? [])
         if (
           !seen.has(dependency.path) &&
+          !walls.has(dependency.path) &&
           (dependency.kind === "import-statement" ||
             (dependency.kind === "dynamic-import" && !stops.has(dependency.path)))
         ) {
