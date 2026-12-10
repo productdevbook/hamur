@@ -8,7 +8,7 @@
 
   let { validationMode, errors, onFormSubmit, submitAction, onActionError, ref = $bindable(null), ...rest }: FormRootProps = $props()
   const uid = $props.id()
-  const options = () => ({ validationMode, errors, onFormSubmit, submitAction, onActionError })
+  const options = () => ({ validationMode, errors, onFormSubmit, submitAction: submitAction as any, onActionError })
   const instance = usePrimitive(primitive, options, uid)
   provideInstance(instance)
   const hooked = useFormRoot(instance, uid, options, () => rest)

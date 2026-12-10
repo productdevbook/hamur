@@ -7,7 +7,7 @@
 
   let { disabled, focusableWhenDisabled, nativeButton, clickAction, onActionError, ref = $bindable(null), ...rest }: ButtonRootProps = $props()
   const uid = $props.id()
-  const instance = usePrimitive(primitive, () => ({ disabled, focusableWhenDisabled, nativeButton, clickAction, onActionError }), uid)
+  const instance = usePrimitive(primitive, () => ({ disabled, focusableWhenDisabled, nativeButton, clickAction: clickAction as any, onActionError }), uid)
   provideInstance(instance)
   const part = usePart('button', 'root', () => ({}), () => rest, { ref: (node) => (ref = node) })
 </script>
