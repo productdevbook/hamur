@@ -2,6 +2,7 @@ import { extname, resolve } from "node:path"
 import { importsPlugin } from "./imports.ts"
 import { preprocessorGuard } from "./assets.ts"
 import { loadStylePlugins } from "./context.ts"
+import { cssDirStep, restoreCssDir } from "./css-dir.ts"
 import { cssRulesStep } from "./css-rules.ts"
 import { withChain } from "./transform-chain.ts"
 
@@ -26,7 +27,7 @@ const result = script
   : await Bun.build({
       entrypoints: [file],
       plugins: withChain(
-        [cssRulesStep],
+        [cssDirStep, cssRulesStep],
         [...(preprocessed ? await loadStylePlugins(rootDir) : []), importsPlugin(rootDir), preprocessorGuard()],
         { target: "client", dev: false, rootDir },
       ),
@@ -40,7 +41,7 @@ const inputs = Object.keys(result.metafile?.inputs ?? {}).map((input) => resolve
 console.log(
   JSON.stringify(
     result.success && entry
-      ? { text: await entry.text(), inputs }
+      ? { text: script ? await entry.text() : restoreCssDir(await entry.text()), inputs }
       : { error: errors.join("\n") || "the build wrote no output" },
   ),
 )
