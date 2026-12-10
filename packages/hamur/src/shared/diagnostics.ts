@@ -5604,7 +5604,10 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E3035: {
     title: "An island component is outside app/islands/",
-    messages: ["Island component of <file> is not in app/islands/; move it there"],
+    messages: [
+      "Island component of <file> is not in app/islands/; move it there",
+      "Island <name> is not in app/islands/; move it there",
+    ],
     cause: "The component of an `Island` is not a file of `app/islands/`, so the build has no entry for it.",
     fix: "Move the component into `app/islands/`.",
   },
@@ -6143,6 +6146,15 @@ export const DIAGNOSTICS = {
     cause:
       "An island renders apart from the app's route table, so a `Link` inside it cannot turn `{ name, params }` into a path.",
     fix: 'Give the `Link` a path, such as `to="/posts/1"`.',
+  },
+  HAMUR_E4612: {
+    title: "An Angular package in the workspace is not compiled ahead of time",
+    messages: [
+      "<package>: <file> has Angular decorators but is not compiled ahead of time; list @angular/core in the dependencies or peerDependencies of <package.json>",
+    ],
+    cause:
+      "A source package of the workspace has a component, directive, pipe, module or service, but its `package.json` names `@angular/core` only in `devDependencies` or not at all, so the adapter does not compile its files and the browser would run them without Angular's compiler.",
+    fix: "Add `@angular/core` to the `peerDependencies` of that package.",
   },
   HAMUR_E4701: {
     title: "The installed Qwik is outside the supported range",

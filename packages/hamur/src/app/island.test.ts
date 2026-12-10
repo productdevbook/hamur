@@ -88,6 +88,20 @@ test("an island on a full page, a component outside app/islands/ and a function 
   )
 })
 
+test("an island outside app/islands/ on a fully hydrated page is named in the error", () => {
+  const app = appContext()
+  beginIslandPage(app, {
+    file: "",
+    library: "html",
+    render: async () => ({ html: "" }),
+    context: { app, url: new URL("http://localhost/"), route: {} as never, baseURL: "/" },
+    full: true,
+  })
+  expect(() => renderIsland(app, ":r0:", function Panel() {})).toThrow(
+    diagnostic("HAMUR_E3035", "Island Panel is not in app/islands/; move it there"),
+  )
+})
+
 test("island props pass the request's taint check and the dev secret check before they reach the HTML", () => {
   const secret = { token: "s3cret" }
   const texts: string[] = []

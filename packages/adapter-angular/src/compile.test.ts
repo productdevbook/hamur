@@ -60,10 +60,11 @@ export class Fields {
 }
 
 /** An app and, beside it in the folder whose `node_modules` links it, a source package with a `tsconfig.json` of its own options. */
-async function appWithPackage(): Promise<string> {
+async function appWithPackage(manifest?: object): Promise<string> {
   const base = await mkdtemp(join(tmpdir(), "hamur-angular-package-"))
   dirs.push(base)
-  for (const [file, text] of Object.entries(PACKAGE)) {
+  const files = manifest ? { ...PACKAGE, "fields/package.json": JSON.stringify(manifest) } : PACKAGE
+  for (const [file, text] of Object.entries(files)) {
     await mkdir(dirname(join(base, file)), { recursive: true })
     await writeFile(join(base, file), text)
   }
@@ -219,3 +220,40 @@ test("a source package is compiled with the options of its own tsconfig.json and
   expect(fields).toContain("ɵɵdefineComponent")
   expect(fields).not.toMatch(FIELD("text"))
 }, 120_000)
+
+test("a package that lists @angular/core only in devDependencies fails the client build with HAMUR_E4612", async () => {
+  const root = await appWithPackage({
+    name: "fields-package",
+    exports: { ".": "./src/index.ts" },
+    devDependencies: { "@angular/core": "*" },
+  })
+  const step = compileStep({ ...context(root), target: "client" })
+  const file = join(root, "../fields/src/Fields.ts")
+  const error = await Promise.resolve(step.transform(await Bun.file(file).text(), load(file))).then(
+    () => undefined,
+    (thrown: unknown) => thrown,
+  )
+  expect((error as Error | undefined)?.message).toStartWith("HAMUR_E4612 fields-package: ")
+  expect((error as Error).message).toContain("../fields/src/Fields.ts")
+  expect((error as Error).message).toContain("peerDependencies")
+}, 120_000)
+
+test("a build error of the program is thrown once and the other modules go on unchanged", async () => {
+  const root = await app({
+    "app/pages/bad.ts": `import { Component } from "@angular/core"
+
+@Component({ template: \`<div [foo]="1"></div>\` })
+export default class Bad {}
+`,
+    "app/pages/other.ts": `import { Component } from "@angular/core"
+
+@Component({ template: "<p></p>" })
+export default class Other {}
+`,
+  })
+  const step = compileStep(context(root))
+  const bad = join(root, "app/pages/bad.ts")
+  const other = join(root, "app/pages/other.ts")
+  await expect(Promise.resolve(step.transform("", load(bad)))).rejects.toThrow("HAMUR_E4605")
+  expect(await step.transform("", load(other))).toBeUndefined()
+}, 60_000)
