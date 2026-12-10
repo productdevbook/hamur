@@ -317,7 +317,7 @@ browserDescribe("qwik · routing", () => {
   )
 
   browserTest(
-    "without a hover, the first click after the page resumed requests every render segment of the page and of the layout on screen before the first of them arrives",
+    "without a hover, the first click after the page resumed requests every render segment of the page and of the layout on screen in one round",
     target,
     async (page) => {
       await page.gotoScriptFree("/start")
@@ -325,27 +325,57 @@ browserDescribe("qwik · routing", () => {
       const expected = (await renderClosure(page, ["deep", "layout:default"])).segments
       await startClient(page)
       const loaded = new Set(page.requests)
-      const sent = new Map<string, { id: string; at: number }>()
-      const finished = new Map<string, number>()
-      const stop = [
-        page.session.on("Network.requestWillBeSent", (params) => {
-          if (!sent.has(params.request.url))
-            sent.set(params.request.url, { id: params.requestId, at: params.timestamp })
-        }),
-        page.session.on("Network.loadingFinished", (params) => void finished.set(params.requestId, params.timestamp)),
-      ]
-      try {
-        await page.click("Deep page without prefetch")
-        await page.waitForLines(["Level three: 0"], ["Start page"])
-      } finally {
-        for (const off of stop) off()
-      }
+      await page.evaluate(`(() => {
+        const rounds = (window.__preloadRounds = []);
+        new MutationObserver((records) => {
+          const links = records
+            .flatMap((record) => [...record.addedNodes])
+            .filter((node) => node instanceof HTMLLinkElement && node.rel === "modulepreload")
+            .map((link) => link.href);
+          if (links.length) rounds.push(links);
+        }).observe(document.head, { childList: true });
+      })()`)
+      const before = page.requests.length
+      await page.click("Deep page without prefetch")
+      await page.waitForLines(["Level three: 0"], ["Start page"])
       const fetched = expected.filter((url) => !loaded.has(url))
       expect(fetched.length).toBeGreaterThanOrEqual(4)
-      expect(fetched.filter((url) => !sent.has(url))).toEqual([])
-      const lastSent = Math.max(...fetched.map((url) => sent.get(url)!.at))
-      const firstDone = Math.min(...fetched.map((url) => finished.get(sent.get(url)!.id) ?? Infinity))
-      expect(lastSent).toBeLessThan(firstDone)
+      expect(fetched.filter((url) => !page.requests.slice(before).includes(url))).toEqual([])
+      const rounds = await page.evaluate<string[][]>("window.__preloadRounds")
+      const round = rounds.find((links) => links.includes(fetched[0]!)) ?? []
+      expect(fetched.filter((url) => !round.includes(url))).toEqual([])
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest(
+    "a page rendered by a client navigation shows with its usePreventNavigate registered, so a back at once is blocked",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/guard")
+      await page.waitForLines(["Guard page", "Blocker: unblocked"])
+      await page.waitFor(
+        () => page.evaluate<boolean>("Boolean(history.state?.hamurKey)"),
+        Boolean,
+        "the client to start",
+      )
+      // A slow network widens the time between the paint and a registration made after it.
+      await page.session.send("Network.emulateNetworkConditions", {
+        offline: false,
+        latency: 150,
+        downloadThroughput: -1,
+        uploadThroughput: -1,
+      })
+      await page.click("Prevent page")
+      await page.waitForLines(["Prevent page", "Prevented: 0"], ["Guard page"])
+      await page.back()
+      await page.waitForLines(["Prevented: 1"])
+      await page.waitFor(
+        () => page.path(),
+        (path) => path === "/prevent",
+        "location.pathname /prevent after the blocked back",
+      )
+      expect(await page.heading()).toBe("Prevent page")
       expect(page.problems()).toEqual([])
     },
   )

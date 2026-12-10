@@ -11,6 +11,7 @@ import { assetUrlStep } from "./asset-url.ts"
 import { asyncDataHandlerStep } from "./async-data-handlers.ts"
 import { callSiteStep, type CallSiteScope } from "./call-sites.ts"
 import type { HamurContext } from "./context.ts"
+import { cssDirStep } from "./css-dir.ts"
 import { cssImportsStep, cssRulesStep } from "./css-rules.ts"
 import { dynamicImportStep } from "./dynamic-import.ts"
 import { envReadsStep } from "./env-reads.ts"
@@ -201,7 +202,7 @@ export function withTransforms(
     ...(extract ? [asyncDataHandlerStep(hamur)] : []),
     callSiteStep(callSiteScope(hamur, target)),
     ...group("post"),
-    ...(client ? [cssImportsStep(hamur.options.rootDir), cssRulesStep] : []),
+    ...(client ? [cssImportsStep(hamur.options.rootDir), cssDirStep, cssRulesStep] : []),
     ...checks,
   ]
   let cache: ChainCache | undefined

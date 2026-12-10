@@ -78,7 +78,7 @@ export function swapTarget(
   if ((url.protocol !== "http:" && url.protocol !== "https:") || url.origin !== current.origin) return undefined
   const base = baseURL.replace(/\/+$/, "")
   if (base !== "" && url.pathname !== base && !url.pathname.startsWith(`${base}/`)) return undefined
-  if (url.pathname === current.pathname && url.search === current.search && url.hash !== "") return undefined
+  if (url.pathname === current.pathname && url.search === current.search && href.includes("#")) return undefined
   return url
 }
 

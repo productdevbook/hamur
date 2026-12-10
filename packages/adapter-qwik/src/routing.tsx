@@ -471,13 +471,36 @@ export function useSearch<S>(select?: QRL<(search: Search) => S>): {
   return { value, set }
 }
 
-/** Runs `fn` (a QRL) before each navigation while the component is on screen; `true` blocks it. Registering starts the app's client. */
+const preventing = new Set<string>()
+
+/** Registers `fn` as a blocker on the page's navigator under `id` until `cleanup` runs. */
+async function armPreventNavigate(
+  id: string,
+  fn: QRL<NavigationBlocker>,
+  cleanup: (fn: () => void) => void,
+): Promise<void> {
+  preventing.add(id)
+  await clientContext()
+  const blocker = await fn.resolve()
+  const remove = navigationBlocker((args) => blocker(args))
+  cleanup(() => {
+    remove()
+    preventing.delete(id)
+  })
+}
+
+/**
+ * Runs `fn` (a QRL) before each navigation while the component is on screen; `true` blocks it. A component the browser renders
+ * shows once `fn` is registered; on a resumed page, registering starts the app's client.
+ */
 export function usePreventNavigate(fn: QRL<NavigationBlocker>): void {
+  const id = useId()
+  useTask$(async ({ cleanup }) => {
+    if (!isServer && startedClientContext()) await armPreventNavigate(id, fn, cleanup)
+  })
   useVisibleTask$(
     async ({ cleanup }) => {
-      await clientContext()
-      const blocker = await fn.resolve()
-      cleanup(navigationBlocker((args) => blocker(args)))
+      if (!preventing.has(id)) await armPreventNavigate(id, fn, cleanup)
     },
     { strategy: "document-ready" },
   )
@@ -505,7 +528,36 @@ const blockerOf = (id: string): Promise<BlockerStore> => {
   return made ? Promise.resolve(made) : new Promise((resolve) => waiting.set(id, [...(waiting.get(id) ?? []), resolve]))
 }
 
-/** Blocks a navigation while `shouldBlock` (a QRL) is true, until `proceed` or `reset`. Registering starts the app's client. */
+/** Makes the blocker of `id`, registers it on the page's navigator and keeps `value` at its state until `cleanup` runs. */
+async function armBlocker(
+  id: string,
+  given: QwikBlockerOptions,
+  value: QwikBlocker,
+  cleanup: (fn: () => void) => void,
+): Promise<void> {
+  await clientContext()
+  const shouldBlock = await given.shouldBlock.resolve()
+  const store = createBlocker({ shouldBlock, beforeUnload: given.beforeUnload })
+  blockers.set(id, store)
+  for (const resolve of waiting.get(id) ?? []) resolve(store)
+  waiting.delete(id)
+  const unsubscribe = store.subscribe(() => {
+    const { state, location } = store.get()
+    value.state = state
+    value.location = location && routeValue(location)
+  })
+  const stop = store.start()
+  cleanup(() => {
+    unsubscribe()
+    stop()
+    if (blockers.get(id) === store) blockers.delete(id)
+  })
+}
+
+/**
+ * Blocks a navigation while `shouldBlock` (a QRL) is true, until `proceed` or `reset`. A component the browser renders shows once
+ * its blocker is registered; on a resumed page, registering starts the app's client.
+ */
 export function useBlocker(options: QRL<ShouldBlock> | QwikBlockerOptions): Readonly<QwikBlocker> {
   const id = useId()
   const given = typeof options === "function" ? { shouldBlock: options } : options
@@ -520,25 +572,13 @@ export function useBlocker(options: QRL<ShouldBlock> | QwikBlockerOptions): Read
       live.setOptions({ shouldBlock, beforeUnload: given.beforeUnload })
       live.sync()
     })
+  // Qwik holds the component's render for this task's promise, so the blocker guards a back or a link before the page shows.
+  useTask$(async ({ cleanup }) => {
+    if (!isServer && startedClientContext()) await armBlocker(id, given, value, cleanup)
+  })
   useVisibleTask$(
     async ({ cleanup }) => {
-      await clientContext()
-      const shouldBlock = await given.shouldBlock.resolve()
-      const store = createBlocker({ shouldBlock, beforeUnload: given.beforeUnload })
-      blockers.set(id, store)
-      for (const resolve of waiting.get(id) ?? []) resolve(store)
-      waiting.delete(id)
-      const unsubscribe = store.subscribe(() => {
-        const { state, location } = store.get()
-        value.state = state
-        value.location = location && routeValue(location)
-      })
-      const stop = store.start()
-      cleanup(() => {
-        unsubscribe()
-        stop()
-        if (blockers.get(id) === store) blockers.delete(id)
-      })
+      if (!blockers.has(id)) await armBlocker(id, given, value, cleanup)
     },
     { strategy: "document-ready" },
   )

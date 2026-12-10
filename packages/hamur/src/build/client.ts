@@ -1,5 +1,6 @@
 import { layoutRenderKey, ROOT_RENDER_KEY } from "../shared/render-keys.ts"
 import { rm } from "node:fs/promises"
+import { restoreCssDirFiles } from "./css-dir.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics.ts"
 import { isAbsolute, join, resolve, sep } from "node:path"
 import { metafilePath, realPath } from "./paths.ts"
@@ -267,6 +268,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     hamur,
     "client/bun-build",
   )
+  await restoreCssDirFiles(output.outputs)
   const { trace } = hamur
   const cssNames = (metafile: Bun.BuildMetafile) =>
     trace.step("client/css-names", () => hashCssFiles(hamur, metafile, config.outdir!))

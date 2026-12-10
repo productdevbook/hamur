@@ -81,6 +81,7 @@ test("the clicks the browser keeps: modifiers, another button, target, download,
   expect(at({ href: "mailto:a@example.test" })).toBeUndefined()
   expect(at({ href: "/blog" })).toBeUndefined()
   expect(at({ href: "#part" })).toBeUndefined()
+  expect(at({ href: "#" })).toBeUndefined()
   expect(at({ href: "?x=2#part" })?.search).toBe("?x=2")
   expect(at({ href: "" })).toBeUndefined()
   const off = fake("div", { "data-hamur-swap": "false" }, nav)
