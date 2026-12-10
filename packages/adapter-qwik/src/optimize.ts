@@ -24,8 +24,11 @@ const SELF_IMPORT = /\bimport \{([^}]*)\} from\s"@qwik\.dev\/core";/g
 const RELOAD_ON_UPDATE =
   "if (import.meta.hot) { import.meta.hot.accept(); if (import.meta.hot.data.loaded) location.reload(); import.meta.hot.data.loaded = true }"
 
-const OWN_SOURCES = /[\\/]node_modules[\\/]/.test(import.meta.dir) ? undefined : import.meta.dir
-const WORKSPACE_PACKAGES = OWN_SOURCES ? dirname(dirname(OWN_SOURCES)) : undefined
+const WORKSPACE_PACKAGES = /[\\/]node_modules[\\/]/.test(import.meta.dir)
+  ? undefined
+  : dirname(dirname(import.meta.dir))
+/** Where the step optimizes component files that are not the app's: every package of a checkout, else the adapter's own sources, which a packed tarball installs uncompiled. */
+const OWN_DIR = WORKSPACE_PACKAGES ?? dirname(import.meta.dir)
 
 const SERVER_OPTIONS: Partial<TransformModulesOptions> = {
   entryStrategy: { type: "hoist" },
@@ -81,12 +84,14 @@ export function optimizeFilter(ctx: Pick<AdapterBuildContext, "rootDir" | "build
   const dirs = withReal([...sourceDirsOf(ctx), join(ctx.buildDir, "markdown"), join(ctx.buildDir, "svg")])
     .map(dirPattern)
     .join("|")
-  const own = WORKSPACE_PACKAGES ? `|${dirPattern(WORKSPACE_PACKAGES)}[\\\\/][^\\\\/]+[\\\\/]src[\\\\/].+\\.[jt]sx` : ""
+  const own = WORKSPACE_PACKAGES
+    ? `${dirPattern(WORKSPACE_PACKAGES)}[\\\\/][^\\\\/]+[\\\\/]src`
+    : dirPattern(import.meta.dir)
   const generated = `(?!(?:${withReal([ctx.buildDir]).map(dirPattern).join("|")})[\\\\/](?!(?:markdown|svg)[\\\\/]))`
   const inApp = "(?!(?:.*[\\\\/])?node_modules[\\\\/])"
   const skipped = `(?!.*(?:\\.load\\.[cm]?ts|\\.d\\.[cm]?ts|${SEGMENT.source.slice(0, -1)})$)`
   return new RegExp(
-    `^${generated}${skipped}(?:(?:${dirs})[\\\\/]${inApp}.+\\.(?:tsx|jsx|ts|mts|js|mjs|mdx)${own}|.*${QWIK_LIBRARY.source.slice(0, -1)}|.*${CORE_DIST.source.slice(0, -1)})$`,
+    `^${generated}${skipped}(?:(?:${dirs})[\\\\/]${inApp}.+\\.(?:tsx|jsx|ts|mts|js|mjs|mdx)|${own}[\\\\/].+\\.[jt]sx|.*${QWIK_LIBRARY.source.slice(0, -1)}|.*${CORE_DIST.source.slice(0, -1)})$`,
   )
 }
 
@@ -387,7 +392,7 @@ export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
         }
       const core = CORE_DIST.test(id)
       if (devClient) {
-        const app = !library && !(WORKSPACE_PACKAGES && id.startsWith(WORKSPACE_PACKAGES + sep))
+        const app = !library && !id.startsWith(OWN_DIR + sep)
         const code = devClientCode(parent.code, path, { core, app, hmr: ctx.hmr })
         return { code, loader: "js", ...(!core && parent.map ? { map: parent.map } : {}) }
       }
