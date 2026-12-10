@@ -734,7 +734,7 @@ export class EmojiPickerController {
   onFocusOut(event: FocusEvent) {
     const list = this.box.list
     const next = event.relatedTarget as Node | null
-    if (list && next && contains(list, next)) {
+    if (list && next && contains(list, next as Element)) {
       return
     }
     if (this.state.cellFocused) {
@@ -1534,7 +1534,7 @@ export const emojiPickerPrimitive = /* @__PURE__ */ definePrimitive({
           props.cell ? String(props.cell.columnIndex + 1) : undefined,
         'aria-selected': (state, options, props) =>
           (options as any).selectable
-            ? String(Boolean(props.cell) && stateOf(state).value === props.cell.value)
+            ? String(props.cell?.value !== undefined && stateOf(state).value === props.cell.value)
             : undefined,
         'aria-disabled': (_, options) => ((options as any).disabled ? 'true' : undefined),
         lang: (state) => stateOf(state).data?.locale,
@@ -1547,7 +1547,7 @@ export const emojiPickerPrimitive = /* @__PURE__ */ definePrimitive({
         'data-selected': (state, options, props) =>
           flag(
             (options as any).selectable &&
-              Boolean(props.cell) &&
+              props.cell?.value !== undefined &&
               stateOf(state).value === props.cell.value,
           ),
         'data-custom': (_, __, props) => flag(props.cell?.custom),
@@ -1579,7 +1579,7 @@ export const emojiPickerPrimitive = /* @__PURE__ */ definePrimitive({
         highlighted: viewOf(state, options).highlightedCell?.key === props.cell?.key,
         selected:
           Boolean((options as any).selectable) &&
-          Boolean(props.cell) &&
+          props.cell?.value !== undefined &&
           stateOf(state).value === props.cell.value,
         custom: Boolean(props.cell?.custom),
         disabled: Boolean((options as any).disabled),

@@ -161,7 +161,7 @@ describe('emojiPickerPrimitive in the DOM', () => {
   }
 
   it('renders a grid of named cells with one-based row and column indices', async () => {
-    const { list, cells } = await ready({ columns: 5 })
+    const { list, cells } = await ready({ columns: 5, virtualized: false })
     expect(list.getAttribute('role')).toBe('grid')
     expect(list.getAttribute('aria-colcount')).toBe('5')
     const rowCount = Number(list.getAttribute('aria-rowcount'))
