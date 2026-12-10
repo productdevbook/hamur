@@ -642,8 +642,8 @@ export const MenuRadioGroup = /* @__PURE__ */ defineComponent({
   name: 'MenuRadioGroup',
   inheritAttrs: false,
   props: {
-    value: { type: null as unknown as PropType<unknown>, default: undefined },
-    defaultValue: { type: null as unknown as PropType<unknown>, default: undefined },
+    value: { type: null as unknown as PropType<any>, default: undefined },
+    defaultValue: { type: null as unknown as PropType<any>, default: undefined },
     disabled: { type: Boolean, default: undefined },
     render: { type: [Object, Function] as PropType<RenderProp<any>>, default: undefined },
   },

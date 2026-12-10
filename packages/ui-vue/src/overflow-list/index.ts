@@ -1,4 +1,5 @@
 import { Fragment, defineComponent, h, onMounted, onUpdated } from 'vue'
+import type { VNode } from 'vue'
 import type {
   OverflowListActions,
   OverflowListChangeEventDetails,
@@ -151,7 +152,10 @@ const itemLife: PartLife = (instance, props, attrs, element) => {
   }
 }
 
-const indicatorLife: PartLife = (instance, _props, attrs, element) => ({
+const indicatorLife: PartLife<
+  {},
+  { default?: (slot: OverflowListIndicatorState & { state: OverflowListIndicatorState }) => VNode[] }
+> = (instance, _props, attrs, element) => ({
   style: createStyleApplier(() => element() as HTMLElement | null),
   attrs: marking(instance, attrs),
   children: (slot) => slot && (({ state }) => slot({ ...state, state } as never)),

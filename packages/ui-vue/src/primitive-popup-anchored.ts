@@ -187,13 +187,19 @@ const kit: PopupKit = {
 }
 
 /** The parts of an anchored popup primitive, made once. */
-export function anchoredPopupParts<P extends Primitive, const T extends Tags<P>, X = {}, S = {}>(
+export function anchoredPopupParts<
+  P extends Primitive,
+  const T extends Tags<P>,
+  X = {},
+  S = {},
+  L extends Record<string, PartLife<any, any>> = {},
+>(
   primitive: P,
   tags: T,
   component: string,
   provided: Record<string, Primitive> = {},
-  options?: PopupPartsOptions<X, S>,
-): PopupParts<P, T, X, S> {
+  options?: PopupPartsOptions<X, S, L>,
+): PopupParts<P, T, X, S, L> {
   return popupParts(
     primitive as Primitive,
     tags as never,

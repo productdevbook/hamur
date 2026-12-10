@@ -17,7 +17,7 @@ import {
 import { useLabelableContext, useLabelableId, useRegisteredLabelId } from '../internals'
 import { listSeparator, useMountTransition } from '../valuePopup'
 import { handlersOf, injectInstance, useOption } from '../primitive'
-import type { PartLife } from '../primitive'
+import type { PartLife, WithProps } from '../primitive'
 import { popupRootContext } from '../primitive-popup'
 import { anchoredPopupParts } from '../primitive-popup-anchored'
 import type { PopupRootStore } from '../primitive-popup'
@@ -124,7 +124,7 @@ function multipleLabels(values: unknown[], items: unknown, itemToStringLabel: un
 }
 
 /** The text of the selected item, a placeholder while there is none, or the slot given the value. */
-const valueLife: PartLife = (instance, props) => {
+const valueLife: PartLife<{}, { default?: (value: any) => VNode[] }> = (instance, props) => {
   const view = hasOf(instance)
   return {
     children: (slot) => () => {
@@ -259,7 +259,12 @@ const parts = anchoredPopupParts(
   },
 )
 
-export const SelectRoot = parts.Root
+export const SelectRoot: WithProps<
+  typeof parts.Root,
+  {
+    onValueChange?: ((value: any, eventDetails: SelectChangeEventDetails) => void) | undefined
+  }
+> = parts.Root as never
 export const SelectLabel = parts.Label
 export const SelectTrigger = parts.Trigger
 export const SelectValue = parts.Value

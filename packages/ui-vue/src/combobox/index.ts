@@ -2,6 +2,8 @@ import { unref } from 'vue'
 import type { PropType as VuePropType } from 'vue'
 import type { Ref } from 'vue'
 import { error } from '@hamur/ui-utils/error'
+import type { WithProps } from '../primitive'
+import type { ChangeEventDetails } from '@hamur/ui-core'
 import {
   createCollatorItemFilter,
   createItemCollection,
@@ -86,7 +88,12 @@ export {
 } from './adapter'
 export type { ComboboxStore } from './adapter'
 
-export const ComboboxRoot = comboboxParts.Root
+export const ComboboxRoot: WithProps<
+  typeof comboboxParts.Root,
+  {
+    onInputValueChange?: ((value: string, eventDetails: ChangeEventDetails) => void) | undefined
+  }
+> = comboboxParts.Root as never
 export const ComboboxLabel = comboboxParts.Label
 export { ComboboxValue }
 export const ComboboxInput = comboboxParts.Input

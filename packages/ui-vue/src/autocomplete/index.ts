@@ -7,6 +7,8 @@ import {
 } from '@hamur/ui-dom/autocomplete'
 import { getFilter } from '@hamur/ui-dom'
 import { useOption } from '../primitive'
+import type { WithProps } from '../primitive'
+import type { ChangeEventDetails } from '@hamur/ui-core'
 import { anchoredPopupParts } from '../primitive-popup-anchored'
 import { autocompleteRootCapability } from '../combobox/capability'
 import { rootInstance } from '../combobox/lives'
@@ -67,7 +69,12 @@ export const AutocompleteValue = /* @__PURE__ */ defineComponent({
  * Groups all parts of the autocomplete.
  * Doesn't render its own HTML element.
  */
-export const AutocompleteRoot = parts.Root
+export const AutocompleteRoot: WithProps<
+  typeof parts.Root,
+  {
+    onValueChange?: ((value: string, eventDetails: ChangeEventDetails) => void) | undefined
+  }
+> = parts.Root as never
 
 export const AutocompleteSeparatorDataAttributes = ComboboxSeparatorDataAttributes
 

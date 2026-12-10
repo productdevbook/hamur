@@ -86,10 +86,14 @@ const flag = (value: unknown) => (value === '' ? true : value)
 
 /** Options a root adds to its instance's, called in the root's `setup` (a provider's instance, a listener). */
 export type RootExtra = (props: Props, attrs: Props, renderer: Props) => Props | (() => Props)
-export interface PopupPartsOptions<X = {}, S = {}> {
+export interface PopupPartsOptions<
+  X = {},
+  S = {},
+  L extends Record<string, PartLife<any, any>> = {},
+> {
   root?: RootExtra
   /** The lives of the parts (`createParts`), a popup's too: a style applier, a generated key. */
-  lives?: Record<string, PartLife>
+  lives?: L & Record<string, PartLife>
   /** What the root does besides the popup's (Select's hidden inputs): its props, options and setup. */
   capability?: RootCapability<X, S>
   /** Whether the portal, positioner and popup run their children in a boundary (Select's items are many). */
@@ -490,7 +494,7 @@ export function createPopupParts(
   tags: Record<string, string>,
   component: string,
   provided: Record<string, Primitive>,
-  options: PopupPartsOptions<any, any> = {},
+  options: PopupPartsOptions<any, any, any> = {},
   kit?: PopupKit,
 ) {
   const {
@@ -747,24 +751,36 @@ export function createPopupParts(
 
 const cache = new WeakMap<Primitive, Record<string, unknown>>()
 
-export type PopupParts<P extends Primitive, T, X = {}, S = {}> = Omit<Parts<P, T>, 'Root'> & {
+export type PopupParts<
+  P extends Primitive,
+  T,
+  X = {},
+  S = {},
+  L extends Record<string, PartLife<any, any>> = {},
+> = Omit<Parts<P, T, {}, L>, 'Root'> & {
   Root: new () => {
     $props: {} extends X
       ? InstanceType<Parts<P, T>['Root']>['$props']
       : Omit<InstanceType<Parts<P, T>['Root']>['$props'], keyof X> & X
-    $slots: {} extends S ? { default?: (slot: { payload: unknown }) => VNode[] } : S
+    $slots: keyof S extends never ? { default?: (slot: { payload: any }) => VNode[] } : S
   }
 }
 
 /** The parts of a popup primitive, made once; `kit` is the anchored popups' (`anchoredPopupParts`). */
-export function popupParts<P extends Primitive, const T extends Tags<P>, X = {}, S = {}>(
+export function popupParts<
+  P extends Primitive,
+  const T extends Tags<P>,
+  X = {},
+  S = {},
+  L extends Record<string, PartLife<any, any>> = {},
+>(
   primitive: P,
   tags: T,
   component: string,
   provided: Record<string, Primitive> = {},
-  options?: PopupPartsOptions<X, S>,
+  options?: PopupPartsOptions<X, S, L>,
   kit?: PopupKit,
-): PopupParts<P, T, X, S> {
+): PopupParts<P, T, X, S, L> {
   if (!cache.has(primitive)) {
     cache.set(
       primitive,
