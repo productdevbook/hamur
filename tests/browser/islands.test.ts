@@ -459,23 +459,118 @@ for (const [host, first, second] of [
     const target = { label: `islands-host-${host}`, origin: () => server!.origin, output: () => server?.output() ?? "" }
     const label = (library: string) => `${library[0]!.toUpperCase()}${library.slice(1)}`
 
+    const hydrated = (page: Page, starts: readonly [number, number]) =>
+      Promise.all(
+        ([
+          [first, starts[0]],
+          [second, starts[1]],
+        ] as const).map(([library, start]) =>
+          page.waitFor(
+            () =>
+              page.evaluate<string | null>(
+                `(() => { const button = document.getElementById(${JSON.stringify(`${library}-counter`)}); if (!button) return null; button.click(); return button.textContent; })()`,
+              ),
+            (value) => value !== null && value !== `${label(library)} ${start}`,
+            `the ${library} island to hydrate from ${start}`,
+          ),
+        ),
+      )
+
     browserTest("both islands hydrate with their own library", target, async (page) => {
       await page.goto("/")
-      for (const [library, start] of [
-        [first, 1],
-        [second, 2],
-      ] as const)
-        await page.waitFor(
-          () =>
-            page.evaluate<string | null>(
-              `(() => { const button = document.getElementById(${JSON.stringify(`${library}-counter`)}); if (!button) return null; button.click(); return button.textContent; })()`,
-            ),
-          (value) => value !== null && value !== `${label(library)} ${start}`,
-          `the ${library} island to hydrate`,
-        )
+      await hydrated(page, [1, 2])
       expect(page.problems()).toEqual([])
     })
+
+    if (host === "svelte" || host === "angular")
+      browserTest("after a client navigation the next page's islands mount with their own library", target, async (page) => {
+        await page.goto("/")
+        await hydrated(page, [1, 2])
+        await page.evaluate(`window.__kept = true`)
+        await page.click("Other")
+        await page.waitFor(() => heading(page), (value) => value === "Other", "the other page")
+        await hydrated(page, [11, 12])
+        expect(await page.evaluate<boolean>(`window.__kept === true`)).toBe(true)
+        expect(page.problems()).toEqual([])
+      })
+
+    if (host === "preact")
+      browserTest(
+        'after a client navigation an island with on="visible" keeps its directive and waits to be seen',
+        target,
+        async (page) => {
+          await page.goto("/")
+          await hydrated(page, [1, 2])
+          await page.click("Visible")
+          await page.waitFor(() => heading(page), (value) => value === "Visible", "the visible page")
+          expect(
+            await page.evaluate<string | null>(`document.querySelector('[library="react"]')?.getAttribute("on") ?? null`),
+          ).toBe("visible")
+          expect(await page.evaluate<boolean>(`document.getElementById("react-counter") === null`)).toBe(true)
+          await page.evaluate(`document.getElementById("react-counter")?.scrollIntoView({ block: "center" })`)
+          await page.waitFor(
+            () =>
+              page.evaluate<string | null>(
+                `(() => { const button = document.getElementById("react-counter"); if (!button) return null; button.click(); return button.textContent; })()`,
+              ),
+            (value) => value !== null && value !== "React 21",
+            "the react island to hydrate once seen",
+          )
+          expect(page.problems()).toEqual([])
+        },
+      )
+
+    if (host === "angular")
+      browserTest("new props from the Angular page reach the Vue island", target, async (page) => {
+        await page.goto("/")
+        await hydrated(page, [1, 2])
+        await page.click("Rename")
+        await page.waitFor(
+          () => page.evaluate<string | null>(`document.getElementById("vue-counter")?.textContent ?? null`),
+          (value) => value?.startsWith("View ") === true,
+          "the Vue island to take the new label",
+        )
+        expect(page.problems()).toEqual([])
+      })
   })
+
+browserDescribe('an angular app under appId "acme" hosting react and vue islands', () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("islands-host-angular", "islands-host-angular-acme", async (root) => {
+      await editFile(root, "hamur.config.ts", (source) =>
+        source.replace("export default {", 'export default { appId: "acme",'),
+      )
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = {
+    label: "islands-host-angular-acme",
+    origin: () => server!.origin,
+    output: () => server?.output() ?? "",
+  }
+  const counter = (page: Page, id: string, start: number) =>
+    page.waitFor(
+      () =>
+        page.evaluate<string | null>(
+          `(() => { const button = document.getElementById(${JSON.stringify(id)}); if (!button) return null; button.click(); return button.textContent; })()`,
+        ),
+      (value) => value !== null && !value.endsWith(` ${start}`),
+      `${id} to hydrate from ${start}`,
+    )
+
+  browserTest("the islands hydrate, and mount in acme-island after a client navigation", target, async (page) => {
+    await page.goto("/")
+    await counter(page, "react-counter", 1)
+    await counter(page, "vue-counter", 2)
+    await page.click("Other")
+    await page.waitFor(() => heading(page), (value) => value === "Other", "the other page")
+    await counter(page, "react-counter", 11)
+    await counter(page, "vue-counter", 12)
+    expect(await page.evaluate<number>(`document.querySelectorAll("acme-island").length`)).toBe(2)
+    expect(page.problems()).toEqual([])
+  })
+})
 
 /** Records the URL of each `fetch` the page makes from here on. */
 const countFetches = (page: Page) =>

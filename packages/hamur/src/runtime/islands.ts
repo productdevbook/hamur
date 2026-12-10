@@ -364,13 +364,15 @@ export function defineIslands(
     started.set(el, running)
   }
   class HamurIsland extends HTMLElement {
-    static observedAttributes = ["props"]
+    static observedAttributes = ["props", "component"]
     connectedCallback(): void {
-      if (started.has(this)) return
+      if (started.has(this) || !this.hasAttribute("component")) return
       if (!this.hasAttribute("uid")) this.setAttribute("uid", `c${uids++}`)
       start(this)
     }
     attributeChangedCallback(name: string, before: string | null, after: string | null): void {
+      // A host may write the attributes after the element is in the document: it starts once its writes in this task are done.
+      if (name === "component") return void (after !== null && queueMicrotask(() => this.isConnected && this.connectedCallback()))
       const running = started.get(this)
       if (name !== "props" || before === after || !running) return
       void running.then(() => {

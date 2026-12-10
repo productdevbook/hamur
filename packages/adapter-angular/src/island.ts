@@ -10,6 +10,7 @@ import {
   booleanAttribute,
   inject,
   input,
+  type OnChanges,
   type OnInit,
   type TemplateRef,
   type Type,
@@ -55,7 +56,7 @@ export const HAMUR_ISLAND_ELEMENT = new InjectionToken<string>("hamur island ele
  * `hamur`; under another app id the host holds `<appId>-island`, which the runtime reads.
  */
 @Component({ selector: "hamur-island", template: "" })
-export class Island extends HostWriter implements OnInit {
+export class Island extends HostWriter implements OnChanges, OnInit {
   /** The default export of a file under `app/islands/`, or an island of another library (`#app/islands/<library>/<name>`). */
   readonly component = input.required<Type<unknown> | IslandComponent>()
   readonly props = input<Record<string, unknown>>()
@@ -78,22 +79,12 @@ export class Island extends HostWriter implements OnInit {
     if (!this.app) throw new DiagnosticError("HAMUR_E4610", "Island must be rendered inside a Hamur app")
   }
 
+  ngOnChanges(): void {
+    if (!this.server) this.writeForeign()
+  }
+
   ngOnInit(): void {
-    if (!this.server) {
-      const component = this.component()
-      if (!isIslandReference(component)) return
-      const element =
-        this.host.localName === this.element ? this.host : (this.host.querySelector(this.element) ?? undefined)
-      if (!element) return
-      const attributes = islandAttributes(component, this.props() ?? {}, this.on(), {
-        persist: this.persist(),
-        persistProps: this.persistProps(),
-      })
-      for (const [name, value] of Object.entries(attributes))
-        if (element.getAttribute(name) !== value) this.renderer.setAttribute(element, name, value)
-      connectIslands(this.app!)
-      return
-    }
+    if (!this.server) return
     const island = renderIsland(this.app!, this.id, this.component(), this.props() ?? {}, this.on(), undefined, {
       persist: this.persist(),
       persistProps: this.persistProps(),
@@ -112,5 +103,21 @@ export class Island extends HostWriter implements OnInit {
       .then((html) => this.renderer.setProperty(element, "innerHTML", html))
       .catch((error: unknown) => this.fail?.(error))
       .finally(done)
+  }
+
+  /** In the browser, writes a foreign island's attributes on its element, made below the host when the server did not write it. */
+  private writeForeign(): void {
+    const component = this.component()
+    if (!isIslandReference(component)) return
+    const found = this.host.localName === this.element ? this.host : this.host.querySelector(this.element)
+    const element: Element = found ?? this.renderer.createElement(this.element)
+    const attributes = islandAttributes(component, this.props() ?? {}, this.on(), {
+      persist: this.persist(),
+      persistProps: this.persistProps(),
+    })
+    for (const [name, value] of Object.entries(attributes))
+      if (element.getAttribute(name) !== value) this.renderer.setAttribute(element, name, value)
+    if (!found) this.renderer.appendChild(this.host, element)
+    connectIslands(this.app!)
   }
 }

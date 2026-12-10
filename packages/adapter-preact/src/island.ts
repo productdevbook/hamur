@@ -55,16 +55,24 @@ export function Island<P extends object>({
     if (foreign) connectIslands(app)
   }, [app, foreign])
   // In the browser Preact keeps the server HTML: a foreign island's element hydrates as its own root, and an Island inside an island is the inner one's.
-  if (!isServer)
+  if (!isServer) {
+    if (!foreign) return h(ISLAND_ELEMENT, { dangerouslySetInnerHTML: KEPT })
+    const {
+      component: specifier,
+      on: directive,
+      ...attributes
+    } = islandAttributes(component, (props ?? {}) as Record<string, unknown>, on, { persist, persistProps })
     return h(ISLAND_ELEMENT, {
-      ...(foreign
-        ? {
-            key: islandReferenceKey(component),
-            ...islandAttributes(component, (props ?? {}) as Record<string, unknown>, on, { persist, persistProps }),
-          }
-        : {}),
+      key: islandReferenceKey(component),
+      ...attributes,
+      // Preact takes an `on` prop for an event listener; the runtime starts the element once it has `component`, so that comes last.
+      ref: (el: Element | null) => {
+        if (el?.getAttribute("on") !== directive) el?.setAttribute("on", directive)
+        if (el?.getAttribute("component") !== specifier) el?.setAttribute("component", specifier)
+      },
       dangerouslySetInnerHTML: KEPT,
     })
+  }
   const island = renderIsland(
     app,
     id,
