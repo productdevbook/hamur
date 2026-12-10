@@ -366,17 +366,38 @@ export interface CallSite {
   close: number
 }
 
-/** Every call `callee(…)` or `callee<T>(…)` in masked code, where `callees` are regular expression sources, that is not a property access, outermost first and not overlapping. */
+/** The offset after the `>` that closes the type argument list opening at `open`, or -1; `=>` is an arrow, and brackets inside nest. */
+function typeArgumentsEnd(masked: string, open: number): number {
+  let angle = 0
+  let nest = 0
+  for (let i = open; i < masked.length; i++) {
+    const c = masked[i]
+    if (c === "(" || c === "[" || c === "{") nest++
+    else if (c === ")" || c === "]" || c === "}") {
+      if (--nest < 0) return -1
+    } else if (nest === 0) {
+      if (c === "<") angle++
+      else if (c === ">" && masked[i - 1] !== "=" && --angle === 0) return i + 1
+    }
+  }
+  return -1
+}
+
+/** Every call `callee(…)` or `callee<T>(…)` in masked code, where `callees` are regular expression sources, that is not a property access, outermost first and not overlapping. `T` nests to any depth. */
 export function findCalls(masked: string, callees: readonly string[]): CallSite[] {
-  const pattern = new RegExp(
-    `(?<![\\w$.])(${callees.join("|")})(?![\\w$])\\s*(?:<[^()<>]*(?:<[^()<>]*>[^()<>]*)*>)?\\s*\\(`,
-    "g",
-  )
+  const pattern = new RegExp(`(?<![\\w$.])(${callees.join("|")})(?![\\w$])`, "g")
   const calls: CallSite[] = []
   let until = -1
   for (const found of masked.matchAll(pattern)) {
     if (found.index < until) continue
-    const open = found.index + found[0].length - 1
+    let open = found.index + found[0].length
+    while (SPACE.test(masked[open] ?? "")) open++
+    if (masked[open] === "<") {
+      open = typeArgumentsEnd(masked, open)
+      if (open === -1) continue
+      while (SPACE.test(masked[open] ?? "")) open++
+    }
+    if (masked[open] !== "(") continue
     const close = closing(masked, open)
     if (close === -1) continue
     calls.push({ name: found[1]!, start: found.index, open, close })

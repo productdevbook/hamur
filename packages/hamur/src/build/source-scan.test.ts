@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { jsxOf, mask, scriptBlocks } from "./source-scan.ts"
+import { findCalls, jsxOf, mask, scriptBlocks } from "./source-scan.ts"
 
 test("a slash after a non-null assertion divides", () => {
   const source = "const s = `${maxResolveTime! / 1000}s`; const t = `x`; const u = list[0]! / 2; const v = f()! / 2"
@@ -91,4 +91,25 @@ test("scriptBlocks gives each block's lang, js without one", () => {
   const source =
     '<script lang="ts">a</script>\n<script setup lang="tsx">b</script>\n<script lang=\'jsx\'>c</script>\n<script>d</script>'
   expect(scriptBlocks(source).map((block) => block.lang)).toEqual(["ts", "tsx", "jsx", "js"])
+})
+
+test("findCalls balances a type argument nested to any depth, with arrows and brackets inside", () => {
+  const callee = ["import\\.meta\\.glob"]
+  const named = (source: string) =>
+    findCalls(mask(source, { jsx: false }), callee).map((call) => source.slice(call.start, call.open))
+  expect(named("import.meta.glob<{ default: Array<Set<string>> }>('./x/*.ts')")).toEqual([
+    "import.meta.glob<{ default: Array<Set<string>> }>",
+  ])
+  expect(named("import.meta.glob<Map<string, Array<Set<Record<string, number>>>>>('./x')")).toHaveLength(1)
+  expect(named("import.meta.glob<{ run: (a: Array<string>) => void; n: 'a>b' }>('./x')")).toHaveLength(1)
+  expect(named("import.meta.glob < Array<string> > ('./x')")).toHaveLength(1)
+  expect(named("import.meta.glob<() => Promise<void>>('./x')")).toHaveLength(1)
+})
+
+test("findCalls skips what is no call", () => {
+  const callee = ["import\\.meta\\.glob"]
+  const found = (source: string) => findCalls(mask(source, { jsx: false }), callee)
+  expect(found("const a = import.meta.glob")).toEqual([])
+  expect(found("if (import.meta.glob < 3) f(1)")).toEqual([])
+  expect(found("import.meta.glob<Array<string>")).toEqual([])
 })
