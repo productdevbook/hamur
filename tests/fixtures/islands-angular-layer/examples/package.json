@@ -1,0 +1,8 @@
+{
+  "name": "islands-angular-layer-examples",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#examples/*": "./app/*"
+  }
+}
