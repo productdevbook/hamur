@@ -286,6 +286,12 @@ const BUILDS: Record<string, Build> = {
     check: true,
     row: 'build',
   },
+  // The site's MCP server answers each tool, on a build of its own; the root's bunfig leaves apps/ui out of `bun test`.
+  'docs-site-mcp': {
+    cwd: 'apps/ui',
+    command: ['bun', 'test', 'server/mcp.test.ts'],
+    check: true,
+  },
 }
 
 const VITEST_CONFIG = 'scripts/ui/vitest.config.mts'

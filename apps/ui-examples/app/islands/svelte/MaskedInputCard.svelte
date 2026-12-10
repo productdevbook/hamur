@@ -28,7 +28,7 @@
 <Field.Root name="card" class="field" validationMode="onBlur" validate={validateCard}>
   <Field.Label>Card number</Field.Label>
   <MaskedInput.Root class="masked-input" mask={cardMask} {...play('Root')}>
-    <MaskedInput.Input class="input masked-input-input" autocomplete="cc-number" {...play('Input')} />
+    <MaskedInput.Input class="input masked-input-input" autoComplete="cc-number" {...play('Input')} />
     <MaskedInput.Guide class="masked-input-guide" {...play('Guide')} />
   </MaskedInput.Root>
   <Field.Description class="muted">16 digits; 15 for a card that starts with 34 or 37.</Field.Description>

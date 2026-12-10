@@ -1,14 +1,4 @@
-import { defineIsland } from '@hamur/adapter-html'
+import { webIsland } from '../../web-island'
+import source from './QRCode.html?raw'
 
-export default defineIsland({
-  render: () => `<hamur-qr-code class="qr-code" value="https://example.com/r/42">
-  <hamur-qr-code-frame>
-    <svg class="qr-code-frame"></svg>
-  </hamur-qr-code-frame>
-</hamur-qr-code>`,
-  hydrate() {
-    void (async () => {
-      await import('@hamur/ui-web/qr-code')
-    })()
-  },
-})
+export default webIsland(source, { '@hamur/ui-web/qr-code': () => import('@hamur/ui-web/qr-code') })

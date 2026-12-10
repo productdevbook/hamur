@@ -91,7 +91,7 @@
           <PreviewCard.Popup class="pc-popup">
             <PreviewCard.Arrow class="arrow" />
             {#if payload}
-              {@const card = cardContents[payload]}
+              {@const card = cardContents[payload as keyof typeof cardContents]}
               <div class="pc-content">
                 <img
                   width={card.width}

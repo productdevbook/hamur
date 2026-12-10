@@ -147,7 +147,7 @@ export class WeekPickerPortal extends PopoverPortal {}
   exportAs: 'hamurWeekPickerPositioner',
   providers: [
     providePopupPositioner(() => WeekPickerPositioner),
-    provideDefaultInputs(WeekPickerPositioner, { align: 'start' }),
+    provideDefaultInputs(PopoverPositioner, { align: 'start' }),
   ],
 })
 export class WeekPickerPositioner extends PopoverPositioner {

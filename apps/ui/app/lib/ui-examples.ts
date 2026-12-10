@@ -1,6 +1,6 @@
 /**
  * The `/ui` previews, each loaded when a page renders it. A React preview is a plain component of
- * `app/ui-examples/react/<id>.tsx`; Vue, Svelte, Solid and Angular previews are islands,
+ * `app/ui-previews/<id>.tsx`; Vue, Svelte, Solid and Angular previews are islands,
  * `app/islands/<library>/Ui<Id>.<ext>`, which import the styled layer as an app does and are shown
  * as the reader writes them (`shownExample`).
  */
@@ -15,7 +15,7 @@ const byName = <T>(files: Record<string, T>): Record<string, T> =>
   Object.fromEntries(Object.entries(files).map(([path, value]) => [path.replace(/^.*\/|\.\w+$/g, ''), value]))
 
 const examples = {
-  react: byName(import.meta.glob<ComponentType>('#app/ui-examples/react/*.tsx', { import: 'default' })),
+  react: byName(import.meta.glob<ComponentType>('#app/ui-previews/*.tsx', { import: 'default' })),
   vue: byName(import.meta.glob<IslandComponent<'vue'>>('#app/islands/vue/Ui*.vue', { import: 'default' })),
   svelte: byName(import.meta.glob<IslandComponent<'svelte'>>('#app/islands/svelte/Ui*.svelte', { import: 'default' })),
   solid: byName(import.meta.glob<IslandComponent<'solid'>>('#app/islands/solid/Ui*.tsx', { import: 'default' })),
@@ -23,7 +23,7 @@ const examples = {
 }
 
 const sources = {
-  react: byName(import.meta.glob<string>('#app/ui-examples/react/*.tsx', { query: '?raw', import: 'default' })),
+  react: byName(import.meta.glob<string>('#app/ui-previews/*.tsx', { query: '?raw', import: 'default' })),
   vue: byName(import.meta.glob<string>('#app/islands/vue/Ui*.vue', { query: '?raw', import: 'default' })),
   svelte: byName(import.meta.glob<string>('#app/islands/svelte/Ui*.svelte', { query: '?raw', import: 'default' })),
   solid: byName(import.meta.glob<string>('#app/islands/solid/Ui*.tsx', { query: '?raw', import: 'default' })),

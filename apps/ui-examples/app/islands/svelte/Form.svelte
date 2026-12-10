@@ -7,7 +7,7 @@
   let values = $state<unknown>(null)
 </script>
 
-<Form class="stack" {...play('Form', { onFormSubmit: (next) => (values = next) })}>
+<Form class="stack" {...play('Form', { onFormSubmit: (next: unknown) => (values = next) })}>
   <Field.Root name="name" class="field">
     <Field.Label>Name</Field.Label>
     <Field.Control class="input" required placeholder="Ada Lovelace" />

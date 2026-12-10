@@ -63,7 +63,7 @@
  * `?framework=`.
  */
 import type { Browser, Page } from '@playwright/test'
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { ELEMENT_PREFIX } from '../../packages/ui-web/src/internals/prefix'
@@ -369,11 +369,8 @@ export async function runDocs(o: {
       }),
     ) as Record<Fw, string | null>
     // BN-658: a component with a web example has a sixth tab and a Web page (lib/web.ts).
-    const htmlDir = resolve(root, 'apps/ui-examples/app/islands/html')
-    const webPath = existsSync(htmlDir)
-      ? readdirSync(htmlDir).find((name) => name.replace(/\.\w+$/, '') === file)
-      : undefined
-    const webSource = webPath ? readFileSync(resolve(htmlDir, webPath), 'utf8') : null
+    const webPath = resolve(root, `apps/ui-examples/app/islands/html/${file}.html`)
+    const webSource = file && existsSync(webPath) ? readFileSync(webPath, 'utf8') : null
     const unmarked = FRAMEWORKS.flatMap((fw) =>
       fw === 'angular' || !sources[fw]
         ? []

@@ -47,22 +47,12 @@
     "vue": "3.5.44"
   },
   "devDependencies": {
-    "@analogjs/vite-plugin-angular": "2.9.2",
-    "@angular/build": "22.2.5",
     "@angular/compiler-cli": "22.3.2",
-    "@cloudflare/workers-types": "5.20261102.1",
-    "@solidjs/vite-plugin": "3.0.1",
-    "@sveltejs/vite-plugin-svelte": "7.3.1",
-    "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "*",
-    "@vitejs/plugin-vue": "*",
     "svelte-check": "^4.7.7",
-    "tailwindcss": "4.3.5",
     "typescript": "~6.0.3",
-    "vite": "*",
     "vue-tsc": "^3.4.1",
     "wrangler": "4.156.2"
   }

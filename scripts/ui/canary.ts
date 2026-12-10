@@ -51,7 +51,7 @@
  */
 import { packageDir } from './lib/layout'
 import { withTypescript6 } from './lib/sources'
-import { spawn, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -2308,14 +2308,6 @@ function runCommand(command: string, args: string[], cwd: string) {
   return { code: out.status ?? 1, text: `${out.stdout}${out.stderr}` }
 }
 
-async function answers(url: string) {
-  try {
-    return (await fetch(url)).ok
-  } catch {
-    return false
-  }
-}
-
 /** One site canary: break the file, run the check that has to see it, restore the file. */
 async function runSiteCanary(id: string) {
   const target = SITE_TARGETS[id]
@@ -2330,13 +2322,6 @@ async function runSiteCanary(id: string) {
   }
   process.once('SIGINT', onSignal)
   process.once('SIGTERM', onSignal)
-  let preview: ReturnType<typeof spawn> | undefined
-  const stopPreview = () => {
-    if (preview?.pid)
-      try {
-        process.kill(-preview.pid, 'SIGKILL')
-      } catch {}
-  }
   try {
     const patched = target.patch(original)
     if (patched === null) return { id, caught: false, note: 'the patch does not apply' }
@@ -2347,28 +2332,11 @@ async function runSiteCanary(id: string) {
         return { id, caught: false, note: `the clean build failed\n${clean.text.slice(-800)}` }
     }
     writeFileSync(path, patched)
-    let result: { code: number; text: string }
-    if (target.kind === 'build') {
-      result = build()
-    } else if (target.kind === 'showcase') {
-      result = runCommand('bun', ['scripts/ui/showcase-check.ts', ...target.args], ROOT)
-    } else {
-      if (target.patchAt !== 'after') {
-        const built = build()
-        if (built.code !== 0)
-          return { id, caught: false, note: `the build failed\n${built.text.slice(-800)}` }
-      }
-      preview = spawn('bun', ['run', 'preview'], {
-        cwd: DOCS_SITE,
-        stdio: 'ignore',
-        detached: true,
-      })
-      const deadline = Date.now() + 60_000
-      while (Date.now() < deadline && !(await answers('http://127.0.0.1:5200'))) {
-        await new Promise((r) => setTimeout(r, 500))
-      }
-      result = runCommand('bun', ['scripts/ui/showcase-check.ts', ...target.args], ROOT)
-    }
+    // A docs target's check builds the site and serves it itself (`showcase-check.ts --docs`).
+    const result =
+      target.kind === 'build'
+        ? build()
+        : runCommand('bun', ['scripts/ui/showcase-check.ts', ...target.args], ROOT)
     const caught = result.code !== 0 && target.expect.test(result.text)
     return {
       id,
@@ -2378,7 +2346,6 @@ async function runSiteCanary(id: string) {
         : `exit ${result.code}, no ${target.expect}\n${result.text.slice(-800)}`,
     }
   } finally {
-    stopPreview()
     restore()
     unlock()
     process.off('SIGINT', onSignal)

@@ -7,17 +7,21 @@ each kind of thing moves, what has moved, and how the rest splits into parts tha
 
 - `apps/ui-examples` is a layer both apps extend (`extends: ["../ui-examples"]`). It holds:
   - the examples, one folder per library: `app/islands/<library>/<File>.<ext>`;
-  - the play store `app/play.ts` and each library's `app/islands/<library>/_play.ts`;
+  - the web examples, `app/islands/html/<File>.html`, each the file a reader writes (its markup and a module script), and
+    `<File>.ts`, the island that renders the markup and runs the script (`app/web-island.ts`); the page shows the `.html`
+    (`app/web-examples.ts`);
+  - the play store `app/play.ts` and each library's `app/islands/<library>/_play.ts`, and `app/play-marks.ts`, which finds
+    the marks in an example's source;
   - `app/examples.ts`: every example by library and file name, each loaded when a page renders it, and its source (`?raw`);
   - `app/all-examples.ts`: every example as an island, imported up front, for the html showcase, whose pages render in one
     synchronous call;
   - files whose name starts with `_` (`_play.ts`, Svelte's `_ToastList.svelte`) are helpers, not islands and not examples;
   - `app/examples.css`, made global by `app/plugins/examples-css.ts`;
   - the API in `server/` (its door is `server/index.ts`) and the D1 migrations in `migrations/`.
-- `apps/ui` is the site: framework `react`, preset `cloudflare`, `experimental.islandLibraries: ["vue", "svelte", "solid", "angular"]`.
+- `apps/ui` is the site: framework `react`, preset `cloudflare`, `experimental.islandLibraries: ["vue", "svelte", "solid", "angular", "html"]`, `experimental.mcp`.
   It takes the API with `export { … } from "#server/ui-examples"` in `server/index.ts`. Its `wrangler.jsonc` keeps the name, the
   routes and the D1 binding `DB`; the preset writes `main` and `assets`.
-- `apps/ui-showcase` is an html app on the same layer with all five libraries as islands: `/` shows every example, `/<library>/<File>`
+- `apps/ui-showcase` is an html app on the same layer with every library as islands, web included: `/` shows every example, `/<library>/<File>`
   one alone. It has no deploy; its `wrangler.jsonc` is for a local preview.
 
 React examples are plain components of the site (React is its framework); the other four are islands. `app/lib/examples.ts` loads
@@ -44,7 +48,7 @@ JIT and no template rewrite at run time. Angular has no spread, so a playable pa
 `play` from `./_play`: `[open]="play.value('Root', 'open')"`, `[modal]="play.value('Root', 'modal') ?? true"`,
 `(openChange)="play.emit('Root', 'openChange', $event)"`, `[container]="play.value('Portal', 'container')"`,
 `[attr.data-cmp-popup]="play.value('Popup', 'data-cmp-popup')"`, and `protected readonly play = play` in the class.
-`play-source.ts` strips these marks from the code the page shows.
+`play-marks.ts` strips these marks from the code the page shows.
 
 **The per-library `play`.** The page sets a library's play props with `setPlay(library, parts)` (`app/play.ts`); every example of that
 library reads them with `play('<Part>')` and renders again when they change: React through `Stage`, Vue through a `shallowRef`,

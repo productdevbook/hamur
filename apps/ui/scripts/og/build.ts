@@ -1,9 +1,10 @@
-// Writes the share card (og:image, 1200 x 630) of every docs page to build/client/og/<id>.png:
+// Writes the share card (og:image, 1200 x 630) of every docs page to <out>/og/<id>.png:
 // the hamur logo, the page's /components cover on a drawing sheet, its group, name and blurb, and
-// the five frameworks. Every blog post gets one too, at build/client/og/blog/<slug>.png: the logo,
-// the date and reading time, the title and description. Runs after `react-router build` (package.json `build`), so the images go out
-// with the deploy and never enter git. Takumi draws them, with no browser.
-//   bun scripts/og/build.ts [id ...]
+// the five frameworks. Every blog post gets one too, at <out>/og/blog/<slug>.png: the logo,
+// the date and reading time, the title and description. `module.ts` runs it when the build has
+// prerendered the pages, so the images go out with the deploy and never enter git. Takumi draws
+// them, with no browser.
+//   bun scripts/og/build.ts --out <dir> [id ...]
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { render } from 'takumi-js'
@@ -13,9 +14,9 @@ import { readPost } from '../../app/lib/blog-source'
 import { pages, type DocPage } from '../../app/lib/pages'
 import { frameworks } from '../../../ui-showcase/src/site'
 import { hasWeb, withWeb } from './web'
-import { DARK, FONTS, ROOT, drawingCss, esc, styled } from './drawing'
+import { DARK, FONTS, ROOT, drawingCss, esc, outDir, styled } from './drawing'
 
-const OUT = join(ROOT, 'build/client/og')
+const OUT = join(outDir(), 'og')
 const DRAWING_CSS = drawingCss(DARK)
 const cover = (svg: string) => styled(svg, DRAWING_CSS)
 
@@ -83,7 +84,7 @@ function postCard(post: PostMeta) {
 </div>`
 }
 
-const only = new Set(process.argv.slice(2))
+const only = new Set(process.argv.slice(2).filter((arg, i, args) => arg !== '--out' && args[i - 1] !== '--out'))
 const todo = pages.filter((p) => only.size === 0 || only.has(p.id))
 const bare = todo.filter((p) => !anatomy[p.id]).map((p) => p.id)
 if (bare.length > 0) {
@@ -98,7 +99,7 @@ for (const page of todo) {
   const png = await render(card(page), { width: 1200, height: 630, css: CSS, fonts: FONTS })
   writeFileSync(join(OUT, `${page.id}.png`), png)
 }
-console.log(`og: ${todo.length} cards in build/client/og`)
+console.log(`og: ${todo.length} cards in ${OUT}`)
 
 // The blog's cards, on a full run only.
 if (only.size === 0) {
@@ -111,5 +112,5 @@ if (only.size === 0) {
     const png = await render(postCard(post), { width: 1200, height: 630, css: CSS, fonts: FONTS })
     writeFileSync(join(OUT, 'blog', `${post.slug}.png`), png)
   }
-  console.log(`og: ${posts.length} blog cards in build/client/og/blog`)
+  console.log(`og: ${posts.length} blog cards in ${join(OUT, 'blog')}`)
 }

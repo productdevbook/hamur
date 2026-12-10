@@ -26,6 +26,7 @@ Optional.
 ```
 
 Any other heading fails the page. A row's preview is
-`apps/ui/app/ui-examples/<fw>/<name>.<ext>` for the first row and
-`<name>-<slug of its title>.<ext>` for the others (`button-variants.tsx`). A framework without that
+`apps/ui/app/ui-previews/<name>.tsx` in React and `apps/ui/app/islands/<fw>/Ui<Name>.<ext>` in the
+others for the first row, and `<name>-<slug of its title>` (`button-variants.tsx`,
+`UiButtonVariants.vue`) for the others. A framework without that
 file shows "No preview yet" and keeps its files.

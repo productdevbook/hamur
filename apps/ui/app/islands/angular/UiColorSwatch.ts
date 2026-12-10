@@ -10,7 +10,7 @@ import { ColorSwatch } from '@hamur/ui/angular/color-swatch/color-swatch'
       <div uiColorSwatch color="#ef4444"></div>
       <div uiColorSwatch color="#3366ff"></div>
       <div uiColorSwatch color="#3366ff80"></div>
-      <div uiColorSwatch [color]="null"></div>
+      <div uiColorSwatch></div>
     </div>
   `,
 })

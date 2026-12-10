@@ -11,7 +11,7 @@
 {/snippet}
 
 {#snippet input(props: Record<string, unknown>)}
-  <input {...props} />
+  <input {...props} value="14" />
 {/snippet}
 
 <div class="stack">
@@ -33,7 +33,7 @@
       Underline
     </Composite.Item>
     <Composite.Item class="toolbar-button" render={button} disabled {...play('Item')}>Strike</Composite.Item>
-    <Composite.Item class="input toolbar-input" render={input} aria-label="Font size" value="14" {...play('Item')} />
+    <Composite.Item class="input toolbar-input" render={input} aria-label="Font size" {...play('Item')} />
   </Composite.Root>
   <p class="muted">Last pressed: {last}</p>
 </div>

@@ -1,4 +1,4 @@
-// Writes the project's own images to build/client/brand/, in the /components drawing style:
+// Writes the project's own images to <out>/brand/, in the /components drawing style:
 // - readme-{dark,light}.png: the README's hero, a wall of covers beside hamur, the line and the
 //   five frameworks (1280 x 640); github.png, the dark one again, for the repository's social
 //   preview.
@@ -6,8 +6,8 @@
 // - catalog-{dark,light}.png: every docs page's cover, A to Z.
 // - hamur-{logo,mark}-{dark,light}.{svg,png}: the logo kit of /brand (app/lib/brand.ts), the PNGs
 //   on no background.
-// Runs with build.ts after `react-router build`, so the count and the drawings follow the site.
-//   bun scripts/og/brand.ts
+// Runs with build.ts when the build has prerendered the pages (`module.ts`), so the drawings follow the site.
+//   bun scripts/og/brand.ts --out <dir>
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { render } from 'takumi-js'
@@ -16,9 +16,9 @@ import { brandSvg, pngSize, type BrandAsset, type Ground } from '../../app/lib/b
 import { pages } from '../../app/lib/pages'
 import { frameworks } from '../../../ui-showcase/src/site'
 import { withWeb } from './web'
-import { DARK, FONTS, LIGHT, ROOT, drawingCss, esc, mix, styled, type Theme } from './drawing'
+import { DARK, FONTS, LIGHT, drawingCss, esc, mix, outDir, styled, type Theme } from './drawing'
 
-const OUT = join(ROOT, 'build/client/brand')
+const OUT = join(outDir(), 'brand')
 const W = 1280
 const H = 640
 
@@ -198,5 +198,5 @@ for (const asset of ['logo', 'mark'] as BrandAsset[]) {
   }
 }
 console.log(
-  'brand: readme, layers and catalog (dark and light), github.png and the logo kit in build/client/brand',
+  `brand: readme, layers and catalog (dark and light), github.png and the logo kit in ${OUT}`,
 )

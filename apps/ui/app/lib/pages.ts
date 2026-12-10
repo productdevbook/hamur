@@ -4,7 +4,7 @@
  * it does not register (the providers) gets a page whose stage shows its usage code; a locked one
  * (`lockedComponents`) stays under "Coming" with no page. A showcase entry that is not a component
  * of the data (Filterable Menu) is an example on the page of the component whose parts it uses,
- * and its address redirects there. No glob here: `react-router.config.ts` reads this file too.
+ * and its address redirects there. No glob here: scripts outside the build (the sitemap, the share cards) read this file too.
  */
 import index from '../../../../scripts/ui/reports/docs/index.json'
 import {

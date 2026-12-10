@@ -8,5 +8,5 @@ export default defineConfig({
   framework: 'html',
   preset: 'cloudflare',
   extends: ['../ui-examples'],
-  experimental: { islandLibraries: ['react', 'vue', 'svelte', 'solid', 'angular'] },
+  experimental: { islands: true, islandLibraries: ['react', 'vue', 'svelte', 'solid', 'angular'] },
 })

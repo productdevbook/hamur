@@ -74,7 +74,7 @@ export class TreeSelectBackdrop extends PopoverBackdrop {}
   exportAs: 'hamurTreeSelectPositioner',
   providers: [
     providePopupPositioner(() => TreeSelectPositioner),
-    provideDefaultInputs(TreeSelectPositioner, { align: 'start' }),
+    provideDefaultInputs(PopoverPositioner, { align: 'start' }),
   ],
 })
 export class TreeSelectPositioner extends PopoverPositioner {}

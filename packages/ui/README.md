@@ -294,7 +294,7 @@ the theme depends on `shadcn-svelte`, whose `tailwind.css` the CLI imports.
 `apps/ui` serves the registry and a page per item under `/ui` in `vite dev` (and in
 every build unless `UI_PREVIEW=0`), built in memory for the site's origin; nothing is read from
 `dist/r`. The prose of a page is `docs/<name>.md` (`docs/README.md` has its format), and the
-previews are the site's `app/ui-examples/`. A new item in `registry.ts` gets its page and its
+previews are the site's `app/ui-previews/` (React) and `app/islands/<fw>/Ui*` files. A new item in `registry.ts` gets its page and its
 index entry with no change to the site once its files exist. shadcn's `sonner` has no item: its
 page, `/ui/components/sonner`, points to Toast (the site's `POINTERS` in `app/lib/ui-plan.ts`).
 

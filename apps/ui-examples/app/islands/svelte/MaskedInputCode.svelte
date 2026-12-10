@@ -11,7 +11,7 @@
 <Field.Root name="gift-card" class="field">
   <Field.Label>Gift card code</Field.Label>
   <MaskedInput.Root class="masked-input" mask="AAAA-AAAA-AAAA" {tokens} overwrite {...play('Root')}>
-    <MaskedInput.Input class="input masked-input-input" autocomplete="off" {...play('Input')} />
+    <MaskedInput.Input class="input masked-input-input" autoComplete="off" {...play('Input')} />
     <MaskedInput.Guide class="masked-input-guide" {...play('Guide')} />
   </MaskedInput.Root>
   <Field.Description class="muted">

@@ -12,7 +12,7 @@
 <Field.Root name="expiry" class="field" validationMode="onBlur" validate={validateMonth}>
   <Field.Label>Expiry date</Field.Label>
   <MaskedInput.Root class="masked-input masked-input-short" mask="99/99" {...play('Root')}>
-    <MaskedInput.Input class="input masked-input-input" autocomplete="cc-exp" {...play('Input')} />
+    <MaskedInput.Input class="input masked-input-input" autoComplete="cc-exp" {...play('Input')} />
     <MaskedInput.Guide class="masked-input-guide" {...play('Guide')} />
   </MaskedInput.Root>
   <Field.Description class="muted">Month and year, as on the card.</Field.Description>

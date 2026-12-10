@@ -1,6 +1,6 @@
 /**
  * `/ui`: the styled layer's landing, in the style of the docs Home (`pages/index.tsx`) and on its
- * classes (`hp-`): the hero with the CLI line, a preview of four `app/ui-examples` mounted live in
+ * classes (`hp-`): the hero with the CLI line, a preview of four `/ui` previews mounted live in
  * the framework of its tabs, the registry in numbers and per framework, the components by group
  * as `/ui/components` orders them, how to install, and the guides. Every number comes from
  * `packages/ui/registry.ts` (read at build time); a new item appears with no change here.
@@ -117,7 +117,7 @@ function Hero({ fw, d }: { fw: FrameworkInfo; d: Data }) {
   )
 }
 
-/** The preview's examples: `app/ui-examples/<framework>/<id>`, each in every framework. */
+/** The preview's examples: `app/ui-previews/<id>` and the islands `app/islands/<library>/Ui<Id>`, each in every framework. */
 const DEMOS = [
   { label: 'Button', id: 'button-variants' },
   { label: 'Switch', id: 'switch' },

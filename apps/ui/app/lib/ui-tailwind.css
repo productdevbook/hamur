@@ -18,7 +18,7 @@
 @source '../../../../packages/ui/svelte';
 @source '../../../../packages/ui/angular';
 @source '../../../../packages/ui/solid';
-@source '../ui-examples';
+@source '../ui-previews';
 @source '../islands';
 @source '../ui-themes';
 @source '../pages/ui';

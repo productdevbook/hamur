@@ -21,7 +21,7 @@
       required
       {...play('Root')}
     >
-      <MaskedInput.Input class="input masked-input-input" autocomplete="tel-national" {...play('Input')} />
+      <MaskedInput.Input class="input masked-input-input" autoComplete="tel-national" {...play('Input')} />
       <MaskedInput.Guide class="masked-input-guide" {...play('Guide')} />
     </MaskedInput.Root>
     <Field.Description class="muted">10 digits, area code first.</Field.Description>

@@ -68,7 +68,7 @@
             <PreviewCard.Arrow class="arrow" />
             <PreviewCard.Viewport class="pc-viewport">
               {#if payload}
-                {@const card = cardContents[payload]}
+                {@const card = cardContents[payload as keyof typeof cardContents]}
                 <div class="pc-content">
                   <img
                     width={card.width}

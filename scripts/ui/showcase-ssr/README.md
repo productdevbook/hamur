@@ -11,4 +11,4 @@ first element as the server rendered it: with `--ssr`, an example whose first el
 hydrated was rendered again instead of hydrated, and the check fails on it, on a hydration warning, on a console error, and on a
 warning the build logged while it prerendered the pages.
 
-`package.json` is the workspace that holds `axe-core`, which `showcase-docs-check.ts` resolves from.
+`package.json` is the workspace that holds `axe-core`, which `showcase-docs-check.ts` resolves, and `tailwindcss`, whose preflight `showcase-check.ts` loads.

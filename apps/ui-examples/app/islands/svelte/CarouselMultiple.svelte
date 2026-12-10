@@ -19,7 +19,7 @@
     <Carousel.Previous class="button button-square carousel-arrow carousel-prev" />
     <Carousel.Next class="button button-square carousel-arrow carousel-next" />
   </div>
-  <Carousel.Viewport class="carousel-viewport" tabindex="0">
+  <Carousel.Viewport class="carousel-viewport" tabindex={0}>
     {#each items as item (item)}
       <Carousel.Slide class="carousel-slide">
         <p class="carousel-slide-title">{item}</p>

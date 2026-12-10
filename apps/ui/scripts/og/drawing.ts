@@ -6,6 +6,14 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..')
+
+/** `--out <dir>`: the folder the images are written to, which `module.ts` serves as public files. */
+export function outDir(): string {
+  const i = process.argv.indexOf('--out')
+  const dir = i === -1 ? undefined : process.argv[i + 1]
+  if (!dir) throw new Error('og: give the folder to write to with --out <dir>')
+  return dir
+}
 const require = createRequire(import.meta.url)
 
 export const FONTS = [

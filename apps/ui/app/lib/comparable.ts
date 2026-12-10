@@ -1,7 +1,7 @@
 /**
  * Which components Compare shows (07 · Compare page; BN-265 question 8): the ones with an open
  * state and a popup, since 02 Events reads the open-change events and 03 the rendered popup. Pure,
- * so `react-router.config.ts` can use it to list the pages it prerenders.
+ * so the Compare page's `entries` (`pages/compare/[component].load.ts`) and the sitemap script use it.
  */
 interface PropLike {
   name: string

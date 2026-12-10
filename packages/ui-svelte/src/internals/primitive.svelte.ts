@@ -48,6 +48,8 @@ export interface PartProps<State = unknown> extends Omit<
     | ((state: State) => string | Record<string, unknown> | undefined)
     | undefined
   children?: Snippet | undefined
+  /** ARIA 1.3's `aria-description`, which Svelte's element types do not list yet. */
+  'aria-description'?: string | undefined | null
 }
 
 export type PartPropsOf<P extends Primitive, K extends SlotName<P>> = Omit<

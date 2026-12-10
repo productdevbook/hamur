@@ -81,7 +81,7 @@ export class CascaderBackdrop extends PopoverBackdrop {}
   exportAs: 'hamurCascaderPositioner',
   providers: [
     providePopupPositioner(() => CascaderPositioner),
-    provideDefaultInputs(CascaderPositioner, { align: 'start' }),
+    provideDefaultInputs(PopoverPositioner, { align: 'start' }),
   ],
 })
 export class CascaderPositioner extends PopoverPositioner {}

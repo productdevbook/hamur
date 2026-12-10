@@ -33,7 +33,7 @@
 import { withTypescript6 } from './lib/sources'
 import { chromium, type Page } from '@playwright/test'
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { resolve } from 'node:path'
@@ -62,6 +62,7 @@ const frameworks = [
   ['svelte', 'svelte'],
   ['angular', 'ts'],
   ['solid', 'tsx'],
+  ['html', 'html'],
 ] as const
 const components = [
   'Switch',
@@ -15868,7 +15869,7 @@ if (changedRef) {
   )
 }
 
-const selected = frameworks.flatMap(([framework]) =>
+const selected = frameworks.flatMap(([framework, extension]) =>
   onlyFrameworks.length && !onlyFrameworks.includes(framework)
     ? []
     : components
@@ -15876,7 +15877,10 @@ const selected = frameworks.flatMap(([framework]) =>
           (component) =>
             (!only.length || only.includes(component)) &&
             (!changedExamples || changedExamples.get(framework)?.has(component)) &&
-            !notBuilt[component]?.includes(framework),
+            !notBuilt[component]?.includes(framework) &&
+            // Web has an example for some components only.
+            (framework !== 'html' ||
+              existsSync(resolve(ROOT, `apps/ui-examples/app/islands/html/${component}.${extension}`))),
         )
         .map((component) => ({ framework, component })),
 )

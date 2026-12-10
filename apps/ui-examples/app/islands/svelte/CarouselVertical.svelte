@@ -21,7 +21,7 @@
     </Carousel.TabList>
     <Carousel.Next class="button button-square carousel-arrow carousel-next" />
   </div>
-  <Carousel.Viewport class="carousel-viewport" tabindex="0">
+  <Carousel.Viewport class="carousel-viewport" tabindex={0}>
     {#each slides as slide (slide.title)}
       <Carousel.Slide class="carousel-slide">
         <p class="carousel-slide-title">{slide.title}</p>

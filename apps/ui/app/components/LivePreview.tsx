@@ -14,7 +14,7 @@ import { Tabs } from '@hamur/ui-react/tabs'
 import { Toast } from '@hamur/ui-react/toast'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { track } from '../../../ui-showcase/src/api'
-import { withoutPlay } from '../../../ui-showcase/src/examples/play-source'
+import { withoutPlay } from '../../../ui-examples/app/play-marks'
 import { frameworks } from '../../../ui-showcase/src/site'
 import { highlightThemed } from '../lib/highlight'
 import {

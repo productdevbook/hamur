@@ -4,6 +4,7 @@ import { defineConfig } from 'hamur'
 import { THEME_SCRIPT } from './app/lib/theme.ts'
 import { uiPreview } from './app/lib/ui-gate.ts'
 import { uiPostcss, uiSection } from './app/lib/ui-vite.ts'
+import siteImages from './scripts/og/module.ts'
 
 /**
  * Yuva Analytics on the site's own hosts only (hamur.dev and the old ui.productdevbook.com): a
@@ -15,7 +16,7 @@ export default defineConfig({
   framework: 'react',
   preset: 'cloudflare',
   extends: ['../ui-examples'],
-  modules: [css, fromVite(uiSection(uiPreview()))],
+  modules: [css, fromVite(uiSection(uiPreview())), siteImages],
   cssCompilers: { postcss: { plugins: uiPostcss() } },
   site: { url: 'https://hamur.dev', name: 'hamur' },
   experimental: { islandLibraries: ['vue', 'svelte', 'solid', 'angular', 'html'], mcp: true },

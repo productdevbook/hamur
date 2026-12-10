@@ -1,0 +1,15 @@
+<label class="row">
+  <hamur-switch class="switch" id="airplane" checked>
+    <hamur-switch-thumb class="thumb"></hamur-switch-thumb>
+  </hamur-switch>
+  Airplane mode
+</label>
+<p class="muted">Airplane mode is <span id="state">on</span></p>
+
+<script type="module">
+  import '@hamur/ui-web/switch'
+
+  document.querySelector('#airplane').addEventListener('checkedchange', (event) => {
+    document.querySelector('#state').textContent = event.detail.value ? 'on' : 'off'
+  })
+</script>

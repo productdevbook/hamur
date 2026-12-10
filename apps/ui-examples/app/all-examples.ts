@@ -20,4 +20,5 @@ export const allExamples: Record<string, Record<string, IslandComponent>> = {
       import: 'default',
     }),
   ),
+  html: byName(import.meta.glob<IslandComponent<'html'>>('#examples/islands/html/*.ts', { eager: true, import: 'default' })),
 }

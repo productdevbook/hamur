@@ -2,8 +2,7 @@
  * Compare (07 · Docs redesign boards, `Compare.dc.html`; BN-335): five live examples of one
  * component, one per framework, each with a controlled `open`. The page sets the Root's `open`,
  * hears its open-change event, puts its popup on the tile (the Portal's `container`) and marks the
- * Popup, through the examples' play marks (React, Vue, Svelte, Solid; `app/lib/play.ts`) or the
- * template (Angular, compiled again). Below the tiles: the rendered popup, the example in each
+ * Popup, through each library's play props (`setPlay` of `../ui-examples/app/play.ts`). Below the tiles: the rendered popup, the example in each
  * framework, the measurements (`scripts/ui/reports/`, compared with ourselves only) and the Root's names.
  */
 import { components, esc, frameworks, type FrameworkInfo } from '../../../ui-showcase/src/site'

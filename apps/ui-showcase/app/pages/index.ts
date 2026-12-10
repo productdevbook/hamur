@@ -1,5 +1,9 @@
+import type { PageMeta } from 'hamur/app'
 import { island } from '@hamur/adapter-html'
 import { LIBRARIES, examplesOf } from '../examples.ts'
+
+/** Every example is an island, the web ones too, which are the page's own library. */
+export const meta = { hydrate: 'islands' } satisfies PageMeta
 
 /** Every example of `../ui-examples`, each library's beside the others. */
 export default function Showcase(): string {

@@ -20,7 +20,7 @@
     />
     <Carousel.Next class="button button-square carousel-arrow carousel-next" {...play('Next')} />
   </div>
-  <Carousel.Viewport class="carousel-viewport" tabindex="0" {...play('Viewport')}>
+  <Carousel.Viewport class="carousel-viewport" tabindex={0} {...play('Viewport')}>
     {#each slides as slide (slide.title)}
       <Carousel.Slide class="carousel-slide" {...play('Slide')}>
         <p class="carousel-slide-title">{slide.title}</p>
