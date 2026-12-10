@@ -163,7 +163,8 @@ export const DIAGNOSTICS = {
     messages: [
       'experimental.svelteAsync needs svelte as the framework or in experimental.islandLibraries (framework is "<framework>")',
     ],
-    cause: "`experimental.svelteAsync` is set, but svelte is neither the app's framework nor in `experimental.islandLibraries`.",
+    cause:
+      "`experimental.svelteAsync` is set, but svelte is neither the app's framework nor in `experimental.islandLibraries`.",
     fix: "Remove the option, use `@hamur/adapter-svelte`, or list svelte in `experimental.islandLibraries`.",
   },
   HAMUR_E0022: {
@@ -171,7 +172,8 @@ export const DIAGNOSTICS = {
     messages: [
       'experimental.reactCompiler needs react as the framework or in experimental.islandLibraries (framework is "<framework>")',
     ],
-    cause: "`experimental.reactCompiler` is set, but react is neither the app's framework nor in `experimental.islandLibraries`.",
+    cause:
+      "`experimental.reactCompiler` is set, but react is neither the app's framework nor in `experimental.islandLibraries`.",
     fix: "Remove the option, use `@hamur/adapter-react`, or list react in `experimental.islandLibraries`.",
   },
   HAMUR_E0023: {
@@ -3954,7 +3956,8 @@ export const DIAGNOSTICS = {
       "@hamur/adapter-<library> is not installed; experimental.islandLibraries lists <library>",
       "experimental.islandLibraries lists <library>, whose adapter renders no islands",
     ],
-    cause: "A library of `experimental.islandLibraries` has no adapter installed, or has an adapter without `islandEntry`.",
+    cause:
+      "A library of `experimental.islandLibraries` has no adapter installed, or has an adapter without `islandEntry`.",
     fix: "Remove the library from the list, or install an adapter that renders islands.",
   },
   HAMUR_E1308: {
@@ -4370,14 +4373,18 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1352: {
     title: "A folder of app/islands/ is named after a library the app does not list",
-    messages: ["app/islands/<library>/ holds <library> islands, but experimental.islandLibraries does not list <library>"],
+    messages: [
+      "app/islands/<library>/ holds <library> islands, but experimental.islandLibraries does not list <library>",
+    ],
     cause:
       "A top-level folder of `app/islands/` is named after a UI library that is neither the app's framework nor in `experimental.islandLibraries`, so no adapter compiles its files.",
     fix: "Add the library to `experimental.islandLibraries`, or rename the folder.",
   },
   HAMUR_E1353: {
     title: "A library folder holds a file its library does not compile",
-    messages: ["app/islands/<library>/<file> is a <extension> file in the <library> folder; <library> does not compile <extension>"],
+    messages: [
+      "app/islands/<library>/<file> is a <extension> file in the <library> folder; <library> does not compile <extension>",
+    ],
     cause:
       "A file of `app/islands/<library>/` has an extension the library's compiler does not take, such as a `.tsx` file in the vue folder.",
     fix: "Move the file to the folder of the library it is written for, or give it the library's extension.",
@@ -4412,7 +4419,9 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1357: {
     title: "A package's JSX file could belong to two libraries",
-    messages: ["<file>: <package> depends on <library> and <library>, so Hamur cannot tell which library compiles its .tsx files"],
+    messages: [
+      "<file>: <package> depends on <library> and <library>, so Hamur cannot tell which library compiles its .tsx files",
+    ],
     cause:
       "A package's `.tsx` or `.jsx` file is imported, and its `package.json` names two of react, preact and solid-js that the app uses, so Hamur cannot pick the compiler.",
     fix: "Import the package's built JavaScript instead, or split the package by library.",

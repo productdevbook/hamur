@@ -25,10 +25,7 @@ export function srcImportsKey(root: string, srcDir: string): string | undefined 
   }
   const wanted = `./${slashPath(relative(root, srcDir))}/*`
   for (const [key, target] of Object.entries(imports)) {
-    const value =
-      typeof target === "string"
-        ? target
-        : (target as { default?: unknown } | null)?.default
+    const value = typeof target === "string" ? target : (target as { default?: unknown } | null)?.default
     if (key.endsWith("/*") && value === wanted) return key.slice(0, -1)
   }
   return undefined
@@ -42,7 +39,9 @@ export function islandImportsStep(hamur: HamurContext): ChainStep {
   const { rootDir } = hamur.options
   const libraries = fileLibraries(hamur)
   const islands = new Map(
-    foreignIslands(hamur).flatMap((entry) => [...new Set([entry.file, realPath(entry.file)])].map((file) => [file, entry])),
+    foreignIslands(hamur).flatMap((entry) =>
+      [...new Set([entry.file, realPath(entry.file)])].map((file) => [file, entry]),
+    ),
   )
   const srcDirs = sourceDirs(hamur.options).flatMap(({ srcDir }) => [...new Set([srcDir, realPath(srcDir)])])
   const keys = new Map<string, string | undefined>()

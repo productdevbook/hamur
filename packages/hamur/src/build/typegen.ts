@@ -1307,7 +1307,12 @@ async function writeIslandTsconfigs(hamur: HamurContext, app: TsConfigFile): Pro
       compilerOptions: {
         ...options,
         ...islandJsx(adapter),
-        paths: { ...Object.fromEntries(Object.entries(app.compilerOptions.paths ?? {}).filter(([key]) => !key.includes("islands/"))), ...islandPaths(hamur, adapter.name) },
+        paths: {
+          ...Object.fromEntries(
+            Object.entries(app.compilerOptions.paths ?? {}).filter(([key]) => !key.includes("islands/")),
+          ),
+          ...islandPaths(hamur, adapter.name),
+        },
       },
       include: [...roots.filter((dir) => existsSync(dir)).map(rel), "./types"],
       exclude: ["hamur.d.ts", ...PAGE_TYPES, "pages", "layers"].map((name) => `./types/${name}`),

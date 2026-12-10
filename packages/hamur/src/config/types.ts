@@ -1,5 +1,6 @@
 import type { BunPlugin } from "bun"
 import type { HeadInput } from "../app/head.ts"
+import type { IslandLibraryName } from "../app/island.ts"
 import type { LinkDefaults } from "../app/link.ts"
 import type { GraphQLConfig, ResolvedGraphQLConfig } from "./graphql.ts"
 import type { HamurContext, HamurHooks } from "../build/context.ts"
@@ -140,9 +141,6 @@ export type HooksInput = { [K in keyof HamurHooks]?: HamurHooks[K] }
 /** The adapters that ship with Hamur; any other string is a third-party `@hamur/adapter-<id>` adapter. */
 /** The future flags, one boolean per default the next major changes; each flag names the major that makes it the default. No flag has a reader yet. */
 export interface HamurFutureFlags {}
-
-/** A library of `experimental.islandLibraries`: its islands are the files of `app/islands/<library>/`. */
-export type IslandLibrary = "react" | "preact" | "vue" | "svelte" | "solid" | "angular" | "html"
 
 export type FrameworkId = "react" | "vue" | "preact" | "svelte" | "solid" | "html" | "angular" | "qwik" | (string & {})
 
@@ -741,7 +739,7 @@ export interface HamurConfig extends ModuleOptionsConfig {
     svelteAsync?: boolean
     reactCompiler?: boolean
     islands?: boolean
-    islandLibraries?: IslandLibrary[]
+    islandLibraries?: IslandLibraryName[]
     runtimeBaseURL?: boolean
     mcp?: boolean
   }
@@ -1020,7 +1018,7 @@ export interface ResolvedConfig {
     svelteAsync: boolean
     reactCompiler: boolean
     islands: boolean
-    islandLibraries: IslandLibrary[]
+    islandLibraries: IslandLibraryName[]
     runtimeBaseURL: boolean
     mcp: boolean
   }

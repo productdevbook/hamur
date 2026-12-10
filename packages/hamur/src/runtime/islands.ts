@@ -307,7 +307,10 @@ export interface DefineIslandsOptions {
 /** The stylesheets of chunk `key` from the chunk graph, linked and loaded before an island mounts without server HTML. */
 function linkStyles(key: string): Promise<void> {
   return cssURL(key).then((url) => {
-    if (!url || [...document.querySelectorAll('link[rel="stylesheet"]')].some((link) => link.getAttribute("href") === url))
+    if (
+      !url ||
+      [...document.querySelectorAll('link[rel="stylesheet"]')].some((link) => link.getAttribute("href") === url)
+    )
       return
     const link = document.createElement("link")
     link.rel = "stylesheet"
@@ -332,7 +335,11 @@ export function defineIslands(
 ): void {
   if (customElements.get(ISLAND_ELEMENT)) return
   const base = `${baseURL.replace(/\/+$/, "")}/`
-  const contextOf = (): SharedIslandContext => ({ app, route: frozen(islandRouteOf(islandHost()?.route())), baseURL: base })
+  const contextOf = (): SharedIslandContext => ({
+    app,
+    route: frozen(islandRouteOf(islandHost()?.route())),
+    baseURL: base,
+  })
   const entries = new Map<string, Promise<AdapterIslandEntry>>()
   const loadedEntries = new Map<string, AdapterIslandEntry>()
   const entryOf = (el: Element) => () => {

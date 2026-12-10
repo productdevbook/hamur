@@ -48,15 +48,26 @@ test("the library of a file: its library folder, a layer's folder, a package's d
   const rootDir = await root()
   const layer = join(rootDir, "layers/base")
   await pkg(layer, { name: "base" })
-  await pkg(join(rootDir, "node_modules/@acme/solid-tags"), { name: "@acme/solid-tags", peerDependencies: { "solid-js": "*" } })
+  await pkg(join(rootDir, "node_modules/@acme/solid-tags"), {
+    name: "@acme/solid-tags",
+    peerDependencies: { "solid-js": "*" },
+  })
   await pkg(join(rootDir, "node_modules/@acme/plain"), { name: "@acme/plain" })
-  await pkg(join(rootDir, "node_modules/@acme/kit"), { name: "@acme/kit", dependencies: { react: "*", "solid-js": "*" } })
+  await pkg(join(rootDir, "node_modules/@acme/kit"), {
+    name: "@acme/kit",
+    dependencies: { react: "*", "solid-js": "*" },
+  })
   const linked = join(rootDir, "..", `${rootDir.split("/").at(-1)}-solid-kit`)
   dirs.push(linked)
   await pkg(linked, { name: "@acme/solid-kit", dependencies: { "solid-js": "*" } }, { "src/Button.tsx": "" })
   await mkdir(join(rootDir, "node_modules/@acme"), { recursive: true })
   symlinkSync(linked, join(rootDir, "node_modules/@acme/solid-kit"))
-  const hamur = context(rootDir, adapter("react"), [adapter("vue", { extensions: [".vue"] }), adapter("solid")], [layer])
+  const hamur = context(
+    rootDir,
+    adapter("react"),
+    [adapter("vue", { extensions: [".vue"] }), adapter("solid")],
+    [layer],
+  )
   const libraries = fileLibraries(hamur)
   const of = (path: string) => libraries.of(join(rootDir, path))
   expect(of("app/islands/vue/Accordion.vue")).toBe("vue")
@@ -178,9 +189,9 @@ test("onResolve runs for an importer of the library and not for a page", async (
 test("without island libraries the framework's plugins are its own, unwrapped", async () => {
   const rootDir = await root()
   const own = compiler("react")
-  expect(libraryPlugins(context(rootDir, adapter("react", { plugins: () => [own] }), []), () => ({}) as never)).toEqual([
-    own,
-  ])
+  expect(libraryPlugins(context(rootDir, adapter("react", { plugins: () => [own] }), []), () => ({}) as never)).toEqual(
+    [own],
+  )
 })
 
 async function preactInReact() {

@@ -70,7 +70,11 @@ export function fileLibraries(hamur: HamurContext): FileLibraries {
 
   const packageDir = (dir: string): string | undefined => {
     if (packageDirs.has(dir)) return packageDirs.get(dir)
-    const found = existsSync(join(dir, "package.json")) ? dir : dirname(dir) === dir ? undefined : packageDir(dirname(dir))
+    const found = existsSync(join(dir, "package.json"))
+      ? dir
+      : dirname(dir) === dir
+        ? undefined
+        : packageDir(dirname(dir))
     packageDirs.set(dir, found)
     return found
   }

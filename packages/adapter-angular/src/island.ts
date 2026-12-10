@@ -14,8 +14,15 @@ import {
   type TemplateRef,
   type Type,
 } from "@angular/core"
-import { DiagnosticError, ISLAND_ELEMENT, renderIsland } from "hamur/adapter"
-import type { IslandOn } from "hamur/adapter"
+import {
+  connectIslands,
+  DiagnosticError,
+  ISLAND_ELEMENT,
+  islandAttributes,
+  isIslandReference,
+  renderIsland,
+} from "hamur/adapter"
+import type { IslandComponent, IslandOn } from "hamur/adapter"
 import { injectId } from "./client-parts.ts"
 import { HAMUR_APP, HAMUR_FAIL, onServer } from "./context.ts"
 
@@ -42,15 +49,15 @@ export const HAMUR_ISLAND_ELEMENT = new InjectionToken<string>("hamur island ele
 })
 
 /**
- * On an island page, `component` rendered on the server as an application of its own inside `<hamur-island>`,
+ * On an island page, or as an island of another library on any page, `component` rendered on the server as an application of its own inside `<hamur-island>`,
  * hydrated on its own in the browser; `fallback` is what the server renders under `on="only"`. Its template is empty: the island's
  * HTML is written below its host on the server and left as it is in the browser. The host is the core's element when the app id is
  * `hamur`; under another app id the host holds `<appId>-island`, which the runtime reads.
  */
 @Component({ selector: "hamur-island", template: "" })
 export class Island extends HostWriter implements OnInit {
-  /** The default export of a file under `app/islands/`. */
-  readonly component = input.required<Type<unknown>>()
+  /** The default export of a file under `app/islands/`, or an island of another library (`#app/islands/<library>/<name>`). */
+  readonly component = input.required<Type<unknown> | IslandComponent>()
   readonly props = input<Record<string, unknown>>()
   /** The island directive: when the island hydrates, `"only"` to mount it in the browser alone, or a directive a module adds; default `"load"`. */
   readonly on = input<IslandOn>()
@@ -72,7 +79,21 @@ export class Island extends HostWriter implements OnInit {
   }
 
   ngOnInit(): void {
-    if (!this.server) return
+    if (!this.server) {
+      const component = this.component()
+      if (!isIslandReference(component)) return
+      const element =
+        this.host.localName === this.element ? this.host : (this.host.querySelector(this.element) ?? undefined)
+      if (!element) return
+      const attributes = islandAttributes(component, this.props() ?? {}, this.on(), {
+        persist: this.persist(),
+        persistProps: this.persistProps(),
+      })
+      for (const [name, value] of Object.entries(attributes))
+        if (element.getAttribute(name) !== value) this.renderer.setAttribute(element, name, value)
+      connectIslands(this.app!)
+      return
+    }
     const island = renderIsland(this.app!, this.id, this.component(), this.props() ?? {}, this.on(), undefined, {
       persist: this.persist(),
       persistProps: this.persistProps(),

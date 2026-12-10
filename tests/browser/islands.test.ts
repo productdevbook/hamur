@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, expect } from "bun:test"
+import { mkdir, symlink } from "node:fs/promises"
+import { join } from "node:path"
 import { browserDescribe, browserTest, editFile, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
 for (const library of ["react", "preact", "vue", "svelte", "solid", "html"])
@@ -356,6 +358,124 @@ browserDescribe("html islands of preact and svelte", () => {
     },
   )
 })
+
+browserDescribe("a react app hosting islands of six other libraries", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("islands-react-hosts", "islands-react-hosts", async (root) => {
+      await mkdir(join(root, "node_modules/@acme"), { recursive: true })
+      await symlink(join(root, "packages/solid-kit"), join(root, "node_modules/@acme/solid-kit"))
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "islands-react-hosts", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  const text = (page: Page, id: string) =>
+    page.evaluate<string | null>(`document.getElementById(${JSON.stringify(id)})?.textContent ?? null`)
+  const waitHydrated = (page: Page, id: string, start: string) =>
+    page.waitFor(
+      () =>
+        page.evaluate<string | null>(
+          `(() => { const button = document.getElementById(${JSON.stringify(id)}); if (!button) return null; button.click(); return button.textContent; })()`,
+        ),
+      (value) => value !== null && value !== start,
+      `the ${id} island to hydrate`,
+    )
+
+  browserTest("every island of the page hydrates with its own library, beside the React page", target, async (page) => {
+    await page.goto("/")
+    await waitHydrated(page, "vue-counter", "Vue 1")
+    await waitHydrated(page, "react-host", "React 1")
+    await waitHydrated(page, "svelte-counter", "Svelte 2")
+    await waitHydrated(page, "solid-counter", "Solid 3")
+    await waitHydrated(page, "angular-counter", "Angular 4")
+    await waitHydrated(page, "preact-counter", "Preact 5")
+    await waitHydrated(page, "html-counter", "Html 6")
+    await page.evaluate(`document.getElementById("kit-counter").scrollIntoView({ block: "center" })`)
+    await waitHydrated(page, "kit-counter", "Kit 7")
+    expect(page.problems()).toEqual([])
+  })
+
+  browserTest("new props from the React page reach the Vue island, which keeps its state", target, async (page) => {
+    await page.goto("/")
+    await waitHydrated(page, "vue-counter", "Vue 1")
+    const before = await text(page, "vue-counter")
+    await page.click("React 1")
+    await page.waitFor(
+      () => text(page, "vue-counter"),
+      (value) => value === `Vue ${Number(before!.split(" ")[1]) + 10}`,
+      "the Vue island to take the new start",
+    )
+    expect(page.problems()).toEqual([])
+  })
+
+  browserTest(
+    "a link inside the Vue island navigates in the client, and back shows the islands again",
+    target,
+    async (page) => {
+      await page.goto("/")
+      await waitHydrated(page, "svelte-counter", "Svelte 2")
+      await page.evaluate(`window.__kept = true`)
+      await page.click("Second")
+      await page.waitFor(
+        () => text(page, "second"),
+        (value) => value === "Second",
+        "the second page",
+      )
+      expect(await page.evaluate<boolean>(`window.__kept === true`)).toBe(true)
+      await page.back()
+      await page.waitFor(
+        () => text(page, "solid-counter"),
+        (value) => value !== null,
+        "the islands to come back",
+      )
+      await waitHydrated(page, "solid-counter", "Solid 3")
+      expect(await page.evaluate<boolean>(`window.__kept === true`)).toBe(true)
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest("an island of a layer's library folder hydrates", target, async (page) => {
+    await page.goto("/layer")
+    await waitHydrated(page, "layer-badge", "Layer 0")
+    expect(page.problems()).toEqual([])
+  })
+})
+
+for (const [host, first, second] of [
+  ["preact", "react", "solid"],
+  ["solid", "react", "preact"],
+  ["vue", "react", "svelte"],
+  ["svelte", "vue", "solid"],
+  ["angular", "react", "vue"],
+  ["html", "react", "svelte"],
+] as const)
+  browserDescribe(`a ${host} app hosting ${first} and ${second} islands`, () => {
+    let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+    beforeAll(async () => {
+      server = await previewFixture(`islands-host-${host}`, `islands-host-${host}`)
+    }, SERVER_TIMEOUT)
+    afterAll(() => server?.stop())
+    const target = { label: `islands-host-${host}`, origin: () => server!.origin, output: () => server?.output() ?? "" }
+    const label = (library: string) => `${library[0]!.toUpperCase()}${library.slice(1)}`
+
+    browserTest("both islands hydrate with their own library", target, async (page) => {
+      await page.goto("/")
+      for (const [library, start] of [
+        [first, 1],
+        [second, 2],
+      ] as const)
+        await page.waitFor(
+          () =>
+            page.evaluate<string | null>(
+              `(() => { const button = document.getElementById(${JSON.stringify(`${library}-counter`)}); if (!button) return null; button.click(); return button.textContent; })()`,
+            ),
+          (value) => value !== null && value !== `${label(library)} ${start}`,
+          `the ${library} island to hydrate`,
+        )
+      expect(page.problems()).toEqual([])
+    })
+  })
 
 /** Records the URL of each `fetch` the page makes from here on. */
 const countFetches = (page: Page) =>

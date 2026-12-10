@@ -49,7 +49,7 @@ const ADAPTER_CONTRACT: 1
 
 ### `AdapterTransform`, `TransformContext`, `TransformResult`
 
-One source rewrite of an adapter, what `transforms(ctx)` returns. The core runs each as a loader step of the transform chain, before any `enforce: "pre"` transform of `addTransform` ([`hamur/kit`](/api-reference/kit)): it gets the code a plugin loaded, or the file as read from disk, and returns the new code, `{ code, map?, loader? }`, or `null`/`undefined` to keep it. `filter.id` is tested on `ctx.id` (the absolute path, or `<namespace>:<path>`) before the file is read; a path under `node_modules` is the transform's own test. For a second library of `experimental.islands.libraries` the transform only sees `app/islands/`. A throw fails the build with the thrown message. Bun calls into JavaScript once per file for all of them together, not once per adapter plugin.
+One source rewrite of an adapter, what `transforms(ctx)` returns. The core runs each as a loader step of the transform chain, before any `enforce: "pre"` transform of `addTransform` ([`hamur/kit`](/api-reference/kit)): it gets the code a plugin loaded, or the file as read from disk, and returns the new code, `{ code, map?, loader? }`, or `null`/`undefined` to keep it. `filter.id` is tested on `ctx.id` (the absolute path, or `<namespace>:<path>`) before the file is read; a path under `node_modules` is the transform's own test. A transform sees only the files of its adapter's library: the framework's every file outside the island library folders, a library of `experimental.islandLibraries` its `app/islands/<library>/` folders and the package files that are its. A throw fails the build with the thrown message. Bun calls into JavaScript once per file for all of them together, not once per adapter plugin.
 
 `version(id)` is part of `hamur dev`'s cache key for module `id`, as `addTransform`'s is: return a new value when the output depends on more than the code, such as a template file the step reads, and the next load of `id` runs the step again. A build never calls it. A `version` that is not a function fails where `transforms(ctx)` returns: `@hamur/adapter-angular transforms(): "hamur-angular-compile" version must be a function (got number)`.
 
@@ -311,7 +311,7 @@ interface WriteMarkdownOptions {
 
 ### `AdapterBuildContext`
 
-Given to `plugins` and `transforms`. `target` is `"client"` or `"server"`, `dev` is true under `hamur dev`, `hmr` is true only under `hamur dev` with `devServer.hmr` not `false` (an adapter emits its HMR code only when it is true), `rootDir` and `buildDir` are absolute, `components` lists `app/components/**` by name and file when the `components` option is on, and `preprocessStyle({ lang, code, file })`, set only when `@hamur/css` is in `modules`, compiles a style block of `file` in `lang` to `{ code, dependencies }`, `dependencies` being the other files the compiler read.
+Given to `plugins` and `transforms`. `target` is `"client"` or `"server"`, `dev` is true under `hamur dev`, `hmr` is true only under `hamur dev` with `devServer.hmr` not `false` (an adapter emits its HMR code only when it is true), `rootDir` and `buildDir` are absolute, `components` lists `app/components/**` by name and file when the `components` option is on, and `preprocessStyle({ lang, code, file })`, set only when `@hamur/css` is in `modules`, compiles a style block of `file` in `lang` to `{ code, dependencies }`, `dependencies` being the other files the compiler read. `roots` are the absolute folders whose files the adapter compiles (the framework's `srcDir` and each layer's, or an island library's `app/islands/<library>/` folders) and `excluded` the island library folders under the framework's `roots`; the core always sets both.
 
 @include samples/api/adapter-build-context.ts
 
@@ -735,6 +735,23 @@ interface AdapterIslandEntry {
 ```
 
 `AdapterServerEntry.renderComponent(component, props, ctx: ComponentRenderContext)` renders one component as a root of its own, read to the end, to `{ html, head? }`; `head` is added to the document head. Every adapter exports it with its `islandEntry`; html renders a function that returns a string or an object with a `render` function, which is what `defineIsland` returns.
+
+### `islandReference`, `isIslandReference`, `islandReferenceKey`, `islandAttributes`, `connectIslands`, `IslandComponent`, `IslandLibraryName`
+
+For an adapter's `Island` given an island of another library (`experimental.islandLibraries`) on any page. In the browser an import of `app/islands/<library>/<path>` from outside its folder is `.hamur/islands/<library>/<path>.ts`, whose default export is `islandReference(key, library)`: a frozen `IslandComponent<L>` naming the chunk key `islands/<library>/<path>` and the `IslandLibraryName` (`"react"`, `"preact"`, `"vue"`, `"svelte"`, `"solid"`, `"angular"` or `"html"`). `isIslandReference(component)` tells it from a component, `islandReferenceKey(component)` gives its key, which keys the element so another island remounts it. `islandAttributes(component, props?, on?, persist?)` is the attributes the browser writes on the `ISLAND_ELEMENT`, equal to the server's `renderIsland` attributes but `uid`, `ssr` and `slot-uid`, so the page's hydration keeps the server's element and a later render with new `props` changes its `props` attribute, which the island takes through `updateIsland` or by mounting again. `connectIslands(app)` loads the `islands-runtime` chunk once per app and defines the element with `app` as every such island's app; the client entry calls it when the document holds an island, and each `Island` when it first mounts. On the server, `renderIsland` renders such an island with its library's adapter on a fully hydrated page, and throws `Island Counter on a fully hydrated page: …` only for an island of the page's own library.
+
+```ts
+function islandReference<L extends IslandLibraryName>(key: string, library: L): IslandComponent<L>
+function isIslandReference(component: unknown): component is IslandComponent
+function islandReferenceKey(component: IslandComponent): string
+function islandAttributes(
+  component: IslandComponent,
+  props?: Record<string, unknown>,
+  on?: IslandOn,
+  persist?: IslandPersist,
+): Record<string, string>
+function connectIslands(app: AppContext): void
+```
 
 ### `SERVER_ISLAND_ELEMENT`, `renderServerIsland`, `serverIslandProps`, `ServerIslandRender`
 
