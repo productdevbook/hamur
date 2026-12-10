@@ -50,6 +50,54 @@ async function emitted(step: ReturnType<typeof compileStep>, file: string): Prom
   return result.code
 }
 
+
+const PACKAGE = {
+  "fields/package.json": JSON.stringify({ name: "fields-package", exports: { ".": "./src/index.ts" }, peerDependencies: { "@angular/core": "*" } }),
+  "fields/tsconfig.json": JSON.stringify({ compilerOptions: { target: "ES2022", experimentalDecorators: true, useDefineForClassFields: false } }),
+  "fields/src/index.ts": `export { Fields } from "./Fields"\n`,
+  "fields/src/Fields.ts": `import { Component } from "@angular/core"
+
+@Component({ selector: "fields-label", template: "<p>{{ label() }}</p>", providers: [{ provide: "self", useValue: Fields }] })
+export class Fields {
+  private text: string | undefined
+
+  label(): string {
+    return this.text ?? ""
+  }
+}
+`,
+}
+
+/** An app and, beside it in the folder whose `node_modules` links it, a source package with a `tsconfig.json` of its own options. */
+async function appWithPackage(): Promise<string> {
+  const base = await mkdtemp(join(tmpdir(), "hamur-angular-package-"))
+  dirs.push(base)
+  for (const [file, text] of Object.entries(PACKAGE)) {
+    await mkdir(dirname(join(base, file)), { recursive: true })
+    await writeFile(join(base, file), text)
+  }
+  await mkdir(join(base, "node_modules"))
+  await symlink(join(base, "fields"), join(base, "node_modules/fields-package"))
+  await symlink(join(FIXTURE, "node_modules/@angular"), join(base, "node_modules/@angular"))
+  const root = join(base, "app")
+  await mkdir(join(root, "app/pages"), { recursive: true })
+  await symlink(join(FIXTURE, "node_modules"), join(root, "node_modules"))
+  await writeFile(
+    join(root, "app/pages/index.ts"),
+    `import { Component } from "@angular/core"
+import { Fields } from "fields-package"
+
+@Component({ imports: [Fields], template: "<fields-label />" })
+export default class Home {
+  note: string | undefined
+}
+`,
+  )
+  return root
+}
+
+const FIELD = (name: string) => new RegExp(`^\\s*${name};$`, "m")
+
 test("the dev program is built once, and an edit of one of 50 pages builds it again with oldProgram and re-emits that page alone", async () => {
   const files: Record<string, string> = {}
   for (let n = 1; n <= 50; n++) files[`app/pages/p${n}.ts`] = page(`P${n}`, `<h1>Page ${n}</h1>`)
@@ -199,4 +247,14 @@ test("the generated modules of hamur dev read the declaration files the dev prog
   expect(core()).toBe(parsed)
   const generated = [...program.sourceFiles.keys()].filter((file) => file.includes(".hamur/markdown/"))
   expect(generated.map((file) => file.split("/").pop()).sort()).toEqual(["a.ts", "b.ts"])
+}, 120_000)
+
+test("in hamur dev a source package is compiled with the options of its own tsconfig.json and the app with its own", async () => {
+  const root = await appWithPackage()
+  const step = compileStep(context(root))
+  const page = await emitted(step, join(root, "app/pages/index.ts"))
+  const fields = await emitted(step, join(root, "../fields/src/Fields.ts"))
+  expect(page).toMatch(FIELD("note"))
+  expect(fields).toContain("ɵɵdefineComponent")
+  expect(fields).not.toMatch(FIELD("text"))
 }, 120_000)

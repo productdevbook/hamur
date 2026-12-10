@@ -6,6 +6,7 @@ import { buildFixture, type Fixture } from "../utils/app.ts"
 
 /** Each example of the layer, with a text of its server render. */
 const EXAMPLES = [
+  ["DefineFields", "Set from the base constructor"],
   ["DialogDetachedTriggersControlled", "Open programmatically"],
   ["DialogDetachedTriggersSimple", "View notifications"],
   ["Slider", "Price range"],
@@ -47,11 +48,13 @@ describe("island libraries · Angular islands of a layer beside the app, on an A
     expect(code).not.toContain('(click)="count.set(count() + 1)"')
   })
 
-  test("the angular island project that hamur typecheck checks holds the layer's islands and the package in source", async () => {
+  const ngc = async (project: string) => {
     await mkdir(join(app.root, "node_modules/@types"), { recursive: true })
-    await symlink(join(import.meta.dir, "../../node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
-    const ngc = join(app.root, "node_modules/@angular/compiler-cli/bundles/src/bin/ngc.js")
-    const proc = Bun.spawn([process.execPath, ngc, "-p", ".hamur/tsconfig.islands-angular.json", "--pretty", "false"], {
+    await symlink(join(import.meta.dir, "../../node_modules/@types/bun"), join(app.root, "node_modules/@types/bun")).catch(
+      () => {},
+    )
+    const bin = join(app.root, "node_modules/@angular/compiler-cli/bundles/src/bin/ngc.js")
+    const proc = Bun.spawn([process.execPath, bin, "-p", project, "--pretty", "false"], {
       cwd: app.root,
       stdout: "pipe",
       stderr: "pipe",
@@ -61,8 +64,18 @@ describe("island libraries · Angular islands of a layer beside the app, on an A
       new Response(proc.stderr).text(),
       proc.exited,
     ])
-    const output = stdout + stderr
+    return { output: Bun.stripANSI(stdout + stderr), code }
+  }
+
+  test("the angular island project that hamur typecheck checks holds the layer's islands and the package in source", async () => {
+    const { output } = await ngc(".hamur/tsconfig.islands-angular.json")
     expect(output).not.toContain("NG3004")
+    const errors = output.split("\n").filter((line) => /\berror (?:TS|NG)\d+:/.test(line))
+    expect(errors.filter((line) => !line.includes("/fields/src/"))).toEqual([])
+  }, 240_000)
+
+  test("a package with its own tsconfig.json is checked on its own project, with the options of that file", async () => {
+    const { output, code } = await ngc(".hamur/tsconfig.packages-angular-fields-package.json")
     expect(code, output).toBe(0)
   }, 240_000)
 })

@@ -1152,16 +1152,8 @@ function angular(hamur: HamurContext, rel: (path: string) => string, config: TsC
  */
 function angularProject(hamur: HamurContext, rel: (path: string) => string, config: TsConfigFile): TsConfigFile {
   const { rootDir } = hamur.options
-  let adapter: string | undefined
-  try {
-    adapter = dirname(dirname(realPath(Bun.resolveSync("@hamur/adapter-angular/adapter", rootDir))))
-  } catch {}
   const options: TsConfigFile = { ...config, angularCompilerOptions: { strictTemplates: true } }
-  const dirs = [
-    ...(adapterRoots(hamur, "angular").roots ?? []),
-    ...(adapter === undefined || adapter.split(sep).includes("node_modules") ? [] : [adapter]),
-  ]
-  const { root } = sourcePackages(rootDir, dirs, "@angular/core")
+  const { root } = sourcePackages(rootDir, angularDirs(hamur), "@angular/core")
   if (root === realPath(rootDir)) return options
   return {
     ...options,
@@ -1171,6 +1163,18 @@ function angularProject(hamur: HamurContext, rel: (path: string) => string, conf
       ...(config.compilerOptions.rootDirs ? { rootDirs: [...config.compilerOptions.rootDirs, rel(root)] } : {}),
     },
   }
+}
+
+/** The folders outside the app that its angular projects hold: the library folders of the layers and an adapter linked from a workspace. */
+function angularDirs(hamur: HamurContext): string[] {
+  let adapter: string | undefined
+  try {
+    adapter = dirname(dirname(realPath(Bun.resolveSync("@hamur/adapter-angular/adapter", hamur.options.rootDir))))
+  } catch {}
+  return [
+    ...(adapterRoots(hamur, "angular").roots ?? []),
+    ...(adapter === undefined || adapter.split(sep).includes("node_modules") ? [] : [adapter]),
+  ]
 }
 
 /** `.hamur/tsconfig.json` and the four context files, from one options object so they cannot drift. */
@@ -1371,6 +1375,45 @@ async function writeIslandTsconfigs(hamur: HamurContext, app: TsConfigFile): Pro
     if (/^tsconfig\.islands-.+\.json$/.test(entry) && !written.includes(entry))
       await rm(join(buildDir, entry), { force: true })
   return written
+}
+
+/**
+ * `.hamur/tsconfig.packages-angular-<name>.json` of each Angular package linked in source that has a `tsconfig.json`: the
+ * package's `src/` checked with that file's options, which `hamur typecheck` runs instead of the app's project for the package's
+ * files, as the build compiles them with those options.
+ */
+async function writeSourcePackageTsconfigs(hamur: HamurContext): Promise<void> {
+  const { buildDir, rootDir, framework } = hamur.options
+  const written = new Set<string>()
+  const islands = (hamur.islandLibraries ?? []).some(
+    ({ name }) => name === "angular" && (adapterRoots(hamur, name).roots ?? []).some((dir) => existsSync(dir)),
+  )
+  if (framework === "angular" || islands) {
+    const from = realPath(buildDir)
+    const rel = (path: string) => {
+      const value = relative(from, path).replace(/\\/g, "/")
+      return value.startsWith(".") ? value : `./${value}`
+    }
+    const { packages, root } = sourcePackages(rootDir, angularDirs(hamur), "@angular/core")
+    for (const dir of packages) {
+      const src = join(dir, "src")
+      if (!existsSync(join(dir, "tsconfig.json")) || !existsSync(src)) continue
+      const name = (await Bun.file(join(dir, "package.json")).json().catch(() => ({}))) as { name?: string }
+      const file = `tsconfig.packages-angular-${(name.name ?? basename(dir)).replace(/^@/, "").replace(/[^A-Za-z0-9._-]+/g, "-")}.json`
+      written.add(file)
+      const config = {
+        extends: rel(join(dir, "tsconfig.json")),
+        compilerOptions: { noEmit: true, rootDir: rel(root) },
+        angularCompilerOptions: { strictTemplates: true },
+        include: [rel(src)],
+        exclude: [`${rel(src)}/**/*.test.ts`, `${rel(src)}/**/*.spec.ts`],
+      }
+      await Bun.write(join(buildDir, file), `${JSON.stringify(config, null, 2)}\n`)
+    }
+  }
+  for (const entry of await readdir(buildDir))
+    if (/^tsconfig\.packages-angular-.+\.json$/.test(entry) && !written.has(entry))
+      await rm(join(buildDir, entry), { force: true })
 }
 
 const SOLUTION_FILES = /"files"\s*:\s*\[\s*\]/
@@ -1577,6 +1620,7 @@ export async function typegen(hamur: HamurContext): Promise<void> {
   await writeLayerTsconfigs(hamur, root)
   writeIslandReferences(hamur)
   await warnIslandReferences(hamur, await writeIslandTsconfigs(hamur, root))
+  await writeSourcePackageTsconfigs(hamur)
   const hiddenFromServer = new Set(
     kitState(hamur)
       .typeTemplates.filter((template) => !sees(template, "server"))

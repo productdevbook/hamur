@@ -9,7 +9,8 @@ export const workspaceOf = (root: string): string => `${root}-workspace`
 /**
  * Makes a copy of `tests/fixtures/islands-angular-layer` a workspace: its `examples` layer moves beside the app, and a copy of
  * `packages/ui-angular` sits there too, linked by the app as `@hamur/ui-angular`. The package is copied, not linked, so its files
- * resolve the app's Angular and not the package's own development copy, as in a workspace that installs one Angular.
+ * resolve the app's Angular and not the package's own development copy, as in a workspace that installs one Angular. The fixture's
+ * own `fields` package, which has a `tsconfig.json` with options other than the app's, moves there as `fields-package`.
  */
 export async function angularWorkspace(root: string): Promise<void> {
   const workspace = workspaceOf(root)
@@ -21,6 +22,8 @@ export async function angularWorkspace(root: string): Promise<void> {
     config,
     (await readFile(config, "utf8")).replace('"./examples"', JSON.stringify(join(workspace, "examples"))),
   )
+  await rename(join(root, "fields"), join(workspace, "fields"))
+  await symlink(join(workspace, "fields"), join(modules, "fields-package"))
   await symlink(modules, join(workspace, "node_modules"))
   const ui = join(REPO, "packages/ui-angular")
   await cp(join(ui, "src"), join(workspace, "ui-angular/src"), { recursive: true })
