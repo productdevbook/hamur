@@ -558,6 +558,23 @@ for (const [host, first, second] of [
       expect(page.problems()).toEqual([])
     })
 
+    if (host === "svelte")
+      browserTest("the page hydrates the island elements the server wrote and the islands hydrate in them", target, async (page) => {
+        await page.session.send("Page.addScriptToEvaluateOnNewDocument", {
+          source: `globalThis.__servers = []; document.addEventListener("readystatechange", () => { if (document.readyState !== "interactive") return; for (const el of document.querySelectorAll("hamur-island")) { el.__server = true; globalThis.__servers.push(el.getAttribute("uid")) } })`,
+        })
+        await page.goto("/")
+        await hydrated(page, [1, 2])
+        const servers = await page.evaluate<string[]>("globalThis.__servers")
+        expect(servers).toHaveLength(2)
+        expect(
+          await page.evaluate<Array<[boolean, string | null, string | null]>>(
+            `[...document.querySelectorAll("hamur-island")].map((el) => [el.__server === true, el.getAttribute("uid"), el.getAttribute("ssr")])`,
+          ),
+        ).toEqual(servers.map((uid) => [true, uid, ""]))
+        expect(page.problems()).toEqual([])
+      })
+
     if (host === "svelte" || host === "angular")
       browserTest(
         "after a client navigation the next page's islands mount with their own library",
