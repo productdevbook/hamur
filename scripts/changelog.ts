@@ -1,6 +1,18 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { packageDirs, readPackageJson } from "./lib/source.ts"
+
+/** The server packages (`v*` tags) and the UI libraries (`ui-v*` tags, `packages/ui-*`) are released and noted apart. */
+export type Line = "server" | "ui"
+
+export const lineOf = (tag: string): Line => (tag.startsWith("ui-v") ? "ui" : "server")
+
+const UI_PATHS = ["packages/ui", "packages/ui-*", "apps/ui", "apps/ui-*", "tests/ui", "tests/ui-*", "scripts/ui"]
+const pathspec = (line: Line) =>
+  line === "ui"
+    ? UI_PATHS.map((path) => `:(glob)${path}/**`)
+    : [".", ...UI_PATHS.map((path) => `:(glob,exclude)${path}/**`)]
+const isUi = (dir: string) => dir === "ui" || dir.startsWith("ui-")
 
 export interface ChangelogOptions {
   root: string
@@ -13,6 +25,7 @@ export interface ChangelogOptions {
   token?: string
   /** The packages the release published and those it left, with their versions; read from Git when `to` is a tag. */
   released?: RenderOptions["released"]
+  line?: Line
 }
 
 export interface Commit {
@@ -97,9 +110,17 @@ function changedPackages(numstat: string): Record<string, number> {
   return changed
 }
 
-export async function commitsBetween(root: string, from: string | undefined, to: string): Promise<Commit[]> {
+export async function commitsBetween(
+  root: string,
+  from: string | undefined,
+  to: string,
+  line: Line = "server",
+): Promise<Commit[]> {
   const range = from ? `${from}..${to}` : to
-  const raw = await git(["log", "--no-renames", "--numstat", "--format=%x1e%H%x1f%s%x1f%b%x1d", range, "--", "."], root)
+  const raw = await git(
+    ["log", "--no-renames", "--numstat", "--format=%x1e%H%x1f%s%x1f%b%x1d", range, "--", ...pathspec(line)],
+    root,
+  )
   return raw
     .split("\x1e")
     .filter((record) => record.trim())
@@ -107,13 +128,19 @@ export async function commitsBetween(root: string, from: string | undefined, to:
       const [head = "", numstat = ""] = record.split("\x1d")
       const [hash, subject, body = ""] = head.split("\x1f")
       const commit = parseCommit(hash!, subject!, body, changedPackages(numstat))
-      return commit ? [commit] : []
+      return commit && (line === "ui" || !isUi(commit.scope)) ? [commit] : []
     })
 }
 
-export function publishedPackages(root: string): Record<string, string> {
+export function publishedPackages(root: string, line: Line = "server"): Record<string, string> {
   const packages: Record<string, string> = {}
-  for (const dir of packageDirs(root)) {
+  const dirs =
+    line === "ui"
+      ? readdirSync(join(root, "packages"))
+          .filter(isUi)
+          .map((dir) => join(root, "packages", dir))
+      : packageDirs(root)
+  for (const dir of dirs) {
     const pkg = readPackageJson(dir)
     if (typeof pkg?.name === "string" && pkg.private !== true) packages[dir.slice(dir.lastIndexOf("/") + 1)] = pkg.name
   }
@@ -240,7 +267,8 @@ export function renderNotes(commits: Commit[], options: RenderOptions = {}): str
 
 export async function changelog(options: ChangelogOptions): Promise<{ section: string; notes: string }> {
   const repo = options.repo ?? REPO
-  const commits = await commitsBetween(options.root, options.from, options.to)
+  const line = options.line ?? lineOf(options.tag ?? options.to)
+  const commits = await commitsBetween(options.root, options.from, options.to, line)
   const logins = await fetchLogins(
     commits.map((commit) => commit.hash),
     repo,
@@ -249,7 +277,7 @@ export async function changelog(options: ChangelogOptions): Promise<{ section: s
   const target = options.tag ?? options.to
   const notes = renderNotes(commits, {
     repo,
-    packages: publishedPackages(options.root),
+    packages: publishedPackages(options.root, line),
     logins,
     released: options.released ?? (await releasedLists(options.root, options.to)),
     compare: options.from && target !== "HEAD" ? { from: options.from, to: target } : undefined,
@@ -274,9 +302,12 @@ export interface PackageAt {
 }
 
 /** The packages of `packages/` at `ref`, as `git show <ref>:packages/<dir>/package.json` reads them. */
-export async function packagesAt(root: string, ref: string): Promise<PackageAt[]> {
+export async function packagesAt(root: string, ref: string, line: Line = "server"): Promise<PackageAt[]> {
   const listing = await git(["ls-tree", "--name-only", `${ref}:packages`], root).catch(() => "")
-  const dirs = listing.split("\n").filter(Boolean).sort()
+  const dirs = listing
+    .split("\n")
+    .filter((dir) => dir && isUi(dir) === (line === "ui"))
+    .sort()
   const found: PackageAt[] = []
   for (const dir of dirs) {
     const text = await git(["show", `${ref}:packages/${dir}/package.json`], root).catch(() => undefined)
@@ -289,10 +320,11 @@ export async function packagesAt(root: string, ref: string): Promise<PackageAt[]
 
 /** The packages whose `version` at `ref` (the tag by default) differs from the one at the tag before `tag`; a package new since then counts, and every one when there is no tag before. */
 export async function releasedAt(root: string, tag: string, ref = tag): Promise<PackageAt[]> {
-  const now = await packagesAt(root, ref)
+  const line = lineOf(tag)
+  const now = await packagesAt(root, ref, line)
   const before = await previousTag(root, tag, ref)
   if (!before) return now
-  const then = new Map((await packagesAt(root, before)).map((item) => [item.dir, item.version]))
+  const then = new Map((await packagesAt(root, before, line)).map((item) => [item.dir, item.version]))
   return now.filter((item) => then.get(item.dir) !== item.version)
 }
 
@@ -303,12 +335,13 @@ async function releasedLists(root: string, to: string): Promise<RenderOptions["r
   const pair = (item: PackageAt): [string, string] => [item.name, item.version]
   return {
     published: released.map(pair),
-    unchanged: (await packagesAt(root, to)).filter((item) => !names.has(item.dir)).map(pair),
+    unchanged: (await packagesAt(root, to, lineOf(to))).filter((item) => !names.has(item.dir)).map(pair),
   }
 }
 
 export async function previousTag(root: string, excluding: string, ref = "HEAD"): Promise<string | undefined> {
-  const tags = (await git(["tag", "--merged", ref, "--list", "v*", "--sort=-v:refname"], root))
+  const pattern = lineOf(excluding) === "ui" ? "ui-v*" : "v*"
+  const tags = (await git(["tag", "--merged", ref, "--list", pattern, "--sort=-v:refname"], root))
     .split("\n")
     .filter(Boolean)
   return tags.find((tag) => tag !== excluding)
