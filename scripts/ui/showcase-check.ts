@@ -15895,13 +15895,21 @@ for (const viewport of [
     if (own) await page.clock.install({ time: TIMER_CLOCK_START })
     const errors: string[] = []
     const warnings: string[] = []
+    const logs: string[] = []
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text())
       else if (m.type() === 'warning') warnings.push(m.text())
+      else logs.push(m.text())
     })
     try {
       await loaded(page, `${base}/${framework}/${component}`, ssr, errors, warnings)
+      // Angular reports what it hydrated in development; a skipped component was rendered again.
+      if (ssr && framework === 'angular') {
+        const stats = logs.find((m) => m.startsWith('Angular hydrated'))
+        if (!stats || !/ 0 component\(s\) were skipped/.test(stats))
+          throw new Error(`Angular hydration: ${stats ?? 'no hydration statistics'}`)
+      }
       const result = await interactions[component](page)
       if (ssr) {
         const late = [...errors, ...warnings].filter((m) => HYDRATION_WARNING.test(m))
