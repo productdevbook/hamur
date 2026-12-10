@@ -1567,14 +1567,23 @@ interface AppPluginResult<P extends AppProvides = AppProvides> {
   provide?: P
 }
 type AppProvides = Record<string, unknown> & { [K in keyof AppContextBase]?: never }
-type ProvidesOf<T> = T extends AppPlugin<infer P> ? P : T extends AppPluginObject<infer P> ? P : {}
+type ProvidesOf<T> =
+  T extends AppPlugin<infer P>
+    ? string extends keyof P
+      ? {}
+      : P
+    : T extends AppPluginObject<infer P>
+      ? string extends keyof P
+        ? {}
+        : P
+      : {}
 interface HamurAppProvides {}
 interface HamurPluginNames {}
 ```
 
 Every plugin module of the side is imported at once. The plugins are sorted by `order` (lower first, default `0`; ties keep the list order: the modules' plugins, then the app's and its layers' in file name order, which is only a tie-break), then each `dependsOn` moves a plugin after the plugins it names. All `hooks` objects are registered in that order before the first `setup`. Then the setups run in that order: a `parallel` one does not block the next, and a `dependsOn` one starts once each named plugin finished; a later plugin sees a parallel plugin's `provide` only through `dependsOn`. Every plugin has finished before `app:created`; the first that throws fails the start at once, no plugin starts after it, and plugins that failed together are thrown as one `AggregateError`. `name` defaults to the file name without `.client`/`.server`. A `dependsOn` name of a plugin that runs only on the other side is skipped. At start, a `dependsOn` name that no plugin has, a cycle, a name two plugins share (two modules' plugins of one file name pass unless one sets `name` or a `dependsOn` names it), and a default export that is neither a function nor an object each throw (see [Modules](/plugins-and-hooks#app-plugins)). Two plugins that provide one key fail naming the later one in plugin order.
 
-`definePlugin` keeps the type of what the plugin provides. Typegen writes `.hamur/types/plugins.d.ts`, which makes `HamurAppProvides` extend `ProvidesOf<typeof plugin>` of each file in `app/plugins/`, so `useApp().track` has the provided function's type and a misspelt key fails `tsc`. A plugin that provides nothing adds nothing. A plugin that provides a key `AppContextBase` already has (`hooks`, `head`, `state`, ...) fails typegen with a message naming the plugin and the key. Typegen also fills `HamurPluginNames` with the name of each plugin, its `name` literal or else its file name without `.client`/`.server`, so a `dependsOn` name no plugin has fails `tsc`; while it is empty, `dependsOn` takes any string. A file in `app/plugins/` whose name starts with digits and a dot (`01.auth.ts`) fails the scan with [HAMUR_E1247](/errors/HAMUR_E1247). Before typegen ran `HamurAppProvides` is empty, so an app that reads a provided key fails `tsc` until `hamur typegen`, `hamur dev` or `hamur build` has run.
+`definePlugin` keeps the type of what the plugin provides. Typegen writes `.hamur/types/plugins.d.ts`, which makes `HamurAppProvides` extend `ProvidesOf<typeof plugin>` of each file in `app/plugins/`, so `useApp().track` has the provided function's type and a misspelt key fails `tsc`. A plugin that provides nothing adds nothing, `export default () => {}` included. A plugin that provides a key `AppContextBase` already has (`hooks`, `head`, `state`, ...) fails typegen with a message naming the plugin and the key. Typegen also fills `HamurPluginNames` with the name of each plugin, its `name` literal or else its file name without `.client`/`.server`, so a `dependsOn` name no plugin has fails `tsc`; while it is empty, `dependsOn` takes any string. A file in `app/plugins/` whose name starts with digits and a dot (`01.auth.ts`) fails the scan with [HAMUR_E1247](/errors/HAMUR_E1247). Before typegen ran `HamurAppProvides` is empty, so an app that reads a provided key fails `tsc` until `hamur typegen`, `hamur dev` or `hamur build` has run.
 
 @include samples/plugins/app-plugin.ts
 
