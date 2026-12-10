@@ -275,7 +275,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 
 function Installation({ ctx, fw }: { ctx: Ctx; fw: DocsFramework }) {
   const copy = useCopyText(ctx)
-  const command = `npm i ${NAMED_SCOPE}/${fw.id}`
+  const command = `npm i ${NAMED_SCOPE}/ui-${fw.id}`
   return (
     <Section id="installation" title="Installation">
       <div className="u-row u-install">
@@ -288,11 +288,11 @@ function Installation({ ctx, fw }: { ctx: Ctx; fw: DocsFramework }) {
           Copy
         </Button>
       </div>
-      <p className="u-note">
-        Not on npm yet. The package goes out under the chosen name.
-        {isWeb(fw) &&
-          ` ${NAMED_SCOPE}/web is private to the repository's workspace until then: add it as a workspace dependency, and import each component from ${NAMED_SCOPE}/web/${ctx.comp.id}.`}
-      </p>
+      {isWeb(fw) && (
+        <p className="u-note">
+          Import each component from {`${NAMED_SCOPE}/ui-web/${ctx.comp.id}`}.
+        </p>
+      )}
     </Section>
   )
 }
@@ -321,7 +321,7 @@ function Anatomy({ ctx }: { ctx: Ctx }) {
       {data && !data.parts.length ? (
         <p className="u-p">
           {ctx.comp.label} has no parts. Import its functions from{' '}
-          <code>{`${NAMED_SCOPE}/${ctx.fwId}/${ctx.comp.id}`}</code> and call them.
+          <code>{`${NAMED_SCOPE}/ui-${ctx.fwId}/${ctx.comp.id}`}</code> and call them.
         </p>
       ) : code ? (
         <>

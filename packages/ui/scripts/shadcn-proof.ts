@@ -697,7 +697,7 @@ async function runStep(instruction: Step, setup: Setup, dir: string, ctx: Contex
       // A SvelteKit app lists everything under devDependencies; the adapter is a dependency.
       pkg.dependencies ??= {}
       pkg.dependencies[setup.name] = `file:${ctx.packs.get(setup.adapter)}`
-      // The adapter's own workspace dependencies, which are not on npm either.
+      // The adapter's own workspace dependencies, packed from the workspace too.
       pkg.overrides = {
         '@hamur/ui-core': `file:${ctx.packs.get('core')}`,
         '@hamur/ui-dom': `file:${ctx.packs.get('dom')}`,

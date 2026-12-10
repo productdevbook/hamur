@@ -122,35 +122,6 @@ body {
   height: 2px;
   background: var(--accent);
 }
-.ds-preview {
-  --preview-fg: light-dark(#6b4400, #f2c463);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 4px 10px;
-  margin: 0;
-  padding: 8px 16px;
-  border-bottom: 1px solid light-dark(#efd9a6, #3b3017);
-  background: light-dark(#fcf1d8, #221c0f);
-  color: var(--preview-fg);
-  font-size: 13px;
-  line-height: 1.45;
-  text-align: center;
-}
-.ds-preview-tag {
-  padding: 1px 7px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  font: 500 11px var(--font-mono);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.ds .ds-preview a {
-  color: var(--preview-fg);
-  font-weight: 500;
-  text-decoration: underline;
-}
 /* The shell's rows: an icon or dot, then text. */
 :is(.ds-search, .ds-icon, .ds-fw, .ds-menu-item, .ds-pick-item, .ds-pick-search),
 :is(.ds-pick-foot, .ds-rail-row, .ds-sponsor, .ds-become, .ds-sheet-head),
