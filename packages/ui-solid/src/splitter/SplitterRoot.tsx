@@ -60,10 +60,13 @@ export function SplitterRoot(props: SplitterRootProps): JSX.Element {
   const [panels, setPanels] = createSignal<readonly SplitterFallbackPanel[]>([], {
     ownedWrite: true,
   })
-  // A server render writes no signal; its Panels are read after all of them registered.
+  // A server render writes no signal; its Panels are read after all of them registered. The client
+  // keeps the same list for `refresh`: reading `panels` right after its Panels wrote it makes the
+  // reader render again once the markup it hydrated is claimed.
   const listed: SplitterFallbackPanel[] = []
-  const share = () =>
-    getSplitterFallbackShare(isServer ? listed : panels(), props.value, props.defaultValue)
+  const shareOf = (list: readonly SplitterFallbackPanel[]) =>
+    getSplitterFallbackShare(list, props.value, props.defaultValue)
+  const share = () => shareOf(isServer ? listed : panels())
   const options = merge(props, {
     get fallbackShare() {
       return share()
@@ -77,14 +80,24 @@ export function SplitterRoot(props: SplitterRootProps): JSX.Element {
         listed.push(panel)
         return () => {}
       }
-      setPanels((current) => [...current, panel])
-      return () => setPanels((current) => current.filter((entry) => entry !== panel))
+      listed.push(panel)
+      setPanels([...listed])
+      return () => {
+        listed.splice(listed.indexOf(panel), 1)
+        setPanels([...listed])
+      }
     },
     refresh() {
       const { instance } = registry
-      if (instance && instance.options.fallbackShare !== untrack(share)) {
-        untrack(() => instance.update(pick(options, optionKeys(splitterPrimitive)) as never))
-      }
+      if (!instance) return
+      untrack(() => {
+        const fallbackShare = shareOf(listed)
+        if (instance.options.fallbackShare !== fallbackShare) {
+          instance.update(
+            pick(merge(options, { fallbackShare }), optionKeys(splitterPrimitive)) as never,
+          )
+        }
+      })
     },
   }
   byOptions.set(options, registry)
