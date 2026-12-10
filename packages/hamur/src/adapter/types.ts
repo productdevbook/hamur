@@ -141,7 +141,11 @@ export interface AdapterBuildContext {
   hmr: boolean
   rootDir: string
   buildDir: string
-  /** `experimental.svelteAsync`: the svelte adapter compiles with Svelte's `experimental.async`. */
+  /** The absolute folders whose files the adapter compiles: for the framework its `srcDir` and each layer's, for an island library its `app/islands/<library>/` folders in the app and every layer. */
+  roots?: string[]
+  /** For the framework, the island libraries' folders under its `roots`; otherwise empty. The core always sets both. */
+  excluded?: string[]
+  /** `experimental.svelteAsync`: the svelte adapter compiles with Svelte's `experimental.async`, the framework's files or `app/islands/svelte/`. */
   svelteAsync?: boolean
   /** `experimental.reactCompiler`: the react adapter runs Bun's React Compiler in a production build. */
   reactCompiler?: boolean
@@ -177,7 +181,7 @@ export interface Adapter {
   clientEntry: string
   serverEntry: string
   plugins?(ctx: AdapterBuildContext): BunPlugin[]
-  /** Source rewrites run in the chain, after `hamur:functions`; for a second island library only on `app/islands/`. */
+  /** Source rewrites run in the chain, after `hamur:functions`; each adapter's see only the files of its library. */
   transforms?(ctx: AdapterBuildContext): AdapterTransform[]
   /** Build hooks in the form of a module's `hooks`, registered before `modules:done` and run in the Hamur context. */
   hooks?: ModuleHooks

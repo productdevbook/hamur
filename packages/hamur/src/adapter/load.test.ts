@@ -253,29 +253,22 @@ test("loadIslandLibraries names a library whose adapter is not installed", async
   const root = await mkdtemp(join(tmpdir(), "hamur-adapter-"))
   dirs.push(root)
   await expect(loadIslandLibraries(root, ["react"])).rejects.toThrow(
-    "@hamur/adapter-react is not installed; experimental.islands.libraries lists react",
+    "@hamur/adapter-react is not installed; experimental.islandLibraries lists react",
   )
 })
 
-test("loadIslandLibraries refuses angular before it loads the adapter", async () => {
-  const root = await mkdtemp(join(tmpdir(), "hamur-adapter-"))
-  dirs.push(root)
-  await expect(loadIslandLibraries(root, ["angular"])).rejects.toThrow(
-    'experimental.islands.libraries lists angular: Angular islands need framework "angular"',
-  )
-})
-
-test("loadIslandLibraries refuses two libraries that compile one extension, and one that renders no islands", async () => {
+test("loadIslandLibraries loads libraries that compile one extension, and refuses one that renders no islands", async () => {
   const root = await mkdtemp(join(tmpdir(), "hamur-adapter-"))
   dirs.push(root)
   await library(root, "react", [".tsx", ".jsx"])
   await library(root, "solid", [".tsx", ".jsx"])
   await library(root, "plain", [".plain"], false)
-  await expect(loadIslandLibraries(root, ["react", "solid"])).rejects.toThrow(
-    "experimental.islands.libraries lists react and solid, which both compile .tsx; an island file could be either",
-  )
+  expect((await loadIslandLibraries(root, ["react", "solid"])).map((adapter) => adapter.name)).toEqual([
+    "react",
+    "solid",
+  ])
   await expect(loadIslandLibraries(root, ["plain"])).rejects.toThrow(
-    "experimental.islands.libraries lists plain, whose adapter renders no islands",
+    "experimental.islandLibraries lists plain, whose adapter renders no islands",
   )
 })
 
@@ -306,24 +299,13 @@ test("each load error carries its code", async () => {
   expect(await codeOf(loadAdapter(root, "needy"))).toBe("HAMUR_E1306")
 })
 
-test("an island library the app cannot use, and two that compile one extension", async () => {
+test("an island library the app cannot use carries its code", async () => {
   const codeOf = (run: Promise<unknown>) =>
     run.then(
       () => undefined,
       (error: { code?: string }) => error.code,
     )
   const root = await app([], [])
-  expect(await codeOf(loadIslandLibraries(root, ["angular"]))).toBe("HAMUR_E1307")
   expect(await codeOf(loadIslandLibraries(root, ["missing"]))).toBe("HAMUR_E1307")
   expect(await codeOf(loadIslandLibraries(root, ["fake"]))).toBe("HAMUR_E1307")
-  for (const name of ["isle-a", "isle-b"])
-    await pkg(
-      root,
-      `@hamur/adapter-${name}`,
-      {
-        "adapter.js": `export default { name: "${name}", contract: 1, extensions: [".isle"], clientEntry: "c", serverEntry: "s", peers: [], islandEntry: "i" };`,
-      },
-      { exports: { "./adapter": "./adapter.js" } },
-    )
-  expect(await codeOf(loadIslandLibraries(root, ["isle-a", "isle-b"]))).toBe("HAMUR_E1308")
 })

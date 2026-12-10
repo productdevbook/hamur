@@ -1,0 +1,286 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { mkdir, readFile, symlink, writeFile } from "node:fs/promises"
+import { join } from "node:path"
+import { buildFixture, type Fixture } from "../utils/app.ts"
+
+const FIXTURE = "islands-react-hosts"
+
+/** The markup the libraries add for their own hydration (comments, Solid's `_hk`) is not what the fixture compares. */
+const plain = (html: string) => html.replace(/<!--[\s\S]*?-->/g, "").replace(/ _hk=[^\s>]+/g, "")
+
+const scriptURLs = (html: string) =>
+  [...html.matchAll(/<script type="module" src="([^"]+)"|<link rel="modulepreload" href="([^"]+)"/g)].map(
+    (match) => match[1] ?? match[2]!,
+  )
+const importMap = (html: string) =>
+  (
+    JSON.parse(/<script type="importmap"[^>]*>([^<]*)<\/script>/.exec(html)?.[1] ?? '{"imports":{}}') as {
+      imports: Record<string, string>
+    }
+  ).imports
+
+/** Every JS file the document's scripts and preloads reach through static imports, as text. */
+async function staticGraph(app: Fixture, html: string, from = scriptURLs(html)): Promise<string[]> {
+  const map = importMap(html)
+  const seen = new Set<string>()
+  const queue = [...from]
+  const codes: string[] = []
+  while (queue.length) {
+    const url = queue.shift()!
+    if (seen.has(url)) continue
+    seen.add(url)
+    const code = await readFile(join(app.root, ".output/public", url), "utf8")
+    codes.push(code)
+    for (const [, specifier] of code.matchAll(/(?:^|[;\s}])(?:import|export)\s*(?:[\w*{}\s,$]*from\s*)?"([^"]+)"/g)) {
+      const next = map[specifier!] ?? (specifier!.startsWith("/") ? specifier : undefined)
+      if (next) queue.push(next)
+    }
+  }
+  return codes
+}
+
+/** Links `packages/solid-kit` of the copy as `@acme/solid-kit`, a package whose JSX is Solid's. */
+async function linkKit(root: string): Promise<void> {
+  await mkdir(join(root, "node_modules/@acme"), { recursive: true })
+  await symlink(join(root, "packages/solid-kit"), join(root, "node_modules/@acme/solid-kit"))
+}
+
+const islandTag = (name: string, library: string) =>
+  new RegExp(`<hamur-island uid="i\\d+" component="#hamur-chunk/islands/${name}" library="${library}"`)
+
+describe("island libraries · a React app hosting six other libraries", () => {
+  let app: Fixture
+
+  beforeAll(async () => {
+    app = await buildFixture(FIXTURE, { prepare: linkKit })
+  }, 240_000)
+  afterAll(() => app?.close())
+
+  test("each island is rendered on the server by its own library's adapter inside the React page", async () => {
+    const html = plain(await app.html("/"))
+    expect(html).toMatch(/<button[^>]*id="react-host"[^>]*>React 1<\/button>/)
+    for (const [name, library, text] of [
+      ["vue/Counter", "vue", "Vue 1"],
+      ["svelte/Counter", "svelte", "Svelte 2"],
+      ["solid/Counter", "solid", "Solid 3"],
+      ["angular/Counter", "angular", "Angular 4"],
+      ["preact/Counter", "preact", "Preact 5"],
+      ["html/Counter", "html", "Html 6"],
+    ] as const) {
+      expect(html).toMatch(islandTag(name, library))
+      expect(html).toMatch(new RegExp(`${islandTag(name, library).source}[\\s\\S]*?>${text}</button>`))
+    }
+  })
+
+  test("a .tsx file of a package whose package.json names solid-js compiles with Solid's JSX", async () => {
+    const html = plain(await app.html("/"))
+    expect(html).toMatch(new RegExp(`${islandTag("solid/KitCounter", "solid").source}[\\s\\S]*?>Kit 7</button>`))
+  })
+
+  test("an island of a layer's library folder renders on the layer's page", async () => {
+    const html = plain(await app.html("/layer"))
+    expect(html).toMatch(new RegExp(`${islandTag("solid/Badge", "solid").source}[\\s\\S]*?>Layer 0</button>`))
+  })
+
+  test("the page preloads the islands runtime and its eager islands' library chunks; a page without islands neither", async () => {
+    const html = await app.html("/")
+    const map = importMap(html)
+    const urls = scriptURLs(html)
+    expect(urls).toContain(map["#hamur-chunk/islands-runtime"])
+    for (const library of ["vue", "svelte", "solid", "angular", "preact", "html"])
+      expect(map[`#hamur-chunk/island-libraries/${library}`]).toBeString()
+    expect(urls).not.toContain(map["#hamur-chunk/islands/solid/KitCounter"])
+    const plainPage = await app.html("/plain")
+    expect(scriptURLs(plainPage)).not.toContain(importMap(plainPage)["#hamur-chunk/islands-runtime"])
+  })
+
+  test("the React page's own code holds each island's reference, never its code", async () => {
+    const html = await app.html("/")
+    const map = importMap(html)
+    const islandChunks = new Set(
+      Object.entries(map)
+        .filter(([name]) => name.startsWith("#hamur-chunk/island"))
+        .map(([, url]) => url),
+    )
+    const page = await staticGraph(
+      app,
+      html,
+      scriptURLs(html).filter((url) => !islandChunks.has(url)),
+    )
+    const code = page.join("\n")
+    expect(code).toContain("islands/vue/Counter")
+    for (const id of ["vue-counter", "svelte-counter", "solid-counter", "angular-counter", "preact-counter"])
+      expect(code).not.toContain(id)
+  })
+
+  test("typegen writes a project per island library, and the app's project reads each island as its reference", async () => {
+    const read = async (file: string) =>
+      (await Bun.file(join(app.root, ".hamur", file)).json()) as {
+        compilerOptions: { paths: Record<string, string[]>; jsx?: string; jsxImportSource?: string }
+        include: string[]
+        exclude?: string[]
+      }
+    const solid = await read("tsconfig.islands-solid.json")
+    expect(solid.compilerOptions.jsxImportSource).toBe("solid-js")
+    expect(solid.include).toEqual(["../app/islands/solid", "../layers/base/app/islands/solid", "./types"])
+    expect(solid.compilerOptions.paths["#app/islands/solid/*"]).toBeUndefined()
+    expect(solid.compilerOptions.paths["#app/islands/vue/*"]).toEqual(["./islands/vue/*"])
+    expect(solid.compilerOptions.paths["#base/islands/solid/*"]).toBeUndefined()
+    expect(solid.compilerOptions.paths["#base/islands/vue/*"]).toEqual(["./islands/vue/*"])
+    const layer = await read("tsconfig.layers-base.json")
+    expect(layer.compilerOptions.paths["#base/islands/solid/*"]).toEqual(["./islands/solid/*"])
+    expect(layer.exclude).toContain("../layers/base/app/islands/solid")
+    const vue = await read("tsconfig.islands-vue.json")
+    expect(vue.include).toEqual(["../app/islands/vue", "./types"])
+    const page = await read("tsconfig.app.json")
+    expect(page.compilerOptions.paths["#app/islands/solid/*"]).toEqual(["./islands/solid/*"])
+    expect(page.exclude).toContain("../app/islands/solid")
+    expect(await Bun.file(join(app.root, ".hamur/islands/solid/Counter.ts")).text()).toContain(
+      `islandReference("islands/solid/Counter", "solid")`,
+    )
+  })
+
+  test("a page holding a foreign island is sent whole, where the same page without it streams", async () => {
+    const chunksOf = async (path: string) => {
+      const reader = (await app.fetch(path, { headers: { accept: "text/html" } })).body!.getReader()
+      const decoder = new TextDecoder()
+      const chunks: string[] = []
+      for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read())
+        chunks.push(decoder.decode(chunk.value, { stream: true }))
+      return chunks
+    }
+    const streamed = await chunksOf("/slow-plain")
+    expect(streamed.length).toBeGreaterThan(1)
+    expect(streamed[0]).not.toContain("Late text")
+    const whole = await chunksOf("/slow")
+    expect(whole.length).toBe(1)
+    expect(whole[0]).toContain("Late text")
+  })
+
+  test("an island reached through React.lazy renders on the server and its page preloads the islands runtime", async () => {
+    const response = await app.fetch("/lazy", { headers: { accept: "text/html" } })
+    expect(response.status).toBe(200)
+    const html = await response.text()
+    expect(html).toMatch(islandTag("vue/Counter", "vue"))
+    expect(plain(html)).toContain("Lazy 30")
+    expect(scriptURLs(html)).toContain(importMap(html)["#hamur-chunk/islands-runtime"])
+  })
+
+  test("an island of the root not-found page renders on its 404", async () => {
+    const response = await app.fetch("/nowhere", { headers: { accept: "text/html" } })
+    expect(response.status).toBe(404)
+    const html = await response.text()
+    expect(html).toMatch(islandTag("svelte/Counter", "svelte"))
+    expect(plain(html)).toContain("Lost 40")
+  })
+})
+
+const HOSTS = {
+  preact: ["react", "solid"],
+  solid: ["react", "preact"],
+  vue: ["react", "svelte"],
+  svelte: ["vue", "solid"],
+  angular: ["react", "vue"],
+  html: ["react", "svelte"],
+} as const
+
+for (const [host, [first, second]] of Object.entries(HOSTS)) {
+  describe(`island libraries · a ${host} app hosting ${first} and ${second}`, () => {
+    let app: Fixture
+
+    beforeAll(async () => {
+      app = await buildFixture(`islands-host-${host}`)
+    }, 240_000)
+    afterAll(() => app?.close())
+
+    test("both islands render on the server by their own library, and the page preloads the islands runtime", async () => {
+      const html = await app.html("/")
+      const shown = plain(html)
+      for (const [library, start] of [
+        [first, 1],
+        [second, 2],
+      ] as const) {
+        const label = `${library[0]!.toUpperCase()}${library.slice(1)}`
+        expect(shown).toMatch(
+          new RegExp(`${islandTag(`${library}/Counter`, library).source}[\\s\\S]*?>${label} ${start}</button>`),
+        )
+      }
+      expect(scriptURLs(html)).toContain(importMap(html)["#hamur-chunk/islands-runtime"])
+    })
+  })
+}
+
+const failing = (files: Record<string, string>) =>
+  buildFixture(FIXTURE, {
+    prepare: async (root) => {
+      await linkKit(root)
+      for (const [path, text] of Object.entries(files)) {
+        await mkdir(join(root, path, ".."), { recursive: true })
+        await writeFile(join(root, path), text)
+      }
+    },
+  })
+
+describe("island libraries · the build refuses", () => {
+  test("a folder named after a library the config does not list", async () => {
+    await expect(
+      buildFixture(FIXTURE, {
+        prepare: linkKit,
+        config: { experimental: { islandLibraries: ["vue", "solid", "angular", "preact", "html"] } },
+      }),
+    ).rejects.toThrow("app/islands/svelte/ holds svelte islands, but experimental.islandLibraries does not list svelte")
+  }, 120_000)
+
+  test("a file its folder's library does not compile", async () => {
+    await expect(failing({ "app/islands/vue/Wrong.svelte": "<p>wrong</p>\n" })).rejects.toThrow(
+      "app/islands/vue/Wrong.svelte is a .svelte file in the vue folder; vue does not compile .svelte",
+    )
+  }, 120_000)
+
+  test("an import of a library folder's file that is not an island", async () => {
+    await expect(
+      failing({
+        "app/islands/solid/parts/format.ts": "export const format = (n: number) => String(n)\n",
+        "app/pages/format.tsx":
+          'import { format } from "#app/islands/solid/parts/format.ts"\n\nexport default function Format() {\n  return <p>{format(1)}</p>\n}\n',
+      }),
+    ).rejects.toThrow("HAMUR_E1354")
+  }, 120_000)
+
+  test("an island of another library imported by a relative path", async () => {
+    await expect(
+      failing({
+        "app/pages/relative.tsx":
+          'import { Island } from "@hamur/adapter-react"\nimport Counter from "../islands/solid/Counter.tsx"\n\nexport default function Relative() {\n  return <Island component={Counter} props={{ start: 1, label: "x" }} />\n}\n',
+      }),
+    ).rejects.toThrow(
+      'app/pages/relative.tsx imports app/islands/solid/Counter.tsx as "../islands/solid/Counter.tsx"; import an island of another library as "#app/islands/solid/Counter", without an extension',
+    )
+  }, 120_000)
+
+  test("an island that imports a file of another library", async () => {
+    await expect(
+      failing({
+        "app/components/Card.tsx": "export default function Card() {\n  return <p>card</p>\n}\n",
+        "app/islands/solid/WithCard.tsx":
+          'import Card from "../../components/Card.tsx"\n\nexport default function WithCard() {\n  return <Card />\n}\n',
+      }),
+    ).rejects.toThrow(
+      "app/islands/solid/WithCard.tsx imports app/components/Card.tsx, a react file; a solid island imports its own folder, packages and files of no library",
+    )
+  }, 120_000)
+
+  test("a package whose package.json names two JSX libraries", async () => {
+    await expect(
+      failing({
+        "packages/solid-kit/package.json": JSON.stringify({
+          name: "@acme/solid-kit",
+          private: true,
+          type: "module",
+          exports: "./src/index.tsx",
+          peerDependencies: { "solid-js": "*", react: "*" },
+        }),
+      }),
+    ).rejects.toThrow("HAMUR_E1357")
+  }, 120_000)
+})

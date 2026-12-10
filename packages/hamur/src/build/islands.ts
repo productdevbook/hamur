@@ -12,6 +12,7 @@ import { createRouteRules } from "../shared/route-rules.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
 import { importPath } from "./paths.ts"
+import { sourceDirs } from "./layers.ts"
 import { writeGenerated } from "./server-only-pages.ts"
 
 const q = JSON.stringify
@@ -34,32 +35,40 @@ const records = (routes: RouteRecord[]): RouteRecord[] =>
     ...Object.values(route.slots ?? {}).flatMap((slot) => [...records(slot.routes), ...records(slot.intercepts)]),
   ])
 
-/** The files of `app/islands/`, scanned only under `experimental.islands` with an adapter that renders islands. */
+/**
+ * The islands of `app/islands/` of the app and every layer: the framework's own under `experimental.islands` with an adapter that
+ * renders islands, and those of each library folder of `experimental.islandLibraries`.
+ */
 export function scanIslandFiles(
   options: ResolvedConfig,
   adapter: Adapter,
   libraries: readonly Adapter[] = [],
 ): Promise<IslandEntry[]> {
-  if (!options.experimental.islands || !adapter.islandEntry) return Promise.resolve([])
+  const own = options.experimental.islands && adapter.islandEntry !== undefined
+  if (!own && !libraries.length) return Promise.resolve([])
   return scanIslands({
-    islandsDir: join(options.srcDir, "islands"),
-    extensions: adapter.extensions,
+    islandsDirs: sourceDirs(options).map(({ srcDir }) => join(srcDir, "islands")),
+    framework: adapter.name,
+    ...(own ? { own: adapter.extensions } : {}),
     rootDir: options.rootDir,
     libraries: libraries.map(({ name, extensions }) => ({ name, extensions })),
     ignore: ignoreOf(options),
   })
 }
 
-/** The names `experimental.islands.libraries` lists; none for `true` or `false`. */
+/** The names `experimental.islandLibraries` lists. */
 export function islandLibraryNames(options: Pick<ResolvedConfig, "experimental">): string[] {
-  const { islands } = options.experimental
-  return typeof islands === "object" ? (islands.libraries ?? []) : []
+  return options.experimental.islandLibraries ?? []
 }
 
-/** The adapters of the second libraries, loaded with the app's own. */
+/** The adapters of the island libraries, loaded with the app's own. */
 export const islandLibraries = (hamur: HamurContext): Adapter[] => hamur.islandLibraries ?? []
 
-/** The second libraries with an island in `app/islands/`; each one's island entry is a client chunk of its own, `island-libraries/<name>`. */
+/** The islands of the library folders, which any page may render. */
+export const foreignIslands = (hamur: HamurContext): IslandEntry[] =>
+  (hamur.islands ?? []).filter((island) => island.library !== undefined)
+
+/** The island libraries with an island in their folders; each one's island entry is a client chunk of its own, `island-libraries/<name>`. */
 export function usedIslandLibraries(hamur: HamurContext): Array<{ name: string; file: string }> {
   return islandLibraries(hamur).flatMap(({ name, islandEntry }) =>
     islandEntry && hamur.islands?.some((island) => island.library === name)
@@ -111,13 +120,18 @@ export function isIslandPage(hamur: HamurContext, route: RouteRecord): boolean {
   )
 }
 
-/** Whether the client build holds the islands runtime and the island chunks: an island page and an island or a server island exist. */
+/** Whether the client build holds an island page. */
+export const buildsIslandPages = (hamur: HamurContext): boolean =>
+  ((hamur.islands?.length ?? 0) > 0 || (hamur.serverIslands?.length ?? 0) > 0) &&
+  records(hamur.routes).some((route) => isIslandPage(hamur, route))
+
+/** Whether the client build holds the islands runtime and the island chunks: an island page and an island or a server island exist, or an island of a library folder. */
 export function buildsIslands(hamur: HamurContext): boolean {
-  return (
-    ((hamur.islands?.length ?? 0) > 0 || (hamur.serverIslands?.length ?? 0) > 0) &&
-    records(hamur.routes).some((route) => isIslandPage(hamur, route))
-  )
+  return buildsIslandPages(hamur) || foreignIslands(hamur).length > 0
 }
+
+/** The chunk key of `islands-runtime`, the islands runtime a fully hydrated page loads for its foreign islands. */
+export const ISLANDS_RUNTIME = "islands-runtime"
 
 /** The directives modules added with `addIslandDirective`, in call order. */
 export function moduleDirectives(hamur: HamurContext): ReadonlyArray<{ name: string; entry: string }> {
@@ -130,10 +144,15 @@ export const islandDirectivesOption = (hamur: HamurContext): string[] => {
   return names.length ? [`islandDirectives: ${q(names)}`] : []
 }
 
-/** The client build's entries beside `#hamur/islands`, by chunk key: each island file, each second library's island entry, each built-in directive module, the swap module and each module's directive; empty unless `buildsIslands`. */
+/**
+ * The client build's entries beside `#hamur/islands`, by chunk key: each island file, each island library's island entry, each
+ * built-in directive module, the swap module, each module's directive and, with an island of a library folder, `islands-runtime`;
+ * empty unless `buildsIslands`.
+ */
 export function islandChunkEntries(hamur: HamurContext): Array<{ key: string; file: string }> {
   if (!buildsIslands(hamur)) return []
   return [
+    ...(foreignIslands(hamur).length ? [{ key: ISLANDS_RUNTIME, file: islandsRuntimeFile(hamur) }] : []),
     ...(hamur.islands ?? []),
     ...usedIslandLibraries(hamur).map(({ name, file }) => ({ key: `${LIBRARY_CHUNKS}${name}`, file })),
     ...BUILT_IN_DIRECTIVES.map((name) => ({
@@ -158,6 +177,36 @@ export function islandPageFile(hamur: HamurContext, route: RouteRecord): string 
   const css = cssImportsOf(route.file, readFileSync(route.file, "utf8"))
   const contents = `${css.map((spec) => `import ${q(spec.startsWith(".") ? importPath(path, join(dirname(route.file), spec)) : spec)};\n`).join("")}export const meta = { hydrate: "islands" };\nexport default function IslandPage() {\n  return null;\n}\n`
   return writeGenerated(path, contents)
+}
+
+/** What an import of island `entry` of a library folder resolves to in the client build: its island reference, never its code. */
+export function islandReferenceFile(hamur: HamurContext, entry: IslandEntry): string {
+  return join(islandServerDir(hamur), `${entry.name}.ts`)
+}
+
+/** `.hamur/islands/<library>/<path>.ts`, the island reference of each island of each library folder. */
+export function writeIslandReferences(hamur: HamurContext): void {
+  for (const entry of foreignIslands(hamur))
+    writeGenerated(
+      islandReferenceFile(hamur, entry),
+      `import { islandReference } from "hamur/adapter";\n\nexport default islandReference(${q(entry.key)}, ${q(entry.library)});\n`,
+    )
+}
+
+/** The module of `islands-runtime`: `defineIslands`, which `connectIslands` calls with the page's app. */
+export function islandsRuntimeFile(hamur: HamurContext): string {
+  const libraries = usedIslandLibraries(hamur)
+  return writeGenerated(
+    join(islandServerDir(hamur), "runtime-client.js"),
+    [
+      `import { app } from "#hamur/config";`,
+      `import { defineIslands as define } from ${q(RUNTIME)};`,
+      `export function defineIslands(options) {`,
+      `  define({ ...options, libraries: ${q(libraries.map(({ name }) => name))}, baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir });`,
+      `}`,
+      "",
+    ].join("\n"),
+  )
 }
 
 /** What an import of island `entry` resolves to in the server build: its default export marked with its chunk key, which `Island` reads. */

@@ -12,6 +12,7 @@ export const CLIENT_ENTRY_INPUT = "hamur-virtual:#hamur/client-entry"
 export const APP_MODULES_INPUT = "hamur-virtual:#hamur/app-modules"
 export const ROUTE_CHUNKS_INPUT = "hamur-virtual:#hamur/route-chunks"
 export const ISLANDS_INPUT = "hamur-virtual:#hamur/islands"
+const ERROR_PAGE_INPUT = "hamur-virtual:#hamur/error-page"
 
 /** The error of a client build with no output for the virtual module `input`: the key its path is looked up by, and each entry point Bun reported with its key. */
 export function noVirtualOutput(metafile: Bun.BuildMetafile, input: string): string {
@@ -43,6 +44,10 @@ export interface ManifestOptions {
   plugins?: string[]
   /** Every chunk specifier and the URL of its file; `chunks` lists files in specifier order, so a renamed file keeps its position. */
   chunkURLs?: Record<string, string>
+  /** The library of a metafile input that is an island reference (`.hamur/islands/<library>/…`); `undefined` for any other input. */
+  reference?: (input: string) => string | undefined
+  /** Called with each key of `foreignIslands` and the libraries of the island references its chunks reach. */
+  onForeign?: (key: string, libraries: string[]) => void
 }
 
 /** Every record, with the pages and intercepting routes of each slot. */
@@ -66,6 +71,8 @@ export function createManifest({
   islands = [],
   plugins = [],
   chunkURLs = {},
+  reference,
+  onForeign,
 }: ManifestOptions): Manifest {
   const outputs = metafile.outputs
   const url = (output: string) => `${publicPath}${output.replace(/^\.\//, "")}`
@@ -169,19 +176,110 @@ export function createManifest({
     manifest.root = assets(chunk)
   }
   const runtime = islands.length ? byEntry.get(ISLANDS_INPUT) : undefined
-  if (islands.length && !runtime) throw new Error("The client build produced no output for #hamur/islands.")
-  if (runtime) {
+  if (islands.length) {
     const chunks: Record<string, { js: string[]; css: string[] }> = {}
     for (const island of islands) {
       const chunk = byEntry.get(realPath(island.file))
       if (!chunk) throw new Error(`The client build produced no chunk for the island ${island.key} (${island.file}).`)
       chunks[island.key] = assets(chunk)
     }
-    named.add(runtime)
-    manifest.islands = { runtime: url(runtime), js: [], chunks }
+    if (runtime) named.add(runtime)
+    manifest.islands = { ...(runtime ? { runtime: url(runtime) } : {}), js: [], chunks }
+  }
+  if (reference) {
+    const components = [
+      ...flatten(routes).flatMap((route) => [
+        pageFile(route),
+        route.template,
+        route.error,
+        route.notFound,
+        route.outletNotFound,
+        route.pending,
+        ...Object.values(route.slots ?? {}).map((slot) => slot.default),
+      ]),
+      ...layouts.map((layout) => layout.file),
+      root,
+      notFound,
+      ...islands.map((island) => island.file),
+    ].flatMap((file) => (file === undefined ? [] : (byEntry.get(realPath(file)) ?? [])))
+    const generated = new Set(
+      [...byEntry].flatMap(([input, chunk]) => (input.startsWith("hamur-virtual:") ? [chunk] : [])),
+    )
+    // A dynamic import of a page or a layout is a navigation's, not this chunk's render; a generated module is held by what it serves.
+    const librariesOf = reachedValues(outputs, reference, new Set(components), generated)
+    const found = new Map<string, Set<string>>()
+    const add = (key: string, file: string | undefined) => {
+      const chunk = file === undefined ? undefined : byEntry.get(realPath(file))
+      const libraries = chunk ? librariesOf(chunk) : []
+      if (!libraries.length) return
+      const held = found.get(key) ?? new Set<string>()
+      for (const library of libraries) held.add(library)
+      found.set(key, held)
+    }
+    // A slot's pages and intercepting routes render inside the page that owns the slot, so they are held under its name.
+    const visit = (list: RouteRecord[], owner?: string) => {
+      for (const route of list) {
+        const key = owner ?? route.name
+        for (const file of [pageFile(route), route.template, route.error, route.pending]) add(key, file)
+        // A route's not-found component renders only on a miss or a failure below it.
+        for (const file of [route.notFound, route.outletNotFound]) add(`${key}:not-found`, file)
+        for (const slot of Object.values(route.slots ?? {})) {
+          add(key, slot.default)
+          visit(slot.routes, key)
+          visit(slot.intercepts, key)
+        }
+        visit(route.children, owner)
+      }
+    }
+    visit(routes)
+    for (const layout of layouts) add(`layout:${layout.name}`, layout.file)
+    add(":not-found", notFound)
+    // What every page may render: the app root, the plugins and the app modules, which hold the error page.
+    for (const file of [root, ...plugins]) add("root", file)
+    for (const chunk of [appChunk, byEntry.get(ERROR_PAGE_INPUT)]) {
+      const libraries = chunk ? librariesOf(chunk) : []
+      if (libraries.length) found.set("root", new Set([...(found.get("root") ?? []), ...libraries]))
+    }
+    for (const [key, libraries] of found) onForeign?.(key, [...libraries].sort())
+    if (found.size) manifest.foreignIslands = [...found.keys()]
   }
   if (!stylesOnly) manifest.chunks = chunkTable(outputs, named, entry, url, chunkURLs)
   return manifest
+}
+
+/** The values `of` gives the inputs of a chunk and of the chunks it imports, statically or dynamically but for a chunk of `stops`, never through one of `walls`, sorted, each once. */
+function reachedValues(
+  outputs: Bun.BuildMetafile["outputs"],
+  of: (input: string) => string | undefined,
+  stops: ReadonlySet<string>,
+  walls: ReadonlySet<string>,
+): (chunk: string) => string[] {
+  const own = new Map<string, string[]>()
+  const ownValues = (path: string) => {
+    let values = own.get(path)
+    if (values === undefined)
+      own.set(path, (values = Object.keys(outputs[path]?.inputs ?? {}).flatMap((input) => of(input) ?? [])))
+    return values
+  }
+  return (chunk) => {
+    const found = new Set<string>()
+    const seen = new Set([chunk])
+    const queue = [chunk]
+    for (let at = 0; at < queue.length; at++) {
+      for (const value of ownValues(queue[at]!)) found.add(value)
+      for (const dependency of outputs[queue[at]!]?.imports ?? [])
+        if (
+          !seen.has(dependency.path) &&
+          !walls.has(dependency.path) &&
+          (dependency.kind === "import-statement" ||
+            (dependency.kind === "dynamic-import" && !stops.has(dependency.path)))
+        ) {
+          seen.add(dependency.path)
+          queue.push(dependency.path)
+        }
+    }
+    return [...found].sort()
+  }
 }
 
 /** Every file in `named` and every file they reach through static imports but `entry`, in chunk specifier order, with the positions of each one's direct static imports. */
@@ -319,6 +417,7 @@ export function cssKeys(manifest: Manifest): Record<string, string> {
   }
   add("app", manifest.app?.css)
   add("root", manifest.root?.css)
+  for (const [key, chunk] of Object.entries(manifest.islands?.chunks ?? {})) add(key, chunk.css)
   for (const [name, layout] of Object.entries(manifest.layouts ?? {})) add(`layout/${name}`, layout.css)
   for (const [name, route] of Object.entries(manifest.routes)) add(`route/${name}`, route.css)
   for (const [name, boundary] of Object.entries(manifest.boundaries ?? {})) add(`error/${name}`, boundary.css)

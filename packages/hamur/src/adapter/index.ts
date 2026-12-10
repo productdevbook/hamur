@@ -31,8 +31,25 @@ export {
   whenTriggered,
 } from "../app/hydrate-on.ts"
 export type { HydrateOn, HydrateOnOptions } from "../app/hydrate-on.ts"
-export { ISLAND_ELEMENT, renderIsland, SLOT_ELEMENT } from "../app/island.ts"
-export type { HamurIslandDirectives, IslandOn, IslandPersist, IslandRender, IslandSlot } from "../app/island.ts"
+export {
+  connectIslands,
+  ISLAND_ELEMENT,
+  islandAttributes,
+  islandReference,
+  islandReferenceKey,
+  isIslandReference,
+  renderIsland,
+  SLOT_ELEMENT,
+} from "../app/island.ts"
+export type {
+  HamurIslandDirectives,
+  IslandComponent,
+  IslandLibraryName,
+  IslandOn,
+  IslandPersist,
+  IslandRender,
+  IslandSlot,
+} from "../app/island.ts"
 export { SERVER_ISLAND_ELEMENT, renderServerIsland, serverIslandProps } from "../app/server-island.ts"
 export type { ServerIslandRender } from "../app/server-island.ts"
 export type { SvgCode } from "./svg.ts"

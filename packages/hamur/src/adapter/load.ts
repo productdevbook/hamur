@@ -145,36 +145,23 @@ export async function loadAdapter(
 }
 
 /**
- * The adapters of `experimental.islands.libraries`, each loaded and peer-checked as the app's own; a library whose adapter is
- * not installed, one without `islandEntry`, and two that compile one extension are load errors.
+ * The adapters of `experimental.islandLibraries`, each loaded and peer-checked as the app's own; a library whose adapter is
+ * not installed and one without `islandEntry` are load errors.
  */
 export async function loadIslandLibraries(rootDir: string, libraries: readonly string[]): Promise<Adapter[]> {
   const adapters: Adapter[] = []
   for (const library of libraries) {
-    if (library === "angular")
-      throw new ConfigError(
-        "HAMUR_E1307",
-        'experimental.islands.libraries lists angular: Angular islands need framework "angular"',
-      )
     if (!canResolve(`@hamur/adapter-${library}/adapter`, rootDir))
       throw new ConfigError(
         "HAMUR_E1307",
-        `@hamur/adapter-${library} is not installed; experimental.islands.libraries lists ${library}`,
+        `@hamur/adapter-${library} is not installed; experimental.islandLibraries lists ${library}`,
       )
     const adapter = await loadAdapter(rootDir, library)
     if (!adapter.islandEntry)
       throw new ConfigError(
         "HAMUR_E1307",
-        `experimental.islands.libraries lists ${library}, whose adapter renders no islands`,
+        `experimental.islandLibraries lists ${library}, whose adapter renders no islands`,
       )
-    for (const earlier of adapters) {
-      const shared = earlier.extensions.find((extension) => adapter.extensions.includes(extension))
-      if (shared)
-        throw new ConfigError(
-          "HAMUR_E1308",
-          `experimental.islands.libraries lists ${earlier.name} and ${library}, which both compile ${shared}; an island file could be either`,
-        )
-    }
     adapters.push(adapter)
   }
   return adapters

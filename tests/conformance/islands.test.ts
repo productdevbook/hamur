@@ -300,12 +300,12 @@ describe("islands · html with react and svelte islands", () => {
     const html = plain(await app.html("/"))
     expect(html).toMatch(
       new RegExp(
-        `${islandTag("i0", "ReactCounter", "react", "load", true)}[\\s\\S]*?<button[^>]*id="react-counter"[^>]*>React 2</button>[\\s\\S]*?</hamur-island>`,
+        `${islandTag("i0", "react/ReactCounter", "react", "load", true)}[\\s\\S]*?<button[^>]*id="react-counter"[^>]*>React 2</button>[\\s\\S]*?</hamur-island>`,
       ),
     )
     expect(html).toMatch(
       new RegExp(
-        `${islandTag("i1", "SvelteCounter", "svelte", "load", true)}[\\s\\S]*?<button[^>]*id="svelte-counter"[^>]*>Svelte 3</button>[\\s\\S]*?</hamur-island>`,
+        `${islandTag("i1", "svelte/SvelteCounter", "svelte", "load", true)}[\\s\\S]*?<button[^>]*id="svelte-counter"[^>]*>Svelte 3</button>[\\s\\S]*?</hamur-island>`,
       ),
     )
     expect(html).toMatch(
@@ -324,8 +324,8 @@ describe("islands · html with react and svelte islands", () => {
         .sort(),
     ).toEqual([
       "#hamur-chunk/islands/HtmlCounter",
-      "#hamur-chunk/islands/ReactCounter",
-      "#hamur-chunk/islands/SvelteCounter",
+      "#hamur-chunk/islands/react/ReactCounter",
+      "#hamur-chunk/islands/svelte/SvelteCounter",
     ])
   })
 
@@ -362,10 +362,12 @@ describe("islands · html with react and svelte islands", () => {
     expect(holding.some((file) => reached.has(file))).toBe(false)
   })
 
-  test("K113 · in any other adapter, experimental.islands.libraries fails at load", async () => {
-    await expect(buildFixture("islands-html-mixed", { framework: "react" })).rejects.toThrow(
-      "experimental.islands.libraries is only for html apps",
-    )
+  test("K113 · the old experimental.islands.libraries fails at load and names the new key", async () => {
+    await expect(
+      buildFixture("islands-html-mixed", {
+        config: { experimental: { islands: { libraries: ["react", "svelte"] } } } as never,
+      }),
+    ).rejects.toThrow("experimental.islands.libraries moved to experimental.islandLibraries")
   })
 })
 
@@ -381,12 +383,12 @@ describe("islands · html with preact and svelte islands", () => {
     const html = plain(await app.html("/"))
     expect(html).toMatch(
       new RegExp(
-        `${islandTag("i0", "PreactCounter", "preact", "load", true)}[\\s\\S]*?<button[^>]*id="preact-counter"[^>]*>Preact 2</button>[\\s\\S]*?</hamur-island>`,
+        `${islandTag("i0", "preact/PreactCounter", "preact", "load", true)}[\\s\\S]*?<button[^>]*id="preact-counter"[^>]*>Preact 2</button>[\\s\\S]*?</hamur-island>`,
       ),
     )
     expect(html).toMatch(
       new RegExp(
-        `${islandTag("i1", "SvelteCounter", "svelte", "load", true)}[\\s\\S]*?<button[^>]*id="svelte-counter"[^>]*>Svelte 3</button>[\\s\\S]*?</hamur-island>`,
+        `${islandTag("i1", "svelte/SvelteCounter", "svelte", "load", true)}[\\s\\S]*?<button[^>]*id="svelte-counter"[^>]*>Svelte 3</button>[\\s\\S]*?</hamur-island>`,
       ),
     )
     expect(await filesHolding(join(app.root, ".output"), "react.transitional.element")).toEqual([])

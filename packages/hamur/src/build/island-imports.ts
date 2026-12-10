@@ -1,0 +1,112 @@
+import { existsSync, readFileSync } from "node:fs"
+import { dirname, join, relative, sep } from "node:path"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { slashPath } from "../shared/slash-path.ts"
+import type { HamurContext } from "./context.ts"
+import { fileLibraries } from "./island-plugins.ts"
+import { foreignIslands } from "./islands.ts"
+import { sourceDirs } from "./layers.ts"
+import { realPath } from "./paths.ts"
+import type { ChainStep } from "./transform-chain.ts"
+
+const SPECIFIERS = /(?:\bfrom\s*|\bimport\s*\(?\s*)(["'])([^"'\n]+)\1/g
+const COMPONENT = /\.(?:[jt]sx|vue|svelte)$/
+const EXTENSION = /\.[cm]?[jt]sx?$|\.vue$|\.svelte$/
+
+/** The `package.json` `imports` key of `root` whose target is `./<srcDir>/*`, as its prefix (`#app/`); `undefined` without one. */
+export function srcImportsKey(root: string, srcDir: string): string | undefined {
+  const file = join(root, "package.json")
+  if (!existsSync(file)) return undefined
+  let imports: Record<string, unknown> = {}
+  try {
+    imports = (JSON.parse(readFileSync(file, "utf8")) as { imports?: Record<string, unknown> }).imports ?? {}
+  } catch {
+    return undefined
+  }
+  const wanted = `./${slashPath(relative(root, srcDir))}/*`
+  for (const [key, target] of Object.entries(imports)) {
+    const value = typeof target === "string" ? target : (target as { default?: unknown } | null)?.default
+    if (key.endsWith("/*") && value === wanted) return key.slice(0, -1)
+  }
+  return undefined
+}
+
+/**
+ * The check of imports across a library folder: from outside it only its islands, by the `imports` specifier without an
+ * extension; from inside it no app file another library compiles.
+ */
+export function islandImportsStep(hamur: HamurContext): ChainStep {
+  const { rootDir } = hamur.options
+  const libraries = fileLibraries(hamur)
+  const islands = new Map(
+    foreignIslands(hamur).flatMap((entry) =>
+      [...new Set([entry.file, realPath(entry.file)])].map((file) => [file, entry]),
+    ),
+  )
+  const srcDirs = sourceDirs(hamur.options).flatMap(({ srcDir }) => [...new Set([srcDir, realPath(srcDir)])])
+  const keys = new Map<string, string | undefined>()
+  const keyOf = (root: string, srcDir: string) => {
+    if (!keys.has(srcDir)) keys.set(srcDir, srcImportsKey(root, srcDir))
+    return keys.get(srcDir)
+  }
+  const realRoot = realPath(rootDir)
+  const shown = (file: string) => slashPath(relative(file.startsWith(`${realRoot}${sep}`) ? realRoot : rootDir, file))
+  return {
+    name: "hamur:island-imports",
+    check: true,
+    files: /\.(?:[cm]?[jt]sx?|vue|svelte)$/,
+    sees: (path, namespace) =>
+      namespace === "file" &&
+      !path.includes(`${sep}node_modules${sep}`) &&
+      srcDirs.some((dir) => path.startsWith(`${dir}${sep}`)),
+    transform(code, { path, source }) {
+      const from = libraries.folderOf(path)
+      for (const found of (source ?? code).matchAll(SPECIFIERS)) {
+        const specifier = found[2]!
+        if (!/^[.#/]/.test(specifier)) continue
+        let file: string
+        try {
+          file = realPath(Bun.resolveSync(specifier, dirname(path)))
+        } catch {
+          continue
+        }
+        const to = libraries.folderOf(file)
+        if (to && to.library !== from?.library) {
+          const island = islands.get(file)
+          const folder = `${shown(to.dir)}/`
+          if (!island)
+            throw new DiagnosticError(
+              "HAMUR_E1354",
+              `${shown(path)} imports ${shown(file)}, which is not an island; from outside ${folder} only its islands are imported`,
+            )
+          if (/^[./]/.test(specifier) || EXTENSION.test(specifier)) {
+            const layer = sourceDirs(hamur.options).find(({ srcDir }) => to.dir.startsWith(`${srcDir}${sep}`))
+            const srcDir = layer?.srcDir ?? hamur.options.srcDir
+            const root =
+              [hamur.options.rootDir, ...hamur.options.layers.map((entry) => entry.rootDir)].find((dir) =>
+                srcDir.startsWith(`${dir}${sep}`),
+              ) ?? rootDir
+            const key = keyOf(root, srcDir)
+            const name = slashPath(relative(srcDir, island.file)).replace(EXTENSION, "")
+            const head = `${shown(path)} imports ${shown(island.file)} as ${JSON.stringify(specifier)}; `
+            throw new DiagnosticError(
+              "HAMUR_E1355",
+              key
+                ? `${head}import an island of another library as "${key}${name}", without an extension`
+                : `${head}add "#${slashPath(relative(root, srcDir))}/*": "./${slashPath(relative(root, srcDir))}/*" to imports in package.json and import it as "#${slashPath(relative(root, srcDir))}/${name}"`,
+            )
+          }
+          continue
+        }
+        if (!from || to || !COMPONENT.test(file)) continue
+        const library = libraries.of(file)
+        if (library !== undefined && library !== from.library)
+          throw new DiagnosticError(
+            "HAMUR_E1356",
+            `${shown(path)} imports ${shown(file)}, a ${library} file; a ${from.library} island imports its own folder, packages and files of no library`,
+          )
+      }
+      return undefined
+    },
+  }
+}

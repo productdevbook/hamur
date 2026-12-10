@@ -19,6 +19,7 @@ import { pageOf } from './lib/pages'
 import { watchStaleChunks } from './lib/stale'
 import type { Route } from './+types/root'
 import { THEME_SCRIPT } from './lib/theme'
+import { uiSearchEntries } from './lib/ui-search.server'
 import '@fontsource-variable/inter/opsz.css'
 import '../../ui-showcase/src/examples.css'
 import './shell.css'
@@ -170,6 +171,11 @@ function structuredData(path: string, share: Share & { image: string }) {
 
 /** JSON in a script element: `<` escaped so no text in it can close the element. */
 const jsonScript = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c')
+
+/** The `/ui` pages for the shell's search, on every page (empty without the section). */
+export async function loader() {
+  return { ui: uiSearchEntries() }
+}
 
 export function Layout({ children }: { children: ReactNode }) {
   const path = pathOf(useLocation().pathname)

@@ -7,6 +7,8 @@
 import { COMPONENT_HEADINGS, parseFile, type MdFile } from './md'
 
 export type Fw = 'react' | 'vue' | 'svelte' | 'angular' | 'solid'
+/** A framework the API data names props in: the five, and Web (`frameworks.web` of each prop). */
+export type ApiFw = Fw | 'web'
 /** Every framework the measurements know, in the order of `history.json`. */
 export const METRIC_FWS: { id: Fw; label: string }[] = [
   { id: 'react', label: 'React' },
@@ -28,7 +30,7 @@ interface PropData {
   required: boolean
   description: string
   kind: 'prop' | 'event'
-  frameworks: Partial<Record<Fw, Channel | null>>
+  frameworks: Partial<Record<ApiFw, Channel | null>>
 }
 interface Attr {
   name: string
@@ -39,7 +41,9 @@ export interface PartData {
   export: string
   description: string
   props: PropData[]
-  frameworkOnly: Partial<Record<Fw, { name: string; reason: string }[]>>
+  frameworkOnly: Partial<Record<ApiFw, { name: string; reason: string }[]>>
+  /** The custom element the part is on Web: `hamur-dialog-backdrop`. */
+  element?: string
   dataAttributes: Attr[]
   cssVariables: Attr[]
 }
@@ -173,7 +177,7 @@ export const loadContent = (id: string) =>
 export const kebab = (name: string) => name.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)
 
 /** How a prop is written in a framework: `default-open`, `@open-change`, `[modal]`, `(openChange)`. */
-export function propName(prop: PropData, fw: Fw) {
+export function propName(prop: PropData, fw: ApiFw) {
   const channel = prop.frameworks[fw]
   if (!channel) return prop.name
   const { name, via } = channel
@@ -188,15 +192,18 @@ export function propName(prop: PropData, fw: Fw) {
       return `[${name}]`
     case 'prop':
       return fw === 'vue' ? kebab(name) : name
+    case 'property':
+      return fw === 'web' ? `.${name}` : name
     default:
       return name
   }
 }
 /** A prop's name in the framework, or null when the framework does not have it. */
-export const hasProp = (prop: PropData, fw: Fw) => fw === 'react' || !!prop.frameworks[fw]
+export const hasProp = (prop: PropData, fw: ApiFw) => fw === 'react' || !!prop.frameworks[fw]
 
 /** `Dialog.Root`, or `hamurDialogRoot` for Angular; a one-part component is its own name. */
-export function partTitle(component: string, part: string, fw: Fw) {
+export function partTitle(component: string, part: string, fw: ApiFw, element?: string) {
+  if (fw === 'web' && element) return `<${element}>`
   if (fw === 'angular') return part === component ? `hamur${component}` : `hamur${component}${part}`
   return part === component ? component : `${component}.${part}`
 }

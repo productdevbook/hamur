@@ -116,7 +116,7 @@ export async function renderComponent(
   component: unknown,
   props: Record<string, unknown>,
   ctx: ComponentRenderContext,
-): Promise<{ html: string }> {
+): Promise<{ html: string; head: string }> {
   // `renderIsland` calls this inside the page's synchronous render, and Solid keeps one render context at a time.
   await Promise.resolve()
   await lazyModules()
@@ -129,7 +129,11 @@ export async function renderComponent(
         onError: onErrorOf(ctx.app),
       }),
     )
-    return { html }
+    // A page of another library has no hydration script of Solid's, which the island hydrates with.
+    const head = generateHydrationScript(ctx.nonce ? { nonce: ctx.nonce } : {})
+    const hydration = ctx.scriptHashes && head.match(/^<script>([\s\S]*?)<\/script>/)?.[1]
+    if (hydration) ctx.scriptHashes!.push(await cspHash(hydration))
+    return { html, head }
   } catch (error) {
     throw redirectOf(error) ?? error
   }

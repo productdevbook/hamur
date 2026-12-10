@@ -1,0 +1,43 @@
+{
+  "name": "@hamur/emoji-data",
+  "version": "0.1.0",
+  "description": "Emoji names, keywords, groups and skin tones per locale, generated from Unicode emoji-test.txt and the CLDR annotations.",
+  "license": "MIT AND Unicode-3.0",
+  "keywords": [
+    "emoji",
+    "unicode",
+    "cldr",
+    "i18n",
+    "emoji-picker"
+  ],
+  "author": "productdevbook",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/productdevbook/hamur.git",
+    "directory": "packages/ui-emoji-data"
+  },
+  "homepage": "https://hamur.dev",
+  "bugs": {
+    "url": "https://github.com/productdevbook/hamur/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/data/*.ts"
+  },
+  "scripts": {
+    "generate": "bun scripts/generate.ts",
+    "build": "bun scripts/generate.ts && tsdown && bun ../../scripts/ui/release/finalize.ts",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "emojibase-data": "18.0.0",
+    "tsdown": "latest",
+    "typescript": "npm:@typescript/typescript6@6.0.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

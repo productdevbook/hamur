@@ -1,0 +1,8 @@
+{
+  "name": "islands-html-preact",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  }
+}

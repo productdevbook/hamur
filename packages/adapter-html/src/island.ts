@@ -1,6 +1,9 @@
 import {
+  connectIslands,
   DiagnosticError,
   ISLAND_ELEMENT,
+  islandAttributes,
+  isIslandReference,
   SERVER_ISLAND_ELEMENT,
   renderIsland,
   renderServerIsland,
@@ -82,17 +85,22 @@ const attributesOf = (attributes: Record<string, string>): string =>
     )
     .join("")
 
-/** The default export of an `app/islands/**` file of a library in `experimental.islands.libraries`: a component of that library. */
+/** An island of another library, imported from `app/islands/<library>/` by its `imports` specifier (`#app/islands/<library>/<name>`). */
 export type LibraryComponent = object
 
 /**
  * On an island page, `component` rendered as a root of its own inside `<hamur-island>` and hydrated on its own in the browser.
- * A component of a library in `experimental.islands.libraries` is rendered and hydrated by that library's adapter.
+ * An island of a library in `experimental.islandLibraries` is rendered and hydrated by that library's adapter, on any page.
  */
 export function island<P extends object>(component: HtmlIsland<P>, props?: P, options?: IslandOptions): string
 export function island(component: LibraryComponent, props?: Record<string, unknown>, options?: IslandOptions): string
 export function island(component: object, props?: object, options: IslandOptions = {}): string {
   const { app, id } = target("island")
+  if (typeof document !== "undefined" && isIslandReference(component)) {
+    connectIslands(app)
+    const attributes = islandAttributes(component, (props ?? {}) as Record<string, unknown>, options.on, options)
+    return `<${ISLAND_ELEMENT}${attributesOf(attributes)}></${ISLAND_ELEMENT}>`
+  }
   const rendered = renderIsland(
     app,
     id,
