@@ -443,7 +443,10 @@ function sourcesOf(ng: Angular): Map<string, ParsedFile> {
   return parsed
 }
 
-/** One `NgtscProgram` over `roots`, emitted into memory for the files `emits` keeps: real source path to its JavaScript and, with `sourceMap`, its map. */
+/**
+ * One `NgtscProgram` over `roots`, emitted into memory for the files `emits` keeps: real source path to its JavaScript and, with `sourceMap`, its map.
+ * With `diagnose` false the program's errors are not read, which a full check of a large program takes seconds to find.
+ */
 async function emitProgram(
   ng: Angular,
   rootDir: string,
@@ -454,6 +457,7 @@ async function emitProgram(
   parsed?: Map<string, ParsedFile>,
   check?: (program: ts.Program) => Problem[],
   sources: readonly string[] = [],
+  diagnose = true,
 ): Promise<Map<string, AngularEmit>> {
   const files = new Map<string, AngularEmit>()
   const host = compilerHost(ng, options, { rootDir, preprocessStyle, files })
@@ -461,11 +465,13 @@ async function emitProgram(
   if (parsed) reuseSourceFiles(host, parsed, parsedStampOf)
   const program = new ng.cli.NgtscProgram(roots, options, host)
   await program.loadNgStructureAsync()
-  const problems = [
-    ...programErrors(ng, program, rootDir),
-    ...errorsOf(ng, program.getNgSemanticDiagnostics(), rootDir),
-    ...(check?.(program.getTsProgram()) ?? []),
-  ]
+  const problems = diagnose
+    ? [
+        ...programErrors(ng, program, rootDir),
+        ...errorsOf(ng, program.getNgSemanticDiagnostics(), rootDir),
+        ...(check?.(program.getTsProgram()) ?? []),
+      ]
+    : []
   if (problems.length) throw new DiagnosticError("HAMUR_E4605", problems.map((problem) => problem.line).join("\n"))
   // A load file's `#server` pulls `server/` into the program; its emit must not replace the server files in the client build.
   const server = `${real(join(rootDir, "server"))}${sep}`
@@ -520,6 +526,90 @@ function compilerOptions(typescript: typeof ts, ctx: AdapterBuildContext): Angul
   }
 }
 
+/** The options of a `tsconfig.json` that change what the compiler emits, which a source package takes from its own file. */
+const PACKAGE_EMIT_OPTIONS = [
+  "useDefineForClassFields",
+  "experimentalDecorators",
+  "emitDecoratorMetadata",
+  "importHelpers",
+  "noEmitHelpers",
+  "downlevelIteration",
+  "verbatimModuleSyntax",
+  "preserveConstEnums",
+] as const
+
+/** The emit options of the package's own `tsconfig.json`, with the `extends` it names; `undefined` for a package that has none. */
+function packageEmitOptions(typescript: typeof ts, dir: string): ts.CompilerOptions | undefined {
+  const file = join(dir, "tsconfig.json")
+  const config = readConfig(typescript, file)
+  if (!config) return undefined
+  const { options } = typescript.parseJsonConfigFileContent(
+    { ...config, files: [], include: [] },
+    typescript.sys,
+    dir,
+    undefined,
+    file,
+  )
+  return {
+    ...Object.fromEntries(PACKAGE_EMIT_OPTIONS.map((name) => [name, options[name]])),
+    ...(options.target === undefined ? {} : { target: options.target }),
+  }
+}
+
+interface PackageEmit {
+  stamp: string
+  files: Map<string, AngularEmit>
+}
+
+/**
+ * Emits the decorated files of each Angular package linked in source under the emit options of that package's own
+ * `tsconfig.json`, in a program of its own: the options of a program apply to every file in it, and a class field set from a
+ * base constructor is only kept when `useDefineForClassFields` is what the package was written for. `files` holds the app
+ * program's emit, whose entries of these files are replaced. In `hamur dev` (`dev`) the errors of these programs are not read and
+ * a package whose files did not change keeps its last emit.
+ */
+async function emitPackages(
+  ng: Angular,
+  ctx: AdapterBuildContext,
+  options: AngularCli.CompilerOptions,
+  files: Map<string, AngularEmit>,
+  parsed: Map<string, ParsedFile> | undefined,
+  dev?: { cache: Map<string, PackageEmit>; modified: boolean },
+): Promise<void> {
+  const packages = sourceDirs(ctx)
+  for (const prefix of packages) {
+    const own = packageEmitOptions(ng.ts, prefix.slice(0, -1))
+    if (!own) continue
+    const roots = [...files.keys()].filter((file) => file.startsWith(prefix))
+    if (!roots.length) continue
+    const stamp = roots
+      .map((file) => `${file}:${stampOf(file)}`)
+      .sort()
+      .join("\n")
+    let emitted = dev && !dev.modified ? dev.cache.get(prefix) : undefined
+    if (emitted?.stamp !== stamp) {
+      const packageOptions = { ...options, ...own }
+      emitted = {
+        stamp,
+        files: await emitProgram(
+          ng,
+          ctx.rootDir,
+          roots,
+          packageOptions,
+          ctx.preprocessStyle,
+          (file, text) => file.startsWith(prefix) && DECORATED.test(text),
+          packageOptions.target === options.target ? parsed : undefined,
+          undefined,
+          packages,
+          !dev,
+        ),
+      }
+      dev?.cache.set(prefix, emitted)
+    }
+    for (const [file, emit] of emitted.files) files.set(file, emit)
+  }
+}
+
 const programs = new Map<string, { stamp: string; files: Promise<Map<string, AngularEmit>> }>()
 
 /**
@@ -538,19 +628,23 @@ export function angularProgram(ctx: AdapterBuildContext): Promise<Map<string, An
   const hit = programs.get(key)
   if (hit?.stamp === stamp) return hit.files
   const emits = emitScope(ctx)
-  const files = loadAngular(ctx.rootDir).then((ng) =>
-    emitProgram(
+  const files = loadAngular(ctx.rootDir).then(async (ng) => {
+    const options = compilerOptions(ng.ts, ctx)
+    const parsed = ctx.dev ? undefined : sourcesOf(ng)
+    const emitted = await emitProgram(
       ng,
       ctx.rootDir,
       roots,
-      compilerOptions(ng.ts, ctx),
+      options,
       ctx.preprocessStyle,
       emits,
-      ctx.dev ? undefined : sourcesOf(ng),
+      parsed,
       (program) => defaultExportErrors(ng.ts, program, ctx.rootDir, roots),
       sourceDirs(ctx),
-    ),
-  )
+    )
+    await emitPackages(ng, ctx, options, emitted, parsed)
+    return emitted
+  })
   programs.set(key, { stamp, files })
   return files
 }
@@ -632,6 +726,8 @@ export class AngularDevProgram {
   private readonly sources: string[]
   private readonly emits: (path: string, text: string) => boolean
   private readonly files = new Map<string, AngularEmit>()
+  /** The last emit of each Angular package linked in source, by folder. */
+  private readonly packages = new Map<string, PackageEmit>()
   /** Real path of each source file of the program to the text it compiled. */
   private readonly texts = new Map<string, string>()
   /** Real path of each source file of the program to its name there. */
@@ -830,6 +926,10 @@ export class AngularDevProgram {
       ...defaultExportErrors(ng.ts, program.getTsProgram(), this.ctx.rootDir, roots),
     ]
     emitOnly(program, (path, text) => this.emits(path, text))
+    await emitPackages(ng, this.ctx, options, written, this.sourceFiles, {
+      cache: this.packages,
+      modified: modified.length > 0,
+    })
     this.program = program
     this.emitted = [...written.keys()].filter((file) => this.texts.has(file))
     for (const file of this.emitted) this.files.set(file, written.get(file)!)

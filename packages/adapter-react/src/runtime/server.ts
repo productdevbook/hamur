@@ -90,8 +90,8 @@ export async function render(ctx: RenderContext): Promise<RenderResult> {
       if (ctx.nonce) options.nonce = ctx.nonce
       if (import.meta.react?.identifierPrefix !== undefined)
         options.identifierPrefix = import.meta.react.identifierPrefix
-      // A hash document allows no boundary script and a script-free page has none, so no boundary may be outlined into one, whatever its size.
-      if (ctx.scriptHashes || bare) options.progressiveChunkSize = Infinity
+      // A document sent whole is complete when it leaves, a hash document allows no boundary script and a script-free page has none, so no boundary may be outlined into one, whatever its size.
+      if (!ctx.stream || ctx.scriptHashes || bare) options.progressiveChunkSize = Infinity
       const stream = await renderToReadableStream(element, options)
       if (!ctx.stream) await stream.allReady
       if (redirected) {
