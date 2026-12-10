@@ -174,13 +174,11 @@ export async function hydrateElement(
   adapter: AdapterIslandEntry | (() => Promise<AdapterIslandEntry>),
   shared: SharedIslandContext | (() => SharedIslandContext),
   load: LoadIsland = (specifier) => import(specifier),
-  styles?: (key: string) => Promise<void>,
+  { fresh = false, styles }: { fresh?: boolean; styles?: (key: string) => Promise<void> } = {},
 ): Promise<void> {
   const specifier = el.getAttribute("component")
   if (!specifier) return
   const on = el.getAttribute("on") ?? "load"
-  // An element the page made after a navigation holds no server HTML, so it is mounted whatever its directive.
-  const fresh = el.getAttribute("ssr") === null
   // The server HTML shows these props: an island hydrates with them, and a later change of the attribute is an update.
   const initial = el.getAttribute("props")
   // Read as the element connects, before any island hydrates and changes the nodes inside its slot.
@@ -358,8 +356,10 @@ export function defineIslands(
   let uids = 0
   const started = new WeakMap<Element, Promise<void>>()
   const start = (el: Element) => {
-    const running = hydrateElement(el, entryOf(el), contextOf, load, linkStyles).catch((error: unknown) =>
-      logClient("error", error),
+    // An element the page made after a navigation holds no server HTML, so it is mounted whatever its directive.
+    const fresh = el.getAttribute("ssr") === null
+    const running = hydrateElement(el, entryOf(el), contextOf, load, { fresh, styles: linkStyles }).catch(
+      (error: unknown) => logClient("error", error),
     )
     started.set(el, running)
   }
