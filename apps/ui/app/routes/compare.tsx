@@ -15,7 +15,7 @@ import { data as routeData, useLoaderData, useNavigate } from 'react-router'
 import { track } from '../../../ui-showcase/src/api'
 import { loadExample } from '../../../ui-showcase/src/example-files'
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
-import { fileOf, frameworks, type FrameworkInfo } from '../../../ui-showcase/src/site'
+import { fileOf, frameworks } from '../../../ui-showcase/src/site'
 import {
   DocsLayout,
   useFrameworkParam,
@@ -38,6 +38,7 @@ import {
   type Tile,
 } from '../lib/compare'
 import { kib, nf, partTitle, type Fw } from '../lib/data'
+import { isWeb } from '../lib/web'
 import { highlightThemed } from '../lib/highlight'
 import {
   NOT_MEASURED,
@@ -121,6 +122,7 @@ const Dot = ({ id }: { id: string }) => (
 export default function ComparePage() {
   const info = useLoaderData<typeof loader>() as CompareData
   const [fw, setFramework] = useFrameworkParam()
+  const shown = isWeb(fw) ? frameworks[0] : fw
   return (
     <DocsLayout
       framework={fw}
@@ -130,8 +132,8 @@ export default function ComparePage() {
     >
       <Head info={info} fw={fw} />
       <Compare info={info} />
-      <CodeSection info={info} fw={fw.id as Fw} setFramework={setFramework} />
-      <MetricsSection info={info} fw={fw.id as Fw} />
+      <CodeSection info={info} fw={shown.id as Fw} setFramework={setFramework} />
+      <MetricsSection info={info} fw={shown.id as Fw} />
       <NamingSection info={info} />
       <Pager info={info} fw={fw.id} />
     </DocsLayout>
@@ -140,7 +142,7 @@ export default function ComparePage() {
 
 /* The head: eyebrow, title with the picker, the lead and the way back. */
 
-function Head({ info, fw }: { info: CompareData; fw: FrameworkInfo }) {
+function Head({ info, fw }: { info: CompareData; fw: { id: string } }) {
   return (
     <header className="cx-head">
       <p className="u-row u-eyebrow">

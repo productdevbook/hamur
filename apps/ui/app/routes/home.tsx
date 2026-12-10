@@ -9,9 +9,9 @@ import { Tabs } from '@hamur/ui-react/tabs'
 import { useEffect, useRef, useState } from 'react'
 import { useLoaderData, useNavigate } from 'react-router'
 import sponsorsData from '../../../../scripts/ui/reports/sponsors.json'
-import { loadExample } from '../../../ui-showcase/src/example-files'
+import { loadExample, readExample } from '../../../ui-showcase/src/example-files'
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
-import { frameworks, type FrameworkInfo } from '../../../ui-showcase/src/site'
+import { frameworks } from '../../../ui-showcase/src/site'
 import {
   CiSponsor,
   DocsLayout,
@@ -25,7 +25,7 @@ import { setPlayFor } from '../lib/play'
 import { runtimeVersion } from '../lib/runtimes'
 import { hrefOf } from '../lib/sections'
 import { reloadIfStale } from '../lib/stale'
-import { hasWebExample, webFramework } from '../lib/web'
+import { hasWebExample, isWeb, mountWeb, webFramework, type DocsFramework } from '../lib/web'
 import '../lib/home.css'
 
 const DESCRIPTION =
@@ -103,7 +103,7 @@ export default function Home() {
   )
 }
 
-function Hero({ fw, stars }: { fw: FrameworkInfo; stars: number | null }) {
+function Hero({ fw, stars }: { fw: DocsFramework; stars: number | null }) {
   const [copied, setCopied] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -217,20 +217,31 @@ const DEMOS = [
   { label: 'Dialog', file: 'Dialog' },
 ]
 
-function Preview({ fw, setFramework }: { fw: FrameworkInfo; setFramework: (id: string) => void }) {
+function Preview({ fw, setFramework }: { fw: DocsFramework; setFramework: (id: string) => void }) {
   const hosts = useRef<(HTMLDivElement | null)[]>([])
   const [ms, setMs] = useState<number | null>(null)
 
   useEffect(() => {
-    const fwId = fw.id as Fw
     const boxes = hosts.current.slice(0, DEMOS.length)
     const cleanups: (() => void)[] = []
     let live = true
     setMs(null)
-    // A docs page may have left its playground props for this framework.
-    setPlayFor(fwId, {})
     const start = performance.now()
-    void (async () => {
+    const run = async () => {
+      if (isWeb(fw)) {
+        const sources = await Promise.all(DEMOS.map((demo) => readExample(fw, demo.file)))
+        for (const [i, html] of sources.entries()) {
+          const box = boxes[i]
+          if (!live || !box) return
+          const target = document.createElement('div')
+          target.className = 'hp-host'
+          box.replaceChildren(target)
+          cleanups.push(await mountWeb(target, html))
+        }
+        return
+      }
+      // A docs page may have left its playground props for this framework.
+      setPlayFor(fw.id as Fw, {})
       const [{ mounters }, ...loaded] = await Promise.all([
         import('../../../ui-showcase/src/mount'),
         ...DEMOS.map((demo) => loadExample(fw, demo.file)),
@@ -244,8 +255,10 @@ function Preview({ fw, setFramework }: { fw: FrameworkInfo; setFramework: (id: s
         const cleanup = await mounters[fw.id](target, Component)
         cleanups.push(cleanup)
       }
-      if (live) setMs(Math.round(performance.now() - start))
-    })().catch((error) => reloadIfStale(error) || console.error(error))
+    }
+    void run()
+      .then(() => live && setMs(Math.round(performance.now() - start)))
+      .catch((error) => reloadIfStale(error) || console.error(error))
     return () => {
       live = false
       // Unmount after React's commit: a React example's root cannot unmount synchronously while
@@ -260,7 +273,7 @@ function Preview({ fw, setFramework }: { fw: FrameworkInfo; setFramework: (id: s
     <section aria-label="Live preview" className="u-card u-mt hp-preview">
       <Tabs.Root value={fw.id} onValueChange={(v) => v !== fw.id && setFramework(String(v))}>
         <Tabs.List className="u-tabs" aria-label="Framework">
-          {frameworks.map((f) => (
+          {[...frameworks, webFramework].map((f) => (
             <Tabs.Tab key={f.id} value={f.id} className="u-row u-tab">
               <span className="ds-dot" style={{ background: f.color }} aria-hidden="true" />
               {f.label}
@@ -290,9 +303,7 @@ function Preview({ fw, setFramework }: { fw: FrameworkInfo; setFramework: (id: s
             <span aria-hidden="true" className="ds-live" />
             <span>
               Rendered by{' '}
-              <b>
-                {fw.label} {runtimeVersion[fw.id]}
-              </b>
+              <b>{isWeb(fw) ? 'Web Components' : `${fw.label} ${runtimeVersion[fw.id]}`}</b>
               {ms != null && ` · mounted in ${ms} ms`}
             </span>
           </p>
@@ -302,7 +313,7 @@ function Preview({ fw, setFramework }: { fw: FrameworkInfo; setFramework: (id: s
   )
 }
 
-function Adapters({ fw, tests }: { fw: FrameworkInfo; tests: Record<string, number | null> }) {
+function Adapters({ fw, tests }: { fw: DocsFramework; tests: Record<string, number | null> }) {
   return (
     <section aria-labelledby="frameworks">
       <h2 id="frameworks" className="u-h2">
@@ -333,7 +344,11 @@ function Adapters({ fw, tests }: { fw: FrameworkInfo; tests: Record<string, numb
           </li>
         ))}
         <li>
-          <a href="/components" className="hp-adapter">
+          <a
+            href={`/components?framework=${webFramework.id}`}
+            className="hp-adapter"
+            data-current={isWeb(fw) || undefined}
+          >
             <span className="u-row hp-adapter-name">
               <span
                 className="ds-dot"
@@ -356,7 +371,7 @@ function Adapters({ fw, tests }: { fw: FrameworkInfo; tests: Record<string, numb
   )
 }
 
-function Components({ fw }: { fw: FrameworkInfo }) {
+function Components({ fw }: { fw: DocsFramework }) {
   return (
     <section aria-labelledby="components">
       <h2 id="components" className="u-h2">
