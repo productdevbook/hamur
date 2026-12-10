@@ -175,7 +175,7 @@ describe('Menubar smoke: payload', () => {
     ]
   }
 
-  it.skipIf(isJSDOM)('reopens a payload menu by click after a hover hand-off (#2222)', async () => {
+  it.skipIf(isJSDOM)('reopens a payload menu by click after a hover hand-off (mui/base-ui#2222)', async () => {
     await render(PayloadHost)
     const { userEvent: user } = await import('vitest/browser')
     const file = screen.getByTestId('file-trigger')
@@ -199,7 +199,7 @@ describe('Menubar smoke: payload', () => {
   })
 
   it.skipIf(isJSDOM)(
-    'keeps a nested menu open on a closeOnClick=false item after a hover hand-off (#2092)',
+    'keeps a nested menu open on a closeOnClick=false item after a hover hand-off (mui/base-ui#2092)',
     async () => {
       await render(PayloadHost)
       const { userEvent: user } = await import('vitest/browser')

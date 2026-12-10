@@ -1,3 +1,4 @@
+// Issue numbers in this file are mui/base-ui's: the test titles are upstream's.
 /**
  * The divergences of Menu, ContextMenu, Menubar, NavigationMenu and Spotlight (BN-557, batch 40), by
  * the reasons of `divergences.ts`. A name is a fragment of the full test name.

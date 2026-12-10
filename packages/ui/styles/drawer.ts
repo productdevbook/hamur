@@ -1,4 +1,4 @@
-// shadcn base-vega `drawer` (test/fixtures/shadcn/drawer.json, fetched 2026-11-06), which is
+// shadcn base-vega `drawer` (packages/ui/test/fixtures/shadcn/drawer.json, fetched 2026-11-06), which is
 // already built on Base UI's Drawer, not vaul: the classes read Base UI's `data-swipe-direction`,
 // `data-swiping`, `data-nested-drawer-open`, `data-nested-drawer-swiping`, `data-starting-style`,
 // `data-ending-style` and `--drawer-*` variables unchanged. `data-swipe-axis`, `data-snap-points`

@@ -1,4 +1,4 @@
-// shadcn base-vega `alert-dialog` (test/fixtures/shadcn/alert-dialog.json, fetched 2026-11-05).
+// shadcn base-vega `alert-dialog` (packages/ui/test/fixtures/shadcn/alert-dialog.json, fetched 2026-11-05).
 // State is styled with Base UI's `data-open` and `data-closed`; `data-size` is the content's own
 // attribute. The title's `cn-font-heading` placeholder is left out, as in `dialog` (BN-309).
 

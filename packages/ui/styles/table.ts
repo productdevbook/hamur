@@ -1,4 +1,4 @@
-// shadcn base-vega `table` (test/fixtures/shadcn/table.json, fetched 2026-11-05).
+// shadcn base-vega `table` (packages/ui/test/fixtures/shadcn/table.json, fetched 2026-11-05).
 
 /** The scrolling `<div>` around the `<table>` (`data-slot="table-container"`). */
 export const tableContainerClassName = 'relative w-full overflow-x-auto'

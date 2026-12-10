@@ -1,4 +1,4 @@
-// shadcn base-vega `input-otp` (test/fixtures/shadcn/input-otp.json, fetched 2026-11-06), built
+// shadcn base-vega `input-otp` (packages/ui/test/fixtures/shadcn/input-otp.json, fetched 2026-11-06), built
 // on Base UI's OTP Field instead of the input-otp library. That library renders one hidden input
 // and a `<div>` per slot that it marks `data-active`; OTP Field renders a real `<input>` per slot,
 // so the slot's `data-[active=true]:` utilities are written `focus-visible:` (the focused input

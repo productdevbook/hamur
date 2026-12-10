@@ -331,7 +331,7 @@ export function neutralProject(options: NeutralProjectOptions) {
       ],
       exclude: [
         '**/node_modules/**',
-        // A module mock in the browser adds a request-interception probe that times out under load (vitest #8339); the layer's Android files need no layout.
+        // A module mock in the browser adds a request-interception probe that times out under load (vitest-dev/vitest#8339); the layer's Android files need no layout.
         ...(getBrowserConfig() ? [resolve(DIR, 'src/**/*.android.test.tsx')] : []),
         ...(options.exclude ?? []),
       ],

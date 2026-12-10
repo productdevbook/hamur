@@ -1,4 +1,4 @@
-// shadcn base-vega `resizable` (test/fixtures/shadcn/resizable.json, fetched 2026-11-08) on our
+// shadcn base-vega `resizable` (packages/ui/test/fixtures/shadcn/resizable.json, fetched 2026-11-08) on our
 // Splitter (docs/design/log/splitter-research.md 5.9). The group keys on `data-orientation`, which
 // the Splitter Root writes, where base-vega keys on an `aria-orientation` its library no longer
 // renders on the group. The handle's line is drawn by the Separator, whose `aria-orientation` is

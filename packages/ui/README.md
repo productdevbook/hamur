@@ -20,7 +20,7 @@ the adapters depends on it (`test/boundaries.test.ts`). Design: `docs/design/10-
 | `scripts/markup-check.ts`      | Fails when a framework folder holds state, effects, timers or listeners                                       |
 | `scripts/build-registry.ts`    | Writes the shadcn registry to `dist/r/<fw>/`; `--check` validates it and the lock without writing             |
 | `registry-lock.json`           | Version and hash of each item per framework; a changed hash needs a new version in `registry.ts`              |
-| `test/`                        | Package-wide tests, per-framework tests, and shadcn's `base-vega` items in `test/fixtures/shadcn/` with dates |
+| `test/`                        | Package-wide tests, per-framework tests, and shadcn's `base-vega` items in `./test/fixtures/shadcn/` with dates |
 | `docs/`                        | The hand-written prose of each component's `/ui` page                                                         |
 
 ## Use the tokens
@@ -37,7 +37,7 @@ An app that ran `shadcn init` already has the same token names and needs neither
 
 Any of `themes/stone.css`, `zinc.css`, `gray.css` or `slate.css` takes the place of
 `neutral.css`: each sets every token of `base.css` in both modes, with the values of shadcn's
-base color of that name (`r/colors/<color>.json`, saved in `test/fixtures/shadcn/colors/` with
+base color of that name (`r/colors/<color>.json`, saved in `./test/fixtures/shadcn/colors/` with
 the date fetched; `test/tokens.test.ts` compares them). The registry has one `theme-<color>` item
 for each (BN-318), built as `theme-neutral` is.
 

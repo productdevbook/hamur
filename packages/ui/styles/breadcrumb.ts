@@ -1,4 +1,4 @@
-// shadcn base-vega `breadcrumb` (test/fixtures/shadcn/breadcrumb.json, fetched 2026-11-05).
+// shadcn base-vega `breadcrumb` (packages/ui/test/fixtures/shadcn/breadcrumb.json, fetched 2026-11-05).
 // shadcn's `cn-rtl-flip` placeholder on the separator's chevron is written as `rtl:rotate-180`,
 // what its CLI writes for it in an app with RTL support.
 

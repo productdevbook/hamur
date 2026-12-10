@@ -1,4 +1,4 @@
-// shadcn base-vega `scroll-area` (test/fixtures/shadcn/scroll-area.json, fetched 2026-11-06), a
+// shadcn base-vega `scroll-area` (packages/ui/test/fixtures/shadcn/scroll-area.json, fetched 2026-11-06), a
 // Base UI ScrollArea. The scrollbar's `data-horizontal:`/`data-vertical:` are written
 // `data-[orientation=…]:`, as in styles/separator.ts; Base UI writes `data-orientation`.
 

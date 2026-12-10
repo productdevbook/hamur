@@ -91,6 +91,12 @@ test("an issue number near miss is kept: owner/repo#N, a colour, three digits an
   expect(matches("// issue #1943 is open")).toEqual([])
 })
 
+test("a file that says whose issue numbers it quotes keeps its bare numbers, and only then", () => {
+  const titles = "// Issue numbers in this file are mui/base-ui's.\nit('opens on hover (#2222)')"
+  expect(matches(titles)).toEqual([])
+  expect(matches("// Issue numbers in this file are upstream's.\nit('opens on hover (#2222)')")).toEqual(["#2222"])
+})
+
 test("a home path in a generated file is reported and elsewhere is not", () => {
   const text = '{ "paths": ["/home/alice/app/.hamur/types"] }'
   expect(findNames("tests/fixtures/a/generated/tsconfig.json", text)).toEqual([
@@ -117,6 +123,7 @@ test("the design, agent files, the changelog, private files, spikes, vendored fi
     "private/terms.ts",
     "spikes/a/b.ts",
     "packages/x/vendor/y.ts",
+    "tests/ui-upstream/react/src/menu/Menu.test.tsx",
     "a/third_party/y.ts",
     "a/node_modules/y.js",
     "dist/y.min.js",
@@ -124,7 +131,15 @@ test("the design, agent files, the changelog, private files, spikes, vendored fi
     "scripts/check-names.test.ts",
   ])
     expect(isChecked(path)).toBe(false)
-  for (const path of ["AGENTS.md", "tests/a.test.ts", "scripts/check-paths.ts", "apps/web/content/a.md"])
+  for (const path of [
+    "AGENTS.md",
+    "tests/a.test.ts",
+    "scripts/check-paths.ts",
+    "apps/web/content/a.md",
+    "apps/ui/README.md",
+    "scripts/ui/showcase-check.ts",
+    "packages/ui-dom/src/a.ts",
+  ])
     expect(isChecked(path)).toBe(true)
 })
 

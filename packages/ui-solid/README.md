@@ -222,8 +222,8 @@ Solid's delegation skips every handler of a `disabled` element, where React skip
 ## Tests
 
 - `solid` (`vitest.config.mts`): the smoke tests in `test/smoke/`.
-- Parity: the compare page's `next-solid` column (`playground/compare/src/SolidDemo.tsx`, the same
-  demos as the other columns) runs in every scenario of `bun scripts/parity/index.ts`.
+- Parity: the compare page's `next-solid` column (the same demos as the
+  other columns) runs in every scenario of `bun scripts/parity/index.ts`.
 - `neutral-solid` (`vitest.neutral.config.mts`): upstream's `.test.tsx` files on this package
   through the neutral layer (`test/neutral/adapter.tsx`), and the layer's own tests
   (`test/neutral/layer.test.tsx`, with the hand-made fixture `test/neutral/fixtures/Pressable.tsx`).

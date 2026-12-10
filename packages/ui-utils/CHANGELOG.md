@@ -1,5 +1,7 @@
 # Versions
 
+Issue numbers in this file are mui/base-ui's.
+
 ## 0.5.0
 
 _Oct 9, 2026_

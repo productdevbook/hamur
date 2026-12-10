@@ -48,7 +48,7 @@ It has no peer dependency: a page that uses it pays no framework runtime.
 
 The docs site shows the package beside the five frameworks (BN-658): a component's page has a Web
 preview and the example's HTML once `apps/ui-showcase/src/examples/web/<Component>.html` exists,
-and `/compare` has a `next-web` tile for each scenario with a demo in `playground/compare/src/WebDemo.ts`.
+and `/compare` has a `next-web` tile for each scenario with a web demo.
 `bun scripts/ui/docs/gen.ts` writes each part's element and each prop's attribute, property or event
 into `scripts/ui/reports/docs/<id>.json` (`frameworks.web`), from the generated `custom-elements.json` files.
 

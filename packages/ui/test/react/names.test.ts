@@ -158,7 +158,7 @@ describe('React names against shadcn base-vega', () => {
     expect(ownItems.map((item) => item.name)).toEqual(baseUiOnly)
     expect(all.map((item) => item.name)).toEqual(expect.arrayContaining(noFixture))
     for (const name of [...baseUiOnly, ...noFixture]) {
-      expect(existsSync(join(UI, `test/fixtures/shadcn/${name}.json`))).toBe(false)
+      expect(existsSync(join(UI, `./test/fixtures/shadcn/${name}.json`))).toBe(false)
     }
   })
 

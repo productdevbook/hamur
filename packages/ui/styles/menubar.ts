@@ -1,4 +1,4 @@
-// shadcn base-vega `menubar` (test/fixtures/shadcn/menubar.json, fetched 2026-11-05), a Base UI
+// shadcn base-vega `menubar` (packages/ui/test/fixtures/shadcn/menubar.json, fetched 2026-11-05), a Base UI
 // Menubar of `dropdown-menu` parts, whose classes these are merged after. `cn-menu-target` and
 // `cn-menu-translucent` are left out, as there.
 

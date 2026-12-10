@@ -1,4 +1,4 @@
-// shadcn base-vega `radio-group` (test/fixtures/shadcn/radio-group.json, fetched 2026-11-05).
+// shadcn base-vega `radio-group` (packages/ui/test/fixtures/shadcn/radio-group.json, fetched 2026-11-05).
 
 export const radioGroupClassName = 'grid w-full gap-3'
 

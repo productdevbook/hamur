@@ -1,4 +1,4 @@
-// shadcn base-vega `tooltip` (test/fixtures/shadcn/tooltip.json, fetched 2026-11-05). The popup
+// shadcn base-vega `tooltip` (packages/ui/test/fixtures/shadcn/tooltip.json, fetched 2026-11-05). The popup
 // keys on Base UI's `data-open`, `data-closed` and `data-side`. base-vega also carries Radix's
 // `data-[state=delayed-open]:animate-in fade-in-0 zoom-in-95`; Base UI has no such state and its
 // `data-open` already gives those three utilities, so they are left out.

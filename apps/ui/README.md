@@ -1,6 +1,6 @@
 # @hamur/ui-site
 
-The documentation site (design: `docs/design/07-docs-site.md`). Private; never published.
+The documentation site. Private; never published.
 
 A Hamur app: framework `react`, preset `cloudflare`. The site's own UI is built with
 `@hamur/ui-react`. The examples are the layer `../ui-examples` (`extends`): React examples render as
@@ -52,9 +52,9 @@ the preview's four examples in each framework, the theme toggle across navigatio
 forms; `/brand` at 1440, 1024 and 390 in both themes, the kit's files, and the logo's context menu
 (`--only brand` runs these and no component page).
 
-## The /ui section (BN-313)
+## The /ui section
 
-The styled layer's docs (`docs/design/10-ui.md`, Docs), **open since 2026-11-21**: `/ui`,
+The styled layer's docs, **open since 2026-11-21**: `/ui`,
 `/ui/installation`, `/ui/theming`, `/ui/dark-mode`, `/ui/components` and
 `/ui/components/<name>`, and the registry at `/r/<fw>/<name>.json` (with `r/shadcn-svelte/`).
 
@@ -89,7 +89,7 @@ bun scripts/ui/docs/ui-check.ts --url http://127.0.0.1:<port> --origin https://h
 
 ## Blog
 
-`/blog` and `/blog/<slug>` (07 · Blog). A post is `content/blog/<slug>.md`, and adding the file
+`/blog` and `/blog/<slug>`. A post is `content/blog/<slug>.md`, and adding the file
 is all it takes: the index, its order, the post's page and the prerender list pick it up.
 
 ```md
@@ -129,8 +129,7 @@ a part's own handler goes in the mark, `{...play('Root', { onCheckedChange: setA
 
 ## Layout
 
-Every route renders inside `app/components/DocsLayout.tsx`, the shell of the Home and Main3
-boards of 2026-11-05: a 1440px frame with the sidebar (Overview, Handbook and Components; 260px),
+Every route renders inside `app/components/DocsLayout.tsx`: a 1440px frame with the sidebar (Overview, Handbook and Components; 260px),
 the page and the right rail (the framework menu, GitHub, the theme toggle, "On this page", the
 page's links and the sponsors; 340px). Under 1100px the rail's controls move to a top bar; under
 820px the sidebar opens from the top bar as a Dialog. The page ends with the footer (Privacy, Brand, Fonts). A right click on the logo opens a
@@ -175,7 +174,7 @@ framework is the URL's `?framework=` (`useFrameworkParam` in `app/components/lin
   controls five examples at once (`MOVING.md`, "The per-library `play`").
 - `app/pages/docs/[component].tsx`: `/docs/:component`. Its `load` runs at build time and returns only what
   the page shows (`app/lib/model.ts`), or the page a moved example redirects to. Built to the
-  docs redesign board `Main3.dc.html` (BN-334): the eyebrow (group · framework), the title with
+  docs redesign: the eyebrow (group · framework), the title with
   its actions (`app/components/PageActions.tsx`, on `/ui/components/<name>` too: Copy page as
   Markdown, a menu with View as Markdown and Open on GitHub, previous and next), the Intro's
   first sentence and Compare; the preview

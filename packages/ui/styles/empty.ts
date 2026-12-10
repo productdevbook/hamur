@@ -1,6 +1,6 @@
 import { cva } from 'class-variance-authority'
 
-// shadcn base-vega `empty` (test/fixtures/shadcn/empty.json, fetched 2026-11-05). shadcn's
+// shadcn base-vega `empty` (packages/ui/test/fixtures/shadcn/empty.json, fetched 2026-11-05). shadcn's
 // `cn-font-heading` placeholder on the title is left out, as in Dialog.
 
 export const emptyClassName =

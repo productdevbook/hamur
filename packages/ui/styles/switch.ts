@@ -1,4 +1,4 @@
-// shadcn base-vega `switch` (test/fixtures/shadcn/switch.json, fetched 2026-11-05). The sizes are
+// shadcn base-vega `switch` (packages/ui/test/fixtures/shadcn/switch.json, fetched 2026-11-05). The sizes are
 // keyed to `data-size`, which the part sets from its `size` prop; base-vega has no `cva` here.
 
 export const switchClassName =

@@ -484,7 +484,7 @@ function selectionOf(ref: string | undefined, named: string[] | undefined): Sele
       selection.builds.add('ui')
       selection.builds.add('ui-tests')
       selection.builds.add('docs-site')
-      reason = 'ui/registry, ui/tests, docs-site/build'
+      reason = "ui/registry, ui/tests, the docs site's build"
     }
     if (pkg && ['core', 'dom', 'vue', 'svelte', 'angular', 'solid', 'react-next'].includes(pkg)) {
       selection.builds.add('docs-site')

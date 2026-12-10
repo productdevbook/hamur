@@ -1,4 +1,4 @@
-// shadcn base-vega `combobox` (test/fixtures/shadcn/combobox.json, fetched 2026-11-05). As in
+// shadcn base-vega `combobox` (packages/ui/test/fixtures/shadcn/combobox.json, fetched 2026-11-05). As in
 // `select`, the popup's `cn-menu-target` and `cn-menu-translucent` placeholders are left out.
 // The list's `no-scrollbar` is a utility of `shadcn/tailwind.css`, which the theme does not
 // import (10 · As built, BN-311); it is written as `[scrollbar-width:none]

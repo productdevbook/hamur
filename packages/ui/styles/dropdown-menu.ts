@@ -1,4 +1,4 @@
-// shadcn base-vega `dropdown-menu` (test/fixtures/shadcn/dropdown-menu.json, fetched 2026-11-05),
+// shadcn base-vega `dropdown-menu` (packages/ui/test/fixtures/shadcn/dropdown-menu.json, fetched 2026-11-05),
 // a Base UI Menu. The popups' `cn-menu-target` and `cn-menu-translucent` placeholders are left out,
 // as in `select` (BN-320); the sub-trigger chevron's `cn-rtl-flip` is `rtl:rotate-180` (BN-319).
 // Items are styled on `:focus`, as in base-vega: Base UI moves focus to the highlighted item

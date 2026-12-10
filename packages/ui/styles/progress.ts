@@ -1,4 +1,4 @@
-// shadcn base-vega `progress` (test/fixtures/shadcn/progress.json, fetched 2026-11-06), a Base UI
+// shadcn base-vega `progress` (packages/ui/test/fixtures/shadcn/progress.json, fetched 2026-11-06), a Base UI
 // Progress; Base UI sets the indicator's width from the value.
 
 export const progressClassName = 'flex flex-wrap gap-3'

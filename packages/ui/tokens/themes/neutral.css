@@ -1,7 +1,7 @@
 /*
  * Neutral, shadcn/ui's default base color (MIT, see ../../NOTICE): light on `:root`, dark on `.dark`.
  * Values as `shadcn init` writes them for the base-vega style, fetched 2026-11-05
- * (test/fixtures/shadcn/neutral.json). Pair with ../base.css.
+ * (packages/ui/test/fixtures/shadcn/neutral.json). Pair with ../base.css.
  */
 
 :root {

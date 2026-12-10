@@ -1,4 +1,4 @@
-// shadcn base-vega `hover-card` (test/fixtures/shadcn/hover-card.json, fetched 2026-11-05), a
+// shadcn base-vega `hover-card` (packages/ui/test/fixtures/shadcn/hover-card.json, fetched 2026-11-05), a
 // Base UI PreviewCard. The popup keys on Base UI's `data-open`, `data-closed` and `data-side`.
 
 export const hoverCardContentPositionerClassName = 'isolate z-50'

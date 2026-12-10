@@ -1,4 +1,4 @@
-// shadcn base-vega `carousel` (test/fixtures/shadcn/carousel.json, fetched 2026-11-06).
+// shadcn base-vega `carousel` (packages/ui/test/fixtures/shadcn/carousel.json, fetched 2026-11-06).
 // base-vega's conditional strings (horizontal or vertical) are split into one constant each, joined
 // in its order. The chevrons' `cn-rtl-flip` is written `rtl:rotate-180` (BN-319).
 // The headless Viewport is the scroller (inline `overflow: auto`), so it takes shadcn's slide

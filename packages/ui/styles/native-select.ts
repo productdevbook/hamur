@@ -1,4 +1,4 @@
-// shadcn base-vega `native-select` (test/fixtures/shadcn/native-select.json, fetched 2026-11-05).
+// shadcn base-vega `native-select` (packages/ui/test/fixtures/shadcn/native-select.json, fetched 2026-11-05).
 
 export const nativeSelectWrapperClassName =
   'group/native-select relative w-fit has-[select:disabled]:opacity-50'

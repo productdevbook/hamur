@@ -1,4 +1,4 @@
-// shadcn base-vega `pagination` (test/fixtures/shadcn/pagination.json, fetched 2026-11-05). A
+// shadcn base-vega `pagination` (packages/ui/test/fixtures/shadcn/pagination.json, fetched 2026-11-05). A
 // link is a Button (`outline` when active, else `ghost`); shadcn's `cn-rtl-flip` placeholder on the
 // chevrons is written as `rtl:rotate-180`, as in Breadcrumb.
 

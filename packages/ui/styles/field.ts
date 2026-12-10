@@ -1,6 +1,6 @@
 import { cva } from 'class-variance-authority'
 
-// shadcn base-vega `field` (test/fixtures/shadcn/field.json, fetched 2026-11-05). base-vega's
+// shadcn base-vega `field` (packages/ui/test/fixtures/shadcn/field.json, fetched 2026-11-05). base-vega's
 // field is plain elements with `data-invalid="true"` and `data-disabled="true"` set by the app;
 // ours is Base UI's Field and Fieldset, which set those attributes without a value, so
 // `data-[invalid=true]:` and `group-data-[disabled=true]/field:` are written `data-invalid:` and

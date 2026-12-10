@@ -63,7 +63,7 @@ async function compile(generate: 'dom' | 'ssr', hydratable = false) {
   await build({
     config: false,
     cwd: PACKAGE,
-    entry: [resolve(PACKAGE, 'test/fixtures/BuildProbe.tsx')],
+    entry: [resolve(PACKAGE, './test/fixtures/BuildProbe.tsx')],
     outDir,
     format: 'esm',
     platform: 'neutral',

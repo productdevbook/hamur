@@ -1,4 +1,4 @@
-// shadcn base-vega `accordion` (test/fixtures/shadcn/accordion.json, fetched 2026-11-06), a Base
+// shadcn base-vega `accordion` (packages/ui/test/fixtures/shadcn/accordion.json, fetched 2026-11-06), a Base
 // UI Accordion. The panel's `animate-accordion-down`/`-up` are tw-animate-css utilities, kept as
 // base-vega has them; their keyframes come from `theme-neutral` (tokens/base.css), which reads
 // Base UI's `--accordion-panel-height` as shadcn's `shadcn/tailwind.css` does.

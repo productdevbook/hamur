@@ -1,6 +1,6 @@
 import { cva } from 'class-variance-authority'
 
-// shadcn base-vega `navigation-menu` (test/fixtures/shadcn/navigation-menu.json, fetched
+// shadcn base-vega `navigation-menu` (packages/ui/test/fixtures/shadcn/navigation-menu.json, fetched
 // 2026-11-05), a Base UI NavigationMenu. Where base-vega carries Radix's attributes they are
 // written as Base UI's:
 // - the content's `data-starting-style:data-activation-direction=left:…` is not a Tailwind
