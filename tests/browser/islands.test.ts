@@ -825,3 +825,64 @@ browserDescribe("partial swaps on an html island page", () => {
     },
   )
 })
+
+/** An island whose link handler calls `preventDefault` keeps the URL and its own state, then a plain link of the same island still navigates. */
+async function keepsHandledLink(page: Page, prefix: string): Promise<void> {
+  const state = () =>
+    page.evaluate<string | null>(`document.getElementById("${prefix}-pager-state")?.textContent ?? null`)
+  await page.waitFor(
+    async () => {
+      await page.evaluate(`document.getElementById("${prefix}-pager-tap")?.click()`)
+      return state()
+    },
+    (value) => value !== null && !value.startsWith("0/"),
+    `the ${prefix} pager to hydrate`,
+  )
+  const taps = (await state())!.split("/")[0]
+  const entries = await page.evaluate<number>(`history.length`)
+  await page.evaluate(`document.getElementById("${prefix}-pager-handled").click()`)
+  await page.waitFor(state, (value) => value === `${taps}/1`, "the handled link's own handler to run")
+  await page.evaluate(`document.getElementById("${prefix}-pager-plain").click()`)
+  await page.waitFor(
+    () => page.evaluate<string>(`location.search`),
+    (search) => search === "?y=1",
+    "the plain link to navigate",
+  )
+  expect(await page.evaluate<number>(`history.length`)).toBe(entries + 1)
+}
+
+browserDescribe("a link whose click handler prevents the default, inside an island", () => {
+  let html: Awaited<ReturnType<typeof previewFixture>> | undefined
+  let react: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    html = await previewFixture("islands-host-html", "islands-prevented-html")
+    react = await previewFixture("islands-react-hosts", "islands-prevented-react", async (root) => {
+      await mkdir(join(root, "node_modules/@acme"), { recursive: true })
+      await symlink(join(root, "packages/solid-kit"), join(root, "node_modules/@acme/solid-kit"))
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(async () => {
+    await html?.stop()
+    await react?.stop()
+  })
+
+  browserTest(
+    "on an html page a React island's handled link neither navigates nor remounts the island",
+    { label: "islands-host-html", origin: () => html!.origin, output: () => html?.output() ?? "" },
+    async (page) => {
+      await page.goto("/prevented")
+      await keepsHandledLink(page, "react")
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest(
+    "on a React page a Preact island's handled link neither navigates nor remounts the island",
+    { label: "islands-react-hosts", origin: () => react!.origin, output: () => react?.output() ?? "" },
+    async (page) => {
+      await page.goto("/prevented")
+      await keepsHandledLink(page, "preact")
+      expect(page.problems()).toEqual([])
+    },
+  )
+})
