@@ -292,6 +292,8 @@ export function comboboxApi(kind: ComboboxKind) {
         options: read.options as Flags,
       }
     }
+    let textBefore: string | undefined
+    let failed: unknown
     // Read untracked by every effect of every flush: built again only after a write.
     let cached: ComboboxAria | undefined
     let cachedAt = -1
@@ -336,7 +338,11 @@ export function comboboxApi(kind: ComboboxKind) {
         (kernel.instance.api as unknown as { fieldScope(): unknown }).fieldScope() as
           | ComboboxField
           | undefined,
-      changeSelectedValue: (value, details) => kind.changeSelected(kernel, value, details),
+      changeSelectedValue: (value, details) => {
+        const state = kernel.instance.state as ComboboxView
+        if (kind.pending && !state.pending) textBefore = String(state.inputValue ?? '')
+        kind.changeSelected(kernel, value, details)
+      },
       changeInputValue: (value, details) => kind.changeInput(kernel, value, details),
       itemHighlighted: kind.itemHighlighted
         ? (value, details) => kind.itemHighlighted!(kernel, value, details)
@@ -349,11 +355,30 @@ export function comboboxApi(kind: ComboboxKind) {
         kernel.set('fieldDisabled', disabled)
       }
     })
+    // A failed action rolls the value back; the input text goes back with it (the label sync
+    // does the same when it owns the text, a free-form `defaultInputValue` text it does not).
+    const stopAction = kind.pending
+      ? kernel.instance.watch((tracker) => {
+          const { state, options } = view(tracker)
+          const error = state.actionError
+          if (error === failed) return
+          failed = error
+          if (error !== undefined && textBefore !== undefined && options.inputValue === undefined) {
+            void kernel.change('inputValue', textBefore, {
+              reason: REASONS.none,
+              event: undefined,
+              shared: undefined,
+            })
+          }
+        })
+      : undefined
     // A renderer may build the api outside a render: the setup's first effects wait for a commit.
     let stop: (() => void) | undefined
     runtime.holdEffects(() => (stop = kind.setup?.(kernel, runtime)))
     const destroy = runtime.destroy
-    return Object.assign(runtime, { destroy: () => (stopField(), stop?.(), destroy()) })
+    return Object.assign(runtime, {
+      destroy: () => (stopField(), stopAction?.(), stop?.(), destroy()),
+    })
   })
 }
 

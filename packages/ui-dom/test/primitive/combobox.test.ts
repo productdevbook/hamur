@@ -387,4 +387,45 @@ describe('Combobox and Autocomplete through bindPart', () => {
       })
     })
   })
+
+  describe('prop: valueChangeAction', () => {
+    const rejecting = (options: Record<string, unknown>) => {
+      vi.stubGlobal('reportError', vi.fn())
+      let reject!: (reason: unknown) => void
+      const action = () => new Promise<void>((_, onReject) => (reject = onReject))
+      const instance = create('comboboxPrimitive', {
+        defaultOpen: true,
+        valueChangeAction: action,
+        ...options,
+      })
+      const items = setupList(instance)
+      return { instance, items, reject: (reason: unknown) => reject(reason) }
+    }
+
+    it('puts back the free-form input text with the value when the action fails', async () => {
+      const { instance, items, reject } = rejecting({
+        defaultValue: 'apple',
+        defaultInputValue: 'typed',
+      })
+      click(items[1])
+      expect(instance.state.value).toBe('banana')
+
+      reject(new Error('offline'))
+      await flush()
+
+      expect(instance.state.value).toBe('apple')
+      expect(instance.state.inputValue).toBe('typed')
+    })
+
+    it('leaves a controlled input text to its owner when the action fails', async () => {
+      const { instance, items, reject } = rejecting({ defaultValue: 'apple', inputValue: 'typed' })
+      click(items[1])
+
+      reject(new Error('offline'))
+      await flush()
+
+      expect(instance.state.value).toBe('apple')
+      expect(instance.state.inputValue).toBe('typed')
+    })
+  })
 })

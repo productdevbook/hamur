@@ -143,15 +143,40 @@ describe('<Combobox.Root /> prop: valueChangeAction', () => {
 
     await choose(user, 'b')
     expect(submitted(container)).toBe('b')
+    expect(input()).toHaveValue('b')
 
     run.reject(error)
     await settle()
 
     expect(submitted(container)).toBe('a')
+    expect(input()).toHaveValue('a')
     expect(input()).not.toHaveAttribute('data-pending')
     expect(onActionError).toHaveBeenCalledTimes(1)
     expect(onActionError.mock.calls[0][0]).toBe(error)
     expect(report).not.toHaveBeenCalled()
+  })
+
+  it('puts back the text the input had before the commit when the failed value rolls back and the input text is free-form', async () => {
+    stubReportError()
+    const run = deferred()
+    const { user } = await render(
+      <Combobox.Root
+        defaultValue="a"
+        defaultInputValue="typed"
+        valueChangeAction={() => run.promise}
+      >
+        <Parts />
+      </Combobox.Root>,
+    )
+    expect(input()).toHaveValue('typed')
+
+    await choose(user, 'b')
+    expect(input()).toHaveValue('b')
+
+    run.reject(new Error('offline'))
+    await settle()
+
+    expect(input()).toHaveValue('typed')
   })
 
   it('reports a failure with reportError when there is no onActionError', async () => {
