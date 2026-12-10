@@ -110,13 +110,13 @@ for (const [host, fixture, libraries, working] of [
         const title = await page.evaluate<string>(`document.title`)
         const names = libraries.map((library) => `${library}/Broken`)
         for (const library of libraries) {
-          // A svelte page renders a foreign island's element anew as it hydrates, so the island mounts and its element held no server HTML.
-          if (host === "svelte") await failsOnce(page, `${library}/Broken`, `Broken ${library} island`, "mount")
-          else {
-            await failsOnce(page, `${library}/Broken`, `Broken ${library} island`)
-            // Angular's hydration marks the nodes it adopted (`ngh`, `ng-version`, its comments) before the component throws.
-            await keepsServerHTML(page, `${library}/Broken`, library === "angular" ? "#angular-broken" : undefined)
-          }
+          await failsOnce(page, `${library}/Broken`, `Broken ${library} island`)
+          // Angular's hydration marks the nodes it adopted (`ngh`, `ng-version`, its comments) before the component throws; a svelte page's markers around the island's HTML are gone once the page hydrated.
+          await keepsServerHTML(
+            page,
+            `${library}/Broken`,
+            library === "angular" ? "#angular-broken" : host === "svelte" ? `#${library}-broken` : undefined,
+          )
         }
         await counts(page, working[0], working[1])
         if (host !== "html") await counts(page, "page-counter", "Page 0")
@@ -131,9 +131,8 @@ for (const [host, fixture, libraries, working] of [
         expect(await page.evaluate<string>(`location.pathname`)).toBe("/failing")
         expect(await page.evaluate<string>(`document.title`)).toBe(title)
         expect(await heading(page)).toBe("Failing")
-        if (host !== "svelte")
-          for (const library of libraries)
-            expect(await page.evaluate<boolean>(`document.getElementById("${library}-broken") !== null`)).toBe(true)
+        for (const library of libraries)
+          expect(await page.evaluate<boolean>(`document.getElementById("${library}-broken") !== null`)).toBe(true)
       },
     )
 

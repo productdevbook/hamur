@@ -1,0 +1,40 @@
+<div class="agent-avatar-card">
+  <hamur-agent-avatar class="agent-avatar agent-avatar-custom" state="thinking" name="Researcher">
+    <svg class="agent-avatar-custom-picture" viewBox="0 0 100 100" aria-hidden="true">
+      <circle class="agent-avatar-custom-head" cx="50" cy="50" r="46" />
+      <g class="agent-avatar-custom-eyes">
+        <circle class="agent-avatar-custom-eye" cx="35" cy="42" r="6" />
+        <circle class="agent-avatar-custom-eye" cx="65" cy="42" r="6" />
+      </g>
+      <rect class="agent-avatar-custom-mouth" x="36" y="66" width="28" height="5" rx="2.5" />
+      <path class="agent-avatar-custom-smile" d="M34 64 Q50 80 66 64" />
+      <path class="agent-avatar-custom-frown" d="M36 74 Q50 60 64 74" />
+    </svg>
+  </hamur-agent-avatar>
+  <p class="muted agent-avatar-name">Researcher · <span id="agent-avatar-custom-state">thinking</span></p>
+</div>
+<div class="agent-avatar-buttons">
+  <button type="button" class="button" aria-pressed="false">idle</button>
+  <button type="button" class="button" aria-pressed="false">listening</button>
+  <button type="button" class="button" aria-pressed="true">thinking</button>
+  <button type="button" class="button" aria-pressed="false">working</button>
+  <button type="button" class="button" aria-pressed="false">speaking</button>
+  <button type="button" class="button" aria-pressed="false">done</button>
+  <button type="button" class="button" aria-pressed="false">error</button>
+  <button type="button" class="button" aria-pressed="false">asleep</button>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/agent-avatar'
+
+  const avatar = document.querySelector('hamur-agent-avatar.agent-avatar-custom')
+  const label = document.getElementById('agent-avatar-custom-state')
+  const buttons = [...avatar.closest('.agent-avatar-card').parentElement.querySelectorAll('.agent-avatar-buttons button')]
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      avatar.setAttribute('state', button.textContent)
+      label.textContent = button.textContent
+      for (const other of buttons) other.setAttribute('aria-pressed', String(other === button))
+    })
+  }
+</script>

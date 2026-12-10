@@ -1413,6 +1413,15 @@ const unsorted: ComponentInfo[] = [
     keys: [['—', 'Nothing to press']],
   },
   {
+    id: 'agent-avatar-custom',
+    label: 'Agent Avatar Custom',
+    group: 'Display',
+    blurb: 'Your own picture in the Root, with no Face, changed by the state.',
+    more: 'An SVG face in the Root; CSS on data-state and data-motion moves it, and still turns it off.',
+    parts: ['Root'],
+    keys: [['—', 'Nothing to press']],
+  },
+  {
     id: 'qr-code',
     label: 'QR Code',
     group: 'Display',

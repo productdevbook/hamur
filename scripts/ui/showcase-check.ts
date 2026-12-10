@@ -122,6 +122,7 @@ const components = [
   'QRCodeOverflow',
   'AgentAvatar',
   'AgentAvatarStates',
+  'AgentAvatarCustom',
   'Timer',
   'TimerStopwatch',
   'TimerTarget',
@@ -5105,6 +5106,26 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       await attributeIs(roots.nth(i), 'role', 'img', `avatar ${i}`)
     }
     return 'eight avatars, each an image with its own data-state'
+  },
+  async AgentAvatarCustom(page) {
+    const root = page.locator('.host .agent-avatar')
+    await root.waitFor({ timeout: 3000 })
+    const picture = root.locator('svg')
+    await attributeIs(root, 'role', 'img', 'on mount')
+    await attributeIs(root, 'aria-label', 'Researcher is thinking', 'on mount')
+    await attributeIs(root, 'data-state', 'thinking', 'on mount')
+    await attributeIs(picture, 'aria-hidden', 'true', 'on mount')
+    if ((await root.locator('canvas').count()) !== 0) throw new Error('a canvas is drawn, expected no Face')
+    await page.locator('.host button', { hasText: 'done' }).click()
+    await attributeIs(root, 'data-state', 'done', 'the done button')
+    await attributeIs(root, 'aria-label', 'Researcher is done', 'the done button')
+    const smile = root.locator('.agent-avatar-custom-smile')
+    const shown = await smile.evaluate((el) => getComputedStyle(el).display)
+    if (shown !== 'block') throw new Error(`the smile is ${shown} in done, expected block`)
+    await page.locator('.host button', { hasText: 'error' }).click()
+    await attributeIs(root, 'data-state', 'error', 'the error button')
+    await attributeIs(root, 'aria-label', 'Researcher had an error', 'the error button')
+    return 'a Root with no Face holds an aria-hidden SVG; the buttons change data-state and the name, and the CSS swaps the mouth'
   },
   async Timer(page) {
     const value = await timerValueIs(page, 'Focus session')
