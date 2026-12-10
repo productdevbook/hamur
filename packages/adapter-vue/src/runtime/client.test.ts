@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { EXPECTED_SCENARIOS } from "../../../../tests/utils/transition-scenarios.ts"
 import { createRenderer, h } from "vue"
 import { createError, type AppContext } from "hamur/app"
-import { rootErrorHandler } from "./client.ts"
+import { islandErrorHandler, rootErrorHandler } from "./client.ts"
 
 interface Node {
   tag?: string
@@ -107,6 +107,34 @@ test("a throw in render is a render failure and shows the error page", async () 
   app.mount({ tag: "body", children: [], parent: null })
   await Promise.resolve()
   expect((hamur.shown[0] as Error).message).toBe("render broke")
+})
+
+test("a throw in an island's setup fails the island: app:error hears source island with its name, and no error page shows", async () => {
+  const infos: unknown[] = []
+  const shown: unknown[] = []
+  const app = {
+    hooks: { callHook: async (_name: string, _error: unknown, info: unknown) => void infos.push(info) },
+    error: { show: (error: unknown) => void shown.push(error) },
+  } as unknown as AppContext
+  const el = {
+    childNodes: [],
+    getAttribute: (name: string) => (name === "component" ? "#hamur-chunk/islands/vue/Like" : null),
+    replaceChildren: () => {},
+  } as unknown as Element
+  const reported: unknown[] = []
+  g.reportError = (error) => void reported.push((error as Error).message)
+  const Like = {
+    setup: () => {
+      throw new Error("setup broke")
+    },
+  }
+  const island = renderer.createApp(Like)
+  island.config.errorHandler = islandErrorHandler(app, el)
+  island.mount({ tag: "body", children: [], parent: null })
+  await Promise.resolve()
+  expect(infos).toEqual([{ source: "island", island: "vue/Like" }])
+  expect(reported).toEqual(["Island vue/Like failed to hydrate"])
+  expect(shown).toEqual([])
 })
 
 test("outside dev an error from a click handler is logged to the console, not reported to the window", async () => {

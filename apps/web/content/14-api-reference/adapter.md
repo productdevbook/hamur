@@ -884,8 +884,22 @@ A browser error that reached the adapter's root error hook. It always calls the 
 function reportClientError(
   app: object,
   error: unknown,
-  options: { render: boolean; source?: "render" | "navigation" | "plugin" | "hook" | "chunk" | "window" | "rejection" },
+  options: {
+    render: boolean
+    source?: "render" | "navigation" | "plugin" | "hook" | "chunk" | "window" | "rejection" | "island"
+  },
 ): void
+```
+
+An island's root reports with `reportIslandError` instead.
+
+### `reportIslandError`, `IslandPhase`
+
+A browser error of one island, which never shows the error page for a failure of the island alone ([When an island fails](/islands-and-streaming#when-an-island-fails)). An adapter's island root error hook calls it with the island's element (the `el` its `hydrateIsland` or `mountIsland` got); the islands runtime calls it for a throw or rejection of `hydrateIsland`, `mountIsland` or `updateIsland`, a chunk that fails to load and a directive that throws. It calls the `app:error` hook with `{ source: "island", island }`, `island` being what follows `islands/` in the element's `component` attribute (`Counter`, `vue/Chart`), and shows the error page only for a `HamurError` with `fatal: true`. With `render: true` (the island cannot show its tree) it also logs `new Error("Island <name> failed to <phase>", { cause: error })` with `reportError`, unmounts the island in a microtask and puts back the nodes its element held before the runtime's first call on it; the element is not updated or started again. `IslandPhase` is the runtime's last call on the element. With `render: false` (an error the library recovered from) it only calls `app:error`. An error `app:error` already got, and any error of an island that already failed, is not reported again.
+
+```ts
+type IslandPhase = "hydrate" | "mount" | "update"
+function reportIslandError(app: object, el: Element, error: unknown, options: { render: boolean }): void
 ```
 
 ### `createState`

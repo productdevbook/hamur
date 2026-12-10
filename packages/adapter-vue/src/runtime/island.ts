@@ -3,7 +3,7 @@ import type { App } from "vue"
 import { setAdapterInstance } from "hamur/adapter"
 import type { IslandContext } from "hamur/adapter"
 import { createIslandRoot } from "../context.ts"
-import { rootErrorHandler } from "./client.ts"
+import { islandErrorHandler } from "./client.ts"
 
 const apps = new WeakMap<Element, App>()
 const roots = new WeakMap<Element, ReturnType<typeof createIslandRoot>>()
@@ -18,7 +18,7 @@ async function start(
   const root = createIslandRoot(component, props, ctx)
   const app = create(root.component)
   app.config.idPrefix = ctx.idPrefix
-  app.config.errorHandler = rootErrorHandler(ctx.app)
+  app.config.errorHandler = islandErrorHandler(ctx.app, el)
   root.install(app)
   apps.set(el, app)
   roots.set(el, root)

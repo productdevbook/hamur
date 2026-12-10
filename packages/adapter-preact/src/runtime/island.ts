@@ -4,8 +4,8 @@ import { RootBoundary, islandElement } from "../context.ts"
 
 const sources = new WeakMap<Element, { component: unknown; ctx: IslandContext }>()
 
-const element = (component: unknown, props: Record<string, unknown>, ctx: IslandContext) =>
-  h(RootBoundary, { app: ctx.app, children: islandElement(component, props, ctx) })
+const element = (el: Element, component: unknown, props: Record<string, unknown>, ctx: IslandContext) =>
+  h(RootBoundary, { app: ctx.app, island: el, children: islandElement(component, props, ctx) })
 
 /** Hydrates the island's server HTML in `el` as a root of its own. */
 export function hydrateIsland(
@@ -15,14 +15,14 @@ export function hydrateIsland(
   ctx: IslandContext,
 ): void {
   sources.set(el, { component, ctx })
-  hydrate(element(component, props, ctx), el)
+  hydrate(element(el, component, props, ctx), el)
 }
 
 /** Renders the island into `el` in place of the fallback it holds. */
 export function mountIsland(el: Element, component: unknown, props: Record<string, unknown>, ctx: IslandContext): void {
   el.replaceChildren()
   sources.set(el, { component, ctx })
-  render(element(component, props, ctx), el)
+  render(element(el, component, props, ctx), el)
 }
 
 export function unmountIsland(el: Element): void {
@@ -33,5 +33,5 @@ export function unmountIsland(el: Element): void {
 /** Renders into the island's root again with new props, which keeps its state. */
 export function updateIsland(el: Element, props: Record<string, unknown>): void {
   const source = sources.get(el)
-  if (source) render(element(source.component, props, source.ctx), el)
+  if (source) render(element(el, source.component, props, source.ctx), el)
 }

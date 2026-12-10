@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { createHooks } from "../hooks/index.ts"
-import { listenForWindowErrors, reportClientError } from "./client-error.ts"
+import { listenForWindowErrors, noteIslandCall, reportClientError, reportIslandError } from "./client-error.ts"
 import { createError, type ErrorStore, type HamurError } from "./error.ts"
 import type { AppHooks } from "./hooks.ts"
 
@@ -140,6 +140,130 @@ test("window error and unhandledrejection call app:error once, without preventin
     handlers.get("error")!({ error: thrown, message: "x" })
     await Bun.sleep(0)
     expect(seen).toHaveLength(3)
+  } finally {
+    ;(globalThis as { addEventListener: unknown }).addEventListener = original
+  }
+})
+
+/** An island element of `component` holding `nodes`. */
+function islandElement(component: string, nodes: object[] = [{ server: true }]) {
+  const fake = {
+    childNodes: [...nodes],
+    getAttribute: (name: string) => (name === "component" ? component : null),
+    replaceChildren: (...next: object[]) => void (fake.childNodes = next),
+  }
+  return { el: fake as unknown as Element, children: () => fake.childNodes, put: fake.replaceChildren }
+}
+
+test("an island's failure calls app:error once with source island and its name, logs it, and writes its first nodes back", async () => {
+  const { app, hooked, shown } = fakeApp()
+  const infos: unknown[] = []
+  app.hooks.hook("app:error", (_error, info) => void infos.push(info))
+  const server = { server: true }
+  const { el, children, put } = islandElement("#hamur-chunk/islands/vue/Like", [server])
+  const unmounted: Element[] = []
+  noteIslandCall(el, "hydrate", (target) => {
+    unmounted.push(target)
+    put()
+  })
+  put({ client: true })
+  const thrown = new Error("like broke")
+  reportIslandError(app, el, thrown, { render: true })
+  reportIslandError(app, el, thrown, { render: true })
+  reportIslandError(app, el, new Error("after"), { render: true })
+  await Bun.sleep(0)
+  expect(infos).toEqual([{ source: "island", island: "vue/Like" }])
+  expect(hooked[0]!.cause).toBe(thrown)
+  expect(shown).toEqual([])
+  expect(logged).toHaveLength(1)
+  expect((logged[0] as Error).message).toBe("Island vue/Like failed to hydrate")
+  expect((logged[0] as Error).cause).toBe(thrown)
+  expect(unmounted).toEqual([el])
+  expect(children()).toHaveLength(1)
+  expect(children()[0]).toBe(server)
+})
+
+test("the log names the island's last call, and an island of the page's own library by its file", async () => {
+  const { app } = fakeApp()
+  const counter = islandElement("#hamur-chunk/islands/Counter").el
+  noteIslandCall(counter, "hydrate")
+  noteIslandCall(counter, "update")
+  reportIslandError(app, counter, new Error("update broke"), { render: true })
+  const only = islandElement("#hamur-chunk/islands/svelte/Only", [])
+  noteIslandCall(only.el, "mount")
+  reportIslandError(app, only.el, new Error("mount broke"), { render: true })
+  await Bun.sleep(0)
+  expect(logged.map((error) => (error as Error).message)).toEqual([
+    "Island Counter failed to update",
+    "Island svelte/Only failed to mount",
+  ])
+  expect(only.children()).toEqual([])
+})
+
+test("an island error with render false only calls app:error, and the island stays", async () => {
+  const { app, hooked } = fakeApp()
+  const { el, children, put } = islandElement("#hamur-chunk/islands/Counter")
+  const live = { live: true }
+  noteIslandCall(el, "hydrate", () => put())
+  put(live)
+  reportIslandError(app, el, new Error("recoverable"), { render: false })
+  await Bun.sleep(0)
+  expect(hooked.map((error) => error.message)).toEqual(["recoverable"])
+  expect(logged).toEqual([])
+  expect(children()).toEqual([live])
+  const thrown = new Error("later")
+  reportIslandError(app, el, thrown, { render: true })
+  await Bun.sleep(0)
+  expect(hooked.map((error) => error.message)).toEqual(["recoverable", "later"])
+  expect(logged).toHaveLength(1)
+})
+
+test("an island error app:error already heard fails the island without a second app:error", async () => {
+  const { app, hooked } = fakeApp()
+  const { el } = islandElement("#hamur-chunk/islands/angular/Card")
+  const thrown = new Error("provider broke")
+  reportIslandError(app, el, thrown, { render: false })
+  reportIslandError(app, el, thrown, { render: true })
+  await Bun.sleep(0)
+  expect(hooked).toHaveLength(1)
+  expect((logged[0] as Error).message).toBe("Island angular/Card failed to hydrate")
+})
+
+test("a fatal HamurError of an island shows the error page and writes nothing back", async () => {
+  const { app, hooked, shown } = fakeApp()
+  const { el, children, put } = islandElement("#hamur-chunk/islands/Counter")
+  const live = { live: true }
+  const unmounted: Element[] = []
+  noteIslandCall(el, "hydrate", (target) => void unmounted.push(target))
+  put(live)
+  const thrown = createError({ status: 500, message: "fatal island", fatal: true })
+  reportIslandError(app, el, thrown, { render: true })
+  await Bun.sleep(0)
+  expect(hooked).toEqual([thrown])
+  expect(shown).toEqual([thrown])
+  expect(logged).toEqual([])
+  expect(unmounted).toEqual([])
+  expect(children()).toEqual([live])
+})
+
+test("the window listener does not report an island's log line again", async () => {
+  const handlers = new Map<string, (event: unknown) => void>()
+  const original = globalThis.addEventListener
+  ;(globalThis as { addEventListener: unknown }).addEventListener = (type: string, fn: (event: unknown) => void) =>
+    void handlers.set(type, fn)
+  try {
+    const { app } = fakeApp()
+    const sources: unknown[] = []
+    app.hooks.hook("app:error", (_error, info) => void sources.push(info.source))
+    listenForWindowErrors(app)
+    g.reportError = (error) => {
+      logged.push(error)
+      handlers.get("error")!({ error, message: String(error) })
+    }
+    reportIslandError(app, islandElement("#hamur-chunk/islands/Counter").el, new Error("broke"), { render: true })
+    await Bun.sleep(0)
+    expect(sources).toEqual(["island"])
+    expect(logged).toHaveLength(1)
   } finally {
     ;(globalThis as { addEventListener: unknown }).addEventListener = original
   }
