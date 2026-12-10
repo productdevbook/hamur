@@ -1,6 +1,5 @@
 'use client'
-import * as React from 'react'
-import { setActionScope } from '@hamur/ui-core/action'
+import type * as React from 'react'
 import type { ActionDetails } from '@hamur/ui-core/action'
 import * as ReactDOM from 'react-dom'
 import { sliderPrimitive, sliderTags } from '@hamur/ui-dom/slider'
@@ -18,8 +17,6 @@ import type { REASONS } from '../../internals/reasons'
 
 export const sliderParts = createParts(sliderPrimitive, sliderTags, formControl)
 
-// An action prop runs in a Transition, as React's `*Action` props do (decision 210, row 18).
-setActionScope(React.startTransition)
 const Root = sliderParts.Root as unknown as React.FC<SliderRoot.Props & { renderer: object }>
 const LTR = { flushSync: ReactDOM.flushSync, rtl: false }
 const RTL = { flushSync: ReactDOM.flushSync, rtl: true }

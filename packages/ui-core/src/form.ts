@@ -1,9 +1,8 @@
 import type { FormRegistry, FormValidationMode } from './field'
-import { stateActionRunner } from './action'
 import type { ChangeAction } from './action'
 import { createGenericEventDetails, REASONS } from './events'
 import type { Ref } from './field'
-import { defineOptions, definePrimitive, opt } from './primitive'
+import { defineOptions, definePrimitive, opt, registeredActions } from './primitive'
 import type { Context } from './primitive'
 import type { PartTree } from './primitive'
 
@@ -304,10 +303,9 @@ function createFormApi(context: FormCtx): FormApi {
     const { onFormSubmit, submitAction: action } = context.options
     const done = finishFormSubmit(event, formRef.current, onFormSubmit ?? action !== undefined)
     if (done && action) {
-      stateActionRunner<Record<string, any>>(context, 'block', submitAction).request(
-        done.values,
-        done.details as never,
-      )
+      registeredActions()
+        ?.state(context, 'block', submitAction)
+        .request(done.values, done.details as never)
     }
   }
   const begin = (event: Event) => {

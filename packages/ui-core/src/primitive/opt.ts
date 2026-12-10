@@ -1,6 +1,8 @@
 /** The option descriptors (01 · The primitive, rule 1), imported as the namespace `opt`. */
-import { actionKey, committedActionKey } from '../action'
+import { actionKey } from '../action'
+import { registeredActions } from './actionRegistry'
 import { controlledKey } from './controlled'
+import type { ControlledInit } from './controlled'
 import type {
   BaseConfig,
   Builder,
@@ -81,8 +83,22 @@ export function id(config?: object) {
  * `<key>CommittedAction` runs when the value is committed, and the key changes as it does without
  * one. The descriptor carries the action runner's code, so a primitive with no action ships none.
  */
-export const action = <D extends OptionDescriptor>(descriptor: D, when?: 'committed'): D =>
-  ({ ...descriptor, '~controlled': when ? committedActionKey : actionKey }) as D
+export const action = <D extends OptionDescriptor>(descriptor: D): D =>
+  ({ ...descriptor, '~controlled': actionKey }) as D
+
+/**
+ * `action` for a primitive that other components embed: the runner is not in its descriptor, it is
+ * looked up when an instance is made, so only an app that enabled the actions (`enableActions` in
+ * the adapter's component entry) ships it. Without it the key is the plain controlled one. With
+ * `'committed'`, the option `<key>CommittedAction` runs when the value is committed, and the key
+ * changes as it does without one.
+ */
+export const lazyAction = <D extends OptionDescriptor>(descriptor: D, when?: 'committed'): D =>
+  ({
+    ...descriptor,
+    '~controlled': (init: ControlledInit) =>
+      registeredActions()?.[when ?? 'change'](init) ?? controlledKey(init),
+  }) as D
 
 /** The extra fields a controlled key's change details carry (type only). */
 export const details = <Extra>(): DetailsType<Extra> => ({})

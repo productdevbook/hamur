@@ -1,6 +1,5 @@
 'use client'
-import * as React from 'react'
-import { setActionScope } from '@hamur/ui-core/action'
+import type * as React from 'react'
 import type { ActionDetails } from '@hamur/ui-core/action'
 import { comboboxKind, comboboxPrimitive, comboboxTags } from '@hamur/ui-dom/combobox-primitive'
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext'
@@ -18,9 +17,6 @@ export const comboboxParts = anchoredPopupParts(
 )
 
 const Root = comboboxParts.Root
-
-// An action prop runs in a Transition, as React's `*Action` props do (decision 210, row 18).
-setActionScope(React.startTransition)
 
 /**
  * Groups all parts of the combobox.

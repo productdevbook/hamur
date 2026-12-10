@@ -774,7 +774,7 @@ export class SelectItemPressState {
   }
 }
 const selectOptions = /* @__PURE__ */ defineOptions({
-  value: /* @__PURE__ */ opt.action(
+  value: /* @__PURE__ */ opt.lazyAction(
     /* @__PURE__ */ opt.value<unknown, string>({
       controlled: true,
       reasons: [REASONS.itemPress, REASONS.none],

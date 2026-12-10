@@ -1,6 +1,7 @@
 import type { ReactiveCell } from './controllable-state'
 import { createChangeEventDetails } from './events'
 import type { ChangeEventDetails } from './events'
+import { registerActions } from './primitive/actionRegistry'
 import { controlledKey } from './primitive/controlled'
 import type { ControlledInit, ControlledKey } from './primitive/controlled'
 import type { Field } from './primitive/store'
@@ -345,3 +346,11 @@ export function stateActionRunner<T>(
   }
   return runner
 }
+
+/** Makes the runners of the lazy actions (`opt.lazyAction`, Button, Form) available to the instances made from now on. */
+export const enableActions = () =>
+  registerActions({
+    change: actionKey,
+    committed: committedActionKey,
+    state: stateActionRunner,
+  })

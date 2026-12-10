@@ -1,6 +1,5 @@
 'use client'
-import * as React from 'react'
-import { setActionScope } from '@hamur/ui-core/action'
+import type * as React from 'react'
 import type { ActionDetails } from '@hamur/ui-core/action'
 import * as ReactDOM from 'react-dom'
 import { SafeReact } from '@hamur/ui-utils/safeReact'
@@ -17,8 +16,6 @@ import type { REASONS } from '../../internals/reasons'
 
 export const parts = createParts(numberFieldPrimitive, numberFieldTags, formControl)
 
-// An action prop runs in a Transition, as React's `*Action` props do (decision 210, row 18).
-setActionScope(React.startTransition)
 const Root = parts.Root as unknown as React.FC<NumberFieldRoot.Props & { renderer: object }>
 const RENDERER = {
   flushSync: ReactDOM.flushSync,

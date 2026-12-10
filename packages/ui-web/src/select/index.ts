@@ -16,6 +16,9 @@ import {
 } from '../internals/list'
 import { definePopup } from '../internals/popup'
 import { ELEMENT_PREFIX } from '../internals/prefix'
+import { enableActions } from '@hamur/ui-core/action'
+
+enableActions()
 
 type Props = Record<string, any>
 

@@ -1,3 +1,7 @@
+import { enableActions } from '@hamur/ui-core/action'
+
+enableActions()
+
 export { Button } from './Button'
 export type { ButtonProps, ButtonState } from './Button'
 

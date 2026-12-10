@@ -7,6 +7,9 @@ import type { NumberFieldView } from '@hamur/ui-dom/number-field'
 import { defineControl } from '../internals/form'
 import { ELEMENT_PREFIX } from '../internals/prefix'
 import { textControl } from '../internals/text'
+import { enableActions } from '@hamur/ui-core/action'
+
+enableActions()
 
 const parts = defineControl(numberFieldPrimitive, numberFieldTags, {
   parts: {

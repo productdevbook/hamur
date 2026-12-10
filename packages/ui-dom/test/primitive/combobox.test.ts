@@ -6,6 +6,8 @@ import { mount } from './mount'
 async function loadCombobox() {
   const k = await loadKernel()
   const kernel = await import('@hamur/ui-core/primitive/index')
+  const { enableActions } = await import('@hamur/ui-core/action')
+  enableActions()
   const { comboboxPrimitive } = await import('../../src/combobox-primitive')
   const { autocompletePrimitive } = await import('../../src/autocomplete')
   return { ...k, kernel, comboboxPrimitive, autocompletePrimitive }

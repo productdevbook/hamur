@@ -4,11 +4,13 @@ import { loadKernel } from './kernel'
 async function load() {
   const k = await loadKernel()
   const button = await import('../../src/button')
+  const action = await import('../../src/action')
+  action.enableActions()
   const { kernel } = k
   const amount = kernel.definePrimitive({
     name: 'amount',
     options: kernel.defineOptions({
-      value: kernel.opt.action(
+      value: kernel.opt.lazyAction(
         kernel.opt.value<number>({ controlled: true, default: 0 }),
         'committed',
       ),

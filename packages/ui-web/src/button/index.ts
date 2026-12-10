@@ -1,5 +1,8 @@
 import { buttonPrimitive, buttonTags } from '@hamur/ui-core/button'
 import { defineParts } from '../internals/primitive'
+import { enableActions } from '@hamur/ui-core/action'
+
+enableActions()
 
 export const ButtonDataAttributes = {
   /** Present when the button is disabled. */

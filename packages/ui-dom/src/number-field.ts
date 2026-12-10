@@ -474,7 +474,7 @@ const numberFieldOptions = /* @__PURE__ */ defineOptions({
   }),
   name: /* @__PURE__ */ opt.string({ doc: 'Identifies the field when a form is submitted.' }),
   form: /* @__PURE__ */ opt.string({ doc: 'Identifies the form that owns the hidden input.' }),
-  value: /* @__PURE__ */ opt.action(
+  value: /* @__PURE__ */ opt.lazyAction(
     /* @__PURE__ */ opt.value<number | null, string, NumberFieldChangeExtra>({
       controlled: true,
       default: null,

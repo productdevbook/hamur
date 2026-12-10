@@ -1,6 +1,6 @@
 import { Directive, ElementRef, inject, input } from '@angular/core'
 import type { Signal } from '@angular/core'
-import { useComboboxValue } from '../combobox'
+import { useComboboxValue } from '../combobox/base'
 import { isContainerHost } from '../internals/content'
 import { ATTRS, useHostProps } from '../internals/hostProps'
 import type { ClassNameInput, StyleInput } from '../internals/hostProps'

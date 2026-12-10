@@ -1,3 +1,7 @@
+import { enableActions } from '@hamur/ui-core/action'
+
+enableActions()
+
 export * as Combobox from './parts/index.parts'
 export type {
   ComboboxRootProps,

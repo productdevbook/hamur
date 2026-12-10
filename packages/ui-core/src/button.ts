@@ -1,8 +1,14 @@
 import type { PartTree } from './primitive'
-import { stateActionRunner } from './action'
 import type { ActionDetails } from './action'
 import { createGenericEventDetails, dispatchClickWithModifiers, REASONS } from './events'
-import { HELD, defineOptions, definePrimitive, opt, pressable } from './primitive'
+import {
+  HELD,
+  defineOptions,
+  definePrimitive,
+  opt,
+  pressable,
+  registeredActions,
+} from './primitive'
 import type { ChangeAction, Context, ResolvedOptions } from './primitive'
 import { mergePropsInto, prepareEvent } from './props'
 import type { Props } from './props'
@@ -254,10 +260,9 @@ export const buttonPrimitive = /* @__PURE__ */ definePrimitive({
   api: (context: ButtonCtx): ButtonApi => ({
     click(event) {
       const details = createGenericEventDetails(REASONS.none, event) as ActionDetails<any>
-      stateActionRunner<Event>(context, 'block', () => context.options.clickAction).request(
-        event,
-        details,
-      )
+      registeredActions()
+        ?.state(context, 'block', () => context.options.clickAction)
+        .request(event, details)
     },
   }),
   slots: (slot) => ({

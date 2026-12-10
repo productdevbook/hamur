@@ -706,7 +706,7 @@ export interface SliderCommitDetails {
   event: Event
 }
 const sliderOptions = /* @__PURE__ */ defineOptions({
-  value: /* @__PURE__ */ opt.action(
+  value: /* @__PURE__ */ opt.lazyAction(
     /* @__PURE__ */ opt.value<number | readonly number[]>({
       controlled: true,
       reasons: [

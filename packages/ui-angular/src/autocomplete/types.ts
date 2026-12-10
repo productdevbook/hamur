@@ -1,4 +1,4 @@
-import type { ComboboxChangeEventDetails, ComboboxStore } from '../combobox'
+import type { ComboboxChangeEventDetails, ComboboxStore } from '../combobox/base'
 
 export type {
   ComboboxChangeEventDetails as AutocompleteChangeEventDetails,
@@ -6,7 +6,7 @@ export type {
   ComboboxOpenChangeEvent as AutocompleteOpenChangeEvent,
   ComboboxOpenChangeEventDetails as AutocompleteOpenChangeEventDetails,
   ComboboxRootActions as AutocompleteRootActions,
-} from '../combobox'
+} from '../combobox/base'
 
 export interface AutocompleteValueChangeEvent {
   value: string

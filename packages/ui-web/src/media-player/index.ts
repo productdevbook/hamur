@@ -27,7 +27,7 @@ import { authorLabels } from '../internals/labels'
 import { defineParts, hasChildren, instanceOf } from '../internals/primitive'
 import type { Elements, PartHooks } from '../internals/primitive'
 import { ELEMENT_PREFIX } from '../internals/prefix'
-import { sliderHooks } from '../slider'
+import { sliderHooks } from '../slider/base'
 
 type Props = Record<string, any>
 

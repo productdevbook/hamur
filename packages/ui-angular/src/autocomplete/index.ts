@@ -20,7 +20,7 @@ import {
   ComboboxSeparator,
   ComboboxStatus,
   ComboboxTrigger,
-} from '../combobox'
+} from '../combobox/base'
 
 export { AutocompleteRoot, AutocompleteValue }
 export type { AutocompleteValueState } from './AutocompleteValue'
@@ -57,7 +57,7 @@ export type {
   AutocompleteStore,
   AutocompleteValueChangeEvent,
 } from './types'
-export type { ComboboxFilterOptions as AutocompleteFilterOptions } from '../combobox'
+export type { ComboboxFilterOptions as AutocompleteFilterOptions } from '../combobox/base'
 
 /**
  * Every part of the autocomplete, for `imports: [Autocomplete]`: its own root and value, and the

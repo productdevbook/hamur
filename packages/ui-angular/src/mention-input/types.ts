@@ -12,7 +12,7 @@ import type {
   ComboboxChangeEventDetails,
   ComboboxItemHighlightedEvent,
   ComboboxOpenChangeEventDetails,
-} from '../combobox'
+} from '../combobox/base'
 
 export type { MentionInputLabels, MentionInputQuery, MentionInputTrigger }
 

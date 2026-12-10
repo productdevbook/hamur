@@ -1,3 +1,7 @@
+import { enableReactActions } from '../internals/enableActions'
+
+enableReactActions()
+
 export * as Combobox from './index.parts'
 
 export type * from './root/ComboboxRoot'

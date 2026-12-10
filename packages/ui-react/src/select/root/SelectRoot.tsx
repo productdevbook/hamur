@@ -1,7 +1,6 @@
 'use client'
 import * as React from 'react'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
-import { setActionScope } from '@hamur/ui-core/action'
 import type { ActionDetails } from '@hamur/ui-core/action'
 import { getSerializedSelectValue, hasSelectedValue, isGroupedItems } from '@hamur/ui-core'
 import {
@@ -31,9 +30,6 @@ import { getHiddenInputType } from '../../internals/getHiddenInputType'
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid'
 import { NOOP } from '../../internals/noop'
 import { VirtualizerHostProvider } from '../../virtualizer/VirtualizerHostContext'
-
-// An action prop runs in a Transition, as React's `*Action` props do (decision 210, row 18).
-setActionScope(React.startTransition)
 
 const linkOf = memo((instance: AnyInstance) => new SelectFieldLink(instance))
 const valueOf = (state: any, options: any) => selectValueOf(state, options)

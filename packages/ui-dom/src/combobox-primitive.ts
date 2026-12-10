@@ -171,7 +171,7 @@ export const comboboxSharedOptions = {
 
 const comboboxOptions = /* @__PURE__ */ defineOptions({
   ...comboboxSharedOptions,
-  value: /* @__PURE__ */ opt.action(
+  value: /* @__PURE__ */ opt.lazyAction(
     /* @__PURE__ */ opt.value<any, string>({
       controlled: true,
       reasons: [REASONS.itemPress, REASONS.clearPress, REASONS.chipRemovePress, REASONS.none],

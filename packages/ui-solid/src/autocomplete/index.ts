@@ -42,7 +42,7 @@ export type {
   ComboboxChangeEventDetails as AutocompleteChangeEventDetails,
   ComboboxHighlightEventDetails as AutocompleteHighlightEventDetails,
   ComboboxOpenChangeEventDetails as AutocompleteOpenChangeEventDetails,
-} from '../combobox'
+} from '../combobox/base'
 export type {
   Filter as AutocompleteFilter,
   GetFilterParameters as AutocompleteFilterOptions,

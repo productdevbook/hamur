@@ -1,6 +1,5 @@
 'use client'
-import * as React from 'react'
-import { setActionScope } from '@hamur/ui-core/action'
+import type * as React from 'react'
 import type { ActionDetails } from '@hamur/ui-core/action'
 import { formPrimitive, formTags } from '@hamur/ui-core/form'
 import type { FormApi, FormSubmitResult } from '@hamur/ui-core/form'
@@ -10,9 +9,6 @@ import type { BaseUIGenericEventDetails } from '../internals/createBaseUIEventDe
 import type { REASONS } from '../internals/reasons'
 import type { BaseUIComponentProps } from '../internals/types'
 import { FormContext } from '../internals/form-context/FormContext'
-
-// An action prop runs in a Transition, as React's `*Action` props do (decision 210, row 18).
-setActionScope(React.startTransition)
 
 /**
  * The Form context its Fields read, the submit that validates before the user's `onSubmit`, and

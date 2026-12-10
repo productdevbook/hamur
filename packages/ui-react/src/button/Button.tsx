@@ -1,15 +1,11 @@
 'use client'
-import * as React from 'react'
-import { setActionScope } from '@hamur/ui-core/action'
+import type * as React from 'react'
 import type { ActionDetails } from '@hamur/ui-core/action'
 import { buttonPrimitive, buttonTags } from '@hamur/ui-core/button'
 import { createParts } from '../internals/primitive'
 import type { BaseUIGenericEventDetails } from '../internals/createBaseUIEventDetails'
 import type { REASONS } from '../internals/reasons'
 import type { BaseUIComponentProps, NativeButtonProps } from '../internals/types'
-
-// An action prop runs in a Transition, as React's `*Action` props do (decision 210, row 18).
-setActionScope(React.startTransition)
 
 /**
  * A button component that can be used to trigger actions.
