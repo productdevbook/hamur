@@ -10,30 +10,29 @@
  */
 import { Button } from '@hamur/ui-react/button'
 import { useEffect, useMemo, type ReactNode } from 'react'
-import { data as routeData, useLoaderData, useNavigate } from 'react-router'
-import { GITHUB_URL } from '../../../ui-showcase/src/layout'
-import { forCopy, frameworks } from '../../../ui-showcase/src/site'
-import { isWeb, type DocsFramework } from '../lib/web'
-import { ApiReference } from '../components/ApiTables'
+import { useData, useHead, useRouter } from '@hamur/adapter-react'
+import { GITHUB_URL } from '../../../../ui-showcase/src/layout'
+import { forCopy, frameworks } from '../../../../ui-showcase/src/site'
+import { isWeb, type DocsFramework } from '../../lib/web'
+import { ApiReference } from '../../components/ApiTables'
 import {
   DocsLayout,
   useFrameworkParam,
   type RailLink,
   type TocItem,
-} from '../components/DocsLayout'
-import { useDocsFramework } from '../components/links'
-import { Code, ExampleBlock, PageToasts, Preview, useCopyText } from '../components/LivePreview'
-import { PageActions, PageTitle } from '../components/PageActions'
-import { ScrollBox } from '../components/ScrollBox'
-import { CrossLink, UI_ON } from '../components/Sections'
-import { StatusCard } from '../components/StatusCard'
-import { isComparable } from '../lib/comparable'
-import { pageMarkdown } from '../lib/export'
-import { NAMED_SCOPE, anatomyCode, markupLang, named } from '../lib/live'
-import { blocksOf, inline, listOf, plain } from '../lib/md'
-import { ctxOf, loadPage, redirectOf, type PageData } from '../lib/model'
-import { pageOf } from '../lib/pages'
-import { styledOf } from '../lib/ui-plan'
+} from '../../components/DocsLayout'
+import { useDocsFramework } from '../../components/links'
+import { Code, ExampleBlock, PageToasts, Preview, useCopyText } from '../../components/LivePreview'
+import { PageActions, PageTitle } from '../../components/PageActions'
+import { ScrollBox } from '../../components/ScrollBox'
+import { CrossLink, UI_ON } from '../../components/Sections'
+import { StatusCard } from '../../components/StatusCard'
+import { isComparable } from '../../lib/comparable'
+import { pageMarkdown } from '../../lib/export'
+import { NAMED_SCOPE, anatomyCode, markupLang, named } from '../../lib/live'
+import { blocksOf, inline, listOf, plain } from '../../lib/md'
+import { ctxOf } from '../../lib/model'
+import { pageOf } from '../../lib/pages'
 import {
   a11yRows,
   exampleTabs,
@@ -44,42 +43,12 @@ import {
   neighbours,
   proseHtml,
   type Ctx,
-} from '../lib/sections'
-import { shownSource } from '../lib/source'
-import '../lib/component-page.css'
-import type { Route } from './+types/docs'
+} from '../../lib/sections'
+import { shownSource } from '../../lib/source'
+import '../../lib/component-page.css'
 
-/** A showcase entry that is not a component of its own (`filterable-menu`) moves to its page. */
-interface Redirect {
-  redirect: string
-  hash: string
-}
-
-/** A page, and where the /ui section is built, the styled item for it (`dialog`), or null. */
-type DocsPageData = PageData & { ui?: string | null }
-
-export async function loader({ params }: Route.LoaderArgs): Promise<DocsPageData | Redirect> {
-  const to = await redirectOf(params.component)
-  if (to) return { redirect: to, hash: `#ex-${params.component}` }
-  const page = await loadPage(params.component)
-  if (!page) throw routeData('No such component', { status: 404 })
-  if (UI_ON) {
-    const { uiItems } = await import('../lib/ui-registry.server')
-    const names = uiItems().map((item) => item.name)
-    return { ...page, ui: styledOf(page.id, names) }
-  }
-  return page
-}
-
-export const meta = ({ loaderData: data }: Route.MetaArgs) => {
-  if (data && 'redirect' in data)
-    return [{ title: 'Moved · hamur' }, { name: 'robots', content: 'noindex' }]
-  const label = pageOf(data?.id ?? '')?.label ?? 'Component'
-  return [
-    { title: `${label} · hamur` },
-    { name: 'description', content: plain(data?.content?.sections.get('Intro') ?? '') },
-  ]
-}
+import type { PageData } from '../../lib/model'
+import type { DocsPageData, Redirect } from './[component].load'
 
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven']
 const word = (n: number) => WORDS[n] ?? String(n)
@@ -92,13 +61,21 @@ const sourceUrl = (fw: string, id: string) =>
   `${GITHUB_URL}/tree/HEAD/packages/${PACKAGE_DIR(fw)}/src/${id}`
 
 export default function DocsPage() {
-  const data = useLoaderData<typeof loader>()
+  const data = useData<DocsPageData | Redirect>()
+  useHead(
+    'redirect' in data
+      ? { title: 'Moved · hamur', meta: [{ name: 'robots', content: 'noindex' }] }
+      : {
+          title: `${pageOf(data.id)?.label ?? 'Component'} · hamur`,
+          meta: [{ name: 'description', content: plain(data.content?.sections.get('Intro') ?? '') }],
+        },
+  )
   return <PageToasts>{'redirect' in data ? <Moved to={data} /> : <Docs page={data} />}</PageToasts>
 }
 
 /** The redirect page: client side, keeping `?framework=`; a link without script. */
 function Moved({ to }: { to: Redirect }) {
-  const navigate = useNavigate()
+  const { navigate } = useRouter()
   const [fw, setFramework] = useFrameworkParam()
   const href = `/docs/${to.redirect}/${to.hash}`
   useEffect(() => {

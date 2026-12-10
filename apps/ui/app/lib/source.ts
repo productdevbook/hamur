@@ -4,7 +4,7 @@
  * no mark, since the page adds the props to the template and compiles it again (the examples are
  * compiled just in time).
  */
-import { markedParts, ownAttrs, rewriteMarks } from '../../../ui-showcase/src/examples/play-source'
+import { markedParts, ownAttrs, rewriteMarks, withoutPlay } from '../../../ui-showcase/src/examples/play-source'
 import type { ComponentData, Fw } from './data'
 
 const SENTINEL = '\u0000'
@@ -222,7 +222,7 @@ export function shownSource(
   // marked for the lines.
   const marked =
     fw === 'angular'
-      ? addToAngular(raw, component, (part) => [
+      ? addToAngular(withoutPlay(raw), component, (part) => [
           `${PART}${part}${PART}`,
           ...(changed[part]?.length ? [`${SENTINEL}${changed[part].join(' ')}`] : []),
         ])

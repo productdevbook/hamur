@@ -2,3 +2,5 @@ build/
 .react-router/
 .wrangler
 .dev.vars
+.hamur/
+.output/

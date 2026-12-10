@@ -1,6 +1,6 @@
 /** The site's links and its framework state, for the shell (`DocsLayout`) and its pages. */
-import { useCallback, useEffect, useState, type MouseEvent } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useHydrated, useRoute, useRouter } from '@hamur/adapter-react'
+import { useCallback, type MouseEvent } from 'react'
 import { track } from '../../../ui-showcase/src/api'
 import { frameworkById, frameworks } from '../../../ui-showcase/src/site'
 import { hasWebExample, webFramework, type DocsFramework } from '../lib/web'
@@ -13,7 +13,7 @@ const IN_APP =
  * `/privacy`, `/brand`, and `/ui/…` where the section is built) navigates in the app, not with a reload.
  */
 export function useInAppLinks(after?: () => void) {
-  const navigate = useNavigate()
+  const { navigate } = useRouter()
   return (e: MouseEvent) => {
     const a = (e.target as Element).closest('a[href]') as HTMLAnchorElement | null
     if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return
@@ -33,20 +33,21 @@ export function useInAppLinks(after?: () => void) {
  * The prerendered HTML knows no query string, so the first render (hydration) uses React.
  */
 export function useFrameworkParam(): readonly [DocsFramework, (id: string) => void] {
-  const [params, setParams] = useSearchParams()
-  const [hydrated, setHydrated] = useState(false)
-  useEffect(() => setHydrated(true), [])
-  const id = hydrated ? (params.get('framework') ?? '') : ''
+  const route = useRoute()
+  const { navigate } = useRouter()
+  const hydrated = useHydrated()
+  const param = route.query.framework
+  const id = hydrated && typeof param === 'string' ? param : ''
   const fw: DocsFramework =
     (id === webFramework.id ? webFramework : frameworkById(id)) || frameworks[0]
   const set = useCallback(
     (id: string) => {
-      const p = new URLSearchParams(params)
-      p.set('framework', id)
-      setParams(p, { replace: true, preventScrollReset: true })
+      const url = new URL(window.location.href)
+      url.searchParams.set('framework', id)
+      void navigate(url.pathname + url.search + url.hash, { replace: true, shallow: true, scroll: false })
       track('framework_switch', { framework: id })
     },
-    [params, setParams],
+    [navigate],
   )
   return [fw, set] as const
 }

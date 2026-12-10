@@ -7,9 +7,8 @@
 import { Button } from '@hamur/ui-react/button'
 import { Tabs } from '@hamur/ui-react/tabs'
 import { useEffect, useRef, useState } from 'react'
-import { useLoaderData, useNavigate } from 'react-router'
+import { useData, useHead, useRouter } from '@hamur/adapter-react'
 import sponsorsData from '../../../../scripts/ui/reports/sponsors.json'
-import { loadExample, readExample } from '../../../ui-showcase/src/example-files'
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
 import { frameworks } from '../../../ui-showcase/src/site'
 import {
@@ -19,46 +18,18 @@ import {
   useFrameworkParam,
   type TocItem,
 } from '../components/DocsLayout'
-import { loadHistory, nf, type Fw } from '../lib/data'
+import { nf } from '../lib/data'
+import { starsOf } from '../lib/stars'
+import type { HomeData } from './index.load'
 import { groups, pages } from '../lib/pages'
-import { setPlayFor } from '../lib/play'
 import { runtimeVersion } from '../lib/runtimes'
 import { hrefOf } from '../lib/sections'
-import { reloadIfStale } from '../lib/stale'
-import { hasWebExample, isWeb, mountWeb, webFramework, type DocsFramework } from '../lib/web'
+import { Stage } from '../components/Stage'
+import { hasWebExample, isWeb, mountWeb, readWebExample, webFramework, type DocsFramework } from '../lib/web'
 import '../lib/home.css'
 
 const DESCRIPTION =
   'Unstyled, accessible components for React, Vue, Svelte, Solid, Angular and Web Components, with the behavior written once outside any framework.'
-export const meta = () => [
-  { title: 'hamur · Unstyled UI for every framework' },
-  { name: 'description', content: DESCRIPTION },
-]
-
-/** Only what the page shows: the tests passing per framework at the latest run. */
-export async function loader() {
-  const history = await loadHistory()
-  const latest = history.points.at(-1)!
-  return {
-    stars: await starsOf(GITHUB_URL),
-    tests: Object.fromEntries(
-      frameworks.map((f) => [f.id, latest.tests[f.id as Fw]?.passed ?? null]),
-    ) as Record<string, number | null>,
-  }
-}
-
-/** The repository's star count, or null when GitHub does not answer (offline build, rate limit). */
-async function starsOf(repoUrl: string): Promise<number | null> {
-  try {
-    const api = repoUrl.replace('https://github.com/', 'https://api.github.com/repos/')
-    const res = await fetch(api, { headers: { accept: 'application/vnd.github+json' } })
-    if (!res.ok) return null
-    const { stargazers_count: count } = (await res.json()) as { stargazers_count?: number }
-    return typeof count === 'number' ? count : null
-  } catch {
-    return null
-  }
-}
 
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven']
 const word = (n: number) => WORDS[n] ?? String(n)
@@ -81,9 +52,10 @@ const TOC: TocItem[] = [
 ]
 
 export default function Home() {
-  const d = useLoaderData<typeof loader>()
+  const d = useData<HomeData>()
+  useHead({ title: 'hamur · Unstyled UI for every framework', meta: [{ name: 'description', content: DESCRIPTION }] })
   const [fw, setFramework] = useFrameworkParam()
-  const navigate = useNavigate()
+  const { navigate } = useRouter()
   // Links from the showcase's first site (`/?framework=vue&component=dialog`) open the docs.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -219,52 +191,27 @@ const DEMOS = [
 
 function Preview({ fw, setFramework }: { fw: DocsFramework; setFramework: (id: string) => void }) {
   const hosts = useRef<(HTMLDivElement | null)[]>([])
-  const [ms, setMs] = useState<number | null>(null)
 
+  // Web has no server render: its examples mount in the browser, as their markup and script.
   useEffect(() => {
+    if (!isWeb(fw)) return
     const boxes = hosts.current.slice(0, DEMOS.length)
     const cleanups: (() => void)[] = []
     let live = true
-    setMs(null)
-    const start = performance.now()
-    const run = async () => {
-      if (isWeb(fw)) {
-        const sources = await Promise.all(DEMOS.map((demo) => readExample(fw, demo.file)))
-        for (const [i, html] of sources.entries()) {
-          const box = boxes[i]
-          if (!live || !box) return
-          const target = document.createElement('div')
-          target.className = 'hp-host'
-          box.replaceChildren(target)
-          cleanups.push(await mountWeb(target, html))
-        }
-        return
-      }
-      // A docs page may have left its playground props for this framework.
-      setPlayFor(fw.id as Fw, {})
-      const [{ mounters }, ...loaded] = await Promise.all([
-        import('../../../ui-showcase/src/mount'),
-        ...DEMOS.map((demo) => loadExample(fw, demo.file)),
-      ])
-      for (const [i, Component] of loaded.entries()) {
+    void (async () => {
+      const sources = await Promise.all(DEMOS.map((demo) => readWebExample(demo.file)))
+      for (const [i, html] of sources.entries()) {
         const box = boxes[i]
         if (!live || !box) return
         const target = document.createElement('div')
         target.className = 'hp-host'
         box.replaceChildren(target)
-        const cleanup = await mounters[fw.id](target, Component)
-        cleanups.push(cleanup)
+        cleanups.push(await mountWeb(target, html))
       }
-    }
-    void run()
-      .then(() => live && setMs(Math.round(performance.now() - start)))
-      .catch((error) => reloadIfStale(error) || console.error(error))
+    })().catch((error) => console.error(error))
     return () => {
       live = false
-      // Unmount after React's commit: a React example's root cannot unmount synchronously while
-      // this tree is still committing.
-      const stop = cleanups.splice(0)
-      setTimeout(() => stop.forEach((c) => c()), 0)
+      for (const stop of cleanups.splice(0)) stop()
       for (const box of boxes) box?.replaceChildren()
     }
   }, [fw])
@@ -290,12 +237,16 @@ function Preview({ fw, setFramework }: { fw: DocsFramework; setFramework: (id: s
             {DEMOS.map((demo, i) => (
               <div key={demo.file} className="hp-card">
                 <div className="u-meta">{demo.label}</div>
-                <div
-                  className="u-row hp-card-body"
-                  ref={(el) => {
-                    hosts.current[i] = el
-                  }}
-                />
+                {isWeb(fw) ? (
+                  <div
+                    className="u-row hp-card-body"
+                    ref={(el) => {
+                      hosts.current[i] = el
+                    }}
+                  />
+                ) : (
+                  <Stage file={demo.file} library={fw.id} className="u-row hp-card-body" />
+                )}
               </div>
             ))}
           </div>
@@ -304,7 +255,6 @@ function Preview({ fw, setFramework }: { fw: DocsFramework; setFramework: (id: s
             <span>
               Rendered by{' '}
               <b>{isWeb(fw) ? 'Web Components' : `${fw.label} ${runtimeVersion[fw.id]}`}</b>
-              {ms != null && ` · mounted in ${ms} ms`}
             </span>
           </p>
         </Tabs.Panel>

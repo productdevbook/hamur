@@ -4,7 +4,6 @@
  * lives here: it shows on a component's page only when the showcase has a web example for it
  * (`examples/web/<File>.html`), and the example mounts as the markup and the module script it is.
  */
-import { hasExample } from '../../../ui-showcase/src/example-files'
 import { webFramework, type DocsFramework, type WebInfo } from './web-info'
 
 export { webFramework, type DocsFramework, type WebInfo }
@@ -13,7 +12,16 @@ export const isWeb = (fw: { id: string }): fw is WebInfo => fw.id === 'web'
 
 /** Whether a component's page has a web example (its wave landed). */
 export const hasWebExample = (file: string | null | undefined) =>
-  !!file && hasExample(webFramework, file)
+  !!file && `${WEB}${file}.html` in webSources
+
+const WEB = '../../../ui-showcase/src/examples/web/'
+const webSources = import.meta.glob<string>('../../../ui-showcase/src/examples/web/*.html', {
+  query: '?raw',
+  import: 'default',
+})
+
+/** A web example's HTML, its markup and module script. */
+export const readWebExample = (file: string) => webSources[`${WEB}${file}.html`]()
 
 const entries = import.meta.glob('../../../../packages/ui-web/src/*/index.ts')
 const IMPORT = /^[ \t]*import\s+['"]@hamur\/ui-web\/([\w-]+)['"]\s*;?[ \t]*$/gm

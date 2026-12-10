@@ -1,11 +1,11 @@
 /**
  * The live parts of the component page (Main3 board, BN-334): the preview (thick framework tabs,
- * the stage with the registered example, "Rendered by … · mounted in N ms", the Root's state, the
+ * the stage with the registered example, "Rendered by …", the Root's state, the
  * code bar with the example's files), each example's block (its own live demo and its code
  * clamped to 148px), the highlighted code and copy feedback (our Toast).
  *
- * Every example mounts with the showcase's own mount code, as it is. Nothing is transformed or
- * contained: popups portal into the document, as upstream's do, and a modal's backdrop covers the
+ * Every example renders on the server in each library (`Stage`) and hydrates in the browser, as
+ * it is. Nothing is transformed or contained: popups portal into the document, as upstream's do, and a modal's backdrop covers the
  * page.
  */
 import { Button } from '@hamur/ui-react/button'
@@ -14,14 +14,8 @@ import { Tabs } from '@hamur/ui-react/tabs'
 import { Toast } from '@hamur/ui-react/toast'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { track } from '../../../ui-showcase/src/api'
-import {
-  hasExample,
-  loadExample,
-  readExample,
-  withoutPlay,
-} from '../../../ui-showcase/src/example-files'
+import { withoutPlay } from '../../../ui-showcase/src/examples/play-source'
 import { frameworks } from '../../../ui-showcase/src/site'
-import type { ComponentData, Fw } from '../lib/data'
 import { highlightThemed } from '../lib/highlight'
 import {
   byBoardOrder,
@@ -32,12 +26,12 @@ import {
   statePairs,
   stateValue,
 } from '../lib/live'
-import { setPlayFor } from '../lib/play'
+import { hasExample, setPlay, type Library } from '../lib/examples'
 import { runtimeVersion } from '../lib/runtimes'
 import { animationCss, type Ctx, type ExampleTab } from '../lib/sections'
 import { shownSource } from '../lib/source'
-import { isWeb, mountWeb, webFramework, type DocsFramework } from '../lib/web'
-import { reloadIfStale } from '../lib/stale'
+import { hasWebExample, isWeb, mountWeb, readWebExample, webFramework, type DocsFramework } from '../lib/web'
+import { Stage } from './Stage'
 
 /* Copy feedback. */
 
@@ -104,111 +98,31 @@ export function Code({ code, lang, id }: { code: string; lang: string; id?: stri
   )
 }
 
-/* Mounting. */
+/* Web. */
 
-interface Watch {
-  data: ComponentData
-  root: string
-  onEvent: (label: string, args: unknown[]) => void
-}
-
-/**
- * Mounts an example into `host` and measures it: loading the runtime and the file, then mounting,
- * in the reader's browser. With `watch`, the Root's events reach `onEvent` (the play marks; Angular:
- * its template, compiled again). The marks are one set per framework, so only the preview watches.
- */
-function useLive(o: {
-  fw: DocsFramework
-  file: string | null
-  host: RefObject<HTMLDivElement | null>
-  watch: Watch | null
-  enabled: boolean
-}) {
-  const [ready, setReady] = useState(false)
-  const [ms, setMs] = useState<number | null>(null)
-  const watch = useRef(o.watch)
-  watch.current = o.watch
-  const watching = !!o.watch
-  const { fw, file, enabled } = o
+/** Mounts a Web example's markup and script into `host` in the browser; Web has no server render. */
+function useWeb(fw: DocsFramework, file: string | null, host: RefObject<HTMLDivElement | null>) {
   useEffect(() => {
-    const host = o.host.current
-    setReady(false)
-    setMs(null)
-    if (!host || !file || !enabled) return
-    const start = performance.now()
+    const box = host.current
+    if (!box || !file || !isWeb(fw)) return
     let live = true
     let cleanup: (() => void) | undefined
-    const mounted = (done: () => void) => {
-      if (live) {
-        cleanup = done
-        setReady(true)
-        setMs(Math.round(performance.now() - start))
-      } else done()
-    }
-    if (isWeb(fw)) {
-      void (async () => {
-        const html = await readExample(fw, file)
-        if (!live) return
-        const target = document.createElement('div')
-        target.className = 'cp-host'
-        host.replaceChildren(target)
-        mounted(await mountWeb(target, html))
-      })().catch((error) => reloadIfStale(error) || console.error(error))
-      return () => {
-        live = false
-        cleanup?.()
-        host.replaceChildren()
-      }
-    }
-    const fwId = fw.id as Fw
-    const w = watch.current
     void (async () => {
-      let Component = await loadExample(fw, file)
-      if (!live) return
-      if (w) {
-        const plan = rootPlan(w.data, w.root, fwId, (label, args) =>
-          watch.current?.onEvent(label, args),
-        )
-        setPlayFor(fwId, plan.props)
-        if (plan.angular) Component = await plan.angular(Component)
-      }
-      const { mounters } = await import('../../../ui-showcase/src/mount')
+      const html = await readWebExample(file)
       if (!live) return
       const target = document.createElement('div')
       target.className = 'cp-host'
-      host.replaceChildren(target)
-      mounted(await mounters[fw.id](target, Component))
-    })().catch((error) => reloadIfStale(error) || console.error(error))
+      box.replaceChildren(target)
+      const done = await mountWeb(target, html)
+      if (live) cleanup = done
+      else done()
+    })().catch((error) => console.error(error))
     return () => {
       live = false
-      // Unmount after React's commit: a React example's root cannot unmount synchronously while
-      // this tree is still committing.
-      const stop = cleanup
-      if (stop) setTimeout(stop, 0)
-      host.replaceChildren()
-      if (w) setPlayFor(fwId, {})
+      cleanup?.()
+      box.replaceChildren()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fw, file, enabled, watching])
-  return { ready, ms }
-}
-
-/** True once the element comes near the window; examples mount then, not all at once. */
-function useNear(ref: RefObject<HTMLElement | null>) {
-  const [near, setNear] = useState(false)
-  useEffect(() => {
-    const el = ref.current
-    if (!el || near) return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) setNear(true)
-      },
-      { rootMargin: '400px 0px' },
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [ref, near])
-  return near
+  }, [fw, file, host])
 }
 
 /* The preview. */
@@ -228,7 +142,10 @@ export function Preview({
   const web = isWeb(fw)
   const data = web ? null : ctx.data
   const hostRef = useRef<HTMLDivElement>(null)
-  const file = ctx.comp.file && hasExample(fw, ctx.comp.file) ? ctx.comp.file : null
+  const file =
+    ctx.comp.file && (web ? hasWebExample(ctx.comp.file) : hasExample(fw.id as Library, ctx.comp.file))
+      ? ctx.comp.file
+      : null
   const root = data ? rootOf(data, ctx.tree) : ''
   const pairs = useMemo(
     () => (data && root ? statePairs(data, root, ctx.fwId) : []),
@@ -237,7 +154,7 @@ export function Preview({
   const tabs = useMemo(
     () => [
       ...byBoardOrder(frameworks),
-      ...(ctx.comp.file && hasExample(webFramework, ctx.comp.file) ? [webFramework] : []),
+      ...(hasWebExample(ctx.comp.file) ? [webFramework] : []),
     ],
     [ctx.comp.file],
   )
@@ -249,13 +166,15 @@ export function Preview({
       if (p.event === label) setState((s) => ({ ...s, [p.key]: stateValue(args, p.key) }))
     }
   }
-  const { ready, ms } = useLive({
-    fw,
-    file,
-    host: hostRef,
-    watch: data && root ? { data, root, onEvent } : null,
-    enabled: true,
-  })
+  const onEventRef = useRef(onEvent)
+  onEventRef.current = onEvent
+  useEffect(() => {
+    if (web || !data || !root) return
+    const library = fw.id as Library
+    setPlay(library, rootPlan(data, root, library, (label, args) => onEventRef.current(label, args)))
+    return () => setPlay(library, {})
+  }, [fw.id, web, data, root])
+  useWeb(fw, web ? file : null, hostRef)
   const readout = pairs
     .map((p) => `${p.name} = ${showValue(p.key in state ? state[p.key] : p.initial)}`)
     .join(' · ')
@@ -300,7 +219,11 @@ export function Preview({
           aria-label={`${ctx.comp.label} in ${fw.label}`}
           data-stage=""
         >
-          <div ref={hostRef} className="cp-mount" />
+          {web ? (
+            <div ref={hostRef} className="cp-mount" />
+          ) : (
+            ctx.comp.file && <Stage file={ctx.comp.file} library={fw.id} className="cp-mount" />
+          )}
           {!file && (
             <p className="cp-stage-note">
               {ctx.comp.file
@@ -314,13 +237,12 @@ export function Preview({
               <span>
                 Rendered by{' '}
                 <b>{web ? 'custom elements' : `${fw.label} ${runtimeVersion[fw.id]}`}</b>
-                {ms != null && ` · mounted in ${ms} ms`}
               </span>
             </p>
           )}
           {file && readout && (
             <span className="cp-readout" data-state="">
-              {ready ? readout : `Loading ${fw.label}…`}
+              {readout}
             </span>
           )}
         </Tabs.Panel>
@@ -378,14 +300,11 @@ export function Preview({
  */
 export function ExampleBlock({ ctx, tab }: { ctx: Ctx; tab: ExampleTab }) {
   const fw = ctx.fw
-  const boxRef = useRef<HTMLDivElement>(null)
   const hostRef = useRef<HTMLDivElement>(null)
   const codeId = useId()
-  const near = useNear(boxRef)
   const [expanded, setExpanded] = useState(false)
   const source = tab.extra?.source[fw.id] ?? ''
   const file = source ? tab.extra!.file : null
-  const { ready } = useLive({ fw, file, host: hostRef, watch: null, enabled: near })
   const code = useMemo(() => (source ? named(withoutPlay(source)) : ''), [source])
   const copy = useCopyText(ctx)
 
@@ -397,9 +316,10 @@ export function ExampleBlock({ ctx, tab }: { ctx: Ctx; tab: ExampleTab }) {
   }, [data, ctx.tree, ctx.fwId])
   const [open, setOpen] = useState<boolean | null>(null)
   useEffect(() => {
-    const host = hostRef.current
+    const stage = hostRef.current
+    const host = stage?.querySelector(`[data-library="${fw.id}"]`)
     setOpen(null)
-    if (!host || !ready || !openName) return
+    if (!host || !openName) return
     const update = () => {
       const triggers = [...host.querySelectorAll('[aria-expanded]')]
       setOpen(
@@ -415,12 +335,12 @@ export function ExampleBlock({ ctx, tab }: { ctx: Ctx; tab: ExampleTab }) {
     })
     update()
     return () => observer.disconnect()
-  }, [ready, openName])
+  }, [fw.id, openName])
 
   return (
-    <div ref={boxRef} className="u-card cp-example" data-example={tab.key}>
-      <div className="u-stage cp-stage cp-stage-example" data-ex-stage={tab.key}>
-        <div ref={hostRef} className="cp-mount" />
+    <div className="u-card cp-example" data-example={tab.key}>
+      <div ref={hostRef} className="u-stage cp-stage cp-stage-example" data-ex-stage={tab.key}>
+        {tab.extra && <Stage file={tab.extra.file} library={fw.id} className="cp-mount" />}
         {!file && <p className="cp-stage-note">Not built yet for {fw.label}</p>}
         {file && open != null && (
           <code className="cp-chip" data-state="">

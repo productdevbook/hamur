@@ -11,23 +11,20 @@ import { Combobox } from '@hamur/ui-react/combobox'
 import { Switch } from '@hamur/ui-react/switch'
 import { Tabs } from '@hamur/ui-react/tabs'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { data as routeData, useLoaderData, useNavigate } from 'react-router'
-import { track } from '../../../ui-showcase/src/api'
-import { loadExample } from '../../../ui-showcase/src/example-files'
-import { GITHUB_URL } from '../../../ui-showcase/src/layout'
-import { fileOf, frameworks } from '../../../ui-showcase/src/site'
+import { useData, useHead, useRouter } from '@hamur/adapter-react'
+import { track } from '../../../../ui-showcase/src/api'
+import { GITHUB_URL } from '../../../../ui-showcase/src/layout'
+import { fileOf, frameworks } from '../../../../ui-showcase/src/site'
 import {
   DocsLayout,
   useFrameworkParam,
   type RailLink,
   type TocItem,
-} from '../components/DocsLayout'
-import { Icon } from '../components/icons'
+} from '../../components/DocsLayout'
+import { Icon } from '../../components/icons'
 import {
   POPUP_ATTRS,
   eventArgs,
-  loadCompare,
-  mountTile,
   openAttr,
   plainCode,
   readPopup,
@@ -35,11 +32,11 @@ import {
   type CompareFw,
   type Pick,
   type PopupRead,
-  type Tile,
-} from '../lib/compare'
-import { kib, nf, partTitle, type Fw } from '../lib/data'
-import { isWeb } from '../lib/web'
-import { highlightThemed } from '../lib/highlight'
+  tilePlay,
+} from '../../lib/compare'
+import { kib, nf, partTitle, type Fw } from '../../lib/data'
+import { isWeb } from '../../lib/web'
+import { highlightThemed } from '../../lib/highlight'
 import {
   NOT_MEASURED,
   memoryOf,
@@ -47,26 +44,12 @@ import {
   testsOf,
   timingOf,
   type MetricsInput,
-} from '../lib/metrics'
-import { runtimeVersion } from '../lib/runtimes'
-import { hrefOf } from '../lib/sections'
-import { reloadIfStale } from '../lib/stale'
-import type { Route } from './+types/compare'
-import '../lib/compare-page.css'
-
-export async function loader({ params }: Route.LoaderArgs) {
-  const info = await loadCompare(params.component)
-  if (!info) throw routeData('No Compare page for this component', { status: 404 })
-  return info
-}
-
-export const meta = ({ loaderData: info }: Route.MetaArgs) => [
-  { title: `Compare ${info?.label ?? ''} · hamur` },
-  {
-    name: 'description',
-    content: `${info?.label ?? 'The component'} live in React, Vue, Svelte, Solid and Angular, side by side.`,
-  },
-]
+} from '../../lib/metrics'
+import { runtimeVersion } from '../../lib/runtimes'
+import { hrefOf } from '../../lib/sections'
+import { setPlay } from '../../lib/examples'
+import { Example } from '../../components/Stage'
+import '../../lib/compare-page.css'
 
 /** A tile's change: the event it fired, or the `open` Sync set on it. */
 type Cell = { kind: 'event'; reason: string } | { kind: 'prop' }
@@ -120,7 +103,16 @@ const Dot = ({ id }: { id: string }) => (
 )
 
 export default function ComparePage() {
-  const info = useLoaderData<typeof loader>() as CompareData
+  const info = useData<CompareData>()
+  useHead({
+    title: `Compare ${info.label} · hamur`,
+    meta: [
+      {
+        name: 'description',
+        content: `${info.label} live in React, Vue, Svelte, Solid and Angular, side by side.`,
+      },
+    ],
+  })
   const [fw, setFramework] = useFrameworkParam()
   const shown = isWeb(fw) ? frameworks[0] : fw
   return (
@@ -181,7 +173,7 @@ const matches = (p: Pick, query: string) => {
 }
 
 function ComparePicker({ info, fw }: { info: CompareData; fw: string }) {
-  const navigate = useNavigate()
+  const { navigate } = useRouter()
   const [query, setQuery] = useState('')
   const items = useMemo<Group[]>(() => {
     const out: Group[] = []
@@ -282,10 +274,8 @@ function Compare({ info }: { info: CompareData }) {
   const [lasts, setLasts] = useState<Partial<Record<Fw, Last>>>({})
   // The `open` each tile is given (what the page set or the tile reported).
   const [opens, setOpens] = useState<Partial<Record<Fw, boolean>>>({})
-  const [ready, setReady] = useState<Partial<Record<Fw, 'ready' | 'error'>>>({})
   const [pops, setPops] = useState<Partial<Record<Fw, PopupRead | null>>>({})
   const stages = useRef(new Map<Fw, HTMLDivElement>())
-  const tiles = useRef(new Map<Fw, Tile>())
   // What the islands' handlers read: they are made once per mount.
   const state = useRef({
     sync: true,
@@ -306,15 +296,16 @@ function Compare({ info }: { info: CompareData }) {
     setRow(null)
     setLasts({})
     setOpens({})
-    setReady({})
     const commit = () => {
       setRow(s.row && { ...s.row, cells: { ...s.row.cells } })
       setLasts({ ...s.last })
       setOpens({ ...s.open })
     }
+    // Each tile's example reads its Root's `open`, its listener and its popup box from its library's play props.
     const set = (f: Fw, open: boolean) => {
       s.open[f] = open
-      tiles.current.get(f)?.setOpen(open)
+      const fw = info.fws.find((x) => x.id === f)!
+      setPlay(f, tilePlay(info, fw, open, stages.current.get(f) ?? null, onOpenChange(fw)))
     }
     // The tile a node is in (its popup may be portalled), 'page' outside the tiles.
     const tileOf = (node: EventTarget | null | undefined): Fw | 'page' | null => {
@@ -332,7 +323,7 @@ function Compare({ info }: { info: CompareData }) {
           if (!live) return
           const focused = document.activeElement
           for (const f of info.fws) {
-            if (f.id === origin || !f.controlled || !tiles.current.has(f.id)) continue
+            if (f.id === origin || !f.controlled) continue
             if ((s.open[f.id] ?? false) === open) continue
             set(f.id, open)
             if (!r.cells[f.id]) {
@@ -413,40 +404,11 @@ function Compare({ info }: { info: CompareData }) {
       commit()
     }
 
-    const file = fileOf(info)
-    for (const f of info.fws) {
-      const framework = frameworks.find((x) => x.id === f.id)!
-      const stage = stages.current.get(f.id)!
-      void (async () => {
-        const Example = await loadExample(framework, file)
-        if (!live) return
-        // A new element per mount: an island being removed never shares it with the next one.
-        const host = document.createElement('div')
-        host.className = 'host cx-host'
-        stage.querySelector('[data-host]')!.replaceChildren(host)
-        const tile = await mountTile({
-          info,
-          fw: f,
-          framework,
-          Example,
-          host,
-          container: stage,
-          onOpenChange: onOpenChange(f),
-        })
-        if (!live) return tile.cleanup()
-        tiles.current.set(f.id, tile)
-        setReady((r) => ({ ...r, [f.id]: 'ready' }))
-      })().catch((error) => {
-        if (reloadIfStale(error)) return
-        console.error(error)
-        if (live) setReady((r) => ({ ...r, [f.id]: 'error' }))
-      })
-    }
+    for (const f of info.fws) set(f.id, false)
     return () => {
       live = false
       unguard()
-      for (const tile of tiles.current.values()) tile.cleanup()
-      tiles.current.clear()
+      for (const f of info.fws) setPlay(f.id, {})
     }
   }, [info])
 
@@ -556,13 +518,7 @@ function Compare({ info }: { info: CompareData }) {
                   <Dot id={f.id} />
                   <h3 id={`cx-${f.id}`}>{f.label}</h3>
                   <span className="sr" data-tile-state={open ? 'open' : 'closed'}>
-                    {ready[f.id] === 'error'
-                      ? 'Failed'
-                      : ready[f.id]
-                        ? open
-                          ? 'Open'
-                          : 'Closed'
-                        : 'Loading'}
+                    {open ? 'Open' : 'Closed'}
                   </span>
                   <span className="u-meta cx-ver">{runtimeVersion[f.id]}</span>
                 </div>
@@ -573,17 +529,11 @@ function Compare({ info }: { info: CompareData }) {
                     if (el) stages.current.set(f.id, el)
                   }}
                 >
-                  <div data-host="" className="u-row cx-hostbox" />
-                  {!ready[f.id] && (
-                    <p className="u-row cx-loading" role="status">
-                      Loading {f.label}…
-                    </p>
-                  )}
-                  {ready[f.id] === 'error' && (
-                    <p role="alert" className="u-row cx-loading">
-                      The {f.label} example did not render.
-                    </p>
-                  )}
+                  <div data-host="" className="u-row cx-hostbox">
+                    <div className="host cx-host">
+                      <Example file={fileOf(info)} library={f.id} />
+                    </div>
+                  </div>
                 </div>
                 {!f.controlled && (
                   <p className="cx-tilenote" data-cmp-unsynced="">

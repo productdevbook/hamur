@@ -1,23 +1,12 @@
 {
-  "include": ["app/**/*", ".react-router/types/**/*", "react-router.config.ts", "vite.config.ts"],
-  // The /ui previews in Solid and Angular are checked by their own tsconfigs (app/ui-examples).
-  "exclude": ["app/ui-examples/solid", "app/ui-examples/angular"],
-  "compilerOptions": {
-    "target": "ES2022",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["vite/client", "node"],
-    "jsx": "react-jsx",
-    "strict": true,
-    "noEmit": true,
-    "skipLibCheck": true,
-    "isolatedModules": true,
-    "verbatimModuleSyntax": false,
-    // The /ui section's data imports packages/ui/scripts/build-registry.ts, which names `.ts` files.
-    "allowImportingTsExtensions": true,
-    // A React preview imports the styled layer as an app does (app/lib/ui-vite.ts resolves it).
-    "paths": { "@/components/ui/*": ["../../packages/ui/react/*"] },
-    "rootDirs": [".", "./.react-router/types"]
-  }
+  "extends": "./.hamur/tsconfig.json",
+  "include": [
+    "hamur.config.ts",
+    "app/app.tsx",
+    "app/error.tsx",
+    "app/lib/ui-gate.ts",
+    "app/pages",
+    "server",
+    ".hamur/types"
+  ]
 }

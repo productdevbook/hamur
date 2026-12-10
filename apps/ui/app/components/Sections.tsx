@@ -14,8 +14,8 @@
  * The section exists only where the build has `/ui` (`__UI_PREVIEW__`); without it nothing here
  * renders and nothing links to `/ui`.
  */
+import { Link, useMatches, useRoute } from '@hamur/adapter-react'
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useRouteLoaderData } from 'react-router'
 
 export type Section = 'docs' | 'ui'
 
@@ -61,8 +61,11 @@ export interface UiNavItem {
 
 /** The `/ui` sidebar's items, from the section's layout route; empty outside it. */
 export function useUiNav(): UiNavItem[] {
-  const data = useRouteLoaderData('routes/ui/layout') as { nav: UiNavItem[] } | undefined
-  return data?.nav ?? []
+  for (const match of useMatches()) {
+    const nav = (match.data as { nav?: UiNavItem[] } | undefined)?.nav
+    if (nav) return nav
+  }
+  return []
 }
 
 /**
@@ -70,7 +73,9 @@ export function useUiNav(): UiNavItem[] {
  * other half), without the framework.
  */
 export function SectionSwitch({ fw, counterpart }: { fw: string; counterpart?: string | null }) {
-  const { pathname, search } = useLocation()
+  const route = useRoute()
+  const pathname = route.path
+  const search = route.fullPath.slice(route.path.length).replace(/#.*/, '')
   const current = sectionOf(pathname)
   const other: Section = current === 'ui' ? 'docs' : 'ui'
   // The last page of the other section is known only after hydration: the prerendered HTML and

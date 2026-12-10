@@ -1,5 +1,5 @@
 import { type RouteConfig, index, layout, route } from '@react-router/dev/routes'
-import { uiPreview } from './lib/ui-gate'
+import { uiPreview } from '../lib/ui-gate'
 
 /**
  * The styled layer's section (10 · Docs), open since 2026-11-21 (`lib/ui-gate.ts`). Its layout

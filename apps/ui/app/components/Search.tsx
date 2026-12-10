@@ -8,7 +8,7 @@
  */
 import { Combobox } from '@hamur/ui-react/combobox'
 import { useEffect, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router'
+import { useRouter } from '@hamur/adapter-react'
 import { newComponents } from '../../../ui-showcase/src/site'
 import { groups, pages, type DocPage } from '../lib/pages'
 import { hrefOf } from '../lib/sections'
@@ -86,7 +86,7 @@ export function Search({
   triggerClassName: string
   trigger: ReactNode
 }) {
-  const navigate = useNavigate()
+  const { navigate } = useRouter()
   const { open, query, setOpen, setQuery } = state
   return (
     <Combobox.Root<DocPage>

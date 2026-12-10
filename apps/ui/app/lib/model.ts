@@ -3,7 +3,7 @@
  * page is prerendered) and sent with the page. Only this component's numbers go in, and none of
  * upstream's: `perf.json`'s `upstream-react` and `react-upstream` columns are dropped here.
  */
-import { examplePath, type ExampleFramework } from '../../../ui-showcase/src/example-files'
+import { readExample, type Library } from './examples'
 import { fileOf, frameworks, type FrameworkInfo } from '../../../ui-showcase/src/site'
 import {
   loadAllComponents,
@@ -28,12 +28,8 @@ import type { MetricsInput } from './metrics'
 import { extraEntries, hostOf, pageOf, type DocPage } from './pages'
 import type { Ctx } from './sections'
 import { partTree, usageSource } from './source'
-import { webFramework } from './web'
+import { hasWebExample, readWebExample, webFramework } from './web'
 
-const raws = import.meta.glob<string>(
-  '../../../ui-showcase/src/examples/*/*.{tsx,vue,svelte,ts,html}',
-  { query: '?raw', import: 'default' },
-)
 const UPSTREAM = new Set(['upstream-react', 'react-upstream'])
 
 export interface PageData {
@@ -77,10 +73,8 @@ const partsOfAll = async () =>
     .filter(({ data }) => data)
     .map(({ row, data }) => ({ id: row.id, parts: data!.parts.map((p) => p.name) }))
 
-const readSource = async (fw: ExampleFramework, file: string) => {
-  const load = raws[`../../../ui-showcase/src/${examplePath(fw, file).slice(2)}`]
-  return load ? await load() : ''
-}
+const readSource = async (fw: { id: string }, file: string) =>
+  fw.id !== 'web' ? readExample(fw.id as Library, file) : hasWebExample(file) ? readWebExample(file) : ''
 
 export async function loadPage(id: string): Promise<PageData | null> {
   const comp = pageOf(id)
