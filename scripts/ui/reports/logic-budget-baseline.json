@@ -1776,7 +1776,7 @@
     }
   },
   "form": {
-    "core": 453,
+    "core": 452,
     "dom": 0,
     "packages": {
       "react-next": {
@@ -5713,7 +5713,7 @@
   },
   "internals": {
     "core": 6794,
-    "dom": 37682,
+    "dom": 37707,
     "packages": {
       "react-next": {
         "lines": 5228,
