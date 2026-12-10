@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readdir, readFile, stat } from "node:fs/promises"
 import { dirname, join } from "node:path"
+import { addBuildLogSink } from "../../packages/hamur/src/log/index.ts"
 import { buildFixture, type Fixture } from "../utils/app.ts"
 
 const LIBRARIES = ["preact", "vue", "svelte", "solid", "html"] as const
@@ -403,4 +404,19 @@ describe("islands · html with preact and svelte islands", () => {
     expect(scriptURLs(both)).toContain(importMap(both)["#hamur-chunk/island-libraries/preact"])
     expect(scriptURLs(both)).toContain(importMap(both)["#hamur-chunk/island-libraries/svelte"])
   })
+})
+
+describe("islands · build log", () => {
+  test("a build with islands does not warn about an import() with a computed specifier", async () => {
+    const lines: string[] = []
+    const remove = addBuildLogSink({ write: (record) => void lines.push(record.msg) })
+    let app: Fixture | undefined
+    try {
+      app = await buildFixture("islands-html")
+    } finally {
+      remove()
+      await app?.close()
+    }
+    expect(lines.filter((line) => line.includes("HAMUR_W1218"))).toEqual([])
+  }, 120_000)
 })

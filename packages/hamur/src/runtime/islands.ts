@@ -179,7 +179,7 @@ export async function hydrateElement(
   el: Element,
   adapter: AdapterIslandEntry | (() => Promise<AdapterIslandEntry>),
   shared: SharedIslandContext | (() => SharedIslandContext),
-  load: LoadIsland = (specifier) => import(specifier),
+  load: LoadIsland = (specifier) => import(/* @hamur-ignore */ specifier),
   { fresh = false, styles }: { fresh?: boolean; styles?: (key: string) => Promise<void> } = {},
 ): Promise<void> {
   const specifier = el.getAttribute("component")
@@ -241,7 +241,7 @@ export function startIslands(
     serverIslands,
     viewTransition,
   }: IslandsOptions,
-  load: LoadIsland = (specifier) => import(specifier),
+  load: LoadIsland = (specifier) => import(/* @hamur-ignore */ specifier),
 ): void {
   const text = document.getElementById(payloadId())?.textContent
   const sent = text ? (parse(text) as { baseURL?: unknown }).baseURL : undefined
@@ -273,7 +273,9 @@ export function startIslands(
       let entry = entries.get(name)
       if (!entry) {
         const specifier = `${chunkPrefix()}${LIBRARY_CHUNKS}${name}`
-        entry = import(specifier).then((loaded: AdapterIslandEntry) => (loadedEntries.set(name, loaded), loaded))
+        entry = import(/* @hamur-ignore */ specifier).then(
+          (loaded: AdapterIslandEntry) => (loadedEntries.set(name, loaded), loaded),
+        )
         entries.set(name, entry)
       }
       return entry
@@ -360,7 +362,7 @@ function linkStyles(key: string): Promise<void> {
  */
 export function defineIslands(
   { app, baseURL = "/" }: DefineIslandsOptions,
-  load: LoadIsland = (specifier) => import(specifier),
+  load: LoadIsland = (specifier) => import(/* @hamur-ignore */ specifier),
 ): void {
   if (customElements.get(ISLAND_ELEMENT)) return
   const base = `${baseURL.replace(/\/+$/, "")}/`
