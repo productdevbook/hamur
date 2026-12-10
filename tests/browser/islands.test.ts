@@ -483,6 +483,22 @@ browserDescribe("a react app hosting Angular islands of a layer beside it, on an
     )
     expect(page.problems()).toEqual([])
   })
+
+  browserTest("a field a package class sets from its base constructor survives hydration", target, async (page) => {
+    await page.goto("/examples/DefineFields")
+    await page.waitFor(
+      () =>
+        page.evaluate<string | null>(
+          `(() => { const button = document.getElementById("fields-count"); if (!button) return null; button.click(); return button.textContent; })()`,
+        ),
+      (text) => text !== null && text !== "Count 0",
+      "the island to hydrate",
+    )
+    expect(await page.evaluate<string | null>(`document.getElementById("fields-label")?.textContent ?? null`)).toBe(
+      "Set from the base constructor",
+    )
+    expect(page.problems()).toEqual([])
+  })
 })
 
 for (const [host, first, second] of [
