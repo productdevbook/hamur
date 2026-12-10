@@ -19,7 +19,6 @@ export type FormRootState = SlotStateOf<typeof PRIMITIVE, 'root'>
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.data-pending]': "part.attr('data-pending')",
-    '[attr.aria-disabled]': "part.attr('aria-disabled')",
   },
 })
 export class FormRoot {
