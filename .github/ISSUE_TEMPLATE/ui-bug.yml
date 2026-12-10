@@ -1,0 +1,32 @@
+name: UI component bug
+description: A hamur UI component does not work as its page on hamur.dev says
+labels: ["type: bug", "area: components"]
+body:
+  - type: input
+    id: component
+    attributes:
+      label: Component
+      description: The component's page, such as https://hamur.dev/docs/dialog
+    validations:
+      required: true
+  - type: input
+    id: library
+    attributes:
+      label: Library
+      description: react, vue, svelte, solid, angular or web, with the version of its @hamur/ui-* package
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser
+      description: The browser and its version, and the operating system
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: The smallest code and the steps that show the bug, what you expected and what happened
+    validations:
+      required: true
