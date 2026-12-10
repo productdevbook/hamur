@@ -54,8 +54,8 @@
     getPreviousTabbable,
     isOutsideEvent,
   } from '@hamur/ui-dom/popups/tabbable'
-  import { addEventListener } from '@base-ui/utils/addEventListener'
-  import { mergeCleanups } from '@base-ui/utils/mergeCleanups'
+  import { addEventListener } from '@hamur/ui-utils/addEventListener'
+  import { mergeCleanups } from '@hamur/ui-utils/mergeCleanups'
   import { styleToString } from '@hamur/ui-core'
   import RenderElement from './Element.svelte'
   import type { RenderSnippet } from './Element.svelte'

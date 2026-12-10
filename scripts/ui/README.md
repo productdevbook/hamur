@@ -3,6 +3,8 @@
 Tooling of the UI libraries. Every script runs from the repository root with `bun scripts/ui/<name>.ts`; the verification tiers and
 what runs where are in `docs/design/04-verification.md`.
 
+The UI source: `apps/ui` is the hamur.dev site, `apps/ui-showcase` the showcase of every component, `packages/ui-core` and `packages/ui-dom` the logic and the DOM layer, `packages/ui-react`, `ui-vue`, `ui-svelte`, `ui-angular`, `ui-solid` and `ui-web` the adapters, `packages/ui` the styled layer (a shadcn registry), `tests/ui` the behavior tests every adapter runs, and `scripts/ui` its tooling (`scripts/ui/README.md`). The UI packages are `@hamur/ui-*`, private for now and released apart from the server packages.
+
 | Script | What it does |
 | --- | --- |
 | `verify.ts` | The checks of a tier (`change`, `push`, `milestone`). |

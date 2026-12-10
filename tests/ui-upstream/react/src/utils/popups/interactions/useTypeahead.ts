@@ -1,10 +1,10 @@
 'use client';
 import * as React from 'react';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useTimeout } from '@base-ui/utils/useTimeout';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
-import { contains } from '@base-ui/utils/shadowDom';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { useTimeout } from '@hamur/ui-utils/useTimeout';
+import { EMPTY_ARRAY } from '@hamur/ui-utils/empty';
+import { contains } from '@hamur/ui-utils/shadowDom';
 import { isElementVisible, isListIndexDisabled } from '../../../internals/composite/listIndex';
 import type { DisabledIndices } from '../../../internals/composite/listIndex';
 import type { ElementProps, PopupInteractionStore } from '../types';

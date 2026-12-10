@@ -4,7 +4,7 @@ import * as ReactDOM from 'react-dom'
 import { toastPrimitive } from '@hamur/ui-dom/toast'
 import type { ToastRuntime } from '@hamur/ui-dom/toast'
 import { createProvider } from '../internals/primitive'
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect'
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect'
 import type { ToastManager } from './createToastManager'
 import { useToastProviderContext } from './provider/ToastProviderContext'
 

@@ -1,6 +1,6 @@
 'use client'
 import * as React from 'react'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import { usePart, useSelect } from '../../internals/primitive'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { useTransitionStatus } from '../../internals/useTransitionStatus'

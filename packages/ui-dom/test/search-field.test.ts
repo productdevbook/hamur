@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getSearchFieldClearProps, isSearchFieldClearVisible } from '@hamur/ui-core'
 import type { SearchFieldChangeEventDetails } from '@hamur/ui-core'
-import { reset as resetWarnings } from '@base-ui/utils/warn'
+import { reset as resetWarnings } from '@hamur/ui-utils/warn'
 import { SearchFieldController } from '../src'
 
 /**
@@ -12,8 +12,8 @@ import { SearchFieldController } from '../src'
  */
 
 const os = vi.hoisted(() => ({ android: false }))
-vi.mock('@base-ui/utils/platform', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@base-ui/utils/platform')>()
+vi.mock('@hamur/ui-utils/platform', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@hamur/ui-utils/platform')>()
   return {
     platform: {
       ...actual.platform,

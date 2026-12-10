@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { platform } from '@base-ui/utils/platform';
+import { platform } from '@hamur/ui-utils/platform';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useBaseUiId } from '../../internals/useBaseUiId';

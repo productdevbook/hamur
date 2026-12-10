@@ -1,6 +1,6 @@
 import { getLiveRegionProps } from '@hamur/ui-core'
 import type { Props } from '@hamur/ui-core'
-import { visuallyHidden } from '@base-ui/utils/visuallyHidden'
+import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
 
 /** Appended to a text announced twice in a row, so the region sees a new mutation. */
 export const LIVE_REGION_MARKER = '⁠'

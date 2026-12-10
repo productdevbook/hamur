@@ -17,8 +17,8 @@ import {
   getColorPickerModelOf,
 } from '@hamur/ui-dom/color-picker'
 import type { ColorPickerApi } from '@hamur/ui-dom/color-picker'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
-import { useStableCallback } from '@base-ui/utils/useStableCallback'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback'
 import type { BaseUIComponentProps } from '../../internals/types'
 import type {
   BaseUIChangeEventDetails,

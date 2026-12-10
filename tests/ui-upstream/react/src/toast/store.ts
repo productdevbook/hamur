@@ -1,8 +1,8 @@
-import { ReactStore } from '@base-ui/utils/store';
-import { generateId } from '@base-ui/utils/generateId';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { Timeout } from '@base-ui/utils/useTimeout';
-import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
+import { ReactStore } from '@hamur/ui-utils/store';
+import { generateId } from '@hamur/ui-utils/generateId';
+import { ownerDocument } from '@hamur/ui-utils/owner';
+import { Timeout } from '@hamur/ui-utils/useTimeout';
+import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom';
 import type {
   ToastManagerAddOptions,
   ToastManagerPromiseOptions,

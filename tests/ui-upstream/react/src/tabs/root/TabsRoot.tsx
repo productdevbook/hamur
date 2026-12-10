@@ -1,8 +1,8 @@
 'use client';
 import * as React from 'react';
-import { useControlled } from '@base-ui/utils/useControlled';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { useControlled } from '@hamur/ui-utils/useControlled';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
 import type { BaseUIComponentProps, Orientation as BaseOrientation } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { CompositeList } from '../../internals/composite/list/CompositeList';

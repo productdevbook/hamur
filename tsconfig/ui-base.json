@@ -17,7 +17,7 @@
     "paths": {
       "@base-ui/react": ["../tests/ui-upstream/react/src"],
       "@base-ui/react/*": ["../tests/ui-upstream/react/src/*"],
-      "@base-ui/utils/*": ["../packages/ui-utils/src/*"]
+      "@hamur/ui-utils/*": ["../packages/ui-utils/src/*"]
     }
   },
   "exclude": ["**/.*/", "**/build", "**/build-tests", "**/build-typecheck", "**/node_modules"]

@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';

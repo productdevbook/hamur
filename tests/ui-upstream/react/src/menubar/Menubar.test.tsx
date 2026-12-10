@@ -13,7 +13,7 @@ import {
 import { Menubar } from '@base-ui/react/menubar';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { Menu } from '@base-ui/react/menu';
-import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
+import { useRefWithInit } from '@hamur/ui-utils/useRefWithInit';
 import { useMenubarContext } from './MenubarContext';
 
 describe('<Menubar />', () => {

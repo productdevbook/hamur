@@ -5,7 +5,7 @@
 import { Component, Directive, ElementRef, signal, viewChild } from '@angular/core'
 import { describe, expect, it, vi } from 'vitest'
 import { NumberField } from '../src/number-field'
-import { platform } from '@base-ui/utils/platform'
+import { platform } from '@hamur/ui-utils/platform'
 import { fireEvent, render, screen, waitFor } from './helpers'
 
 @Directive()

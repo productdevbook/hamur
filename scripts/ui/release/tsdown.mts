@@ -3,7 +3,7 @@
  *
  * Unbundled ESM: every source module becomes one `dist/<path>.js` plus its `.d.ts`, so a
  * subpath (`<pkg>/switch`) maps to `dist/switch/index.js` and the consumer's bundler tree-shakes
- * module by module. Dependencies stay imports; `@base-ui/utils` is vendored afterwards by
+ * module by module. Dependencies stay imports; `@hamur/ui-utils` is vendored afterwards by
  * `finalize.ts`, which also writes the publishable `dist/package.json`.
  */
 import type { UserConfig } from 'tsdown'

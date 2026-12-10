@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
-import { SafeReact } from '@base-ui/utils/safeReact';
-import { warn } from '@base-ui/utils/warn';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { formatNumber } from '@base-ui/utils/formatNumber';
+import { SafeReact } from '@hamur/ui-utils/safeReact';
+import { warn } from '@hamur/ui-utils/warn';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
+import { formatNumber } from '@hamur/ui-utils/formatNumber';
 import { useNumberFieldRootContext } from '../root/NumberFieldRootContext';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';

@@ -1,4 +1,4 @@
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 
 /** A text control whose characters an anchor can be measured at. */
 export type TextControlElement = HTMLTextAreaElement | HTMLInputElement

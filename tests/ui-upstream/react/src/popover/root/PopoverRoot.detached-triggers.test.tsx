@@ -7,7 +7,7 @@ import {
   resetBrowserPointer,
 } from '#test-utils';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
 import { Popover } from '@base-ui/react/popover';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
 

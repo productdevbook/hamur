@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
-import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { NOOP, EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { useAnimationFrame } from '@hamur/ui-utils/useAnimationFrame';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { NOOP, EMPTY_OBJECT } from '@hamur/ui-utils/empty';
 import type { Dimensions } from '@floating-ui/react-dom';
 import { useAnimationsFinished } from '../../../internals/useAnimationsFinished';
 import { getCssDimensions } from '../../getCssDimensions';

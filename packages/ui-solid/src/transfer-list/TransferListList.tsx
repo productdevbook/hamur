@@ -1,6 +1,6 @@
 import { createComponent, createMemo, For, merge, omit, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
+import { visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
 import { styleToString } from '@hamur/ui-core'
 import type { TransferListSide } from '@hamur/ui-core'
 import { createVirtualizerHost } from '@hamur/ui-dom'

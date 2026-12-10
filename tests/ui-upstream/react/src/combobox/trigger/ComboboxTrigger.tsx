@@ -1,8 +1,8 @@
 'use client';
 import * as React from 'react';
-import { useTimeout } from '@base-ui/utils/useTimeout';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { contains, getTarget } from '@base-ui/utils/shadowDom';
+import { useTimeout } from '@hamur/ui-utils/useTimeout';
+import { ownerDocument } from '@hamur/ui-utils/owner';
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';

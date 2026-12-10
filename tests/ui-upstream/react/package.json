@@ -110,7 +110,7 @@
   },
   "imports": {
     "#test-utils": "./test/index.ts",
-    "#formatErrorMessage": "@base-ui/utils/formatErrorMessage",
+    "#formatErrorMessage": "@hamur/ui-utils/formatErrorMessage",
     "#prehydration/tabs/indicator": {
       "browser": "./src/internals/prehydrationScript.stub.ts",
       "default": "./src/tabs/indicator/prehydrationScript.min.ts"
@@ -131,7 +131,7 @@
   },
   "dependencies": {
     "@babel/runtime": "^7.29.7 || ^8.0.0",
-    "@base-ui/utils": "workspace:*",
+    "@hamur/ui-utils": "workspace:*",
     "@floating-ui/react-dom": "^2.1.9",
     "@floating-ui/utils": "^0.2.12",
     "use-sync-external-store": "^1.7.0"

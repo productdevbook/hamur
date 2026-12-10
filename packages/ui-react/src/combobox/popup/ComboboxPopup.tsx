@@ -2,7 +2,7 @@
 import type * as React from 'react'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { comboboxParts } from '../root/ComboboxRoot'
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler'
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler'
 import type { Align, Side } from '../../internals/useAnchorPositioning'
 import type { TransitionStatus } from '../../internals/useTransitionStatus'
 

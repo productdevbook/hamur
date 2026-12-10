@@ -1,6 +1,6 @@
-import { platform } from '@base-ui/utils/platform'
+import { platform } from '@hamur/ui-utils/platform'
 import { REASONS } from '@hamur/ui-core'
-import { contains } from '@base-ui/utils/shadowDom'
+import { contains } from '@hamur/ui-utils/shadowDom'
 import { definePrimitive, defineOptions, keyed, opt, ref } from '@hamur/ui-core/primitive/index'
 import type { ResolvedOptions, StateView } from '@hamur/ui-core/primitive/index'
 import { listboxRoot } from './listbox-engine'

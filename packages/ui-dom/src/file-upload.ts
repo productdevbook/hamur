@@ -49,14 +49,14 @@ import type {
   ResolvedOptions,
 } from '@hamur/ui-core/primitive/index'
 import { styleToString } from '@hamur/ui-core/props'
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
-import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import {
   visuallyHidden,
   visuallyHiddenInput,
   visuallyHiddenInputPinned,
-} from '@base-ui/utils/visuallyHidden'
-import { warn } from '@base-ui/utils/warn'
+} from '@hamur/ui-utils/visuallyHidden'
+import { warn } from '@hamur/ui-utils/warn'
 import { INTERACTIVE_SELECTOR } from './interactive'
 import { Timeout } from './popups/timeout'
 import type { FieldLike } from './primitive/fieldControl'

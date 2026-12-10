@@ -1,8 +1,8 @@
 import { floor } from '@floating-ui/utils'
 import { getComputedStyle } from '@floating-ui/utils/dom'
 
-import { closest } from '@base-ui/utils/shadowDom'
-import { isElementDisabled } from '@base-ui/utils/isElementDisabled'
+import { closest } from '@hamur/ui-utils/shadowDom'
+import { isElementDisabled } from '@hamur/ui-utils/isElementDisabled'
 import type { KeyboardEventLike, RefLike } from './types'
 import type { Dimensions } from '@floating-ui/dom'
 import { stopEvent } from './event'

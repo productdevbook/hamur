@@ -1246,13 +1246,13 @@
     },
     "packages/ui-angular": {
       "name": "@hamur/ui-angular",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
-        "@base-ui/utils": "workspace:*",
         "@floating-ui/dom": "^1.8.0",
         "@floating-ui/utils": "^0.2.12",
         "@hamur/ui-core": "workspace:*",
         "@hamur/ui-dom": "workspace:*",
+        "@hamur/ui-utils": "workspace:*",
       },
       "devDependencies": {
         "@analogjs/vite-plugin-angular": "2.9.2",
@@ -1278,7 +1278,7 @@
     },
     "packages/ui-core": {
       "name": "@hamur/ui-core",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "@floating-ui/utils": "^0.2.12",
         "etiket": "^1.1.0",
@@ -1291,12 +1291,12 @@
     },
     "packages/ui-dom": {
       "name": "@hamur/ui-dom",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
-        "@base-ui/utils": "workspace:*",
         "@floating-ui/dom": "^1.8.0",
         "@floating-ui/utils": "^0.2.12",
         "@hamur/ui-core": "workspace:*",
+        "@hamur/ui-utils": "workspace:*",
       },
       "devDependencies": {
         "@floating-ui/react-dom": "^2.1.9",
@@ -1307,7 +1307,7 @@
     },
     "packages/ui-mcp": {
       "name": "@hamur/ui-mcp",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "bin": {
         "hamur-mcp": "./src/bin.ts",
       },
@@ -1321,13 +1321,13 @@
     },
     "packages/ui-react": {
       "name": "@hamur/ui-react",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
-        "@base-ui/utils": "workspace:*",
         "@floating-ui/react-dom": "^2.1.9",
         "@floating-ui/utils": "^0.2.12",
         "@hamur/ui-core": "workspace:*",
         "@hamur/ui-dom": "workspace:*",
+        "@hamur/ui-utils": "workspace:*",
         "tabbable": "^6.2.0",
         "use-sync-external-store": "^1.7.0",
       },
@@ -1350,13 +1350,13 @@
     },
     "packages/ui-solid": {
       "name": "@hamur/ui-solid",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
-        "@base-ui/utils": "workspace:*",
         "@floating-ui/dom": "^1.8.0",
         "@floating-ui/utils": "^0.2.12",
         "@hamur/ui-core": "workspace:*",
         "@hamur/ui-dom": "workspace:*",
+        "@hamur/ui-utils": "workspace:*",
         "@solidjs/web": "2.0.4",
         "solid-js": "2.0.4",
       },
@@ -1382,13 +1382,13 @@
     },
     "packages/ui-svelte": {
       "name": "@hamur/ui-svelte",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
-        "@base-ui/utils": "workspace:*",
         "@floating-ui/dom": "^1.8.0",
         "@floating-ui/utils": "^0.2.12",
         "@hamur/ui-core": "workspace:*",
         "@hamur/ui-dom": "workspace:*",
+        "@hamur/ui-utils": "workspace:*",
         "esm-env": "1.2.2",
       },
       "devDependencies": {
@@ -1408,7 +1408,7 @@
       },
     },
     "packages/ui-utils": {
-      "name": "@base-ui/utils",
+      "name": "@hamur/ui-utils",
       "version": "0.5.0",
       "dependencies": {
         "@babel/runtime": "^7.29.7 || ^8.0.0",
@@ -1438,13 +1438,13 @@
     },
     "packages/ui-vue": {
       "name": "@hamur/ui-vue",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
-        "@base-ui/utils": "workspace:*",
         "@floating-ui/dom": "^1.8.0",
         "@floating-ui/utils": "^0.2.12",
         "@hamur/ui-core": "workspace:*",
         "@hamur/ui-dom": "workspace:*",
+        "@hamur/ui-utils": "workspace:*",
       },
       "devDependencies": {
         "@hamur/ui-behavior-tests": "workspace:*",
@@ -1462,11 +1462,11 @@
     },
     "packages/ui-web": {
       "name": "@hamur/ui-web",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
-        "@base-ui/utils": "workspace:*",
         "@hamur/ui-core": "workspace:*",
         "@hamur/ui-dom": "workspace:*",
+        "@hamur/ui-utils": "workspace:*",
       },
       "devDependencies": {
         "@hamur/ui-behavior-tests": "workspace:*",
@@ -1738,9 +1738,9 @@
       "version": "1.9.0",
       "dependencies": {
         "@babel/runtime": "^7.29.7 || ^8.0.0",
-        "@base-ui/utils": "workspace:*",
         "@floating-ui/react-dom": "^2.1.9",
         "@floating-ui/utils": "^0.2.12",
+        "@hamur/ui-utils": "workspace:*",
         "use-sync-external-store": "^1.7.0",
       },
       "devDependencies": {
@@ -1778,7 +1778,7 @@
       "name": "@base-ui/monorepo-tests",
       "devDependencies": {
         "@base-ui/react": "workspace:*",
-        "@base-ui/utils": "workspace:*",
+        "@hamur/ui-utils": "workspace:*",
         "@testing-library/dom": "10.4.2",
         "@testing-library/jest-dom": "7.0.1",
         "@types/node": "26.6.5",
@@ -2031,7 +2031,7 @@
 
     "@base-ui/react": ["@base-ui/react@workspace:tests/ui-upstream/react"],
 
-    "@base-ui/utils": ["@base-ui/utils@workspace:packages/ui-utils"],
+    "@base-ui/utils": ["@base-ui/utils@0.5.0", "", { "dependencies": { "@babel/runtime": "^7.29.7 || ^8.0.0", "@floating-ui/utils": "^0.2.12", "reselect": "^5.3.0", "use-sync-external-store": "^1.7.0" }, "peerDependencies": { "@types/react": "^17 || ^18 || ^19", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-dYGGcEttjkYiMoa5nHm8vLaJ2UcuTWxo3BFAwOYXeRg/q7UVVvA6cacEIXEs3FgBfK1CGtW1ptElqs7wsx+t9A=="],
 
     "@blazediff/core": ["@blazediff/core@1.10.0", "", {}, "sha512-AOQff0zgR7cGsZL+4E7hVkmujoPUpm0J9xzWGWZj5wCjd3gmxESXAPfKyuzs93VdpQNFhHlBhfOjrcZ+XTERtQ=="],
 
@@ -2288,6 +2288,8 @@
     "@hamur/ui-svelte": ["@hamur/ui-svelte@workspace:packages/ui-svelte"],
 
     "@hamur/ui-tooling": ["@hamur/ui-tooling@workspace:scripts/ui"],
+
+    "@hamur/ui-utils": ["@hamur/ui-utils@workspace:packages/ui-utils"],
 
     "@hamur/ui-vue": ["@hamur/ui-vue@workspace:packages/ui-vue"],
 
@@ -5991,8 +5993,6 @@
 
     "@base-ui/react/typescript": ["@typescript/typescript6@6.0.2", "", { "dependencies": { "@typescript/old": "npm:typescript@^6" }, "bin": { "tsc6": "bin/tsc6" } }, "sha512-mbCddXd+jm7hfx7w2YU64/Av4/NqqeG3GoRZgxPcgoTxYjhrcfJRw9ULch71SS4G+Q3bOXFhRvPqjguN0Hyp5w=="],
 
-    "@base-ui/utils/typescript": ["@typescript/typescript6@6.0.2", "", { "dependencies": { "@typescript/old": "npm:typescript@^6" }, "bin": { "tsc6": "bin/tsc6" } }, "sha512-mbCddXd+jm7hfx7w2YU64/Av4/NqqeG3GoRZgxPcgoTxYjhrcfJRw9ULch71SS4G+Q3bOXFhRvPqjguN0Hyp5w=="],
-
     "@cacheable/memory/@keyv/bigmap": ["@keyv/bigmap@1.3.1", "", { "dependencies": { "hashery": "^1.4.0", "hookified": "^1.15.0" }, "peerDependencies": { "keyv": "^5.6.0" } }, "sha512-WbzE9sdmQtKy8vrNPa9BRnwZh5UF4s1KTmSK0KUVLo3eff5BlQNNWDnFOouNpKfPKDnms9xynJjsMYjMaT/aFQ=="],
 
     "@cacheable/memory/keyv": ["keyv@5.6.0", "", { "dependencies": { "@keyv/serialize": "^1.1.1" } }, "sha512-CYDD3SOtsHtyXeEORYRx2qBtpDJFjRTGXUtmNEMGyzYOKj1TE3tycdlho7kA1Ufx9OYWZzg52QFBGALTirzDSw=="],
@@ -6144,6 +6144,8 @@
     "@hamur/ui-svelte/typescript": ["@typescript/typescript6@6.0.2", "", { "dependencies": { "@typescript/old": "npm:typescript@^6" }, "bin": { "tsc6": "bin/tsc6" } }, "sha512-mbCddXd+jm7hfx7w2YU64/Av4/NqqeG3GoRZgxPcgoTxYjhrcfJRw9ULch71SS4G+Q3bOXFhRvPqjguN0Hyp5w=="],
 
     "@hamur/ui-tooling/typescript": ["@typescript/typescript6@6.0.2", "", { "dependencies": { "@typescript/old": "npm:typescript@^6" }, "bin": { "tsc6": "bin/tsc6" } }, "sha512-mbCddXd+jm7hfx7w2YU64/Av4/NqqeG3GoRZgxPcgoTxYjhrcfJRw9ULch71SS4G+Q3bOXFhRvPqjguN0Hyp5w=="],
+
+    "@hamur/ui-utils/typescript": ["@typescript/typescript6@6.0.2", "", { "dependencies": { "@typescript/old": "npm:typescript@^6" }, "bin": { "tsc6": "bin/tsc6" } }, "sha512-mbCddXd+jm7hfx7w2YU64/Av4/NqqeG3GoRZgxPcgoTxYjhrcfJRw9ULch71SS4G+Q3bOXFhRvPqjguN0Hyp5w=="],
 
     "@hamur/ui-vue/typescript": ["@typescript/typescript6@6.0.2", "", { "dependencies": { "@typescript/old": "npm:typescript@^6" }, "bin": { "tsc6": "bin/tsc6" } }, "sha512-mbCddXd+jm7hfx7w2YU64/Av4/NqqeG3GoRZgxPcgoTxYjhrcfJRw9ULch71SS4G+Q3bOXFhRvPqjguN0Hyp5w=="],
 
@@ -7464,8 +7466,6 @@
     "fumadocs-core/shiki/@shikijs/themes": ["@shikijs/themes@4.6.0", "", { "dependencies": { "@shikijs/types": "4.6.0" } }, "sha512-qHAVAs80RiGD+IRuH9G+JPDOEc9A/kHsng4EzCUCwB9bLzW6Z0y9WETh2YyCcADJBmfrIaJ1Jp7KBNP6FHkgtQ=="],
 
     "fumadocs-core/shiki/@shikijs/types": ["@shikijs/types@4.6.0", "", { "dependencies": { "@shikijs/vscode-textmate": "^10.1.0", "@types/hast": "^3.0.5" } }, "sha512-+ENG1adsKt/X7cRYw1Nl7BEpBmPOjmQ7bR/eGmHuMlT8gtOFf3KEi5l31DJYyAWhW6Y6bjP1plU7FmaxWGENFw=="],
-
-    "fumadocs-ui/@base-ui/react/@base-ui/utils": ["@base-ui/utils@0.5.0", "", { "dependencies": { "@babel/runtime": "^7.29.7 || ^8.0.0", "@floating-ui/utils": "^0.2.12", "reselect": "^5.3.0", "use-sync-external-store": "^1.7.0" }, "peerDependencies": { "@types/react": "^17 || ^18 || ^19", "react": "^17 || ^18 || ^19", "react-dom": "^17 || ^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-dYGGcEttjkYiMoa5nHm8vLaJ2UcuTWxo3BFAwOYXeRg/q7UVVvA6cacEIXEs3FgBfK1CGtW1ptElqs7wsx+t9A=="],
 
     "fumadocs-ui/shiki/@shikijs/core": ["@shikijs/core@4.6.0", "", { "dependencies": { "@shikijs/primitive": "4.6.0", "@shikijs/types": "4.6.0", "@shikijs/vscode-textmate": "^10.1.0", "@types/hast": "^3.0.5", "hast-util-to-html": "^9.0.6" } }, "sha512-bfd4OKgvoyXYiYmMRuleA656P4V7M/Du9lcTl38Ngm6KszMj7bq4J1IGZwSYR4c95Tv5UQALtYNWUwaI9UT3xw=="],
 

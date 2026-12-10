@@ -1,6 +1,6 @@
 'use client'
 import * as React from 'react'
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect'
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect'
 import { usePart } from '../../internals/primitive'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { useBaseUiId } from '../../internals/useBaseUiId'

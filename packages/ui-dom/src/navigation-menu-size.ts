@@ -5,9 +5,9 @@ import {
   parseNavigationMenuFixedSize,
 } from '@hamur/ui-core'
 import type { NavigationMenuSize } from '@hamur/ui-core'
-import { addEventListener } from '@base-ui/utils/addEventListener'
-import { ownerWindow } from '@base-ui/utils/owner'
-import { contains } from '@base-ui/utils/shadowDom'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { ownerWindow } from '@hamur/ui-utils/owner'
+import { contains } from '@hamur/ui-utils/shadowDom'
 import { getCssDimensions } from './popups/cssDimensions'
 import { getNodeChildren } from './popups/nodes'
 import { Frame } from './popups/timeout'

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as React from 'react';
 import { act, render, waitFor } from '@testing-library/react';
 import { flushMicrotasks } from '@mui/internal-test-utils';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
 import { useImplicitActiveTrigger } from './popupRoot';
 import { createPopupOpenState } from './store';
 import {

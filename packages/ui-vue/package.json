@@ -1,13 +1,24 @@
 {
   "name": "@hamur/ui-vue",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "description": "Headless, accessible, unstyled UI components for Vue.",
   "license": "MIT",
+  "keywords": [
+    "ui",
+    "headless",
+    "accessibility",
+    "vue",
+    "components"
+  ],
   "author": "productdevbook",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/productdevbook/hamur.git",
     "directory": "packages/ui-vue"
+  },
+  "homepage": "https://hamur.dev",
+  "bugs": {
+    "url": "https://github.com/productdevbook/hamur/issues"
   },
   "type": "module",
   "sideEffects": false,
@@ -19,7 +30,7 @@
     "build": "tsdown && bun ../../scripts/ui/release/finalize.ts"
   },
   "dependencies": {
-    "@base-ui/utils": "workspace:*",
+    "@hamur/ui-utils": "workspace:*",
     "@floating-ui/dom": "^1.8.0",
     "@floating-ui/utils": "^0.2.12",
     "@hamur/ui-core": "workspace:*",
@@ -37,5 +48,8 @@
   },
   "peerDependencies": {
     "vue": "^3.5.0"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

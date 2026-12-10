@@ -1,6 +1,6 @@
 'use client'
 import type * as React from 'react'
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect'
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect'
 import { usePart } from '../../internals/primitive'
 import { useMenuInstanceOrStandby, usePartKey } from '../root/MenuRoot'
 import { useMenuGroupRootContext } from '../group/MenuGroupContext'

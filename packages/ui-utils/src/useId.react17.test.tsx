@@ -1,10 +1,10 @@
 import { expect, vi, beforeEach, describe, it } from 'vitest';
 import * as React from 'react';
 import { createRenderer, screen } from '@mui/internal-test-utils';
-import { useId } from '@base-ui/utils/useId';
+import { useId } from '@hamur/ui-utils/useId';
 
-vi.mock('@base-ui/utils/safeReact', async (importOriginal) => {
-  const original = await importOriginal<typeof import('@base-ui/utils/safeReact')>();
+vi.mock('@hamur/ui-utils/safeReact', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@hamur/ui-utils/safeReact')>();
 
   return {
     SafeReact: {

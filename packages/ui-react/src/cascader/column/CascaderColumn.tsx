@@ -2,7 +2,7 @@
 import * as React from 'react'
 import type { CascaderColumn as CascaderColumnData } from '@hamur/ui-core'
 import type { CascaderOptions } from '@hamur/ui-dom/cascader'
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect'
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { defaultItemEquality } from '../../internals/itemEquality'
 import { usePart, useSelect } from '../../internals/primitive'

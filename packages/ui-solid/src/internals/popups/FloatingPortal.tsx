@@ -11,8 +11,8 @@ import {
 import type { JSX } from '@solidjs/web'
 import { isServer, Portal } from '@solidjs/web'
 import { createChangeEventDetails, REASONS, styleToString } from '@hamur/ui-core'
-import { addEventListener } from '@base-ui/utils/addEventListener'
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { mergeCleanups } from '@hamur/ui-utils/mergeCleanups'
 import { ownerVisuallyHidden } from '@hamur/ui-dom/popups/portalOwner'
 import {
   disableFocusInside,

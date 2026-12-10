@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
-import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { useRefWithInit } from '@hamur/ui-utils/useRefWithInit';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
 import { DrawerProviderContext } from './DrawerProviderContext';
 import type { DrawerVisualState, DrawerVisualStateStore } from './DrawerProviderContext';
 

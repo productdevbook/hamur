@@ -461,7 +461,7 @@ export const drawerDivergences = [
   '<Drawer.Root /> > reports and unregisters a default-open drawer in Strict Mode before passive effects',
   '<Drawer.Root /> > reports and unregisters the React 17 id fallback before passive effects',
   '<Drawer.SwipeArea /> > cancels an active opening gesture when the swipe area becomes disabled',
-  // Mocks `@base-ui/utils/useId` to return `undefined`, which React 17 does before it mounts. Ids
+  // Mocks `@hamur/ui-utils/useId` to return `undefined`, which React 17 does before it mounts. Ids
   // of the Solid adapter come from `createUniqueId` and are always defined.
   '<Drawer.SwipeArea /> > works before a generated swipe area id is available',
   // `ReactDOM.createPortal` renders React nodes, and `vitest-browser-react` renders with React

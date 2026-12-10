@@ -8,9 +8,9 @@ import {
 import type { SkipNavLinkState } from '@hamur/ui-core/skip-nav-link'
 import { definePrimitive, defineOptions, opt } from '@hamur/ui-core/primitive/index'
 import { visuallyHiddenCssText } from '@hamur/ui-core/visually-hidden'
-import { ownerDocument } from '@base-ui/utils/owner'
-import { activeElement } from '@base-ui/utils/shadowDom'
-import { warn } from '@base-ui/utils/warn'
+import { ownerDocument } from '@hamur/ui-utils/owner'
+import { activeElement } from '@hamur/ui-utils/shadowDom'
+import { warn } from '@hamur/ui-utils/warn'
 import type { PartTree } from '@hamur/ui-core/primitive/index'
 
 function findTarget(link: Element, targetId: string) {

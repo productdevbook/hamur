@@ -53,8 +53,8 @@ import type {
   ResolvedOptions,
   PartTree,
 } from '@hamur/ui-core/primitive/index'
-import { ownerWindow } from '@base-ui/utils/owner'
-import { contains } from '@base-ui/utils/shadowDom'
+import { ownerWindow } from '@hamur/ui-utils/owner'
+import { contains } from '@hamur/ui-utils/shadowDom'
 import {
   ColorEyeDropperController,
   ColorPickerInputController,

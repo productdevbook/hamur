@@ -1,6 +1,6 @@
 import { getComputedStyle, getNodeName, isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { activeElement, contains } from '@base-ui/utils/shadowDom';
+import { ownerDocument } from '@hamur/ui-utils/owner';
+import { activeElement, contains } from '@hamur/ui-utils/shadowDom';
 import { isElementVisible } from '../../../internals/composite/listIndex';
 
 export type FocusableElement = HTMLElement | SVGElement;

@@ -5,8 +5,8 @@ import { test, vi, expect, beforeEach, describe } from 'vitest';
 
 /* eslint-disable react/jsx-fragments */
 import userEvent from '@testing-library/user-event';
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
 import {
   flushMicrotasks,
   act,

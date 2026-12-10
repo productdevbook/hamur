@@ -7,7 +7,7 @@ import {
   colorSwatchPickerPrimitive,
   colorSwatchPickerTags,
 } from '@hamur/ui-dom/color-swatch-picker'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import type { BaseUIComponentProps } from '../../internals/types'
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails'
 import {

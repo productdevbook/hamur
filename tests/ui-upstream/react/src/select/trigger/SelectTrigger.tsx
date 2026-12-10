@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { useTimeout } from '@base-ui/utils/useTimeout';
-import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
-import { contains, getTarget } from '@base-ui/utils/shadowDom';
+import { ownerDocument } from '@hamur/ui-utils/owner';
+import { useTimeout } from '@hamur/ui-utils/useTimeout';
+import { useValueAsRef } from '@hamur/ui-utils/useValueAsRef';
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom';
 import { useSelectRootContext } from '../root/SelectRootContext';
 import type { BaseUIComponentProps, HTMLProps, NativeButtonProps } from '../../internals/types';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';

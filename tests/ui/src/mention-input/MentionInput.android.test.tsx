@@ -8,8 +8,8 @@ import { Basic, compositionStart, edit, focus, isOpen, options, ported, type } f
  * `ComboboxInput.android.test.tsx` does.
  */
 
-// By path: this package has no `@base-ui/utils` to resolve the bare id from, and every adapter's
-// `@base-ui/utils/platform` resolves to this file.
+// By path: this package has no `@hamur/ui-utils` to resolve the bare id from, and every adapter's
+// `@hamur/ui-utils/platform` resolves to this file.
 vi.mock('../../../../packages/ui-utils/src/platform/index.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../../packages/ui-utils/src/platform/index.ts')>()
   return {

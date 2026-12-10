@@ -17,9 +17,9 @@ import {
 } from '@hamur/ui-core/primitive/index'
 import type { AnyInstance, Linked, ResolvedOptions } from '@hamur/ui-core/primitive/index'
 import { getOrCreate, registerInputIdFromApi, registerInputIdFromPart } from './root-input'
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
-import { activeElement, closest } from '@base-ui/utils/shadowDom'
-import { warn } from '@base-ui/utils/warn'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { activeElement, closest } from '@hamur/ui-utils/shadowDom'
+import { warn } from '@hamur/ui-utils/warn'
 import type { PartTree } from '@hamur/ui-core/primitive/index'
 
 /**

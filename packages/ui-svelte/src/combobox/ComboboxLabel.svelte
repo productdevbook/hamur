@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getDefaultLabelId } from '@hamur/ui-core'
-  import { error } from '@base-ui/utils/error'
+  import { error } from '@hamur/ui-utils/error'
   import type { ComboboxRuntime } from '@hamur/ui-dom/popups/comboboxRuntime'
   import Part from '../internals/Part.svelte'
   import { isDevelopment } from '../internals/dev'

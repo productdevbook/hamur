@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { expect, vi, describe, it } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler';
 import type { createRenderer } from '#test-utils';
 import { waitSingleFrame } from '#test-utils';
 

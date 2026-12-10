@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { reset as resetWarnings } from '@base-ui/utils/warn'
+import { reset as resetWarnings } from '@hamur/ui-utils/warn'
 import { SegmentGroupController } from '../src/segment-group'
 import type { SegmentGroupControllerParams } from '../src/segment-group'
 import { segmentGroupIndicatorPrehydrationScript } from '../src/segment-group-prehydration'

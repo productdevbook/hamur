@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { getComputedStyle } from '@floating-ui/utils/dom'
-import { ownerDocument } from '@base-ui/utils/owner'
+import { ownerDocument } from '@hamur/ui-utils/owner'
 import { resolveActiveSnapPoint, resolveSnapPoints } from '@hamur/ui-core'
 import type { ResolvedDrawerSnapPoint } from '@hamur/ui-core'
 import { useDialogRootContext } from './DialogRootContext'

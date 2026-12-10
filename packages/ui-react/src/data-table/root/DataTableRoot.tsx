@@ -10,7 +10,7 @@ import type {
 } from '@hamur/ui-dom/data-table-primitive'
 import type { DataTableHighlightDetails } from '@hamur/ui-dom/data-table'
 import { createVirtualizerHost } from '@hamur/ui-dom/virtualizer-host'
-import { EMPTY_ARRAY } from '@base-ui/utils/empty'
+import { EMPTY_ARRAY } from '@hamur/ui-utils/empty'
 import type { BaseUIComponentProps } from '../../internals/types'
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails'
 import type { REASONS } from '../../internals/reasons'

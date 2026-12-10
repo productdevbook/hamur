@@ -1,6 +1,6 @@
 'use client';
 import type * as React from 'react';
-import { EMPTY_OBJECT, EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { EMPTY_OBJECT, EMPTY_ARRAY } from '@hamur/ui-utils/empty';
 import { useRenderElement } from '../../useRenderElement';
 import { useCompositeItem } from './useCompositeItem';
 import type { BaseUIComponentProps } from '../../types';

@@ -7,7 +7,7 @@
  * are the capability's slots, rendered after the root's part.
  */
 import type * as React from 'react'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { makeEventPreventable } from '@hamur/ui-core/props'
 import { FieldControlLink } from '@hamur/ui-dom/primitive/fieldControl'

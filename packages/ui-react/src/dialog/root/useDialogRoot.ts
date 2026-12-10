@@ -1,7 +1,7 @@
 'use client'
 import { connectNestedDialogs } from '@hamur/ui-dom/dialog'
 import type { DialogStore } from '@hamur/ui-dom/dialog'
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect'
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect'
 
 /** The nesting of a dialog store with its parent's context, as the root's runtime connects it. */
 export function DialogInteractions({

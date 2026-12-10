@@ -3,7 +3,7 @@ import { vi, expect, describe, it } from 'vitest';
 import * as React from 'react';
 import { createRenderer } from '#test-utils';
 import { reactMajor } from '@mui/internal-test-utils';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { EMPTY_OBJECT } from '@hamur/ui-utils/empty';
 import type { BaseUIComponentProps, ComponentRenderFn, HTMLProps } from './types';
 import { useRenderElement } from './useRenderElement';
 

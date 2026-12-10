@@ -10,7 +10,7 @@
  * - `solid-js`, `solid-js/internal` and `@solidjs/web` resolve to their server builds (the
  *   `node` condition's files), and `@solidjs/signals` to its own copy, so the server runtime
  *   shares no state (owner, scheduler, `sharedConfig`) with the client one;
- * - everything else (`core`, `dom`, `@base-ui/utils`, `seroval`, the neutral test layer) is one
+ * - everything else (`core`, `dom`, `@hamur/ui-utils`, `seroval`, the neutral test layer) is one
  *   module shared by both copies, as it is one module in an app.
  */
 import { dirname, resolve } from 'node:path'

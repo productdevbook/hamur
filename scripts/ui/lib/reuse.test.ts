@@ -44,16 +44,16 @@ function fixture() {
       devDependencies: Object.fromEntries(dev.map((dep) => [dep, 'workspace:*'])),
     })
   write(root, 'packages/ui-core/package.json', manifest('@hamur/ui-core', []))
-  write(root, 'packages/ui-utils/package.json', manifest('@base-ui/utils', []))
+  write(root, 'packages/ui-utils/package.json', manifest('@hamur/ui-utils', []))
   write(root, 'packages/ui-dom/package.json', manifest('@hamur/ui-dom', ['@hamur/ui-core']))
-  write(root, 'tests/ui-upstream/react/package.json', manifest('@base-ui/react', ['@base-ui/utils']))
+  write(root, 'tests/ui-upstream/react/package.json', manifest('@base-ui/react', ['@hamur/ui-utils']))
   write(root, 'tests/ui/package.json', manifest('@hamur/ui-behavior-tests', []))
   write(
     root,
     'packages/ui-react/package.json',
     manifest(
       '@hamur/ui-react',
-      ['@hamur/ui-core', '@hamur/ui-dom', '@base-ui/utils', '@base-ui/react'],
+      ['@hamur/ui-core', '@hamur/ui-dom', '@hamur/ui-utils', '@base-ui/react'],
       ['@hamur/ui-behavior-tests'],
     ),
   )
@@ -63,7 +63,7 @@ function fixture() {
       `packages/${pkg}/package.json`,
       manifest(
         `@hamur/ui-${pkg}`,
-        ['@hamur/ui-core', '@hamur/ui-dom', '@base-ui/utils'],
+        ['@hamur/ui-core', '@hamur/ui-dom', '@hamur/ui-utils'],
         ['@hamur/ui-behavior-tests'],
       ),
     )

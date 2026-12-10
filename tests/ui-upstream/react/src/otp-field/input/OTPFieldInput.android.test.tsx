@@ -4,9 +4,9 @@ import { act, fireEvent, screen } from '@mui/internal-test-utils';
 import { OTPField } from '@base-ui/react/otp-field';
 import { createRenderer } from '#test-utils';
 
-vi.mock('@base-ui/utils/platform', async () => {
+vi.mock('@hamur/ui-utils/platform', async () => {
   const actual =
-    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
+    await vi.importActual<typeof import('@hamur/ui-utils/platform')>('@hamur/ui-utils/platform');
 
   return {
     ...actual,

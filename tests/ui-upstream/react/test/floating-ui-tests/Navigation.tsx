@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs';
 import { useTestInteractions } from '#test-utils';
 import { flip, offset, shift } from '@floating-ui/react-dom';
 import { getEmptyRootStore } from '../../src/utils/popups/floating-root/getEmptyRootStore';

@@ -1,5 +1,5 @@
-import { ReactStore } from '@base-ui/utils/store'
-import { EMPTY_OBJECT, NOOP } from '@base-ui/utils/empty'
+import { ReactStore } from '@hamur/ui-utils/store'
+import { EMPTY_OBJECT, NOOP } from '@hamur/ui-utils/empty'
 import {
   filterDropdownSelectors,
   type FilterDropdownState,

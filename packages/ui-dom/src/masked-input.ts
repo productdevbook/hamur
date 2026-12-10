@@ -38,7 +38,7 @@ import type {
   MaskedInputPart,
   MaskedInputTokens,
 } from '@hamur/ui-core'
-import { warn } from '@base-ui/utils/warn'
+import { warn } from '@hamur/ui-utils/warn'
 import {
   defineOptions,
   definePrimitive,

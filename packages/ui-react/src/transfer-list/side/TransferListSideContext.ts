@@ -2,7 +2,7 @@
 import * as React from 'react'
 import type { TransferListSide } from '@hamur/ui-core'
 import type { TransferListApi } from '@hamur/ui-dom/transfer-list-primitive'
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect'
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect'
 import { useTransferListInstance } from '../root/TransferListRoot'
 
 /** What a Source or Target gives the parts inside it: its side and the ids it generated. */

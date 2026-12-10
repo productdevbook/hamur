@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { EMPTY_ARRAY } from '@hamur/ui-utils/empty';
 import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDetails';
 import type { BaseUIEventReasons } from '../internals/reasons';
 

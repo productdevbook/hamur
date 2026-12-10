@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
-import { visuallyHiddenInput } from '@base-ui/utils/visuallyHidden';
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs';
+import { visuallyHiddenInput } from '@hamur/ui-utils/visuallyHidden';
 import { useButton } from '../../internals/use-button';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';

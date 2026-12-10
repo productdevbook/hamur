@@ -1,7 +1,7 @@
 'use client'
 import * as React from 'react'
 import type { VirtualElement } from '@floating-ui/react-dom'
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler'
+import type { InteractionType } from '@hamur/ui-utils/useEnhancedClickHandler'
 import type {
   TourLabels,
   TourMissingTarget,

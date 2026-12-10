@@ -1,7 +1,7 @@
 'use client';
 import type * as React from 'react';
-import { useId } from '@base-ui/utils/useId';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useId } from '@hamur/ui-utils/useId';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
 import { useToastRootContext } from '../root/ToastRootContext';
 import { hasRenderableChildren } from './isRenderableNode';
 

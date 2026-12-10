@@ -1,4 +1,4 @@
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { EMPTY_OBJECT } from '@hamur/ui-utils/empty';
 import type { REASONS } from './reasons';
 
 interface ReasonToEventMap {

@@ -1,13 +1,24 @@
 {
   "name": "@hamur/ui-react",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "description": "Headless, accessible, unstyled UI components for React.",
   "license": "MIT",
+  "keywords": [
+    "ui",
+    "headless",
+    "accessibility",
+    "react",
+    "components"
+  ],
   "author": "productdevbook",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/productdevbook/hamur.git",
     "directory": "packages/ui-react"
+  },
+  "homepage": "https://hamur.dev",
+  "bugs": {
+    "url": "https://github.com/productdevbook/hamur/issues"
   },
   "type": "module",
   "sideEffects": false,
@@ -19,7 +30,7 @@
     "build": "tsdown && bun ../../scripts/ui/release/finalize.ts"
   },
   "dependencies": {
-    "@base-ui/utils": "workspace:*",
+    "@hamur/ui-utils": "workspace:*",
     "@floating-ui/react-dom": "^2.1.9",
     "@floating-ui/utils": "^0.2.12",
     "@hamur/ui-core": "workspace:*",
@@ -42,5 +53,8 @@
   "peerDependencies": {
     "react": "^19",
     "react-dom": "^19"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

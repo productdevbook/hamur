@@ -62,9 +62,9 @@ import type {
   PartTree,
 } from '@hamur/ui-core/primitive/index'
 import { styleToString } from '@hamur/ui-core/props'
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
-import { visuallyHidden } from '@base-ui/utils/visuallyHidden'
-import { warn } from '@base-ui/utils/warn'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
+import { warn } from '@hamur/ui-utils/warn'
 import { LiveStatus } from './live-status'
 import { Frame, Timeout } from './popups/timeout'
 

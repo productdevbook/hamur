@@ -2,8 +2,8 @@ import { expect, afterEach, it } from 'vitest';
 import * as React from 'react';
 import userEvent from '@testing-library/user-event';
 import { act, screen, waitFor } from '@mui/internal-test-utils';
-import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
-import { Timeout } from '@base-ui/utils/useTimeout';
+import { AnimationFrame } from '@hamur/ui-utils/useAnimationFrame';
+import { Timeout } from '@hamur/ui-utils/useTimeout';
 import { Menu } from '@base-ui/react/menu';
 import { createRenderer, isJSDOM } from '#test-utils';
 

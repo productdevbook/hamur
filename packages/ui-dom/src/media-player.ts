@@ -26,8 +26,8 @@ import type {
   MediaPlayerTextTrack,
   MediaPlayerToggleKind,
 } from '@hamur/ui-core'
-import { ownerDocument } from '@base-ui/utils/owner'
-import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom'
+import { ownerDocument } from '@hamur/ui-utils/owner'
+import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { LiveStatus } from './live-status'
 import { matchesFocusVisible } from './popups/element'
 import { Timeout } from './popups/timeout'

@@ -25,9 +25,9 @@ import type {
 } from '@hamur/ui-core'
 import { defineOptions, definePrimitive, opt } from '@hamur/ui-core/primitive/index'
 import type { Context, ResolvedOptions } from '@hamur/ui-core/primitive/index'
-import { ownerDocument } from '@base-ui/utils/owner'
-import { activeElement, contains } from '@base-ui/utils/shadowDom'
-import { warn } from '@base-ui/utils/warn'
+import { ownerDocument } from '@hamur/ui-utils/owner'
+import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
+import { warn } from '@hamur/ui-utils/warn'
 import { tabbable } from './popups/tabbable'
 import { Frame } from './popups/timeout'
 import {

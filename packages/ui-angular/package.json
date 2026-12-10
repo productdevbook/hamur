@@ -1,13 +1,24 @@
 {
   "name": "@hamur/ui-angular",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "description": "Headless, accessible, unstyled UI components for Angular.",
   "license": "MIT",
+  "keywords": [
+    "ui",
+    "headless",
+    "accessibility",
+    "angular",
+    "components"
+  ],
   "author": "productdevbook",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/productdevbook/hamur.git",
     "directory": "packages/ui-angular"
+  },
+  "homepage": "https://hamur.dev",
+  "bugs": {
+    "url": "https://github.com/productdevbook/hamur/issues"
   },
   "type": "module",
   "sideEffects": false,
@@ -20,7 +31,7 @@
     "build": "bun ../../scripts/ui/release/angular.ts && bun ../../scripts/ui/release/finalize.ts"
   },
   "dependencies": {
-    "@base-ui/utils": "workspace:*",
+    "@hamur/ui-utils": "workspace:*",
     "@floating-ui/dom": "^1.8.0",
     "@floating-ui/utils": "^0.2.12",
     "@hamur/ui-core": "workspace:*",
@@ -46,5 +57,8 @@
   "peerDependencies": {
     "@angular/core": "^22.2.0",
     "rxjs": "^6.5.3 || ^7.4.0"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

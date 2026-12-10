@@ -24,6 +24,14 @@ export class Example {}
 
 Each part folder exports its directives and an `imports` array named after the component (`Switch`, `Field`, `Fieldset`, `Form`), so `imports: [Field]` brings in every part. `import { SwitchRoot } from '.../switch'` imports one directive. Every directive of an array is exported from the same entry point, including the parts an array takes from another component (`Autocomplete`'s combobox parts, `ContextMenu`'s menu parts, `OTPField`'s `Separator`): an ahead-of-time compiler imports each directive a template uses from the module the array came from, and leaves the component uncompiled, without a diagnostic in the Analog plugin, when that module does not export it (BN-269; `test/aot.test.ts` checks every array and compiles `Autocomplete` and `ContextMenu` with ngtsc).
 
+## Install
+
+```sh
+npm install @hamur/ui-angular @angular/core rxjs
+```
+
+`@hamur/ui-core` and `@hamur/ui-dom` install with it.
+
 ## Decisions
 
 These were made before the parts were written, then checked against the upstream tests. Where a decision turned out to be wrong, the change is noted in "Known differences".
@@ -2884,7 +2892,7 @@ the first day of its week.
 
 ## Build and test
 
-- `bun run build` in `packages/ui-angular` (`ng-packagr`, partial compilation) writes `dist/` with one secondary entry point per component (`@hamur/ui-angular/switch`, FESM plus `.d.ts`) and the primary `@hamur/ui-angular`, which re-exports them. `scripts/ui/release/angular.ts` stages the sources in `ng-entries/` (git-ignored) with one `ng-package.json` per folder, turns imports across folders into the other entry point's module id (names an entry point's `index.ts` does not export get a private `ɵ<entry>_<module>_<name>` alias there), and makes `internals` an entry point of its own (`@hamur/ui-angular/internals`, private). `scripts/ui/release/finalize.ts` then bundles the `@base-ui/utils` modules the output imports into `dist/vendor/utils/` and completes the manifest. `bun scripts/ui/pack-check.ts --frameworks angular` installs the packed tarball in a fresh Vite app.
+- `bun run build` in `packages/ui-angular` (`ng-packagr`, partial compilation) writes `dist/` with one secondary entry point per component (`@hamur/ui-angular/switch`, FESM plus `.d.ts`) and the primary `@hamur/ui-angular`, which re-exports them. `scripts/ui/release/angular.ts` stages the sources in `ng-entries/` (git-ignored) with one `ng-package.json` per folder, turns imports across folders into the other entry point's module id (names an entry point's `index.ts` does not export get a private `ɵ<entry>_<module>_<name>` alias there), and makes `internals` an entry point of its own (`@hamur/ui-angular/internals`, private). `scripts/ui/release/finalize.ts` then bundles the `@hamur/ui-utils` modules the output imports into `dist/vendor/utils/` and completes the manifest. `bun scripts/ui/pack-check.ts --frameworks angular` installs the packed tarball in a fresh Vite app.
 - `bunx vitest run --project angular` (smoke tests with real templates) and `NEUTRAL_COMPONENTS=switch,field,fieldset,form,dialog,menu bunx vitest run --project neutral-angular` (the upstream tests through the neutral layer), in jsdom, or with `VITEST_ENV=chromium`. Use `--no-fsModuleCache` when switching `NEUTRAL_AWAIT_EVENTS`.
 - `bun scripts/ui/canary.ts angular <component> [--neutral]` proves the tests reach the root directive.
 - `ngc -p packages/ui-angular/tsconfig.json --noEmit` type-checks `src` and `test` with the Angular compiler (BN-682) and `bun scripts/ui/verify.ts` runs it as the `ngc angular` step. A test component whose `selector`, `template` or `imports` is computed (a loop's `kind`, a helper that builds the template) is declared as `class Host {}` followed by `Component({ ... })(Host)`, which the AOT compiler does not read; a query on such a class is declared on a `@Directive() abstract class` the host extends. A state callback for a part whose state type is not exposed is wrapped in `withState` (`test/helpers.ts`).

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { NOOP } from '@base-ui/utils/empty'
-  import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
+  import { NOOP } from '@hamur/ui-utils/empty'
+  import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
   import { handleHiddenInputInvalid, styleToString } from '@hamur/ui-core'
   import { getTreeHiddenInputs, treeValueOf } from '@hamur/ui-dom/tree'
   import type { TreeApi, TreeOptions, TreeView } from '@hamur/ui-dom/tree'

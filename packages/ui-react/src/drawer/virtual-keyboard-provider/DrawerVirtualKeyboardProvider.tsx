@@ -1,7 +1,7 @@
 'use client'
 import * as React from 'react'
 import { drawerPrimitive, drawerVirtualKeyboard, nearestDrawer } from '@hamur/ui-dom/drawer'
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect'
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect'
 import { instanceContext } from '../../internals/primitive'
 import { DrawerVirtualKeyboardContext } from './DrawerVirtualKeyboardContext'
 

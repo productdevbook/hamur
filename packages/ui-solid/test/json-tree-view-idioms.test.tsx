@@ -1,7 +1,7 @@
 import { Errored, createSignal, flush } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { render } from '@solidjs/testing-library'
-import { reset } from '@base-ui/utils/warn'
+import { reset } from '@hamur/ui-utils/warn'
 import { vi } from 'vitest'
 import { JsonTreeView } from '../src/json-tree-view'
 

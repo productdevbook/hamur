@@ -1,7 +1,7 @@
 import { InjectionToken, inject, untracked } from '@angular/core'
 import type { Signal } from '@angular/core'
-import { addEventListener } from '@base-ui/utils/addEventListener'
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { mergeCleanups } from '@hamur/ui-utils/mergeCleanups'
 import { DISMISS_CAPTURE_EVENT_TYPES, DISMISS_CAPTURE_KEYS } from '@hamur/ui-dom/popups/dismiss'
 import { useEffectOn } from './effects'
 

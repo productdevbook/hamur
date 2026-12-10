@@ -5,8 +5,8 @@ import {
   placeAfterPortalNode,
   placeTriggerGuardAfterPortalNode,
 } from '@hamur/ui-dom/popups/portalOwner'
-import { platform } from '@base-ui/utils/platform'
-import { visuallyHidden } from '@base-ui/utils/visuallyHidden'
+import { platform } from '@hamur/ui-utils/platform'
+import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
 import { styleToString } from '@hamur/ui-core'
 import { createEffectOn } from './effects'
 

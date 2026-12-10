@@ -1,4 +1,4 @@
-import { platform } from '@base-ui/utils/platform'
+import { platform } from '@hamur/ui-utils/platform'
 import type { SyntheticEventLike } from './types'
 
 export function stopEvent(event: Event | SyntheticEventLike) {

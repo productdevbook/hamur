@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createEvent, isInaccessible } from '@testing-library/dom'
-import { ownerDocument } from '@base-ui/utils/owner'
-import { activeElement } from '@base-ui/utils/shadowDom'
+import { ownerDocument } from '@hamur/ui-utils/owner'
+import { activeElement } from '@hamur/ui-utils/shadowDom'
 import { REASONS } from '@hamur/ui-core'
 import {
   act,

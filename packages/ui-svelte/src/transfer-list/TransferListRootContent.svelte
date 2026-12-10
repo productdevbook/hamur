@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { NOOP } from '@base-ui/utils/empty'
-  import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
+  import { NOOP } from '@hamur/ui-utils/empty'
+  import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
   import { handleHiddenInputInvalid, styleToString } from '@hamur/ui-core'
   import { getListboxHiddenInputs } from '@hamur/ui-dom'
   import type { TransferListApi, TransferListView } from '@hamur/ui-dom/transfer-list-primitive'

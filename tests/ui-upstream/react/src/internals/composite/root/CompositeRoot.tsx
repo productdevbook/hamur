@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { EMPTY_ARRAY, EMPTY_OBJECT } from '@hamur/ui-utils/empty';
 import { CompositeList } from '../list/CompositeList';
 import type { CompositeMetadata } from '../list/CompositeList';
 import { useCompositeRoot } from './useCompositeRoot';

@@ -1,7 +1,7 @@
 'use client'
 import type * as React from 'react'
 import * as ReactDOM from 'react-dom'
-import { SafeReact } from '@base-ui/utils/safeReact'
+import { SafeReact } from '@hamur/ui-utils/safeReact'
 import { numberFieldPrimitive, numberFieldTags } from '@hamur/ui-dom/number-field'
 import { createParts } from '../../internals/primitive'
 import { formControl } from '../../internals/primitive-form'

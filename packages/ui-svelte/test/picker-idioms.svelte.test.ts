@@ -1,6 +1,6 @@
 import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { reset as resetLogOnce } from '@base-ui/utils/error'
+import { reset as resetLogOnce } from '@hamur/ui-utils/error'
 import PickerAuditFixture from './fixtures/PickerAuditFixture.svelte'
 import WeekAuditFixture from './fixtures/WeekAuditFixture.svelte'
 

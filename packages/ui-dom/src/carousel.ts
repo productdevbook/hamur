@@ -49,9 +49,9 @@ import type {
 import { definePrimitive, defineOptions, opt, pressable, ref } from '@hamur/ui-core/primitive/index'
 import type { Context, ResolvedOptions, PartTree } from '@hamur/ui-core/primitive/index'
 import { styleToString } from '@hamur/ui-core/props'
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
-import { contains, getTarget } from '@base-ui/utils/shadowDom'
-import { warn } from '@base-ui/utils/warn'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
+import { warn } from '@hamur/ui-utils/warn'
 import { matchesFocusVisible } from './popups/element'
 import { Frame, Timeout } from './popups/timeout'
 

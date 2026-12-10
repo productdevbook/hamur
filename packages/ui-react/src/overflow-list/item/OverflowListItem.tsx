@@ -1,6 +1,6 @@
 'use client'
 import type { OverflowListItemState as CoreOverflowListItemState } from '@hamur/ui-core'
-import { useRefWithInit } from '@base-ui/utils/useRefWithInit'
+import { useRefWithInit } from '@hamur/ui-utils/useRefWithInit'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { usePart } from '../../internals/primitive'
 import type { UsePartProps } from '../../internals/primitive'

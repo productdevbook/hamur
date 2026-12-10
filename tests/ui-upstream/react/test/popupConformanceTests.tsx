@@ -1,6 +1,6 @@
 import * as React from 'react';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { activeElement } from '@base-ui/utils/shadowDom';
+import { ownerDocument } from '@hamur/ui-utils/owner';
+import { activeElement } from '@hamur/ui-utils/shadowDom';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect, vi, describe, it, afterEach, beforeEach } from 'vitest';
 import {

@@ -23,7 +23,16 @@
 
 Focus, keyboard, ARIA and state written once, below the framework, with a thin adapter for React, Vue, Svelte, Angular and Solid, and Web Components for plain HTML. No styles. Every adapter runs the same behavior tests, and [Compare](https://hamur.dev/compare) shows all of them side by side.
 
-The UI source: `apps/ui` is the hamur.dev site, `apps/ui-showcase` the showcase of every component, `packages/ui-core` and `packages/ui-dom` the logic and the DOM layer, `packages/ui-react`, `ui-vue`, `ui-svelte`, `ui-angular`, `ui-solid` and `ui-web` the adapters, `packages/ui` the styled layer (a shadcn registry), `tests/ui` the behavior tests every adapter runs, and `scripts/ui` its tooling (`scripts/ui/README.md`). The UI packages are `@hamur/ui-*`, private for now and released apart from the server packages.
+<p>
+  <a href="https://www.npmjs.com/package/@hamur/ui-react"><img alt="npm version" src="https://img.shields.io/npm/v/@hamur/ui-react?label=npm&style=flat&labelColor=161616&color=e8590c" /></a>
+  <a href="https://www.npmjs.com/package/@hamur/ui-react"><img alt="npm downloads" src="https://img.shields.io/npm/dm/@hamur/ui-react?label=downloads&style=flat&labelColor=161616&color=e8590c" /></a>
+</p>
+
+```sh
+npm i @hamur/ui-react
+```
+
+Or `@hamur/ui-vue`, `@hamur/ui-svelte`, `@hamur/ui-angular`, `@hamur/ui-solid` or `@hamur/ui-web`.
 
 ### Server &nbsp;·&nbsp; [server.hamur.dev](https://server.hamur.dev)
 

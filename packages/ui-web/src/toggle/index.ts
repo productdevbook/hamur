@@ -1,4 +1,4 @@
-import { error } from '@base-ui/utils/error'
+import { error } from '@hamur/ui-utils/error'
 import { isToggleGroupValueInitialized } from '@hamur/ui-core/toggle-group'
 import { NO_TOGGLE_PARENT, togglePrimitive, toggleTags } from '@hamur/ui-core/toggle'
 import type { ToggleParentApi } from '@hamur/ui-core/toggle'

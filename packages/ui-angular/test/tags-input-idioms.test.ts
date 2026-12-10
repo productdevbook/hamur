@@ -1,7 +1,7 @@
 import { NgClass } from '@angular/common'
 import { Component, signal } from '@angular/core'
 import { describe, expect, it, vi } from 'vitest'
-import { reset } from '@base-ui/utils/warn'
+import { reset } from '@hamur/ui-utils/warn'
 import { Field } from '../src/field'
 import { TagsInput } from '../src/tags-input'
 import { flush, render, screen, withState } from './helpers'

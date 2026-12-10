@@ -10,7 +10,7 @@ import {
   untrack,
 } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
 import {
   flattenLeafItems,
   handleHiddenInputInvalid,

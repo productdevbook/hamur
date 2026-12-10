@@ -1,8 +1,8 @@
 'use client';
 import * as React from 'react';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { contains, getTarget } from '@base-ui/utils/shadowDom';
+import { addEventListener } from '@hamur/ui-utils/addEventListener';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom';
 import { getWindow } from '@floating-ui/utils/dom';
 import type { ElementProps, PopupInteractionContext, PopupInteractionStore } from '../types';
 import { isMouseLikePointerType } from '../event';

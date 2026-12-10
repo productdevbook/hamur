@@ -1,6 +1,6 @@
 import { createComponent, createMemo, merge, omit } from 'solid-js'
 import type { JSX } from '@solidjs/web'
-import { EMPTY_ARRAY } from '@base-ui/utils/empty'
+import { EMPTY_ARRAY } from '@hamur/ui-utils/empty'
 import type {
   ChangeEventDetails as CoreChangeEventDetails,
   GridListDropPosition,

@@ -1,4 +1,4 @@
-import { ownerWindow } from '@base-ui/utils/owner';
+import { ownerWindow } from '@hamur/ui-utils/owner';
 
 /**
  * Extracts the 2D translation and scale from the element's computed `transform` matrix.

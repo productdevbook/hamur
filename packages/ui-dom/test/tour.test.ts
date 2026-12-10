@@ -5,7 +5,7 @@ import type {
   TourOpenChangeReason,
   TourStepChangeEventDetails,
 } from '@hamur/ui-core'
-import { reset as resetWarnings } from '@base-ui/utils/warn'
+import { reset as resetWarnings } from '@hamur/ui-utils/warn'
 import {
   INITIAL_TOUR_VIEW_STATE,
   TourController,

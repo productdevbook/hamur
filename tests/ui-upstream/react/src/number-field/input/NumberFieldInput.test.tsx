@@ -3,7 +3,7 @@ import * as React from 'react';
 import { act, screen, fireEvent } from '@mui/internal-test-utils';
 import { NumberField } from '@base-ui/react/number-field';
 import { Field } from '@base-ui/react/field';
-import { SafeReact } from '@base-ui/utils/safeReact';
+import { SafeReact } from '@hamur/ui-utils/safeReact';
 import { createRenderer, describeConformance } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 

@@ -13,7 +13,7 @@ import {
   watch,
 } from 'vue'
 import type { InjectionKey, PropType, VNode, VNodeChild } from 'vue'
-import { generateId } from '@base-ui/utils/generateId'
+import { generateId } from '@hamur/ui-utils/generateId'
 import {
   createToastManagerCore,
   createToastMetadata,

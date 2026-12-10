@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_IMAGE_CROPPER_LABELS } from '@hamur/ui-core'
 import type { ImageCropperCrop, ImageCropperHandlePosition } from '@hamur/ui-core'
-import { reset as resetWarnings } from '@base-ui/utils/warn'
+import { reset as resetWarnings } from '@hamur/ui-utils/warn'
 import {
   CROP_IMAGE_CIRCLE_JPEG_ERROR,
   CROP_IMAGE_EMPTY_ERROR,

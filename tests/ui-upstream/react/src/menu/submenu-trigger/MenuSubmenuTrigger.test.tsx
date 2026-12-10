@@ -3,7 +3,7 @@ import { act, fireEvent, flushMicrotasks, waitFor, screen } from '@mui/internal-
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { Menu } from '@base-ui/react/menu';
-import { SafeReact } from '@base-ui/utils/safeReact';
+import { SafeReact } from '@hamur/ui-utils/safeReact';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import type { MenuStore } from '../store/MenuStore';
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { reset as resetWarnings } from '@base-ui/utils/warn'
+import { reset as resetWarnings } from '@hamur/ui-utils/warn'
 import { getJsonTreeViewLabels } from '@hamur/ui-core'
 import { JSON_TREE_VIEW_MATCH_DELAY, JsonTreeViewController } from '../src/json-tree-view'
 import type { JsonTreeViewControllerParams } from '../src/json-tree-view'

@@ -1,5 +1,5 @@
 import { DestroyRef, effect, inject, untracked } from '@angular/core'
-import { platform } from '@base-ui/utils/platform'
+import { platform } from '@hamur/ui-utils/platform'
 import { Timeout } from '@hamur/ui-dom/popups/timeout'
 
 // Word Joiner is invisible and zero-width, so it forces a text mutation without shifting layout.

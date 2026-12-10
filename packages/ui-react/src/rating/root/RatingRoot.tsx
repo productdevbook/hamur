@@ -3,7 +3,7 @@ import * as React from 'react'
 import type { RatingChangeReason, RatingLabels, RatingPreviewChangeReason } from '@hamur/ui-core'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { RatingFieldLink, ratingPrimitive, ratingTags } from '@hamur/ui-dom/rating'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import type { BaseUIComponentProps, Orientation } from '../../internals/types'
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails'
 import {

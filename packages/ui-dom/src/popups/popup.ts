@@ -1,4 +1,4 @@
-import { ownerDocument } from '@base-ui/utils/owner'
+import { ownerDocument } from '@hamur/ui-utils/owner'
 import { REASONS } from '@hamur/ui-core'
 import type { Context } from '@hamur/ui-core'
 import { afterAnimations } from './animations'

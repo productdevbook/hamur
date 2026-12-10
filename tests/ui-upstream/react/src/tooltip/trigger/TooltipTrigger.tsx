@@ -1,10 +1,10 @@
 'use client';
 import * as React from 'react';
 import { isElement } from '@floating-ui/utils/dom';
-import { fastComponentRef } from '@base-ui/utils/fastHooks';
-import { useTimeout } from '@base-ui/utils/useTimeout';
-import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
-import { closest, contains, getTarget } from '@base-ui/utils/shadowDom';
+import { fastComponentRef } from '@hamur/ui-utils/fastHooks';
+import { useTimeout } from '@hamur/ui-utils/useTimeout';
+import { useValueAsRef } from '@hamur/ui-utils/useValueAsRef';
+import { closest, contains, getTarget } from '@hamur/ui-utils/shadowDom';
 import { useTooltipRootContext } from '../root/TooltipRootContext';
 import type { BaseUIComponentProps, BaseUIEvent } from '../../internals/types';
 import { triggerOpenStateMapping } from '../../utils/popups/popupStateMapping';

@@ -39,7 +39,7 @@ export const renderCallbacks = [
   'renders the Indicator’s content from the state through render',
 ]
 
-/** React-only API: `ReactDOM.createPortal`, a React hook imported from `@base-ui/utils`, a React context hook. */
+/** React-only API: `ReactDOM.createPortal`, a React hook imported from `@hamur/ui-utils`, a React context hook. */
 export const reactOnly = [
   'allows mount-time imperative validation before the fallback id is assigned',
   'keeps the published error when async validation rejects',

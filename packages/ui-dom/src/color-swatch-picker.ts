@@ -33,7 +33,7 @@ import type {
   ResolvedOptions,
   PartTree,
 } from '@hamur/ui-core/primitive/index'
-import { contains } from '@base-ui/utils/shadowDom'
+import { contains } from '@hamur/ui-utils/shadowDom'
 import {
   ColorSwatchPickerController,
   FormResetListener,

@@ -3,7 +3,7 @@ import { expect, vi, describe, it } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Dialog } from '@base-ui/react/dialog';
 import type { createRenderer } from '#test-utils';
-import { isJSDOM } from '@base-ui/utils/testUtils';
+import { isJSDOM } from '@hamur/ui-utils/testUtils';
 import { resetBrowserPointer } from './resetBrowserPointer';
 import { wait, waitSingleFrame } from './wait';
 

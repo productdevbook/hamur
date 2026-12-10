@@ -9,7 +9,7 @@ import {
   waitFor,
 } from '@mui/internal-test-utils';
 import { Collapsible } from '@base-ui/react/collapsible';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 

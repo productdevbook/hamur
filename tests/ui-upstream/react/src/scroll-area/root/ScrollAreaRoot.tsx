@@ -1,8 +1,8 @@
 'use client';
 import * as React from 'react';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useTimeout } from '@base-ui/utils/useTimeout';
-import { contains } from '@base-ui/utils/shadowDom';
+import { useStableCallback } from '@hamur/ui-utils/useStableCallback';
+import { useTimeout } from '@hamur/ui-utils/useTimeout';
+import { contains } from '@hamur/ui-utils/shadowDom';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { ScrollAreaRootContext } from './ScrollAreaRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';

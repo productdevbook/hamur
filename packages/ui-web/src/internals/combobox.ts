@@ -11,7 +11,7 @@ import {
 } from '@hamur/ui-core'
 import { getFilter } from '@hamur/ui-dom'
 import type { Filter, GetFilterParameters } from '@hamur/ui-dom'
-import { error } from '@base-ui/utils/error'
+import { error } from '@hamur/ui-utils/error'
 import { ComboboxFieldLink } from '@hamur/ui-dom/combobox-primitive'
 import type { ComboboxKind } from '@hamur/ui-dom/combobox-primitive'
 import type { AnyInstance, Primitive } from '@hamur/ui-core/primitive/index'

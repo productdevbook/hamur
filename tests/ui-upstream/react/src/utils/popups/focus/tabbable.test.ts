@@ -1,6 +1,6 @@
 import { afterEach, it, expect } from 'vitest';
 import { isJSDOM } from '#test-utils';
-import { visuallyHidden, visuallyHiddenInput } from '@base-ui/utils/visuallyHidden';
+import { visuallyHidden, visuallyHiddenInput } from '@hamur/ui-utils/visuallyHidden';
 import { getTabbableNearElement, isTabbable, tabbable } from './tabbable';
 
 afterEach(() => {

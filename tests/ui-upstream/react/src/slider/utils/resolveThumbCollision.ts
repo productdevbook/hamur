@@ -1,4 +1,4 @@
-import { clamp } from '@base-ui/utils/clamp';
+import { clamp } from '@hamur/ui-utils/clamp';
 import { getPushedThumbValues } from './getPushedThumbValues';
 import type { SliderRootContext } from '../root/SliderRootContext';
 

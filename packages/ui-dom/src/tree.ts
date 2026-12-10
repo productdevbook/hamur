@@ -58,9 +58,9 @@ import type {
   TreeRow,
   TreeSelectFilter,
 } from '@hamur/ui-core'
-import { ownerDocument } from '@base-ui/utils/owner'
-import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom'
-import { warn } from '@base-ui/utils/warn'
+import { ownerDocument } from '@hamur/ui-utils/owner'
+import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
+import { warn } from '@hamur/ui-utils/warn'
 import { Typeahead } from './popups/typeahead'
 import { Timeout } from './popups/timeout'
 import { getListboxHiddenInputs } from './listbox'

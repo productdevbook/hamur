@@ -74,9 +74,9 @@ import type {
   Props,
   YearString,
 } from '@hamur/ui-core'
-import { closest, contains } from '@base-ui/utils/shadowDom'
-import { warn } from '@base-ui/utils/warn'
-import { visuallyHidden } from '@base-ui/utils/visuallyHidden'
+import { closest, contains } from '@hamur/ui-utils/shadowDom'
+import { warn } from '@hamur/ui-utils/warn'
+import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
 import { Timeout } from './popups/timeout'
 import { Typeahead } from './popups/typeahead'
 

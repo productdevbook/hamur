@@ -1,6 +1,6 @@
 import { flushSync, mount, tick, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { reset as resetLogOnce } from '@base-ui/utils/error'
+import { reset as resetLogOnce } from '@hamur/ui-utils/error'
 import InfiniteScrollAuditFixture from './fixtures/InfiniteScrollAuditFixture.svelte'
 
 const errors: unknown[][] = []

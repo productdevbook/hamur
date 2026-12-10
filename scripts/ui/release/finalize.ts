@@ -3,12 +3,12 @@
  *
  *   bun ../../scripts/release/finalize.ts        (run from the package, after its build)
  *
- * 1. Vendors `@base-ui/utils`. The ports import upstream's utils from this workspace, which is
- *    ahead of the published `@base-ui/utils` and whose React hook modules import `react` (Vue,
- *    Svelte and Angular apps have none). Every `@base-ui/utils/<module>` the output imports is
+ * 1. Vendors `@hamur/ui-utils`. The ports import upstream's utils from this workspace, which is
+ *    ahead of upstream's published `@base-ui/utils` and whose React hook modules import `react` (Vue,
+ *    Svelte and Angular apps have none). Every `@hamur/ui-utils/<module>` the output imports is
  *    bundled into `dist/vendor/utils/<module>.js` (and `.d.ts` when a declaration refers to it),
  *    keeping only the names the package imports, and the imports are rewritten to relative paths.
- * 2. Writes `dist/package.json`: workspace versions resolved, `@base-ui/utils` replaced by the
+ * 2. Writes `dist/package.json`: workspace versions resolved, `@hamur/ui-utils` replaced by the
  *    third-party packages the vendored code imports, `exports` mapped from `src` to the output.
  *    ng-packagr writes its own manifest (one export per secondary entry point); it is completed
  *    instead.
@@ -53,10 +53,10 @@ function walk(dir: string): string[] {
   })
 }
 
-// `import { a, b as c } from '@base-ui/utils/x'`, `import type {…}`, `export {…} from`, `import * as`.
+// `import { a, b as c } from '@hamur/ui-utils/x'`, `import type {…}`, `export {…} from`, `import * as`.
 const SPECIFIER =
-  /(import|export)\s+(type\s+)?(\{[^}]*\}|\*\s+as\s+\w+|\*)\s*from\s*(['"])@base-ui\/utils\/([\w/-]+)\4/g
-const SIDE_EFFECT = /import\s*(['"])@base-ui\/utils\/([\w/-]+)\1/g
+  /(import|export)\s+(type\s+)?(\{[^}]*\}|\*\s+as\s+\w+|\*)\s*from\s*(['"])@hamur\/ui-utils\/([\w/-]+)\4/g
+const SIDE_EFFECT = /import\s*(['"])@hamur\/ui-utils\/([\w/-]+)\1/g
 
 const files = walk(dist).filter(
   (file) => (CODE.test(file) || TYPES.test(file)) && !file.startsWith(join(dist, 'vendor')),
@@ -86,7 +86,7 @@ for (const file of files) {
     }
   }
   if (SIDE_EFFECT.test(text))
-    throw new Error(`${relative(pkgDir, file)}: side-effect import of @base-ui/utils`)
+    throw new Error(`${relative(pkgDir, file)}: side-effect import of @hamur/ui-utils`)
 }
 
 const vendorDir = resolve(dist, 'vendor/utils')
@@ -141,7 +141,7 @@ if (used.size > 0) {
   // Point the imports at the vendored files.
   for (const file of files) {
     const text = readFileSync(file, 'utf8')
-    const next = text.replace(/(['"])@base-ui\/utils\/([\w/-]+)\1/g, (_m, quote, mod) => {
+    const next = text.replace(/(['"])@hamur\/ui-utils\/([\w/-]+)\1/g, (_m, quote, mod) => {
       let path = relative(dirname(file), resolve(vendorDir, `${mod}.js`))
       if (!path.startsWith('.')) path = `./${path}`
       return `${quote}${path}${quote}`
@@ -173,7 +173,7 @@ if (existsSync(vendorDir)) {
     const range = utilsPkg.dependencies?.[name] ?? pkg.dependencies?.[name]
     if (!range) {
       throw new Error(
-        `${pkg.name}: the vendored @base-ui/utils code imports '${name}', which is neither a dependency of @base-ui/utils nor a peer of this package`,
+        `${pkg.name}: the vendored @hamur/ui-utils code imports '${name}', which is neither a dependency of @hamur/ui-utils nor a peer of this package`,
       )
     }
     vendorDeps[name] = range
@@ -196,7 +196,7 @@ function resolveDeps(deps: Record<string, string> | undefined) {
   if (!deps) return undefined
   const out: Record<string, string> = {}
   for (const [name, range] of Object.entries(deps)) {
-    if (name === '@base-ui/utils') continue
+    if (name === '@hamur/ui-utils') continue
     // A peer the workspace also lists as a dependency (Solid's runtime) stays a peer only.
     if (pkg.peerDependencies?.[name]) continue
     out[name] = range.startsWith('workspace:') ? workspaceVersion(name) : range
@@ -311,6 +311,7 @@ const KEEP = [
   'keywords',
   'type',
   'sideEffects',
+  'engines',
 ]
 let manifest: Record<string, unknown>
 if (isAngular) {
@@ -318,7 +319,7 @@ if (isAngular) {
   manifest = JSON.parse(readFileSync(resolve(dist, 'package.json'), 'utf8'))
   delete manifest.scripts
   delete manifest.devDependencies
-  delete (manifest as { publishConfig?: unknown }).publishConfig
+  manifest.publishConfig = pkg.publishConfig
   // ng-packagr keeps the source manifest's own `exports`; the workspace ones point at `src/`.
   const exports = manifest.exports as Record<string, unknown>
   for (const [key, value] of Object.entries(exports)) {
@@ -328,6 +329,7 @@ if (isAngular) {
   manifest = {}
   for (const key of KEEP) if (pkg[key] !== undefined) manifest[key] = pkg[key]
   manifest.sideEffects ??= false
+  if (pkg.publishConfig) manifest.publishConfig = pkg.publishConfig
   if (pkg.svelte) manifest.svelte = './index.js'
   manifest.exports = isSolid ? mapSolidExports(pkg.exports) : mapExports(pkg.exports)
 }
@@ -361,11 +363,14 @@ if (undeclared.size > 0) {
   )
 }
 if (isSolid) checkSolidRuntimeNames()
+manifest.files = readdirSync(dist)
+  .filter((name) => !['package.json', 'README.md', 'LICENSE', 'CHANGELOG.md'].includes(name) && !name.endsWith('.tsbuildinfo') && !name.startsWith('.'))
+  .sort()
 writeFileSync(resolve(dist, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`)
 
-for (const name of ['LICENSE', 'README.md']) {
+for (const name of ['LICENSE', 'README.md', 'CHANGELOG.md']) {
   if (existsSync(resolve(pkgDir, name))) copyFileSync(resolve(pkgDir, name), resolve(dist, name))
 }
 console.log(
-  `${pkg.name}: dist/ ready (vendored @base-ui/utils: ${[...used.keys()].sort().join(', ') || 'none'})`,
+  `${pkg.name}: dist/ ready (vendored @hamur/ui-utils: ${[...used.keys()].sort().join(', ') || 'none'})`,
 )

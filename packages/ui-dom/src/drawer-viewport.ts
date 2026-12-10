@@ -19,10 +19,10 @@ import type {
   SwipeDirection,
 } from '@hamur/ui-core'
 import { isElement } from '@floating-ui/utils/dom'
-import { addEventListener } from '@base-ui/utils/addEventListener'
-import { clamp } from '@base-ui/utils/clamp'
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner'
-import { contains, getTarget } from '@base-ui/utils/shadowDom'
+import { addEventListener } from '@hamur/ui-utils/addEventListener'
+import { clamp } from '@hamur/ui-utils/clamp'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import {
   canSwipeFromScrollEdgeOnMove,
   clearSelectionWithin,

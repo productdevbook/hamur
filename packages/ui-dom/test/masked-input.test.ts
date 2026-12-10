@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { platform } from '@base-ui/utils/platform'
-import { reset as resetWarnings } from '@base-ui/utils/warn'
+import { platform } from '@hamur/ui-utils/platform'
+import { reset as resetWarnings } from '@hamur/ui-utils/warn'
 import { MaskedInputController } from '../src/masked-input'
 import type { MaskedInputControllerParams } from '../src/masked-input'
 

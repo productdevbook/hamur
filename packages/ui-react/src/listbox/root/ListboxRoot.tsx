@@ -11,8 +11,8 @@ import {
 } from '@hamur/ui-dom/listbox'
 import type { ListboxApi, ListboxFlags, ListboxView } from '@hamur/ui-dom/listbox'
 import { createVirtualizerHost } from '@hamur/ui-dom/virtualizer-host'
-import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
 import {
   createParts,
   holdWrites,

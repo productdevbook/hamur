@@ -1,4 +1,4 @@
-import { warn } from '@base-ui/utils/warn'
+import { warn } from '@hamur/ui-utils/warn'
 import {
   ACCORDION_PANEL_HEIGHT_VAR,
   ACCORDION_PANEL_WIDTH_VAR,

@@ -19,9 +19,9 @@ import {
 } from '@hamur/ui-dom/tree'
 import type { TreeApi, TreeItemRow, TreeOptions, TreeView } from '@hamur/ui-dom/tree'
 import { createVirtualizerHost, getVirtualizerValueKey } from '@hamur/ui-dom/virtualizer-host'
-import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs'
-import { EMPTY_ARRAY } from '@base-ui/utils/empty'
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
+import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
+import { EMPTY_ARRAY } from '@hamur/ui-utils/empty'
 import {
   createParts,
   holdWrites,

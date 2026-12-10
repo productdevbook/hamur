@@ -1,4 +1,4 @@
-import { isReactVersionAtLeast } from '@base-ui/utils/reactVersion';
+import { isReactVersionAtLeast } from '@hamur/ui-utils/reactVersion';
 import { useIsHydrating } from './useIsHydrating';
 
 function useFormatLocaleModern(locale: Intl.LocalesArgument | undefined) {

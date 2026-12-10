@@ -1,4 +1,4 @@
-import { EMPTY_OBJECT, NOOP } from '@base-ui/utils/empty'
+import { EMPTY_OBJECT, NOOP } from '@hamur/ui-utils/empty'
 import type { Dimensions } from '@floating-ui/utils'
 import * as CommonPopupCssVars from './CommonPopupCssVars'
 import * as CommonPositionerCssVars from './CommonPositionerCssVars'

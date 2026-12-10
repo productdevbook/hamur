@@ -19,8 +19,8 @@ import {
   watch,
 } from 'vue'
 import type { InjectionKey, PropType, Ref, VNode } from 'vue'
-import { isElementDisabled } from '@base-ui/utils/isElementDisabled'
-import { warn } from '@base-ui/utils/warn'
+import { isElementDisabled } from '@hamur/ui-utils/isElementDisabled'
+import { warn } from '@hamur/ui-utils/warn'
 import { getFilter } from '@hamur/ui-dom'
 import { MenuHandle, createMenuHandle, menuPrimitive, menuTags } from '@hamur/ui-dom/menu'
 import type { MenuParentLink } from '@hamur/ui-dom/menu'

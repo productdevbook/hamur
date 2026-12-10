@@ -1,7 +1,7 @@
 import { getComputedStyle, isHTMLElement } from '@floating-ui/utils/dom'
-import { isElementDisabled } from '@base-ui/utils/isElementDisabled'
-import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom'
-import { ownerDocument } from '@base-ui/utils/owner'
+import { isElementDisabled } from '@hamur/ui-utils/isElementDisabled'
+import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
+import { ownerDocument } from '@hamur/ui-utils/owner'
 import { createChangeEventDetails, toNativeEvent } from '@hamur/ui-core'
 import type { CompositeChangeEventDetails, CompositeChangeReason } from '@hamur/ui-core'
 import {

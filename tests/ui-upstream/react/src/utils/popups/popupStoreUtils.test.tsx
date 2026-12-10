@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as React from 'react';
 import { act, render, screen } from '@testing-library/react';
-import type { ReactStore } from '@base-ui/utils/store';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import type { ReactStore } from '@hamur/ui-utils/store';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
 import type { PopupStoreContext, PopupStoreState, PopupStoreSelectors } from './store';
 import { usePopupInteractionProps, useTriggerRegistration } from './popupStoreUtils';
 import { PopupTriggerMap } from './popupTriggerMap';

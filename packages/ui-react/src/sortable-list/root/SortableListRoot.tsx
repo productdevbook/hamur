@@ -18,7 +18,7 @@ import {
   sortableListTags,
 } from '@hamur/ui-dom/sortable-list'
 import type { SortableListApi, SortableListOptions } from '@hamur/ui-dom/sortable-list'
-import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails'
 import { useDirection } from '../../internals/direction-context/DirectionContext'
 import {

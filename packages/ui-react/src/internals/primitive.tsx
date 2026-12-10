@@ -1,7 +1,7 @@
 'use client'
 /**
  * The generic React renderer (02 · Generic renderers, React): renders any primitive's slots as
- * parts. It imports core, dom, React and `@base-ui/utils` only, never a component.
+ * parts. It imports core, dom, React and `@hamur/ui-utils` only, never a component.
  *
  * - A part evaluates its slot in render, once per update, through a tracker that records the
  *   cells it read and their values. Its `useSyncExternalStore` snapshot is a version that the
@@ -53,7 +53,7 @@ import {
 } from '@hamur/ui-dom/primitive/index'
 import type { Unbind } from '@hamur/ui-dom/primitive/index'
 import { withEventsAfterParts } from '@hamur/ui-dom/keys-after-rows'
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect'
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect'
 
 type Props = Record<string, unknown>
 type AnyRef = React.Ref<unknown> | undefined

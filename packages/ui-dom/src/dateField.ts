@@ -48,9 +48,9 @@ import type {
   Props,
   TimeGranularity,
 } from '@hamur/ui-core'
-import { contains, getTarget } from '@base-ui/utils/shadowDom'
-import { warn } from '@base-ui/utils/warn'
-import { visuallyHidden } from '@base-ui/utils/visuallyHidden'
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
+import { warn } from '@hamur/ui-utils/warn'
+import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
 import { getTodayDate } from './calendar'
 import { Timeout } from './popups/timeout'
 

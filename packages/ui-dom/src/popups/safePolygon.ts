@@ -1,6 +1,6 @@
 import { isElement } from '@floating-ui/utils/dom'
 import { Timeout } from './timeout'
-import { contains, getTarget } from '@base-ui/utils/shadowDom'
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import type { Rect, Side } from '@floating-ui/dom'
 import type { HandleClose, HandleCloseOptions } from './hoverShared'
 import { getNodeChildren } from './nodes'

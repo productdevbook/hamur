@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as React from 'react';
 import { Drawer } from '@base-ui/react/drawer';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
 import {
   act,
   fireEvent,
@@ -19,9 +19,9 @@ import type { DialogStore } from '../../dialog/store/DialogStore';
 const useIdMockState = vi.hoisted(() => ({ returnUndefined: false }));
 const eventUtilsMockState = vi.hoisted(() => ({ forceVirtualClick: false }));
 
-vi.mock('@base-ui/utils/useId', async () => {
+vi.mock('@hamur/ui-utils/useId', async () => {
   const actual =
-    await vi.importActual<typeof import('@base-ui/utils/useId')>('@base-ui/utils/useId');
+    await vi.importActual<typeof import('@hamur/ui-utils/useId')>('@hamur/ui-utils/useId');
   return {
     ...actual,
     useId(...args: Parameters<typeof actual.useId>) {

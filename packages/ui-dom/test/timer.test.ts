@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_TIMER_LABELS } from '@hamur/ui-core'
 import type { TimerValue } from '@hamur/ui-core'
-import { reset as resetWarnings } from '@base-ui/utils/warn'
+import { reset as resetWarnings } from '@hamur/ui-utils/warn'
 import { TimerController } from '../src/timer'
 import type { TimerControllerParams } from '../src/timer'
 

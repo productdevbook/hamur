@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
+import { isUiFolder } from "./lib/source.ts"
 
 export type Spawn = (cmd: string[], cwd: string) => Promise<number>
 
@@ -28,7 +29,7 @@ export function linkablePackages(root: string): { dir: string; name: string }[] 
     .sort((a, b) => a.name.localeCompare(b.name))) {
     const dir = join(packages, entry.name)
     const json = manifest(dir)
-    if (!json?.name || json.private === true) continue
+    if (!json?.name || json.private === true || isUiFolder(dir)) continue
     found.push({ dir, name: json.name })
   }
   return found.sort((a, b) => Number(b.name === "hamur") - Number(a.name === "hamur"))

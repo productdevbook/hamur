@@ -6,7 +6,7 @@
     isTransferListListReadOnly,
     transferListListPrimitive as primitive,
   } from '@hamur/ui-dom/transfer-list-primitive'
-  import { visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
+  import { visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
   import Part from '../internals/Part.svelte'
   import { provideInstance, usePart, usePrimitive, useSelect } from '../internals/primitive.svelte'
   import TransferListListContent from './TransferListListContent.svelte'

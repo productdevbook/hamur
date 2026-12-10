@@ -1,8 +1,8 @@
 'use client';
 import * as React from 'react';
-import { useOnMount } from '@base-ui/utils/useOnMount';
-import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useOnMount } from '@hamur/ui-utils/useOnMount';
+import { useRefWithInit } from '@hamur/ui-utils/useRefWithInit';
+import { useIsoLayoutEffect } from '@hamur/ui-utils/useIsoLayoutEffect';
 import { ToastContext } from './ToastProviderContext';
 import type { ToastManager } from '../createToastManager';
 import { ToastStore } from '../store';

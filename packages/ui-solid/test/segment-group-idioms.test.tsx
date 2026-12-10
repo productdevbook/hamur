@@ -1,7 +1,7 @@
 import { Errored, createSignal, flush } from 'solid-js'
 import { render } from '@solidjs/testing-library'
 import { vi } from 'vitest'
-import { reset } from '@base-ui/utils/warn'
+import { reset } from '@hamur/ui-utils/warn'
 import { DirectionProvider } from '../src/direction-provider'
 import { Field } from '../src/field'
 import { SegmentGroup } from '../src/segment-group'

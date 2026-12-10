@@ -1,6 +1,6 @@
-import { ownerDocument } from '@base-ui/utils/owner'
-import { platform } from '@base-ui/utils/platform'
-import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom'
+import { ownerDocument } from '@hamur/ui-utils/owner'
+import { platform } from '@hamur/ui-utils/platform'
+import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { isHTMLElement } from '@floating-ui/utils/dom'
 import { createChangeEventDetails, getListboxTargetIndex, REASONS } from '@hamur/ui-core'
 import {

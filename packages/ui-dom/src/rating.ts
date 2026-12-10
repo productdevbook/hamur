@@ -44,10 +44,10 @@ import type {
   ResolvedOptions,
   PartTree,
 } from '@hamur/ui-core/primitive/index'
-import { ownerDocument } from '@base-ui/utils/owner'
-import { activeElement, contains } from '@base-ui/utils/shadowDom'
-import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden'
-import { warn } from '@base-ui/utils/warn'
+import { ownerDocument } from '@hamur/ui-utils/owner'
+import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
+import { warn } from '@hamur/ui-utils/warn'
 import { getRadioGroupRootProps } from './radioGroup'
 import { Timeout } from './popups/timeout'
 import type { FieldLike } from './primitive/fieldControl'

@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { isElement } from '@floating-ui/utils/dom';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { EMPTY_OBJECT } from '@hamur/ui-utils/empty';
 import { useAnchorPositioning } from '../../internals/useAnchorPositioning';
 import type {
   Side,
