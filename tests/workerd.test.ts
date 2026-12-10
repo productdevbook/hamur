@@ -10,6 +10,7 @@ import { WORKER_TOPICS_ERROR } from "../packages/hamur/src/presets/cloudflare.ts
 import { SYNCED_APP, SYNCED_CONFIG, syncedCases, syncedClient, syncedFullCase } from "./utils/synced-state.ts"
 import { findWorkerd, serveWorkerd } from "./utils/workerd.ts"
 import { MARKDOWN_APP, MARKDOWN_HTML } from "./utils/markdown.ts"
+import { NOT_FOUND_DOCS, NOT_FOUND_FILES, NOT_FOUND_TEXTS, notFoundDocsConfig, serverCode } from "./utils/file-only.ts"
 import { PUSH_ROUTES, pushRequest, readSent, RFC as PUSH_RFC, type SentPush } from "../packages/pwa/test/push.ts"
 import { createDevCertificate } from "../packages/hamur/src/dev/cert.ts"
 import {
@@ -853,6 +854,36 @@ if (!findWorkerd()) {
       expect([about.status, await about.text()]).toEqual([200, file])
       const via = await fetch(`${served.origin}/via`)
       expect([via.status, await via.text()]).toEqual([200, file])
+    } finally {
+      await served?.stop()
+      await app.cleanup()
+    }
+  }, 120_000)
+
+  test('under notFoundMode "fuzzy" the pages under a not-found component leave the Worker and their files answer; a 404 below them shows the layout and that component', async () => {
+    const app = await createApp(NOT_FOUND_DOCS, notFoundDocsConfig("cloudflare", "fuzzy"))
+    let served: Awaited<ReturnType<typeof serveWorkerd>> | undefined
+    try {
+      await linkPackages(app.root)
+      const { report } = await build(await createContext({ rootDir: app.root }))
+      expect(report.routes.filter((route) => route.serverModule).map((route) => route.path)).toEqual(["/"])
+      const code = await serverCode(app.root)
+      const { pages, kept, missing } = NOT_FOUND_TEXTS
+      expect([...pages, ...kept].map((text) => [text, code.includes(text)])).toEqual([
+        ...pages.map((text) => [text, false]),
+        ...kept.map((text) => [text, true]),
+      ])
+      served = await serveWorkerd(app.root)
+      const html = { headers: { accept: "text/html" } }
+      for (const [path, file] of NOT_FOUND_FILES) {
+        const written = await Bun.file(join(app.root, ".output/public", file)).text()
+        const answer = await fetch(`${served.origin}${path}`, html)
+        expect([path, answer.status, (await answer.text()) === written]).toEqual([path, 200, true])
+      }
+      for (const path of ["/docs/zzz", "/docs/x/y"]) {
+        const answer = await fetch(`${served.origin}${path}`, html)
+        expect([path, answer.status, (await answer.text()).includes(missing)]).toEqual([path, 404, true])
+      }
     } finally {
       await served?.stop()
       await app.cleanup()

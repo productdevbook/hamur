@@ -2,6 +2,13 @@ import { afterEach, expect, spyOn, test } from "bun:test"
 import { readdir, readFile, rm, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { createApp, linkPackages, serveOutput, type FakeApp } from "../../../../tests/utils/app.ts"
+import {
+  NOT_FOUND_DOCS,
+  NOT_FOUND_FILES,
+  NOT_FOUND_TEXTS,
+  notFoundDocsConfig,
+  serverCode,
+} from "../../../../tests/utils/file-only.ts"
 import { addRouteRules, defineModule } from "../kit/index.ts"
 import { build } from "./build.ts"
 import { listOutput } from "./report.ts"
@@ -250,6 +257,41 @@ for (const preset of ["bun", "node"] as const)
       const home = await fetch(`${served.origin}/`, html)
       expect([home.status, await home.text()]).toEqual([200, expect.stringContaining("home")])
       expect((await fetch(`${served.origin}/nope`, html)).status).toBe(404)
+    } finally {
+      await served.stop()
+    }
+  }, 120_000)
+
+for (const mode of ["root", "fuzzy"] as const)
+  test(`under notFoundMode "${mode}" the pages under a not-found component leave the bundle and answer their files; a 404 below them shows the layout and that component`, async () => {
+    app = await createApp(NOT_FOUND_DOCS, notFoundDocsConfig("bun", mode))
+    await linkPackages(app.root)
+    const { report } = await build(await createContext({ rootDir: app.root }))
+    expect(report.phases.trim.ms).toBeGreaterThan(0)
+    expect(Object.fromEntries(report.routes.map((route) => [route.path, route.serverModule]))).toEqual({
+      "/": true,
+      "/docs": false,
+      "/docs/a": false,
+      "/docs/:slug": false,
+    })
+    const code = await serverCode(app.root)
+    const { pages, kept, missing } = NOT_FOUND_TEXTS
+    expect([...pages, ...kept].map((text) => [text, code.includes(text)])).toEqual([
+      ...pages.map((text) => [text, false]),
+      ...kept.map((text) => [text, true]),
+    ])
+    const served = await serveOutput(app.root, "bun")
+    try {
+      const html = { headers: { accept: "text/html" } }
+      for (const [path, file] of NOT_FOUND_FILES) {
+        const written = await Bun.file(join(app.root, ".output/public", file)).text()
+        const answer = await fetch(`${served.origin}${path}`, html)
+        expect([path, answer.status, (await answer.text()) === written]).toEqual([path, 200, true])
+      }
+      const unlisted = await fetch(`${served.origin}/docs/zzz`, html)
+      expect([unlisted.status, (await unlisted.text()).includes(missing)]).toEqual([404, true])
+      const unmatched = await fetch(`${served.origin}/docs/x/y`, html)
+      expect([unmatched.status, (await unmatched.text()).includes(missing)]).toEqual([404, mode === "fuzzy"])
     } finally {
       await served.stop()
     }
