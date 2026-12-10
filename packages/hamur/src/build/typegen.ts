@@ -1288,7 +1288,7 @@ function islandPaths(
 
 /** The JSX options of an island library's project. */
 function islandJsx(adapter: Adapter): Record<string, unknown> {
-  if (adapter.name === "solid") return { jsx: "preserve", jsxImportSource: "solid-js" }
+  if (adapter.name === "solid") return { jsx: "preserve", jsxImportSource: "@solidjs/web" }
   if (adapter.jsx) return { jsx: "react-jsx", jsxImportSource: adapter.jsx.importSource }
   return {}
 }

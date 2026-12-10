@@ -890,3 +890,24 @@ test("routes.json lists a path with several params and files with / separators",
   expect(manifest.pages.map((entry: { path: string }) => entry.path)).toEqual(["/", "/items/:a-:b", "/shop/:a/:b"])
   for (const entry of manifest.pages) expect(entry.file).toMatch(/^app\/pages\/[^\\]+$/)
 })
+
+const solidAdapter = {
+  "node_modules/@hamur/adapter-solid/package.json": JSON.stringify({
+    name: "@hamur/adapter-solid",
+    version: "1.0.0",
+    type: "module",
+    exports: { "./adapter": "./adapter.js" },
+  }),
+  "node_modules/@hamur/adapter-solid/adapter.js": `export default { name: "solid", contract: 1, extensions: [".ts"], clientEntry: "c", serverEntry: "s", islandEntry: "i", peers: [] };`,
+  "app/islands/solid/Counter.ts": `export default () => "counter";`,
+}
+const ISLANDS = `experimental: { islandLibraries: ["solid"] }`
+
+test("the Solid island project takes the JSX types of @solidjs/web, which has the jsx-runtime that solid-js lacks", async () => {
+  const app = await typegenApp(solidAdapter, ISLANDS)
+  const project = (await Bun.file(join(app.root, ".hamur/tsconfig.islands-solid.json")).json()) as {
+    compilerOptions: { jsx: string; jsxImportSource: string }
+  }
+  expect(project.compilerOptions.jsx).toBe("preserve")
+  expect(project.compilerOptions.jsxImportSource).toBe("@solidjs/web")
+})

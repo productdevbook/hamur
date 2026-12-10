@@ -126,7 +126,7 @@ describe("island libraries · a React app hosting six other libraries", () => {
         exclude?: string[]
       }
     const solid = await read("tsconfig.islands-solid.json")
-    expect(solid.compilerOptions.jsxImportSource).toBe("solid-js")
+    expect(solid.compilerOptions.jsxImportSource).toBe("@solidjs/web")
     expect(solid.include).toEqual(["../app/islands/solid", "../layers/base/app/islands/solid", "./types"])
     expect(solid.compilerOptions.paths["#app/islands/solid/*"]).toBeUndefined()
     expect(solid.compilerOptions.paths["#app/islands/vue/*"]).toEqual(["./islands/vue/*"])
