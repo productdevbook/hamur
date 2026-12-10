@@ -1050,7 +1050,6 @@ export class EmojiPickerController {
 
   dispose() {
     this.disposed = true
-    this.generation += 1
   }
 }
 
