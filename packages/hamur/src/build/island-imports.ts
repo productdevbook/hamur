@@ -49,7 +49,8 @@ export function islandImportsStep(hamur: HamurContext): ChainStep {
     if (!keys.has(srcDir)) keys.set(srcDir, srcImportsKey(root, srcDir))
     return keys.get(srcDir)
   }
-  const shown = (file: string) => slashPath(relative(rootDir, file))
+  const realRoot = realPath(rootDir)
+  const shown = (file: string) => slashPath(relative(file.startsWith(`${realRoot}${sep}`) ? realRoot : rootDir, file))
   return {
     name: "hamur:island-imports",
     check: true,
