@@ -1,7 +1,10 @@
 import { layoutRenderKey, ROOT_RENDER_KEY } from "../shared/render-keys.ts"
 import { rm } from "node:fs/promises"
-import { DiagnosticError } from "../shared/diagnostics.ts"
-import { join, resolve } from "node:path"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics.ts"
+import { isAbsolute, join, resolve, sep } from "node:path"
+import { metafilePath, realPath } from "./paths.ts"
+import { createRouteRules } from "../shared/route-rules.ts"
+import { buildLogger } from "../log/index.ts"
 import { removedAliasPlugin } from "./imports.ts"
 import { buildAssetPlugin, buildAssetUrl, loaderGuard, preprocessorGuard, sqliteGuardStep } from "./assets.ts"
 import { queryGuard, queryPlugin } from "./query.ts"
@@ -38,7 +41,7 @@ import {
 import { discoversLazily } from "./route-manifest.ts"
 import { assetsPath, defines, plugins, publicPath, runBuild } from "./shared.ts"
 import { pageComponentFile } from "./server-only-pages.ts"
-import { islandChunkEntries } from "./islands.ts"
+import { buildsIslandPages, foreignIslands, islandChunkEntries, islandServerDir } from "./islands.ts"
 import { buildWorkers } from "./workers.ts"
 import {
   bundlesOnce,
@@ -172,6 +175,35 @@ async function dropScripts(metafile: Bun.BuildMetafile, outdir: string): Promise
   }
 }
 
+/** Whether a metafile input is an island reference, a file of `.hamur/islands/<library>/`. */
+function referenceInput(hamur: HamurContext): (input: string) => boolean {
+  const dirs = [...new Set(hamur.islandLibraries?.map(({ name }) => join(islandServerDir(hamur), name)) ?? [])]
+  const spellings = dirs.flatMap((dir) => [...new Set([dir, realPath(dir)])]).map((dir) => `${dir}${sep}`)
+  return (input) => {
+    if (input.includes(":") && !isAbsolute(input)) return false
+    const path = realPath(metafilePath(input))
+    return spellings.some((dir) => path.startsWith(dir))
+  }
+}
+
+/** A `stream: true` rule cannot stream a page that holds a foreign island, which is sent whole; it warns once per route at build. */
+function warnStreamedIslands(hamur: HamurContext, held: string[]): void {
+  const rules = createRouteRules(hamur.routeRules)
+  const libraries = (hamur.islandLibraries ?? []).map(({ name }) => name).join(", ")
+  const all = (list: RouteRecord[]): RouteRecord[] => list.flatMap((route) => [route, ...all(route.children)])
+  for (const route of all(hamur.routes)) {
+    if (!held.includes(route.name)) continue
+    const streamed = rules.match(route.path).matches.findLast(({ rule }) => rule.stream !== undefined)
+    if (streamed?.rule.stream !== true) continue
+    buildLogger("hamur").warn(
+      diagnostic(
+        "HAMUR_W1359",
+        `${route.path} renders islands of another library (${libraries}), so it is buffered; routeRules[${JSON.stringify(streamed.pattern)}].stream: true does not apply to it`,
+      ),
+    )
+  }
+}
+
 export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const { options, adapter } = hamur
   const stylesOnly = !options.app.scripts
@@ -187,7 +219,9 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       : [
           "#hamur/client-entry",
           ...(lazy ? ["#hamur/route-chunks"] : []),
-          ...(islands.length ? ["#hamur/islands", ...islands.map((island) => island.file)] : []),
+          ...(islands.length
+            ? [...(buildsIslandPages(hamur) ? ["#hamur/islands"] : []), ...islands.map((island) => island.file)]
+            : []),
         ],
     root: options.rootDir,
     outdir: clientOutDir(hamur),
@@ -309,7 +343,9 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     islands,
     plugins: pluginsFor(hamur.plugins, "client").map((plugin) => plugin.src),
     chunkURLs: urls,
+    ...(foreignIslands(hamur).length ? { reference: referenceInput(hamur) } : {}),
   })
+  if (manifest.foreignIslands) warnStreamedIslands(hamur, manifest.foreignIslands)
   const graphURL = await writeChunkGraph(hamur, graph, cssKeys(manifest), config.outdir!, metafile)
   hamur.chunkURLs = withGraph(urls, options.appId, graphURL)
   hamur.entryImports = entryImports(metafile, urls, publicPath(hamur))

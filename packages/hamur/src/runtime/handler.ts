@@ -1105,6 +1105,32 @@ function islandAssets(manifest: Manifest, islands: NonNullable<Manifest["islands
   }
 }
 
+/** The islands runtime of a fully hydrated page, `islands-runtime`, and the chunks of the foreign islands it rendered: preloads only, as the page's own entry runs. */
+function foreignIslandAssets(
+  manifest: Manifest,
+  islands: NonNullable<Manifest["islands"]>,
+  keys: string[],
+  lazy: string[],
+) {
+  const runtime = islands.chunks[FOREIGN_RUNTIME]
+  const eager = keys.filter((key) => !lazy.includes(key)).flatMap((key) => islands.chunks[key] ?? [])
+  return {
+    entry: "",
+    js: chunkClosure(manifest, [...(runtime?.js ?? []), ...eager.flatMap((chunk) => chunk.js)]),
+    css: keys.flatMap((key) => islands.chunks[key]?.css ?? []),
+  }
+}
+
+const FOREIGN_RUNTIME = "islands-runtime"
+
+/** The render of a page's island children when the page's adapter has no `renderComponent`. */
+const noRender = (): Promise<{ html: string }> => {
+  throw new DiagnosticError(
+    "HAMUR_E2106",
+    "The app's adapter exports no renderComponent from its server entry, which an island's children need",
+  )
+}
+
 /** A page's stylesheet preloads, for before the import map, and its asset tags. */
 interface RouteTags {
   styles: string[]
@@ -2227,9 +2253,16 @@ export function createAppHandler({
       const bare = !scripts || meta.scripts === false
       // An island page's runtime script, stylesheets and payload depend on the islands its whole render wrote.
       // A shell's held values never settle, so its render streams and is read until the adapter waits on them.
+      // A page holding a foreign island is sent whole, as its islands' heads, stylesheets and chunks are known only at the end.
+      const foreign =
+        !islandPage &&
+        serverRendered &&
+        (manifest.foreignIslands ?? []).some(
+          (key) => key === "root" || key === `layout:${layout}` || chain.some((entry) => entry.name === key),
+        )
       const streaming =
         building !== undefined ||
-        (restorable === undefined && !scriptHashes && !bare && !islandPage && (rule.stream ?? stream))
+        (restorable === undefined && !scriptHashes && !bare && !islandPage && !foreign && (rule.stream ?? stream))
       if (deferred && !building && !(app && serverRendered && streaming && !sentWhole(event, rule, cached))) {
         await deferred.all()
         event.request.signal.throwIfAborted()
@@ -2306,6 +2339,24 @@ export function createAppHandler({
           ...(nonce ? { nonce } : {}),
           ...(scriptHashes ? { scriptHashes } : {}),
         }
+        if (foreign)
+          beginIslandPage(app, {
+            file: "",
+            library: adapterName ?? "",
+            render: adapter.renderComponent?.bind(adapter) ?? noRender,
+            context: {
+              app,
+              url,
+              route: islandRoute(route),
+              baseURL: renderBase,
+              ...(nonce ? { nonce } : {}),
+              ...(scriptHashes ? { scriptHashes } : {}),
+            },
+            taint: taintCheck(event, dev),
+            directives: islandDirectives,
+            full: true,
+            ...(checkPayloadSecrets ? { checkText: (text: string) => checkSecrets(event, url, text) } : {}),
+          })
         if (islandPage) {
           if (!adapter.renderComponent)
             throw new DiagnosticError(
@@ -2435,6 +2486,11 @@ export function createAppHandler({
       const documentHead = bare ? withoutPrehydrate(requestHead.render()) : requestHead.render()
       const slotAssets = slotEntryNames(match)
       const islands = islandPage && app ? renderedIslands(app) : undefined
+      const foreignRendered = foreign && app ? renderedIslands(app) : undefined
+      const foreignAssets =
+        foreignRendered?.keys.length && manifest.islands
+          ? foreignIslandAssets(manifest, manifest.islands, foreignRendered.keys, foreignRendered.lazy)
+          : undefined
       const usedServerIslands = app ? renderedServerIslands(app) : []
       const shipped =
         islands && (islands.keys.length > 0 || usedServerIslands.length > 0) && manifest.islands
@@ -2494,7 +2550,8 @@ export function createAppHandler({
       )
       if (policy && policy.meta) headTags = withCspMeta(headTags, policy.meta)
       if (result.head) headTags.push(result.head)
-      for (const tag of islands?.head ?? []) headTags.push(tag)
+      for (const tag of islands?.head ?? foreignRendered?.head ?? []) headTags.push(tag)
+      if (foreignAssets) for (const tag of assetTags(foreignAssets, nonce, false, subresources)) headTags.push(tag)
       for (const tag of routeTags.assets) headTags.push(tag)
       if (shipped) for (const tag of assetTags(shipped, nonce, false, subresources)) headTags.push(tag)
       const written: DeferredWrite | undefined = deferred && {

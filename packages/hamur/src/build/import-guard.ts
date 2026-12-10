@@ -27,7 +27,8 @@ import { importHook, importTargets, withImportHooks, type ImportHook } from "./i
 import { VIRTUAL_NAMESPACE, virtualId, type BuildTarget } from "./vfs.ts"
 import type { ComponentEntry } from "../scan/components.ts"
 import { writeGenerated } from "./server-only-pages.ts"
-import { islandServerDir, islandServerFile } from "./islands.ts"
+import { islandReferenceFile, islandServerDir, islandServerFile } from "./islands.ts"
+import { fileLibraries } from "./island-plugins.ts"
 import type { IslandEntry } from "../scan/islands.ts"
 import { isServiceWorkerFile, SERVICE_WORKER_MODULE } from "../scan/service-worker.ts"
 
@@ -425,7 +426,9 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       ? []
       : [
           ...(hamur.adapter?.serverComponent ? componentFiles().keys() : []),
-          ...(target === "server" ? [...islandFiles().keys(), ...internalFiles()] : []),
+          ...(target === "server"
+            ? [...islandFiles().keys(), ...internalFiles()]
+            : [...islandFiles().values()].filter(({ library }) => library !== undefined).map(({ file }) => file)),
         ]
     const redirected = [
       ...(target === "server" || hamur.adapter?.clientComponent ? [`.*\\.client(?:\\.[^./\\\\]+)?$`] : []),
@@ -918,9 +921,14 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     }
     // The dev client matches every `.client` specifier by its text (a new file appears while it runs); Bun leaves a match that resolves to nothing unresolved (oven-sh/bun#19951).
     if (scanLoads && file && hamur.adapter?.clientComponent && clientFile.test(file)) return { path: file }
-    const island = target === "server" && file ? islandFiles().get(file) : undefined
-    if (island && !(real !== undefined && inside(real, islandDir) !== undefined))
-      return { path: islandServerFile(hamur, island) }
+    const island = file ? islandFiles().get(file) : undefined
+    if (island && importer !== undefined && !(real !== undefined && inside(real, islandDir) !== undefined)) {
+      const own = island.library !== undefined && real !== undefined && fileLibraries(hamur).folderOf(real)
+      const sameFolder = own && own.library === island.library && inside(file!, own.dir) !== undefined
+      if (target === "server" && !sameFolder) return { path: islandServerFile(hamur, island) }
+      if (target === "client" && island.library !== undefined && !sameFolder)
+        return { path: islandReferenceFile(hamur, island) }
+    }
     if (target === "server" && real && inComponentGraph(real)) {
       const reason =
         clientSpecifierReason(path) ??
@@ -997,7 +1005,8 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   function replaced(file: string): string | undefined {
     if (hamur.adapter?.serverComponent && componentFiles().has(file)) return "a server-only component"
     if (hamur.adapter?.clientComponent && clientComponentFiles().has(file)) return "a client-only component"
-    return target === "server" && islandFiles().has(file) ? "an island" : undefined
+    const island = islandFiles().get(file)
+    return island && (target === "server" || island.library !== undefined) ? "an island" : undefined
   }
 
   /** Whether `check` may refuse or replace an import that resolves to `file`, by the file's path alone. */

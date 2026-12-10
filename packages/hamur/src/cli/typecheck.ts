@@ -202,7 +202,7 @@ export interface TypecheckResult {
   diagnostics: Diagnostic[]
 }
 
-/** The app's own checker, from the node_modules of the root, run after typegen. */
+/** The app's own checker, then each island library's on its project, from the node_modules of the root, run after typegen. */
 export async function typecheck(hamur: HamurContext): Promise<TypecheckResult> {
   const { rootDir: root, buildDir, framework } = hamur.options
   const tsconfig = join(root, "tsconfig.json")
@@ -278,6 +278,31 @@ export async function typecheck(hamur: HamurContext): Promise<TypecheckResult> {
       (await hasReferences(tsconfig)) ? ["-b", tsconfig, "--noEmit"] : ["--noEmit", "-p", tsconfig],
     )
     for (const layer of layers) await tsLike(checker, runtime, ["--noEmit", "-p", join(buildDir, layer)])
+  }
+  for (const library of (hamur.islandLibraries ?? []).map(({ name }) => name)) {
+    const project = join(buildDir, `tsconfig.islands-${library}.json`)
+    if (!(await exists(project))) continue
+    if (library === "svelte") {
+      await assertTypescriptSupported(root, SVELTE_CHECK)
+      const ran = await run(root, await nodeFor(SVELTE_CHECK), [
+        await binPath(root, SVELTE_CHECK),
+        "--tsconfig",
+        project,
+        "--output",
+        "machine",
+      ])
+      add(svelteOutput(ran), SVELTE_CHECK)
+      result.code ||= ran.code
+    } else if (library === "angular") {
+      await assertTypescriptSupported(root, NGC)
+      const ran = await run(root, await nodeFor(NGC), [await binPath(root, NGC), "-p", project])
+      add(lines(Bun.stripANSI(ran.stdout + ran.stderr)), NGC)
+      result.code ||= ran.code
+    } else {
+      const checker = library === "vue" ? VUE_TSC : TSC
+      if (checker === VUE_TSC) await assertTypescriptSupported(root, VUE_TSC)
+      await tsLike(checker, await runtimeFor(checker), ["--noEmit", "-p", project])
+    }
   }
   return result
 }

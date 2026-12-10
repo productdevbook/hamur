@@ -141,10 +141,8 @@ export type HooksInput = { [K in keyof HamurHooks]?: HamurHooks[K] }
 /** The future flags, one boolean per default the next major changes; each flag names the major that makes it the default. No flag has a reader yet. */
 export interface HamurFutureFlags {}
 
-/** `experimental.islands` as an object; `libraries` are the second UI libraries an html app's `app/islands/**` may hold. */
-export interface IslandsConfig {
-  libraries?: Array<"react" | "preact" | "vue" | "svelte" | "solid">
-}
+/** A library of `experimental.islandLibraries`: its islands are the files of `app/islands/<library>/`. */
+export type IslandLibrary = "react" | "preact" | "vue" | "svelte" | "solid" | "angular" | "html"
 
 export type FrameworkId = "react" | "vue" | "preact" | "svelte" | "solid" | "html" | "angular" | "qwik" | (string & {})
 
@@ -742,7 +740,8 @@ export interface HamurConfig extends ModuleOptionsConfig {
     offlineRetry?: boolean
     svelteAsync?: boolean
     reactCompiler?: boolean
-    islands?: boolean | IslandsConfig
+    islands?: boolean
+    islandLibraries?: IslandLibrary[]
     runtimeBaseURL?: boolean
     mcp?: boolean
   }
@@ -1020,7 +1019,8 @@ export interface ResolvedConfig {
     offlineRetry: boolean
     svelteAsync: boolean
     reactCompiler: boolean
-    islands: boolean | IslandsConfig
+    islands: boolean
+    islandLibraries: IslandLibrary[]
     runtimeBaseURL: boolean
     mcp: boolean
   }
