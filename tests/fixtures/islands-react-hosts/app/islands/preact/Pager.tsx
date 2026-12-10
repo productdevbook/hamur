@@ -18,6 +18,9 @@ export default function Pager() {
       >
         Page 1
       </a>
+      <a id="preact-pager-fragment" href="#end">
+        Fragment
+      </a>
       <a id="preact-pager-plain" href="?y=1">
         Plain
       </a>

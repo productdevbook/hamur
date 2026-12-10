@@ -6,6 +6,9 @@ export default function Prevented() {
     <main>
       <h1>Prevented</h1>
       <Island component={Pager} props={{}} />
+      <p id="end" style={{ marginTop: 3000 }}>
+        End
+      </p>
     </main>
   )
 }
