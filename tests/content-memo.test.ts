@@ -40,8 +40,16 @@ async function build(root: string, flags: string[] = []) {
   return { log: stdout + stderr, minify: step("client/stable-chunks/minify"), compress: step("output/compress") }
 }
 
-const clientNames = async (root: string) =>
-  (await readdir(join(root, ".output/public"), { recursive: true })).filter((name) => name.endsWith(".js"))
+/** The client JS files the minifier wrote: every one but the chunk graph's, which is written after it. */
+const clientNames = async (root: string) => {
+  const manifest = (await Bun.file(join(root, ".output/server/manifest.json")).json()) as {
+    importMap: Record<string, string>
+  }
+  const graph = manifest.importMap["#hamur-chunk/graph"]!.split("/").at(-1)!
+  return (await readdir(join(root, ".output/public"), { recursive: true })).filter(
+    (name) => name.endsWith(".js") && name.split("/").at(-1) !== graph,
+  )
+}
 
 test("an edit build with the memo writes what a --force build of the edited tree writes, and so does one with every entry damaged", async () => {
   const root = join(base, "app")

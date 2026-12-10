@@ -411,8 +411,8 @@ export interface NavigatorOptions {
   start?: URL
   /** `scrollBehavior` of `app/router.options.ts`. */
   scrollBehavior?: RouterOptions["scrollBehavior"]
-  /** The CSS URL of `root`, `layout/<name>` or `route/<name>`; without it a navigation leaves stylesheets alone. */
-  cssURL?: (key: string) => string | undefined
+  /** The CSS URL of `root`, `layout/<name>` or `route/<name>`, once the chunk graph that names it loaded; without it a navigation leaves stylesheets alone. */
+  cssURL?: (key: string) => Promise<string | undefined>
   /** The `integrity` and `crossorigin` of a stylesheet link to one of those URLs. */
   subresource?: (url: string) => AssetAttributes
   /** The prefix of the build's files, `<app.cdnURL or baseURL><app.buildAssetsDir>`, where payload parts are read; `<baseURL>_hamur/` without it. */
@@ -1528,10 +1528,11 @@ export function createNavigator({
   let wantedCss: { id: number; urls: Set<string> } | undefined
   const cssLoads = new WeakMap<Element, Promise<void>>()
 
-  /** The CSS URLs of the root, the layout and each route of `chain`, each once. */
-  function targetCss(chain: LazyRoute[], layout: string | undefined, slots: string[] = []): string[] {
-    if (!cssURL) return []
-    const keys = [
+  /** Each CSS key `cssURL` answered, with its URL. */
+  const knownCss = new Map<string, string | undefined>()
+
+  function cssKeys(chain: LazyRoute[], layout: string | undefined, slots: string[]): string[] {
+    return [
       "root",
       ...(layout === undefined ? [] : [`layout/${layout}`]),
       ...[...chain.map((record) => record.name), ...slots].flatMap((name) => [
@@ -1542,7 +1543,28 @@ export function createNavigator({
         `pending/${name}`,
       ]),
     ]
-    return [...new Set(keys.map(cssURL).filter((url): url is string => url !== undefined))]
+  }
+
+  const cssList = (urls: Array<string | undefined>): string[] => [
+    ...new Set(urls.filter((url): url is string => url !== undefined)),
+  ]
+
+  /** The CSS URLs of the root, the layout and each route of `chain`, each once. */
+  async function targetCss(chain: LazyRoute[], layout: string | undefined, slots: string[] = []): Promise<string[]> {
+    if (!cssURL) return []
+    const urls = await Promise.all(
+      cssKeys(chain, layout, slots).map((key) =>
+        knownCss.has(key) ? knownCss.get(key) : cssURL(key).then((url) => (knownCss.set(key, url), url)),
+      ),
+    )
+    return cssList(urls)
+  }
+
+  /** `targetCss` known now without awaiting, or `undefined` while a key is not answered yet. */
+  function heldCss(chain: LazyRoute[], layout: string | undefined): string[] | undefined {
+    if (!cssURL) return []
+    const keys = cssKeys(chain, layout, [])
+    return keys.every((key) => knownCss.has(key)) ? cssList(keys.map((key) => knownCss.get(key))) : undefined
   }
 
   function stylesheet(url: string): Element | undefined {
@@ -3467,13 +3489,14 @@ export function createNavigator({
       seedingSlots = undefined
       if (stale()) return
     }
-    let css: string[]
+    let css: string[] = []
+    let cssTargets: Promise<string[]>
     try {
-      css = targetCss(match.chain, layoutName(route.meta, layouts), slotNames(match))
+      cssTargets = targetCss(match.chain, layoutName(route.meta, layouts), slotNames(match))
     } catch {
-      css = []
+      cssTargets = Promise.resolve([])
     }
-    const cssLoad = addStyles(id, css)
+    const cssLoad = cssTargets.catch((): string[] => []).then((urls) => addStyles(id, (css = urls)))
     const layoutStart = now()
     const layoutLoad = Promise.all([
       loadLayout(route.meta, layouts),
@@ -4068,7 +4091,7 @@ export function createNavigator({
       if (resolved.meta.scripts === false) return prefetchDocument(url)
       const name = layoutName(resolved.meta, layouts)
       if (!visible) preloadRender(undefined, name)
-      if (cssURL) prefetchStyles(targetCss(match.chain, name))
+      if (cssURL) void targetCss(match.chain, name).then(prefetchStyles, () => {})
       const loadChunks = loaderChain(match.chain, resolved.meta).flatMap((record) =>
         record.hasLoader && typeof record.sharedLoader === "function" ? [loadChunk(record.sharedLoader, false)] : [],
       )
@@ -4689,8 +4712,8 @@ export function createNavigator({
       ]
       if (coverings.some((load) => load !== undefined && peekChunk(load) === undefined)) return false
       if (Object.values(missingFeatures(route, call)).some(Boolean)) return false
-      if (targetCss(match.chain, layout).some((url) => !(stylesheet(url) as HTMLLinkElement | undefined)?.sheet))
-        return false
+      const css = heldCss(match.chain, layout)
+      if (!css || css.some((url) => !(stylesheet(url) as HTMLLinkElement | undefined)?.sheet)) return false
       const loaders = loaderChain(match.chain, route.meta)
       if (loaders.some((record) => record.sharedLoader && peekChunk(record.sharedLoader) === undefined)) return false
       return heldData(to, match, route, loaders)

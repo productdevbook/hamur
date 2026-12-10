@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { installPreload, type ChunkGraph } from "./preload.ts"
+import { isChunkError } from "../app/chunk.ts"
+import { cssURL, installPreload, type ChunkGraph } from "./preload.ts"
 
 const saved = Object.getOwnPropertyDescriptor(globalThis, "document")
 
@@ -8,9 +9,11 @@ afterEach(() => {
   else delete (globalThis as Record<string, unknown>).document
   delete globalThis.__hamur_preload
   delete globalThis.__hamur_prefetch
+  delete globalThis.__hamur_import
 })
 
-const GRAPH = "#hamur-chunk/graph"
+/** The graph's own URL, as the specifier: each chunk's URL is `/_hamur/<file>.js`. */
+const GRAPH = "/_hamur/graph.js"
 
 /** A `ChunkGraph` from each key's direct imports and dynamic imports, by key. */
 function graphOf(imports: Record<string, string[]>, dynamic: Record<string, string[]> = {}): ChunkGraph {
@@ -27,11 +30,14 @@ function graphOf(imports: Record<string, string[]>, dynamic: Record<string, stri
     keys,
     imports: keys.map((key) => (imports[key] ?? []).map(at)),
     dynamic: Object.fromEntries(Object.entries(dynamic).map(([key, targets]) => [String(at(key)), targets.map(at)])),
+    files: keys,
+    styles: [],
+    css: {},
   }
 }
 
 /** A loader that resolves with `graph` and counts its calls. */
-function loader(graph: ChunkGraph): { load: (specifier: string) => Promise<{ default: ChunkGraph }>; calls: string[] } {
+function loader(graph: ChunkGraph): { load: (specifier: string) => Promise<unknown>; calls: string[] } {
   const calls: string[] = []
   return { calls, load: async (specifier) => (calls.push(specifier), { default: graph }) }
 }
@@ -178,14 +184,14 @@ describe("loading the chunk graph", () => {
     expect(links()).toHaveLength(4)
   })
 
-  test("a key the import map lacks is skipped, and so is a specifier the graph lacks", async () => {
+  test("every chunk the graph lists is linked by its file, a key the import map lacks too; a specifier the graph lacks is skipped", async () => {
     const links = page(["a", "c"])
     installPreload(GRAPH, false, loader(graphOf({ page: ["a", "b"], b: ["c"] })).load)
     globalThis.__hamur_preload!("#hamur-chunk/page")
     globalThis.__hamur_preload!("#hamur-chunk/unknown")
     globalThis.__hamur_preload!("/_hamur/a.js")
     await settle()
-    expect(links()).toEqual(["/_hamur/a.js", "/_hamur/c.js"])
+    expect(links()).toEqual(["/_hamur/a.js", "/_hamur/c.js", "/_hamur/b.js"])
   })
 
   test("a failed import of the graph throws nothing and drops the calls it kept; the next call imports it again", async () => {
@@ -479,6 +485,9 @@ test("__hamur_render walks from the entry's key without linking the entry itself
     dynamic: {},
     render: { "1": [0] },
     routes: { "app:root": 1 },
+    files: ["segment", "entry"],
+    styles: [],
+    css: {},
   }
   installPreload(GRAPH, false, loader(graph).load, true)
   globalThis.__hamur_render!(["app:root"])
@@ -506,10 +515,123 @@ test("__hamur_render walks the entry's render imports on every call, with or wit
     dynamic: {},
     render: { "2": [1] },
     routes: { guide: 0 },
+    files: ["page", "segment", "entry"],
+    styles: [],
+    css: {},
   }
   installPreload(GRAPH, false, loader(graph).load, true)
   globalThis.__hamur_render!(["guide"])
   await settle()
   expect(added.map((link) => link.href)).toEqual(["/_hamur/segment.js", "/_hamur/page.js"])
   delete globalThis.__hamur_render
+})
+
+describe("__hamur_import and cssURL", () => {
+  const CDN = "https://cdn.test/app/_hamur/"
+  /** A document whose import map names `imports`; the links added to it are kept but never read. */
+  const mapped = (imports: Record<string, string>) =>
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      value: {
+        querySelector: (selector: string) =>
+          selector === 'script[type="importmap"]' ? { textContent: JSON.stringify({ imports }) } : null,
+        querySelectorAll: () => [],
+        createElement: () => ({ rel: "", href: "", setAttribute() {} }),
+        head: { append() {} },
+      },
+    })
+  const named: ChunkGraph = {
+    keys: ["page", "shared"],
+    imports: [[1], []],
+    dynamic: {},
+    files: ["0123456789abcdef", "fedcba9876543210"],
+    styles: ["aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb"],
+    css: { app: 0, "route/about": 1 },
+  }
+  /** A loader that answers the graph's specifier with `graph` and any other with a module naming what it imported. */
+  const modules = (graph: ChunkGraph = named) => {
+    const calls: string[] = []
+    const load = async (specifier: string) => {
+      calls.push(specifier)
+      return specifier === "#hamur-chunk/graph" || specifier === GRAPH ? { default: graph } : { from: specifier }
+    }
+    return { calls, load }
+  }
+
+  test("a specifier the import map names is imported as it is", async () => {
+    mapped({ "#hamur-chunk/graph": "/_hamur/g.js", "#hamur-chunk/shared": "/_hamur/fedcba9876543210.js" })
+    const { calls, load } = modules()
+    installPreload("#hamur-chunk/graph", false, load)
+    expect(await globalThis.__hamur_import!("#hamur-chunk/shared")).toEqual({ from: "#hamur-chunk/shared" })
+    expect(calls).toContain("#hamur-chunk/shared")
+    expect(calls.filter((call) => call.endsWith(".js"))).toEqual([])
+  })
+
+  test("a chunk the map lacks is imported by the URL the graph gives, after the graph, once per call", async () => {
+    mapped({ "#hamur-chunk/graph": "/_hamur/g.js" })
+    const { calls, load } = modules()
+    installPreload("#hamur-chunk/graph", false, load)
+    expect(await globalThis.__hamur_import!("#hamur-chunk/page")).toEqual({ from: "/_hamur/0123456789abcdef.js" })
+    expect(await globalThis.__hamur_import!("#hamur-chunk/shared")).toEqual({ from: "/_hamur/fedcba9876543210.js" })
+    expect(calls).toEqual(["#hamur-chunk/graph", "/_hamur/0123456789abcdef.js", "/_hamur/fedcba9876543210.js"])
+  })
+
+  test("the URL takes the graph URL's folder and query, so a CDN base and ?dpl= reach every chunk and stylesheet", async () => {
+    mapped({ "#hamur-chunk/graph": `${CDN}0000000000000000.js?dpl=dpl_1` })
+    const { load } = modules()
+    installPreload("#hamur-chunk/graph", false, load)
+    expect(await globalThis.__hamur_import!("#hamur-chunk/page")).toEqual({
+      from: `${CDN}0123456789abcdef.js?dpl=dpl_1`,
+    })
+    expect(await cssURL("route/about")).toBe(`${CDN}bbbbbbbbbbbbbbbb.css?dpl=dpl_1`)
+    expect(await cssURL("app")).toBe(`${CDN}aaaaaaaaaaaaaaaa.css?dpl=dpl_1`)
+    expect(await cssURL("route/missing")).toBeUndefined()
+  })
+
+  test("a key the graph does not list rejects with an error isChunkError takes", async () => {
+    mapped({ "#hamur-chunk/graph": "/_hamur/g.js" })
+    installPreload("#hamur-chunk/graph", false, modules().load)
+    const error = await globalThis.__hamur_import!("#hamur-chunk/1a2b3c4d").catch((reason: unknown) => reason)
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toBe("[hamur] The chunk #hamur-chunk/1a2b3c4d is not in this build's chunk graph")
+    expect(isChunkError(error)).toBe(true)
+  })
+
+  test("a failed graph import rejects every waiting call; the next call imports it again, twice per document, then rejects at once", async () => {
+    mapped({ "#hamur-chunk/graph": "/_hamur/g.js" })
+    const calls: string[] = []
+    let failures = 1
+    installPreload("#hamur-chunk/graph", false, async (specifier) => {
+      calls.push(specifier)
+      if (specifier === "#hamur-chunk/graph" && failures-- > 0)
+        throw new TypeError("Failed to fetch dynamically imported module")
+      return specifier === "#hamur-chunk/graph" ? { default: named } : { from: specifier }
+    })
+    const waiting = await Promise.allSettled([
+      globalThis.__hamur_import!("#hamur-chunk/page"),
+      globalThis.__hamur_import!("#hamur-chunk/shared"),
+    ])
+    expect(waiting.map((result) => result.status)).toEqual(["rejected", "rejected"])
+    for (const result of waiting) expect(isChunkError((result as PromiseRejectedResult).reason)).toBe(true)
+    expect(calls).toEqual(["#hamur-chunk/graph"])
+    expect(await globalThis.__hamur_import!("#hamur-chunk/page")).toEqual({ from: "/_hamur/0123456789abcdef.js" })
+    expect(calls).toEqual(["#hamur-chunk/graph", "#hamur-chunk/graph", "/_hamur/0123456789abcdef.js"])
+
+    const again: string[] = []
+    installPreload("#hamur-chunk/graph", false, async (specifier) => {
+      again.push(specifier)
+      throw new TypeError("Failed to fetch dynamically imported module")
+    })
+    for (let round = 0; round < 3; round++)
+      await globalThis.__hamur_import!("#hamur-chunk/page").catch((reason: unknown) =>
+        expect(isChunkError(reason)).toBe(true),
+      )
+    expect(again).toEqual(["#hamur-chunk/graph", "#hamur-chunk/graph"])
+    expect(await cssURL("app")).toBeUndefined()
+  })
+
+  test("without a document cssURL is undefined", async () => {
+    delete (globalThis as Record<string, unknown>).document
+    expect(await cssURL("app")).toBeUndefined()
+  })
 })

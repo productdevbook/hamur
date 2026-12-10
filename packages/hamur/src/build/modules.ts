@@ -1478,16 +1478,22 @@ export const startsOnEvent = (hamur: HamurContext): boolean =>
   pluginsFor(hamur.plugins, "client").length === 0 &&
   [reportsImport, webmcpImport, serviceWorkerImport, serverIslandsImport].every((lines) => lines(hamur).length === 0)
 
-/** `startTrigger` of `src/runtime/start-trigger.ts` as minified function text. */
-export function startTriggerSource(): string {
+/** The one exported function of `src/runtime/<file>` as minified function text. */
+function runtimeFunctionSource(file: string): string {
   const code = new Bun.Transpiler({ loader: "ts", minifyWhitespace: true }).transformSync(
-    readFileSync(join(RUNTIME, "start-trigger.ts"), "utf8"),
+    readFileSync(join(RUNTIME, file), "utf8"),
   )
   return code
     .trim()
     .replace(/^export\s+/, "")
     .replace(/;$/, "")
 }
+
+/** `startTrigger` of `src/runtime/start-trigger.ts` as minified function text. */
+export const startTriggerSource = (): string => runtimeFunctionSource("start-trigger.ts")
+
+/** `earlyImport` of `src/runtime/early-import.ts` as minified function text. */
+export const earlyImportSource = (): string => runtimeFunctionSource("early-import.ts")
 
 export async function registerVirtualModules(hamur: HamurContext): Promise<void> {
   const { vfs, options, adapter } = hamur
@@ -1921,6 +1927,7 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
         `adapterName: ${q(adapter.name)}`,
         ...(resumes(hamur) ? ["resumes: true"] : []),
         ...(startsOnEvent(hamur) ? [`startTrigger: ${q(startTriggerSource())}`] : []),
+        ...(resumes(hamur) ? [`earlyImport: ${q(earlyImportSource())}`] : []),
         `resourceInfo: ${q(resourceInfo(options.rootDir))}`,
       ])});`,
       ...(preset.startup === "request" ? [] : ["await handler.ready();"]),

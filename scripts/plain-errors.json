@@ -1843,6 +1843,18 @@
       "reason": "unreviewed"
     }
   ],
+  "packages/hamur/src/runtime/early-import.ts": [
+    {
+      "message": "`[hamur] The chunk ${specifier} is not in this build's chunk graph`",
+      "reason": "protocol"
+    }
+  ],
+  "packages/hamur/src/runtime/preload.ts": [
+    {
+      "message": "`[hamur] The chunk ${specifier} is not in this build's chunk graph`",
+      "reason": "protocol"
+    }
+  ],
   "packages/hamur/src/server/after.ts": [
     {
       "message": "after takes a function",
@@ -3953,7 +3965,7 @@
   ],
   "packages/i18n/src/runtime/catalog-server.ts": [
     {
-      "message": "the file of i18n.catalog must export default defineCatalog({ … })",
+      "message": "the file of i18n.catalog must export default defineCatalog({ \u2026 })",
       "reason": "unreviewed"
     }
   ],

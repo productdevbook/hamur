@@ -48,7 +48,7 @@ export async function runDevAnalyze({ rootDir, dotenv, mode }: DevAnalyzeOptions
           metafile: client.output.metafile!,
           outdir,
           rootDir: hamur.options.rootDir,
-          importMap: client.manifest.importMap,
+          importMap: hamur.chunkURLs,
         }),
         routes: report.routes.map(({ path, name, firstLoad }) => ({
           path,

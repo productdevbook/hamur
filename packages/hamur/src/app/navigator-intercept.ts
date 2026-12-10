@@ -111,7 +111,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       if (data.type !== "data") return leave(data.type === "error" ? data.error : undefined)
       loaded = data.data
       tree = { ...renderTree(match, modules, undefined, undefined, boundaries, templates, route), route }
-      await addStyles(id, targetCss(match.chain, undefined))
+      await addStyles(id, await targetCss(match.chain, undefined))
     } catch (error) {
       return leave(error)
     }

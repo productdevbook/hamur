@@ -4199,7 +4199,7 @@ function cssNavigator(update: (route: string) => void, extraRoutes: LazyRoute[] 
     payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
     adapter: { update: (ctx) => update(ctx.route.name) },
     fetch: async () => routesAnswer({ fast: {} }),
-    cssURL: (key) => CSS[key],
+    cssURL: async (key) => CSS[key],
   })
   return navigator
 }
@@ -4285,7 +4285,7 @@ test("a stylesheet a navigation links gets integrity and crossorigin; a style pr
       payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
       adapter: { update: () => {} },
       fetch: async () => routesAnswer({ fast: {} }),
-      cssURL: (key) => CSS[key],
+      cssURL: async (key) => CSS[key],
       subresource: (url) => ({ ...(integrity[url] ? { integrity: integrity[url] } : {}), crossOrigin: "anonymous" }),
     }))
   const prefetched = installHead([

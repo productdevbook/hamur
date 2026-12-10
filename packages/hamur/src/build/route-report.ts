@@ -98,7 +98,7 @@ const fileOf = (hamur: HamurContext, url: string): string => {
 
 /** The chunk graph file of the build when it holds render imports. */
 async function renderGraph(hamur: HamurContext): Promise<ChunkGraph | undefined> {
-  const url = hamur.manifest.importMap?.[graphSpecifier(hamur.options.appId)]
+  const url = hamur.chunkURLs?.[graphSpecifier(hamur.options.appId)]
   if (!url) return undefined
   const file = Bun.file(fileOf(hamur, url))
   if (!(await file.exists())) return undefined
@@ -125,7 +125,10 @@ function chains(
  * The positions `names` reach in `graph` through static and render imports, the named chunks included, dependencies first; the
  * entry's render imports first when the graph lists the entry.
  */
-export function renderClosure(graph: ChunkGraph, names: string[]): number[] {
+export function renderClosure(
+  graph: Pick<ChunkGraph, "keys" | "imports" | "render" | "routes">,
+  names: string[],
+): number[] {
   const out: number[] = []
   const seen = new Set<number>()
   const edgesOf = (at: number) => [...(graph.imports[at] ?? []), ...(graph.render?.[String(at)] ?? [])]
@@ -164,14 +167,14 @@ async function navigationUrls(hamur: HamurContext): Promise<Map<string, string[]
   const graph = await renderGraph(hamur)
   if (!graph) return undefined
   const prefix = chunkPrefix(hamur.options.appId)
-  const importMap = hamur.manifest.importMap ?? {}
+  const urls = hamur.chunkURLs ?? {}
   const navigation = new Map<string, string[]>()
   const all = chains(hamur.routes)
   for (const route of leaves(hamur.routes)) {
     const names = [...(all.get(route.name) ?? [route.name]), ROOT_RENDER_KEY]
     navigation.set(
       route.name,
-      renderClosure(graph, names).flatMap((at) => importMap[`${prefix}${graph.keys[at]}`] ?? []),
+      renderClosure(graph, names).flatMap((at) => urls[`${prefix}${graph.keys[at]}`] ?? []),
     )
   }
   return navigation

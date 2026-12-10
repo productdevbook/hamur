@@ -73,15 +73,15 @@ test("a manifest record becomes a LazyRoute whose components load their chunk sp
   expect(route.slots!.team!.routes[0]!.name).toBe("dash@team-members")
   expect(typeof route.slots!.team!.default).toBe("function")
   expect(route.slots!.team!.intercepts).toBeUndefined()
-  const preloaded: string[] = []
-  ;(globalThis as { __hamur_preload?: (specifier: string) => void }).__hamur_preload = (specifier) =>
-    void preloaded.push(specifier)
+  const imported: string[] = []
+  const globals = globalThis as { __hamur_import?: (specifier: string) => Promise<unknown> }
+  globals.__hamur_import = async (specifier) => (imported.push(specifier), { default: "page" })
   try {
-    await route.component().catch(() => undefined)
+    expect(await route.component()).toEqual({ default: "page" })
   } finally {
-    delete (globalThis as { __hamur_preload?: unknown }).__hamur_preload
+    delete globals.__hamur_import
   }
-  expect(preloaded).toEqual(["#hamur-chunk/dash"])
+  expect(imported).toEqual(["#hamur-chunk/dash"])
 })
 
 test("merging keeps the records already there and adds the children a parent lacked", () => {

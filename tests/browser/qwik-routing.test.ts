@@ -32,7 +32,8 @@ const renderClosure = (page: Page, names: string[]) =>
       }
     };
     for (const name of ${JSON.stringify(names)}) if (graph.routes?.[name] !== undefined) visit(graph.routes[name]);
-    const url = (at) => new URL(map["#hamur-chunk/" + graph.keys[at]], location.href).href;
+    const base = new URL(map["#hamur-chunk/graph"], location.href);
+    const url = (at) => new URL(graph.files[at] + ".js" + base.search, base).href;
     return { all: [...seen].map(url), segments: [...segments].map(url) };
   })()`)
 

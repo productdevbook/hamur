@@ -1,6 +1,14 @@
 import { beforeAll, describe, expect } from "bun:test"
 import { join } from "node:path"
-import { browserDescribe, browserTest, editFile, previewChanged, SERVER_TIMEOUT, type Page } from "./runner.ts"
+import {
+  browserDescribe,
+  browserTest,
+  editFile,
+  previewChanged,
+  previewFixture,
+  SERVER_TIMEOUT,
+  type Page,
+} from "./runner.ts"
 
 const INJECT_PAGE = `export default function Inject() {
   return (
@@ -220,6 +228,47 @@ browserDescribe("build.sri", () => {
         await page.waitForPage("About", "/about")
         expect(page.documents).toHaveLength(1)
         expect(await violations()).toEqual([])
+        expect(page.problems()).toEqual([])
+      },
+    )
+  })
+
+  describe("tests/fixtures/basic-react · build.sri", () => {
+    let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+    const target = { label: "basic-react-sri", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+    beforeAll(async () => {
+      server = await previewFixture("basic-react", "sri", async (root) => {
+        await Bun.write(
+          join(root, "hamur.config.ts"),
+          `export default { framework: "react", build: { sri: "sha384" } };\n`,
+        )
+      })
+    }, SERVER_TIMEOUT)
+
+    browserTest(
+      "the import map's integrity covers the About chunk it does not map, and the page hydrates and navigates with no integrity error",
+      target,
+      async (page) => {
+        const manifest = (await Bun.file(join(server!.root, ".output/server/manifest.json")).json()) as {
+          importMap: Record<string, string>
+          integrity: Record<string, string>
+          routes: Record<string, { js: string[] }>
+        }
+        const about = manifest.routes.about!.js.at(-1)!
+        expect(Object.values(manifest.importMap)).not.toContain(about)
+        const html = await (await fetch(`${server!.origin}/`, { headers: { accept: "text/html" } })).text()
+        const map = JSON.parse(/<script type="importmap"[^>]*>(.*?)<\/script>/s.exec(html)![1]!) as {
+          integrity: Record<string, string>
+        }
+        expect(map.integrity[about]).toBe(manifest.integrity[about]!)
+
+        await page.goto("/")
+        await page.waitForPage("Home", "/")
+        await page.click("About")
+        await page.waitForPage("About", "/about")
+        expect(page.documents).toHaveLength(1)
+        expect(page.console.filter((entry) => entry.text.includes("integrity"))).toEqual([])
         expect(page.problems()).toEqual([])
       },
     )

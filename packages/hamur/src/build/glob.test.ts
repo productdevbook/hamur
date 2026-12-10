@@ -188,33 +188,34 @@ afterEach(async () => {
 async function client(files: Record<string, string>) {
   const app = await createApp(files)
   apps.push(app)
-  const result = await buildClient(await createContext({ rootDir: app.root }))
+  const hamur = await createContext({ rootDir: app.root })
+  const result = await buildClient(hamur)
   const read = (url: string) => readFile(join(app.root, ".output/public", url), "utf8")
-  return { ...result, read }
+  return { ...result, urls: hamur.chunkURLs!, read }
 }
 
 test("an eager ?raw default glob puts both texts in the client bundle under their keys", async () => {
-  const { manifest, read } = await client({
+  const { urls, read } = await client({
     "app/utils/posts/a.md": "text of post a",
     "app/utils/posts/b.md": "text of post b",
     "app/utils/list.ts": `export const posts = import.meta.glob<string>("./posts/*.md", { query: "?raw", import: "default", eager: true });\n`,
     "app/pages/index.ts": `import { posts } from "../utils/list.ts"; export default () => JSON.stringify(posts);`,
   })
-  const text = (await Promise.all(Object.values(manifest.importMap!).map(read))).join("\n")
+  const text = (await Promise.all(Object.values(urls).map(read))).join("\n")
   expect(text).toContain("text of post a")
   expect(text).toContain("text of post b")
   expect(text).toContain(`"./posts/a.md"`)
   expect(text).toContain(`"./posts/b.md"`)
 }, 60_000)
 
-test("a lazy glob of two pages gives two client chunks reachable through the import map", async () => {
-  const { manifest, read } = await client({
+test("a lazy glob of two pages gives two client chunks, each with a chunk specifier", async () => {
+  const { urls, read } = await client({
     "app/lazy/a.ts": `export default () => "marker-alpha-page";`,
     "app/lazy/b.ts": `export default () => "marker-beta-page";`,
     "app/pages/index.ts": `const pages = import.meta.glob("../lazy/*.ts");\nexport default async () => (await pages["../lazy/a.ts"]!()).default() + (await pages["../lazy/b.ts"]!()).default();`,
   })
   const chunks = await Promise.all(
-    Object.entries(manifest.importMap!).map(async ([specifier, url]) => ({ specifier, text: await read(url) })),
+    Object.entries(urls).map(async ([specifier, url]) => ({ specifier, text: await read(url) })),
   )
   const alpha = chunks.filter((chunk) => chunk.text.includes("marker-alpha-page"))
   const beta = chunks.filter((chunk) => chunk.text.includes("marker-beta-page"))
@@ -222,6 +223,6 @@ test("a lazy glob of two pages gives two client chunks reachable through the imp
   expect(beta).toHaveLength(1)
   expect(alpha[0]!.specifier).not.toBe(beta[0]!.specifier)
   const all = chunks.map((chunk) => chunk.text).join("\n")
-  expect(all).toContain(`import("${alpha[0]!.specifier}")`)
-  expect(all).toContain(`import("${beta[0]!.specifier}")`)
+  expect(all).toContain(`__hamur_import("${alpha[0]!.specifier}")`)
+  expect(all).toContain(`__hamur_import("${beta[0]!.specifier}")`)
 }, 60_000)

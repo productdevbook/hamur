@@ -90,8 +90,15 @@ test('type: "classic" fails at its value with the module-worker message', async 
 const HELPER = `(globalThis as Record<string, unknown>).helperMarker = "helper-marker";\nexport const double = (n: number) => n * 2;\n`
 const WORKER = `import { double } from "./helper.ts";\nonmessage = (event: MessageEvent<number>) => postMessage(double(event.data));\n`
 
-async function workerFiles(root: string, manifest: { importMap?: Record<string, string> }): Promise<string[]> {
-  const chunks = new Set(Object.values(manifest.importMap!).map((url) => url.split("/").at(-1)))
+/** Every chunk specifier of the client build of `root` and the URL of its file. */
+async function builtChunks(root: string): Promise<Record<string, string>> {
+  const hamur = await createContext({ rootDir: root })
+  await buildClient(hamur)
+  return hamur.chunkURLs!
+}
+
+async function workerFiles(root: string, urls: Record<string, string>): Promise<string[]> {
+  const chunks = new Set(Object.values(urls).map((url) => url.split("/").at(-1)))
   return (await readdir(join(root, ".output/public/_hamur")))
     .filter((file) => /^[0-9a-f]{16}\.js$/.test(file) && !chunks.has(file))
     .sort()
@@ -109,14 +116,14 @@ test("the worker is one bundled file named after its text, and the client chunk 
     "app/workers/double.ts": WORKER,
     "app/pages/index.ts": `export const start = () => new Worker(new URL("../workers/double.ts", import.meta.url), { name: "double" });\nexport default () => typeof start;`,
   })
-  const { manifest } = await buildClient(await createContext({ rootDir: root }))
-  const [name, ...rest] = await workerFiles(root, manifest)
+  const urls = await builtChunks(root)
+  const [name, ...rest] = await workerFiles(root, urls)
   expect(rest).toEqual([])
   const text = await readFile(join(root, ".output/public/_hamur", name!), "utf8")
   expect(name).toBe(`${sha(text)}.js`)
   expect(text).toContain("helper-marker")
   expect(text).not.toMatch(/\bimport\s*[{*"']/)
-  const client = await clientText(root, manifest.importMap!)
+  const client = await clientText(root, urls)
   expect(client).toContain(`"/_hamur/${name}"`)
   expect(client).toMatch(/type:\s*"module"/)
   expect(client).not.toContain("__HAMUR_WORKER_")
@@ -130,8 +137,8 @@ test("an edit of the page keeps the worker's file name, and an edit of the helpe
   })
   const names = async () => {
     await rm(join(created.root, ".output"), { recursive: true, force: true })
-    const { manifest } = await buildClient(await createContext({ rootDir: created.root }))
-    return workerFiles(created.root, manifest)
+    const urls = await builtChunks(created.root)
+    return workerFiles(created.root, urls)
   }
   const [first] = await names()
   await created.write(
@@ -151,14 +158,14 @@ test("?worker and ?sharedworker are classes over the worker URL in the client; a
     "app/workers/outer.ts": `const inner = new Worker(new URL("./inner.ts", import.meta.url));\ninner.onmessage = (event) => postMessage(event.data);\n`,
     "app/pages/index.ts": `import Outer from "../workers/outer.ts?worker";\nimport Shared from "../workers/inner.ts?sharedworker";\nexport const start = () => [new Outer(), new Shared()];\nexport default () => typeof start;`,
   })
-  const { manifest } = await buildClient(await createContext({ rootDir: root }))
-  const files = await workerFiles(root, manifest)
+  const urls = await builtChunks(root)
+  const files = await workerFiles(root, urls)
   expect(files).toHaveLength(2)
   const texts = await Promise.all(files.map((file) => readFile(join(root, ".output/public/_hamur", file), "utf8")))
   const inner = files[texts.findIndex((text) => text.includes("inner-marker") && !text.includes("new Worker"))]!
   const outer = files[texts.findIndex((text) => text.includes("new Worker"))]!
   expect(texts[files.indexOf(outer)]).toContain(`"/_hamur/${inner}"`)
-  const client = await clientText(root, manifest.importMap!)
+  const client = await clientText(root, urls)
   expect(client).toMatch(/extends Worker/)
   expect(client).toMatch(/extends SharedWorker/)
   expect(client).toContain(`"/_hamur/${outer}"`)
@@ -238,12 +245,12 @@ test("?worker&url is the constructor form's URL, and ?worker&inline embeds the b
       `[url, new Worker(new URL("../workers/w.ts", import.meta.url)), new Inline()]`,
     ),
   })
-  const { manifest } = await buildClient(await createContext({ rootDir: root }))
-  const files = await workerFiles(root, manifest)
+  const urls = await builtChunks(root)
+  const files = await workerFiles(root, urls)
   expect(files).toHaveLength(1)
   const text = await readFile(join(root, ".output/public/_hamur", files[0]!), "utf8")
   expect(text).toContain("w-marker")
-  const client = await clientText(root, manifest.importMap!)
+  const client = await clientText(root, urls)
   expect(client.split(`"/_hamur/${files[0]}"`).length).toBeGreaterThanOrEqual(3)
   expect(client).toContain("inline-marker")
   expect(client).toContain("createObjectURL")
@@ -259,11 +266,11 @@ test("import.meta.worker is true in the worker build and false in the client bui
       `[side, new Worker(new URL("../workers/w.ts", import.meta.url))]`,
     ),
   })
-  const { manifest } = await buildClient(await createContext({ rootDir: root }))
-  const worker = await readFile(join(root, ".output/public/_hamur", (await workerFiles(root, manifest))[0]!), "utf8")
+  const urls = await builtChunks(root)
+  const worker = await readFile(join(root, ".output/public/_hamur", (await workerFiles(root, urls))[0]!), "utf8")
   expect(worker).toContain("in-worker")
   expect(worker).not.toContain("on-page")
-  const client = await clientText(root, manifest.importMap!)
+  const client = await clientText(root, urls)
   expect(client).toContain("on-page")
   expect(client).not.toContain("in-worker")
 }, 60_000)
@@ -293,10 +300,10 @@ test("a build.worker.plugins entry loads .glsl as text in the worker only", asyn
     "app/pages/index.ts": PAGE_TWO("", `new Worker(new URL("../workers/w.ts", import.meta.url))`),
   }
   const { root } = await app(files, GLSL)
-  const { manifest } = await buildClient(await createContext({ rootDir: root }))
-  expect(
-    await readFile(join(root, ".output/public/_hamur", (await workerFiles(root, manifest))[0]!), "utf8"),
-  ).toContain("glsl-marker")
+  const urls = await builtChunks(root)
+  expect(await readFile(join(root, ".output/public/_hamur", (await workerFiles(root, urls))[0]!), "utf8")).toContain(
+    "glsl-marker",
+  )
 
   const page = await app(
     { ...files, "app/pages/index.ts": `import shader from "../shader.glsl";\nexport default () => shader;` },

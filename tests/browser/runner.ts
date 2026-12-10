@@ -878,3 +878,16 @@ export async function editFileAtomically(root: string, file: string, edit: (sour
   await Bun.write(`${path}.tmp`, next)
   await rename(`${path}.tmp`, path)
 }
+
+/** The file name of every client chunk of the build in `root`: each the import map names and each the chunk graph lists. */
+export async function chunkFileNames(root: string): Promise<Set<string>> {
+  const manifest = JSON.parse(readFileSync(join(root, ".output/server/manifest.json"), "utf8")) as {
+    importMap: Record<string, string>
+  }
+  const graphURL = manifest.importMap["#hamur-chunk/graph"]!
+  const graph = ((await import(join(root, ".output/public", graphURL))) as { default: { files: string[] } }).default
+  return new Set([
+    ...Object.values(manifest.importMap).map((url) => url.split("/").at(-1)!),
+    ...graph.files.map((file) => `${file}.js`),
+  ])
+}

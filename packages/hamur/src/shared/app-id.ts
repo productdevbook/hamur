@@ -26,7 +26,8 @@ export const historyField = (name: string, appId = bundleAppId()): string => `${
 
 export const chunkPrefix = (appId = bundleAppId()): string => `#${appId}-chunk/`
 
-export const cssPrefix = (appId = bundleAppId()): string => `#${appId}-css/`
+/** The specifier of the chunk graph's file, which the document's import map names. */
+export const graphSpecifier = (appId = bundleAppId()): string => `${chunkPrefix(appId)}graph`
 
 export const islandElement = (appId = bundleAppId()): string => `${appId}-island`
 

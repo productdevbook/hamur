@@ -107,19 +107,19 @@ test("a hash document lists the hash of each executed inline script of the conta
   for (const text of texts) expect(policy).toContain(await cspHash(text))
 })
 
-test("the chunk importer is defined before the container, with the request's nonce or listed by its hash", async () => {
-  const script = /<script\b([^>]*)>(globalThis\["__hamur_import"\]\?\?=\(promise\)=>promise)<\/script>/
+test("the core's early chunk importer is in the head, before the container, with the request's nonce or listed by its hash", async () => {
+  const script = /<script\b([^>]*)>(\(function earlyImport\b[\s\S]*?)<\/script>/
   const { response, html } = await page(nonced, "/")
   const nonce = /'nonce-([^']+)'/.exec(response.headers.get("content-security-policy") ?? "")?.[1]
   const found = script.exec(html)
   expect(found?.[1]).toBe(` nonce="${nonce}"`)
-  expect(found!.index).toBeLessThan(html.indexOf("<hamur-app"))
+  expect(found!.index).toBeLessThan(html.indexOf("</head>"))
+  expect(found![2]).toContain('"__hamur_import"')
+  expect(found![2]).toContain('"#hamur-chunk/"')
   const globals = globalThis as Record<string, unknown>
   delete globals.__hamur_import
   new Function(found![2]!)()
-  const importer = globals.__hamur_import as (promise: Promise<unknown>, specifier: string) => unknown
-  const loaded = Promise.resolve({})
-  expect(importer(loaded, "#hamur-chunk/0000000a")).toBe(loaded)
+  expect(typeof globals.__hamur_import).toBe("function")
   delete globals.__hamur_import
   const hashedPage = await page(hashed, "/")
   const text = script.exec(hashedPage.html)?.[2]

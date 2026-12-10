@@ -146,7 +146,7 @@ import {
 } from "../server/config.ts"
 import { configureAppKey, DEV_KEY_ENV } from "../server/crypto/app-key.ts"
 import { createPayloadSecretCheck } from "../shared/payload-secrets.ts"
-import { DEFAULT_APP_ID, scopedApp } from "../shared/app-id.ts"
+import { DEFAULT_APP_ID, graphSpecifier, scopedApp } from "../shared/app-id.ts"
 import { resolveRuntimeConfig, stringEnv } from "./config.ts"
 import { rereadEnv } from "./env.ts"
 import { siteHeadInput } from "../app/head-defaults.ts"
@@ -497,6 +497,7 @@ import {
   envScript,
   startTriggerScript,
   startTriggerText,
+  earlyImportText,
   importMapTag,
   importMapText,
   nonceMeta,
@@ -696,6 +697,8 @@ export interface AppHandlerOptions {
   resumes?: boolean
   /** The minified `startTrigger` of a resumed build whose client has nothing to run on load: a page the server rendered carries it in place of the entry's script and preloads. */
   startTrigger?: string
+  /** The minified `earlyImport` of a resumed build: every document that runs scripts defines the chunk importer with it, after the import map, so a chunk that runs before the entry imports another. */
+  earlyImport?: string
   /** The app's `package.json` name and version and Hamur's version, from the build. */
   resourceInfo?: ResourceInfo
   /** `hamur dev` only: exporters added to the tracer when tracing is on. */
@@ -1200,6 +1203,7 @@ export function createAppHandler({
   adapterName,
   resumes = false,
   startTrigger,
+  earlyImport,
   resourceInfo = {},
   spanExporters = [],
   createMetrics,
@@ -1445,6 +1449,13 @@ export function createAppHandler({
   }
   const importMapSource = importMapText(manifest.importMap, manifest.integrity)
   const importMap = importMapTag(importMapSource)
+  const graphURL = manifest.importMap?.[graphSpecifier(appId)]
+  /** A document that loads the entry preloads the chunk graph right after it: the start imports the route's chunks through it. */
+  const withGraph = <T extends { js: string[] }>(assets: T): T =>
+    graphURL ? { ...assets, js: [graphURL, ...assets.js] } : assets
+  const earlyText = earlyImport && graphURL ? earlyImportText(earlyImport, graphURL, appId) : ""
+  const earlyTag = earlyText ? startTriggerScript(earlyText) : ""
+  let earlyHash: Promise<string> | undefined
   const buildIntegrity = manifest.integrity
   const headSubresource =
     buildIntegrity &&
@@ -1746,7 +1757,7 @@ export function createAppHandler({
   ): RouteTags {
     const leaf = chain.at(-1)
     const tagsOf = (): RouteTags => {
-      const assets = routeAssets(manifest, chain, layout, lost, slots)
+      const assets = withGraph(routeAssets(manifest, chain, layout, lost, slots))
       return {
         styles: importMap ? stylePreloads(assets, nonce, subresources) : [],
         assets: assetTags(assets, nonce, bare, subresources),
@@ -1983,7 +1994,7 @@ export function createAppHandler({
       !isPrerender(event.request) &&
       event.method === "GET"
         ? preloadLinks(
-            routeAssets(manifest, chain, layout, false, slotEntryNames(match)),
+            withGraph(routeAssets(manifest, chain, layout, false, slotEntryNames(match))),
             !scripts || meta.scripts === false,
             crossOrigin,
             manifest.inline,
@@ -2407,7 +2418,9 @@ export function createAppHandler({
           scriptHashes ?? [],
           unscripted,
           url.pathname,
-          islandPage ? (shipped ?? { entry: "", js: [] }) : routeAssets(manifest, chain, layout, outlet, slotAssets),
+          islandPage
+            ? (shipped ?? { entry: "", js: [] })
+            : withGraph(routeAssets(manifest, chain, layout, outlet, slotAssets)),
         ))
       const routeTags = routeAssetTags(
         chain,
@@ -3249,7 +3262,7 @@ export function createAppHandler({
     })
   }
 
-  /** The head with the `csp-nonce` meta, the import map and the speculation rules after its leading charset and viewport metas. */
+  /** The head with the `csp-nonce` meta, the import map, the early importer and the speculation rules after its leading charset and viewport metas. */
   function documentTags(
     event: HamurEvent,
     head: string[],
@@ -3261,8 +3274,14 @@ export function createAppHandler({
       siteOf(event)?.indexable === false ? [...head.filter((tag) => !ROBOTS_META.test(tag)), NOINDEX_META] : head
     if (bare) return withImportMap(tags, speculationTag)
     return nonce
-      ? withImportMap(tags, nonceMeta(nonce), importMapTag(importMapSource, nonce), speculationTag)
-      : withImportMap(tags, importMap, speculationTag)
+      ? withImportMap(
+          tags,
+          nonceMeta(nonce),
+          importMapTag(importMapSource, nonce),
+          earlyText ? startTriggerScript(earlyText, nonce) : "",
+          speculationTag,
+        )
+      : withImportMap(tags, importMap, earlyTag, speculationTag)
   }
 
   type DocumentPolicy = { header?: [string, string]; meta?: string; recorded?: ReadonlySet<string>; path: string }
@@ -3301,6 +3320,7 @@ export function createAppHandler({
     ]
     const hashes = new Set<string>()
     if (importMapSource && !bare) hashes.add(await (importMapHash ??= cspHash(importMapSource)))
+    if (earlyText && !bare) hashes.add(await (earlyHash ??= cspHash(earlyText)))
     for (const text of inlineScriptsOf(head)) hashes.add(await cspHash(text))
     for (const hash of adapterHashes) hashes.add(hash)
     const listed = [...hashes]
@@ -6174,7 +6194,11 @@ export function createAppHandler({
       route,
     })
     const documentHead = scripted ? requestHead.render() : withoutPrehydrate(requestHead.render())
-    const assets = { entry: manifest.entry, js: chunkClosure(manifest, manifest.app?.js ?? []), css: manifest.css }
+    const assets = withGraph({
+      entry: manifest.entry,
+      js: chunkClosure(manifest, manifest.app?.js ?? []),
+      css: manifest.css,
+    })
     const policy =
       mode &&
       (await documentPolicy(event, mode, nonce, documentHead, scriptHashes ?? [], !scripted, url.pathname, assets))

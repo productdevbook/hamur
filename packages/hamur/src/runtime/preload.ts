@@ -1,10 +1,10 @@
 import { observeLazyImport } from "../app/lazy-chunk.ts"
 import { setAssetAttributes, type CrossOrigin } from "../shared/csp.ts"
-import { appGlobal, chunkPrefix, cssPrefix, scopedApp } from "../shared/app-id.ts"
+import { appGlobal, chunkPrefix, scopedApp } from "../shared/app-id.ts"
 
 declare global {
   var __hamur_preload: ((specifier: string) => void) | undefined
-  var __hamur_import: (<T>(promise: Promise<T>, specifier: string) => Promise<T>) | undefined
+  var __hamur_import: ((specifier: string) => Promise<unknown>) | undefined
   var __hamur_prefetch: (() => void) | undefined
   var __hamur_render: ((names: string[]) => void) | undefined
 }
@@ -33,10 +33,70 @@ function importMap(): ImportMap {
   return map
 }
 
-/** The CSS URL that the import map names `#<appId>-css/<key>` (`app`, `root`, `layout/<name>`, `route/<name>`, `error/<name>`, `template/<name>`, `pending/<name>`). */
-export function cssURL(key: string): string | undefined {
-  if (typeof document === "undefined") return undefined
-  return importMap().imports[`${cssPrefix()}${key}`]
+/** The chunk graph as `installPreload` loaded it: each key's position, and the folder and query of the graph's own URL that every chunk and CSS URL shares. */
+interface LoadedGraph {
+  graph: ChunkGraph
+  index: Map<string, number>
+  folder: string
+  query: string
+}
+
+type Load = (specifier: string) => Promise<unknown>
+
+let source: { specifier: string; load: Load } | undefined
+let loaded: LoadedGraph | undefined
+let loading: Promise<LoadedGraph> | undefined
+let attempts = 0
+let failure: unknown
+
+/** The graph, imported at the first call; a failed import rejects every waiting call, and the next call imports it again, `GRAPH_ATTEMPTS` in all. */
+function loadGraph(): Promise<LoadedGraph> {
+  if (loaded) return Promise.resolve(loaded)
+  if (loading) return loading
+  if (attempts >= GRAPH_ATTEMPTS) return Promise.reject(failure)
+  attempts++
+  const { specifier, load } = source!
+  loading = load(specifier).then(
+    (module) => {
+      loading = undefined
+      const graph = (module as { default: ChunkGraph }).default
+      const url = importMap().imports[specifier] ?? specifier
+      const mark = url.indexOf("?")
+      const query = mark < 0 ? "" : url.slice(mark)
+      const path = mark < 0 ? url : url.slice(0, mark)
+      loaded = {
+        graph,
+        index: new Map(graph.keys.map((key, at) => [key, at])),
+        folder: path.slice(0, path.lastIndexOf("/") + 1),
+        query,
+      }
+      return loaded
+    },
+    (error: unknown) => {
+      loading = undefined
+      failure = error
+      throw error
+    },
+  )
+  return loading
+}
+
+const chunkURL = ({ graph, folder, query }: LoadedGraph, at: number): string => `${folder}${graph.files[at]}.js${query}`
+
+/**
+ * The URL of the CSS file of `key` (`app`, `root`, `layout/<name>`, `route/<name>`, `error/<name>`, `not-found/<name>`,
+ * `outlet-not-found/<name>`, `template/<name>`, `pending/<name>`) from the chunk graph, once it is loaded; `undefined` for a key with no
+ * CSS, without a graph (`hamur dev`) and when the graph does not load.
+ */
+export function cssURL(key: string): Promise<string | undefined> {
+  if (typeof document === "undefined" || !source) return Promise.resolve(undefined)
+  return loadGraph().then(
+    ({ graph, folder, query }) => {
+      const at = Object.hasOwn(graph.css, key) ? graph.css[key] : undefined
+      return at === undefined ? undefined : `${folder}${graph.styles[at]}.css${query}`
+    },
+    () => undefined,
+  )
 }
 
 /** The `integrity` the import map lists for `url`, one of the build's files; `undefined` for any other URL. */
@@ -56,6 +116,12 @@ export interface ChunkGraph {
   render?: Record<string, number[]>
   /** Each route name, `layout:<name>` and `app:root`: the position of the chunk of its component file; only with `render`. */
   routes?: Record<string, number>
+  /** By position: the file name of each chunk, `<16 hex>` without `.js`. */
+  files: string[]
+  /** Each CSS file a CSS key names, `<16 hex>` without `.css`, each once, sorted. */
+  styles: string[]
+  /** Each CSS key (`app`, `root`, `layout/<name>`, `route/<name>`, `error/<name>`, `not-found/<name>`, `outlet-not-found/<name>`, `template/<name>`, `pending/<name>`) that has CSS, and the position of its file in `styles`. */
+  css: Record<string, number>
 }
 
 /** A failed import of the chunk graph is tried again at a later call, up to this many imports in all. */
@@ -63,15 +129,17 @@ const GRAPH_ATTEMPTS = 2
 
 /**
  * `__<appId>_preload(specifier)` adds a `modulepreload` link for each chunk in the specifier's static closure, dependencies first, each
- * once per document; `__<appId>_import(promise, specifier)` preloads the same way and reports a chunk error of `promise`. Both, and
- * `__<appId>_prefetch`, import the chunk graph `graph` at their first call and keep their calls, in order, until it is there; when the
- * import fails the kept calls are dropped. `__<appId>_render(names)` adds a `modulepreload` link for each chunk the named routes reach
- * through static and render imports, when `render` says the build wrote render imports.
+ * once per document. `__<appId>_import(specifier)` preloads the same way and imports the chunk: a specifier the document's import map
+ * names directly, any other by the URL the chunk graph gives, the graph URL's folder, `<file>.js` and its query; it reports a chunk error.
+ * Both, and `__<appId>_prefetch`, import the chunk graph `graph` at their first call and keep their calls, in order, until it is there;
+ * when the import fails the kept calls are dropped and an import rejects. `__<appId>_render(names)` adds a `modulepreload` link for each
+ * chunk the named routes reach through static and render imports, when `render` says the build wrote render imports. `load` imports a
+ * specifier or URL.
  */
 export function installPreload(
   graph: string,
   crossOrigin: CrossOrigin | false = false,
-  load: (specifier: string) => Promise<{ default: ChunkGraph }> = (specifier) => import(/* @hamur-ignore */ specifier),
+  load: Load = (specifier) => import(/* @hamur-ignore */ specifier),
   render = false,
 ): void {
   const prefix = chunkPrefix()
@@ -82,11 +150,12 @@ export function installPreload(
   const walkedRoots = new Set<number>()
   const rendered = new Set<number>()
   let nonce: string | null | undefined
-  let loaded: { graph: ChunkGraph; index: Map<string, number> } | undefined
-  let loading = false
-  let attempts = 0
-  const queued: Array<() => void> = []
   map = undefined
+  source = { specifier: graph, load }
+  loaded = undefined
+  loading = undefined
+  attempts = 0
+  failure = undefined
 
   /** Calls `add` for each chunk `root` reaches through `edgesOf` and `seen` lacks, dependencies first, and adds it to `seen`; `root` itself only with `withRoot`. */
   const walk = (
@@ -120,8 +189,7 @@ export function installPreload(
     append(at, "modulepreload")
   }
   const append = (at: number, rel: "modulepreload" | "prefetch"): void => {
-    const url = importMap().imports[`${prefix}${loaded!.graph.keys[at]}`]
-    if (!url) return
+    const url = chunkURL(loaded!, at)
     const selector =
       rel === "modulepreload" ? 'link[rel="modulepreload"]' : 'link[rel="modulepreload"], link[rel="prefetch"]'
     if (Array.from(document.querySelectorAll(selector)).some((link) => link.getAttribute("href") === url)) return
@@ -134,11 +202,12 @@ export function installPreload(
     } else if (crossOrigin) link.setAttribute("crossorigin", crossOrigin)
     document.head.append(link)
   }
+  const positionOf = (specifier: string): number | undefined =>
+    specifier.startsWith(prefix) ? loaded!.index.get(specifier.slice(prefix.length)) : undefined
   const walkPreload = (specifier: string): void => {
-    const { graph, index } = loaded!
-    const at = specifier.startsWith(prefix) ? index.get(specifier.slice(prefix.length)) : undefined
+    const at = positionOf(specifier)
     if (at === undefined) return
-    if (String(at) in graph.dynamic && !scanned.has(at)) requested.add(at)
+    if (String(at) in loaded!.graph.dynamic && !scanned.has(at)) requested.add(at)
     if (walkedRoots.has(at)) return
     walkedRoots.add(at)
     readNonce()
@@ -180,43 +249,35 @@ export function installPreload(
       }
     }
   }
-  const later = (call: () => void): void => {
+  const whenLoaded = (run: () => void): void => {
+    if (loaded) return run()
     if (attempts >= GRAPH_ATTEMPTS && !loading) return
-    queued.push(call)
-    if (loading) return
-    loading = true
-    attempts++
-    load(graph).then(
-      (module) => {
-        const value = module.default
-        loaded = { graph: value, index: new Map(value.keys.map((key, at) => [key, at])) }
-        for (const run of queued.splice(0)) run()
-      },
-      () => {
-        loading = false
-        queued.length = 0
-      },
-    )
+    loadGraph().then(run, () => {})
   }
   const preload = (specifier: string): void => {
     if (typeof document === "undefined") return
-    if (loaded) return walkPreload(specifier)
-    later(() => walkPreload(specifier))
+    whenLoaded(() => walkPreload(specifier))
+  }
+  const importChunk = (specifier: string): Promise<unknown> => {
+    if (typeof document !== "undefined" && Object.hasOwn(importMap().imports, specifier)) return load(specifier)
+    return loadGraph().then(() => {
+      const at = positionOf(specifier)
+      if (at === undefined) throw new Error(`[hamur] The chunk ${specifier} is not in this build's chunk graph`)
+      return load(chunkURL(loaded!, at))
+    })
   }
   const globals = globalThis as Record<string, unknown>
   globals[appGlobal("_preload")] = preload
-  globals[appGlobal("_import")] = <T>(promise: Promise<T>, specifier: string): Promise<T> => {
+  globals[appGlobal("_import")] = (specifier: string): Promise<unknown> => {
     preload(specifier)
-    return observeLazyImport(promise)
+    return observeLazyImport(importChunk(specifier))
   }
   globals[appGlobal("_prefetch")] = () => {
     if (typeof document === "undefined") return
-    if (loaded) return walkPrefetch()
-    later(walkPrefetch)
+    whenLoaded(walkPrefetch)
   }
   globals[appGlobal("_render")] = (names: string[]) => {
     if (!render || typeof document === "undefined") return
-    if (loaded) return walkRender(names)
-    later(() => walkRender(names))
+    whenLoaded(() => walkRender(names))
   }
 }

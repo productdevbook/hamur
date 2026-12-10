@@ -142,10 +142,11 @@ export default async (event) => {
     "app/pages/index.ts": `import { load } from "../utils/loc.ts"; export default () => typeof load;`,
   })
   apps.push(client)
-  const { manifest } = await buildClient(await createContext({ rootDir: client.root }))
+  const hamur = await createContext({ rootDir: client.root })
+  await buildClient(hamur)
   const text = (
     await Promise.all(
-      Object.values(manifest.importMap!).map((url) => readFile(join(client.root, ".output/public", url), "utf8")),
+      Object.values(hamur.chunkURLs!).map((url) => readFile(join(client.root, ".output/public", url), "utf8")),
     )
   ).join("\n")
   expect(text).toContain(`"fr"`)

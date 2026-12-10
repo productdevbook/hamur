@@ -260,7 +260,7 @@ export const setupMessages: I18nSetup = async (options: ResolvedI18nOptions, ham
   addTemplate({
     filename: "i18n/chunks",
     getContents: (context) => {
-      const map = context.manifest.importMap ?? {}
+      const map = context.chunkURLs ?? {}
       const urlOf = (id: string) => map[chunkSpecifier(hamur.options.appId, "hamur-virtual:" + id)]
       const chunks = Object.fromEntries(
         options.locales.flatMap(({ code }) => {

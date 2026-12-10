@@ -1,7 +1,15 @@
 import { beforeAll, describe, expect } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
-import { browserDescribe, browserTest, dev, editFile, previewChanged, SERVER_TIMEOUT } from "./runner.ts"
+import {
+  browserDescribe,
+  browserTest,
+  chunkFileNames,
+  dev,
+  editFile,
+  previewChanged,
+  SERVER_TIMEOUT,
+} from "./runner.ts"
 
 const GLSL_PLUGIN = `build: {
     worker: {
@@ -121,15 +129,7 @@ browserDescribe("worker options", () => {
         if (mode === "preview") {
           browserTest("?worker and ?worker&url share one worker file, ?worker&inline writes none", target, async () => {
             const dir = join(server!.root, ".output/public/_hamur")
-            const chunks = new Set(
-              Object.values(
-                (
-                  JSON.parse(await Bun.file(join(server!.root, ".output/server/manifest.json")).text()) as {
-                    importMap: Record<string, string>
-                  }
-                ).importMap,
-              ).map((url) => url.split("/").at(-1)),
-            )
+            const chunks = await chunkFileNames(server!.root)
             const files = (await readdir(dir)).filter((file) => /^[0-9a-f]{16}\.js$/.test(file) && !chunks.has(file))
             const texts = await Promise.all(files.map((file) => Bun.file(join(dir, file)).text()))
             expect(files).toHaveLength(2)
