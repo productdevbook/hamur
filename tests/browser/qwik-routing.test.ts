@@ -348,6 +348,38 @@ browserDescribe("qwik · routing", () => {
     },
   )
 
+  browserTest(
+    "a page rendered by a client navigation shows with its usePreventNavigate registered, so a back at once is blocked",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/guard")
+      await page.waitForLines(["Guard page", "Blocker: unblocked"])
+      await page.waitFor(
+        () => page.evaluate<boolean>("Boolean(history.state?.hamurKey)"),
+        Boolean,
+        "the client to start",
+      )
+      // A slow network widens the time between the paint and a registration made after it.
+      await page.session.send("Network.emulateNetworkConditions", {
+        offline: false,
+        latency: 150,
+        downloadThroughput: -1,
+        uploadThroughput: -1,
+      })
+      await page.click("Prevent page")
+      await page.waitForLines(["Prevent page", "Prevented: 0"], ["Guard page"])
+      await page.back()
+      await page.waitForLines(["Prevented: 1"])
+      await page.waitFor(
+        () => page.path(),
+        (path) => path === "/prevent",
+        "location.pathname /prevent after the blocked back",
+      )
+      expect(await page.heading()).toBe("Prevent page")
+      expect(page.problems()).toEqual([])
+    },
+  )
+
   browserTest("a blocker keeps its pending navigation when its predicate changes", target, async (page) => {
     await page.gotoScriptFree("/guard")
     await page.waitForLines(["Guard page", "Blocker: unblocked"])

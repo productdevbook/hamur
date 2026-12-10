@@ -471,13 +471,36 @@ export function useSearch<S>(select?: QRL<(search: Search) => S>): {
   return { value, set }
 }
 
-/** Runs `fn` (a QRL) before each navigation while the component is on screen; `true` blocks it. Registering starts the app's client. */
+const preventing = new Set<string>()
+
+/** Registers `fn` as a blocker on the page's navigator under `id` until `cleanup` runs. */
+async function armPreventNavigate(
+  id: string,
+  fn: QRL<NavigationBlocker>,
+  cleanup: (fn: () => void) => void,
+): Promise<void> {
+  preventing.add(id)
+  await clientContext()
+  const blocker = await fn.resolve()
+  const remove = navigationBlocker((args) => blocker(args))
+  cleanup(() => {
+    remove()
+    preventing.delete(id)
+  })
+}
+
+/**
+ * Runs `fn` (a QRL) before each navigation while the component is on screen; `true` blocks it. A component the browser renders
+ * shows once `fn` is registered; on a resumed page, registering starts the app's client.
+ */
 export function usePreventNavigate(fn: QRL<NavigationBlocker>): void {
+  const id = useId()
+  useTask$(async ({ cleanup }) => {
+    if (!isServer && startedClientContext()) await armPreventNavigate(id, fn, cleanup)
+  })
   useVisibleTask$(
     async ({ cleanup }) => {
-      await clientContext()
-      const blocker = await fn.resolve()
-      cleanup(navigationBlocker((args) => blocker(args)))
+      if (!preventing.has(id)) await armPreventNavigate(id, fn, cleanup)
     },
     { strategy: "document-ready" },
   )
