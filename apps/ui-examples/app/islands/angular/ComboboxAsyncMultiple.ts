@@ -179,7 +179,8 @@ export default class Example {
     }
   }
 
-  async onInputValueChange(next: string, reason: string) {
+  async onInputValueChange(input: string | number | readonly string[], reason: string) {
+    const next = String(input)
     this.searchValue.set(next)
 
     const controller = new AbortController()

@@ -11,7 +11,7 @@ import { ColorSwatch } from '@hamur/ui-angular/color-swatch'
           <div
             hamurColorSwatchRoot
             class="color-swatch color-swatch-large"
-            [color]="item.color"
+            [color]="item.color ?? undefined"
           ></div>
           <span class="muted">{{ item.caption }}</span>
         </li>

@@ -42,7 +42,7 @@ export type TreeRootExpandedChangeEventDetails = ChangeEventDetails<TreeRootChan
 }
 
 export type TreeRootItemMoveEventDetails = ChangeEventDetails<
-  'drop' | typeof REASONS.keyboard | typeof REASONS.none
+  'drop' | typeof REASONS.pointer | typeof REASONS.keyboard | typeof REASONS.none
 >
 
 export type TreeRootHighlightEventDetails = TreeHighlightDetails

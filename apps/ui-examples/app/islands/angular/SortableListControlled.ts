@@ -73,7 +73,7 @@ export default class Example {
   change = signal('none yet')
 
   onValueChange({ value, details }: SortableListValueChangeEvent<string>) {
-    this.value.set(value)
+    this.value.set([...value])
     this.change.set(
       `${details.item} from ${details.from + 1} to ${details.to + 1} by ${details.reason}`,
     )

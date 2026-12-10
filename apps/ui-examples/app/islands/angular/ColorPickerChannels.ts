@@ -50,7 +50,7 @@ export default class Example {
   ] as const
   format = signal<Format>('hex')
 
-  setFormat(next: string[]) {
+  setFormat(next: readonly string[]) {
     this.format.set((next[0] as Format | undefined) ?? this.format())
   }
 }

@@ -37,7 +37,7 @@ const initial = ['/customer']
         aria-label="Order"
         [value]="order"
         [expanded]="expanded()"
-        (expandedChange)="expanded.set($event.value)"
+        (expandedChange)="expanded.set([...$event.value])"
       >
         <ng-template hamurJsonTreeViewItemTemplate let-node>
           <div hamurJsonTreeViewItem [node]="node" class="json-tree-item">

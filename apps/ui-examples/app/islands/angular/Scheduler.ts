@@ -133,7 +133,7 @@ export default class Example {
       ),
     )
   }
-  setView(next: string[]) {
+  setView(next: readonly string[]) {
     if (next[0]) this.view.set(next[0] as SchedulerView)
   }
 }

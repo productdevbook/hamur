@@ -19,7 +19,7 @@ const BIO =
           [minRows]="2"
           [maxRows]="8"
           maxlength="280"
-          (valueChange)="value.set($event.value)"
+          (valueChange)="setValue($event.value)"
         ></textarea>
         <p hamurFieldDescription class="muted">{{ value().length }} of 280 characters</p>
       </div>
@@ -33,4 +33,8 @@ const BIO =
 export default class Example {
   bio = BIO
   value = signal('')
+
+  setValue(next: string | number | readonly string[]) {
+    this.value.set(String(next))
+  }
 }

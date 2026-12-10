@@ -141,8 +141,8 @@ export class CurrencyInputRoot implements AfterContentInit {
   /** Where the currency is shown: in the input text, or in `CurrencyInput.Symbol`. */
   readonly currencyPlacement = input<'inline' | 'outside'>('inline')
   /** The amount as a canonical decimal string, `null` when empty. */
-  readonly value = input<NonNullable<Options['value']> | undefined>(undefined)
-  readonly defaultValue = input<NonNullable<Options['value']> | undefined>(undefined)
+  readonly value = input<string | null | undefined>(undefined)
+  readonly defaultValue = input<string | null | undefined>(undefined)
   /** The minimum amount. */
   readonly min = input<NonNullable<Options['min']> | undefined>(undefined)
   /** The maximum amount. */
@@ -164,7 +164,7 @@ export class CurrencyInputRoot implements AfterContentInit {
   /** Receives the hidden input that holds the form value. */
   readonly inputRef = input<RefInput<HTMLInputElement>>(undefined)
   readonly valueChange = output<{
-    value: NonNullable<Options['value']>
+    value: string | null
     details: ChangeDetailsOf<PrimitiveOptions<typeof PRIMITIVE>['value']>
   }>()
   readonly valueCommitted = output<{

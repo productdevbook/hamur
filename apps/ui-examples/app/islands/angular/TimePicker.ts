@@ -1,4 +1,5 @@
 import { Component, signal } from '@angular/core'
+import type { TimeString } from '@hamur/ui-core'
 import { Field } from '@hamur/ui-angular/field'
 import { Listbox } from '@hamur/ui-angular/listbox'
 import { Popover } from '@hamur/ui-angular/popover'
@@ -65,14 +66,14 @@ export default class Example {
     const hour = Math.floor(index / 4)
     const minute = (index % 4) * 15
     return {
-      value: `${pad(hour)}:${pad(minute)}`,
+      value: `${pad(hour)}:${pad(minute)}` as TimeString,
       label: `${hour % 12 || 12}:${pad(minute)} ${hour < 12 ? 'AM' : 'PM'}`,
     }
   })
-  value = signal<string | null>('09:30')
+  value = signal<TimeString | null>('09:30')
   open = signal(false)
 
-  pick(next: string) {
+  pick(next: TimeString) {
     this.value.set(next)
     this.open.set(false)
   }

@@ -564,7 +564,12 @@ export function generateAngular(spec: PartsSpec): Record<string, string> {
       )
     }
     for (const [output, type] of Object.entries(named?.outputs ?? {})) {
-      members.push(`  readonly ${output} = output<${type}>()`)
+      const line = `  readonly ${output} = output<${type}>()`
+      const generated = members.findIndex((member) =>
+        member.startsWith(`  readonly ${output} = output<`),
+      )
+      if (generated >= 0) members[generated] = line
+      else members.push(line)
     }
     if (name) {
       members.push(
@@ -572,7 +577,12 @@ export function generateAngular(spec: PartsSpec): Record<string, string> {
           slot.props,
           name,
           named?.payloads,
-          new Set(Object.keys(named?.inputs ?? {})),
+          new Set([
+            ...Object.keys(named?.inputs ?? {}),
+            ...Object.keys(named?.outputs ?? {}).map(
+              (output) => `on${output.charAt(0).toUpperCase()}${output.slice(1)}`,
+            ),
+          ]),
         ),
       )
       members.push(

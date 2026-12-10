@@ -45,7 +45,7 @@ const order = {
         aria-label="Order"
         [value]="order"
         [expanded]="expanded()"
-        (expandedChange)="expanded.set($event.value)"
+        (expandedChange)="expanded.set([...$event.value])"
         (highlightChange)="focused.set($event)"
       >
         <ng-template hamurJsonTreeViewItemTemplate let-node>
