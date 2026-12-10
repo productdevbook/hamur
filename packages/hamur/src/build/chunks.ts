@@ -169,7 +169,7 @@ function importLiterals(targets: Map<string, ImportTarget>): (code: string) => I
 export function importEditor(
   targets: Map<string, ImportTarget>,
   appId = DEFAULT_APP_ID,
-): { edits: (code: string) => Edit[]; dynamic: (code: string) => string[] } {
+): { edits: (code: string) => Edit[]; dynamic: (code: string) => string[]; bare: (code: string) => string[] } {
   const importer = globalReference(appGlobal("_import", appId))
   const scan = importLiterals(targets)
   return {
@@ -184,6 +184,8 @@ export function importEditor(
       return edits
     },
     dynamic: (code) => scan(code).flatMap((literal) => (literal.dynamic && literal.closed ? literal.url : [])),
+    /** The URLs `edits` turns into a bare specifier, which only the import map resolves: a static import and an `import()` with options. */
+    bare: (code) => scan(code).flatMap((literal) => (literal.dynamic && literal.closed ? [] : literal.url)),
   }
 }
 
@@ -748,6 +750,11 @@ export async function stableChunks(
 
   const urlOf = (path: string) => `${base}${name(renames.get(path) ?? path)}`
   const mapped = new Set<string>([entry])
+  for (const path of js)
+    for (const url of editor.bare(codes.get(path)!)) {
+      const target = byURL.get(url)
+      if (target !== undefined) mapped.add(target)
+    }
   for (const meta of Object.values(outputs))
     for (const dependency of meta.imports)
       if (dependency.kind === "import-statement" && specifiers.has(dependency.path)) mapped.add(dependency.path)

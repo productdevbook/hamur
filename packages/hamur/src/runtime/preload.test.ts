@@ -627,7 +627,7 @@ describe("__hamur_import and cssURL", () => {
         expect(isChunkError(reason)).toBe(true),
       )
     expect(again).toEqual(["#hamur-chunk/graph", "#hamur-chunk/graph"])
-    expect(await cssURL("app")).toBeUndefined()
+    expect(isChunkError(await cssURL("app").catch((reason: unknown) => reason))).toBe(true)
   })
 
   test("without a document cssURL is undefined", async () => {

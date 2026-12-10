@@ -556,25 +556,27 @@ browserDescribe("stable client chunks through the import map", () => {
       )
 
       browserTest(
-        "a chunk graph request that fails once costs the first page one reload, and the client then starts and navigates",
+        "a chunk graph request that fails once costs the first page at most one reload, and the client then starts and navigates",
         target,
         async (page) => {
           const graph = manifest.importMap["#hamur-chunk/graph"]!
           const failing = await page.failRequests(graph, 1)
           await page.goto("/")
           expect(failing.failed()).toBe(1)
-          expect(page.documents).toHaveLength(2)
+          // Whether import() fetches a URL whose modulepreload failed again, or reuses the failure, differs between Chromium builds.
+          const documents = page.documents.length
+          expect(documents).toBeLessThanOrEqual(2)
           await navigate(page, "/deps-a")
           await page.waitForPage("Deps A", "/deps-a")
           await page.waitForText("heavy 5 abc")
           await navigate(page, "/")
           await page.waitForPage("Home", "/")
-          expect(page.documents).toHaveLength(2)
+          expect(page.documents).toHaveLength(documents)
         },
       )
 
       browserTest(
-        "a chunk graph that answers 404 is asked for at most twice a document, reloads the page once and leaves the server-rendered page in place",
+        "a chunk graph that answers 404 is imported at most twice a document, reloads the page once and leaves the server-rendered page in place",
         target,
         async (page) => {
           const graph = manifest.importMap["#hamur-chunk/graph"]!
@@ -597,7 +599,8 @@ browserDescribe("stable client chunks through the import map", () => {
           await Bun.sleep(1000)
           expect(page.documents).toHaveLength(2)
           expect(asked).toBeGreaterThan(0)
-          expect(asked).toBeLessThanOrEqual(4)
+          // Each of the two documents: its modulepreload request and two imports, which a Chromium build may answer from the failed preload.
+          expect(asked).toBeLessThanOrEqual(2 * 3)
           expect(await page.heading()).toBe("Deps A")
           expect(await page.text()).toContain("heavy 5 abc")
         },

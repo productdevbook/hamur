@@ -1528,7 +1528,7 @@ export function createNavigator({
   let wantedCss: { id: number; urls: Set<string> } | undefined
   const cssLoads = new WeakMap<Element, Promise<void>>()
 
-  /** Each CSS key `cssURL` answered, with its URL. */
+  /** Each CSS key `cssURL` answered, with its URL; a rejection is not kept, so the next navigation asks again. */
   const knownCss = new Map<string, string | undefined>()
 
   function cssKeys(chain: LazyRoute[], layout: string | undefined, slots: string[]): string[] {
@@ -3496,7 +3496,10 @@ export function createNavigator({
     } catch {
       cssTargets = Promise.resolve([])
     }
-    const cssLoad = cssTargets.catch((): string[] => []).then((urls) => addStyles(id, (css = urls)))
+    const cssLoad = cssTargets.then(
+      (urls): Element[] | Promise<Element[]> => (stale() ? [] : addStyles(id, (css = urls))),
+      (): Element[] => [],
+    )
     const layoutStart = now()
     const layoutLoad = Promise.all([
       loadLayout(route.meta, layouts),
@@ -3505,6 +3508,7 @@ export function createNavigator({
       loadTemplates(match.chain),
       loadSlots(match),
       featuresFor(route, options.viewTransition),
+      cssTargets,
     ]).then(
       (value) => ((record.chunkMs += now() - layoutStart), { ok: true as const, value }),
       (error: unknown) => ({ ok: false as const, error }),

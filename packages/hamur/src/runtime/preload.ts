@@ -86,17 +86,14 @@ const chunkURL = ({ graph, folder, query }: LoadedGraph, at: number): string => 
 /**
  * The URL of the CSS file of `key` (`app`, `root`, `layout/<name>`, `route/<name>`, `error/<name>`, `not-found/<name>`,
  * `outlet-not-found/<name>`, `template/<name>`, `pending/<name>`) from the chunk graph, once it is loaded; `undefined` for a key with no
- * CSS, without a graph (`hamur dev`) and when the graph does not load.
+ * CSS and without a graph (`hamur dev`). It rejects, as `__hamur_import` does, when the graph does not load.
  */
 export function cssURL(key: string): Promise<string | undefined> {
   if (typeof document === "undefined" || !source) return Promise.resolve(undefined)
-  return loadGraph().then(
-    ({ graph, folder, query }) => {
-      const at = Object.hasOwn(graph.css, key) ? graph.css[key] : undefined
-      return at === undefined ? undefined : `${folder}${graph.styles[at]}.css${query}`
-    },
-    () => undefined,
-  )
+  return loadGraph().then(({ graph, folder, query }) => {
+    const at = Object.hasOwn(graph.css, key) ? graph.css[key] : undefined
+    return at === undefined ? undefined : `${folder}${graph.styles[at]}.css${query}`
+  })
 }
 
 /** The `integrity` the import map lists for `url`, one of the build's files; `undefined` for any other URL. */

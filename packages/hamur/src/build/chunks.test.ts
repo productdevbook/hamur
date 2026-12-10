@@ -13,6 +13,7 @@ import {
   dynamicImports,
   editShifts,
   importEdits,
+  importEditor,
   minifyFile,
   MODULE_PRELOAD_ERROR,
   stableChunks,
@@ -84,6 +85,16 @@ describe("importEdits", () => {
       `a=()=>__hamur_import("#hamur-chunk/0000000b"),b=()=>__hamur_import("#hamur-chunk/0000000a")`,
     )
     expect(rewrite(`import{x}from"/_hamur/chunk-bbbb2222.js"`)).toBe(`import{x}from"#hamur-chunk/0000000b"`)
+  })
+
+  test("an import() with options keeps them and gets a bare specifier, which bare() lists so the import map names it", () => {
+    const code = `a=()=>import("/_hamur/chunk-bbbb2222.js",{with:{}});b=()=>import("/_hamur/chunk-aaaa1111.js");import"/_hamur/client-entry-cccc3333.js"`
+    expect(rewrite(code)).toBe(
+      `a=()=>import("#hamur-chunk/0000000b",{with:{}});b=()=>__hamur_import("#hamur-chunk/0000000a");import"#hamur-chunk/entry"`,
+    )
+    const editor = importEditor(targets)
+    expect(editor.bare(code)).toEqual(["/_hamur/chunk-bbbb2222.js", "/_hamur/client-entry-cccc3333.js"])
+    expect(editor.dynamic(code)).toEqual(["/_hamur/chunk-aaaa1111.js"])
   })
 
   test("reads the imports the way a scan of every position does, a quote a literal closes included", () => {
@@ -706,6 +717,22 @@ describe("stableChunks", () => {
     expect(urls[about]).toBeDefined()
     expect(manifest.importMap![about]).toBeUndefined()
     expect(Object.keys(urls).length).toBeGreaterThan(Object.keys(manifest.importMap!).length)
+  }, 60_000)
+
+  test("every specifier a chunk keeps bare, as an import() with options does, is in the import map", async () => {
+    const { manifest, read, hamur } = await build({
+      ...PAGES,
+      "app/utils/lazy.ts": `export const lazy = () => "lazy";\n`,
+      "app/pages/lazy.ts": `export default async () => (await import("../utils/lazy.ts", {})).lazy();`,
+    })
+    const texts = await Promise.all(Object.values(hamur.chunkURLs!).map(read))
+    const bare = texts.flatMap((text) =>
+      [...text.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)"(#hamur-chunk\/[0-9a-z]+)"/g)].map(
+        ([, specifier]) => specifier!,
+      ),
+    )
+    expect(bare.length).toBeGreaterThan(0)
+    for (const specifier of bare) expect(manifest.importMap![specifier], specifier).toBe(hamur.chunkURLs![specifier]!)
   }, 60_000)
 
   test("the chunk graph is a file of its own in the import map, the entry holds none of it, and import() of a page preloads", async () => {
