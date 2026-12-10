@@ -860,13 +860,16 @@ if (!findWorkerd()) {
     }
   }, 120_000)
 
-  test('under notFoundMode "fuzzy" the pages under a not-found component leave the Worker and their files answer; a 404 below them shows the layout and that component', async () => {
+  test('under notFoundMode "fuzzy" the pages without params under a not-found component leave the Worker and their files answer; a 404 below them shows the layout and that component', async () => {
     const app = await createApp(NOT_FOUND_DOCS, notFoundDocsConfig("cloudflare", "fuzzy"))
     let served: Awaited<ReturnType<typeof serveWorkerd>> | undefined
     try {
       await linkPackages(app.root)
       const { report } = await build(await createContext({ rootDir: app.root }))
-      expect(report.routes.filter((route) => route.serverModule).map((route) => route.path)).toEqual(["/"])
+      expect(report.routes.filter((route) => route.serverModule).map((route) => route.path)).toEqual([
+        "/",
+        "/docs/:slug",
+      ])
       const code = await serverCode(app.root)
       const { pages, kept, missing } = NOT_FOUND_TEXTS
       expect([...pages, ...kept].map((text) => [text, code.includes(text)])).toEqual([
@@ -880,6 +883,8 @@ if (!findWorkerd()) {
         const answer = await fetch(`${served.origin}${path}`, html)
         expect([path, answer.status, (await answer.text()) === written]).toEqual([path, 200, true])
       }
+      const listed = await fetch(`${served.origin}/docs/b`, html)
+      expect([listed.status, (await listed.text()).includes("docs-slug-page-text b")]).toEqual([200, true])
       for (const path of ["/docs/zzz", "/docs/x/y"]) {
         const answer = await fetch(`${served.origin}${path}`, html)
         expect([path, answer.status, (await answer.text()).includes(missing)]).toEqual([path, 404, true])

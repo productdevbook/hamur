@@ -14,18 +14,17 @@ export const NOT_FOUND_DOCS = {
 export const notFoundDocsConfig = (preset: string, mode: "root" | "fuzzy") =>
   `export default { framework: "fake", preset: "${preset}", app: { notFoundMode: "${mode}" }, routeRules: { "/docs": { prerender: true }, "/docs/a": { prerender: true } } };`
 
-/** Text only the page modules of `NOT_FOUND_DOCS` hold, the text of its layout and not-found component, and the two as a 404 renders them. */
+/** Text only the file-only page modules of `NOT_FOUND_DOCS` hold, the text of the modules that stay (the page whose unlisted param the not-found component catches among them), and the 404 as it renders. */
 export const NOT_FOUND_TEXTS = {
-  pages: ["docs-index-page-text", "docs-a-page-text", "docs-slug-page-text"],
-  kept: ["docs-layout-text", "docs-not-found-text"],
+  pages: ["docs-index-page-text", "docs-a-page-text"],
+  kept: ["docs-slug-page-text", "docs-layout-text", "docs-not-found-text"],
   missing: "<main>docs-layout-text</main><p>docs-not-found-text</p>",
 }
 
-/** Each prerendered URL of `NOT_FOUND_DOCS` with its file under `.output/public`. */
+/** Each URL of a file-only page of `NOT_FOUND_DOCS` with its file under `.output/public`. */
 export const NOT_FOUND_FILES = [
   ["/docs", "docs/index.html"],
   ["/docs/a", "docs/a/index.html"],
-  ["/docs/b", "docs/b/index.html"],
 ] as const
 
 /** The code of every module of the server build under `root`, its `node_modules` left out. */

@@ -144,7 +144,7 @@ test('under notFoundMode "fuzzy" a page whose not-found component shows in its O
   expect(kept).toEqual([{ path: "/shop", reason: "a URL below it that matches no page renders it" }])
 })
 
-test("a page with dynamicParams = false whose 404 a not-found component shows leaves the bundle; the pages above it stay", async () => {
+test("a page with dynamicParams = false whose unlisted param a not-found component catches stays, with the pages above it; without one it leaves", async () => {
   const files = (boundary: boolean) => ({
     ...PAGES,
     "app/pages/guide.ts": `export default () => "guide";`,
@@ -160,7 +160,14 @@ test("a page with dynamicParams = false whose 404 a not-found component shows le
     const { records, kept } = await fileOnlyRecords(hamur, written("/guide", "/guide/a"), false)
     expect([boundary, [...records].map((route) => route.path).sort(), kept]).toEqual(
       boundary
-        ? [true, ["/guide/:slug"], [{ path: "/guide", reason: "a 404 below it renders it" }]]
+        ? [
+            true,
+            [],
+            [
+              { path: "/guide", reason: "a page below it stays in the server bundle" },
+              { path: "/guide/:slug", reason: "a 404 of an unlisted param renders it" },
+            ],
+          ]
         : [false, ["/guide", "/guide/:slug"], []],
     )
     await app.cleanup()

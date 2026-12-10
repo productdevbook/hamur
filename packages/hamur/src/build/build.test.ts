@@ -263,7 +263,7 @@ for (const preset of ["bun", "node"] as const)
   }, 120_000)
 
 for (const mode of ["root", "fuzzy"] as const)
-  test(`under notFoundMode "${mode}" the pages under a not-found component leave the bundle and answer their files; a 404 below them shows the layout and that component`, async () => {
+  test(`under notFoundMode "${mode}" the pages without params under a not-found component leave the bundle and answer their files; a 404 below them shows the layout and that component`, async () => {
     app = await createApp(NOT_FOUND_DOCS, notFoundDocsConfig("bun", mode))
     await linkPackages(app.root)
     const { report } = await build(await createContext({ rootDir: app.root }))
@@ -272,7 +272,7 @@ for (const mode of ["root", "fuzzy"] as const)
       "/": true,
       "/docs": false,
       "/docs/a": false,
-      "/docs/:slug": false,
+      "/docs/:slug": true,
     })
     const code = await serverCode(app.root)
     const { pages, kept, missing } = NOT_FOUND_TEXTS
@@ -288,6 +288,8 @@ for (const mode of ["root", "fuzzy"] as const)
         const answer = await fetch(`${served.origin}${path}`, html)
         expect([path, answer.status, (await answer.text()) === written]).toEqual([path, 200, true])
       }
+      const listed = await fetch(`${served.origin}/docs/b`, html)
+      expect([listed.status, (await listed.text()).includes("docs-slug-page-text b")]).toEqual([200, true])
       const unlisted = await fetch(`${served.origin}/docs/zzz`, html)
       expect([unlisted.status, (await unlisted.text()).includes(missing)]).toEqual([404, true])
       const unmatched = await fetch(`${served.origin}/docs/x/y`, html)
