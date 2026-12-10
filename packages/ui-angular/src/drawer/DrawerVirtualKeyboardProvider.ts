@@ -1,4 +1,11 @@
-import { DestroyRef, Directive, Injector, OnInit, afterNextRender, inject } from '@angular/core'
+import {
+  DestroyRef,
+  Directive,
+  Injector,
+  type OnInit,
+  afterNextRender,
+  inject,
+} from '@angular/core'
 import { drawerPrimitive, drawerVirtualKeyboard, nearestDrawer } from '@hamur/ui-dom/drawer'
 import { injectRoot, instanceOf } from '../internals/primitive'
 
