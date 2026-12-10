@@ -3,6 +3,8 @@
  * `scripts/og/brand.ts` writes to `/brand/`), the clear space and the smallest sizes, the colors,
  * the type, the project's images, and how to use them.
  */
+import { useHead } from '@hamur/adapter-react'
+import { Button } from '@hamur/ui-react/button'
 import { useEffect, useState, type ReactNode } from 'react'
 import { frameworks } from '../../../ui-showcase/src/site'
 import { DocsLayout, useFrameworkParam, type TocItem } from '../components/DocsLayout'
@@ -24,13 +26,8 @@ import '../lib/info-pages.css'
 const DESCRIPTION =
   'The hamur logo and mark, the colors, the type and the project images, to copy or download.'
 
-export const meta = () => [
-  { title: 'Brand · hamur' },
-  { name: 'description', content: DESCRIPTION },
-]
-
-/** What the page shares when its link is posted (`root.tsx`). */
-export const handle = { share: { title: 'Brand', text: DESCRIPTION } }
+/** What the page shares when its link is posted (`app.tsx`). */
+export const meta = { share: { title: 'Brand', text: DESCRIPTION } }
 
 const TOC: TocItem[] = [
   { id: 'logo', label: 'Logo' },
@@ -175,13 +172,14 @@ function Smallest({ asset, size, note }: { asset: BrandAsset; size: number; note
 }
 
 export default function Brand() {
+  useHead({ title: 'Brand · hamur', meta: [{ name: 'description', content: DESCRIPTION }] })
   const [fw, setFramework] = useFrameworkParam()
   const [copied, copy] = useCopied()
   const label = (key: string, idle: string) =>
     copied?.key === key ? (copied.ok ? 'Copied' : 'Could not copy') : idle
   const swatch = (name: string, hex: string, key: string) => (
     <li key={key}>
-      <button
+      <Button
         type="button"
         className="ip-swatch"
         onClick={() => copy(key, () => copyText(hex))}
@@ -190,7 +188,7 @@ export default function Brand() {
         <span className="ip-chip" style={{ background: hex }} aria-hidden="true" />
         <span className="ip-swatch-name">{name}</span>
         <span className="ip-swatch-hex">{label(key, hex)}</span>
-      </button>
+      </Button>
     </li>
   )
 
@@ -231,13 +229,13 @@ export default function Brand() {
                       <b>{BRAND_NAMES[asset]}</b> {GROUNDS[ground].label.toLowerCase()}
                     </p>
                     <div className="u-row ip-tile-actions">
-                      <button
+                      <Button
                         type="button"
                         className="u-btn"
                         onClick={() => copy(`svg-${key}`, () => copyText(brandSvg(asset, ground)))}
                       >
                         {label(`svg-${key}`, 'Copy SVG')}
-                      </button>
+                      </Button>
                       <a className="u-btn" href={brandFile(asset, ground, 'svg')} download>
                         Download SVG
                       </a>

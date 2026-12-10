@@ -1,16 +1,16 @@
 /**
- * `/components` (the Components board of 2026-11-05) in the docs shell: every page of
- * `lib/pages.ts`, filtered by name, one section per group in the boards' order, a card per page
+ * `/components` in the docs shell: every page of
+ * `lib/pages.ts`, filtered by name, one section per group, a card per page
  * with its part count from `scripts/ui/reports/docs/index.json` (left out when the data has none). The locked
  * components close the page under "Coming". `?q=` fills the filter (the not-found page's search
  * lands here). A card's thumbnail is the component's cover drawing; hovering or focusing the card
  * opens its technical sheet in a Preview Card (`lib/anatomy.generated.ts`, from
  * `scripts/anatomy/build.mjs`), both in the framework's colour.
  */
+import { useData, useHead, useRoute } from '@hamur/adapter-react'
 import { Input } from '@hamur/ui-react/input'
 import { PreviewCard } from '@hamur/ui-react/preview-card'
 import { useEffect, useState, type CSSProperties } from 'react'
-import { useLoaderData, useSearchParams } from 'react-router'
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
 import {
   DocsLayout,
@@ -18,28 +18,17 @@ import {
   type RailLink,
   type TocItem,
 } from '../components/DocsLayout'
-import { loadIndex } from '../lib/data'
 import { anatomy } from '../lib/anatomy.generated'
 import { coming, groups, pages, type DocPage } from '../lib/pages'
 import { hrefOf } from '../lib/sections'
 import '../lib/info-pages.css'
 import '../lib/anatomy.css'
+import type { ComponentsData } from './components.load'
 
 const DESCRIPTION = `${pages.length} unstyled, accessible components for React, Vue, Svelte, Solid and Angular, by group.`
 
-export const meta = () => [
-  { title: 'Components · hamur' },
-  { name: 'description', content: DESCRIPTION },
-]
-
-/** What the page shares when its link is posted (`root.tsx`). */
-export const handle = { share: { title: 'Components', text: DESCRIPTION } }
-
-/** Each page's part count, from the generated API. */
-export async function loader() {
-  const index = await loadIndex()
-  return { parts: Object.fromEntries(index.map((r) => [r.id, r.parts])) as Record<string, number> }
-}
+/** What the page shares when its link is posted (`app.tsx`). */
+export const meta = { share: { title: 'Components', text: DESCRIPTION } }
 
 const LINKS: RailLink[] = [
   { href: '/compare/dialog', label: 'Compare frameworks', icon: 'code' },
@@ -53,12 +42,13 @@ const LINKS: RailLink[] = [
 const groupId = (name: string) => `g-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 
 export default function Components() {
-  const { parts } = useLoaderData<typeof loader>()
+  const { parts } = useData<ComponentsData>()
+  useHead({ title: 'Components · hamur', meta: [{ name: 'description', content: DESCRIPTION }] })
   const [fw, setFramework] = useFrameworkParam()
-  const [params] = useSearchParams()
+  const { query: search } = useRoute()
   const [query, setQuery] = useState('')
   // The prerendered page has no query string: `?q=` is read once the page has hydrated.
-  const initial = params.get('q')
+  const initial = typeof search.q === 'string' ? search.q : null
   useEffect(() => {
     if (initial) setQuery(initial)
   }, [initial])

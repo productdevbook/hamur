@@ -1,16 +1,15 @@
+import { Link, useHead, useRouter } from '@hamur/adapter-react'
 import { useEffect } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { DocsLayout, useFrameworkParam } from '../components/DocsLayout'
-import { pages } from '../lib/pages'
-
-export const meta = () => [{ title: 'Docs · hamur' }]
+import { DocsLayout, useFrameworkParam } from '../../components/DocsLayout'
+import { pages } from '../../lib/pages'
 
 /**
  * `/docs?component=<id>&framework=<f>`, the showcase's form of a docs address: moves to
  * `/docs/<id>/`, which redirects again when the id is an example on another page.
  */
 export default function DocsIndex() {
-  const navigate = useNavigate()
+  useHead({ title: 'Docs · hamur' })
+  const { navigate } = useRouter()
   const [fw, setFramework] = useFrameworkParam()
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)

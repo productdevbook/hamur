@@ -1,22 +1,16 @@
 /**
- * `/privacy` (the Privacy board of 2026-11-05) in the docs shell: what the site stores, in plain
- * words, and the terms (`#terms`). The text is the showcase's `src/pages/privacy.ts`, which
- * described the same worker and the same forms, without the name vote; the board gives the
- * layout, the three facts and the rail. No date.
+ * `/privacy` in the docs shell: what the site stores, in plain words, and the terms (`#terms`).
+ * No date.
  */
+import { useHead } from '@hamur/adapter-react'
 import type { ReactNode } from 'react'
 import { DocsLayout, useFrameworkParam, type TocItem } from '../components/DocsLayout'
 import '../lib/info-pages.css'
 
 const DESCRIPTION = 'What the site stores when you apply for early access, and the terms.'
 
-export const meta = () => [
-  { title: 'Privacy and terms · hamur' },
-  { name: 'description', content: DESCRIPTION },
-]
-
-/** What the page shares when its link is posted (`root.tsx`). */
-export const handle = { share: { title: 'Privacy and terms', text: DESCRIPTION } }
+/** What the page shares when its link is posted (`app.tsx`). */
+export const meta = { share: { title: 'Privacy and terms', text: DESCRIPTION } }
 
 const TOC: TocItem[] = [
   { id: 'stored', label: 'What we store' },
@@ -43,6 +37,10 @@ function Section({ id, title, children }: { id: string; title: string; children:
 }
 
 export default function Privacy() {
+  useHead({
+    title: 'Privacy and terms · hamur',
+    meta: [{ name: 'description', content: DESCRIPTION }],
+  })
   const [fw, setFramework] = useFrameworkParam()
   return (
     <DocsLayout framework={fw} onFrameworkChange={setFramework} toc={TOC}>
