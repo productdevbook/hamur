@@ -4,6 +4,10 @@
       "min": 63655,
       "gzip": 20056
     },
+    "agent-avatar": {
+      "min": 51683,
+      "gzip": 17641
+    },
     "alert-dialog": {
       "min": 134171,
       "gzip": 38959
@@ -478,6 +482,10 @@
       "min": 65766,
       "gzip": 20697
     },
+    "agent-avatar": {
+      "min": 51404,
+      "gzip": 17711
+    },
     "alert-dialog": {
       "min": 140667,
       "gzip": 41134
@@ -948,6 +956,10 @@
       "min": 69144,
       "gzip": 20835
     },
+    "agent-avatar": {
+      "min": 56038,
+      "gzip": 18450
+    },
     "alert-dialog": {
       "min": 144633,
       "gzip": 40983
@@ -1417,6 +1429,10 @@
     "accordion": {
       "min": 76232,
       "gzip": 22556
+    },
+    "agent-avatar": {
+      "min": 59656,
+      "gzip": 19790
     },
     "alert-dialog": {
       "min": 156810,
@@ -1892,6 +1908,10 @@
       "min": 65337,
       "gzip": 20464
     },
+    "agent-avatar": {
+      "min": 53926,
+      "gzip": 18251
+    },
     "alert-dialog": {
       "min": 140518,
       "gzip": 40815
@@ -2365,6 +2385,10 @@
     "accordion": {
       "min": 69261,
       "gzip": 21407
+    },
+    "agent-avatar": {
+      "min": 58458,
+      "gzip": 19380
     },
     "alert-dialog": {
       "min": 140943,
