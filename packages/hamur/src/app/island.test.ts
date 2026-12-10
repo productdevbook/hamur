@@ -67,7 +67,7 @@ test("an island renders as its own root with the props the browser parses, under
   expect(renderedIslands(app)).toEqual({
     keys: ["islands/Counter", "island-directives/visible"],
     lazy: [],
-    head: ['<link rel="stylesheet" href="/x.css">', '<link rel="stylesheet" href="/x.css">'],
+    head: ['<link rel="stylesheet" href="/x.css">'],
   })
   expect(renderedIslands(appContext())).toBeUndefined()
 })
@@ -394,7 +394,7 @@ test("on a fully hydrated page an island of another library renders through it, 
   markIsland(Own, "islands/Own")
   const chart = renderIsland(app, "a", Chart, { n: 1 })
   expect(await chart.html).toBe("<i>solid</i>")
-  expect(renderedIslands(app)?.keys).toEqual(["islands/solid/Chart"])
+  expect(renderedIslands(app)?.keys).toEqual(["islands/solid/Chart", "island-libraries/solid"])
   expect(() => renderIsland(app, "b", Own, {})).toThrow(
     diagnostic(
       "HAMUR_E3034",

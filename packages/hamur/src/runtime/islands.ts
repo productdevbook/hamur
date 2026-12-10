@@ -180,7 +180,7 @@ export async function hydrateElement(
   if (!specifier) return
   const on = el.getAttribute("on") ?? "load"
   // An element the page made after a navigation holds no server HTML, so it is mounted whatever its directive.
-  const fresh = !el.hasAttribute("ssr")
+  const fresh = el.getAttribute("ssr") === null
   // The server HTML shows these props: an island hydrates with them, and a later change of the attribute is an update.
   const initial = el.getAttribute("props")
   // Read as the element connects, before any island hydrates and changes the nodes inside its slot.
