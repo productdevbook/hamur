@@ -360,13 +360,17 @@ browserDescribe("html islands of preact and svelte", () => {
   )
 })
 
+/** The `islands-react-hosts` fixture imports its own packages as `@acme/solid-kit` and `@acme/multi-kit`. */
+async function linkReactHostsKits(root: string) {
+  await mkdir(join(root, "node_modules/@acme"), { recursive: true })
+  await symlink(join(root, "packages/solid-kit"), join(root, "node_modules/@acme/solid-kit"))
+  await symlink(join(root, "packages/multi-kit"), join(root, "node_modules/@acme/multi-kit"))
+}
+
 browserDescribe("a react app hosting islands of six other libraries", () => {
   let server: Awaited<ReturnType<typeof previewFixture>> | undefined
   beforeAll(async () => {
-    server = await previewFixture("islands-react-hosts", "islands-react-hosts", async (root) => {
-      await mkdir(join(root, "node_modules/@acme"), { recursive: true })
-      await symlink(join(root, "packages/solid-kit"), join(root, "node_modules/@acme/solid-kit"))
-    })
+    server = await previewFixture("islands-react-hosts", "islands-react-hosts", linkReactHostsKits)
   }, SERVER_TIMEOUT)
   afterAll(() => server?.stop())
   const target = { label: "islands-react-hosts", origin: () => server!.origin, output: () => server?.output() ?? "" }
@@ -396,6 +400,17 @@ browserDescribe("a react app hosting islands of six other libraries", () => {
     await waitHydrated(page, "kit-counter", "Kit 7")
     expect(page.problems()).toEqual([])
   })
+
+  browserTest(
+    "one package's React file hydrates in the page and its Solid file in a Solid island",
+    target,
+    async (page) => {
+      await page.goto("/multi")
+      await waitHydrated(page, "multi-react", "Multi React 1")
+      await waitHydrated(page, "multi-solid", "Multi Solid 2")
+      expect(page.problems()).toEqual([])
+    },
+  )
 
   browserTest("new props from the React page reach the Vue island, which keeps its state", target, async (page) => {
     await page.goto("/")
@@ -480,6 +495,22 @@ browserDescribe("a react app hosting Angular islands of a layer beside it, on an
         ),
       (selected) => selected === "true",
       "the tabs to switch",
+    )
+    expect(page.problems()).toEqual([])
+  })
+
+  browserTest("a field a package class sets from its base constructor survives hydration", target, async (page) => {
+    await page.goto("/examples/DefineFields")
+    await page.waitFor(
+      () =>
+        page.evaluate<string | null>(
+          `(() => { const button = document.getElementById("fields-count"); if (!button) return null; button.click(); return button.textContent; })()`,
+        ),
+      (text) => text !== null && text !== "Count 0",
+      "the island to hydrate",
+    )
+    expect(await page.evaluate<string | null>(`document.getElementById("fields-label")?.textContent ?? null`)).toBe(
+      "Set from the base constructor",
     )
     expect(page.problems()).toEqual([])
   })
@@ -886,10 +917,7 @@ browserDescribe("a link whose click handler prevents the default, inside an isla
   let react: Awaited<ReturnType<typeof previewFixture>> | undefined
   beforeAll(async () => {
     html = await previewFixture("islands-host-html", "islands-prevented-html")
-    react = await previewFixture("islands-react-hosts", "islands-prevented-react", async (root) => {
-      await mkdir(join(root, "node_modules/@acme"), { recursive: true })
-      await symlink(join(root, "packages/solid-kit"), join(root, "node_modules/@acme/solid-kit"))
-    })
+    react = await previewFixture("islands-react-hosts", "islands-prevented-react", linkReactHostsKits)
   }, SERVER_TIMEOUT)
   afterAll(async () => {
     await html?.stop()
