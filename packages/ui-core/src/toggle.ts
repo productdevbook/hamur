@@ -173,7 +173,7 @@ const toggleOptions = /* @__PURE__ */ defineOptions({
   }),
 })
 
-interface ToggleView {
+export interface ToggleView {
   readonly pressed: boolean
   readonly pending?: boolean
   readonly actionError?: unknown
