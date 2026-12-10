@@ -4442,8 +4442,8 @@ export const DIAGNOSTICS = {
       'tsconfig.json does not reference .hamur/tsconfig.islands-<library>.json; add { "path": "./.hamur/tsconfig.islands-<library>.json" } to its references, so the editor checks app/islands/<library>/ as <Library>',
     ],
     cause:
-      "The app's `tsconfig.json` has `references` but lists no project of an island library, so the editor reads the library folder with the framework's types.",
-    fix: "Add the project the message names to the references of `tsconfig.json`.",
+      "The app's solution `tsconfig.json` (`\"files\": []`) has `references` but lists no project of an island library, so the editor reads the library folder with the framework's types.",
+    fix: "Add the project the message names to the references of `tsconfig.json`. A `tsconfig.json` that lists files of its own cannot reference it (the project is not composite); leave it out, `hamur typecheck` checks it anyway.",
   },
   HAMUR_W1359: {
     title: "A stream rule matches a page that holds a foreign island",

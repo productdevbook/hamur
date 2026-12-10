@@ -19,7 +19,7 @@ import {
   type DoorTable,
 } from "./functions.ts"
 import { jsxOf } from "./source-scan.ts"
-import { fromRealPath, namespaceFile, namespacePath, realPath } from "./paths.ts"
+import { fromRealPath, namespaceFile, namespacePath, realPath, realPathOf } from "./paths.ts"
 import { ENV_PRIVATE, ENV_PUBLIC } from "./env.ts"
 import { AUTHZ_POLICIES_MODULE } from "./authz.ts"
 import type { ChainStep } from "./transform-chain.ts"
@@ -517,7 +517,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     try {
       file = appPath(Bun.resolveSync(target, resolveDir))
     } catch {
-      file = islandByStem(target, resolveDir)
+      file = islandByStem(target, resolveDir) ?? islandByName(target)
     }
     resolutions.set(key, file)
     return file
@@ -535,6 +535,16 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       }
       if (islandFiles().get(found)?.library !== undefined) return found
     }
+    return undefined
+  }
+
+  /** An island's name is the same whatever root holds its file, so `#app/islands/vue/Chart` names the island of a layer's folder when the app's has none. */
+  function islandByName(target: string): string | undefined {
+    if (!isAbsolute(target)) return undefined
+    const real = realPathOf(target)
+    for (const entry of islandFiles().values())
+      if (entry.library !== undefined && srcDirs.some((dir) => realPathOf(join(dir, "islands", entry.name)) === real))
+        return entry.file
     return undefined
   }
 

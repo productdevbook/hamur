@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { mkdir, readFile, symlink, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { buildFixture, type Fixture } from "../utils/app.ts"
 
@@ -82,6 +83,11 @@ describe("island libraries · a React app hosting six other libraries", () => {
     expect(html).toMatch(new RegExp(`${islandTag("solid/Badge", "solid").source}[\\s\\S]*?>Layer 0</button>`))
   })
 
+  test("an app page imports an island of a layer's library folder by the app's own #app specifier", async () => {
+    const html = plain(await app.html("/layer-island"))
+    expect(html).toMatch(new RegExp(`${islandTag("solid/Badge", "solid").source}[\\s\\S]*?>Shared 0</button>`))
+  })
+
   test("the page preloads the islands runtime and its eager islands' library chunks; a page without islands neither", async () => {
     const html = await app.html("/")
     const map = importMap(html)
@@ -121,7 +127,7 @@ describe("island libraries · a React app hosting six other libraries", () => {
         exclude?: string[]
       }
     const solid = await read("tsconfig.islands-solid.json")
-    expect(solid.compilerOptions.jsxImportSource).toBe("solid-js")
+    expect(solid.compilerOptions.jsxImportSource).toBe("@solidjs/web")
     expect(solid.include).toEqual(["../app/islands/solid", "../layers/base/app/islands/solid", "./types"])
     expect(solid.compilerOptions.paths["#app/islands/solid/*"]).toBeUndefined()
     expect(solid.compilerOptions.paths["#app/islands/vue/*"]).toEqual(["./islands/vue/*"])
@@ -283,4 +289,33 @@ describe("island libraries · the build refuses", () => {
       }),
     ).rejects.toThrow("HAMUR_E1357")
   }, 120_000)
+})
+
+describe("island libraries · a project root reached through a symlink", () => {
+  let app: Fixture
+  let home = ""
+
+  beforeAll(async () => {
+    home = await mkdtemp(join(tmpdir(), "hamur-island-link-"))
+    await mkdir(join(home, "real"))
+    await symlink(join(home, "real"), join(home, "tmp"))
+    const saved = process.env.TMPDIR
+    process.env.TMPDIR = join(home, "tmp")
+    try {
+      app = await buildFixture(FIXTURE, { prepare: linkKit })
+    } finally {
+      if (saved === undefined) delete process.env.TMPDIR
+      else process.env.TMPDIR = saved
+    }
+  }, 240_000)
+  afterAll(async () => {
+    await app?.close()
+    await rm(home, { recursive: true, force: true })
+  })
+
+  test("an app page imports an island of a layer's library folder by the app's own #app specifier", async () => {
+    expect(app.root.startsWith(join(home, "tmp"))).toBe(true)
+    const html = plain(await app.html("/layer-island"))
+    expect(html).toMatch(new RegExp(`${islandTag("solid/Badge", "solid").source}[\\s\\S]*?>Shared 0</button>`))
+  })
 })
