@@ -1,9 +1,10 @@
+import type { ChangeAction } from './action'
 import { fieldValidityMapping, isEligibleInput } from './field'
 import type { RegisteredInputs } from './field'
 import { REASONS } from './events'
 import type { ChangeEventDetails } from './events'
 import { defineOptions, definePrimitive, fieldControl, opt } from './primitive'
-import type { FieldState, ResolvedOptions } from './primitive'
+import type { ChangeDetails, FieldState, ResolvedOptions } from './primitive'
 import type { Props } from './props'
 import type { PartTree } from './primitive'
 
@@ -15,6 +16,14 @@ const EMPTY: readonly string[] = []
 
 export interface CheckboxGroupState {
   disabled: boolean
+}
+
+/** The state `valueChangeAction` adds (decision 210). */
+export interface CheckboxGroupActionState {
+  /** Whether a `valueChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last run failed, until the next change starts. */
+  actionError: unknown
 }
 
 export const checkboxGroupStateAttributes = fieldValidityMapping
@@ -228,12 +237,25 @@ export function getNextCheckboxGroupValue(
 }
 
 const groupOptions = /* @__PURE__ */ defineOptions({
-  value: /* @__PURE__ */ opt.value<string[], typeof REASONS.none>({
-    controlled: true,
-    default: EMPTY as string[],
-    nullDefault: true,
-    reasons: [REASONS.none],
-    doc: 'Names of the checkboxes in the group that should be ticked.',
+  value: /* @__PURE__ */ opt.action(
+    /* @__PURE__ */ opt.value<string[], typeof REASONS.none>({
+      controlled: true,
+      default: EMPTY as string[],
+      nullDefault: true,
+      reasons: [REASONS.none],
+      doc: 'Names of the checkboxes in the group that should be ticked.',
+    }),
+  ),
+  valueChangeAction: /* @__PURE__ */ opt.value<
+    ChangeAction<string[], ChangeDetails<typeof REASONS.none>>
+  >({
+    action: true,
+    doc: 'An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the group shows the new value and has `data-pending`; when it rejects, the group shows the last confirmed value again.',
+  }),
+  onActionError: /* @__PURE__ */ opt.value<
+    (error: unknown, details: ChangeDetails<typeof REASONS.none>) => void
+  >({
+    doc: 'Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`.',
   }),
   allValues: /* @__PURE__ */ opt.value<string[]>({
     doc: 'Names of all checkboxes in the group. Use this when creating a parent checkbox.',
@@ -263,6 +285,8 @@ const groupState = () => ({
 /** The group's state as a checkbox reads it through its `group` key. */
 export interface CheckboxGroupView {
   readonly value: string[]
+  readonly pending?: boolean
+  readonly actionError?: unknown
   readonly status: Status
   readonly uncontrolled: readonly string[] | undefined
   readonly childIds: ReadonlyMap<string, readonly string[]>
@@ -376,8 +400,13 @@ export const checkboxGroupPrimitive = /* @__PURE__ */ definePrimitive({
         'aria-invalid': () => undefined,
         'data-disabled': (state, options) =>
           isCheckboxGroupDisabled(state as never, options) ? '' : undefined,
+        'data-pending': (state) => ((state as never as CheckboxGroupView).pending ? '' : undefined),
       },
-      state: (state, options) => ({ disabled: isCheckboxGroupDisabled(state as never, options) }),
+      state: (state, options) => ({
+        disabled: isCheckboxGroupDisabled(state as never, options),
+        pending: (state as never as CheckboxGroupView).pending === true,
+        actionError: (state as never as CheckboxGroupView).actionError,
+      }),
     }),
   }),
 })
@@ -397,6 +426,7 @@ export const checkboxGroupDocs = {
       options: true,
       attributes: {
         'data-disabled': 'Present when the checkbox group is disabled.',
+        'data-pending': 'Present while a `valueChangeAction` run is pending or waiting.',
       },
       internal: [
         'data-touched',

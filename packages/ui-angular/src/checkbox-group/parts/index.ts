@@ -10,6 +10,7 @@ import { primitive as PRIMITIVE } from '@hamur/ui-core/checkbox-group/primitive'
 import type { ClassNameInput, StyleInput } from '../../internals/hostProps'
 import { injectPart, providePrimitive } from '../../internals/primitive'
 import { injectFormControl } from '../../internals/primitiveForm'
+import { actionTransform } from '../../internals/actionTransform'
 import { injectCheckboxGroup, injectCheckboxGroupContext } from '../checkboxGroupParts'
 
 type Options = OptionsOf<PrimitiveOptions<typeof PRIMITIVE>>
@@ -33,6 +34,7 @@ export type CheckboxGroupState = SlotStateOf<typeof PRIMITIVE, 'root'>
     '[attr.role]': "part.attr('role')",
     '[attr.aria-invalid]': "part.attr('aria-invalid')",
     '[attr.data-disabled]': "part.attr('data-disabled')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.id]': 'part.id()',
   },
 })
@@ -40,6 +42,15 @@ export class CheckboxGroup {
   /** Names of the checkboxes in the group that should be ticked. */
   readonly value = input<NonNullable<Options['value']> | undefined>(undefined)
   readonly defaultValue = input<NonNullable<Options['value']> | undefined>(undefined)
+  /** An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the group shows the new value and has `data-pending`; when it rejects, the group shows the last confirmed value again. */
+  readonly valueChangeAction = input<
+    NonNullable<Options['valueChangeAction']> | undefined,
+    NonNullable<Options['valueChangeAction']> | undefined
+  >(undefined, {
+    transform: actionTransform<NonNullable<Options['valueChangeAction']> | undefined>(),
+  })
+  /** Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`. */
+  readonly onActionError = input<NonNullable<Options['onActionError']> | undefined>(undefined)
   /** Names of all checkboxes in the group. Use this when creating a parent checkbox. */
   readonly allValues = input<NonNullable<Options['allValues']> | undefined>(undefined)
   /** Whether the component should ignore user interaction. */

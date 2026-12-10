@@ -1,7 +1,12 @@
 import { createComponent, createEffect, createRenderEffect, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { checkboxGroupPrimitive, checkboxGroupTags } from '@hamur/ui-core/checkbox-group'
-import type { ChangeEventDetails as CoreChangeEventDetails, FieldRootState } from '@hamur/ui-core'
+import type {
+  ActionDetails,
+  ChangeEventDetails as CoreChangeEventDetails,
+  CheckboxGroupActionState,
+  FieldRootState,
+} from '@hamur/ui-core'
 import { CheckboxGroupFieldLink } from '@hamur/ui-dom/checkbox-group'
 import { fieldStateOf } from '@hamur/ui-dom/primitive/fieldControl'
 import type { PartProps } from '../internals/Element'
@@ -62,7 +67,7 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
   return createComponent(parts.Root, props as never)
 }
 
-export interface CheckboxGroupState extends FieldRootState {
+export interface CheckboxGroupState extends FieldRootState, CheckboxGroupActionState {
   /**
    * Whether the component should ignore user interaction.
    */
@@ -97,6 +102,21 @@ export interface CheckboxGroupProps
    */
   onValueChange?:
     | ((value: string[], eventDetails: CheckboxGroupChangeEventDetails) => void)
+    | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the group shows the new value and has `data-pending`;
+   * when it rejects, the group shows the last confirmed value again.
+   */
+  valueChangeAction?:
+    | ((value: string[], eventDetails: ActionDetails<CheckboxGroupChangeEventDetails>) => unknown)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?:
+    | ((error: unknown, eventDetails: CheckboxGroupChangeEventDetails) => void)
     | undefined
   /**
    * Names of all checkboxes in the group. Use this when creating a parent checkbox.

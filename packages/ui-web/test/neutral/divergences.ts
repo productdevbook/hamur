@@ -116,6 +116,15 @@ export const noRender = [
   '<Checkbox.Root /> with the React 17 id fallback > drops an explicit id when the prop is removed (nativeButton=true)',
   '<Checkbox.Root /> with the React 17 id fallback > wires parent aria-controls once the fallback ids are assigned (nativeButton=false)',
   '<Checkbox.Root /> with the React 17 id fallback > wires parent aria-controls once the fallback ids are assigned (nativeButton=true)',
+  '<CheckboxGroup /> > Field > ignores a disabled required checkbox when validating the group',
+  '<CheckboxGroup /> > Field > revalidates when the controlled value changes externally',
+  '<CheckboxGroup /> > Field > validates with the group value when toggling the parent checkbox',
+  '<CheckboxGroup /> > Field.Label > keeps checkbox ids unique in a shared Field.Root during SSR (nativeButton=false)',
+  '<CheckboxGroup /> > Field.Label > keeps checkbox ids unique in a shared Field.Root during SSR (nativeButton=true)',
+  '<CheckboxGroup /> > Field.Label > keeps checkbox ids unique when the group shares one Field.Root (nativeButton=false)',
+  '<CheckboxGroup /> > Field.Label > keeps checkbox ids unique when the group shares one Field.Root (nativeButton=true)',
+  '<CheckboxGroup /> > Field.Label > keeps ids unique without allValues in a shared Field.Root (nativeButton=false)',
+  '<CheckboxGroup /> > Field.Label > keeps ids unique without allValues in a shared Field.Root (nativeButton=true)',
   '<Field.Control /> > avoids rerendering for uncontrolled input changes',
   '<Field.Control /> > renders once per keystroke for controlled input changes',
   '<Field.Control /> > sets filled state from a controlled value on a custom element',
@@ -201,6 +210,7 @@ export const customElementRef = [
   '<Avatar.Fallback /> > Base UI component API > ref > attaches the ref',
   '<Avatar.Root /> > Base UI component API > ref > attaches the ref',
   '<Checkbox.Root /> > Base UI component API > ref > attaches the ref',
+  '<CheckboxGroup /> > Base UI component API > ref > attaches the ref',
   '<Field.Description /> > Base UI component API > ref > attaches the ref',
   '<Field.Error /> > Base UI component API > ref > attaches the ref',
   '<Field.Item /> > Base UI component API > ref > attaches the ref',
@@ -273,6 +283,13 @@ export const partWaitsForRoot = [
 export const serverRendering = [
   ' > server-side rendering > ',
   '<Avatar.Image /> > prop: keepMounted > renders the image in the server HTML and resolves cached images on hydration',
+  '<CheckboxGroup /> > Field.Label > associates Field.Label with a grouped Checkbox during SSR (nativeButton=false, parent=false)',
+  '<CheckboxGroup /> > Field.Label > associates Field.Label with a grouped Checkbox during SSR (nativeButton=false, parent=true)',
+  '<CheckboxGroup /> > Field.Label > associates Field.Label with a grouped Checkbox during SSR (nativeButton=true, parent=false)',
+  '<CheckboxGroup /> > Field.Label > associates Field.Label with a grouped Checkbox during SSR (nativeButton=true, parent=true)',
+  '<CheckboxGroup /> > Field.Label > labels the group rather than pointing Field.Label at one checkbox inside it',
+  '<CheckboxGroup /> > Field.Label > points parent aria-controls at the children once they register (nativeButton=false)',
+  '<CheckboxGroup /> > Field.Label > points parent aria-controls at the children once they register (nativeButton=true)',
   '<Field.Control /> > should sync focused state when autoFocus is used with SSR',
   '<Field.Root /> > does not set `aria-labelledby` during SSR when Field.Label is absent',
   '<Field.Root /> > falls back to a generated id when the control id is removed',
@@ -372,6 +389,10 @@ export const absentPartKeepsElement = [
   '<Form /> > prop: errors > removes errors for every field that changes within a single commit',
   '<Checkbox.Root /> > Form > clears external errors on change',
   '<Checkbox.Root /> > Form > triggers native HTML validation on submit',
+  '<CheckboxGroup /> > Field > keeps a required error while another required checkbox in the group is unchecked',
+  '<CheckboxGroup /> > Field > keeps validating the remaining required checkbox after a checked sibling unmounts',
+  '<CheckboxGroup /> > Field > validationMode=onBlur keeps the error until every required checkbox is ticked',
+  '<CheckboxGroup /> > Field > validationMode=onChange keeps the error until every required checkbox is ticked',
   '<Field.Error /> > prop: match > ignores empty Form error arrays',
   '<Field.Error /> > prop: match > ignores inherited Form error properties',
   '<Field.Error /> > prop: match > uses `match={false}` as the default slot for client validation errors',
@@ -405,6 +426,7 @@ export const absentPartKeepsElement = [
   '<Switch.Root /> > Form > clears external errors on change',
   '<Switch.Root /> > Form > triggers native HTML validation on submit',
   // Measured as in batch 35 (a `hidden` element read as absent): they pass.
+  '<CheckboxGroup /> > Form > clears a custom error when an inputless group becomes valid after submission',
   '<Field.Control /> > does not validate when a controlled value is reset to the initial value on blur',
   '<Field.Root /> > prop: validationMode > onBlur > revalidation > handles both `required` and `typeMismatch`',
   '<Field.Root /> > prop: validationMode > onBlur > should apply [data-field] style hooks to field components',
@@ -575,6 +597,9 @@ export const noHiddenInput = [
   // root, which holds the author's `id`.
   '<Checkbox.Root /> > Field > Field.Label > explicit association > when label and checkbox are siblings',
   '<Checkbox.Root /> > Field > Field.Label > implicit association > sets `for` on the label',
+  '<CheckboxGroup /> > Field > clears custom validity from disabled registered inputs when the group becomes valid',
+  '<CheckboxGroup /> > Field.Label > explicit association',
+  '<CheckboxGroup /> > Field.Label > implicit association',
   '<Field.Item /> > associates a Field.Item label with a parent checkbox',
   'useCheckboxGroupParent > does not select a child without an identifying value',
   'useCheckboxGroupParent > references the exposed child rather than its custom-id input without nativeButton',
@@ -636,6 +661,7 @@ export const noActionsRef = [
   '<Form /> > prop: actionsRef > targets only the current Strict Mode registration after name, id, and control replacement',
   '<Form /> > prop: actionsRef > validates a field when the `validate` method is called with the field name',
   '<Form /> > prop: actionsRef > validates the form when the `validate` method is called',
+  '<CheckboxGroup /> > Form > validates an initially empty group through the imperative action',
   '<Field.Root /> > prop: actionsRef > validates a logical field without a mounted control',
   '<Field.Root /> > prop: actionsRef > validates the current control value when the `validate` method is called',
   // They validate through `actionsRef.current.validate()`, which stays `null`.
@@ -680,6 +706,7 @@ export const noStateCallback = [
   '<Collapsible.Root /> > state callbacks > passes state to className and style callbacks',
   '<Switch.Root /> prop: checkedChangeAction > keeps actionError in the render state until the next change starts',
   '<Checkbox.Root /> prop: checkedChangeAction > keeps actionError in the render state until the next change starts',
+  '<CheckboxGroup /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
 ]
 
 /**
@@ -702,6 +729,7 @@ export const reactOnly = [
 export const noControlledMode = [
   '<Switch.Root /> prop: checkedChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Checkbox.Root /> prop: checkedChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<CheckboxGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Collapsible.Root /> > open state > does not change controlled open state without an external update',
   '<Collapsible.Panel /> > prop: hiddenUntilFound > re-collapses the panel when the open state never arrives',
   '<Collapsible.Panel /> > prop: hiddenUntilFound > re-collapses a keyframe panel when the open state never arrives',
@@ -764,6 +792,10 @@ export const reactPortal = [
   // The portaled radio is outside its RadioGroup and Field in the document, so it joins neither.
   // A checkbox or a Field portaled out of its group or Form joins neither: the submitted value
   // leaves it out, or the Form has no field.
+  '<CheckboxGroup /> > Form values > includes a group fully portaled outside the form element',
+  '<CheckboxGroup /> > Form values > includes a context-portaled checkbox without native form association',
+  '<CheckboxGroup /> > Form values > includes a portaled checkbox explicitly associated with the Form',
+  '<CheckboxGroup /> > Form > validates and focuses required portaled checkboxes within the form',
   '<Form /> > keeps the registration-order focus fallback stable across disconnected trees',
 ]
 
@@ -839,6 +871,7 @@ export const composedPathRouting = [
  */
 const absentPartKeepsElementInBrowser = [
   '<Avatar.Image /> > animations > applies data-ending-style before unmount',
+  '<CheckboxGroup /> > Form > focuses the first checkbox when the field receives an error from Form',
 ]
 
 /** The divergences of a jsdom run. */
