@@ -14,6 +14,8 @@ import type { PartTree } from '@hamur/ui-core/primitive/index'
 type GroupFlags = ResolvedOptions<typeof toggleGroupOptions>
 interface GroupView extends ToggleGroupStateInit {
   readonly value: readonly string[]
+  readonly pending?: boolean
+  readonly actionError?: unknown
 }
 
 const on = (flag: boolean) => (flag ? '' : undefined)
@@ -67,11 +69,14 @@ export const toggleGroupPrimitive = /* @__PURE__ */ definePrimitive({
         'data-disabled': (state, options) => on(isToggleGroupDisabled(state, options)),
         'data-orientation': (_, options) => options.orientation,
         'data-multiple': (_, options) => on(options.multiple),
+        'data-pending': (state) => on((state as unknown as GroupView).pending === true),
       },
       state: (state, options) => ({
         disabled: isToggleGroupDisabled(state, options),
         multiple: options.multiple,
         orientation: options.orientation,
+        pending: (state as unknown as GroupView).pending === true,
+        actionError: (state as unknown as GroupView).actionError,
       }),
     }),
   }),
@@ -95,6 +100,7 @@ export const toggleGroupDocs = {
         'data-orientation': 'Indicates the orientation of the toggle group.',
         'data-multiple':
           'Present when the toggle group allows multiple buttons to be in the pressed state at the same time.',
+        'data-pending': 'Present while a `valueChangeAction` run is pending or waiting.',
       },
       props: {
         defaultValue: {

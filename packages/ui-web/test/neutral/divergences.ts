@@ -232,6 +232,7 @@ export const customElementRef = [
   '<Slider.Indicator /> > Base UI component API > ref > attaches the ref',
   '<Slider.Thumb /> > Base UI component API > ref > attaches the ref',
   '<OTPField.Root /> > Base UI component API > ref > attaches the ref',
+  '<ToggleGroup /> > Base UI component API > ref > attaches the ref',
   '<Toolbar.Root /> > Base UI component API > ref > attaches the ref',
   '<Toolbar.Group /> > Base UI component API > ref > attaches the ref',
   '<Toolbar.Separator /> > Base UI component API > ref > attaches the ref',
@@ -707,6 +708,7 @@ export const noStateCallback = [
   '<Switch.Root /> prop: checkedChangeAction > keeps actionError in the render state until the next change starts',
   '<Checkbox.Root /> prop: checkedChangeAction > keeps actionError in the render state until the next change starts',
   '<Toggle /> prop: pressedChangeAction > keeps actionError in the render state until the next change starts',
+  '<ToggleGroup /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
   '<CheckboxGroup /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
 ]
 
@@ -731,6 +733,7 @@ export const noControlledMode = [
   '<Switch.Root /> prop: checkedChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Checkbox.Root /> prop: checkedChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Toggle /> prop: pressedChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<ToggleGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<CheckboxGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Collapsible.Root /> > open state > does not change controlled open state without an external update',
   '<Collapsible.Panel /> > prop: hiddenUntilFound > re-collapses the panel when the open state never arrives',

@@ -11,3 +11,7 @@ export const orientation = 'data-orientation'
  * Present when the toggle group allows multiple buttons to be in the pressed state at the same time.
  */
 export const multiple = 'data-multiple'
+/**
+ * Present while a `valueChangeAction` run is pending or waiting.
+ */
+export const pending = 'data-pending'
