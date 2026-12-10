@@ -113,12 +113,21 @@ describe("island libraries · a React app hosting six other libraries", () => {
       expect(code).not.toContain(id)
   })
 
-  test("a page holding a foreign island is sent whole", async () => {
-    const response = await app.fetch("/", { headers: { accept: "text/html" } })
-    const reader = response.body!.getReader()
-    const chunks: Uint8Array[] = []
-    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) chunks.push(chunk.value)
-    expect(chunks.length).toBe(1)
+  test("a page holding a foreign island is sent whole, where the same page without it streams", async () => {
+    const chunksOf = async (path: string) => {
+      const reader = (await app.fetch(path, { headers: { accept: "text/html" } })).body!.getReader()
+      const decoder = new TextDecoder()
+      const chunks: string[] = []
+      for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read())
+        chunks.push(decoder.decode(chunk.value, { stream: true }))
+      return chunks
+    }
+    const streamed = await chunksOf("/slow-plain")
+    expect(streamed.length).toBeGreaterThan(1)
+    expect(streamed[0]).not.toContain("Late text")
+    const whole = await chunksOf("/slow")
+    expect(whole.length).toBe(1)
+    expect(whole[0]).toContain("Late text")
   })
 })
 
