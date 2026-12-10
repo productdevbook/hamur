@@ -181,7 +181,15 @@ export const segmentFieldRoot: RootCapability<{ inputRef?: InputRef | undefined 
 }
 
 /** The Input renders one Segment per segment of the model unless the author renders them. */
-const inputLife: PartLife = (instance) => {
+const inputLife: PartLife<
+  {},
+  {
+    default?: (slot: {
+      segments: ReturnType<typeof selectSegments>
+      state: { focused: boolean; invalid: boolean }
+    }) => VNode[]
+  }
+> = (instance) => {
   const segments = useOption(instance, selectSegments)
   return {
     children: (slot) => (slotProps) =>

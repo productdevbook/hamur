@@ -53,7 +53,15 @@ const commandRoot: RootCapability = {
   },
 }
 
-const statusLife: PartLife = (instance, props, attrs, element, expose) => {
+interface SpotlightStatusState {
+  count: number
+  settled: boolean
+}
+
+const statusLife: PartLife<
+  {},
+  { default?: (slot: SpotlightStatusState & { state: SpotlightStatusState }) => VNode[] }
+> = (instance, props, attrs, element, expose) => {
   liveLife(instance, props, attrs, element, expose)
   const settled = useState(instance, (state) => Boolean(state.settled))
   return {

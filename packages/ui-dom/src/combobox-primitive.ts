@@ -165,7 +165,7 @@ const comboboxOptions = /* @__PURE__ */ defineOptions({
     reasons: [REASONS.itemPress, REASONS.clearPress, REASONS.chipRemovePress, REASONS.none],
     doc: 'The selected value of the combobox. Use when controlled.',
   }),
-  inputValue: /* @__PURE__ */ opt.value<string | number | readonly string[], string>({
+  inputValue: /* @__PURE__ */ opt.value<string | number | readonly string[], string, {}, string>({
     controlled: true,
     doc: 'The input value of the combobox. Use when controlled.',
   }),

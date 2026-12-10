@@ -47,9 +47,9 @@ function enumBuilder(values: readonly Literal[], config?: object) {
 }
 export { enumBuilder as enum }
 
-export function value<T, const R extends string = string, X = {}>(
+export function value<T, const R extends string = string, X = {}, V = T>(
   config: ControlledConfig<T, R, X>,
-): Controlled<T, R, X> & { readonly kind: 'value' }
+): Controlled<T, R, X, V> & { readonly kind: 'value' }
 export function value<T>(
   config: BaseConfig<T> & { readonly default: T },
 ): Defaulted<T> & { readonly kind: 'value' }

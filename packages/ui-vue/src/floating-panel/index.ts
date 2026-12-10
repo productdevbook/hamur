@@ -201,7 +201,7 @@ const toggleLife =
 
 type Parts = PopupParts<typeof floatingPanelPrimitive, typeof floatingPanelTags>
 
-const parts: Parts = popupParts(
+const parts = popupParts(
   floatingPanelPrimitive,
   floatingPanelTags,
   'FloatingPanel',
@@ -220,7 +220,7 @@ const parts: Parts = popupParts(
     },
     lives: { maximize: toggleLife('maximize'), minimize: toggleLife('minimize') },
   },
-)
+) as unknown as Parts
 
 /**
  * Groups all parts of the floating panel: a non-modal dialog the user moves, resizes, maximizes
