@@ -1,28 +1,24 @@
 /**
- * Verifies the showcase (apps/ui-showcase, Vite on 5198): every framework and
- * component renders on /docs, interacts, logs no console errors, and shows the source it runs;
- * the docs selector and Copy; the home switch; and the synced dialogs on /compare (one per framework).
- * The pages that call the API (/names, /apply) are left to a run with `wrangler dev`.
- * When nothing answers on the URL and `--url` is not given, the check starts the showcase's Vite
- * server on a free port itself (as `scripts/ui/verify.ts` does) and stops it when it ends, so the
- * command runs standalone; a server already on 5198 or on `--url` is used as it is.
- *   bun scripts/ui/showcase-check.ts [--shots <dir>] [--url http://127.0.0.1:5198] [--only Slider,Tabs]
- *     [--frameworks solid,vue] [--changed <ref>]
+ * Verifies the showcase (apps/ui-showcase, a Hamur app): every example of every framework renders
+ * on its own page, `/<framework>/<Example>`, interacts, and logs no console errors.
+ * The check builds the showcase with `hamur build --preset bun` and serves it with `hamur preview`
+ * on a free port, and stops it when it ends; `--url` uses a server that already runs.
+ *   bun scripts/ui/showcase-check.ts [--url http://127.0.0.1:5198] [--only Slider,Tabs]
+ *     [--frameworks solid,vue] [--viewports desktop] [--changed <ref>]
  *
  * `--changed <ref>` checks only the examples a change since `ref` can affect (`showcase-select.ts`).
  *
- * `--ssr` checks the same examples server-rendered instead, without the site: it starts
- * `scripts/ui/showcase-ssr/server.ts` (on `--ssr-port`, a free port by default), which renders each
- * example on the server into a page of its own with the site's example styles; the browser
- * hydrates it, the check fails on a hydration warning, a console error or an example rendered
- * again instead of hydrated, and then runs the example's interaction on the hydrated page.
+ * `--ssr` also holds the examples to what server rendering promises: the build logs no warning
+ * while it prerenders the pages, the browser hydrates each page with no hydration warning or
+ * console error, and the first element the server rendered is still in place afterwards (the
+ * example was hydrated, not rendered again).
  *   bun scripts/ui/showcase-check.ts --ssr [--only Dialog] [--frameworks solid] [--viewports desktop]
  *
- * `--docs` checks the docs site instead (07 · Checks; `scripts/ui/showcase-docs-check.ts`), built
- * and served by `bun run build && bun run preview` in apps/ui (5200): the shell and
- * each page at 1440 dark in full and at 390 light for layout and axe-core, counts against
- * `scripts/ui/reports/docs`, the status card against `scripts/ui/reports/`, no release date and Tab reach. `--all` adds
- * 1024 and the other theme at every width. `--only` takes ids there.
+ * `--docs` checks the docs site instead (07 · Checks; `scripts/ui/showcase-docs-check.ts`), `apps/ui`
+ * built with `hamur build --preset bun` and served with `hamur preview` the same way (or at `--url`):
+ * the shell and each page at 1440 dark in full and at 390 light for layout and axe-core, counts
+ * against `scripts/ui/reports/docs`, the status card against `scripts/ui/reports/`, no release date
+ * and Tab reach. `--all` adds 1024 and the other theme at every width. `--only` takes ids there.
  *   bun scripts/ui/showcase-check.ts --docs [--only dialog] [--shots <dir>] [--url http://127.0.0.1:5200]
  * `--docs --compare` checks the docs site's Compare pages (`/compare/<id>`, each component with a
  * popup) at 1440 and 390 in both themes: the tiles in rows, axe, and every tile opened and
@@ -36,13 +32,10 @@
  */
 import { withTypescript6 } from './lib/sources'
 import { chromium, type Page } from '@playwright/test'
-import { spawn, type ChildProcess } from 'node:child_process'
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { resolve } from 'node:path'
-// The docs playground's marks (`play('Root')`, src/examples/play.ts) are not part of the shown or
-// copied file when no prop is changed.
-import { withoutPlay } from '../../apps/ui-showcase/src/examples/play-source.ts'
 import { acquire, priorityOf, yieldIfWanted } from './lib/lock.ts'
 import { selectionSince } from './showcase-select.ts'
 
@@ -50,11 +43,8 @@ const arg = (name: string, fallback: string) => {
   const i = process.argv.indexOf(`--${name}`)
   return i === -1 ? fallback : process.argv[i + 1]
 }
-// `--docs` checks the built docs site (apps/ui, `bun run preview` on 5200).
-let base = arg(
-  'url',
-  process.argv.includes('--docs') ? 'http://127.0.0.1:5200' : 'http://127.0.0.1:5198',
-)
+// `--url`: a server that already runs, else the check builds and serves the app itself.
+let base = arg('url', '')
 const shots = arg('shots', '')
 // `--only`: just these components (the navigation, home and compare checks still run).
 const only = arg('only', '').split(',').filter(Boolean)
@@ -475,37 +465,6 @@ const components = [
 // BN-258: examples a framework does not have, because its adapter has a bug the demo needs fixed.
 // Solid's `Menu.Group` hides under a `Menu.FilterProvider` even while its items match.
 const notBuilt: Record<string, string[]> = { MenuFilter: ['solid'] }
-// `AlertDialog` -> `alert-dialog`
-const idOf = (component: string) =>
-  component
-    .replace(/^OTP/, 'Otp')
-    .replace(/^QR/, 'Qr')
-    .replace(/(.)([A-Z])/g, '$1-$2')
-    // `TimeField24hSeconds` -> `time-field-24h-seconds`
-    .replace(/([a-z])(\d)/g, '$1-$2')
-    .toLowerCase()
-// The site copies the package scope as `@your-scope`.
-const copiedScope = (code: string) => code.replaceAll('@hamur/', '@your-scope/')
-const labelOf = {
-  react: 'React',
-  vue: 'Vue',
-  svelte: 'Svelte',
-  angular: 'Angular',
-  solid: 'Solid',
-} as const
-
-/** Waits until the preview is live: the label reads "Live · <Framework>" and the crossfade is over. */
-async function live(page: Page, framework: keyof typeof labelOf) {
-  await page.waitForFunction(
-    (label) =>
-      document.querySelector('[data-live-label]')?.textContent === `Live · ${label}` &&
-      document.querySelector('[data-announce]')?.textContent === 'Ready' &&
-      document.querySelectorAll('.stage-host').length === 1,
-    labelOf[framework],
-    { timeout: 30000 },
-  )
-}
-
 /** Waits until the nth range input in the example reports `aria-valuenow` = `want`. */
 async function rangeValue(page: Page, nth: number, want: string) {
   await page
@@ -15700,62 +15659,125 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
 /** What a framework logs when hydration does not match the server's markup. */
 const HYDRATION_WARNING = /hydrat|did not match|mismatch|NG05\d\d/i
 
-/** Starts the server rendering harness and resolves with its URL once it listens. */
-function startSsrServer() {
-  const port = arg('ssr-port', '0')
-  // The server exits when this process does (its stdin closes), also if this one is killed.
-  const child = spawn(
-    'node',
-    [resolve(ROOT, 'scripts/ui/showcase-ssr/server.ts'), '--port', port, '--exit-with-parent'],
-    { stdio: ['pipe', 'pipe', 'inherit'] },
-  )
-  const ready = new Promise<string>((done, fail) => {
-    let out = ''
-    child.stdout.on('data', (chunk: Buffer) => {
-      out += chunk
-      const match = /ready (\S+)/.exec(out)
-      if (match) done(match[1])
+const HAMUR = resolve(ROOT, 'packages/hamur/bin/hamur.ts')
+
+/** A line of a build's output that reports a problem, such as a warning a server render logged; Hamur's own runtime has its notes. */
+const BUILD_PROBLEM = /\b(warn(ing)?|error)\b|HAMUR_[WE]\d+/i
+const HAMUR_RUNTIME_LINE = /hamur\/src\/runtime\/|Could not decode sourcemap/
+
+const freePort = () =>
+  new Promise<number>((done) => {
+    const probe = createServer()
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address() as { port: number }
+      probe.close(() => done(port))
     })
-    child.on('exit', (code) => fail(new Error(`the server rendering harness exited (${code})`)))
   })
-  return { ready, stop: () => child.kill('SIGTERM') }
+
+async function answers(url: string) {
+  try {
+    return (await fetch(url)).ok
+  } catch {
+    return false
+  }
+}
+
+let preview: ChildProcess | undefined
+const stopPreview = () => {
+  if (!preview?.pid) return
+  try {
+    process.kill(-preview.pid, 'SIGKILL')
+  } catch {}
 }
 
 /**
- * Loads the server-rendered example and waits for the client to hydrate it. Throws on a server
- * warning, a hydration warning or error, or an example the client rendered again.
+ * Builds the Hamur app in `dir` with the bun preset, which `hamur preview` can serve (the apps' own
+ * preset is Cloudflare's), then serves it on a free port. The server is stopped when this process ends.
+ * `development` builds with `process.env.NODE_ENV` as `"development"`, so the libraries keep the warnings
+ * and errors they log only in development, which the examples' checks read.
  */
-async function hydrated(
-  page: Page,
-  url: string,
-  framework: keyof typeof labelOf,
-  errors: string[],
-  warnings: string[],
-  logs: string[],
-) {
+async function buildAndServe(dir: string, development = false) {
+  const cwd = resolve(ROOT, dir)
+  const flags = development
+    ? ['--set', `build.define=${JSON.stringify({ 'process.env.NODE_ENV': '"development"' })}`]
+    : []
+  const build = spawnSync('bun', [HAMUR, 'build', '.', '--preset', 'bun', ...flags], {
+    cwd,
+    encoding: 'utf8',
+    maxBuffer: 1 << 28,
+  })
+  const output = `${build.stdout}${build.stderr}`
+  if (build.status !== 0) throw new Error(`hamur build failed in ${dir}\n${output.slice(-2000)}`)
+  const port = await freePort()
+  preview = spawn('bun', [HAMUR, 'preview', '.', '--port', String(port), '--host', '127.0.0.1'], {
+    cwd,
+    stdio: 'ignore',
+    detached: true,
+  })
+  process.on('exit', stopPreview)
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
+    process.on(signal, () => {
+      stopPreview()
+      process.exit(130)
+    })
+  const url = `http://127.0.0.1:${port}`
+  let exited = false
+  preview.on('exit', () => (exited = true))
+  const deadline = Date.now() + 120_000
+  while (Date.now() < deadline && !exited) {
+    if (await answers(url)) return { url, output }
+    await new Promise((r) => setTimeout(r, 500))
+  }
+  stopPreview()
+  throw new Error(
+    `hamur preview of ${dir} did not answer on ${url}${exited ? ' (it exited)' : ' within 120 s'}`,
+  )
+}
+
+/** The stage the docs page's preview gives an example, on the dark ground of the site. */
+const HARNESS_CSS = readFileSync(resolve(ROOT, 'scripts/ui/showcase-ssr/harness.css'), 'utf8')
+
+/**
+ * Marks the page's island `.host`, which the interactions find the example in, and keeps the
+ * island's first element as the server rendered it, to tell a hydrated example from one rendered again.
+ */
+const markHost = () => {
+  const mark = () => {
+    if (document.readyState !== 'interactive') return
+    const island = document.querySelector('hamur-island')
+    island?.classList.add('host')
+    ;(window as any).showcaseServer = { first: island?.firstElementChild ?? null }
+  }
+  document.addEventListener('readystatechange', mark)
+  mark()
+}
+
+/**
+ * Loads the example's page of the built showcase and waits for its island to hydrate. With `strict`
+ * it throws on a hydration warning or error, or an example the client rendered again.
+ */
+async function loaded(page: Page, url: string, strict: boolean, errors: string[], warnings: string[]) {
   const response = await page.goto(url)
   if (!response || response.status() !== 200)
-    throw new Error(
-      `server render ${response?.status()}: ${(await response?.text())?.split('\n')[0]}`,
-    )
-  const server = JSON.parse(decodeURIComponent(response.headers()['x-ssr-messages'] ?? '%5B%5D'))
-  if (server.length) throw new Error(`server render logged: ${server.slice(0, 3).join(' | ')}`)
-  await page.waitForFunction(() => (window as any).showcaseHydration?.done, undefined, {
-    timeout: 30000,
+    throw new Error(`${url} answered ${response?.status()}`)
+  await page.addStyleTag({ content: HARNESS_CSS })
+  // The island has no signal that it hydrated: its chunks load, then it hydrates at once.
+  await page.waitForLoadState('networkidle')
+  if (!strict) return
+  const state = await page.evaluate(() => {
+    const server = (window as any).showcaseServer as { first: Element | null } | undefined
+    const island = document.querySelector('hamur-island')
+    return {
+      rendered: !!server?.first,
+      kept: !!server?.first && island?.firstElementChild === server.first,
+    }
   })
-  const state = await page.evaluate(() => (window as any).showcaseHydration)
+  if (!state.rendered) throw new Error('the server rendered nothing')
   const mismatches = [...errors, ...warnings].filter((m) => HYDRATION_WARNING.test(m))
   if (mismatches.length) throw new Error(`hydration: ${mismatches.slice(0, 3).join(' | ')}`)
   if (errors.length)
     throw new Error(`console errors while hydrating: ${errors.slice(0, 3).join(' | ')}`)
-  if (state.error) throw new Error(`hydration failed: ${state.error}`)
   if (!state.kept) throw new Error('the client rendered the example again instead of hydrating it')
-  // Angular reports what it hydrated in development; a skipped component was rendered again.
-  if (framework === 'angular') {
-    const stats = logs.find((m) => m.startsWith('Angular hydrated'))
-    if (!stats || !/ 0 component\(s\) were skipped/.test(stats))
-      throw new Error(`Angular hydration: ${stats ?? 'no hydration statistics'}`)
-  }
 }
 
 // One browser slot of `scripts/ui/lib/lock.ts` for the run (BN-340), released on exit. Its priority
@@ -15775,6 +15797,8 @@ if (process.argv.includes('--docs')) {
     log(...args)
   }
 }
+
+if (process.argv.includes('--docs') && !base) base = (await buildAndServe('apps/ui')).url
 
 if (process.argv.includes('--docs') && process.argv.includes('--popups')) {
   const { runPopupsIn } = await import('./showcase-popups-check.ts')
@@ -15801,58 +15825,6 @@ if (process.argv.includes('--docs')) {
   process.exit(docsTotal ? 1 : 0)
 }
 
-let showcase: ChildProcess | undefined
-const stopShowcase = () => {
-  if (!showcase?.pid) return
-  try {
-    process.kill(-showcase.pid, 'SIGKILL')
-  } catch {}
-}
-
-async function answers(url: string) {
-  try {
-    return (await fetch(url)).ok
-  } catch {
-    return false
-  }
-}
-
-async function startShowcaseServer() {
-  const freePort = await new Promise<number>((done) => {
-    const probe = createServer()
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address() as { port: number }
-      probe.close(() => done(port))
-    })
-  })
-  showcase = spawn(
-    'bunx',
-    ['vite', '--port', String(freePort), '--strictPort', '--host', '127.0.0.1'],
-    { cwd: resolve(ROOT, 'apps/ui-showcase'), stdio: 'ignore', detached: true },
-  )
-  process.on('exit', stopShowcase)
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
-    process.on(signal, () => {
-      stopShowcase()
-      process.exit(130)
-    })
-  const url = `http://127.0.0.1:${freePort}`
-  const deadline = Date.now() + 120_000
-  while (Date.now() < deadline) {
-    if (await answers(url)) return url
-    await new Promise((r) => setTimeout(r, 500))
-  }
-  stopShowcase()
-  throw new Error(`the showcase server did not answer on ${url} within 120 s`)
-}
-
-if (!ssr && !process.argv.includes('--url') && !(await answers(base))) {
-  base = await startShowcaseServer()
-}
-
-const browser = await chromium.launch()
-const ssrServer = ssr ? startSsrServer() : null
-const ssrBase = ssrServer ? await ssrServer.ready : ''
 const changedRef = arg('changed', '')
 const changedExamples = changedRef
   ? selectionSince(
@@ -15870,233 +15842,88 @@ if (changedRef) {
     }`,
   )
 }
+
+const selected = frameworks.flatMap(([framework]) =>
+  onlyFrameworks.length && !onlyFrameworks.includes(framework)
+    ? []
+    : components
+        .filter(
+          (component) =>
+            (!only.length || only.includes(component)) &&
+            (!changedExamples || changedExamples.get(framework)?.has(component)) &&
+            !notBuilt[component]?.includes(framework),
+        )
+        .map((component) => ({ framework, component })),
+)
 let failed = 0
+if (!selected.length) {
+  console.log('no example selected')
+  console.log('all passed')
+  process.exit(0)
+}
+
+// The showcase is a Hamur app: every example has a page of its own, `/<framework>/<Example>`,
+// prerendered and hydrated. `--url` uses a build that already runs.
+if (!process.argv.includes('--url')) {
+  const served = await buildAndServe('apps/ui-showcase', true)
+  base = served.url
+  // A server render logs while the build prerenders the pages.
+  const logged = served.output
+    .split('\n')
+    .filter((line) => BUILD_PROBLEM.test(line) && !HAMUR_RUNTIME_LINE.test(line))
+  if (ssr && logged.length) {
+    failed++
+    console.log(`FAIL ssr build: server render logged: ${logged.slice(0, 3).join(' | ')}`)
+  }
+}
+
+const browser = await chromium.launch()
 for (const viewport of [
   { name: 'desktop', width: 1280, height: 800 },
   { name: 'mobile', width: 390, height: 844 },
 ].filter(({ name }) => !onlyViewports.length || onlyViewports.includes(name))) {
   const context = await browser.newContext({ viewport, colorScheme: 'dark' })
-  for (const [framework, ext] of frameworks) {
-    if (onlyFrameworks.length && !onlyFrameworks.includes(framework)) continue
-    for (const component of components) {
-      if (only.length && !only.includes(component)) continue
-      if (changedExamples && !changedExamples.get(framework)?.has(component)) continue
-      if (notBuilt[component]?.includes(framework)) {
-        console.log(`skip ${viewport.name} ${framework}/${component}: not built (adapter bug)`)
-        continue
+  await context.addInitScript(markHost)
+  for (const { framework, component } of selected) {
+    await yieldIfWanted()
+    // Playwright's clock is the context's: a clocked page gets a context of its own.
+    const own = clockedComponents.has(component)
+      ? await browser.newContext({ viewport, colorScheme: 'dark' })
+      : null
+    await own?.addInitScript(markHost)
+    const page = await (own ?? context).newPage()
+    if (own) await page.clock.install({ time: TIMER_CLOCK_START })
+    const errors: string[] = []
+    const warnings: string[] = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text())
+      else if (m.type() === 'warning') warnings.push(m.text())
+    })
+    try {
+      await loaded(page, `${base}/${framework}/${component}`, ssr, errors, warnings)
+      const result = await interactions[component](page)
+      if (ssr) {
+        const late = [...errors, ...warnings].filter((m) => HYDRATION_WARNING.test(m))
+        if (late.length) throw new Error(`hydration: ${late.slice(0, 3).join(' | ')}`)
       }
-      await yieldIfWanted()
-      // Playwright's clock is the context's: a clocked page gets a context of its own.
-      const own = clockedComponents.has(component)
-        ? await browser.newContext({ viewport, colorScheme: 'dark' })
-        : null
-      const page = await (own ?? context).newPage()
-      if (own) await page.clock.install({ time: TIMER_CLOCK_START })
-      const errors: string[] = []
-      const warnings: string[] = []
-      const logs: string[] = []
-      page.on('pageerror', (e) => errors.push(e.message))
-      page.on('console', (m) => {
-        if (m.type() === 'error') errors.push(m.text())
-        else if (m.type() === 'warning') warnings.push(m.text())
-        else logs.push(m.text())
-      })
-      const url = ssr
-        ? `${ssrBase}/?framework=${framework}&component=${component}`
-        : `${base}/docs?framework=${framework}&component=${idOf(component)}`
-      let result = ''
-      try {
-        if (ssr) {
-          await hydrated(page, url, framework, errors, warnings, logs)
-          result = await interactions[component](page)
-          const late = [...errors, ...warnings].filter((m) => HYDRATION_WARNING.test(m))
-          if (late.length) throw new Error(`hydration: ${late.slice(0, 3).join(' | ')}`)
-          if (errors.length) throw new Error(`console errors: ${errors.slice(0, 3).join(' | ')}`)
-          console.log(`ok   ssr ${viewport.name} ${framework}/${component}: hydrated, ${result}`)
-          await (own ?? page).close()
-          continue
-        }
-        await page.goto(url)
-        await live(page, framework)
-        result = await interactions[component](page)
-        // The source panel shows the file the preview runs.
-        await page.waitForSelector('[data-source] pre', { timeout: 20000 })
-        const file = withoutPlay(
-          readFileSync(
-            resolve(ROOT, `apps/ui-examples/app/islands/${framework}/${component}.${ext}`),
-            'utf8',
-          ),
-        )
-        const shown = (await page.locator('[data-source]').textContent()) ?? ''
-        const firstLine = file
-          .split('\n')
-          .find((l) => l.trim())!
-          .trim()
-        const lastLine = file.trim().split('\n').pop()!.trim()
-        const compact = (s: string) => s.replace(/\s+/g, '')
-        if (
-          !compact(shown).includes(compact(firstLine)) ||
-          !compact(shown).includes(compact(lastLine))
-        ) {
-          throw new Error('the source panel does not show the example file')
-        }
-        if (/\bplay\(/.test(shown)) throw new Error('the source panel shows a play() mark')
-        if (errors.length) throw new Error(`console errors: ${errors.slice(0, 3).join(' | ')}`)
-        console.log(`ok   ${viewport.name} ${framework}/${component}: ${result}`)
-      } catch (e) {
-        failed++
-        console.log(
-          `FAIL ${ssr ? 'ssr ' : ''}${viewport.name} ${framework}/${component}: ${(e as Error).message.split('\n')[0]}`,
-        )
-        for (const line of [...errors, ...warnings].slice(0, 5))
-          console.log(`     page: ${line.slice(0, 300)}`)
-      }
-      await (own ?? page).close()
+      if (errors.length) throw new Error(`console errors: ${errors.slice(0, 3).join(' | ')}`)
+      console.log(
+        `ok   ${ssr ? 'ssr ' : ''}${viewport.name} ${framework}/${component}: ${ssr ? 'hydrated, ' : ''}${result}`,
+      )
+    } catch (e) {
+      failed++
+      console.log(
+        `FAIL ${ssr ? 'ssr ' : ''}${viewport.name} ${framework}/${component}: ${(e as Error).message.split('\n')[0]}`,
+      )
+      for (const line of [...errors, ...warnings].slice(0, 5))
+        console.log(`     page: ${line.slice(0, 300)}`)
     }
+    await (own ?? page).close()
   }
   await context.close()
-}
-
-// The site's own pages are not server rendered: `--ssr` checks only the examples.
-ssrServer?.stop()
-
-// The framework buttons and the component list drive the URL, and Copy copies the shown file
-// with the scope it can be pasted with.
-if (!ssr) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
-  await context
-    .grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base })
-    .catch(() => {})
-  const page = await context.newPage()
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-  await page.goto(`${base}/docs`)
-  await live(page, 'react')
-  await page.click('[data-frameworks] [data-framework=svelte]')
-  await live(page, 'svelte')
-  await page.click('aside [data-component=dialog]')
-  await page.waitForFunction(
-    () =>
-      new URLSearchParams(location.search).get('framework') === 'svelte' &&
-      new URLSearchParams(location.search).get('component') === 'dialog',
-  )
-  await live(page, 'svelte')
-  await page.waitForFunction(() =>
-    document.querySelector('[data-source]')?.textContent?.includes('svelte/dialog'),
-  )
-  await page.click('[data-copy]')
-  const copied = await page.evaluate(() => navigator.clipboard.readText()).catch(() => null)
-  const file = copiedScope(
-    withoutPlay(
-      readFileSync(resolve(ROOT, 'apps/ui-examples/app/islands/svelte/Dialog.svelte'), 'utf8'),
-    ),
-  )
-  const params = new URL(page.url()).searchParams
-  const urlOk = params.get('framework') === 'svelte' && params.get('component') === 'dialog'
-  const copiedOk = copied === file
-  if (!copiedOk || !urlOk || errors.length) {
-    failed++
-    console.log(
-      `FAIL navigation/copy: copied ${copiedOk ? 'matches' : `differs (${copied === null ? 'clipboard unreadable' : `${copied.length} vs ${file.length} chars: ${JSON.stringify(copied.slice(0, 60))}`})`}, url ${page.url()}, errors ${errors.join(' | ')}`,
-    )
-  } else {
-    console.log('ok   navigation updates the URL and Copy copies the shown file as @your-scope')
-  }
-  await context.close()
-}
-
-// The home switch is a live React Switch; its callouts read its real attributes.
-// Compare: with Sync on, opening one dialog opens every tile's, and each logs the same reason.
-if (!ssr) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
-  const page = await context.newPage()
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-  try {
-    await page.goto(base)
-    const toggle = page.locator('.hero-switch')
-    await toggle.waitFor({ timeout: 30000 })
-    const before = await toggle.getAttribute('aria-checked')
-    await toggle.click()
-    await page.waitForFunction(
-      (b) => document.querySelector('.hero-switch')?.getAttribute('aria-checked') !== b,
-      before,
-    )
-    console.log(
-      `ok   home switch aria-checked ${before} -> ${await toggle.getAttribute('aria-checked')}`,
-    )
-
-    await page.goto(`${base}/compare`)
-    // One tile per framework.
-    const tiles = frameworks.length
-    await page.waitForFunction(
-      (count) =>
-        document.querySelector('[data-announce]')?.textContent === 'Ready' &&
-        document.querySelectorAll('[data-tile] [data-host]:not([inert]) button').length >= count,
-      tiles,
-      { timeout: 30000 },
-    )
-    await page.locator('[data-tile] [data-host] button').first().click()
-    await page.waitForFunction(
-      (count) => document.querySelectorAll('[data-tile] [role=dialog][data-open]').length === count,
-      tiles,
-      { timeout: 5000 },
-    )
-    // Sync replays the press in the other tiles, then returns focus to the tile it came from.
-    await page.waitForFunction(
-      () => !!document.activeElement?.closest('[data-tile=react] [role=dialog]'),
-      undefined,
-      { timeout: 5000 },
-    )
-    await page.keyboard.press('Escape')
-    await page.waitForFunction(
-      () => document.querySelectorAll('[data-tile] [role=dialog][data-open]').length === 0,
-      undefined,
-      { timeout: 5000 },
-    )
-    if (errors.length) throw new Error(`console errors: ${errors.slice(0, 3).join(' | ')}`)
-    console.log(`ok   compare: one trigger press opens all ${tiles}, Escape closes all ${tiles}`)
-  } catch (e) {
-    failed++
-    console.log(`FAIL home/compare: ${(e as Error).message.split('\n')[0]}`)
-  }
-  await context.close()
-}
-
-if (shots && !ssr) {
-  for (const [name, viewport, query, action] of [
-    ['desktop-react-switch', { width: 1280, height: 800 }, 'framework=react&component=switch', ''],
-    ['desktop-vue-form', { width: 1280, height: 800 }, 'framework=vue&component=form', ''],
-    [
-      'desktop-svelte-menu-open',
-      { width: 1280, height: 800 },
-      'framework=svelte&component=menu',
-      'menu',
-    ],
-    [
-      'desktop-angular-dialog-open',
-      { width: 1280, height: 800 },
-      'framework=angular&component=dialog',
-      'dialog',
-    ],
-    ['mobile-react-field', { width: 390, height: 844 }, 'framework=react&component=field', ''],
-    ['mobile-angular-menu', { width: 390, height: 844 }, 'framework=angular&component=menu', ''],
-  ] as const) {
-    const context = await browser.newContext({ viewport, colorScheme: 'dark' })
-    const page = await context.newPage()
-    await page.goto(`${base}/docs?${query}`)
-    await live(page, new URLSearchParams(query).get('framework') as keyof typeof labelOf)
-    await page.waitForSelector('[data-source] pre')
-    if (action) {
-      await page.locator('.host button.button').first().click()
-      await page.waitForTimeout(500)
-    }
-    await page.screenshot({ path: `${shots}/${name}.png`, fullPage: !action })
-    await context.close()
-  }
 }
 await browser.close()
+stopPreview()
 console.log(failed ? `${failed} failed` : 'all passed')
 process.exit(failed ? 1 : 0)

@@ -1,39 +1,75 @@
-/* The page around one server-rendered example: Tailwind's preflight and the site's base, as on
-   the showcase, then the showcase's own example styles. Nothing is scanned for utilities. */
-@import 'tailwindcss' source(none);
-@import '../../../apps/ui-showcase/src/examples.css';
+/* The page around one example, laid over the showcase's own page: the reset Tailwind's preflight
+   gives the examples' styles, the site's base, and the stage of the docs page's preview. */
+*,
+::before,
+::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0 solid;
+}
+ul,
+ol {
+  list-style: none;
+}
+img,
+svg,
+video,
+canvas {
+  display: block;
+  max-width: 100%;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  background: transparent;
+  border-radius: 0;
+}
+button:not(:disabled) {
+  cursor: pointer;
+}
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-size: inherit;
+  font-weight: inherit;
+}
+a {
+  color: inherit;
+  text-decoration: inherit;
+}
 
 html {
   color-scheme: dark;
   background: #0b0b0c;
 }
 body {
-  margin: 0;
   min-height: 100vh;
   background: #0b0b0c;
   color: #f2f2ee;
   font-family: 'Geist', ui-sans-serif, system-ui, sans-serif;
 }
-button,
-input {
-  font: inherit;
-}
-button:not(:disabled) {
-  cursor: pointer;
-}
-
-/* The Docs page's preview: a stage 320px high on phones and 420px from 640px up. */
-.preview {
+body > main {
   position: relative;
   height: 320px;
   overflow: hidden;
 }
 @media (min-width: 640px) {
-  .preview {
+  body > main {
     height: 420px;
   }
 }
-.host {
+body > main > h1 {
+  display: none;
+}
+hamur-island.host {
   position: absolute;
   inset: 0;
   display: grid;
