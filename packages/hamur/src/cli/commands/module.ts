@@ -209,7 +209,12 @@ async function add(
     for (const dev of [false, true]) {
       const group = targets.filter((target) => target.dev === dev)
       if (!group.length) continue
-      const argv = [manager, ADD_VERB[manager] ?? "add", ...(dev ? ["-D"] : []), ...group.map((target) => target.package)]
+      const argv = [
+        manager,
+        ADD_VERB[manager] ?? "add",
+        ...(dev ? ["-D"] : []),
+        ...group.map((target) => target.package),
+      ]
       const command = argv.join(" ")
       const bin = Bun.which(manager)
       if (!bin) throw new CliError("HAMUR_E0128", "Install failed: " + manager + " is not on PATH; run " + command)
