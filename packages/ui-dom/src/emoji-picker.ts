@@ -159,6 +159,17 @@ export function detectSupportedEmojiVersion(
 // The view
 // ---------------------------------------------------------------------------------------------
 
+// A hydrating tree attaches its rows in no fixed order, and the last row of a group can be shorter.
+function firstInDocument(elements: Set<HTMLElement>) {
+  let first: HTMLElement | undefined
+  for (const element of elements) {
+    if (!first || first.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING) {
+      first = element
+    }
+  }
+  return first
+}
+
 export interface EmojiPickerBox {
   cache: { deps: readonly unknown[]; view: EmojiPickerView } | undefined
   items: Map<string, HTMLElement>
@@ -605,8 +616,8 @@ export class EmojiPickerController {
 
   private measure() {
     const { box } = this
-    const row = box.rows.values().next().value as HTMLElement | undefined
-    const label = box.labels.values().next().value as HTMLElement | undefined
+    const row = firstInDocument(box.rows)
+    const label = firstInDocument(box.labels)
     const rowHeight = row ? Math.round(row.offsetHeight) : 0
     const labelHeight = label ? Math.round(label.offsetHeight) : 0
     const changed = (rowHeight > 0 && rowHeight !== this.state.rowHeight) ||
