@@ -144,6 +144,27 @@ export function markIsland<T>(
   return component
 }
 
+const referencesOnly = new WeakSet<object>()
+
+const withoutCode = (name: string, rendered: string) =>
+  new DiagnosticError(
+    "HAMUR_E3075",
+    `Island ${name} has no code in the server bundle, because every use of it the build read has on="only"; it was rendered ${rendered}. Render it with on="only", or import it in the file that renders it with another directive`,
+  )
+
+/**
+ * The default export of an island's reference module in the server bundle, which the build writes for an island whose every
+ * use it read is `on="only"`: a function that throws when a library calls it, marked with `key` and `library` by `markIsland`.
+ */
+export function referenceOnly(key: string, library?: string): () => never {
+  const name = key.startsWith(ISLANDS_DIR) ? key.slice(ISLANDS_DIR.length) : key
+  const reference = (): never => {
+    throw withoutCode(name, "as a component")
+  }
+  referencesOnly.add(reference)
+  return reference
+}
+
 /** The chunk key the server bundle marked `component` with, or `undefined` for a component from outside `app/islands/`. */
 export function islandKeyOf(component: unknown): string | undefined {
   return (typeof component === "function" || typeof component === "object") && component !== null
@@ -392,8 +413,10 @@ export function renderIsland(
     typeof component === "function" || (typeof component === "object" && component !== null)
       ? keys.get(component)?.entry
       : undefined
-  const render = library === page.library ? page.render : entry?.renderComponent?.bind(entry)
-  if (!render)
+  if (trigger !== "only" && referencesOnly.has(component as object)) throw withoutCode(name, `with on="${trigger}"`)
+  const render =
+    trigger === "only" ? undefined : library === page.library ? page.render : entry?.renderComponent?.bind(entry)
+  if (!render && trigger !== "only")
     throw new DiagnosticError(
       "HAMUR_E3038",
       `Island ${name} is a ${library} island, but experimental.islandLibraries does not list ${library}`,
@@ -406,14 +429,15 @@ export function renderIsland(
     props: text,
   }
   let island: IslandRender = { uid, attributes: { ...attributes, ...kept } }
-  if (trigger !== "only") {
+  if (render) {
     const rendered = ({ html, head }: { html: string; head?: string }) => {
       if (head && !page.heads.includes(head)) page.heads.push(head)
       return html
     }
     // The children's root takes `s<uid>`, so none of its ids or hydration keys start with the island's own `uid`.
+    const draw = render
     const own = (slots?: { default: string }) =>
-      render(component, parse(text) as Record<string, unknown>, {
+      draw(component, parse(text) as Record<string, unknown>, {
         ...page.context,
         idPrefix: uid,
         ...(slots ? { slots } : {}),
