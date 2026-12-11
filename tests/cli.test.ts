@@ -702,7 +702,7 @@ test("an invalid config prints one line per problem and no stack", async () => {
   const result = await hamur(["build", app.root], { cwd: app.root })
   expect(result.code).toBe(1)
   expect(result.stderr).toBe(
-    `${failureText("HAMUR_E0018", `Invalid config (hamur.config.ts):\n  devServer.port must be an integer from 0 to 65535 (got "3000")\n  build.sourcemap must be "none", "linked" or "external" (got "inline")`)}\n`,
+    `${failureText("HAMUR_E0018", `Invalid config (hamur.config.ts):\n  devServer.port must be an integer from 0 to 65535 (got "3000")\n  build.sourcemap must be "none", "linked", "external" or an object { client?, server?, serverSources? } (got "inline")`)}\n`,
   )
 })
 

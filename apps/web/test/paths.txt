@@ -1234,6 +1234,7 @@
 /errors/HAMUR_W2087
 /errors/HAMUR_W2088
 /errors/HAMUR_W2123
+/errors/HAMUR_W2124
 /errors/HAMUR_W3001
 /errors/HAMUR_W3002
 /errors/HAMUR_W3003

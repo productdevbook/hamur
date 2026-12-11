@@ -352,6 +352,7 @@ const COMPILE_TARGET =
 const CODINGS = ["gzip", "brotli", "zstd"]
 const PASSWORD_ALGORITHMS = ["pbkdf2-sha256", "argon2id"]
 const SOURCEMAPS = ["none", "linked", "external"]
+const SOURCEMAP_KEYS = ["client", "server", "serverSources"]
 const TRAILING_SLASH = ["ignore", "redirect", "always", "strict"]
 const HISTORIES = ["browser", "hash"]
 const CLIENT_BUNDLES = ["split", "single", "inline"]
@@ -365,6 +366,31 @@ const CHUNK_ERRORS = ["reload", "reload-immediate", "manual"]
 const SRI_ALGORITHMS = ["sha256", "sha384", "sha512"]
 const CROSS_ORIGIN = ["anonymous", "use-credentials"]
 const REDIRECT_STATUS = [301, 302, 303, 307, 308]
+
+function sourcemapProblems(value: unknown): string[] {
+  if (value === undefined) return []
+  if (typeof value === "string" && SOURCEMAPS.includes(value)) return []
+  if (!isObject(value))
+    return [
+      `build.sourcemap must be ${list(SOURCEMAPS).replace(/ or ([^ ]*)$/, ", $1")} or an object { client?, server?, serverSources? } (got ${show(value)})`,
+    ]
+  const problems: string[] = []
+  for (const key of Object.keys(value))
+    if (!SOURCEMAP_KEYS.includes(key))
+      problems.push(
+        `build.sourcemap has no key ${JSON.stringify(key)} (keys: ${SOURCEMAP_KEYS.map((name) => JSON.stringify(name)).join(", ")})`,
+      )
+  for (const side of ["client", "server"] as const) {
+    const mode = value[side]
+    if (mode !== undefined && !(typeof mode === "string" && SOURCEMAPS.includes(mode)))
+      problems.push(`build.sourcemap.${side} must be ${list(SOURCEMAPS)} (got ${show(mode)})`)
+  }
+  if (value.serverSources !== undefined && typeof value.serverSources !== "boolean")
+    problems.push(`build.sourcemap.serverSources must be a boolean (got ${show(value.serverSources)})`)
+  else if (value.serverSources === true && value.server === "none")
+    problems.push('build.sourcemap.serverSources is true but build.sourcemap.server is "none"')
+  return problems
+}
 
 export function show(value: unknown): string {
   if (value === undefined) return "undefined"
@@ -1677,8 +1703,8 @@ export function validateConfig(config: HamurConfig): string[] {
     )
   }
 
+  problems.push(...sourcemapProblems(at("build.sourcemap")))
   for (const [path, allowed] of [
-    ["build.sourcemap", SOURCEMAPS],
     ["build.clientBundle", CLIENT_BUNDLES],
     ["app.trailingSlash", TRAILING_SLASH],
     ["app.history", HISTORIES],

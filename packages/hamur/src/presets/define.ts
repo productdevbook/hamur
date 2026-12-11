@@ -77,6 +77,16 @@ export function presetProblem(value: unknown): string | undefined {
     const features = featuresProblem(preset.features)
     if (features) return features
   }
+  if (preset.serverSourcemap !== undefined && typeof preset.serverSourcemap !== "function") {
+    const { serverSourcemap } = preset as { serverSourcemap: Record<string, unknown> | null }
+    if (
+      typeof serverSourcemap !== "object" ||
+      serverSourcemap === null ||
+      (serverSourcemap.default !== "none" && serverSourcemap.default !== "linked") ||
+      typeof serverSourcemap.ships !== "boolean"
+    )
+      return 'serverSourcemap must be { default: "none" | "linked", ships: boolean } or a function of the config'
+  }
   if ("detect" in preset)
     return "has detect: a preset outside Hamur is chosen by preset or --preset, never by the environment"
   if (preset.publicDir !== undefined && (typeof preset.publicDir !== "string" || !preset.publicDir))

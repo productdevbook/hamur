@@ -300,7 +300,7 @@ const linkedComment = async (root: string) =>
 
 test.each([
   ["none", false, false],
-  ["external", true, false],
+  ["external", true, true],
   ["linked", true, true],
 ] as const)(
   "build.sourcemap %s on the server: maps %p, sourceMappingURL %p",
@@ -312,12 +312,103 @@ test.each([
   LOAD_TIMEOUT,
 )
 
-test(
-  "without build.sourcemap the server bundle stays linked",
-  async () => {
-    const { app } = await built()
-    expect((await maps(app.root)).length > 0).toBe(true)
+const sourcesOf = async (root: string) =>
+  Promise.all(
+    (await maps(root)).map(
+      async (file) =>
+        (await Bun.file(join(root, ".output/server", file)).json()) as {
+          sources: string[]
+          sourcesContent?: Array<string | null>
+        },
+    ),
+  )
+
+const config = (preset: string, sourcemap?: string) =>
+  `export default { framework: "fake", preset: "${preset}"${sourcemap ? `, build: { sourcemap: ${sourcemap} }` : ""} };`
+
+test.each(["bun", "cloudflare"])(
+  "without build.sourcemap the %s server bundle is linked and its maps carry no sources",
+  async (preset) => {
+    const { app } = await built({}, config(preset))
+    const written = await sourcesOf(app.root)
+    expect(written.length).toBeGreaterThan(0)
     expect(await linkedComment(app.root)).toBe(true)
+    for (const map of written) {
+      expect(map.sources.length).toBeGreaterThan(0)
+      expect(map.sourcesContent).toEqual(map.sources.map(() => null))
+    }
+  },
+  LOAD_TIMEOUT,
+)
+
+test.each(["node", "vercel"])(
+  "without build.sourcemap the %s server writes no map and no sourceMappingURL",
+  async (preset) => {
+    const { app } = await built({}, config(preset))
+    expect(await maps(app.root)).toEqual([])
+    expect(await Bun.file(join(app.root, ".output/server/index.mjs")).text()).not.toContain("sourceMappingURL=")
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
+  'build.sourcemap: "linked" writes the server maps with their sources',
+  async () => {
+    const { app } = await built({}, config("bun", '"linked"'))
+    const strings = (await sourcesOf(app.root))
+      .flatMap((map) => map.sourcesContent ?? [])
+      .filter((c) => typeof c === "string")
+    expect(strings.length).toBeGreaterThan(0)
+  },
+  LOAD_TIMEOUT,
+)
+
+const clientMaps = async (root: string) =>
+  (await readdir(join(root, ".output/public"), { recursive: true })).filter((file) => file.endsWith(".map"))
+
+test(
+  "{ client: linked } writes client maps and the preset's own server maps",
+  async () => {
+    const { app } = await built({}, config("node", '{ client: "linked" }'))
+    expect((await clientMaps(app.root)).length).toBeGreaterThan(0)
+    expect(await maps(app.root)).toEqual([])
+    const bun = await built({}, config("bun", '{ client: "linked" }'))
+    expect((await clientMaps(bun.app.root)).length).toBeGreaterThan(0)
+    expect((await maps(bun.app.root)).length).toBeGreaterThan(0)
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
+  '{ server: "linked" } on node writes server maps and no client maps',
+  async () => {
+    const { app } = await built({}, config("node", '{ server: "linked" }'))
+    expect((await maps(app.root)).length).toBeGreaterThan(0)
+    expect(await clientMaps(app.root)).toEqual([])
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
+  "a bun server logs the file and line of a throwing handler and page from maps without sources",
+  async () => {
+    const { app } = await built(
+      {
+        "app/pages/crash.ts": `export default () => {\n  throw new Error("page boom");\n};`,
+        "/api/boom": `export default () => {\n  throw new Error("handler boom");\n};`,
+      },
+      config("bun"),
+    )
+    const served = await serveOutput(app.root, "bun")
+    servers.push(served)
+    expect((await fetch(`${served.origin}/api/boom`)).status).toBe(500)
+    expect((await fetch(`${served.origin}/crash`)).status).toBe(500)
+    const logged = served.output()
+    expect(logged).toMatch(/server\/handlers\/route_api_boom\.ts:\d+/)
+    expect(logged).toMatch(/app\/pages\/crash\.ts:\d+/)
+    expect(logged).not.toMatch(/chunks\/[a-z0-9]+\.mjs:\d+/)
+    for (const map of await sourcesOf(app.root))
+      expect(map.sourcesContent?.some((c) => typeof c === "string")).toBe(false)
   },
   LOAD_TIMEOUT,
 )
@@ -572,9 +663,9 @@ test(
 )
 
 test(
-  "the server map leaves out the text of #hamur/manifest and keeps the text of #hamur/routes",
+  "the server map written with sources leaves out the text of #hamur/manifest and keeps the text of #hamur/routes",
   async () => {
-    const { app } = await built()
+    const { app } = await built({}, config("bun", '"linked"'))
     const map = (await Bun.file(join(app.root, ".output/server/index.mjs.map")).json()) as {
       sources: string[]
       sourcesContent: Array<string | null>

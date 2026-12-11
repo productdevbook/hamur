@@ -5354,6 +5354,15 @@ export const DIAGNOSTICS = {
       "Wrangler uploads the source maps of the Worker beside it, and Cloudflare refuses a version whose maps are over 60 MiB encoded or 15 MiB gzipped. The server build wrote maps past that, so the cloudflare preset writes `upload_source_maps: false` into `.output/wrangler.json`; the Worker deploys and its stack traces name the bundle instead of the source.",
     fix: 'Make the server bundle smaller, set `build.sourcemap` to `"none"`, or set `upload_source_maps` in your own wrangler config, which the build keeps as written.',
   },
+  HAMUR_W2124: {
+    title: "Server source maps are asked for on a preset that deploys none",
+    messages: [
+      'build.sourcemap.server is "linked", but the <preset> preset deploys no server source maps; none are written',
+    ],
+    cause:
+      "`build.sourcemap.server` (or `serverSources`, or a `build.sourcemap` string) asks for server source maps, and the preset's deployed output cannot hold them: its copy of the server leaves them out, or it deploys no server. The build writes none.",
+    fix: 'Remove `build.sourcemap.server` for this preset, or set it to `"none"`. To publish the client maps alone, set `build.sourcemap` to `{ client: "linked" }`.',
+  },
   HAMUR_W3001: {
     title: "A page's transition meta is not a value Hamur reads",
     messages: [
