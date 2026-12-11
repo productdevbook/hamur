@@ -34,6 +34,17 @@ test.each([
   expect(selectChecks(["apps/web/content/01-start.md", path])).toEqual(everything)
 })
 
+test.each([
+  "packages/ui-react/src/button/Button.tsx",
+  "apps/ui/app/pages/index.tsx",
+  "apps/ui-showcase/src/site.ts",
+  "apps/ui-examples/app/islands/react/Button.tsx",
+  "tests/ui/src/button/Button.test.tsx",
+  ".github/workflows/ui-verify.yml",
+])("%s is left to the UI workflows", (path) => {
+  expect(selectChecks([path]).skip).toEqual(LIGHT)
+})
+
 test("not knowing what changed runs everything", () => {
   expect(selectChecks(undefined)).toEqual(everything)
   expect(selectChecks([])).toEqual(everything)
