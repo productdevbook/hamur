@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { onlyIslandUses } from "../adapter/island-uses.ts"
@@ -146,7 +146,7 @@ for (const [framework] of MARKUP) {
       expect(code).toBe(source.replace(`"${CHART}"`, JSON.stringify(reference)))
       expect(code!.split("\n").length).toBe(source.split("\n").length)
       expect(await Bun.file(reference).text()).toContain(
-        'export default markIsland(referenceOnly("islands/vue/Chart", "vue"), "islands/vue/Chart", "vue");',
+        'export default markIsland(referenceOnly("islands/vue/Chart"), "islands/vue/Chart", "vue");',
       )
       expect(debug).toEqual([])
       expect(info).toEqual([
@@ -264,6 +264,26 @@ for (const [framework] of MARKUP) {
       expect(debug).toEqual([])
     })
 
+    test("an exported glob const keeps its islands: another module may render them otherwise", async () => {
+      const source = page(
+        `      <Island component={charts[name]} on="only" />`,
+        `export const charts = import.meta.glob("../islands/vue/*.vue", { eager: true, import: "default" })`,
+      )
+      const { hamur, debug } = await run(framework, "markup", source, undefined, ["vue/Chart"])
+      expect(globState(hamur).references.size).toBe(0)
+      expect(debug).toEqual([keeps("app/pages/x.tsx reaches it through import.meta.glob")])
+    })
+
+    test('two equal globs, one rendered only with on="only" and one with another directive, keep their islands', async () => {
+      const glob = `import.meta.glob("../islands/vue/*.vue", { eager: true, import: "default" })`
+      const source = page(
+        `      <Island component={charts[name]} on="only" />\n      <Island component={maps[name]} on="load" />`,
+        `const charts = ${glob}\nconst maps = ${glob}`,
+      )
+      const { hamur } = await run(framework, "markup", source)
+      expect(globState(hamur).references.size).toBe(0)
+    })
+
     test("a glob read through a helper keeps its islands", async () => {
       const source = page(
         `      <Island component={charts[name]} on="only" />`,
@@ -303,6 +323,27 @@ for (const [framework] of MARKUP) {
     })
   })
 }
+
+test("a file the bundler names through a symlink and the import guard by its real path is one file to --debug", async () => {
+  await symlink(join(root, "app"), join(root, "linked"))
+  const hamur = context("react", "markup")
+  const real = join(root, "app/pages/x.tsx")
+  const path = join(root, "linked/pages/x.tsx")
+  const source = `import { Island } from "@hamur/adapter-react"\nimport Chart from "${CHART}"\n\nexport default () => <Island component={Chart} on={mode} />\n`
+  const ctx = { path, id: path, namespace: "file", loader: "tsx", target: "server", dev: false, rootDir: root }
+  expect(await islandOnlyStep(hamur, guard()).transform(source, ctx as StepContext)).toBeUndefined()
+  noteServerIsland(hamur, islands[0]!, real)
+  const debug: string[] = []
+  const remove = addBuildLogSink({ write: (record) => void (record.level === "debug" && debug.push(record.msg)) })
+  const level = setBuildLogLevel("debug")
+  try {
+    reportIslandOnly(hamur)
+  } finally {
+    setBuildLogLevel(level)
+    remove()
+  }
+  expect(debug).toEqual([keeps("linked/pages/x.tsx uses it with on={mode} at linked/pages/x.tsx:4")])
+})
 
 describe("hamur:island-only · html calls", () => {
   const page = (body: string, imports = `import Chart from "${CHART}"`) =>

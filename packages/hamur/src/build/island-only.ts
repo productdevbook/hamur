@@ -10,14 +10,14 @@ import { globFiles, globState, readGlobCalls, type GlobCall } from "./glob.ts"
 import type { ImportGuard } from "./import-guard.ts"
 import { fileLibraries } from "./island-plugins.ts"
 import { islandOfFile, islandReferenceServerFile } from "./islands.ts"
-import { shownPath } from "./paths.ts"
+import { realPath, shownPath } from "./paths.ts"
 import { formatSize } from "./report.ts"
 import { applyEdits, jsxOf, mask, parseImports, type Edit } from "./source-scan.ts"
 import type { ChainStep } from "./transform-chain.ts"
 
 const SCRIPT = /\.[cm]?[jt]sx?$/
 const GLOB = /import\.meta\.glob\b/
-const BOUND = /(?:^|[^\w$.])const\s+([\w$]+)\s*(?::[^=;]*)?=\s*$/
+const BOUND = /(?<![\w$.])(?<!\bexport\s+)const\s+([\w$]+)\s*(?::[^=;]*)?=\s*$/
 const BOUND_END = /^[ \t]*(?:;|\r?\n|$|as\s|satisfies\s)/
 const escape = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/-]/g, "\\$&")
 
@@ -32,11 +32,11 @@ const SYNTAX: Readonly<Record<string, "markup" | "call">> = {
 interface IslandOnlyState {
   /** The keys of the islands a file imports as their reference module. */
   referenced: Set<string>
-  /** Island key → the importers the import guard gave the island's server module. */
+  /** Island key → the real paths of the importers the import guard gave the island's server module. */
   kept: Map<string, Set<string>>
-  /** Island key → file → why that file keeps the island's code; `null` where the server renders it. */
+  /** Island key → real path of a file → why that file keeps the island's code; `null` where the server renders it. */
   reasons: Map<string, Map<string, string | null>>
-  /** The files the step read. */
+  /** The real paths of the files the step read. */
   read: Set<string>
 }
 
@@ -64,10 +64,11 @@ export function noteServerIsland(hamur: HamurContext, island: IslandEntry, impor
   const kept = stateOf(hamur).kept
   let importers = kept.get(island.key)
   if (!importers) kept.set(island.key, (importers = new Set()))
-  importers.add(importer)
+  importers.add(realPath(importer))
 }
 
-function note(state: IslandOnlyState, island: IslandEntry, file: string, reason: string | null): void {
+function note(state: IslandOnlyState, island: IslandEntry, path: string, reason: string | null): void {
+  const file = realPath(path)
   let byFile = state.reasons.get(island.key)
   if (!byFile) state.reasons.set(island.key, (byFile = new Map()))
   if (!byFile.has(file) || reason === null) byFile.set(file, reason)
@@ -117,7 +118,7 @@ function keptReason(shown: string, code: string, uses: readonly KeptUse[]): stri
   return `${shown} uses it also as a value at ${at}`
 }
 
-/** The name of the `const` that `call` is the whole value of. */
+/** The name of the `const`, not exported, that `call` is the whole value of. */
 function boundName(masked: string, call: GlobCall): string | undefined {
   if (!BOUND_END.test(masked.slice(call.close + 1))) return undefined
   return BOUND.exec(masked.slice(Math.max(0, call.start - 500), call.start))?.[1]
@@ -149,7 +150,7 @@ export function islandOnlyStep(hamur: HamurContext, guard: ImportGuard): ChainSt
       !path.startsWith(`${buildDir}${sep}`),
     async transform(source, { path }) {
       const state = stateOf(hamur)
-      state.read.add(path)
+      state.read.add(realPath(path))
       const shown = shownPath(rootDir, path)
       const jsx = jsxOf(path)
       const masked = mask(source, { jsx })
@@ -216,6 +217,8 @@ export function islandOnlyStep(hamur: HamurContext, guard: ImportGuard): ChainSt
         remember(key, answer)
       }
       const only = new Set(answer.only)
+      for (const binding of bindings)
+        if (binding.glob !== undefined && !only.has(binding.name)) unmarked.add(binding.glob)
       const edits: Edit[] = []
       for (const binding of bindings) {
         if (!only.has(binding.name) || (binding.glob !== undefined && unmarked.has(binding.glob))) {

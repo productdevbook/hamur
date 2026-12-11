@@ -184,7 +184,9 @@ export function islandUseReport(source: string, { adapter, syntax, bindings }: I
         .map((binding) => binding.local),
     )
   const excluded = imports.map(({ start, end }) => ({ start, end }))
-  for (const found of masked.matchAll(/(?<![\w$.])const\s+([\w$]+)\s*(?::[^=;]*)?=\s*import\.meta\.glob(?![\w$])/g)) {
+  for (const found of masked.matchAll(
+    /(?<![\w$.])(?<!\bexport\s+)const\s+([\w$]+)\s*(?::[^=;]*)?=\s*import\.meta\.glob(?![\w$])/g,
+  )) {
     const start = found.index + found[0].indexOf(found[1]!, 5)
     excluded.push({ start, end: start + found[1]!.length })
   }
