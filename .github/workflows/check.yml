@@ -189,6 +189,11 @@ jobs:
     runs-on:
       - nscloud-macos-tahoe-arm64-6x14
     timeout-minutes: 30
+    # `bun run check` in two halves: the first runs everything but the tests, and each half a share of the tests.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -201,7 +206,17 @@ jobs:
           node-version: 24
       - run: bun install --frozen-lockfile
       - run: bun run typegen
-      - run: bun run check
+      - name: Everything of `bun run check` but the tests
+        if: matrix.shard == 1
+        run: |
+          checks=$(bun -e 'const { check } = (await Bun.file("package.json").json()).scripts; if (!check.includes(" && bun run test && ")) throw new Error("bun run check no longer runs bun run test between other steps"); console.log(check.replace(" && bun run test && ", " && "))')
+          eval "$checks"
+      - name: The tests of this half
+        env:
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: |
+          files=$(bun scripts/shard-tests.ts "$SHARD" tests/timings/check.json)
+          bun run test $files
 
   check-windows:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
