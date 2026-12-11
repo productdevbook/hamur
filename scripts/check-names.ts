@@ -13,6 +13,8 @@ const STANDARD =
 const ITEM = /(?<![\w-])C-\d{3,4}(?![\w-])/g
 const DECISION = /(?<![\w#$-])(?:D(?:[1-9]\d|1\d\d)[a-d]?|D3[a-d])(?![\w-])/g
 const ISSUE = /(?<![\w/#-])#\d{4}(?=[:,)])/g
+/** A file that quotes another project (its test titles, its changelog) says once whose issues its bare numbers are. */
+const ISSUES_OF = /Issue numbers in this file are [\w.-]+\/[\w.-]+'s\b/
 const OLD_DOCS = /docs-site\//g
 const OLD_PLAYGROUND = /(?<!apps\/)playground\//g
 const OLD_TEST = /(?<![\w./-])test\/(?:fixtures|conformance|utils|browser)\//g
@@ -47,16 +49,17 @@ function inPathData(line: string, index: number): boolean {
 
 export function isChecked(path: string): boolean {
   if (/^(?:docs|\.claude|private|spikes)\//.test(path)) return false
-  if (/^(?:packages|apps|tests|scripts)\/ui(?:-[^/]+)?\//.test(path)) return false
   if (path === "CLAUDE.md" || path === "CHANGELOG.md") return false
   if (path === "scripts/check-names.ts" || path === "scripts/check-names.test.ts") return false
   if (/(?:^|\/)(?:vendor|third_party|node_modules)\//.test(path) || /\.min\./.test(path)) return false
+  if (path.startsWith("tests/ui-upstream/")) return false
   return true
 }
 
 export function findNames(path: string, text: string): Finding[] {
   const found: Finding[] = []
   const generated = /(?:^|\/)generated\//.test(path)
+  const issuesNamed = ISSUES_OF.test(text)
   const lines = text.split("\n")
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!
@@ -71,7 +74,7 @@ export function findNames(path: string, text: string): Finding[] {
       add(SECTION_SIGN, MESSAGES.chapter, false)
     add(ITEM, MESSAGES.item, true)
     add(DECISION, MESSAGES.decision, true)
-    add(ISSUE, MESSAGES.issue, false)
+    if (!issuesNamed) add(ISSUE, MESSAGES.issue, false)
     for (const re of [OLD_DOCS, OLD_PLAYGROUND, OLD_TEST]) add(re, MESSAGES.oldPath, false)
     add(OLD_REPOSITORY, MESSAGES.oldName, false)
     if (generated) add(HOME, MESSAGES.home, false)

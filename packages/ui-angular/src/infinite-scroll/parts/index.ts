@@ -149,6 +149,7 @@ export type InfiniteScrollArticleState = SlotStateOf<typeof PRIMITIVE, 'article'
     '[attr.aria-posinset]': "part.attr('aria-posinset')",
     '[attr.aria-setsize]': "part.attr('aria-setsize')",
     '[attr.data-index]': "part.attr('data-index')",
+    '[attr.tabindex]': "part.attr('tabindex')",
   },
 })
 export class InfiniteScrollArticle {

@@ -3,6 +3,7 @@ import {
   Directive,
   ElementRef,
   TemplateRef,
+  ViewContainerRef,
   effect,
   inject,
   input,
@@ -10,6 +11,7 @@ import {
 } from '@angular/core'
 import { applyProps, createAppliedProps } from '../internals/applyProps'
 import { Virtualizer } from './parts'
+import { registerTemplateContainer, unregisterTemplateContainer } from './virtualizerParts'
 import type {
   VirtualizerGroupHeaderContext,
   VirtualizerHeaderProps,
@@ -27,7 +29,9 @@ export class VirtualizerItem<Item = any> {
     const virtualizer = inject<Virtualizer<Item>>(Virtualizer)
     const template = inject<TemplateRef<VirtualizerItemContext<Item>>>(TemplateRef)
     virtualizer.itemTemplate.set(template)
+    registerTemplateContainer(template, inject(ViewContainerRef))
     inject(DestroyRef).onDestroy(() => {
+      unregisterTemplateContainer(template)
       if (untracked(virtualizer.itemTemplate) === template) {
         virtualizer.itemTemplate.set(null)
       }

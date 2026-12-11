@@ -158,7 +158,7 @@ export function getSubmenuTriggerInteractionOptions(input: {
       delay: { open: delay, close: closeDelay },
       shouldOpen: delay > 0 ? () => parentMenuStore.select('allowMouseEnter') : undefined,
       // Chrome can drop the trigger's `mouseleave` during a fast pointer sweep, leaving a stale
-      // submenu open (see #5152): cancel from `mouseout` too.
+      // submenu open (see mui/base-ui#5152): cancel from `mouseout` too.
       guardStaleOpen: true,
     },
     click: {

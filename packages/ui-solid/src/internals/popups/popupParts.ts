@@ -1,4 +1,4 @@
-import { createEffect, createRenderEffect, createSignal, untrack } from 'solid-js'
+import { createEffect, createRenderEffect, createSignal, isHydrating, untrack } from 'solid-js'
 import { isServer } from '@solidjs/web'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { useIsHydrating } from '../hydration'
@@ -57,8 +57,9 @@ export function usePortalTarget(
     const resolved = value && 'current' in value ? value.current : value
     return resolved ?? parentNode() ?? document.body
   }
+  // The server renders no portal; reading `container` while hydrating would render the part again if its signal was written meanwhile.
   const [target, setTarget] = createSignal<Element | null>(
-    untrack(() => (isServer || container()?.current === null ? null : resolve())),
+    untrack(() => (isServer || isHydrating() || container()?.current === null ? null : resolve())),
     { ownedWrite: true },
   )
   createEffect(resolve, (next) => {

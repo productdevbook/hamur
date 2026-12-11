@@ -1,4 +1,4 @@
-// shadcn base-vega `avatar` (test/fixtures/shadcn/avatar.json, fetched 2026-11-06), a Base UI
+// shadcn base-vega `avatar` (packages/ui/test/fixtures/shadcn/avatar.json, fetched 2026-11-06), a Base UI
 // Avatar; the badge, group and group count are plain elements, as there.
 
 export const avatarClassName =

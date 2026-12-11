@@ -12,6 +12,7 @@ on:
       - "packages/ui-*/**"
       - "apps/ui/**"
       - "apps/ui-showcase/**"
+      - "apps/ui-examples/**"
       - "tests/ui/**"
       - "tests/ui-upstream/**"
       - "scripts/ui/**"
@@ -82,7 +83,9 @@ jobs:
 
   # Each heavy suite's Chromium run has a job of its own and the jsdom runs share a few. Within a job the jsdom runs go
   # one at a time with the builds and checks beside them, then Chromium alone: more than two Vitest processes at once on
-  # 8x16 runs out of memory, and the single-frame tests do not survive a browser sharing CPU with a build.
+  # 8x16 runs out of memory, and the single-frame tests do not survive a browser sharing CPU with a build. The styled
+  # layer's checks (a Vitest process over five projects beside five type checks), the site's build and the MCP test's own
+  # build of it each take 4 to 9 GB, and together more than the 16 GB of the runner, so each of the three has a job.
   verify:
     name: verify (${{ matrix.name }})
     needs: gate
@@ -118,8 +121,12 @@ jobs:
             jsdom: "neutral-vue vue,svelte,solid,angular,core,dom,neutral-web"
             checks: "docs,logic-budget,gen-parts"
           - name: 9
-            checks: "ui,ui-tests,docs-site"
+            checks: "ui,ui-tests"
             chromium: "solid,web,neutral-web"
+          - name: 10
+            checks: "docs-site"
+          - name: 11
+            checks: "docs-site-mcp"
     steps:
       - run: apt-get update -qq && apt-get install -y -qq git >/dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -202,8 +209,9 @@ jobs:
           path: node_modules/.cache/test-all/*/output.log
           retention-days: 7
 
-  # Every showcase example, server-rendered, hydrated with no warning, then driven (`showcase-check.ts --ssr` starts its
-  # own server). Desktop only; the mobile viewport runs the same examples again. One job per library.
+  # Every showcase example, server-rendered, hydrated with no warning, then driven (`showcase-check.ts --ssr` builds the
+  # showcase with `hamur build --preset bun` and serves it with `hamur preview`). Desktop only; the mobile viewport runs
+  # the same examples again. One job per library, and html for the web examples.
   showcase-ssr:
     name: showcase ssr (${{ matrix.framework }})
     needs: gate
@@ -214,7 +222,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        framework: [react, vue, svelte, angular, solid]
+        framework: [react, vue, svelte, angular, solid, html]
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
       options: --ipc=host --init

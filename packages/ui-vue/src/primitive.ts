@@ -756,6 +756,12 @@ export const useBarePart = /* @__PURE__ */ makePart()
 
 export type Tags<P extends Primitive> = { readonly [K in SlotName<P>]?: string }
 
+/** A part component with props added, or its own props typed again. */
+export type WithProps<C extends abstract new () => { $props: any; $slots: any }, X> = new () => {
+  $props: Omit<InstanceType<C>['$props'], keyof X> & X
+  $slots: InstanceType<C>['$slots']
+}
+
 export type PartProps<P extends Primitive, K extends SlotName<P>> = Omit<
   HTMLAttributes,
   'class' | 'style'
@@ -768,7 +774,7 @@ export type PartProps<P extends Primitive, K extends SlotName<P>> = Omit<
 
 export type PartComponent<P extends Primitive, K extends SlotName<P>, X = {}, S = {}> = new () => {
   $props: {} extends X ? PartProps<P, K> : Omit<PartProps<P, K>, keyof X> & X
-  $slots: {} extends S ? { default?: (slot: { state: SlotStateOf<P, K> }) => VNode[] } : S
+  $slots: keyof S extends never ? { default?: (slot: { state: SlotStateOf<P, K> }) => VNode[] } : S
 }
 
 /**
@@ -882,7 +888,7 @@ export type Parts<P extends Primitive, T, X = {}, L = {}, S = {}> = {
     ? PartComponent<P, 'root' & SlotName<P>, Omit<RootProps<P>, keyof X> & X, S>
     : new () => {
         $props: Omit<RootProps<P>, keyof X> & X
-        $slots: {} extends S ? { default?: () => VNode[] } : S
+        $slots: keyof S extends never ? { default?: () => VNode[] } : S
       }
 } & {
   [K in keyof T & SlotName<P> as K extends 'root' ? never : Capitalize<K>]: PartComponent<

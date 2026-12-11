@@ -1452,7 +1452,7 @@ export const registry: RegistryEntry[] = [
   // Previous, Next, Skip and Close on `buttonVariants`.
   styleItem({
     name: 'tour',
-    version: '0.1.3',
+    version: '0.1.4',
     title: 'Tour',
     base: true,
     cva: true,
@@ -1674,7 +1674,7 @@ export const registry: RegistryEntry[] = [
   // UI's component ID, its PrevButton, NextButton and TodayButton on `buttonVariants`' outline.
   styleItem({
     name: 'scheduler',
-    version: '0.1.2',
+    version: '0.1.3',
     title: 'Scheduler',
     base: true,
     cva: true,

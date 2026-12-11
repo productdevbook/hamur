@@ -2,11 +2,9 @@
  * Compare (07 · Docs redesign boards, `Compare.dc.html`; BN-335): five live examples of one
  * component, one per framework, each with a controlled `open`. The page sets the Root's `open`,
  * hears its open-change event, puts its popup on the tile (the Portal's `container`) and marks the
- * Popup, through the examples' play marks (React, Vue, Svelte, Solid; `app/lib/play.ts`) or the
- * template (Angular, compiled again). Below the tiles: the rendered popup, the example in each
+ * Popup, through each library's play props (`setPlay` of `../ui-examples/app/play.ts`). Below the tiles: the rendered popup, the example in each
  * framework, the measurements (`scripts/ui/reports/`, compared with ourselves only) and the Root's names.
  */
-import { examplePath } from '../../../ui-showcase/src/example-files'
 import { components, esc, frameworks, type FrameworkInfo } from '../../../ui-showcase/src/site'
 import { isComparable } from './comparable'
 import {
@@ -23,13 +21,9 @@ import {
 } from './data'
 import type { MetricsInput } from './metrics'
 import { groups, pageOf } from './pages'
-import { setPlayFor, type PartProps } from './play'
-import { addToAngular, playableParts, shownSource } from './source'
+import { readExample, type PartProps } from './examples'
+import { playableParts, shownSource } from './source'
 
-const raws = import.meta.glob<string>('../../../ui-showcase/src/examples/*/*.{tsx,vue,svelte,ts}', {
-  query: '?raw',
-  import: 'default',
-})
 
 export interface CompareFw {
   id: Fw
@@ -145,8 +139,7 @@ export async function loadCompare(id: string): Promise<CompareData | null> {
   const ordered = frameworks.toSorted((a, b) => rank(a) - rank(b))
   for (const f of ordered) {
     const fw = f.id as Fw
-    const load = raws[`../../../ui-showcase/src/${examplePath(f, file).slice(2)}`]
-    const raw = load ? await load() : ''
+    const raw = await readExample(fw, file)
     const channel = event.frameworks[fw] ?? { name: event.name, via: 'prop' }
     fws.push({
       id: fw,
@@ -251,110 +244,30 @@ export function readPopup(fw: Fw): PopupRead | null {
   }
 }
 
-/* Mounting. */
-
-type OpenChange = (open: boolean, details: { reason: string; event?: Event }) => void
-export interface Tile {
-  setOpen(open: boolean): void
-  cleanup(): void
-}
+/* The tiles' play props. */
 
 /**
- * Mounts one framework's example on its tile. Each framework keeps the Root's props in its own
- * reactive state (a React render, a Vue `shallowReactive`, a Svelte `$state`, a Solid signal, an
- * Angular signal), so `setOpen` drives the example as a parent component would.
+ * What one library's example on its tile takes from the page: the Root's `open` (and `modal`
+ * false), the page's listener on its open-change event, the Portals' container (the tile's popup
+ * box) and a mark on the Popup to read its attributes by.
  */
-export async function mountTile(o: {
-  info: CompareData
-  fw: CompareFw
-  framework: FrameworkInfo
-  Example: any
-  host: HTMLElement
-  container: HTMLElement
-  onOpenChange: OpenChange
-}): Promise<Tile> {
-  const { info, fw, Example, host, container, onOpenChange } = o
-  const { mounters } = await import('../../../ui-showcase/src/mount')
-  const base = { [fw.open]: false, ...(info.modal ? { modal: false } : {}) }
+export function tilePlay(
+  info: CompareData,
+  fw: CompareFw,
+  open: boolean,
+  container: HTMLElement | null,
+  onOpenChange: (open: boolean, details: { reason: string; event?: Event }) => void,
+): Record<string, PartProps> {
   const listener =
     fw.via === 'emit' ? `on${fw.channel[0].toUpperCase()}${fw.channel.slice(1)}` : fw.channel
-  const rest = (): Record<string, PartProps> => {
-    const parts: Record<string, PartProps> = { Popup: { 'data-cmp-popup': fw.id } }
-    for (const name of info.containers) parts[name] = { container }
-    return parts
+  const change =
+    fw.via === 'output'
+      ? (e: { open: boolean; details: { reason: string; event?: Event } }) => onOpenChange(e.open, e.details)
+      : onOpenChange
+  const parts: Record<string, PartProps> = {
+    Root: { [fw.open]: open, ...(info.modal ? { modal: false } : {}), [listener]: change },
+    Popup: { 'data-cmp-popup': fw.id },
   }
-
-  if (fw.id === 'angular') {
-    const { Component, signal } = await import('@angular/core')
-    // The JIT-compiled example keeps its decorator's metadata, template included.
-    // oxlint-disable-next-line eslint/no-underscore-dangle
-    const meta = Example.__annotations__?.[0]
-    const open = signal(false)
-    const withRoot = addToAngular(meta.template, info.component, (part) => {
-      if (part !== 'Root') return []
-      const attrs = [`[${fw.open}]="__cmpOpen()"`, `(${fw.channel})="__cmpChange($event)"`]
-      if (info.modal) attrs.push('[modal]="false"')
-      return attrs
-    })
-    // The Portal and Popup by their own selectors: a component may use another's (Context Menu's
-    // template uses `hamurMenuPortal` and `hamurMenuPopup`).
-    const template = withRoot.replace(
-      /<([\w-]+)(\s[^>]*?)?\shamur\w+(Portal|Popup)(?![\w-])/g,
-      (match: string, tag: string, _attrs: string, part: string) =>
-        part === 'Portal'
-          ? `${match} [container]="__cmpContainer"`
-          : tag === 'ng-container' || tag === 'ng-template'
-            ? match
-            : `${match} data-cmp-popup="angular"`,
-    )
-    class Compared extends Example {
-      __cmpOpen = open
-      __cmpContainer = container
-      __cmpChange = (e: { open: boolean; details: { reason: string; event?: Event } }) =>
-        onOpenChange(e.open, e.details)
-    }
-    Component({ ...meta, template })(Compared)
-    const cleanup = await mounters.angular(host, Compared)
-    return { setOpen: (v) => open.set(v), cleanup }
-  }
-
-  if (fw.id === 'react') {
-    const [React, { createRoot }] = await Promise.all([import('react'), import('react-dom/client')])
-    const props: PartProps = { ...base, [listener]: onOpenChange }
-    setPlayFor('react', { ...rest(), Root: props })
-    const root = createRoot(host)
-    const draw = () => root.render(React.createElement(Example))
-    draw()
-    return {
-      setOpen(v) {
-        props[fw.open] = v
-        draw()
-      },
-      cleanup: () => root.unmount(),
-    }
-  }
-
-  if (fw.id === 'vue') {
-    const { shallowReactive } = await import('vue')
-    const props = shallowReactive<PartProps>({ ...base, [listener]: onOpenChange })
-    setPlayFor('vue', { ...rest(), Root: props })
-    const cleanup = await mounters.vue(host, Example)
-    return { setOpen: (v) => void (props[fw.open] = v), cleanup }
-  }
-
-  if (fw.id === 'svelte') {
-    const { svelteProps } = await import('./compare-svelte.svelte')
-    const props = svelteProps<PartProps>({ ...base, [listener]: onOpenChange })
-    setPlayFor('svelte', { ...rest(), Root: props })
-    const cleanup = await mounters.svelte(host, Example)
-    return { setOpen: (v) => void (props[fw.open] = v), cleanup }
-  }
-
-  const { createSignal } = await import('solid-js')
-  const [open, setOpen] = createSignal(false)
-  const props: PartProps = { ...base, [listener]: onOpenChange }
-  Object.defineProperty(props, fw.open, { get: open, enumerable: true })
-  setPlayFor('solid', { ...rest(), Root: props })
-  const cleanup = await mounters.solid(host, Example)
-  return { setOpen: (v) => void setOpen(v), cleanup }
+  if (container) for (const name of info.containers) parts[name] = { container }
+  return parts
 }

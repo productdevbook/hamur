@@ -451,6 +451,10 @@
             "reason": "inherited from @types/react, undocumented upstream"
           },
           {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
             "name": "id",
             "reason": "inherited from @types/react, undocumented upstream"
           },
@@ -962,6 +966,10 @@
             "reason": "inherited from @types/react, undocumented upstream"
           },
           {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
             "name": "ref",
             "reason": "bindable element ref"
           }
@@ -1005,7 +1013,7 @@
     {
       "name": "Separator",
       "export": "SplitterSeparator",
-      "description": "The line between two panels that resizes them, by pointer and by keyboard. It is static on the\nserver and until the panels around it are known.\nRenders a `<div>` element.",
+      "description": "The line between two panels that resizes them, by pointer and by keyboard. It is focusable from\nthe server on, with the values of the panel before it until the panels around it are known.\nRenders a `<div>` element.",
       "props": [
         {
           "name": "className",
@@ -1217,6 +1225,10 @@
           {
             "name": "children",
             "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
           },
           {
             "name": "ref",

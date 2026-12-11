@@ -179,6 +179,15 @@ A primitive module here may export `<camel id>Samples`, the server HTML state sp
 `string`, `number` and `value` options, as in `@hamur/ui-core` (BN-625), and `<camel id>Tree`, the
 part tree the server HTML is built from (BN-626); no renderer reads either.
 
+## Server nodes
+
+`@hamur/ui-dom/server-dom` renders a fragment of a renderer's custom elements where there is no DOM.
+A renderer makes its element classes on `ServerElementBase` when `SERVER` is true and registers each
+with `defineServerElement`; `renderFragment(html)` parses the markup, connects those elements in
+tree order over its own small DOM, with observers, frames and a computed style that do nothing,
+and writes back the markup as written with the attributes the elements wrote. `@hamur/ui-web/server`
+exports it.
+
 ## Agent bridge
 
 `createAgent({ allow, timeout })` and `agentTools(primitives)` (`src/agent/index.ts`, exported from
@@ -807,7 +816,10 @@ panel's name). `test/splitter.test.ts` drives the controller on jsdom elements w
 through a minimal adapter. `splitterPrimitive` and `splitterTags` (BN-531) are Splitter as a
 primitive, with `SplitterController` as its runtime: the keyed `panel` and `separator` parts
 register through their `bind`, and the renderer passes `getSplitterFallbackShare` of the Panels it
-renders as the internal `fallbackShare` option. A part's release and the bind of the part that
+renders as the internal `fallbackShare` option. Until the parts are registered (the server, the
+render that hydrates) each Separator is a widget with the values of the Panel rendered before it,
+in render order, the Panels after it taken as one without limits (static when its `primaryPanel`
+is `after`). A part's release and the bind of the part that
 takes its place a microtask later lay out as one change (`missing` alone), and `sync` does not rely
 on the renderer holding the first layout's `initialize` write. `docs/design/log/as-built/531-core.md`
 says how a renderer wires each part.

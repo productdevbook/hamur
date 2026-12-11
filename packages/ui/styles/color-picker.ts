@@ -3,7 +3,7 @@
 // (`--area-background`, `--channel-gradient`, `--wheel-gradient`) and the alpha slider and the
 // swatches a checkerboard under them. Every thumb is a white ring with a dark outline inside and
 // out, readable on any color (WCAG 1.4.11), 20px, with the radio's focus ring under
-// `data-focused`. The popup is `popover`'s (test/fixtures/shadcn/popover.json); the Trigger,
+// `data-focused`. The popup is `popover`'s (packages/ui/test/fixtures/shadcn/popover.json); the Trigger,
 // Close and EyeDropper take `button`'s `buttonVariants` (in the framework files).
 
 export const colorPickerClassName = 'flex w-fit flex-col gap-3'

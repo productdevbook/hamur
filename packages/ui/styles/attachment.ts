@@ -1,6 +1,6 @@
 import { cva } from 'class-variance-authority'
 
-// shadcn base-vega `attachment` (test/fixtures/shadcn/attachment.json, fetched 2026-11-08). Two
+// shadcn base-vega `attachment` (packages/ui/test/fixtures/shadcn/attachment.json, fetched 2026-11-08). Two
 // `@utility`s of `shadcn/tailwind.css` that this layer's theme does not carry are rewritten:
 // `shimmer` on the title of an uploading or processing attachment is `motion-safe:animate-pulse`,
 // and the group's `scroll-fade-x` mask is dropped (it needs registered properties and keyframes).

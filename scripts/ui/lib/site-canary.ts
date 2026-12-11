@@ -13,7 +13,7 @@ export interface SiteTarget {
   file: string
   /** The broken file text, or null when the original has no place for the break. */
   patch: (original: string) => string | null
-  /** What a site run does: the docs-site build and preview, or the showcase's own server. */
+  /** What a site run does: the docs-site build, the docs site built and served, or the showcase built and served. */
   kind: 'build' | 'docs' | 'showcase'
   /** `before`: the build sees the break. `after`: the break goes in after a clean build. */
   patchAt?: 'before' | 'after'
@@ -25,13 +25,13 @@ export interface SiteTarget {
 
 export const SITE_TARGETS: Record<string, SiteTarget> = {
   'build-failure': {
-    file: 'apps/ui/app/routes/home.tsx',
+    file: 'apps/ui/app/pages/index.tsx',
     patch: (original) => `const canary: number = ;\n${original}`,
     kind: 'build',
     patchAt: 'before',
     args: [],
     expect: /error|failed|unexpected/i,
-    why: 'a source file the docs site cannot compile fails `bun run build` (test-all --only docs-site)',
+    why: 'a source file the docs site cannot compile fails `hamur build` (test-all --only docs-site)',
   },
   'overflow-390': {
     file: 'apps/ui/app/shell.css',
@@ -43,7 +43,7 @@ export const SITE_TARGETS: Record<string, SiteTarget> = {
     why: 'a page wider than 390 is caught by `shellProblems` in the docs check at 390 light',
   },
   'solid-dev-error': {
-    file: 'apps/ui-showcase/src/examples/solid/Switch.tsx',
+    file: 'apps/ui-examples/app/islands/solid/Switch.tsx',
     patch: (original) =>
       original.replace(
         /export default function SwitchExample\(\) \{\n/,
@@ -51,8 +51,8 @@ export const SITE_TARGETS: Record<string, SiteTarget> = {
       ),
     kind: 'showcase',
     args: ['--only', 'Switch', '--frameworks', 'solid'],
-    expect: /console errors: .*Solid dev/,
-    why: 'a Solid example that logs in dev fails the examples check, which runs on the Vite dev server',
+    expect: /console errors[^:]*: .*Solid dev/,
+    why: 'a Solid example that logs fails the examples check, which loads its page of the built showcase',
   },
   'test-count': {
     file: 'scripts/ui/reports/tests-by-component.json',

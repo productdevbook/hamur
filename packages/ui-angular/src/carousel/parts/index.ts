@@ -261,10 +261,7 @@ slides, which also makes only every Nth slide a snap position. */
   readonly labels = input<NonNullable<Options['labels']> | undefined>(undefined)
   /** A ref to imperative actions: `scrollTo(index)`, `next()`, `previous()`, `play()` and `stop()`. */
   readonly actionsRef = input<NonNullable<Options['actionsRef']> | undefined>(undefined)
-  readonly valueChange = output<{
-    value: NonNullable<Options['value']>
-    details: ChangeDetailsOf<PrimitiveOptions<typeof PRIMITIVE>['value']>
-  }>()
+  readonly valueChange = output<import('../index').CarouselValueChangeEvent>()
   readonly valueChangeComplete = output<number>()
   readonly playingChange = output<{
     playing: NonNullable<Options['playing']>

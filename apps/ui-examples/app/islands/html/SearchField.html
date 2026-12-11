@@ -1,0 +1,39 @@
+<div class="stack">
+  <hamur-field class="field">
+    <hamur-field-label><label for="docs-search">Search the docs</label></hamur-field-label>
+    <hamur-search-field class="search-field" value="dialog">
+      <hamur-search-field-icon class="search-field-icon">
+        <svg class="search-field-svg" viewBox="0 0 16 16">
+          <circle cx="7" cy="7" r="4.5" />
+          <path d="m10.5 10.5 3 3" />
+        </svg>
+      </hamur-search-field-icon>
+      <hamur-search-field-input>
+        <input
+          id="docs-search"
+          class="input search-field-input"
+          placeholder="Components, hooks, guides"
+        />
+      </hamur-search-field-input>
+      <hamur-search-field-clear>
+        <button type="button" class="search-field-clear">
+          <svg class="search-field-svg" viewBox="0 0 16 16">
+            <path d="M4 4l8 8M12 4l-8 8" />
+          </svg>
+        </button>
+      </hamur-search-field-clear>
+    </hamur-search-field>
+    <hamur-field-description class="muted">Enter searches; Escape clears.</hamur-field-description>
+  </hamur-field>
+  <p class="muted" id="searched">No search yet</p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/search-field'
+
+  // A function is not an attribute, so it is a property.
+  document.querySelector('hamur-search-field').onSearch = (value) => {
+    document.querySelector('#searched').textContent = `Last search: ${value || '(empty)'}`
+  }
+</script>

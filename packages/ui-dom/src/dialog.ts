@@ -1,5 +1,11 @@
 import { createChangeEventDetails, REASONS } from '@hamur/ui-core'
-import { definePrimitive, defineOptions, opt, ref } from '@hamur/ui-core/primitive/index'
+import {
+  defineBehavior,
+  definePrimitive,
+  defineOptions,
+  opt,
+  ref,
+} from '@hamur/ui-core/primitive/index'
 import type { ResolvedOptions, StateView } from '@hamur/ui-core/primitive/index'
 import { createDialogRuntime } from './popups/dialogRuntime'
 import { topLayerGroup } from './popups/popup-features'
@@ -200,7 +206,7 @@ export const dialogSlots = (role: 'dialog' | 'alertdialog') => (slot: any) => ({
   }),
 })
 
-const popupCapability = {
+const popupCapability = defineBehavior({
   name: 'popup',
   capability: {
     name: 'popup',
@@ -210,7 +216,7 @@ const popupCapability = {
     tree: false,
     nest: 'dialog',
   },
-} as const
+})
 
 const runtime = (mode: DialogMode, preset?: PopupPreset) =>
   /* @__PURE__ */ retainedRuntime((kernel) =>

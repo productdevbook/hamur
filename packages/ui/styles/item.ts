@@ -1,6 +1,6 @@
 import { cva } from 'class-variance-authority'
 
-// shadcn base-vega `item` (test/fixtures/shadcn/item.json, fetched 2026-11-05).
+// shadcn base-vega `item` (packages/ui/test/fixtures/shadcn/item.json, fetched 2026-11-05).
 
 export const itemGroupClassName =
   'group/item-group flex w-full flex-col gap-4 has-data-[size=sm]:gap-2.5 has-data-[size=xs]:gap-2'

@@ -1,7 +1,7 @@
 /**
  * `bun scripts/ui/showcase-check.ts --docs [--only dialog] [--shots <dir>]`: the docs site (07 ·
- * Checks), against its built, prerendered pages served on 5200 (`apps/ui`:
- * `bun run build && bun run preview`). Every page is in the docs shell (`DocsLayout`, Home and
+ * Checks), against its built, prerendered pages (`apps/ui`, built with `hamur build --preset bun`
+ * and served with `hamur preview` by `showcase-check.ts --docs`). Every page is in the docs shell (`DocsLayout`, Home and
  * Main3 boards of 2026-11-05): the sidebar from 820px, the right rail from 1060px, a top bar under
  * 820px whose menu button opens the sidebar as a dialog.
  *
@@ -364,12 +364,12 @@ export async function runDocs(o: {
     const file = fileOf.get(id) ?? null
     const sources = Object.fromEntries(
       FRAMEWORKS.map((fw) => {
-        const path = resolve(root, `apps/ui-showcase/src/examples/${fw}/${file}.${EXT[fw]}`)
+        const path = resolve(root, `apps/ui-examples/app/islands/${fw}/${file}.${EXT[fw]}`)
         return [fw, file && existsSync(path) ? readFileSync(path, 'utf8') : null]
       }),
     ) as Record<Fw, string | null>
     // BN-658: a component with a web example has a sixth tab and a Web page (lib/web.ts).
-    const webPath = resolve(root, `apps/ui-showcase/src/examples/web/${file}.html`)
+    const webPath = resolve(root, `apps/ui-examples/app/islands/html/${file}.html`)
     const webSource = file && existsSync(webPath) ? readFileSync(webPath, 'utf8') : null
     const unmarked = FRAMEWORKS.flatMap((fw) =>
       fw === 'angular' || !sources[fw]
@@ -781,7 +781,7 @@ async function homeProblems(
       await page.locator('.cp-page').waitFor()
       if ((await themeOf(page)) !== 'dark')
         notes.push('dark theme lost on client navigation to /docs/dialog')
-      // A full load: `vite preview` serves the prerendered page at the trailing slash.
+      // A full load, at the trailing slash.
       await page.goto(`${base}/docs/dialog/`)
       await page.locator('.cp-page').waitFor()
       await page.waitForLoadState('networkidle')
@@ -1024,6 +1024,44 @@ async function layout(page: Page, fw: Fw, web: boolean) {
   if (tabs.length !== tabCount) notes.push(`${tabs.length} framework tabs, want ${tabCount}`)
   const selected = tabs.filter(([, s]) => s === 'true').map(([f]) => f)
   if (selected.join() !== fw) notes.push(`the preview's tabs mark ${selected.join(', ') || 'none'}`)
+  notes.push(...(await previewContent(page)))
+  return notes
+}
+
+const CONTROL = 'button, input, select, textarea, a[href], [role=button], [tabindex]'
+
+/**
+ * The preview's example has rendered: its mount shows an element, and its first control is in the
+ * server's page and in the hydrated one.
+ */
+async function previewContent(page: Page) {
+  const live = await page.evaluate((control) => {
+    const mount = document.querySelector('.cp-preview .cp-mount')
+    return {
+      found: !!mount,
+      visible: [...(mount?.querySelectorAll('*') ?? [])].some((el) => {
+        const box = el.getBoundingClientRect()
+        return box.width > 0 && box.height > 0 && el.checkVisibility()
+      }),
+      control: !!mount?.querySelector(control),
+    }
+  }, CONTROL)
+  if (!live.found) return ['the preview has no mount']
+  const notes: string[] = []
+  if (!live.visible) notes.push('the preview shows no element')
+  const html = await (await page.request.get(page.url())).text()
+  const served = await page.evaluate(
+    ([text, control]) => {
+      const mount = new DOMParser()
+        .parseFromString(text, 'text/html')
+        .querySelector('.cp-preview .cp-mount')
+      return { found: !!mount && mount.children.length > 0, control: !!mount?.querySelector(control) }
+    },
+    [html, CONTROL],
+  )
+  if (!served.found) notes.push('the server rendered an empty preview')
+  else if (served.control !== live.control)
+    notes.push(`the preview's first control is ${served.control ? 'on the server only' : 'in the browser only'}`)
   return notes
 }
 
@@ -1140,7 +1178,7 @@ async function takePartProblems(
       const notes: string[] = []
       const { context, page, errors } = await openPage(browser, width, theme)
       try {
-        // The trailing slash: `vite preview` serves the prerendered page with it.
+        // The trailing slash.
         await page.goto(`${base}/apply/`)
         await page.waitForLoadState('networkidle')
         if ((await page.title()) !== APPLY_TITLE)
@@ -1315,8 +1353,7 @@ async function infoProblems(
     results.push(['privacy', notes])
   }
 
-  // The not-found page: only a host that answers a missing path with 404 (the worker's
-  // `404.html`) shows it; `vite preview` answers every path with the home page.
+  // The not-found page: only a host that answers a missing path with 404 shows it.
   {
     const notes: string[] = []
     const missing = '/docs/dialgo'
@@ -1350,7 +1387,7 @@ async function infoProblems(
     try {
       for (const [from, to] of [
         ['/?framework=vue&component=dialog', '/docs/dialog?framework=vue'],
-        // With the slash for `vite preview`; the worker redirects it away, keeping the query.
+        // With the slash; the host redirects it away, keeping the query.
         ['/compare/?component=switch', '/docs/switch'],
         ['/compare/?component=popover', '/compare/popover'],
       ]) {

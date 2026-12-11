@@ -1,11 +1,11 @@
 import { getCalendarMonthOptions, getCalendarYearOptions } from '@hamur/ui-core'
 import { calendarPrimitive, calendarTags } from '@hamur/ui-dom/calendar-primitive'
-import { defineCalendarParts } from '../internals/calendar'
+import { defineCalendarParts, singleValueRoot } from '../internals/calendar'
 import type { Elements } from '../internals/primitive'
 
 type Parts = Elements<typeof calendarPrimitive, typeof calendarTags>
 
-const parts: Parts = defineCalendarParts(calendarPrimitive, calendarTags)
+const parts: Parts = defineCalendarParts(calendarPrimitive, calendarTags, singleValueRoot)
 
 /**
  * A calendar that selects one date, or several with `multiple`: `<hamur-calendar>` around its

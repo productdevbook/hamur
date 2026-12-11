@@ -2,22 +2,22 @@
   "name": "@hamur/ui-dom",
   "version": "0.2.0",
   "description": "The DOM layer of hamur UI: the per-component DOM logic and popup positioning that the framework adapters share.",
-  "license": "MIT",
   "keywords": [
-    "ui",
-    "headless",
     "accessibility",
-    "dom"
+    "dom",
+    "headless",
+    "ui"
   ],
+  "homepage": "https://hamur.dev",
+  "bugs": {
+    "url": "https://github.com/productdevbook/hamur/issues"
+  },
+  "license": "MIT",
   "author": "productdevbook",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/productdevbook/hamur.git",
     "directory": "packages/ui-dom"
-  },
-  "homepage": "https://hamur.dev",
-  "bugs": {
-    "url": "https://github.com/productdevbook/hamur/issues"
   },
   "type": "module",
   "sideEffects": false,
@@ -26,22 +26,22 @@
     "./*": "./src/*.ts",
     "./popups/*": "./src/popups/*.ts"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsdown && bun ../../scripts/ui/release/finalize.ts"
   },
   "dependencies": {
-    "@hamur/ui-utils": "workspace:*",
     "@floating-ui/dom": "^1.8.0",
     "@floating-ui/utils": "^0.2.12",
-    "@hamur/ui-core": "workspace:*"
+    "@hamur/ui-core": "workspace:*",
+    "@hamur/ui-utils": "workspace:*"
   },
   "devDependencies": {
     "@floating-ui/react-dom": "^2.1.9",
     "@types/node": "26.6.5",
     "tsdown": "latest",
     "typescript": "npm:@typescript/typescript6@6.0.2"
-  },
-  "publishConfig": {
-    "access": "public"
   }
 }

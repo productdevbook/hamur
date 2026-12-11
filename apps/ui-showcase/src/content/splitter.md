@@ -31,7 +31,7 @@ Window Splitter (the APG pattern)
 | Separator | `aria-orientation` of the line: `vertical` in a horizontal Root, `horizontal` in a vertical one; `data-orientation` the same                                  | the arrows a reader is told to use are the ones that move it                  |
 | Separator | `aria-valuetext` "35%" (from `getAriaValueText` when given, in the Root's `locale`), `aria-controls` the primary panel's `id`                                 | the value is said as a percentage and the separator points at what it resizes |
 | Separator | its own `aria-label` or `aria-labelledby`, else the primary panel's; a development warning when neither has one                                               | each line has a name                                                          |
-| Separator | static (the role and `aria-orientation` only, no Tab stop) on the server and until the panels around it are known, and when `disabled`                        | a focusable separator never lacks its value                                   |
+| Separator | focusable on the server with the size of the panel before it; the limits of the panels after it and px limits apply once hydrated; static when `disabled`   | a keyboard or screen reader user reaches the line before the page hydrates    |
 | Panel     | `inert` while collapsed to 0; a rail with a `collapsedSize` above 0 stays usable                                                                              | Tab, find and a screen reader skip what is not shown                          |
 | Panel     | no role and no `aria-disabled`; the app makes a pane a landmark with `render` (a `nav`, a `main`)                                                             | the layout adds no landmark of its own                                        |
 | Root      | no role and no ARIA; `data-dragging` while a line is dragged, with `user-select: none` inline                                                                 | the layout is not announced, and a drag does not select text                  |
@@ -39,7 +39,7 @@ Window Splitter (the APG pattern)
 - Dragging (WCAG 2.5.7): every drag has a keyboard equivalent, and a double-click collapses and restores a collapsible panel; the collapsible example's Sidebar button calls `actionsRef`. A layout that only resizes by drag and keys needs such a button for the criterion.
 - Target size (WCAG 2.5.8): the examples draw a 1 px line and widen the separator's hit area with a pseudo-element to 9 px, and to 25 px on a coarse pointer.
 - Reflow and resize: sizes are percentages, so the layout follows its container; px limits are kept as the container shrinks and the requested sizes come back when it grows.
-- Screen readers: how VoiceOver, NVDA, JAWS and TalkBack speak a focusable separator, whether their adjust gestures move it, and whether the switch from static to focusable after hydration is announced have not been tested by hand.
+- Screen readers: how VoiceOver, NVDA, JAWS and TalkBack speak a focusable separator and whether their adjust gestures move it have not been tested by hand.
 
 ## Focus order
 

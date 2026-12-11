@@ -1,4 +1,4 @@
-// shadcn base-vega `calendar` (test/fixtures/shadcn/calendar.json, fetched 2026-11-08) on Base UI
+// shadcn base-vega `calendar` (packages/ui/test/fixtures/shadcn/calendar.json, fetched 2026-11-08) on Base UI
 // Next's Calendar. base-vega styles react-day-picker's class slots; here each slot is a part and the
 // state is read from the data attributes the parts write: the Cell, the focus holder, carries the
 // range band and the focus, the Day inside it is the button-like face (`buttonVariants` ghost icon,

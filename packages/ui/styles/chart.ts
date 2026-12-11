@@ -1,4 +1,4 @@
-// shadcn base-vega `chart` (test/fixtures/shadcn/chart.json, fetched 2026-11-06), on Unovis in place
+// shadcn base-vega `chart` (packages/ui/test/fixtures/shadcn/chart.json, fetched 2026-11-06), on Unovis in place
 // of Recharts. base-vega's `[&_.recharts-…]` selectors become Unovis's own CSS variables: the axis
 // ticks in `muted-foreground`, the grid and domain lines in `border`, and `--vis-color0` to
 // `--vis-color4` (Unovis's default series colours) on the `--chart-1` to `--chart-5` tokens.

@@ -24,7 +24,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react'
-import { Link, NavLink, useLocation } from 'react-router'
+import { Link, useRoute } from '@hamur/adapter-react'
 import sponsorsData from '../../../../scripts/ui/reports/sponsors.json'
 import { DISCORD_URL, GITHUB_URL } from '../../../ui-showcase/src/layout'
 import { frameworks, newComponents } from '../../../ui-showcase/src/site'
@@ -87,19 +87,18 @@ const DEFAULT_LINKS: RailLink[] = [{ href: GITHUB_URL, label: 'Source on GitHub'
 interface NavEntry {
   label: string
   href?: string
-  /** Only the exact address marks it current (Home). */
-  end?: boolean
   /** A component in `newComponents`: a "new" mark, as the search shows it. */
   isNew?: boolean
 }
 const overview = (fw: string): NavEntry[] => [
-  { label: 'Home', href: '/', end: true },
+  { label: 'Home', href: '/' },
   { label: 'Components', href: `/components?framework=${fw}` },
   { label: 'Quick start' },
   { label: 'Accessibility' },
   { label: 'Frameworks' },
   { label: 'Compare', href: '/compare' },
   { label: 'Blog', href: `/blog?framework=${fw}` },
+  { label: 'MCP', href: '/mcp' },
   { label: 'Releases' },
 ]
 /**
@@ -115,7 +114,7 @@ const UI_NAV: NavEntry[] = !(typeof __UI_PREVIEW__ !== 'undefined' && __UI_PREVI
       { label: 'Dark mode', href: '/ui/dark-mode' },
       { label: 'CLI', href: '/ui/cli' },
       { label: 'Themes', href: '/ui/themes' },
-      { label: 'Components', href: '/ui/components', end: true },
+      { label: 'Components', href: '/ui/components' },
     ]
 const HANDBOOK: NavEntry[] = [
   { label: 'Styling' },
@@ -165,10 +164,10 @@ export function DocsLayout({
   const narrow = useMedia(NARROW)
   const [navOpen, setNavOpen] = useState(false)
   const onClick = useInAppLinks(() => setNavOpen(false))
-  const location = useLocation()
+  const route = useRoute()
   // A link in the dialog navigates: the dialog closes.
-  useEffect(() => setNavOpen(false), [location.pathname, location.search])
-  const section = sectionOf(location.pathname)
+  useEffect(() => setNavOpen(false), [route.fullPath])
+  const section = sectionOf(route.path)
   const uiNav = useUiNav()
   // The section switch, where the /ui section is built (lib/ui-gate.ts).
   const sectionSwitch = UI_ON && <SectionSwitch fw={fw.id} counterpart={counterpart} />
@@ -290,7 +289,7 @@ function Logo() {
     <span className="ds-logo-wrap">
       <ContextMenu.Root>
         <ContextMenu.Trigger
-          render={<NavLink to="/" end className="ds-logo" aria-label="hamur home" />}
+          render={<NavLink to="/" className="ds-logo" aria-label="hamur home" />}
         >
           <svg
             width="26"
@@ -344,7 +343,7 @@ function Logo() {
               <ContextMenu.LinkItem
                 className="ds-menu-item"
                 closeOnClick
-                render={<Link to="/brand" />}
+                render={<a href="/brand" />}
               >
                 Brand assets
               </ContextMenu.LinkItem>
@@ -442,7 +441,7 @@ function NavGroup({ title, entries }: { title: string; entries: NavEntry[] }) {
         {entries.map((e) => (
           <li key={e.label}>
             {e.href ? (
-              <NavLink to={e.href} end={e.end} className="ds-link">
+              <NavLink to={e.href} className="ds-link">
                 {e.label}
                 {e.isNew && (
                   <span className="ds-mark ds-new" title="New">
@@ -659,6 +658,13 @@ export function CiSponsor({ id = 'ds-ci-title' }: { id?: string }) {
       <p className="ds-ci-note">CI runs on Namespace.</p>
     </section>
   )
+}
+
+/** A site link marked `aria-current="page"` while its page is on screen, whatever the query. */
+function NavLink({ to, ...rest }: { to: string; className?: string; children?: ReactNode } & Record<string, unknown>) {
+  const { path } = useRoute()
+  const active = path.replace(/\/+$/, '') === to.split(/[?#]/)[0].replace(/\/+$/, '')
+  return <Link to={to} {...rest} aria-current={active ? 'page' : undefined} />
 }
 
 /** hamur's two products, as the section switch draws them: the components here, the server framework on its own site. */

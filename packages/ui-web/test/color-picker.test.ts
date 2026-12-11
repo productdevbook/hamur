@@ -80,3 +80,14 @@ describe('ColorPicker form association', () => {
     expect(submitted(form)).toEqual([['color', '#ff0000']])
   })
 })
+
+describe('ColorPicker value attribute', () => {
+  it('starts on the color its value attribute names', async () => {
+    const container = document.createElement('div')
+    container.innerHTML =
+      '<form><hamur-color-picker name="color" value="#6699cc" aria-label="Color"><hamur-color-picker-input><input /></hamur-color-picker-input></hamur-color-picker></form>'
+    document.body.append(container)
+    await tick()
+    expect(submitted(container.querySelector('form')!)).toEqual([['color', '#6699cc']])
+  })
+})

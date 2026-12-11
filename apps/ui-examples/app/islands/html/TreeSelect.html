@@ -1,0 +1,121 @@
+<hamur-tree-select>
+  <div class="field">
+    <div id="tree-select-label" class="select-label">Folder</div>
+    <hamur-tree-select-trigger>
+      <button type="button" class="select" aria-labelledby="tree-select-label">
+        <hamur-tree-select-value class="select-value" placeholder="Choose a folder"></hamur-tree-select-value>
+        <hamur-tree-select-icon class="select-icon"></hamur-tree-select-icon>
+      </button>
+    </hamur-tree-select-trigger>
+  </div>
+  <hamur-tree-select-portal>
+    <hamur-tree-select-positioner class="select-positioner" side-offset="6">
+      <hamur-tree-select-popup class="select-popup tree-select-popup">
+        <hamur-tree-select-tree class="tree tree-select-tree" aria-label="Folders">
+          <hamur-tree-select-item class="tree-item" value="documents">
+            <hamur-tree-select-item-content class="tree-row">
+              <hamur-tree-select-item-toggle keep-mounted class="tree-toggle"
+                ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                  <path d="M6 4l4 4-4 4" /></svg
+              ></hamur-tree-select-item-toggle>
+              <hamur-tree-select-item-text class="tree-text">Documents</hamur-tree-select-item-text>
+            </hamur-tree-select-item-content>
+            <hamur-tree-select-group class="tree-group">
+              <hamur-tree-select-item class="tree-item" value="work">
+                <hamur-tree-select-item-content class="tree-row">
+                  <hamur-tree-select-item-toggle keep-mounted class="tree-toggle"
+                    ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                      <path d="M6 4l4 4-4 4" /></svg
+                  ></hamur-tree-select-item-toggle>
+                  <hamur-tree-select-item-text class="tree-text">Work</hamur-tree-select-item-text>
+                </hamur-tree-select-item-content>
+                <hamur-tree-select-group class="tree-group">
+                  <hamur-tree-select-item class="tree-item" value="reports">
+                    <hamur-tree-select-item-content class="tree-row">
+                      <hamur-tree-select-item-toggle keep-mounted class="tree-toggle"
+                        ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                          <path d="M6 4l4 4-4 4" /></svg
+                      ></hamur-tree-select-item-toggle>
+                      <hamur-tree-select-item-text class="tree-text">Reports</hamur-tree-select-item-text>
+                    </hamur-tree-select-item-content>
+                  </hamur-tree-select-item>
+                  <hamur-tree-select-item class="tree-item" value="slides">
+                    <hamur-tree-select-item-content class="tree-row">
+                      <hamur-tree-select-item-toggle keep-mounted class="tree-toggle"
+                        ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                          <path d="M6 4l4 4-4 4" /></svg
+                      ></hamur-tree-select-item-toggle>
+                      <hamur-tree-select-item-text class="tree-text">Slides</hamur-tree-select-item-text>
+                    </hamur-tree-select-item-content>
+                  </hamur-tree-select-item>
+                </hamur-tree-select-group>
+              </hamur-tree-select-item>
+              <hamur-tree-select-item class="tree-item" value="personal">
+                <hamur-tree-select-item-content class="tree-row">
+                  <hamur-tree-select-item-toggle keep-mounted class="tree-toggle"
+                    ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                      <path d="M6 4l4 4-4 4" /></svg
+                  ></hamur-tree-select-item-toggle>
+                  <hamur-tree-select-item-text class="tree-text">Personal</hamur-tree-select-item-text>
+                </hamur-tree-select-item-content>
+              </hamur-tree-select-item>
+            </hamur-tree-select-group>
+          </hamur-tree-select-item>
+          <hamur-tree-select-item class="tree-item" value="pictures">
+            <hamur-tree-select-item-content class="tree-row">
+              <hamur-tree-select-item-toggle keep-mounted class="tree-toggle"
+                ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                  <path d="M6 4l4 4-4 4" /></svg
+              ></hamur-tree-select-item-toggle>
+              <hamur-tree-select-item-text class="tree-text">Pictures</hamur-tree-select-item-text>
+            </hamur-tree-select-item-content>
+          </hamur-tree-select-item>
+          <hamur-tree-select-item class="tree-item" value="music">
+            <hamur-tree-select-item-content class="tree-row">
+              <hamur-tree-select-item-toggle keep-mounted class="tree-toggle"
+                ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                  <path d="M6 4l4 4-4 4" /></svg
+              ></hamur-tree-select-item-toggle>
+              <hamur-tree-select-item-text class="tree-text">Music</hamur-tree-select-item-text>
+            </hamur-tree-select-item-content>
+          </hamur-tree-select-item>
+        </hamur-tree-select-tree>
+      </hamur-tree-select-popup>
+    </hamur-tree-select-positioner>
+  </hamur-tree-select-portal>
+</hamur-tree-select>
+
+<style>
+  hamur-tree-select-popup,
+  hamur-tree-select-tree,
+  hamur-tree-select-item,
+  hamur-tree-select-group {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/tree-select'
+
+  const labels = {
+    documents: 'Documents',
+    work: 'Work',
+    reports: 'Reports',
+    slides: 'Slides',
+    personal: 'Personal',
+    pictures: 'Pictures',
+    music: 'Music',
+  }
+  const children = {
+    documents: ['work', 'personal'],
+    work: ['reports', 'slides'],
+  }
+
+  // The whole tree as data, so the trigger can name the value while the popup is closed.
+  Object.assign(document.querySelector('hamur-tree-select'), {
+    items: ['documents', 'pictures', 'music'],
+    getItemChildren: (value) => children[value],
+    itemToStringLabel: (value) => labels[value],
+    expanded: ['documents'],
+  })
+</script>

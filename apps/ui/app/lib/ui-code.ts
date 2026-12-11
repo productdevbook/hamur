@@ -2,6 +2,7 @@
  * What the `/ui` pages derive from an item's emitted files (the registry JSON): where each file
  * lands, the names it exports and the import a reader writes. Nothing here names a component.
  */
+import type { App } from '../../../../packages/ui/docs/installation.ts'
 import type { Framework } from '../../../../packages/ui/registry.ts'
 
 /** A component of the index: a `registry:ui` item and the frameworks it is ready in. */
@@ -9,6 +10,43 @@ export interface UiItem {
   name: string
   title: string
   ready: Framework[]
+}
+
+/** A `/ui` page in the shell's search. */
+export interface UiSearchEntry {
+  label: string
+  href: string
+  group: 'Getting started' | 'Components'
+}
+
+/** A preset theme (`theme-<name>`) of the registry, for Themes. */
+export interface ThemePreset {
+  /** The base color: `neutral`, `stone`, … */
+  name: string
+  title: string
+  /** Token names without `--`, in the theme file's order, and their values. */
+  light: Record<string, string>
+  dark: Record<string, string>
+}
+
+/** The tools and versions the installation proofs pin. */
+export interface ProofTools {
+  shadcn: string
+  shadcnSvelte: string
+}
+
+/** What the `/ui` pages read of an item, per framework (`virtual:ui/item/<name>`). */
+export interface UiItemData {
+  prose: UiProse | null
+  item: Partial<Record<Framework, ShownItem>>
+  sources: Partial<Record<Framework, { path: string; dir: boolean }>>
+}
+
+/** What `packages/ui/tokens/base.css` maps (Theming, Dark mode). */
+export interface BaseTokens {
+  colors: { utility: string; token: string }[]
+  radii: { size: string; value: string }[]
+  variant: string
 }
 
 /** One emitted file as the Manual tab shows it. */
@@ -93,3 +131,31 @@ export const langOf = (target: string) =>
         : target.endsWith('.css')
           ? 'css'
           : 'typescript'
+
+/** The data of each guide page (`virtual:ui/guide/<page>`). */
+export interface UiGuides {
+  introduction: { notice: string; count: number }
+  installation: {
+    origin: string
+    apps: App[]
+    tools: ProofTools
+    utils: Partial<Record<Framework, ShownItem>>
+  }
+  theming: {
+    light: Record<string, string>
+    dark: Record<string, string>
+    theme: Record<string, string>
+    base: BaseTokens
+    origin: string
+    tools: ProofTools
+  }
+  'dark-mode': { variant: string }
+  cli: {
+    origin: string
+    tools: ProofTools
+    layout: { pattern: string; count: number; example: string }[]
+    dialog: Partial<Record<Framework, ShownItem>>
+    versions: Partial<Record<Framework, { version: string; versions: string | null }>>
+  }
+  themes: { presets: ThemePreset[]; origin: string; tools: ProofTools }
+}

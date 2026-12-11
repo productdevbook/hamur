@@ -1,6 +1,6 @@
 import { cva } from 'class-variance-authority'
 
-// shadcn base-vega `sidebar` (test/fixtures/shadcn/sidebar.json, fetched 2026-11-06). The
+// shadcn base-vega `sidebar` (packages/ui/test/fixtures/shadcn/sidebar.json, fetched 2026-11-06). The
 // `group/sidebar-wrapper`, `group`/`peer` (the sidebar) and `group/menu-item` hooks are base-vega's;
 // `data-state`, `data-collapsible`, `data-variant` and `data-side` are written by the styled parts
 // from the open state of the Base UI Collapsible they compose. base-vega's conditional strings are

@@ -1,0 +1,79 @@
+<script lang="ts">
+  import { Combobox } from '@hamur/ui-svelte/combobox'
+  import { play } from './_play'
+
+  interface Produce {
+    id: string
+    label: string
+    group: 'Fruits' | 'Vegetables'
+  }
+
+  interface ProduceGroup {
+    value: string
+    items: Produce[]
+  }
+
+  const produceData: Produce[] = [
+    { id: 'fruit-apple', label: 'Apple', group: 'Fruits' },
+    { id: 'fruit-banana', label: 'Banana', group: 'Fruits' },
+    { id: 'fruit-mango', label: 'Mango', group: 'Fruits' },
+    { id: 'fruit-kiwi', label: 'Kiwi', group: 'Fruits' },
+    { id: 'fruit-grape', label: 'Grape', group: 'Fruits' },
+    { id: 'fruit-orange', label: 'Orange', group: 'Fruits' },
+    { id: 'fruit-strawberry', label: 'Strawberry', group: 'Fruits' },
+    { id: 'fruit-watermelon', label: 'Watermelon', group: 'Fruits' },
+    { id: 'veg-broccoli', label: 'Broccoli', group: 'Vegetables' },
+    { id: 'veg-carrot', label: 'Carrot', group: 'Vegetables' },
+    { id: 'veg-cauliflower', label: 'Cauliflower', group: 'Vegetables' },
+    { id: 'veg-cucumber', label: 'Cucumber', group: 'Vegetables' },
+    { id: 'veg-kale', label: 'Kale', group: 'Vegetables' },
+    { id: 'veg-pepper', label: 'Bell pepper', group: 'Vegetables' },
+    { id: 'veg-spinach', label: 'Spinach', group: 'Vegetables' },
+    { id: 'veg-zucchini', label: 'Zucchini', group: 'Vegetables' },
+  ]
+
+  function groupProduce(items: Produce[]): ProduceGroup[] {
+    const groups: Record<string, Produce[]> = {}
+    for (const item of items) (groups[item.group] ??= []).push(item)
+    return ['Fruits', 'Vegetables'].map((value) => ({ value, items: groups[value] ?? [] }))
+  }
+
+  const groupedProduce = groupProduce(produceData)
+</script>
+
+<Combobox.Root items={groupedProduce} {...play('Root')}>
+  <label class="field">
+    <span class="select-label">Select produce</span>
+    <Combobox.InputGroup class="combobox" {...play('InputGroup')}>
+      <Combobox.Input class="combobox-input" placeholder="e.g. Mango" {...play('Input')} />
+      <Combobox.Clear class="combobox-button" aria-label="Clear selection" {...play('Clear')}>×</Combobox.Clear>
+      <Combobox.Trigger class="combobox-button" aria-label="Open popup" {...play('Trigger')}>
+        <Combobox.Icon class="select-icon" {...play('Icon')} />
+      </Combobox.Trigger>
+    </Combobox.InputGroup>
+  </label>
+  <Combobox.Portal {...play('Portal')}>
+    <Combobox.Positioner class="select-positioner" sideOffset={6} {...play('Positioner')}>
+      <Combobox.Popup class="select-popup combobox-popup" {...play('Popup')}>
+        <Combobox.Empty class="combobox-empty" {...play('Empty')}>No produce found.</Combobox.Empty>
+        <Combobox.List class="select-list" {...play('List')}>
+          <Combobox.Collection {...play('Collection')}>
+            {#snippet children(group: ProduceGroup)}
+              <Combobox.Group items={group.items} class="select-group" {...play('Group')}>
+                <Combobox.GroupLabel class="select-group-label" {...play('GroupLabel')}>{group.value}</Combobox.GroupLabel>
+                <Combobox.Collection>
+                  {#snippet children(item: Produce)}
+                    <Combobox.Item value={item} class="select-item" {...play('Item')}>
+                      <Combobox.ItemIndicator class="select-item-indicator" {...play('ItemIndicator')}>✓</Combobox.ItemIndicator>
+                      <span class="select-item-text">{item.label}</span>
+                    </Combobox.Item>
+                  {/snippet}
+                </Combobox.Collection>
+              </Combobox.Group>
+            {/snippet}
+          </Combobox.Collection>
+        </Combobox.List>
+      </Combobox.Popup>
+    </Combobox.Positioner>
+  </Combobox.Portal>
+</Combobox.Root>

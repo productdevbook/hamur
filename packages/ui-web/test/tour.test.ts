@@ -114,6 +114,18 @@ describe('Tour open and close', () => {
     expect(onOpenChange.mock.calls[0][1].reason).toBe('escape-key')
   })
 
+  it('writes the progress again at the first step when it opens a second time from a later step', async () => {
+    await mount()
+    await openTour()
+    await userEvent.click(byId('next'))
+    await waitForStep('2 of 3')
+    await userEvent.keyboard('{Escape}')
+    await until(() => !isOpen())
+    await openTour('1 of 3')
+    expect(byId('previous')).toHaveTextContent('Previous')
+    expect(byId('next')).toHaveTextContent('Next')
+  })
+
   it('closes from the Close button with close-press and from Skip with skip-press', async () => {
     await mount()
     const onOpenChange = spyOn('openchange')

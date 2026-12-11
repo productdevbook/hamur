@@ -1,28 +1,24 @@
 /**
- * Verifies the showcase (apps/ui-showcase, Vite on 5198): every framework and
- * component renders on /docs, interacts, logs no console errors, and shows the source it runs;
- * the docs selector and Copy; the home switch; and the synced dialogs on /compare (one per framework).
- * The pages that call the API (/names, /apply) are left to a run with `wrangler dev`.
- * When nothing answers on the URL and `--url` is not given, the check starts the showcase's Vite
- * server on a free port itself (as `scripts/ui/verify.ts` does) and stops it when it ends, so the
- * command runs standalone; a server already on 5198 or on `--url` is used as it is.
- *   bun scripts/ui/showcase-check.ts [--shots <dir>] [--url http://127.0.0.1:5198] [--only Slider,Tabs]
- *     [--frameworks solid,vue] [--changed <ref>]
+ * Verifies the showcase (apps/ui-showcase, a Hamur app): every example of every framework renders
+ * on its own page, `/<framework>/<Example>`, interacts, and logs no console errors.
+ * The check builds the showcase with `hamur build --preset bun` and serves it with `hamur preview`
+ * on a free port, and stops it when it ends; `--url` uses a server that already runs.
+ *   bun scripts/ui/showcase-check.ts [--url http://127.0.0.1:5198] [--only Slider,Tabs]
+ *     [--frameworks solid,vue] [--viewports desktop] [--changed <ref>]
  *
  * `--changed <ref>` checks only the examples a change since `ref` can affect (`showcase-select.ts`).
  *
- * `--ssr` checks the same examples server-rendered instead, without the site: it starts
- * `scripts/ui/showcase-ssr/server.ts` (on `--ssr-port`, a free port by default), which renders each
- * example on the server into a page of its own with the site's example styles; the browser
- * hydrates it, the check fails on a hydration warning, a console error or an example rendered
- * again instead of hydrated, and then runs the example's interaction on the hydrated page.
+ * `--ssr` also holds the examples to what server rendering promises: the build logs no warning
+ * while it prerenders the pages, the browser hydrates each page with no hydration warning or
+ * console error, and the client did not replace the elements the server rendered (the example was
+ * hydrated, not rendered again), in each of the six libraries.
  *   bun scripts/ui/showcase-check.ts --ssr [--only Dialog] [--frameworks solid] [--viewports desktop]
  *
- * `--docs` checks the docs site instead (07 · Checks; `scripts/ui/showcase-docs-check.ts`), built
- * and served by `bun run build && bun run preview` in apps/ui (5200): the shell and
- * each page at 1440 dark in full and at 390 light for layout and axe-core, counts against
- * `scripts/ui/reports/docs`, the status card against `scripts/ui/reports/`, no release date and Tab reach. `--all` adds
- * 1024 and the other theme at every width. `--only` takes ids there.
+ * `--docs` checks the docs site instead (`scripts/ui/showcase-docs-check.ts`), `apps/ui`
+ * built with `hamur build --preset bun` and served with `hamur preview` the same way (or at `--url`):
+ * the shell and each page at 1440 dark in full and at 390 light for layout and axe-core, counts
+ * against `scripts/ui/reports/docs`, the status card against `scripts/ui/reports/`, no release date
+ * and Tab reach. `--all` adds 1024 and the other theme at every width. `--only` takes ids there.
  *   bun scripts/ui/showcase-check.ts --docs [--only dialog] [--shots <dir>] [--url http://127.0.0.1:5200]
  * `--docs --compare` checks the docs site's Compare pages (`/compare/<id>`, each component with a
  * popup) at 1440 and 390 in both themes: the tiles in rows, axe, and every tile opened and
@@ -30,19 +26,17 @@
  *   bun scripts/ui/showcase-check.ts --docs --compare [--only dialog] [--shots <dir>]
  * `--docs --popups` opens every popup demo in the docs pages' preview and checks each popup is in
  * the viewport and next to its trigger
- * (`scripts/ui/showcase-popups-check.ts`, BN-286); every `--docs` run does this in Chromium too.
+ * (`scripts/ui/showcase-popups-check.ts`); every `--docs` run does this in Chromium too.
  *   bun scripts/ui/showcase-check.ts --docs --popups [--only select] [--frameworks vue]
  *     [--browser chromium|webkit|all]
  */
 import { withTypescript6 } from './lib/sources'
 import { chromium, type Page } from '@playwright/test'
-import { spawn, type ChildProcess } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { resolve } from 'node:path'
-// The docs playground's marks (`play('Root')`, src/examples/play.ts) are not part of the shown or
-// copied file when no prop is changed.
-import { withoutPlay } from '../../apps/ui-showcase/src/examples/play-source.ts'
 import { acquire, priorityOf, yieldIfWanted } from './lib/lock.ts'
 import { selectionSince } from './showcase-select.ts'
 
@@ -50,11 +44,8 @@ const arg = (name: string, fallback: string) => {
   const i = process.argv.indexOf(`--${name}`)
   return i === -1 ? fallback : process.argv[i + 1]
 }
-// `--docs` checks the built docs site (apps/ui, `bun run preview` on 5200).
-let base = arg(
-  'url',
-  process.argv.includes('--docs') ? 'http://127.0.0.1:5200' : 'http://127.0.0.1:5198',
-)
+// `--url`: a server that already runs, else the check builds and serves the app itself.
+let base = arg('url', '')
 const shots = arg('shots', '')
 // `--only`: just these components (the navigation, home and compare checks still run).
 const only = arg('only', '').split(',').filter(Boolean)
@@ -63,6 +54,10 @@ const onlyFrameworks = arg('frameworks', '').split(',').filter(Boolean)
 // `--viewports`: just these (`desktop`, `mobile`); both by default.
 const onlyViewports = arg('viewports', '').split(',').filter(Boolean)
 const ssr = process.argv.includes('--ssr')
+/** The framework of the example being checked: the html column's elements differ in structure, never in what they promise. */
+let isHtml = false
+/** A calendar's Heading: web renders `<hamur-…-heading role="heading" aria-level="2">`, the others an `<h2>`. */
+const HEADING = 'h2, [role=heading][aria-level="2"]'
 const ROOT = resolve(import.meta.dirname, '../..')
 process.env.NODE_OPTIONS = withTypescript6()
 const frameworks = [
@@ -71,6 +66,7 @@ const frameworks = [
   ['svelte', 'svelte'],
   ['angular', 'ts'],
   ['solid', 'tsx'],
+  ['html', 'html'],
 ] as const
 const components = [
   'Switch',
@@ -475,40 +471,6 @@ const components = [
   'MentionInput',
   'MentionInputTriggers',
 ]
-// BN-258: examples a framework does not have, because its adapter has a bug the demo needs fixed.
-// Solid's `Menu.Group` hides under a `Menu.FilterProvider` even while its items match.
-const notBuilt: Record<string, string[]> = { MenuFilter: ['solid'] }
-// `AlertDialog` -> `alert-dialog`
-const idOf = (component: string) =>
-  component
-    .replace(/^OTP/, 'Otp')
-    .replace(/^QR/, 'Qr')
-    .replace(/(.)([A-Z])/g, '$1-$2')
-    // `TimeField24hSeconds` -> `time-field-24h-seconds`
-    .replace(/([a-z])(\d)/g, '$1-$2')
-    .toLowerCase()
-// The site copies the package scope as `@your-scope`.
-const copiedScope = (code: string) => code.replaceAll('@hamur/', '@your-scope/')
-const labelOf = {
-  react: 'React',
-  vue: 'Vue',
-  svelte: 'Svelte',
-  angular: 'Angular',
-  solid: 'Solid',
-} as const
-
-/** Waits until the preview is live: the label reads "Live · <Framework>" and the crossfade is over. */
-async function live(page: Page, framework: keyof typeof labelOf) {
-  await page.waitForFunction(
-    (label) =>
-      document.querySelector('[data-live-label]')?.textContent === `Live · ${label}` &&
-      document.querySelector('[data-announce]')?.textContent === 'Ready' &&
-      document.querySelectorAll('.stage-host').length === 1,
-    labelOf[framework],
-    { timeout: 30000 },
-  )
-}
-
 /** Waits until the nth range input in the example reports `aria-valuenow` = `want`. */
 async function rangeValue(page: Page, nth: number, want: string) {
   await page
@@ -563,7 +525,7 @@ async function settled(page: Page, selector: string) {
 }
 
 /**
- * BN-285: runs `act` while recording 40 animation frames of the NavigationMenu popup, then fails
+ * Runs `act` while recording 40 animation frames of the NavigationMenu popup, then fails
  * if the popup changed side, its positioner collapsed or moved more than once (one move: another
  * trigger), or the page or any scroll container scrolled. A positioner its CSS does not size
  * collapses once the popup is pinned to its far edge (side `top`), then fits below, then does not:
@@ -926,10 +888,28 @@ const hiddenInput = (page: Page, field = 0) =>
     .locator('input:not([data-type])')
     .or(fieldRoot(page, field).locator('xpath=following-sibling::input[1]'))
     .first()
+interface ValueNode {
+  localName: string
+  value?: unknown
+  parentElement: ValueNode | null
+}
+/** What a web control submits: its own `value`, or its nearest web ancestor's (a picker's Control). */
+const formValue = (control: Scope) =>
+  control.evaluate((node) => {
+    for (let el = node as unknown as ValueNode | null; el; el = el.parentElement)
+      if (el.localName.startsWith('hamur-') && 'value' in el) return String(el.value ?? '')
+    return ''
+  })
+// The html Root is form-associated and has no hidden input: it holds the value the form gets.
+/** What a single-value calendar form holds: the hidden input's value, or in html the root's. */
+const calendarFormValue = (page: Page, name: string) =>
+  isHtml
+    ? formValue(page.locator('.host [data-slot$="calendar"]').first())
+    : page.locator(`.host input[name="${name}"]`).inputValue()
 const hiddenValueIs = (page: Page, want: string, step: string, field = 0) =>
   until(
     page,
-    () => hiddenInput(page, field).inputValue(),
+    () => (isHtml ? formValue(fieldRoot(page, field)) : hiddenInput(page, field).inputValue()),
     want,
     (got) => `${step}: the hidden input holds "${got}", expected "${want}"`,
   )
@@ -1136,7 +1116,7 @@ const weekTriggerFocused = (page: Page, step: string) =>
 
 // Pagination. A control is found by its name ("Page 4", "Next page"), the current page by
 // aria-current; the range reads the Items and the Ellipsis in order ("1 … 4 5 6 … 10").
-const pager = (page: Page) => page.locator('.host nav').first()
+const pager = (page: Page) => page.locator(isHtml ? '.host hamur-pagination' : '.host nav').first()
 const pagerControl = (page: Page, name: string) => pager(page).locator(`[aria-label="${name}"]`)
 const pagerRange = (page: Page) =>
   pager(page)
@@ -1319,7 +1299,7 @@ const pick = (page: Page, files: { name: string; type: string; bytes: number }[]
   )
 const fileNames = (page: Page, list: string) =>
   page
-    .locator(`.host ${list} > li .file-upload-name`)
+    .locator(`.host ${list}${isHtml ? '' : ' > li'} .file-upload-name`)
     .evaluateAll((els) => (els as unknown as SegmentNode[]).map((el) => el.textContent ?? ''))
 const fileNamesAre = (page: Page, list: string, want: string[], step: string) =>
   until(
@@ -1697,7 +1677,8 @@ interface PadNode {
   closest(selector: string): unknown
 }
 const padControl = (page: Page) => page.locator('.host [role=application]').first()
-const padPaths = (page: Page) => page.locator('.host [role=application] > svg path')
+const padPaths = (page: Page) =>
+  page.locator(isHtml ? '.host [role=application] svg path' : '.host [role=application] > svg path')
 /** Draws one stroke across the pad, `width` CSS px wide, in 12 moves. */
 async function drawStroke(page: Page, width = 200) {
   const box = (await padControl(page).boundingBox())!
@@ -2047,7 +2028,7 @@ const timerDrawn = (page: Page) => page.locator('.host .timer-value > [aria-hidd
 /** The Value's drawn text and the visually hidden long form a screen reader reads. */
 async function timerTextIs(page: Page, drawn: string, spoken: string, step: string) {
   await textIs(timerDrawn(page), drawn, step)
-  await textIs(page.locator('.host .timer-value > span:not([aria-hidden])'), spoken, step)
+  await textIs(page.locator('.host .timer-value > :not([aria-hidden])'), spoken, step)
 }
 /** The Value's role, live setting and name from the Label. */
 async function timerValueIs(page: Page, label: string) {
@@ -2355,7 +2336,7 @@ const schedulerHeadingIs = async (root: Scope, from: string, to: string, step: s
   const want = plain(await schedulerRangeText(root.page(), from, to))
   await until(
     root.page(),
-    async () => plain(await root.locator('h2').textContent()),
+    async () => plain(await root.locator(HEADING).textContent()),
     want,
     (got) => `${step}: the Heading reads "${got}", expected "${want}"`,
   )
@@ -2496,12 +2477,21 @@ async function segmentRootIs(page: Page, name: string, orientation: string) {
   )
   return root
 }
-/** The Items' names, and a hidden radio input after each, named `field`. */
+/**
+ * The Items' names, and a hidden radio input after each, named `field`; in html the form-associated
+ * Root holds the value and the name.
+ */
 async function segmentItemsAre(page: Page, names: string[], field: string | null) {
   const items = await segmentItems(page)
   const got = items.map((item) => item.name)
   if (JSON.stringify(got) !== JSON.stringify(names))
     throw new Error(`the Items are ${JSON.stringify(got)}, expected ${JSON.stringify(names)}`)
+  if (isHtml) {
+    const name = await page.locator('.host hamur-segment-group').getAttribute('name')
+    if (field !== null && name !== field)
+      throw new Error(`the Root is named ${name}, expected the name ${field}`)
+    return items
+  }
   for (const item of items) {
     if (item.input === null) throw new Error(`${item.name} has no hidden radio input after it`)
     if (field !== null && !item.input.startsWith(`${field}=`))
@@ -2822,6 +2812,9 @@ interface MaskedNode {
     getElementById(id: string): MaskedNode | null
   }
 }
+/** The hidden input's attributes: the web Root is form-associated and renders no hidden input. */
+const hiddenAttributeIs = (...args: Parameters<typeof attributeIs>) =>
+  isHtml ? Promise.resolve() : attributeIs(...args)
 /** The example's parts: the Root, its Input, its Guide and the hidden input it renders last. */
 function maskedParts(page: Page) {
   const root = page.locator('.host .masked-input')
@@ -2838,7 +2831,10 @@ async function maskedIs(page: Page, text: string, value: string, step: string) {
   await inputValueIs(input, text, step)
   await until(
     page,
-    () => hidden.evaluate((node) => (node as unknown as MaskedNode).value),
+    () =>
+      isHtml
+        ? formValue(maskedParts(page).root)
+        : hidden.evaluate((node) => (node as unknown as MaskedNode).value),
     value,
     (got) => `${step}: the hidden input holds "${got}", expected "${value}"`,
   )
@@ -2908,7 +2904,7 @@ async function maskedInputAttributesAre(
     await attributeIs(input, name, null, 'on mount')
   await attributeIs(guide, 'aria-hidden', 'true', 'on mount')
   await attributeIs(guide, 'role', null, 'on mount')
-  await attributeIs(hidden, 'tabindex', '-1', 'on mount')
+  await hiddenAttributeIs(hidden, 'tabindex', '-1', 'on mount')
 }
 interface CurrencyNode {
   value: string
@@ -2936,7 +2932,10 @@ async function currencyIs(page: Page, text: string, value: string, step: string)
   await inputValueIs(input, text, step)
   await until(
     page,
-    () => hidden.evaluate((node) => (node as unknown as CurrencyNode).value),
+    () =>
+      isHtml
+        ? formValue(currencyParts(page).root)
+        : hidden.evaluate((node) => (node as unknown as CurrencyNode).value),
     value,
     (got) => `${step}: the hidden input holds "${got}", expected "${value}"`,
   )
@@ -3009,9 +3008,9 @@ async function currencyInputAttributesAre(page: Page, autocomplete: string) {
     'required',
   ])
     await attributeIs(input, name, null, 'on mount')
-  await attributeIs(hidden, 'type', 'number', 'on mount')
-  await attributeIs(hidden, 'tabindex', '-1', 'on mount')
-  await attributeIs(hidden, 'step', 'any', 'on mount')
+  await hiddenAttributeIs(hidden, 'type', 'number', 'on mount')
+  await hiddenAttributeIs(hidden, 'tabindex', '-1', 'on mount')
+  await hiddenAttributeIs(hidden, 'step', 'any', 'on mount')
 }
 interface AutosizeNode {
   value: string
@@ -3338,15 +3337,17 @@ const breadcrumbLevelsAre = (page: Page, want: string[], step: string) =>
 const breadcrumbCurrent = (page: Page) =>
   breadcrumbNav(page)
     .locator('[aria-current]')
-    .evaluateAll((els) =>
-      (els as unknown as BreadcrumbNode[]).map(
-        (el) =>
-          `${el.tagName.toLowerCase()} ${el.getAttribute('aria-current')} ${(el.textContent ?? '').trim()}`,
-      ),
+    .evaluateAll(
+      (els, html) =>
+        (els as unknown as BreadcrumbNode[]).map(
+          (el) =>
+            `${html && el.tagName === 'HAMUR-BREADCRUMB-PAGE' ? 'span' : el.tagName.toLowerCase()} ${el.getAttribute('aria-current')} ${(el.textContent ?? '').trim()}`,
+        ),
+      isHtml,
     )
 async function breadcrumbSeparatorsOk(page: Page, count: number, text: string | null) {
   const separators = await breadcrumbNav(page)
-    .locator('ol > li[aria-hidden]')
+    .locator(isHtml ? 'hamur-breadcrumb-separator' : 'ol > li[aria-hidden]')
     .evaluateAll((els) =>
       (els as unknown as BreadcrumbNode[]).map(
         (el) =>
@@ -3555,7 +3556,10 @@ const mediaTimeIs = (root: Scope, type: string, want: string, step: string) =>
     root.page(),
     async () =>
       (
-        await root.locator(`time[data-type=${type}] [aria-hidden=true]`).first().textContent()
+        await root
+          .locator(`${isHtml ? '' : 'time'}[data-type=${type}] [aria-hidden=true]`)
+          .first()
+          .textContent()
       )?.trim() ?? null,
     want,
     (got) => `${step}: the ${type} time reads "${got}", expected "${want}"`,
@@ -3589,7 +3593,8 @@ async function mediaVolume(root: Scope) {
   await mediaIs(root, 'volume', 0.9, 'ArrowLeft twice on the Volume')
 }
 const mediaNoError = async (root: Scope, step: string) => {
-  if (await root.locator('.media-player-error').count())
+  const error = isHtml ? '.media-player-error:not([hidden])' : '.media-player-error'
+  if (await root.locator(error).count())
     throw new Error(`${step}: the Error is rendered`)
   await attributeIs(root, 'data-error', null, step)
 }
@@ -3625,7 +3630,8 @@ interface InfiniteNode {
   getBoundingClientRect(): { top: number }
   ownerDocument: { activeElement: InfiniteNode | null }
 }
-const infiniteArticles = (page: Page) => page.locator('.host .infinite-scroll [role=feed] article')
+const infiniteArticles = (page: Page) =>
+  page.locator(`.host .infinite-scroll [role=feed] ${isHtml ? '[role=article]' : 'article'}`)
 const infiniteScroller = (page: Page) => page.locator('.host .infinite-scroll-scroller')
 const infiniteCountIs = (page: Page, want: number, step: string) =>
   until(
@@ -4096,7 +4102,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await empty.waitFor({ timeout: 3000 })
     return `${before} items, 1 after "doc", empty state after "doczzz"`
   },
-  // BN-258: upstream's Menu demos.
+  // Upstream's Menu demos.
   async MenuOpenOnHover(page) {
     await page.locator('.host button.button').first().hover()
     const menu = page.locator('[role=menu]')
@@ -4284,7 +4290,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 })
     return `${count} items at the pointer, closed on item click`
   },
-  // BN-258: upstream's Context Menu demo.
+  // Upstream's Context Menu demo.
   async ContextMenuSubmenu(page) {
     const area = page.locator('.host .context-area')
     await area.evaluate((el) => el.scrollIntoView({ block: 'center' }))
@@ -4862,7 +4868,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.locator('.host', { hasText: 'Saved 2 times' }).waitFor({ timeout: 3000 })
     return 'click and Enter counted, disabled ignored, focusableWhenDisabled kept in the Tab order'
   },
-  // BN-258: upstream's Button demo.
+  // Upstream's Button demo.
   async ButtonLoading(page) {
     const button = page.locator('.host button.button')
     await button.waitFor({ timeout: 3000 })
@@ -5026,7 +5032,13 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if (await avatars.nth(0).getByText('AL').count()) throw new Error('"AL" shows beside the image')
     // The second fails to load: no image element, the initials instead.
     await avatars.nth(1).getByText('GH').waitFor({ timeout: 3000 })
-    if (await avatars.nth(1).locator('img').count())
+    // The html Image wraps the author's `<img>`: a failed one is hidden, not removed.
+    if (
+      await avatars
+        .nth(1)
+        .locator(isHtml ? 'img:not([hidden])' : 'img')
+        .count()
+    )
       throw new Error('a failed image stays in the DOM')
     // The third has no image and shows its initials once the delay has passed.
     await avatars.nth(2).getByText('KJ').waitFor({ timeout: 3000 })
@@ -5159,7 +5171,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(root, 'aria-label', 'Researcher is thinking', 'on mount')
     await attributeIs(root, 'data-state', 'thinking', 'on mount')
     await attributeIs(picture, 'aria-hidden', 'true', 'on mount')
-    if ((await root.locator('canvas').count()) !== 0) throw new Error('a canvas is drawn, expected no Face')
+    if ((await root.locator('canvas').count()) !== 0)
+      throw new Error('a canvas is drawn, expected no Face')
     await page.locator('.host button', { hasText: 'done' }).click()
     await attributeIs(root, 'data-state', 'done', 'the done button')
     await attributeIs(root, 'aria-label', 'Researcher is done', 'the done button')
@@ -5602,7 +5615,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
   },
   async Scheduler(page) {
     const root = await schedulerRoot(page)
-    const heading = root.locator('h2')
+    const heading = root.locator(HEADING)
     const grid = root.locator('[role=grid]')
     const headingId = await heading.getAttribute('id')
     await attributeIs(root, 'role', 'group', 'on mount')
@@ -5706,7 +5719,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
   async SchedulerMonth(page) {
     const root = await schedulerRoot(page)
     await attributeIs(root, 'data-view', 'month', 'on mount')
-    await textIs(root.locator('h2'), 'November 2026', 'on mount')
+    await textIs(root.locator(HEADING), 'November 2026', 'on mount')
     const headers = root.locator('[role=columnheader]')
     if ((await headers.count()) !== 7) throw new Error(`${await headers.count()} weekday headers`)
     const cells = root.locator('[role=gridcell]')
@@ -5737,7 +5750,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       () => 'MoreButton: it is still there',
     )
     await root.locator('button[aria-label="Next month"]').click()
-    await textIs(root.locator('h2'), 'December 2026', 'Next month')
+    await textIs(root.locator(HEADING), 'December 2026', 'Next month')
     return 'a month of 35 cells under 7 weekdays; the 10th draws two Events and a MoreButton (+2, "2 more events on Tuesday, November 10"), whose press shows all four; Team offsite on both its days; Next month moves to December 2026'
   },
   async SchedulerAgenda(page) {
@@ -5989,7 +6002,13 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if ((await expanded()) !== 'false')
       throw new Error(`starts with aria-expanded ${await expanded()}`)
     const panel = page.locator('.host .collapsible-panel')
-    if (await panel.count()) throw new Error('the closed panel is in the DOM')
+    // The html Panel is the author's element: closed, it stays in the page, hidden and empty.
+    if (
+      await (
+        isHtml ? page.locator('.host .collapsible-panel:not([hidden]), .host .keys') : panel
+      ).count()
+    )
+      throw new Error('the closed panel is in the DOM')
     await trigger.click()
     await page.locator('.host', { hasText: 'Panel is open' }).waitFor({ timeout: 3000 })
     await panel.getByText('alien-bean-pasta').waitFor({ timeout: 3000 })
@@ -6009,7 +6028,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     await trigger.click()
     await page.locator('.host', { hasText: 'Panel is closed' }).waitFor({ timeout: 3000 })
-    await panel.waitFor({ state: 'detached', timeout: 3000 })
+    if (isHtml) await page.locator('.host .keys').waitFor({ state: 'detached', timeout: 3000 })
+    else await panel.waitFor({ state: 'detached', timeout: 3000 })
     // Back-to-back key presses: an odd number leaves it open, once the animation has settled.
     for (let i = 0; i < 3; i++) await page.keyboard.press('Enter')
     await page.locator('.host', { hasText: 'Panel is open' }).waitFor({ timeout: 3000 })
@@ -6207,9 +6227,15 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.locator('.host', { hasText: 'Plan: free' }).waitFor({ timeout: 3000 })
     await team.click()
     await page.locator('.host', { hasText: 'Plan: team' }).waitFor({ timeout: 3000 })
-    // The hidden inputs carry the name for a form.
-    const inputs = await page.locator('.host input[type=radio][name=plan]').count()
-    if (inputs !== 3) throw new Error(`${inputs} inputs named plan, expected 3`)
+    // The hidden inputs carry the name for a form; in html the form-associated group holds it.
+    if (isHtml) {
+      const group = page.locator('.host [role=radiogroup]')
+      const held = `${await group.getAttribute('name')}=${await formValue(group)}`
+      if (held !== 'plan=team') throw new Error(`the group holds ${held}, expected plan=team`)
+    } else {
+      const inputs = await page.locator('.host input[type=radio][name=plan]').count()
+      if (inputs !== 3) throw new Error(`${inputs} inputs named plan, expected 3`)
+    }
     // Locked, the group keeps its value.
     await page.locator('.host').getByText('Lock the choice').click()
     await page.waitForFunction(() =>
@@ -6228,7 +6254,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.locator('.host', { hasText: 'Plan: free' }).waitFor({ timeout: 3000 })
     return 'click changes the value, named inputs, read-only keeps it, quick clicks end on the last'
   },
-  // BN-258: upstream's Toggle Group demo.
+  // Upstream's Toggle Group demo.
   async ToggleGroupMultiple(page) {
     const group = page.locator('.host [aria-label="Text formatting options"]')
     await group.waitFor({ timeout: 3000 })
@@ -6574,7 +6600,11 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await valueNowIs(input, '120', 'on mount')
     await attributeIs(input, 'max', '359', 'on mount')
     await attributeIs(input, 'aria-valuetext', await angleText(page, 120, 'long'), 'on mount')
-    await textIs(page.locator('.host output'), await angleText(page, 120, 'narrow'), 'on mount')
+    await textIs(
+      page.locator(isHtml ? '.host hamur-angle-slider-value' : '.host output'),
+      await angleText(page, 120, 'narrow'),
+      'on mount',
+    )
     await angleMarkersAre(page, 5, 120, 'on mount')
     await input.focus()
     await page.keyboard.press('End')
@@ -6708,7 +6738,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     return 'a click shows Projects, points aria-controls at its panel and moves the indicator'
   },
-  // BN-258: upstream's Tabs demo.
+  // Upstream's Tabs demo.
   async TabsAnimatedPanels(page) {
     const tabs = page.locator('.host [role=tab]')
     if ((await tabs.count()) !== 3) throw new Error(`${await tabs.count()} tabs, expected 3`)
@@ -6775,14 +6805,15 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       { timeout: 3000 },
     )
     await triggers.nth(0).click()
+    // The html Panel is the author's element: closed, it stays in the page, hidden and empty.
     await page.waitForFunction(
-      () => document.querySelectorAll('.host .accordion-panel').length === 0,
-      undefined,
+      (selector) => document.querySelectorAll(selector).length === 0,
+      isHtml ? '.host .accordion-panel:not([hidden])' : '.host .accordion-panel',
       { timeout: 3000 },
     )
     return 'starts with one open, a click opens another and closes it, the panel animates'
   },
-  // BN-258: upstream's Accordion demos.
+  // Upstream's Accordion demos.
   async AccordionMultiple(page) {
     const triggers = page.locator('.host .accordion-trigger')
     if ((await triggers.count()) !== 3) throw new Error(`${await triggers.count()} triggers`)
@@ -6820,7 +6851,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if ((await panel.getAttribute('hidden')) !== null) throw new Error('the found panel is hidden')
     return 'closed panels are hidden="until-found", a match opened its item'
   },
-  // BN-258: upstream's Scroll Area demos.
+  // Upstream's Scroll Area demos.
   async ScrollAreaBoth(page) {
     const root = page.locator('.host .scroll-area')
     const viewport = page.locator('.host .scroll-viewport')
@@ -7422,7 +7453,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.locator('.nav-link', { hasText: 'Styling' }).waitFor({ timeout: 3000 })
     await page.keyboard.press('Escape')
     await popup.waitFor({ state: 'detached', timeout: 3000 })
-    // BN-285: near the bottom of the viewport the popup opens above the triggers and stays there,
+    // Near the bottom of the viewport the popup opens above the triggers and stays there,
     // frame by frame, on hover, on a switch to the taller content and while Tab moves through it.
     await page.mouse.move(2, 2)
     await page.evaluate(() => {
@@ -7470,7 +7501,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.setViewportSize(viewport)
     return 'hover opens, the next trigger swaps the content in one popup, leave closes; Enter and Escape work; near the bottom it opens above without flipping or scrolling'
   },
-  // BN-258: upstream's Navigation Menu demos.
+  // Upstream's Navigation Menu demos.
   async NavigationMenuNested(page) {
     const trigger = page.locator('.host .nav-trigger', { hasText: 'Overview' })
     await trigger.click({ timeout: 3000 })
@@ -8899,7 +8930,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
         throw new Error(
           `${name}: the button is ${size?.width} by ${size?.height}, expected 32 by 32`,
         )
-      await visuallyHiddenBox(button.locator('span'), name, name)
+      await visuallyHiddenBox(button.locator(isHtml ? 'hamur-visually-hidden' : 'span'), name, name)
       const text = (await button.textContent())?.trim()
       if (text !== name) throw new Error(`${name}: the button's text is "${text}"`)
     }
@@ -9108,7 +9139,15 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const button = page.getByRole('button', { name: /panel$/ })
     const panel = page.locator('.host .presence-panel')
     await button.waitFor({ timeout: 3000 })
-    if (await panel.count()) throw new Error('the panel is in the document before it is shown')
+    // The html Presence is the author's element: absent, it stays in the page, hidden and empty.
+    if (
+      await (
+        isHtml
+          ? page.locator('.host .presence-panel:not([hidden]), .host .presence-panel > *')
+          : panel
+      ).count()
+    )
+      throw new Error('the panel is in the document before it is shown')
     await button.click()
     await panel.waitFor({ timeout: 3000 })
     await page
@@ -9146,7 +9185,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       .catch(() => {
         throw new Error('the leaving panel has no data-ending-style and inert')
       })
-    await panel.waitFor({ state: 'detached', timeout: 3000 })
+    await panel.waitFor({ state: isHtml ? 'hidden' : 'detached', timeout: 3000 })
     await button.click()
     await panel.waitFor({ timeout: 3000 })
     return 'the panel is absent at first; showing it writes data-open and drops data-starting-style; hiding it writes data-closed, data-ending-style and inert, then removes it; it can be shown again'
@@ -9262,8 +9301,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const named = await maskedNameAndDescription(page)
     if (named.join(' / ') !== 'Phone number / 10 digits, area code first.')
       throw new Error(`the Input is named and described by ${JSON.stringify(named)}`)
-    await attributeIs(hidden, 'name', 'phone', 'on mount')
-    await attributeIs(hidden, 'pattern', '(?:\\d){10}', 'on mount')
+    await hiddenAttributeIs(hidden, 'name', 'phone', 'on mount')
+    await hiddenAttributeIs(hidden, 'pattern', '(?:\\d){10}', 'on mount')
     await maskedIs(page, '', '', 'on mount')
     await maskedGuideIs(page, '', '(___) ___-____', 'on mount')
     await input.click()
@@ -9302,7 +9341,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.keyboard.type('378282246310005')
     await maskedIs(page, '3782 822463 10005', '378282246310005', 'an American Express number')
     await attributeIs(root, 'data-complete', '', 'an American Express number')
-    await attributeIs(hidden, 'pattern', '(?:\\d){15}', 'an American Express number')
+    await hiddenAttributeIs(hidden, 'pattern', '(?:\\d){15}', 'an American Express number')
     await page.keyboard.press('Backspace')
     await page.keyboard.type('6')
     await maskedIs(page, '3782 822463 10006', '378282246310006', 'a wrong last digit')
@@ -9431,8 +9470,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const send = page.locator('.host button[type=submit]')
     await maskedIs(page, '(212) 555-0123', '2125550123', 'on mount')
     await attributeIs(input, 'aria-required', 'true', 'on mount')
-    await attributeIs(hidden, 'required', '', 'on mount')
-    await attributeIs(hidden, 'name', 'phone', 'on mount')
+    await hiddenAttributeIs(hidden, 'required', '', 'on mount')
+    await hiddenAttributeIs(hidden, 'name', 'phone', 'on mount')
     await send.click()
     await textIs(output, 'phone=2125550123', 'Send')
     await maskedClear(page)
@@ -9474,8 +9513,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const named = await currencyNameAndDescription(page)
     if (named.join(' / ') !== 'Price / In US dollars.')
       throw new Error(`the Input is named and described by ${JSON.stringify(named)}`)
-    await attributeIs(hidden, 'name', 'price', 'on mount')
-    await attributeIs(hidden, 'min', '0', 'on mount')
+    await hiddenAttributeIs(hidden, 'name', 'price', 'on mount')
+    await hiddenAttributeIs(hidden, 'min', '0', 'on mount')
     await currencyIs(page, '', '', 'on mount')
     await attributeIs(root, 'data-filled', null, 'on mount')
     await input.click()
@@ -9645,9 +9684,9 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const send = page.locator('.host button[type=submit]')
     await currencyIs(page, '$250.00', '250', 'on mount')
     await attributeIs(input, 'aria-required', 'true', 'on mount')
-    await attributeIs(hidden, 'required', '', 'on mount')
-    await attributeIs(hidden, 'name', 'amount', 'on mount')
-    await attributeIs(hidden, 'max', '5000', 'on mount')
+    await hiddenAttributeIs(hidden, 'required', '', 'on mount')
+    await hiddenAttributeIs(hidden, 'name', 'amount', 'on mount')
+    await hiddenAttributeIs(hidden, 'max', '5000', 'on mount')
     await send.click()
     await textIs(output, 'amount=250', 'Send')
     await currencyClear(page)
@@ -9892,7 +9931,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const grid = page.locator('.host [role=grid]')
     if (
       (await grid.getAttribute('aria-labelledby')) !==
-      (await page.locator('.host h2').getAttribute('id'))
+      (await page.locator(`.host :is(${HEADING})`).getAttribute('id'))
     )
       throw new Error('the grid is not labelled by its Heading')
     await cellAttribute(page, '2026-11-12', 'aria-selected', 'true', 'on mount')
@@ -10055,7 +10094,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const grid = page.locator('.host [role=grid]')
     if (
       (await grid.getAttribute('aria-labelledby')) !==
-      (await page.locator('.host h2').getAttribute('id'))
+      (await page.locator(`.host :is(${HEADING})`).getAttribute('id'))
     )
       throw new Error('the grid is not labelled by its Heading')
     await weekHeadersAre(
@@ -10670,14 +10709,15 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if (small) throw new Error(`${small} targets are smaller than 32 by 32`)
     if ((await calendarNav(page, 'Previous year').getAttribute('aria-disabled')) !== 'true')
       throw new Error('Previous year is not aria-disabled at the year of min')
-    const hidden = page.locator('.host input[name="billing"]')
-    if ((await hidden.getAttribute('type')) !== 'month')
-      throw new Error('the hidden input is not type="month"')
+    if (!isHtml) {
+      const type = await page.locator('.host input[name="billing"]').getAttribute('type')
+      if (type !== 'month') throw new Error('the hidden input is not type="month"')
+    }
     await calendarCell(page, '2026-03').click()
     await cellAttribute(page, '2026-03', 'aria-selected', 'true', 'a click on March')
     await until(
       page,
-      () => hidden.inputValue(),
+      () => calendarFormValue(page, 'billing'),
       '2026-03',
       (got) => `a click on March: the hidden input holds ${got}`,
     )
@@ -10687,7 +10727,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.keyboard.press('Enter')
     await until(
       page,
-      () => hidden.inputValue(),
+      () => calendarFormValue(page, 'billing'),
       '2026-05',
       (got) => `Enter on May: the hidden input holds ${got}`,
     )
@@ -10797,12 +10837,11 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       throw new Error('Next years is not aria-disabled at max')
     if ((await calendarCell(page, '2027').count()) !== 0) throw new Error('2027 is shown')
     await cellAttribute(page, '2026', 'aria-current', 'date', 'this year')
-    const hidden = page.locator('.host input[name="graduation"]')
     await calendarCell(page, '2020').click()
     await cellAttribute(page, '2020', 'aria-selected', 'true', 'a click on 2020')
     await until(
       page,
-      () => hidden.inputValue(),
+      () => calendarFormValue(page, 'graduation'),
       '2020',
       (got) => `a click on 2020: the hidden input holds ${got}`,
     )
@@ -10833,7 +10872,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await segmentTargetsOk(page)
     if ((await fieldSegment(page, 'month').getAttribute('autocomplete')) !== 'cc-exp-month')
       throw new Error('the month segment does not carry cc-exp-month')
-    if ((await hiddenInput(page).getAttribute('type')) !== 'month')
+    if (!isHtml && (await hiddenInput(page).getAttribute('type')) !== 'month')
       throw new Error('the hidden input is not type="month"')
     await fieldSegment(page, 'month').click()
     await page.keyboard.type('12')
@@ -10862,7 +10901,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await segmentTargetsOk(page)
     if ((await fieldSegment(page, 'year').getAttribute('autocomplete')) !== 'bday-year')
       throw new Error('the year segment does not carry bday-year')
-    if ((await hiddenInput(page).getAttribute('type')) !== 'number')
+    if (!isHtml && (await hiddenInput(page).getAttribute('type')) !== 'number')
       throw new Error('the hidden input is not type="number"')
     await fieldSegment(page, 'year').click()
     await page.keyboard.type('1990')
@@ -12124,11 +12163,15 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
   },
   async Breadcrumb(page) {
     await breadcrumbNav(page).waitFor({ timeout: 3000 })
-    if (
-      (await breadcrumbNav(page).evaluate((el) => (el as unknown as BreadcrumbNode).tagName)) !==
-      'NAV'
+    // The web Root is a custom element that takes the navigation role.
+    const rootIsNav = await breadcrumbNav(page).evaluate(
+      (el, html) =>
+        html
+          ? (el as unknown as BreadcrumbNode).getAttribute('role') === 'navigation'
+          : (el as unknown as BreadcrumbNode).tagName === 'NAV',
+      isHtml,
     )
-      throw new Error('the Root is not a nav')
+    if (!rootIsNav) throw new Error('the Root is not a nav')
     await breadcrumbLevelsAre(page, ['Home', 'Components', 'Navigation', 'Breadcrumb'], 'on mount')
     await breadcrumbSeparatorsOk(page, 3, '/')
     const current = await breadcrumbCurrent(page)
@@ -14051,7 +14094,12 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const trigger = page.locator('.host .select')
     await selectValueIs(page, 'Choose a city')
     await attributeIs(trigger, 'aria-haspopup', 'tree', 'on mount')
-    if (await page.locator('.host .cascader-clear').count())
+    // The web Clear's button stays in the page, hidden, while there is no value.
+    if (
+      await page
+        .locator(isHtml ? '.host .cascader-clear:not([hidden])' : '.host .cascader-clear')
+        .count()
+    )
       throw new Error('the Clear shows without a value')
     await trigger.click()
     const tree = page.locator('[role=tree][aria-label="Places"]')
@@ -14066,7 +14114,11 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       ],
       'opening',
     )
-    if ((await cascaderItem(tree, 'Asia').locator('.cascader-item-icon').count()) !== 1)
+    if (
+      (await cascaderItem(tree, 'Asia')
+        .locator(isHtml ? '.cascader-item-icon:not([hidden])' : '.cascader-item-icon')
+        .count()) !== 1
+    )
       throw new Error('the parent Asia has no chevron')
     await page.keyboard.press('ArrowRight')
     await cascaderFocusIs(page, 'Japan', 'ArrowRight on Asia')
@@ -14085,7 +14137,11 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     await page.keyboard.press('ArrowRight')
     await cascaderFocusIs(page, 'Seoul', 'ArrowRight on Korea')
-    if (await cascaderItem(tree, 'Seoul').locator('.cascader-item-icon').count())
+    if (
+      await cascaderItem(tree, 'Seoul')
+        .locator(isHtml ? '.cascader-item-icon:not([hidden])' : '.cascader-item-icon')
+        .count()
+    )
       throw new Error('the leaf Seoul has a chevron')
     await page.keyboard.press('ArrowLeft')
     await cascaderFocusIs(page, 'Korea', 'ArrowLeft on Seoul')
@@ -14513,9 +14569,12 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(strike, 'aria-disabled', 'true', 'the disabled Item')
     await attributeIs(strike, 'data-focusable', '', 'the disabled Item')
     await bold.focus()
-    const right = await compositePath(page, Array(6).fill('ArrowRight'))
-    if (right !== 'Italic,Underline,Strike,Font size,Font size,Bold')
-      throw new Error(`ArrowRight visited ${right}`)
+    // An html Item is its own element and cannot be an input, so the toolbar has no text field.
+    const right = await compositePath(page, Array(isHtml ? 4 : 6).fill('ArrowRight'))
+    const wantRight = isHtml
+      ? 'Italic,Underline,Strike,Bold'
+      : 'Italic,Underline,Strike,Font size,Font size,Bold'
+    if (right !== wantRight) throw new Error(`ArrowRight visited ${right}`)
     await page.keyboard.press('Enter')
     await compositeShows(page, 'Last pressed: Bold', 'Enter on Bold')
     await root.getByRole('button', { name: 'Italic' }).click()
@@ -14848,7 +14907,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await inertIs(open, true, 'Open panel behind the panel')
     await inertIs(panel, false, 'the panel')
     await host.getByRole('button', { name: 'Cancel' }).click()
-    await panel.waitFor({ state: 'detached', timeout: 3000 })
+    // The html panel stays in the page, hidden.
+    await panel.waitFor({ state: isHtml ? 'hidden' : 'detached', timeout: 3000 })
     await trapFocusIs(page, 'button Open panel', 'Cancel')
     await trapMarked(page, false, 'Cancel')
     return 'Open panel focuses Title and marks the page inert; Cancel closes it, unmarks the page and return focus to Open panel'
@@ -15778,66 +15838,194 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
 /** What a framework logs when hydration does not match the server's markup. */
 const HYDRATION_WARNING = /hydrat|did not match|mismatch|NG05\d\d/i
 
-/** Starts the server rendering harness and resolves with its URL once it listens. */
-function startSsrServer() {
-  const port = arg('ssr-port', '0')
-  // The server exits when this process does (its stdin closes), also if this one is killed.
-  const child = spawn(
-    'node',
-    [resolve(ROOT, 'scripts/ui/showcase-ssr/server.ts'), '--port', port, '--exit-with-parent'],
-    { stdio: ['pipe', 'pipe', 'inherit'] },
-  )
-  const ready = new Promise<string>((done, fail) => {
-    let out = ''
-    child.stdout.on('data', (chunk: Buffer) => {
-      out += chunk
-      const match = /ready (\S+)/.exec(out)
-      if (match) done(match[1])
+const HAMUR = resolve(ROOT, 'packages/hamur/bin/hamur.ts')
+
+/** A line of a build's output that reports a problem, such as a warning a server render logged; Hamur's own runtime has its notes. */
+const BUILD_PROBLEM = /\b(warn(ing)?|error)\b|HAMUR_[WE]\d+/i
+const HAMUR_RUNTIME_LINE = /hamur\/src\/runtime\/|Could not decode sourcemap/
+
+const freePort = () =>
+  new Promise<number>((done) => {
+    const probe = createServer()
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address() as { port: number }
+      probe.close(() => done(port))
     })
-    child.on('exit', (code) => fail(new Error(`the server rendering harness exited (${code})`)))
   })
-  return { ready, stop: () => child.kill('SIGTERM') }
+
+async function answers(url: string) {
+  try {
+    return (await fetch(url)).ok
+  } catch {
+    return false
+  }
+}
+
+let preview: ChildProcess | undefined
+const stopPreview = () => {
+  if (!preview?.pid) return
+  try {
+    process.kill(-preview.pid, 'SIGKILL')
+  } catch {}
 }
 
 /**
- * Loads the server-rendered example and waits for the client to hydrate it. Throws on a server
- * warning, a hydration warning or error, or an example the client rendered again.
+ * Builds the Hamur app in `dir` with the bun preset, which `hamur preview` can serve (the apps' own
+ * preset is Cloudflare's), then serves it on a free port. The server is stopped when this process ends.
+ * `development` builds with `process.env.NODE_ENV` as `"development"`, so the libraries keep the warnings
+ * and errors they log only in development, which the examples' checks read.
  */
-async function hydrated(
+async function buildAndServe(dir: string, development = false) {
+  const cwd = resolve(ROOT, dir)
+  const flags = development
+    ? ['--set', `build.define=${JSON.stringify({ 'process.env.NODE_ENV': '"development"' })}`]
+    : []
+  const build = spawnSync('bun', [HAMUR, 'build', '.', '--preset', 'bun', ...flags], {
+    cwd,
+    encoding: 'utf8',
+    maxBuffer: 1 << 28,
+  })
+  const output = `${build.stdout}${build.stderr}`
+  if (build.status !== 0) throw new Error(`hamur build failed in ${dir}\n${output.slice(-2000)}`)
+  const port = await freePort()
+  preview = spawn('bun', [HAMUR, 'preview', '.', '--port', String(port), '--host', '127.0.0.1'], {
+    cwd,
+    stdio: 'ignore',
+    detached: true,
+  })
+  process.on('exit', stopPreview)
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
+    process.on(signal, () => {
+      stopPreview()
+      process.exit(130)
+    })
+  const url = `http://127.0.0.1:${port}`
+  let exited = false
+  preview.on('exit', () => (exited = true))
+  const deadline = Date.now() + 120_000
+  while (Date.now() < deadline && !exited) {
+    if (await answers(url)) return { url, output }
+    await new Promise((r) => setTimeout(r, 500))
+  }
+  stopPreview()
+  throw new Error(
+    `hamur preview of ${dir} did not answer on ${url}${exited ? ' (it exited)' : ' within 120 s'}`,
+  )
+}
+
+/** Tailwind's preflight, then the stage the docs page's preview gives an example on the dark ground of the site. */
+const HARNESS_CSS =
+  readFileSync(
+    createRequire(resolve(ROOT, 'scripts/ui/showcase-ssr/package.json')).resolve(
+      'tailwindcss/preflight.css',
+    ),
+    'utf8',
+  ) + readFileSync(resolve(ROOT, 'scripts/ui/showcase-ssr/harness.css'), 'utf8')
+
+/** What a control is: the first of these in an example is what a person presses or types in. */
+const INTERACTIVE = 'button, input, select, textarea, a[href], [role=button], [tabindex]'
+
+/**
+ * Marks the page's island `.host`, which the interactions find the example in, and, before any
+ * script of the page runs (the document is parsed, its module scripts are not run yet), keeps
+ * every element the server rendered in it, with its parent. A hydrated island keeps those elements;
+ * one the client rendered again has new ones in their place.
+ */
+const markHost = (controls: string) => {
+  const mark = () => {
+    if (document.readyState !== 'interactive') return
+    const island = document.querySelector('hamur-island')
+    island?.classList.add('host')
+    const nodes = [...(island?.querySelectorAll('*') ?? [])]
+    ;(window as any).showcaseServer = {
+      first: island?.firstElementChild ?? null,
+      nodes: nodes.map((node) => [node, node.parentElement]),
+      marked: new WeakSet(nodes),
+      control: !!island?.querySelector(controls),
+    }
+  }
+  document.addEventListener('readystatechange', mark)
+  mark()
+}
+
+/**
+ * Loads the example's page of the built showcase and waits for its island to hydrate. With `strict`
+ * it throws on a hydration warning or error, or an example the client rendered again: at least
+ * half of the server's elements were replaced, that is, left a parent that is still in the
+ * document and now holds new elements (an update after hydration, such as a loaded image, replaces
+ * a few; a closed popup's content that leaves the document is not replaced). The interactions that
+ * follow show it responds.
+ */
+async function loaded(
   page: Page,
   url: string,
-  framework: keyof typeof labelOf,
+  strict: boolean,
   errors: string[],
   warnings: string[],
-  logs: string[],
 ) {
   const response = await page.goto(url)
   if (!response || response.status() !== 200)
+    throw new Error(`${url} answered ${response?.status()}`)
+  await page.addStyleTag({ content: HARNESS_CSS })
+  // The island has no signal that it hydrated: its chunks load, then it hydrates at once.
+  await page.waitForLoadState('networkidle')
+  const state = await page.evaluate((controls) => {
+    const server = (window as any).showcaseServer as
+      | {
+          first: Element | null
+          nodes: [Element, Element | null][]
+          marked: WeakSet<Element>
+          control: boolean
+        }
+      | undefined
+    const island = document.querySelector('hamur-island')
+    const describe = (el: Element) =>
+      `<${el.localName}${el.getAttribute('class') ? ` class="${el.getAttribute('class')}"` : ''}>`
+    // A pre-hydration script removes itself once it ran.
+    const nodes = (server?.nodes ?? []).filter(([node]) => node.localName !== 'script')
+    const parents = new Map(server?.nodes)
+    // The nearest ancestor still in the document, which holds new elements if this one was replaced.
+    const anchor = (node: Element) => {
+      let at = parents.get(node) ?? null
+      while (at && !at.isConnected) at = parents.get(at) ?? null
+      return at
+    }
+    const replaced = nodes.filter(([node]) => {
+      const at = !node.isConnected && anchor(node)
+      return !!at && [...at.children].some((child) => !server!.marked.has(child))
+    })
+    return {
+      rendered: !!server?.first,
+      serverNodes: nodes.length,
+      replaced: replaced.length,
+      firstReplaced: replaced[0] ? describe(replaced[0][0]) : '',
+      serverControl: !!server?.control,
+      control: !!island?.querySelector(controls),
+      visible: [...(island?.querySelectorAll('*') ?? [])].some((el) => {
+        const box = el.getBoundingClientRect()
+        return box.width > 0 && box.height > 0 && el.checkVisibility()
+      }),
+    }
+  }, INTERACTIVE)
+  if (!state.rendered) throw new Error('the server rendered nothing')
+  if (!state.visible) throw new Error('the island shows no element after it hydrated')
+  if (state.serverControl !== state.control)
     throw new Error(
-      `server render ${response?.status()}: ${(await response?.text())?.split('\n')[0]}`,
+      `the first control is ${state.serverControl ? 'on the server only' : 'in the browser only'}`,
     )
-  const server = JSON.parse(decodeURIComponent(response.headers()['x-ssr-messages'] ?? '%5B%5D'))
-  if (server.length) throw new Error(`server render logged: ${server.slice(0, 3).join(' | ')}`)
-  await page.waitForFunction(() => (window as any).showcaseHydration?.done, undefined, {
-    timeout: 30000,
-  })
-  const state = await page.evaluate(() => (window as any).showcaseHydration)
+  if (!strict) return
   const mismatches = [...errors, ...warnings].filter((m) => HYDRATION_WARNING.test(m))
   if (mismatches.length) throw new Error(`hydration: ${mismatches.slice(0, 3).join(' | ')}`)
   if (errors.length)
     throw new Error(`console errors while hydrating: ${errors.slice(0, 3).join(' | ')}`)
-  if (state.error) throw new Error(`hydration failed: ${state.error}`)
-  if (!state.kept) throw new Error('the client rendered the example again instead of hydrating it')
-  // Angular reports what it hydrated in development; a skipped component was rendered again.
-  if (framework === 'angular') {
-    const stats = logs.find((m) => m.startsWith('Angular hydrated'))
-    if (!stats || !/ 0 component\(s\) were skipped/.test(stats))
-      throw new Error(`Angular hydration: ${stats ?? 'no hydration statistics'}`)
-  }
+  if (state.replaced * 2 > state.serverNodes)
+    throw new Error(
+      `the client rendered the example again: it replaced ${state.replaced} of the ${state.serverNodes} server elements, first ${state.firstReplaced}`,
+    )
 }
 
-// One browser slot of `scripts/ui/lib/lock.ts` for the run (BN-340), released on exit. Its priority
-// (BN-365) is `lane` with `--only`, else `standalone`; each page is a unit of work, and between two
+// One browser slot of `scripts/ui/lib/lock.ts` for the run, released on exit. Its priority
+// is `lane` with `--only`, else `standalone`; each page is a unit of work, and between two
 // it gives the slot to a waiter of a higher priority (`yieldIfWanted`, also in the docs and popups
 // checks).
 await acquire(1, {
@@ -15853,6 +16041,8 @@ if (process.argv.includes('--docs')) {
     log(...args)
   }
 }
+
+if (process.argv.includes('--docs') && !base) base = (await buildAndServe('apps/ui')).url
 
 if (process.argv.includes('--docs') && process.argv.includes('--popups')) {
   const { runPopupsIn } = await import('./showcase-popups-check.ts')
@@ -15879,58 +16069,6 @@ if (process.argv.includes('--docs')) {
   process.exit(docsTotal ? 1 : 0)
 }
 
-let showcase: ChildProcess | undefined
-const stopShowcase = () => {
-  if (!showcase?.pid) return
-  try {
-    process.kill(-showcase.pid, 'SIGKILL')
-  } catch {}
-}
-
-async function answers(url: string) {
-  try {
-    return (await fetch(url)).ok
-  } catch {
-    return false
-  }
-}
-
-async function startShowcaseServer() {
-  const freePort = await new Promise<number>((done) => {
-    const probe = createServer()
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address() as { port: number }
-      probe.close(() => done(port))
-    })
-  })
-  showcase = spawn(
-    'bunx',
-    ['vite', '--port', String(freePort), '--strictPort', '--host', '127.0.0.1'],
-    { cwd: resolve(ROOT, 'apps/ui-showcase'), stdio: 'ignore', detached: true },
-  )
-  process.on('exit', stopShowcase)
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
-    process.on(signal, () => {
-      stopShowcase()
-      process.exit(130)
-    })
-  const url = `http://127.0.0.1:${freePort}`
-  const deadline = Date.now() + 120_000
-  while (Date.now() < deadline) {
-    if (await answers(url)) return url
-    await new Promise((r) => setTimeout(r, 500))
-  }
-  stopShowcase()
-  throw new Error(`the showcase server did not answer on ${url} within 120 s`)
-}
-
-if (!ssr && !process.argv.includes('--url') && !(await answers(base))) {
-  base = await startShowcaseServer()
-}
-
-const browser = await chromium.launch()
-const ssrServer = ssr ? startSsrServer() : null
-const ssrBase = ssrServer ? await ssrServer.ready : ''
 const changedRef = arg('changed', '')
 const changedExamples = changedRef
   ? selectionSince(
@@ -15948,233 +16086,93 @@ if (changedRef) {
     }`,
   )
 }
+
+const selected = frameworks.flatMap(([framework, extension]) =>
+  onlyFrameworks.length && !onlyFrameworks.includes(framework)
+    ? []
+    : components
+        .filter(
+          (component) =>
+            (!only.length || only.includes(component)) &&
+            (!changedExamples || changedExamples.get(framework)?.has(component)) &&
+            // Web has an example for some components only.
+            (framework !== 'html' ||
+              existsSync(
+                resolve(ROOT, `apps/ui-examples/app/islands/html/${component}.${extension}`),
+              )),
+        )
+        .map((component) => ({ framework, component })),
+)
 let failed = 0
+if (!selected.length) {
+  console.log('no example selected')
+  console.log('all passed')
+  process.exit(0)
+}
+
+// The showcase is a Hamur app: every example has a page of its own, `/<framework>/<Example>`,
+// prerendered and hydrated. `--url` uses a build that already runs.
+if (!process.argv.includes('--url')) {
+  const served = await buildAndServe('apps/ui-showcase', true)
+  base = served.url
+  // A server render logs while the build prerenders the pages.
+  const logged = served.output
+    .split('\n')
+    .filter((line) => BUILD_PROBLEM.test(line) && !HAMUR_RUNTIME_LINE.test(line))
+  if (ssr && logged.length) {
+    failed++
+    console.log(`FAIL ssr build: server render logged: ${logged.slice(0, 3).join(' | ')}`)
+  }
+}
+
+const browser = await chromium.launch()
 for (const viewport of [
   { name: 'desktop', width: 1280, height: 800 },
   { name: 'mobile', width: 390, height: 844 },
 ].filter(({ name }) => !onlyViewports.length || onlyViewports.includes(name))) {
   const context = await browser.newContext({ viewport, colorScheme: 'dark' })
-  for (const [framework, ext] of frameworks) {
-    if (onlyFrameworks.length && !onlyFrameworks.includes(framework)) continue
-    for (const component of components) {
-      if (only.length && !only.includes(component)) continue
-      if (changedExamples && !changedExamples.get(framework)?.has(component)) continue
-      if (notBuilt[component]?.includes(framework)) {
-        console.log(`skip ${viewport.name} ${framework}/${component}: not built (adapter bug)`)
-        continue
+  await context.addInitScript(markHost, INTERACTIVE)
+  for (const { framework, component } of selected) {
+    await yieldIfWanted()
+    // Playwright's clock is the context's: a clocked page gets a context of its own.
+    const own = clockedComponents.has(component)
+      ? await browser.newContext({ viewport, colorScheme: 'dark' })
+      : null
+    await own?.addInitScript(markHost, INTERACTIVE)
+    const page = await (own ?? context).newPage()
+    if (own) await page.clock.install({ time: TIMER_CLOCK_START })
+    const errors: string[] = []
+    const warnings: string[] = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text())
+      else if (m.type() === 'warning') warnings.push(m.text())
+    })
+    try {
+      isHtml = framework === 'html'
+      await loaded(page, `${base}/${framework}/${component}`, ssr, errors, warnings)
+      const result = await interactions[component](page)
+      if (ssr) {
+        const late = [...errors, ...warnings].filter((m) => HYDRATION_WARNING.test(m))
+        if (late.length) throw new Error(`hydration: ${late.slice(0, 3).join(' | ')}`)
       }
-      await yieldIfWanted()
-      // Playwright's clock is the context's: a clocked page gets a context of its own.
-      const own = clockedComponents.has(component)
-        ? await browser.newContext({ viewport, colorScheme: 'dark' })
-        : null
-      const page = await (own ?? context).newPage()
-      if (own) await page.clock.install({ time: TIMER_CLOCK_START })
-      const errors: string[] = []
-      const warnings: string[] = []
-      const logs: string[] = []
-      page.on('pageerror', (e) => errors.push(e.message))
-      page.on('console', (m) => {
-        if (m.type() === 'error') errors.push(m.text())
-        else if (m.type() === 'warning') warnings.push(m.text())
-        else logs.push(m.text())
-      })
-      const url = ssr
-        ? `${ssrBase}/?framework=${framework}&component=${component}`
-        : `${base}/docs?framework=${framework}&component=${idOf(component)}`
-      let result = ''
-      try {
-        if (ssr) {
-          await hydrated(page, url, framework, errors, warnings, logs)
-          result = await interactions[component](page)
-          const late = [...errors, ...warnings].filter((m) => HYDRATION_WARNING.test(m))
-          if (late.length) throw new Error(`hydration: ${late.slice(0, 3).join(' | ')}`)
-          if (errors.length) throw new Error(`console errors: ${errors.slice(0, 3).join(' | ')}`)
-          console.log(`ok   ssr ${viewport.name} ${framework}/${component}: hydrated, ${result}`)
-          await (own ?? page).close()
-          continue
-        }
-        await page.goto(url)
-        await live(page, framework)
-        result = await interactions[component](page)
-        // The source panel shows the file the preview runs.
-        await page.waitForSelector('[data-source] pre', { timeout: 20000 })
-        const file = withoutPlay(
-          readFileSync(
-            resolve(ROOT, `apps/ui-showcase/src/examples/${framework}/${component}.${ext}`),
-            'utf8',
-          ),
-        )
-        const shown = (await page.locator('[data-source]').textContent()) ?? ''
-        const firstLine = file
-          .split('\n')
-          .find((l) => l.trim())!
-          .trim()
-        const lastLine = file.trim().split('\n').pop()!.trim()
-        const compact = (s: string) => s.replace(/\s+/g, '')
-        if (
-          !compact(shown).includes(compact(firstLine)) ||
-          !compact(shown).includes(compact(lastLine))
-        ) {
-          throw new Error('the source panel does not show the example file')
-        }
-        if (/\bplay\(/.test(shown)) throw new Error('the source panel shows a play() mark')
-        if (errors.length) throw new Error(`console errors: ${errors.slice(0, 3).join(' | ')}`)
-        console.log(`ok   ${viewport.name} ${framework}/${component}: ${result}`)
-      } catch (e) {
-        failed++
-        console.log(
-          `FAIL ${ssr ? 'ssr ' : ''}${viewport.name} ${framework}/${component}: ${(e as Error).message.split('\n')[0]}`,
-        )
-        for (const line of [...errors, ...warnings].slice(0, 5))
-          console.log(`     page: ${line.slice(0, 300)}`)
-      }
-      await (own ?? page).close()
+      if (errors.length) throw new Error(`console errors: ${errors.slice(0, 3).join(' | ')}`)
+      console.log(
+        `ok   ${ssr ? 'ssr ' : ''}${viewport.name} ${framework}/${component}: ${ssr ? 'hydrated, ' : ''}${result}`,
+      )
+    } catch (e) {
+      failed++
+      console.log(
+        `FAIL ${ssr ? 'ssr ' : ''}${viewport.name} ${framework}/${component}: ${(e as Error).message.split('\n')[0]}`,
+      )
+      for (const line of [...errors, ...warnings].slice(0, 5))
+        console.log(`     page: ${line.slice(0, 300)}`)
     }
+    await (own ?? page).close()
   }
   await context.close()
-}
-
-// The site's own pages are not server rendered: `--ssr` checks only the examples.
-ssrServer?.stop()
-
-// The framework buttons and the component list drive the URL, and Copy copies the shown file
-// with the scope it can be pasted with.
-if (!ssr) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
-  await context
-    .grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base })
-    .catch(() => {})
-  const page = await context.newPage()
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-  await page.goto(`${base}/docs`)
-  await live(page, 'react')
-  await page.click('[data-frameworks] [data-framework=svelte]')
-  await live(page, 'svelte')
-  await page.click('aside [data-component=dialog]')
-  await page.waitForFunction(
-    () =>
-      new URLSearchParams(location.search).get('framework') === 'svelte' &&
-      new URLSearchParams(location.search).get('component') === 'dialog',
-  )
-  await live(page, 'svelte')
-  await page.waitForFunction(() =>
-    document.querySelector('[data-source]')?.textContent?.includes('svelte/dialog'),
-  )
-  await page.click('[data-copy]')
-  const copied = await page.evaluate(() => navigator.clipboard.readText()).catch(() => null)
-  const file = copiedScope(
-    withoutPlay(
-      readFileSync(resolve(ROOT, 'apps/ui-showcase/src/examples/svelte/Dialog.svelte'), 'utf8'),
-    ),
-  )
-  const params = new URL(page.url()).searchParams
-  const urlOk = params.get('framework') === 'svelte' && params.get('component') === 'dialog'
-  const copiedOk = copied === file
-  if (!copiedOk || !urlOk || errors.length) {
-    failed++
-    console.log(
-      `FAIL navigation/copy: copied ${copiedOk ? 'matches' : `differs (${copied === null ? 'clipboard unreadable' : `${copied.length} vs ${file.length} chars: ${JSON.stringify(copied.slice(0, 60))}`})`}, url ${page.url()}, errors ${errors.join(' | ')}`,
-    )
-  } else {
-    console.log('ok   navigation updates the URL and Copy copies the shown file as @your-scope')
-  }
-  await context.close()
-}
-
-// The home switch is a live React Switch; its callouts read its real attributes.
-// Compare: with Sync on, opening one dialog opens every tile's, and each logs the same reason.
-if (!ssr) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
-  const page = await context.newPage()
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-  try {
-    await page.goto(base)
-    const toggle = page.locator('.hero-switch')
-    await toggle.waitFor({ timeout: 30000 })
-    const before = await toggle.getAttribute('aria-checked')
-    await toggle.click()
-    await page.waitForFunction(
-      (b) => document.querySelector('.hero-switch')?.getAttribute('aria-checked') !== b,
-      before,
-    )
-    console.log(
-      `ok   home switch aria-checked ${before} -> ${await toggle.getAttribute('aria-checked')}`,
-    )
-
-    await page.goto(`${base}/compare`)
-    // One tile per framework.
-    const tiles = frameworks.length
-    await page.waitForFunction(
-      (count) =>
-        document.querySelector('[data-announce]')?.textContent === 'Ready' &&
-        document.querySelectorAll('[data-tile] [data-host]:not([inert]) button').length >= count,
-      tiles,
-      { timeout: 30000 },
-    )
-    await page.locator('[data-tile] [data-host] button').first().click()
-    await page.waitForFunction(
-      (count) => document.querySelectorAll('[data-tile] [role=dialog][data-open]').length === count,
-      tiles,
-      { timeout: 5000 },
-    )
-    // Sync replays the press in the other tiles, then returns focus to the tile it came from.
-    await page.waitForFunction(
-      () => !!document.activeElement?.closest('[data-tile=react] [role=dialog]'),
-      undefined,
-      { timeout: 5000 },
-    )
-    await page.keyboard.press('Escape')
-    await page.waitForFunction(
-      () => document.querySelectorAll('[data-tile] [role=dialog][data-open]').length === 0,
-      undefined,
-      { timeout: 5000 },
-    )
-    if (errors.length) throw new Error(`console errors: ${errors.slice(0, 3).join(' | ')}`)
-    console.log(`ok   compare: one trigger press opens all ${tiles}, Escape closes all ${tiles}`)
-  } catch (e) {
-    failed++
-    console.log(`FAIL home/compare: ${(e as Error).message.split('\n')[0]}`)
-  }
-  await context.close()
-}
-
-if (shots && !ssr) {
-  for (const [name, viewport, query, action] of [
-    ['desktop-react-switch', { width: 1280, height: 800 }, 'framework=react&component=switch', ''],
-    ['desktop-vue-form', { width: 1280, height: 800 }, 'framework=vue&component=form', ''],
-    [
-      'desktop-svelte-menu-open',
-      { width: 1280, height: 800 },
-      'framework=svelte&component=menu',
-      'menu',
-    ],
-    [
-      'desktop-angular-dialog-open',
-      { width: 1280, height: 800 },
-      'framework=angular&component=dialog',
-      'dialog',
-    ],
-    ['mobile-react-field', { width: 390, height: 844 }, 'framework=react&component=field', ''],
-    ['mobile-angular-menu', { width: 390, height: 844 }, 'framework=angular&component=menu', ''],
-  ] as const) {
-    const context = await browser.newContext({ viewport, colorScheme: 'dark' })
-    const page = await context.newPage()
-    await page.goto(`${base}/docs?${query}`)
-    await live(page, new URLSearchParams(query).get('framework') as keyof typeof labelOf)
-    await page.waitForSelector('[data-source] pre')
-    if (action) {
-      await page.locator('.host button.button').first().click()
-      await page.waitForTimeout(500)
-    }
-    await page.screenshot({ path: `${shots}/${name}.png`, fullPage: !action })
-    await context.close()
-  }
 }
 await browser.close()
+stopPreview()
 console.log(failed ? `${failed} failed` : 'all passed')
 process.exit(failed ? 1 : 0)

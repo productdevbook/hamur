@@ -1,0 +1,77 @@
+<div class="stack">
+  <hamur-grid-list class="grid-list" id="files" aria-label="Files" selectable>
+    <hamur-grid-list-item class="grid-list-item" data-value="report">
+      <hamur-grid-list-item-content class="grid-list-cell">
+        <span class="grid-list-body">
+          <hamur-grid-list-item-text class="grid-list-text">Report.pdf</hamur-grid-list-item-text>
+          <hamur-grid-list-item-description class="grid-list-description">2.4 MB, edited today</hamur-grid-list-item-description>
+        </span>
+        <button type="button" class="grid-list-action" data-share>Share</button>
+        <button type="button" class="grid-list-action" data-delete aria-label="Delete Report.pdf">Delete</button>
+      </hamur-grid-list-item-content>
+    </hamur-grid-list-item>
+    <hamur-grid-list-item class="grid-list-item" data-value="invoice">
+      <hamur-grid-list-item-content class="grid-list-cell">
+        <span class="grid-list-body">
+          <hamur-grid-list-item-text class="grid-list-text">Invoice.pdf</hamur-grid-list-item-text>
+          <hamur-grid-list-item-description class="grid-list-description">180 KB, edited yesterday</hamur-grid-list-item-description>
+        </span>
+        <button type="button" class="grid-list-action" data-share>Share</button>
+        <button type="button" class="grid-list-action" data-delete aria-label="Delete Invoice.pdf">Delete</button>
+      </hamur-grid-list-item-content>
+    </hamur-grid-list-item>
+    <hamur-grid-list-item class="grid-list-item" data-value="notes">
+      <hamur-grid-list-item-content class="grid-list-cell">
+        <span class="grid-list-body">
+          <hamur-grid-list-item-text class="grid-list-text">Notes.md</hamur-grid-list-item-text>
+          <hamur-grid-list-item-description class="grid-list-description">12 KB, edited Monday</hamur-grid-list-item-description>
+        </span>
+        <button type="button" class="grid-list-action" data-share>Share</button>
+        <button type="button" class="grid-list-action" data-delete aria-label="Delete Notes.md">Delete</button>
+      </hamur-grid-list-item-content>
+    </hamur-grid-list-item>
+    <hamur-grid-list-item class="grid-list-item" data-value="photo">
+      <hamur-grid-list-item-content class="grid-list-cell">
+        <span class="grid-list-body">
+          <hamur-grid-list-item-text class="grid-list-text">Photo.jpg</hamur-grid-list-item-text>
+          <hamur-grid-list-item-description class="grid-list-description">3.1 MB, edited last week</hamur-grid-list-item-description>
+        </span>
+        <button type="button" class="grid-list-action" data-share>Share</button>
+        <button type="button" class="grid-list-action" data-delete aria-label="Delete Photo.jpg">Delete</button>
+      </hamur-grid-list-item-content>
+    </hamur-grid-list-item>
+    <hamur-grid-list-empty class="grid-list-empty">No files</hamur-grid-list-empty>
+  </hamur-grid-list>
+  <p class="muted">Last action: <span id="files-last">none</span></p>
+</div>
+
+<style>
+  hamur-grid-list,
+  hamur-grid-list-item {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/grid-list'
+
+  const root = document.querySelector('#files')
+  const last = document.querySelector('#files-last')
+
+  for (const item of root.querySelectorAll('hamur-grid-list-item')) {
+    const name = item.querySelector('hamur-grid-list-item-text').textContent
+    item.querySelector('[data-share]').addEventListener('click', () => {
+      last.textContent = `Shared ${name}`
+    })
+    item.querySelector('[data-delete]').addEventListener('click', () => {
+      item.remove()
+      last.textContent = `Deleted ${name}`
+    })
+    // A row's value and its action are properties.
+    item.value = item.dataset.value
+    item.onAction = () => {
+      last.textContent = `Opened ${name}`
+    }
+  }
+  root.value = 'report'
+</script>

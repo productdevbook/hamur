@@ -26,7 +26,7 @@ const FILE = resolve(SITE, 'public/sitemap.xml')
 const BLOG = resolve(SITE, 'content/blog')
 const REPORTS = resolve(import.meta.dirname, '../reports/docs')
 
-/** The blog's posts, newest first, as `react-router.config.ts` prerenders them. */
+/** The blog's posts, newest first, as the site prerenders them. */
 const posts = () =>
   readdirSync(BLOG)
     .filter((name) => name.endsWith('.md'))
@@ -34,7 +34,7 @@ const posts = () =>
     .toSorted(byDate)
     .map((source) => source.meta)
 
-/** The components with a Compare page, as `react-router.config.ts` prerenders them. */
+/** The components with a Compare page, as the site prerenders them. */
 const comparable = () =>
   components
     .filter((c) => {

@@ -1,0 +1,43 @@
+<div class="stack">
+  <hamur-radio-group class="stack" id="plan" name="plan" value="pro">
+    <label class="row">
+      <hamur-radio class="radio" value="free">
+        <hamur-radio-indicator class="radio-indicator"></hamur-radio-indicator>
+      </hamur-radio>
+      free
+    </label>
+    <label class="row">
+      <hamur-radio class="radio" value="pro">
+        <hamur-radio-indicator class="radio-indicator"></hamur-radio-indicator>
+      </hamur-radio>
+      pro
+    </label>
+    <label class="row">
+      <hamur-radio class="radio" value="team">
+        <hamur-radio-indicator class="radio-indicator"></hamur-radio-indicator>
+      </hamur-radio>
+      team
+    </label>
+  </hamur-radio-group>
+  <label class="row">
+    <hamur-checkbox class="checkbox" id="lock">
+      <hamur-checkbox-indicator class="checkbox-indicator">✓</hamur-checkbox-indicator>
+    </hamur-checkbox>
+    Lock the choice
+  </label>
+  <p class="muted">Plan: <span id="state">pro</span></p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/checkbox'
+  import '@hamur/ui-web/radio'
+  import '@hamur/ui-web/radio-group'
+
+  const plan = document.querySelector('#plan')
+  plan.addEventListener('valuechange', (event) => {
+    document.querySelector('#state').textContent = event.detail.value
+  })
+  document.querySelector('#lock').addEventListener('checkedchange', (event) => {
+    plan.readOnly = event.detail.value
+  })
+</script>

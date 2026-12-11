@@ -10,9 +10,11 @@ import { changeEvents } from '../internals/events'
 import { groupRoot, isRtl } from '../internals/field'
 import { authorLabels } from '../internals/labels'
 import { listForm } from '../internals/list-form'
+import { valueAttribute } from '../internals/own-parts'
 import { defineParts } from '../internals/primitive'
 import { fallbackText } from '../internals/text'
 
+const startValue = valueAttribute('defaultValue', Number)
 const group = groupRoot(RatingFieldLink, { legend: true, scoped: false, groupField: true })
 
 const parts = defineParts(ratingPrimitive, ratingTags, {
@@ -24,6 +26,7 @@ const parts = defineParts(ratingPrimitive, ratingTags, {
       options: (host) => ({
         direction: isRtl(host) ? 'rtl' : 'ltr',
         ...changeEvents(host, ['previewValue']),
+        ...startValue(host),
       }),
     },
     item: { options: authorLabels },

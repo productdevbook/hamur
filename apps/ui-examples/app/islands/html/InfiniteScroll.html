@@ -1,0 +1,108 @@
+<div class="stack">
+  <hamur-infinite-scroll class="infinite-scroll" id="posts">
+    <div class="infinite-scroll-scroller">
+      <hamur-infinite-scroll-feed class="infinite-scroll-feed" aria-label="Posts">
+        <hamur-infinite-scroll-article class="infinite-scroll-article" aria-labelledby="infinite-scroll-1">
+          <h4 id="infinite-scroll-1" class="infinite-scroll-title">Post 1</h4>
+          <p class="infinite-scroll-body">A smaller bundle for the date picker, with the same API.</p>
+        </hamur-infinite-scroll-article>
+        <hamur-infinite-scroll-article class="infinite-scroll-article" aria-labelledby="infinite-scroll-2">
+          <h4 id="infinite-scroll-2" class="infinite-scroll-title">Post 2</h4>
+          <p class="infinite-scroll-body">Keyboard users can reach every control without a mouse.</p>
+        </hamur-infinite-scroll-article>
+        <hamur-infinite-scroll-article class="infinite-scroll-article" aria-labelledby="infinite-scroll-3">
+          <h4 id="infinite-scroll-3" class="infinite-scroll-title">Post 3</h4>
+          <p class="infinite-scroll-body">The release notes list what changed since the last tag.</p>
+        </hamur-infinite-scroll-article>
+        <hamur-infinite-scroll-article class="infinite-scroll-article" aria-labelledby="infinite-scroll-4">
+          <h4 id="infinite-scroll-4" class="infinite-scroll-title">Post 4</h4>
+          <p class="infinite-scroll-body">Dark mode follows the system setting unless it is overridden.</p>
+        </hamur-infinite-scroll-article>
+        <hamur-infinite-scroll-article class="infinite-scroll-article" aria-labelledby="infinite-scroll-5">
+          <h4 id="infinite-scroll-5" class="infinite-scroll-title">Post 5</h4>
+          <p class="infinite-scroll-body">The build now caches its dependencies between runs.</p>
+        </hamur-infinite-scroll-article>
+        <hamur-infinite-scroll-article class="infinite-scroll-article" aria-labelledby="infinite-scroll-6">
+          <h4 id="infinite-scroll-6" class="infinite-scroll-title">Post 6</h4>
+          <p class="infinite-scroll-body">A smaller bundle for the date picker, with the same API.</p>
+        </hamur-infinite-scroll-article>
+        <hamur-infinite-scroll-article class="infinite-scroll-article" aria-labelledby="infinite-scroll-7">
+          <h4 id="infinite-scroll-7" class="infinite-scroll-title">Post 7</h4>
+          <p class="infinite-scroll-body">Keyboard users can reach every control without a mouse.</p>
+        </hamur-infinite-scroll-article>
+        <hamur-infinite-scroll-article class="infinite-scroll-article" aria-labelledby="infinite-scroll-8">
+          <h4 id="infinite-scroll-8" class="infinite-scroll-title">Post 8</h4>
+          <p class="infinite-scroll-body">The release notes list what changed since the last tag.</p>
+        </hamur-infinite-scroll-article>
+        <hamur-infinite-scroll-article class="infinite-scroll-article" aria-labelledby="infinite-scroll-9">
+          <h4 id="infinite-scroll-9" class="infinite-scroll-title">Post 9</h4>
+          <p class="infinite-scroll-body">Dark mode follows the system setting unless it is overridden.</p>
+        </hamur-infinite-scroll-article>
+        <hamur-infinite-scroll-article class="infinite-scroll-article" aria-labelledby="infinite-scroll-10">
+          <h4 id="infinite-scroll-10" class="infinite-scroll-title">Post 10</h4>
+          <p class="infinite-scroll-body">The build now caches its dependencies between runs.</p>
+        </hamur-infinite-scroll-article>
+      </hamur-infinite-scroll-feed>
+      <hamur-infinite-scroll-sentinel class="infinite-scroll-edge">
+        <hamur-infinite-scroll-loading class="infinite-scroll-status">
+          Loading more posts…
+        </hamur-infinite-scroll-loading>
+      </hamur-infinite-scroll-sentinel>
+    </div>
+  </hamur-infinite-scroll>
+  <p class="muted" id="posts-count">10 posts loaded</p>
+</div>
+
+<style>
+  hamur-infinite-scroll,
+  hamur-infinite-scroll-feed,
+  hamur-infinite-scroll-sentinel {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/infinite-scroll'
+
+  const topics = [
+    'The build now caches its dependencies between runs.',
+    'A smaller bundle for the date picker, with the same API.',
+    'Keyboard users can reach every control without a mouse.',
+    'The release notes list what changed since the last tag.',
+    'Dark mode follows the system setting unless it is overridden.',
+  ]
+  const root = document.querySelector('#posts')
+  const feed = root.querySelector('hamur-infinite-scroll-feed')
+  const count = document.querySelector('#posts-count')
+  let loaded = 0
+
+  function append(amount) {
+    for (let index = 0; index < amount; index += 1) {
+      const id = loaded + 1
+      const article = document.createElement('hamur-infinite-scroll-article')
+      article.className = 'infinite-scroll-article'
+      article.index = loaded
+      article.setAttribute('aria-labelledby', `infinite-scroll-${id}`)
+      const title = document.createElement('h4')
+      title.id = `infinite-scroll-${id}`
+      title.className = 'infinite-scroll-title'
+      title.textContent = `Post ${id}`
+      const body = document.createElement('p')
+      body.className = 'infinite-scroll-body'
+      body.textContent = topics[id % topics.length]
+      article.append(title, body)
+      feed.append(article)
+      loaded += 1
+    }
+    count.textContent = `${loaded} posts loaded`
+    root.hasMore = loaded < 1000
+  }
+
+  for (const article of feed.querySelectorAll('hamur-infinite-scroll-article')) {
+    article.index = loaded
+    loaded += 1
+  }
+  root.hasMore = true
+  // The Root waits for the promise `onLoadMore` returns before it asks again.
+  root.onLoadMore = () => new Promise((resolve) => setTimeout(resolve, 400)).then(() => append(10))
+</script>

@@ -1,10 +1,10 @@
 import { monthCalendarPrimitive, monthCalendarTags } from '@hamur/ui-dom/month-calendar'
-import { defineCalendarParts } from '../internals/calendar'
+import { defineCalendarParts, singleValueRoot } from '../internals/calendar'
 import type { Elements } from '../internals/primitive'
 
 type Parts = Elements<typeof monthCalendarPrimitive, typeof monthCalendarTags>
 
-const parts: Parts = defineCalendarParts(monthCalendarPrimitive, monthCalendarTags)
+const parts: Parts = defineCalendarParts(monthCalendarPrimitive, monthCalendarTags, singleValueRoot)
 
 /**
  * A grid of months to choose one month, or several with `multiple`. Values are `2026-11`.

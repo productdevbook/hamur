@@ -1,7 +1,7 @@
 /**
  * Validates registry JSON against shadcn's `registry-item.json` and `registry.json` schemas, and
  * the Svelte items served for `shadcn-svelte` against its `registry-item.json`, read from the
- * copies under `test/fixtures/schema/` (fetched once, with their URL and date), so no check
+ * copies under `packages/ui/test/fixtures/schema/` (fetched once, with their URL and date), so no check
  * fetches anything.
  */
 import { readFileSync } from 'node:fs'

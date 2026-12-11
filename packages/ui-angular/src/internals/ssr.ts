@@ -73,6 +73,15 @@ export function markPlaceholder(placeholder: Node, host: Element) {
   placeholders.set(placeholder, host)
 }
 
+/** The elements `adopt` returned: their children are the server's too. */
+const adoptedParents = new WeakSet<Node>()
+
+/** The children of an adopted element that a part took. */
+const takenChildren = new WeakSet<Element>()
+
+/** Every element of the server's DOM, when the restore puts hosts back: what is not in it Angular made. */
+const serverDom = new WeakSet<Element>()
+
 /** Forgets the comment `markPlaceholder` marked once its host's part is destroyed. */
 export function unmarkPlaceholder(placeholder: Node) {
   addedNodes.delete(placeholder)
@@ -93,8 +102,19 @@ interface Restore {
 const RESTORE_NAME = 'base-ui-hydration'
 const RESTORE_KEY = makeStateKey<Restore[]>(RESTORE_NAME)
 
-/** The pre-hydration scripts taken out when the restores of a transfer state were applied. */
-const appliedRestores = new WeakMap<object, Map<Node, HTMLScriptElement>>()
+/** What applying the restores of a transfer state took out of the server DOM. */
+interface Taken {
+  /** The pre-hydration scripts, by the node they were in. */
+  scripts: Map<Node, HTMLScriptElement>
+  /** The elements parts added, in document order, by the node they were in: a part puts one back with `adopt`. */
+  elements: Map<Node, Element[]>
+  /** The comment that followed an element in the server DOM (the anchor of a view container on it). */
+  anchors: WeakMap<Element, Comment>
+  /** The hosts put back from their HTML that no part of the hydrating client has taken yet. */
+  hosts: Set<Element>
+}
+
+const appliedRestores = new WeakMap<object, Taken>()
 
 /** Applies the restores of one transfer state once, however many times it is asked. */
 function restoreOnce(doc: Document, state: Element | null, restores: Restore[]) {
@@ -103,10 +123,31 @@ function restoreOnce(doc: Document, state: Element | null, restores: Restore[]) 
   if (done) {
     return done
   }
-  const scripts = new Map<Node, HTMLScriptElement>()
-  appliedRestores.set(key, scripts)
-  applyRestores(doc, state, restores, (script, parent) => scripts.set(parent, script))
-  return scripts
+  if (restores.some((restore) => restore.h !== undefined)) {
+    for (const element of (state?.parentElement ?? doc.body).querySelectorAll('*')) {
+      serverDom.add(element)
+    }
+  }
+  const taken: Taken = {
+    scripts: new Map(),
+    elements: new Map(),
+    anchors: new WeakMap(),
+    hosts: new Set(),
+  }
+  appliedRestores.set(key, taken)
+  applyRestores(doc, state, restores, (node, parent) => {
+    if (node.nodeName === 'SCRIPT') {
+      taken.scripts.set(parent, node as HTMLScriptElement)
+    } else if (node.nodeType === 8) {
+      const before = node.previousSibling
+      if (before?.nodeType === 1) taken.anchors.set(before as Element, node as Comment)
+    } else if (node.nodeType === 1) {
+      const list = taken.elements.get(parent)
+      if (list) list.unshift(node as Element)
+      else taken.elements.set(parent, [node as Element])
+    }
+  }, (host) => taken.hosts.add(host))
+  return taken
 }
 
 /**
@@ -178,6 +219,26 @@ export interface SsrState {
    * does, and it is removed once that render is done. Else null.
    */
   takeServerScript(parent: Node): HTMLScriptElement | null
+  /**
+   * While hydrating, the next element of this tag the server rendered in `parent` for a part to add,
+   * which hydration took out of the document. The part puts it back where it renders its own, so the
+   * element the server rendered is the one the page keeps. `match` tells the part's element from the
+   * others of its tag. Else null.
+   */
+  adopt<T extends Element = HTMLElement>(
+    parent: Node | null,
+    tag: string,
+    match?: (element: Element) => boolean,
+  ): T | null
+  /** The comment the server rendered right after an element `adopt` returned, which a view container on it expects there. */
+  anchorOf(element: Element): Comment | null
+  /**
+   * A part that takes its host out of the document (`useHostPresence`) calls it with the host it renders.
+   * A host the restore put back is the part's own when hydration found it. When Angular made the host
+   * again (it does for a host the server took out inside a component), the copy the restore put back
+   * next to it is left over, and goes.
+   */
+  claimHost(host: Element): void
 }
 
 /** Per application. Created by the first part; see the comment at the top of the file. */
@@ -198,6 +259,9 @@ function createSsrState(): SsrState {
   const serverParts: { attributes: TemplateAttributes; applied: AppliedProps }[] = []
   let clientParts: Record<number, PartRecord> = {}
   let serverScripts = new Map<Node, HTMLScriptElement>()
+  let serverElements = new Map<Node, Element[]>()
+  let serverAnchors = new WeakMap<Element, Comment>()
+  let unclaimedHosts = new Set<Element>()
   const restoredScripts: HTMLScriptElement[] = []
   if (server) {
     const app = inject(ApplicationRef)
@@ -235,11 +299,18 @@ function createSsrState(): SsrState {
     transferState.remove(RESTORE_KEY)
     transferState.remove(PARTS_KEY)
     // Angular's transfer state is the script `<APP_ID>-state`.
-    serverScripts = restoreOnce(doc, doc.getElementById(`${inject(APP_ID)}-state`), restores)
+    const taken = restoreOnce(doc, doc.getElementById(`${inject(APP_ID)}-state`), restores)
+    serverScripts = taken.scripts
+    serverElements = taken.elements
+    serverAnchors = taken.anchors
+    unclaimedHosts = taken.hosts
     hydrating.set(true)
     afterNextRender(() => {
+      for (const host of unclaimedHosts) host.remove()
+      unclaimedHosts.clear()
       hydrating.set(false)
       serverScripts.clear()
+      serverElements.clear()
       for (const script of restoredScripts.splice(0)) {
         script.remove()
       }
@@ -274,6 +345,45 @@ function createSsrState(): SsrState {
       serverScripts.delete(parent)
       restoredScripts.push(script)
       return script
+    },
+    adopt<T extends Element>(parent: Node | null, tag: string, match?: (element: Element) => boolean) {
+      if (!parent || !untracked(hydrating)) {
+        return null
+      }
+      const fits = (element: Element) => element.localName === tag && (!match || match(element))
+      const list = serverElements.get(parent)
+      const at = list?.findIndex(fits) ?? -1
+      let found: Element | undefined
+      if (at >= 0) {
+        found = list!.splice(at, 1)[0]
+      } else if (adoptedParents.has(parent)) {
+        found = Array.from((parent as Element).children).find(
+          (element) => !takenChildren.has(element) && fits(element),
+        )
+      }
+      if (!found) {
+        return null
+      }
+      takenChildren.add(found)
+      adoptedParents.add(found)
+      return found as T
+    },
+    claimHost(host) {
+      if (unclaimedHosts.delete(host) || serverDom.has(host)) {
+        return
+      }
+      for (const copy of unclaimedHosts) {
+        if (copy.parentNode === host.parentNode && copy.localName === host.localName) {
+          copy.remove()
+          unclaimedHosts.delete(copy)
+          return
+        }
+      }
+    },
+    anchorOf(element) {
+      const anchor = serverAnchors.get(element) ?? null
+      serverAnchors.delete(element)
+      return anchor
     },
   }
 }
@@ -360,6 +470,19 @@ function nodeAt(root: Node | null, path: number[]): Node | null {
   return current
 }
 
+/** Whether `placeholder` is right before `host`, or before the other placeholders of `host` that are. */
+function directlyBefore(placeholder: Node, host: Element) {
+  for (let previous = host.previousSibling; previous; previous = previous.previousSibling) {
+    if (previous === placeholder) {
+      return true
+    }
+    if (placeholders.get(previous) !== host) {
+      return false
+    }
+  }
+  return false
+}
+
 /** Whether the text node before `node` (empty ones aside) is one a part added. */
 function previousAddedText(node: Node) {
   let previous = node.previousSibling
@@ -388,7 +511,7 @@ function collectRestores(doc: Document, root: Element | null): Restore[] {
   }
   visit(body, (node) => {
     const host = placeholders.get(node)
-    if (host?.isConnected && host.previousSibling !== node) {
+    if (host?.isConnected && !directlyBefore(node, host)) {
       moved.add(host)
     }
   })
@@ -450,6 +573,9 @@ function collectRestores(doc: Document, root: Element | null): Restore[] {
             ? (templateShape(host) as Element).outerHTML
             : undefined
         restores.push(html === undefined ? at(child) : { ...at(child), h: html })
+        if (child.nodeType === 1) {
+          walk(child, base)
+        }
         continue
       }
       walk(child, base)
@@ -471,7 +597,8 @@ function applyRestores(
   doc: Document,
   state: Element | null,
   restores: Restore[],
-  onScript: (script: HTMLScriptElement, parent: Node) => void,
+  onRemoved: (node: Node, parent: Node) => void,
+  onPut: (host: Element) => void,
 ) {
   const root = (state?.parentElement ?? doc.body)?.querySelector('[ng-version]')
   for (let i = restores.length - 1; i >= 0; i -= 1) {
@@ -486,13 +613,13 @@ function applyRestores(
       }
       node.parentNode.removeChild(node)
     } else if (restore.h === undefined) {
-      if (node.nodeName === 'SCRIPT') {
-        onScript(node as HTMLScriptElement, node.parentNode)
-      }
+      onRemoved(node, node.parentNode)
       node.parentNode.removeChild(node)
     } else {
       const template = doc.createElement('template')
       template.innerHTML = restore.h
+      for (const element of template.content.querySelectorAll('*')) serverDom.add(element)
+      for (const host of template.content.children) onPut(host)
       node.parentNode.replaceChild(template.content, node)
     }
   }

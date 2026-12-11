@@ -1,4 +1,5 @@
 import {
+  keepPasswordSelection,
   passwordInputInputPrimitive,
   passwordInputInputTags,
   passwordInputPrimitive,
@@ -30,7 +31,14 @@ const input = defineControl(passwordInputInputPrimitive, passwordInputInputTags,
   parts: {
     root: {
       options: (host) => ({ root: instanceOf(host, 'password-input') }),
-      bind: (_, __, { host, refresh }) => followInstance(host, 'password-input', refresh),
+      bind(element, _, { host, refresh }) {
+        const stopFollow = followInstance(host, 'password-input', refresh)
+        const stopKeeping = keepPasswordSelection(element as HTMLInputElement)
+        return () => {
+          stopFollow?.()
+          stopKeeping()
+        }
+      },
     },
   },
 })

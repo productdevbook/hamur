@@ -8,8 +8,8 @@ import type { BaseUIComponentProps } from '../../internals/types'
 const Context = instanceContext(splitterPrimitive)
 
 /**
- * The line between two panels that resizes them, by pointer and by keyboard. It is static on the
- * server and until the panels around it are known.
+ * The line between two panels that resizes them, by pointer and by keyboard. It is focusable from
+ * the server on, with the values of the panel before it until the panels around it are known.
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Splitter](https://base-ui.com/react/components/splitter)

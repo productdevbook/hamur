@@ -10,7 +10,7 @@
  * is used only when its key equals the key of the run at hand; a stale or foreign file only misses.
  * Only a passing, non-flaky result is written.
  *
- * What the keys hash is described at `testKey` and `columnKey`. Both err on the side of a miss:
+ * What the key hashes is described at `testKey`. It errs on the side of a miss:
  * a key that is too wide costs a run, one that is too narrow would pass a change nothing ran.
  */
 import { spawnSync } from 'node:child_process'
@@ -22,7 +22,7 @@ import {
   renameSync,
   writeFileSync,
 } from 'node:fs'
-import { dirname, relative, resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { isTestFile, ROOT, sha } from './sources'
 import { createHash } from 'node:crypto'
 
@@ -257,65 +257,4 @@ export function testKey(root: string, input: TestKeyInput): Record<string, strin
 export function differing(saved: Record<string, string> | undefined, now: Record<string, string>) {
   if (!saved) return ['no saved result']
   return Object.keys(now).filter((group) => saved[group] !== now[group])
-}
-
-/** The compare page's file or files each parity column loads besides the shared ones. */
-const COLUMN_DEMOS: Record<string, string[]> = {
-  'next-react': ['ReactDemo.tsx', 'libNext.ts', 'libUpstream.ts'],
-  'next-vue': ['VueDemo.ts'],
-  'next-svelte': ['SvelteDemo.ts', 'SvelteDemo.svelte', 'SvelteToast.svelte'],
-  'next-angular': ['AngularDemo.ts'],
-  'next-solid': ['SolidDemo.tsx'],
-  'next-web': ['WebDemo.ts'],
-}
-/** The packages a column's page runs, over core, dom and utils which every column has. */
-const COLUMN_PACKAGES: Record<string, string[]> = {
-  'next-react': ['react-next', 'react'],
-  'next-vue': ['vue'],
-  'next-svelte': ['svelte'],
-  'next-angular': ['angular'],
-  'next-solid': ['solid'],
-  'next-web': ['web'],
-}
-const SHARED_PACKAGES = ['core', 'dom', 'utils']
-/** Pages of the five-column view; the isolated page the runs load needs neither. */
-const FIVE_COLUMN_PAGE = ['index.html', 'src/main.ts']
-
-/**
- * The hash of everything one parity column's run depends on besides the scenario and the browser:
- * - the column's packages (`COLUMN_PACKAGES`, `SHARED_PACKAGES` and what they depend on): sources
- *   (tests left out), `package.json` and `tsconfig*.json`;
- * - the compare page's files but the other columns' demos and the five-column page, plus the
- *   column's own demo files (`COLUMN_DEMOS`);
- * - the lockfiles and the files that record a run (`recorder`: `browser.js`, `stability.ts`) and
- *   the runner's text (`runner`, `runColumn.toString()`).
- */
-export function columnKey(root: string, column: string, recorder: string[], runner: string) {
-  const own = column.replace('#2', '')
-  if (!COLUMN_PACKAGES[own]) throw new Error(`columnKey: no column ${column}`)
-  const dirs = new Set<string>()
-  for (const pkg of [...COLUMN_PACKAGES[own], ...SHARED_PACKAGES]) {
-    dirs.add(`packages/${pkg}`)
-    for (const dep of workspaceDeps(root, `packages/${pkg}`)) dirs.add(dep)
-  }
-  const sources = [...dirs].sort()
-  const demos = new Set(Object.values(COLUMN_DEMOS).flat())
-  const compare = listTracked(root, ['playground/compare']).filter((file) => {
-    const rel = relative('playground/compare', file)
-    if (FIVE_COLUMN_PAGE.includes(rel)) return false
-    const name = rel.replace(/^src\//, '')
-    return !demos.has(name) || COLUMN_DEMOS[own].includes(name)
-  })
-  return sha(
-    REUSE_VERSION,
-    own,
-    ...sources.flatMap((dir) => [
-      pathsHash(root, [`${dir}/src`], { tests: false }),
-      pathsHash(root, [`${dir}/package.json`, `:(glob)${dir}/tsconfig*.json`]),
-    ]),
-    pathsHash(root, compare),
-    pathsHash(root, ['bun.lock', 'pnpm-lock.yaml']),
-    sha(...recorder.map((file) => readFileSync(file))),
-    runner,
-  )
 }

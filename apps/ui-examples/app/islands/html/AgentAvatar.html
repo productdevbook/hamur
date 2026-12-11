@@ -1,0 +1,33 @@
+<div class="stack">
+  <div class="agent-avatar-card">
+    <hamur-agent-avatar class="agent-avatar" state="thinking" name="Researcher" announce="false">
+      <hamur-agent-avatar-face class="agent-avatar-face"></hamur-agent-avatar-face>
+    </hamur-agent-avatar>
+    <p class="muted agent-avatar-name">Researcher · <span id="agent-avatar-state">thinking</span></p>
+  </div>
+  <div class="agent-avatar-buttons">
+    <button type="button" class="button" aria-pressed="false">idle</button>
+    <button type="button" class="button" aria-pressed="false">listening</button>
+    <button type="button" class="button" aria-pressed="true">thinking</button>
+    <button type="button" class="button" aria-pressed="false">working</button>
+    <button type="button" class="button" aria-pressed="false">speaking</button>
+    <button type="button" class="button" aria-pressed="false">done</button>
+    <button type="button" class="button" aria-pressed="false">error</button>
+    <button type="button" class="button" aria-pressed="false">asleep</button>
+  </div>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/agent-avatar'
+
+  const avatar = document.querySelector('hamur-agent-avatar')
+  const label = document.getElementById('agent-avatar-state')
+  const buttons = document.querySelectorAll('.agent-avatar-buttons button')
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      avatar.setAttribute('state', button.textContent)
+      label.textContent = button.textContent
+      for (const other of buttons) other.setAttribute('aria-pressed', String(other === button))
+    })
+  }
+</script>

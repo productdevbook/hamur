@@ -47,8 +47,8 @@ It has no peer dependency: a page that uses it pays no framework runtime.
 ```
 
 The docs site shows the package beside the five frameworks (BN-658): a component's page has a Web
-preview and the example's HTML once `apps/ui-showcase/src/examples/web/<Component>.html` exists,
-and `/compare` has a `next-web` tile for each scenario with a demo in `playground/compare/src/WebDemo.ts`.
+preview and the example's HTML once `apps/ui-examples/app/islands/html/<Component>.html` exists,
+and `/compare` has a `next-web` tile for each scenario with a web demo.
 `bun scripts/ui/docs/gen.ts` writes each part's element and each prop's attribute, property or event
 into `scripts/ui/reports/docs/<id>.json` (`frameworks.web`), from the generated `custom-elements.json` files.
 
@@ -84,7 +84,11 @@ it.
   attributes and listeners; the wrapper gets `display: contents` and nothing else.
 - **Options.** A `string`, `number`, `boolean` or `enum` option is an attribute in kebab case
   (`loop-focus`), reflected by a property in camel case (`loopFocus`). Other options (an array, an
-  element, a value of any type such as a Radio's and a RadioGroup's `value`) are properties only.
+  element, a value of any type) are properties. A few of them also take an attribute, as an html
+  author writes them, unless the property was written: a string `value` on a Radio, a RadioGroup, a
+  SegmentGroup and its Items and a ColorSwatchPicker; an AngleSlider's number `value`; a Splitter
+  Panel's sizes (`default-size="35"`, a number in percent or a length such as `240px`); and a
+  JsonTreeView's `value`, the JSON text of the value.
 - **Value and default.** As on a native form control, the attribute is the default and the property
   the current value: `checked` starts the Switch on, `element.checked` reads and writes the current
   state, and a property write dispatches no event. Writing `undefined` puts the default back (a
@@ -789,8 +793,30 @@ const attributes = renderAttributes(switchPrimitive, 'root', { defaultChecked: t
 // `<hamur-switch checked ${attributes}>`
 ```
 
-An element that upgrades over those attributes writes none of them again. An absent part's
-attributes are `hidden`. A composite's items register with their root when they bind: the tab
+For markup with several elements, `renderFragment` writes every part's attributes at once: the
+elements of the entries the server imported read their options from the markup and bind to their
+roots as they do when they upgrade. The markup is kept as written. Of the elements a part adds,
+the one it renders inside its own (a slider thumb's `input`) and the copies of a `<template>` (a
+list's rows) are written, and the elements adopt them; the browser adds the others (a status
+region) when it upgrades. An absent part's element gets only its `hidden`, its children as
+written. What the browser would not take as the server's is left to it: an attribute the element
+reads as its author's (an option, a part's `aria-label`) where the author did not write it, and an
+id the author did not write, with the attributes that name one (`for`, `aria-labelledby`), since
+the ids the browser generates are not the server's. A property the page's script sets (a radio's
+`value`) is not in the markup, so the server renders without it.
+
+```ts
+import '@hamur/ui-web/switch'
+import { renderFragment } from '@hamur/ui-web/server'
+
+renderFragment(
+  '<label><hamur-switch checked><hamur-switch-thumb></hamur-switch-thumb></hamur-switch> Wi-Fi</label>',
+)
+// <label><hamur-switch checked data-slot="switch" role="switch" aria-checked="true" tabindex="0"
+//   data-checked><hamur-switch-thumb data-slot="switch-thumb" data-checked>…
+```
+
+An element that upgrades over those attributes writes none of them again. A composite's items register with their root when they bind: the tab
 stop and an item's index (`data-index`) are written then, and an item links its ToggleGroup after
 its first write, as the five write them in their effects after hydrating.
 

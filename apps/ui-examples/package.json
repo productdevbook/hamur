@@ -1,0 +1,31 @@
+{
+  "name": "@hamur/ui-examples",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#examples/*": "./app/*"
+  },
+  "dependencies": {
+    "@angular/common": "22.3.2",
+    "@angular/core": "22.3.2",
+    "@hamur/adapter-html": "workspace:*",
+    "@hamur/ui-angular": "workspace:*",
+    "@hamur/ui-core": "workspace:*",
+    "@hamur/ui-react": "workspace:*",
+    "@hamur/ui-solid": "workspace:*",
+    "@hamur/ui-svelte": "workspace:*",
+    "@hamur/ui-vue": "workspace:*",
+    "@hamur/ui-web": "workspace:*",
+    "@solidjs/web": "2.0.4",
+    "hamur": "workspace:*",
+    "react": "19.3.1",
+    "rxjs": "7.8.2",
+    "solid-js": "2.0.4",
+    "svelte": "5.57.2",
+    "vue": "3.5.44"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0"
+  }
+}

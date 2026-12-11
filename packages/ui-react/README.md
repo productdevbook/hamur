@@ -326,7 +326,7 @@ children only while `settled`. The entry has `createHandle` and `Handle`, each p
 `SpotlightChangeEventDetails` and the data attribute and CSS variable modules. Its tests are the
 neutral suite in `tests/ui/src/spotlight/`.
 
-`virtualizer` is not in upstream's release either (#5466, `docs/design/log/virtualizer.md`):
+`virtualizer` is not in upstream's release either (mui/base-ui#5466):
 `Virtualizer`, one component, the root of dom's `virtualizerPrimitive` (BN-517) with the host's
 collection and the direction as internal options; its capability draws the rows, groups, trailing
 content and the table layout's padding rows (around the Root's `<tbody>`) from

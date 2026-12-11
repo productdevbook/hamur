@@ -20,7 +20,7 @@ function testFiles(dir: string): string[] {
 /** Files that fail on `next-architecture` today, each with the reason; they are named, not run. */
 const KNOWN_FAILING: Record<string, string> = {
   'scripts/ui/lib/reuse.test.ts':
-    'its fixtures name the folders of the old layout and it tests the parity columns, which the import dropped',
+    'its fixtures name the folders of the old layout',
 }
 
 const failing: string[] = []

@@ -13,7 +13,7 @@ import type { ModifierKey } from '@hamur/ui-dom/popups/compositeRoot'
 import { useDirection } from '../direction'
 import { useBaseUiId } from '../internals'
 import { createParts, modelChange, withoutModels } from '../primitive'
-import type { PartLife, RootCapability } from '../primitive'
+import type { PartLife, RootCapability, WithProps } from '../primitive'
 import { withoutAttrs } from '../primitive-form'
 
 export type CompositeRootState = CoreRootState
@@ -85,7 +85,14 @@ const parts = createParts(compositePrimitive, compositeTags, root, { item: itemL
  * Groups items into one tab stop and moves focus between them with the arrow keys.
  * Renders a `<div>` element.
  */
-export const CompositeRoot = parts.Root
+export const CompositeRoot: WithProps<
+  typeof parts.Root,
+  {
+    onHighlightedIndexChange?:
+      | ((index: number, eventDetails: CompositeChangeEventDetails) => void)
+      | undefined
+  }
+> = parts.Root
 
 /**
  * An item of the composite: the one that holds the tab stop has `tabindex="0"`, the others `-1`.

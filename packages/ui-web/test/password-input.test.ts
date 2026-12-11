@@ -74,3 +74,17 @@ describe('PasswordInput form', () => {
     expect(document.activeElement).toBe(input(container))
   })
 })
+
+describe('PasswordInput selection', () => {
+  it('keeps the selection of the input across a press on the Toggle', async () => {
+    const container = mount()
+    await tick()
+    const field = input(container)
+    field.focus()
+    field.setSelectionRange(2, 5)
+    await userEvent.click(toggle(container))
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(field.type).toBe('text')
+    expect([field.selectionStart, field.selectionEnd]).toEqual([2, 5])
+  })
+})

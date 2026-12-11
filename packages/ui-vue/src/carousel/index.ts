@@ -252,7 +252,13 @@ type PageSlot = (page: { index: number; start: number; end: number }, index: num
  * index; a template compiles every slot through `withCtx`, whose wrapper declares no parameters,
  * so the arity is read from the function the parent passed.
  */
-const tabListLife: PartLife = (instance, props, attrs, element, expose) => {
+interface CarouselTabListSlots {
+  default?: (slot: { state: CarouselTabListState }) => VNode[]
+  /** Rendered once per page. */
+  tab?: (page: CarouselTabListPage, index: number) => VNode[]
+}
+
+const tabListLife: PartLife<{}, CarouselTabListSlots> = (instance, props, attrs, element, expose) => {
   const own = named(instance, props, attrs, element, expose)!
   const vm = getCurrentInstance()
   const pages = useOption(instance, getCarouselPages)

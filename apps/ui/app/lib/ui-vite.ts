@@ -1,12 +1,13 @@
 /**
- * The `/ui` section's build side (10 · Docs): the gate's `define`s, `/r/*.json` and the Tailwind
- * CSS of the previews.
+ * The `/ui` section's build side (10 · Docs): a module for `hamur.config.ts`, the previews' CSS
+ * pass and the data the pages read.
  *
- * - `vite dev`: `/r/<path>` is answered from the registry built in memory for the request's own
- *   origin (`http://localhost:<port>`), rebuilt when a source under `packages/ui` changes.
- * - A build with `UI_PREVIEW=1`: every file of the registry is emitted under `r/` of
- *   `build/client`, built for the deploy origin (`uiOrigin()`).
- * - Without the gate: neither, and the `define`s drop the section's branches from the app.
+ * - `uiSection(enabled)`, a plugin for `fromVite`: the gate's `define`s, every file of the registry
+ *   under `r/` (built for the deploy origin, `uiOrigin()`), and the data of the pages as modules
+ *   (`virtual:ui/…`), computed here from `packages/ui` because a page's `load` runs in the browser
+ *   too and the deployed worker has no file system.
+ * - `uiPostcss()`: Tailwind CSS and the fitting of its output into the site, for
+ *   `cssCompilers.postcss.plugins`.
  *
  * The previews' CSS (`app/lib/ui-tailwind.css`) is compiled by Tailwind CSS (the root's
  * `@tailwindcss/postcss`) and then fitted into the site: the theme's tokens are renamed `--ui-*`
@@ -15,20 +16,29 @@
  * (`[data-slot]`) and the preview's surface (`.ui-surface`) only. No other stylesheet is touched.
  */
 import tailwind from '@tailwindcss/postcss'
-import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
-import type { CSSOptions, Plugin } from 'vite'
+import type { VitePluginLike } from '@hamur/vite-compat'
 import { uiOrigin } from './ui-gate.ts'
+import { uiSearchEntries } from './ui-search.server.ts'
+import {
+  baseTokens,
+  installApps,
+  itemVersions,
+  noticeText,
+  proofTools,
+  proseOf,
+  registryFiles,
+  registryLayout,
+  shownItem,
+  sourcePathsOf,
+  themePresets,
+  themeTokens,
+  uiItems,
+} from './ui-registry.server.ts'
 
-const SERVER_MODULE = resolve(import.meta.dirname, 'ui-registry.server.ts')
-const UI = resolve(import.meta.dirname, '../../../../packages/ui')
-const EXAMPLE = /\/app\/ui-examples\/(react|vue|svelte|angular|solid)\//
-/** The Themes page's editor and previews (BN-318), React files that import the layer too. */
-const THEMES = /\/app\/ui-themes\//
 const ENTRY = /\/app\/lib\/ui-tailwind\.css$/
 const DARK = `:root[data-theme='dark']`
 
-/* The few PostCSS shapes used here (`postcss` itself is Vite's, not a dependency of the site). */
+/* The few PostCSS shapes used here. */
 interface Decl {
   prop: string
   value: string
@@ -52,65 +62,77 @@ interface PostcssPlugin {
   OnceExit?: (root: Root, helpers: Helpers) => unknown
 }
 
-export function uiSection(enabled: boolean): Plugin {
+const VIRTUAL = /^virtual:ui\//
+const json = (value: unknown) => JSON.stringify(value).replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029')
+
+/** The guide pages' data, by page: what each page's `load` gets. */
+const GUIDES: Record<string, (origin: string) => unknown> = {
+  introduction: () => ({ notice: noticeText(), count: uiItems().length }),
+  installation: (origin) => ({
+    origin,
+    apps: installApps(),
+    tools: proofTools(),
+    utils: shownItem('utils', origin),
+  }),
+  theming: (origin) => ({ ...themeTokens(origin), base: baseTokens(), origin, tools: proofTools() }),
+  'dark-mode': () => ({ variant: baseTokens().variant }),
+  cli: (origin) => ({
+    origin,
+    tools: proofTools(),
+    layout: registryLayout(origin),
+    dialog: shownItem('dialog', origin),
+    versions: itemVersions('dialog', origin),
+  }),
+  themes: (origin) => ({ presets: themePresets(origin), origin, tools: proofTools() }),
+}
+
+/** The source of one `virtual:ui/…` module; an empty section has no item, no guide and no search entry. */
+function virtualSource(id: string, enabled: boolean): string | null {
+  const origin = uiOrigin()
+  const items = enabled ? uiItems() : []
+  const rest = id.slice('virtual:ui/'.length)
+  if (rest === 'index') {
+    const components = items.map(({ name }) => `${json(name)}: () => import(${json(`virtual:ui/item/${name}`)})`)
+    const guides = Object.keys(GUIDES).map((name) => `${json(name)}: () => import(${json(`virtual:ui/guide/${name}`)})`)
+    return [
+      `export const items = ${json(items)}`,
+      `export const tools = ${json(proofTools())}`,
+      `export const themeCount = ${enabled ? themePresets(origin).length : 0}`,
+      `export const components = { ${components.join(', ')} }`,
+      `export const guides = { ${enabled ? guides.join(', ') : ''} }`,
+    ].join('\n')
+  }
+  if (rest === 'search') return `export const entries = ${json(enabled ? uiSearchEntries() : [])}`
+  if (rest.startsWith('item/')) {
+    const name = rest.slice('item/'.length)
+    return `export default ${json({ prose: proseOf(name), item: shownItem(name, origin), sources: sourcePathsOf(name) })}`
+  }
+  if (rest.startsWith('guide/')) {
+    const data = GUIDES[rest.slice('guide/'.length)]?.(origin)
+    return data === undefined ? null : `export default ${json(data)}`
+  }
+  return null
+}
+
+export function uiSection(enabled: boolean): VitePluginLike {
   return {
     name: 'docs-ui-section',
-    // Before Vite's resolver, which would try `#lib/…` as one of the site's package imports.
-    enforce: 'pre',
     config: () => ({
       define: {
         __UI_PREVIEW__: JSON.stringify(enabled),
         __UI_ORIGIN__: JSON.stringify(uiOrigin()),
       },
     }),
-    configureServer(server) {
+    // Every file of the registry is a public file `r/<path>`, and `hamur dev` serves it from memory.
+    buildStart(this: { emitFile(file: { type: 'asset'; fileName: string; source: string }): string }) {
       if (!enabled) return
-      server.middlewares.use((req, res, next) => {
-        const path = (req.url ?? '').split('?')[0]
-        if (!path.startsWith('/r/')) return next()
-        server
-          .ssrLoadModule(SERVER_MODULE)
-          .then((mod) => {
-            const files: Map<string, string> = mod.registryFiles(`http://${req.headers.host}`)
-            const body = files.get(decodeURIComponent(path.slice(3)))
-            res.setHeader('Access-Control-Allow-Origin', '*')
-            if (body === undefined) {
-              res.statusCode = 404
-              res.setHeader('Content-Type', 'text/plain; charset=utf-8')
-              res.end(`No registry file ${path}\n`)
-              return
-            }
-            res.setHeader('Content-Type', 'application/json; charset=utf-8')
-            res.end(body)
-          })
-          .catch(next)
-      })
-    },
-    // A preview imports the styled layer as an app does (`@/components/ui/button`, SvelteKit's
-    // `#lib/components/ui/button/index.js`), so its code reads as the reader's own; here that
-    // resolves to `packages/ui/<framework>/`, the sources, not a copy.
-    resolveId(source, importer) {
-      const file = importer?.split('?')[0] ?? ''
-      const fw = file.match(EXAMPLE)?.[1] ?? (THEMES.test(file) ? 'react' : undefined)
-      if (!fw) return null
-      const rest = source.match(/^(?:@|#lib)\/components\/ui\/(.+?)(?:\.js)?$/)?.[1]
-      if (!rest) return null
-      return this.resolve(join(UI, fw, rest), importer, { skipSelf: true })
-    },
-    // The registry scripts find `packages/ui` from `import.meta.url`. Bundled into the server build
-    // that prerenders the pages, it would name the bundle; keep each file's own URL, as Vite does
-    // for a config file's imports.
-    transform(code, id) {
-      const file = id.split('?')[0]
-      if (!file.startsWith(`${UI}/scripts/`) || !code.includes('import.meta.url')) return null
-      return code.replaceAll('import.meta.url', JSON.stringify(pathToFileURL(file).href))
-    },
-    async generateBundle() {
-      if (!enabled || this.environment.name !== 'client') return
-      const { registryFiles } = await import('./ui-registry.server.ts')
-      for (const [path, json] of registryFiles(uiOrigin())) {
-        this.emitFile({ type: 'asset', fileName: `r/${path}`, source: json })
+      for (const [path, body] of registryFiles(uiOrigin())) {
+        this.emitFile({ type: 'asset', fileName: `r/${path}`, source: body })
       }
+    },
+    resolveId: { filter: { id: VIRTUAL }, handler: (source: string) => `\0${source}` },
+    load(id: string) {
+      return id.startsWith('\0virtual:ui/') ? virtualSource(id.slice(1), enabled) : null
     },
   }
 }
@@ -162,10 +184,8 @@ const fitToSite: PostcssPlugin = {
   },
 }
 
-/** PostCSS for `css.postcss`: Tailwind CSS and the fitting, on the previews' stylesheet only. */
-type PostcssPlugins = NonNullable<Exclude<CSSOptions['postcss'], string | undefined>['plugins']>
-
-export function uiPostcss(): PostcssPlugins {
+/** The plugins of `cssCompilers.postcss`: Tailwind CSS and the fitting, on the previews' stylesheet only. */
+export function uiPostcss(): unknown[] {
   const pack = tailwind() as unknown as { plugins: PostcssPlugin[] }
-  return [...pack.plugins.map(onEntry), onEntry(fitToSite)] as unknown as PostcssPlugins
+  return [...pack.plugins.map(onEntry), onEntry(fitToSite)]
 }

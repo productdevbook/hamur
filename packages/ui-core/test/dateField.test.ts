@@ -556,7 +556,7 @@ describe('dateField: values from parts', () => {
     expect(isFieldComplete(DATE, parts({ year: 2026, month: 2, day: 30 }))).toBe(true)
   })
 
-  it('Bits #2145: 12 AM is hour 0, 12 PM is 12, and 12:30 AM is 00:30', () => {
+  it('huntabyte/bits-ui#2145: 12 AM is hour 0, 12 PM is 12, and 12:30 AM is 00:30', () => {
     expect(valueFromParts(TIME12, parts({ hour: 12, minute: 0, dayPeriod: 0 }))).toBe('00:00')
     expect(valueFromParts(TIME12, parts({ hour: 12, minute: 0, dayPeriod: 1 }))).toBe('12:00')
     expect(valueFromParts(TIME12, parts({ hour: 12, minute: 30, dayPeriod: 0 }))).toBe('00:30')

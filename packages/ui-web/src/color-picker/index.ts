@@ -39,9 +39,10 @@ import { groupRoot, isRtl } from '../internals/field'
 import { provide } from '../internals/form'
 import { authorLabels } from '../internals/labels'
 import { listForm } from '../internals/list-form'
+import { valueAttribute } from '../internals/own-parts'
 import { definePopup } from '../internals/popup'
 import { ELEMENT_PREFIX } from '../internals/prefix'
-import { defineParts, instanceOf, parentOf, place, reattach } from '../internals/primitive'
+import { attach, defineParts, instanceOf, parentOf, place, reattach } from '../internals/primitive'
 import type { Elements, PartHooks } from '../internals/primitive'
 import { fallbackText, textControl } from '../internals/text'
 
@@ -50,6 +51,10 @@ type Props = Record<string, any>
 const PICKER = `${ELEMENT_PREFIX}-color-picker`
 const POPOVER = `${PICKER}-popover`
 const CHANNEL_INPUT = `${PICKER}-channel-input`
+const startValue = valueAttribute('defaultValue')
+const POPUP_PARTS = ['trigger', 'portal', 'positioner', 'popup', 'close']
+  .map((slot) => `${PICKER}-${slot}`)
+  .join()
 
 /** The picker element around `host`, across the portal its popup moved. */
 function pickerElement(host: Element) {
@@ -112,6 +117,7 @@ const parts = defineParts(colorPickerPrimitive, colorPickerTags, {
         const own = authorLabels(host)
         return {
           direction: isRtl(host) ? 'rtl' : 'ltr',
+          ...startValue(host),
           formatLocale: (host as Props).locale,
           ariaLabel: own['aria-label'],
           ariaLabelledBy: own['aria-labelledby'],
@@ -218,6 +224,10 @@ const popup = definePopup(
           const picker = host.parentElement!
           const pickerInstance = instanceOf(picker)
           if (pickerInstance) pickers.set(instance, pickerInstance)
+          // The parts upgrade before this root is defined: they found no instance to bind to.
+          queueMicrotask(() => {
+            for (const part of picker.querySelectorAll(POPUP_PARTS)) attach(part)
+          })
           return instance.watch((tracker) => {
             void (instance.view(tracker).state as Props).open
             refreshes.get(picker)?.()

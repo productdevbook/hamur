@@ -1,4 +1,16 @@
 {
-  "extends": "../../packages/ui-angular/tsconfig.json",
-  "include": ["src/examples/angular/*.ts", "../../packages/ui-angular/src"]
+  "extends": "./.hamur/tsconfig.json",
+  "files": [],
+  "include": [],
+  "references": [
+    { "path": "./.hamur/tsconfig.app.json" },
+    { "path": "./.hamur/tsconfig.server.json" },
+    { "path": "./.hamur/tsconfig.shared.json" },
+    { "path": "./.hamur/tsconfig.node.json" },
+    { "path": "./.hamur/tsconfig.islands-react.json" },
+    { "path": "./.hamur/tsconfig.islands-vue.json" },
+    { "path": "./.hamur/tsconfig.islands-svelte.json" },
+    { "path": "./.hamur/tsconfig.islands-solid.json" },
+    { "path": "./.hamur/tsconfig.islands-angular.json" }
+  ]
 }

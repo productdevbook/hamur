@@ -1,10 +1,10 @@
 import { yearCalendarPrimitive, yearCalendarTags } from '@hamur/ui-dom/year-calendar'
-import { defineCalendarParts } from '../internals/calendar'
+import { defineCalendarParts, singleValueRoot } from '../internals/calendar'
 import type { Elements } from '../internals/primitive'
 
 type Parts = Elements<typeof yearCalendarPrimitive, typeof yearCalendarTags>
 
-const parts: Parts = defineCalendarParts(yearCalendarPrimitive, yearCalendarTags)
+const parts: Parts = defineCalendarParts(yearCalendarPrimitive, yearCalendarTags, singleValueRoot)
 
 /**
  * A grid of years to choose one year, or several with `multiple`. Values are `2026`.

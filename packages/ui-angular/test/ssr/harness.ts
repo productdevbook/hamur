@@ -4,6 +4,7 @@
  */
 import {
   afterNextRender,
+  APP_ID,
   inject,
   Injector,
   provideAppInitializer,
@@ -72,7 +73,8 @@ function hideBrowserGlobals() {
   }
 }
 
-const SERVER_DOCUMENT = '<html><head></head><body><app-root></app-root></body></html>'
+const serverDocument = (selector: string) =>
+  `<html><head></head><body><${selector}></${selector}></body></html>`
 
 export interface ServerRendered {
   /** The HTML document. */
@@ -86,7 +88,11 @@ export interface ServerRendered {
  * its own document as globals (`Element`, `Event`, ...); in a test that has a document of its own
  * they are put back afterwards.
  */
-export async function serverRender(root: Type<unknown>): Promise<ServerRendered> {
+export async function serverRender(
+  root: Type<unknown>,
+  appId?: string,
+  selector = 'app-root',
+): Promise<ServerRendered> {
   // The browser globals are hidden while the server renders: let what a client render started
   // (a popup's async positioning) finish first.
   await new Promise((resolve) => {
@@ -107,11 +113,12 @@ export async function serverRender(root: Type<unknown>): Promise<ServerRendered>
               provideZonelessChangeDetection(),
               provideClientHydration(),
               provideServerRendering(),
+              ...(appId ? [{ provide: APP_ID, useValue: appId }] : []),
             ],
           },
           context,
         ),
-      { document: SERVER_DOCUMENT, url: '/' },
+      { document: serverDocument(selector), url: '/' },
     )
     return { html, messages }
   } finally {
@@ -235,6 +242,7 @@ export async function hydrate(
   root: Type<unknown>,
   html: string | null,
   beforeHydration?: () => void,
+  appId?: string,
 ): Promise<Hydrated> {
   if (html !== null) {
     putServerHtml(html)
@@ -258,6 +266,7 @@ export async function hydrate(
       providers: [
         provideZonelessChangeDetection(),
         provideClientHydration(),
+        ...(appId ? [{ provide: APP_ID, useValue: appId }] : []),
         provideAppInitializer(() => {
           // Registered before any part's: runs first once the hydrating render is done.
           afterNextRender(

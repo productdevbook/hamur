@@ -1,10 +1,10 @@
 /**
  * The example files as the page shows them. React, Vue, Svelte and Solid examples mark each part
- * with `play('<Part>')` (`src/examples/play.ts`, read by `play-source.ts`); Angular examples need
+ * with `play('<Part>')` (`apps/ui-examples/app/play.ts`, read by `play-marks.ts`); Angular examples need
  * no mark, since the page adds the props to the template and compiles it again (the examples are
  * compiled just in time).
  */
-import { markedParts, ownAttrs, rewriteMarks } from '../../../ui-showcase/src/examples/play-source'
+import { markedParts, ownAttrs, rewriteMarks, withoutPlay } from '../../../ui-examples/app/play-marks'
 import type { ComponentData, Fw } from './data'
 
 const SENTINEL = '\u0000'
@@ -222,7 +222,7 @@ export function shownSource(
   // marked for the lines.
   const marked =
     fw === 'angular'
-      ? addToAngular(raw, component, (part) => [
+      ? addToAngular(withoutPlay(raw), component, (part) => [
           `${PART}${part}${PART}`,
           ...(changed[part]?.length ? [`${SENTINEL}${changed[part].join(' ')}`] : []),
         ])

@@ -205,7 +205,7 @@ const comboboxOptions = /* @__PURE__ */ defineOptions({
   >({
     doc: 'Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`.',
   }),
-  inputValue: /* @__PURE__ */ opt.value<string | number | readonly string[], string>({
+  inputValue: /* @__PURE__ */ opt.value<string | number | readonly string[], string, {}, string>({
     controlled: true,
     doc: 'The input value of the combobox. Use when controlled.',
   }),

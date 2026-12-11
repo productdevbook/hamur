@@ -1,0 +1,111 @@
+<hamur-spotlight id="palette" hotkey="Mod+K">
+  <div class="stack">
+    <div class="row">
+      <hamur-spotlight-trigger>
+        <button type="button" class="button">
+          Open command palette <kbd id="shortcut" aria-hidden="true"></kbd>
+        </button>
+      </hamur-spotlight-trigger>
+    </div>
+    <p class="muted" id="last">Last command: none</p>
+  </div>
+  <hamur-spotlight-portal>
+    <hamur-spotlight-backdrop class="backdrop"></hamur-spotlight-backdrop>
+    <hamur-spotlight-popup class="dialog">
+      <hamur-spotlight-title class="dialog-title">Command palette</hamur-spotlight-title>
+      <hamur-spotlight-description class="muted">
+        Type to filter. Up and Down move through the commands, Enter runs one, Escape closes.
+      </hamur-spotlight-description>
+      <label class="field">
+        <span class="select-label">Search commands</span>
+        <hamur-spotlight-input>
+          <input class="input" placeholder="Type a command" />
+        </hamur-spotlight-input>
+      </label>
+      <hamur-spotlight-empty>
+        <div class="combobox-empty">No commands match ""</div>
+      </hamur-spotlight-empty>
+      <hamur-spotlight-list class="select-list">
+        <hamur-spotlight-group class="select-group">
+          <hamur-spotlight-group-label class="select-group-label">Navigation</hamur-spotlight-group-label>
+          <hamur-spotlight-item class="select-item plain" value="Go to Dashboard">Go to Dashboard</hamur-spotlight-item>
+          <hamur-spotlight-item class="select-item plain" value="Go to Projects">Go to Projects</hamur-spotlight-item>
+          <hamur-spotlight-item class="select-item plain" value="Go to Settings">Go to Settings</hamur-spotlight-item>
+        </hamur-spotlight-group>
+        <hamur-spotlight-group class="select-group">
+          <hamur-spotlight-group-label class="select-group-label">Actions</hamur-spotlight-group-label>
+          <hamur-spotlight-item class="select-item plain" value="Create project">Create project</hamur-spotlight-item>
+          <hamur-spotlight-item class="select-item plain" value="Invite teammate">Invite teammate</hamur-spotlight-item>
+          <hamur-spotlight-item class="select-item plain" value="Toggle theme">Toggle theme</hamur-spotlight-item>
+          <hamur-spotlight-item class="select-item plain" value="Copy link">Copy link</hamur-spotlight-item>
+        </hamur-spotlight-group>
+      </hamur-spotlight-list>
+      <hamur-spotlight-status>
+        <div class="combobox-status">7 results</div>
+      </hamur-spotlight-status>
+      <div class="actions">
+        <hamur-spotlight-close>
+          <button type="button" class="button">Close</button>
+        </hamur-spotlight-close>
+      </div>
+    </hamur-spotlight-popup>
+  </hamur-spotlight-portal>
+</hamur-spotlight>
+
+<style>
+  hamur-spotlight-popup,
+  hamur-spotlight-title,
+  hamur-spotlight-description,
+  hamur-spotlight-list,
+  hamur-spotlight-group,
+  hamur-spotlight-group-label,
+  hamur-spotlight-item {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import { getHotkeyKeys } from '@hamur/ui-web/hotkeys'
+  import '@hamur/ui-web/spotlight'
+
+  const glyphs = { Meta: '⌘', Control: 'Ctrl' }
+  const keys = getHotkeyKeys('Mod+K')[0]
+  document.querySelector('#shortcut').textContent = keys
+    .map((key) => glyphs[key] ?? key)
+    .join(keys.includes('Meta') ? '' : '+')
+
+  const commands = [
+    { value: 'Navigation', items: ['Go to Dashboard', 'Go to Projects', 'Go to Settings'] },
+    {
+      value: 'Actions',
+      items: ['Create project', 'Invite teammate', 'Toggle theme', 'Copy link'],
+    },
+  ]
+  const palette = document.querySelector('#palette')
+  palette.items = commands
+
+  document.addEventListener('click', (event) => {
+    const item = event.target.closest('hamur-spotlight-item')
+    if (item) document.querySelector('#last').textContent = `Last command: ${item.textContent.trim()}`
+  })
+
+  // The Empty and the Status are the example's text: they follow the query, and are written
+  // where they mount, the Status only once the query has settled.
+  const labels = commands.flatMap((group) => group.items)
+  let query = ''
+  const write = (selector, text) => {
+    const element = document.querySelector(selector)
+    if (element && element.textContent !== text) element.textContent = text
+  }
+  const show = () => {
+    const needle = query.trim().toLowerCase()
+    const count = labels.filter((label) => label.toLowerCase().includes(needle)).length
+    write('.combobox-empty', `No commands match "${query}".`)
+    write('.combobox-status', count === 1 ? '1 result' : `${count} results`)
+  }
+  palette.addEventListener('valuechange', (event) => {
+    query = event.detail.value
+    show()
+  })
+  new MutationObserver(show).observe(document.body, { childList: true, subtree: true })
+</script>

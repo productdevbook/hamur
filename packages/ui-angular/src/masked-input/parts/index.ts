@@ -10,7 +10,6 @@ import {
   output,
 } from '@angular/core'
 import type {
-  ChangeDetailsOf,
   OptionsOf,
   PrimitiveOptions,
   SlotPropsOf,
@@ -154,10 +153,7 @@ export class MaskedInputRoot implements AfterContentInit {
   readonly readOnly = input<boolean, unknown>(false, { transform: booleanAttribute })
   /** Receives the hidden input that holds the form value. */
   readonly inputRef = input<RefInput<HTMLInputElement>>(undefined)
-  readonly valueChange = output<{
-    value: NonNullable<Options['value']>
-    details: ChangeDetailsOf<PrimitiveOptions<typeof PRIMITIVE>['value']>
-  }>()
+  readonly valueChange = output<import('../index').MaskedInputValueChangeEvent>()
   readonly valueComplete = output<{
     value: Parameters<NonNullable<Options['onValueComplete']>>[0]
     details: Parameters<NonNullable<Options['onValueComplete']>>[1]

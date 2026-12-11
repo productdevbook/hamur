@@ -100,7 +100,11 @@ type Flags<C extends boolean, D extends boolean, Q extends boolean, R extends st
 export type Plain<T> = OptionDescriptor<T, Flags<false, false, false, string, {}>>
 export type Defaulted<T> = OptionDescriptor<T, Flags<false, true, false, string, {}>>
 export type Needed<T> = OptionDescriptor<T, Flags<false, false, true, string, {}>>
-export type Controlled<T, R extends string, X> = OptionDescriptor<T, Flags<true, true, false, R, X>>
+/** `V` is what `on<Key>Change` receives, when it is not the value `T` of the key. */
+export type Controlled<T, R extends string, X, V = T> = OptionDescriptor<
+  T,
+  Flags<true, true, false, R, X> & { change: V }
+>
 
 export interface ControlledConfig<T, R extends string, X> extends BaseConfig<T> {
   readonly controlled: true
@@ -139,6 +143,7 @@ export type TypeOf<D> = D extends { readonly '~type'?: { type: infer T } } ? T :
 type IsControlled<D> = FlagsOf<D> extends { controlled: true } ? true : false
 type IsRequired<D> = FlagsOf<D> extends { required: true } ? true : false
 type IsDefaulted<D> = FlagsOf<D> extends { defaulted: true } ? true : false
+export type ChangeValueOf<D> = FlagsOf<D> extends { change: infer V } ? V : TypeOf<D>
 export type ReasonOf<D> = FlagsOf<D> extends { reason: infer R extends string } ? R : string
 export type ExtraOf<D> = FlagsOf<D> extends { details: infer X } ? X : {}
 
@@ -167,7 +172,7 @@ export type OptionsOf<O> = Simplify<
       | undefined
   } & {
     -readonly [K in keyof O as IsControlled<O[K]> extends true ? ChangeKey<K & string> : never]?:
-      | ((value: TypeOf<O[K]>, details: ChangeDetailsOf<O[K]>) => void)
+      | ((value: ChangeValueOf<O[K]>, details: ChangeDetailsOf<O[K]>) => void)
       | undefined
   }
 >

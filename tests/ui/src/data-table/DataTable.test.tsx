@@ -2810,25 +2810,45 @@ describe('<DataTable />', () => {
   })
 
   describe('server rendering', () => {
-    it('the server markup has no cell tabindex and the status region after the table', async () => {
+    it('the server markup has one tab stop, on the first cell of the selected row, and the status region after the table', async () => {
       await renderToString(
         <Members rootProps={{ grid: true, selectable: true, defaultValue: 'alan' }} />,
       )
 
-      allCells().forEach((element) => {
-        expect(element).not.toHaveAttribute('tabindex')
-      })
+      expect(tabStops()).toEqual(['cell-alan-name'])
+      allCells()
+        .filter((element) => element !== cell('alan', 'name'))
+        .forEach((element) => {
+          expect(element).not.toHaveAttribute('tabindex')
+        })
       expect(status()).toHaveAttribute('role', 'status')
     })
 
-    it('hydrates without a mismatch and then makes the first body cell the tab stop', async () => {
+    it('the server markup has no tab stop in table mode', async () => {
+      await renderToString(<Members />)
+
+      allCells().forEach((element) => {
+        expect(element).not.toHaveAttribute('tabindex')
+      })
+    })
+
+    it('hydrates without a mismatch and keeps the first body cell as the tab stop', async () => {
       const { hydrate } = await renderToString(<Members rootProps={GRID} />)
 
-      expect(tabStops()).toEqual([])
+      expect(tabStops()).toEqual(['cell-ada-name'])
       await hydrate()
       await waitFor(() => {
-        expect(tabStops()).toEqual(['cell-ada-name'])
+        expect(cell('grace', 'name')).toHaveAttribute('tabindex', '-1')
       })
+      expect(tabStops()).toEqual(['cell-ada-name'])
+    })
+
+    it('keeps the server’s cells when it hydrates', async () => {
+      const { hydrate } = await renderToString(<Members rootProps={GRID} />)
+
+      const server = cell('ada', 'name')
+      await hydrate()
+      expect(cell('ada', 'name')).toBe(server)
     })
   })
 

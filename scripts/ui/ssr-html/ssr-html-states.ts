@@ -591,6 +591,13 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       reason:
         "A Svelte Root cannot see the Panels after the one it renders, so a Panel without a size gets what the Panels before it leave of 100, shared among those without one so far (70 for the editor Panel); React's Root reads every Panel among its children and shares it with the px Panel after it (35). After mount the layout resolves the sizes in both",
     },
+    ...['aria-valuenow', 'aria-valuetext', 'data-at-max'].map((attribute): KnownDivergence => ({
+      framework: 'svelte',
+      attribute,
+      states: (state) => state.props.pending === true,
+      reason:
+        "The Separator before the px Panel reports the editor Panel it follows at the size that Panel renders, which is Svelte's share above (70, at the most it can take beside the Panel after it, which the Separator takes as one without limits)",
+    })),
   ],
   'image-cropper': [
     {
@@ -1605,6 +1612,12 @@ expectedLogs['data-table'] = [
     states: () => true,
     reason:
       "the SelectAllCheckbox is checked from the body rows, which register when the Root binds them, as the five's rows register in effects",
+  },
+  {
+    match: /^td: the upgrade wrote tabindex again$/,
+    states: (state) => state.props.grid === true,
+    reason:
+      "a grid's tab stop goes to a cell's only control or to the cell, which the cells measure when they bind, as the five's cells do in their effects after hydrating: the server gives it to the first cell of the first selected, else first, body row",
   },
   {
     match: /^hamur-data-table-checkbox-indicator: the upgrade wrote data-starting-style again$/,

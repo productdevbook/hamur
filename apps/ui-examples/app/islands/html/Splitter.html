@@ -1,0 +1,28 @@
+<hamur-splitter class="splitter">
+  <hamur-splitter-panel id="files" value="files" aria-label="Files" class="splitter-panel" default-size="35" min-size="20">
+    <div class="splitter-pane">
+      <p class="splitter-pane-title">Files</p>
+      <p class="muted">index.ts</p>
+      <p class="muted">styles.css</p>
+    </div>
+  </hamur-splitter-panel>
+  <hamur-splitter-separator class="splitter-separator"></hamur-splitter-separator>
+  <hamur-splitter-panel id="editor" value="editor" aria-label="Editor" class="splitter-panel" min-size="30">
+    <div class="splitter-pane">
+      <p class="splitter-pane-title">Editor</p>
+      <p class="muted">Drag the line, or focus it and press the arrow keys.</p>
+    </div>
+  </hamur-splitter-panel>
+</hamur-splitter>
+
+<style>
+  hamur-splitter,
+  hamur-splitter-panel,
+  hamur-splitter-separator {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/splitter'
+</script>

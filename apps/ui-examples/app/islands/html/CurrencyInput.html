@@ -1,0 +1,17 @@
+<hamur-field name="price" class="field">
+  <hamur-field-label><label for="price">Price</label></hamur-field-label>
+  <hamur-currency-input class="currency-input" currency="USD">
+    <hamur-currency-input-control auto-complete="transaction-amount">
+      <input id="price" class="input currency-input-input" />
+    </hamur-currency-input-control>
+  </hamur-currency-input>
+  <hamur-field-description class="muted">In US dollars.</hamur-field-description>
+</hamur-field>
+
+<script type="module">
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/currency-input'
+
+  // The locale and the bounds are not attributes, so they are properties.
+  Object.assign(document.querySelector('hamur-currency-input'), { locale: 'en-US', min: 0 })
+</script>

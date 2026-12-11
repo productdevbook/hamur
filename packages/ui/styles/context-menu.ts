@@ -1,4 +1,4 @@
-// shadcn base-vega `context-menu` (test/fixtures/shadcn/context-menu.json, fetched 2026-11-05),
+// shadcn base-vega `context-menu` (packages/ui/test/fixtures/shadcn/context-menu.json, fetched 2026-11-05),
 // a Base UI ContextMenu. As in `dropdown-menu`, `cn-menu-target` and `cn-menu-translucent` are
 // left out and `cn-rtl-flip` is `rtl:rotate-180`.
 

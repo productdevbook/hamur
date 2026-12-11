@@ -1,4 +1,4 @@
-// shadcn base-vega `slider` (test/fixtures/shadcn/slider.json, fetched 2026-11-05). shadcn's
+// shadcn base-vega `slider` (packages/ui/test/fixtures/shadcn/slider.json, fetched 2026-11-05). shadcn's
 // `data-horizontal:` and `data-vertical:` (custom variants of `shadcn/tailwind.css`, not in the
 // theme) are written `data-[orientation=horizontal]:` and `data-[orientation=vertical]:`, which
 // match Base UI's `data-orientation` (10 · As built, BN-319).

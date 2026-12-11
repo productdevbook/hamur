@@ -1,15 +1,20 @@
 import {
   ApplicationRef,
+  Component,
   DestroyRef,
   ElementRef,
+  EnvironmentInjector,
   Injector,
   TemplateRef,
+  ViewContainerRef,
+  createComponent,
   effect,
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core'
-import type { EmbeddedViewRef, Signal, WritableSignal } from '@angular/core'
+import type { ComponentRef, EmbeddedViewRef, Signal, WritableSignal } from '@angular/core'
 import type { VirtualizerRange, VirtualizerScrollToIndexOptions } from '@hamur/ui-core'
 import { getVirtualizerHeaderProps } from '@hamur/ui-dom'
 import type {
@@ -32,7 +37,8 @@ import { injectDirection } from '../internals/direction'
 import { createBaseUiId } from '../internals/ids'
 import { injectRoot, instanceOf } from '../internals/primitive'
 import type { PartHooks, Root } from '../internals/primitive'
-import { markAdded } from '../internals/ssr'
+import { injectSsrState, markAdded } from '../internals/ssr'
+import type { SsrState } from '../internals/ssr'
 import { VIRTUALIZER_HOST, VIRTUALIZER_ITEM } from '../internals/virtualizerHost'
 import type {
   VirtualizerActions,
@@ -91,14 +97,34 @@ export abstract class VirtualizerActionsBase implements VirtualizerActions {
 /** The template a `hamurVirtualizerItem` or `hamurVirtualizerGroupHeader` hands the Virtualizer. */
 export const createTemplateSignal = <T>() => signal<TemplateRef<T> | null>(null)
 
+/** The view container at a template's own anchor: its views are placed before that comment, which hydration claims. */
+const templateContainers = new WeakMap<TemplateRef<any>, ViewContainerRef>()
+
+export function registerTemplateContainer(template: TemplateRef<any>, container: ViewContainerRef) {
+  templateContainers.set(template, container)
+}
+
+export function unregisterTemplateContainer(template: TemplateRef<any>) {
+  templateContainers.delete(template)
+}
+
 interface TemplateSlot<Context> {
-  start: Comment
+  /** The comment that marks where the slot's nodes start, when they are placed by hand (a table's rows, a header). */
+  start: Comment | null
   view: EmbeddedViewRef<Context>
   template: TemplateRef<Context>
 }
 
 interface ItemSlot extends TemplateSlot<VirtualizerItemContext> {
   channel: WritableSignal<VirtualizerItemChannel>
+}
+
+/** Where the hydrating client takes the element the server rendered for a part, instead of creating one. */
+interface Adoption {
+  ssr: SsrState
+  parent: Node | null
+  /** Whether the element is a child of the Root's host or of an element a part rendered: its restore is its own. */
+  top: boolean
 }
 
 /** An element of the primitive's: its attributes are the slot's, and it is bound to it in the browser. */
@@ -112,8 +138,15 @@ class PartElement {
     private readonly slot: string,
     tag: string,
     doc: Document,
+    adoption?: Adoption,
   ) {
-    this.element = markAdded(doc.createElement(tag))
+    const taken = adoption?.ssr.adopt<HTMLElement>(
+      adoption.parent,
+      tag,
+      (element) => element.getAttribute('data-slot')?.endsWith(`-${slot}`) ?? false,
+    )
+    this.element = taken ?? doc.createElement(tag)
+    if (!adoption || adoption.top) markAdded(this.element)
   }
 
   write(props: Props) {
@@ -139,9 +172,17 @@ class PartElement {
   }
 }
 
+/** The view container of a row's element: the row's templates are views of it, which hydration claims. */
+@Component({ selector: 'hamur-virtualizer-slots', template: '<ng-template #slots />' })
+class VirtualizerSlots {
+  readonly container = viewChild.required('slots', { read: ViewContainerRef })
+}
+
 interface RowEntry {
   part: PartElement
   slots: ItemSlot[]
+  /** The row's element as a component with a view container; none in a table, which has no row element. */
+  slotsHost: ComponentRef<VirtualizerSlots> | null
 }
 
 interface SectionEntry {
@@ -151,16 +192,18 @@ interface SectionEntry {
 
 function slotNodes(slot: TemplateSlot<unknown>): Node[] {
   const roots = slot.view.rootNodes as Node[]
+  const start = slot.start
+  if (!start) return roots
   const last = roots[roots.length - 1]
-  if (!last || !slot.start.parentNode) return [slot.start, ...roots]
-  const nodes: Node[] = [slot.start]
-  let node = slot.start.nextSibling
+  if (!last || !start.parentNode) return [start, ...roots]
+  const nodes: Node[] = [start]
+  let node = start.nextSibling
   while (node) {
     nodes.push(node)
     if (node === last) return nodes
     node = node.nextSibling
   }
-  return [slot.start, ...roots]
+  return [start, ...roots]
 }
 
 function arrange(parent: Node, nodes: readonly Node[]) {
@@ -191,6 +234,9 @@ class VirtualizerRenderer {
   private readonly host: HTMLElement
   private readonly doc: Document
   private readonly appRef = inject(ApplicationRef)
+  private readonly injector = inject(Injector)
+  private readonly environment = inject(EnvironmentInjector)
+  private readonly ssr = injectSsrState()
   private readonly groupId = createBaseUiId()
   private rows = new Map<string, RowEntry>()
   private sections = new Map<string, SectionEntry>()
@@ -281,14 +327,38 @@ class VirtualizerRenderer {
     const usedRows = new Set<string>()
     const usedSections = new Set<string>()
     const content: Node[] = []
+    const { host } = this
+    const styles = table ? null : getVirtualizerPartLayoutStyles(state, options)
+    const layered = Boolean(styles?.spacer && styles.window)
+    if (layered) {
+      this.spacer ??= new PartElement(root, 'spacer', 'div', doc, this.adoption(host, true))
+      this.windowPart ??= new PartElement(root, 'window', 'div', doc, this.adoption(host, true))
+    }
+    const rowsIn = layered ? this.windowPart!.element : host
 
-    const renderRow = (row: VirtualizerRow): Node[] => {
+    const renderRow = (row: VirtualizerRow, within: Node = rowsIn): Node[] => {
       if (!itemTemplate || row.items.some((index) => index >= collection.length)) return []
       usedRows.add(row.key)
       let entry = this.rows.get(row.key)
       if (!entry) {
-        entry = { part: new PartElement(root, 'row', 'div', doc), slots: [] }
+        entry = {
+          part: new PartElement(
+            root,
+            'row',
+            'div',
+            doc,
+            table ? undefined : this.adoption(within, within === host),
+          ),
+          slots: [],
+          slotsHost: null,
+        }
         this.rows.set(row.key, entry)
+      }
+      if (table && entry.slotsHost) {
+        this.destroyRowSlots(entry)
+      } else if (!table && !entry.slotsHost) {
+        for (const slot of entry.slots.splice(0)) this.destroySlot(slot)
+        entry.slotsHost = this.createSlotsHost(entry.part.element)
       }
       const slots = row.items.map((index, position) =>
         this.ensureItemSlot(
@@ -306,14 +376,13 @@ class VirtualizerRenderer {
       if (table) return slots.flatMap(slotNodes)
       const props = { key: row.key, row, measured: snapshot.enabled }
       entry.part.write(props)
-      arrange(entry.part.element, slots.flatMap(slotNodes))
       binds.push(() => entry!.part.bind(props))
       return [entry.part.element]
     }
 
     for (const section of snapshot.sections) {
       if (section.group === -1 || !groups) {
-        content.push(...section.rows.flatMap(renderRow))
+        content.push(...section.rows.flatMap((row) => renderRow(row)))
         continue
       }
       content.push(
@@ -356,17 +425,16 @@ class VirtualizerRenderer {
       }
     }
 
-    const { host } = this
     if (table) {
       this.removeLayers()
-      this.appendOwn(host, content)
+      const anchor = itemTemplate ? templateContainers.get(itemTemplate)?.element.nativeElement : null
+      this.appendOwn(host, content, anchor?.parentNode === host ? anchor : null)
       this.renderPadding(snapshot)
     } else {
       this.removePadding()
-      const layers = (this.spacer ??= new PartElement(root, 'spacer', 'div', doc))
-      const windowPart = (this.windowPart ??= new PartElement(root, 'window', 'div', doc))
-      const styles = getVirtualizerPartLayoutStyles(state, options)
-      if (styles.spacer && styles.window) {
+      if (layered) {
+        const layers = this.spacer!
+        const windowPart = this.windowPart!
         layers.write({})
         windowPart.write({})
         arrange(windowPart.element, content)
@@ -383,10 +451,15 @@ class VirtualizerRenderer {
     }
   }
 
-  private appendOwn(host: HTMLElement, nodes: Node[]) {
+  /** Puts `nodes` in order at the end of `host`, or before `end` (the comment a view container of the host is anchored at). */
+  private appendOwn(host: HTMLElement, nodes: Node[], end: Node | null = null) {
     const own = new Set(nodes)
-    let first: Node | null = null
-    for (let node = host.lastChild; node && own.has(node); node = node.previousSibling) {
+    let first: Node | null = end
+    for (
+      let node = end ? end.previousSibling : host.lastChild;
+      node && own.has(node);
+      node = node.previousSibling
+    ) {
       first = node
     }
     let previous: Node | null = null
@@ -402,7 +475,7 @@ class VirtualizerRenderer {
     groups: readonly unknown[],
     snapshot: VirtualizerRenderSnapshot,
     controller: VirtualizerApi['controller'],
-    renderRow: (row: VirtualizerRow) => Node[],
+    renderRow: (row: VirtualizerRow, within: Node) => Node[],
     usedSections: Set<string>,
     pending: Array<EmbeddedViewRef<unknown>>,
   ): Node {
@@ -446,7 +519,7 @@ class VirtualizerRenderer {
       this.destroySlot(entry.header)
       entry.header = null
     }
-    children.push(...section.rows.flatMap(renderRow))
+    children.push(...section.rows.flatMap((row) => renderRow(row, entry.part.element)))
     entry.part.write({ key: section.key, labelledBy: template ? headerId : undefined })
     arrange(entry.part.element, children)
     return entry.part.element
@@ -471,11 +544,25 @@ class VirtualizerRenderer {
     }
     if (!slot) {
       const itemChannel = signal(channel)
-      const created = this.createSlot<VirtualizerItemContext>(
-        template,
-        { $implicit: item, index, props: channel.props },
-        itemChannel.asReadonly(),
-      )
+      const context = { $implicit: item, index, props: channel.props }
+      const tableContainer = entry.slotsHost ? undefined : templateContainers.get(template)
+      const created = entry.slotsHost
+        ? this.createHostedSlot<VirtualizerItemContext>(
+            entry.slotsHost.instance.container(),
+            position,
+            template,
+            context,
+            itemChannel.asReadonly(),
+          )
+        : tableContainer
+          ? this.createHostedSlot<VirtualizerItemContext>(
+              tableContainer,
+              undefined,
+              template,
+              context,
+              itemChannel.asReadonly(),
+            )
+          : this.createSlot<VirtualizerItemContext>(template, context, itemChannel.asReadonly())
       slot = { ...created, channel: itemChannel }
       entry.slots[position] = slot
       pending.push(slot.view)
@@ -506,13 +593,52 @@ class VirtualizerRenderer {
     return { start: markAdded(this.doc.createComment('')), view, template }
   }
 
+  /** A view of the row's own container, which the hydrating client takes from the server's. */
+  private createHostedSlot<Context>(
+    container: ViewContainerRef,
+    index: number | undefined,
+    template: TemplateRef<Context>,
+    context: Context,
+    channel: Signal<VirtualizerItemChannel>,
+  ): TemplateSlot<Context> {
+    const injector = Injector.create({
+      providers: [{ provide: VIRTUALIZER_ITEM, useValue: channel }],
+    })
+    const view = container.createEmbeddedView(template, context, { index, injector })
+    return { start: null, view, template }
+  }
+
+  private adoption(parent: Node | null, top: boolean): Adoption {
+    return { ssr: this.ssr, parent, top }
+  }
+
+  /** The row's element becomes a component, so that its templates are views of a container in it. */
+  private createSlotsHost(element: HTMLElement) {
+    const ref = createComponent(VirtualizerSlots, {
+      environmentInjector: this.environment,
+      elementInjector: this.injector,
+      hostElement: element,
+    })
+    // A component made on an element writes its version there; the server's HTML has none.
+    element.removeAttribute('ng-version')
+    this.appRef.attachView(ref.hostView)
+    ref.changeDetectorRef.detectChanges()
+    return ref
+  }
+
   private destroySlot(slot: TemplateSlot<unknown>) {
     slot.view.destroy()
-    slot.start.remove()
+    slot.start?.remove()
+  }
+
+  private destroyRowSlots(entry: RowEntry) {
+    for (const slot of entry.slots.splice(0)) this.destroySlot(slot)
+    entry.slotsHost?.destroy()
+    entry.slotsHost = null
   }
 
   private destroyRow(entry: RowEntry) {
-    for (const slot of entry.slots) this.destroySlot(slot)
+    this.destroyRowSlots(entry)
     entry.part.dispose()
   }
 
@@ -547,9 +673,12 @@ class VirtualizerRenderer {
     }
     if (!this.padding) {
       const make = () => {
-        const part = new PartElement(this.root, 'padding', 'tr', this.doc)
-        const body = markAdded(this.doc.createElement('tbody'))
-        body.appendChild(part.element)
+        const body = markAdded(
+          this.ssr.adopt<HTMLElement>(parent, 'tbody', (candidate) => !candidate.hasAttribute('data-slot')) ??
+            this.doc.createElement('tbody'),
+        )
+        const part = new PartElement(this.root, 'padding', 'tr', this.doc, this.adoption(body, false))
+        if (part.element.parentNode !== body) body.appendChild(part.element)
         return { part, body }
       }
       const before = make()

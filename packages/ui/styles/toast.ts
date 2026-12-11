@@ -1,4 +1,4 @@
-// shadcn base-vega `toast` (test/fixtures/shadcn/toast.json, fetched 2026-11-06), which is already
+// shadcn base-vega `toast` (packages/ui/test/fixtures/shadcn/toast.json, fetched 2026-11-06), which is already
 // built on Base UI's Toast: the stacking and swipe classes read Base UI's `data-expanded`,
 // `data-limited`, `data-behind`, `data-swipe-direction` and `--toast-*` variables unchanged. The
 // root's several strings are joined into one, in base-vega's order. shadcn's `sonner` item (the

@@ -18,11 +18,16 @@ import type { PartHooks } from '../internals/primitive'
 const texted = (name: TourTextSlot): PartHooks => ({
   bind(element, instance) {
     if (hasChildren(element)) return undefined
-    return instance.watch((tracker) => {
+    const stop = instance.watch((tracker) => {
       const view = instance.view(tracker)
       const next = tourText(name, view.state as never, view.options as TourOptions)
       if (element.textContent !== next) element.textContent = next
     })
+    // The parts stay between opens: a text left behind would read as the author's at the next bind.
+    return () => {
+      stop()
+      element.textContent = ''
+    }
   },
 })
 

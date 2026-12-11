@@ -127,7 +127,7 @@ function multipleLabels(values: unknown[], items: unknown, itemToStringLabel: un
 }
 
 /** The text of the selected item, a placeholder while there is none, or the slot given the value. */
-const valueLife: PartLife = (instance, props) => {
+const valueLife: PartLife<{}, { default?: (value: any) => VNode[] }> = (instance, props) => {
   const view = hasOf(instance)
   return {
     children: (slot) => () => {
@@ -262,7 +262,22 @@ const parts = anchoredPopupParts(
   },
 )
 
-export const SelectRoot = parts.Root
+type SelectRootProps<Value> = Omit<
+  InstanceType<typeof parts.Root>['$props'],
+  'value' | 'defaultValue' | 'onValueChange'
+> & {
+  value?: Value | null | undefined
+  defaultValue?: Value | null | undefined
+  onValueChange?: ((value: Value | null, eventDetails: SelectChangeEventDetails) => void) | undefined
+}
+
+/** Generic in the type of its value, taken from `value` or `defaultValue`. */
+export const SelectRoot = parts.Root as unknown as new <Value = unknown>(
+  props: SelectRootProps<Value>,
+) => {
+  $props: SelectRootProps<Value>
+  $slots: InstanceType<typeof parts.Root>['$slots']
+}
 export const SelectLabel = parts.Label
 export const SelectTrigger = parts.Trigger
 export const SelectValue = parts.Value

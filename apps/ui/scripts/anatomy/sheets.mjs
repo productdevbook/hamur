@@ -3898,7 +3898,7 @@ export function transferListCover() {
 
 // ════ DateField, TimeField, DateTimeField: one Root group over an Input of editable Segments
 // (real inputs, role spinbutton) split by literal spans, an optional Clear, and the hidden
-// native input plus the visually hidden value text that sit in the Root (date-field-research §7).
+// native input plus the visually hidden value text that sit in the Root.
 // The three sheets share one drawing; the segment run, the rules box and the keys differ.
 const DATE_FIELDS = {
   date: {
@@ -4205,7 +4205,7 @@ export const dateTimeFieldCover = () => dateFieldCoverOf('dateTime')
 
 // ════ DatePicker, DateRangePicker: one Control group (the DateField Input, or two with a
 // Separator, plus the Trigger button) anchoring a Positioner, whose dialog Popup holds the
-// presets, the Calendar and a Close (date-picker-research §6). The Control is the anchor and
+// presets, the Calendar and a Close. The Control is the anchor and
 // counts as inside the popup: a press on a segment never dismisses it.
 // Opening moves focus to the highlighted day; closing returns it to the Trigger, or to the
 // Segment that had it when the popup was opened with Alt+Down. In the range picker the first press

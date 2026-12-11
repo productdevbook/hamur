@@ -12,7 +12,7 @@ import { useDirection } from '../direction'
 import { useBaseUiId } from '../internals'
 import { labelledLife } from '../labelledLife'
 import { createParts } from '../primitive'
-import type { PartLife, RootCapability } from '../primitive'
+import type { PartLife, RootCapability, WithProps } from '../primitive'
 import { withoutAttrs } from '../primitive-form'
 
 export interface SplitterRootState {
@@ -177,7 +177,14 @@ const parts = createParts(splitterPrimitive, splitterTags, root, {
  * Groups the panels and the separators between them: a flex container on the layout axis.
  * Renders a `<div>` element.
  */
-export const SplitterRoot = parts.Root
+export const SplitterRoot: WithProps<
+  typeof parts.Root,
+  {
+    onValueChange?:
+      | ((value: Record<string, number>, eventDetails: SplitterChangeEventDetails) => void)
+      | undefined
+  }
+> = parts.Root
 
 /**
  * A pane of the layout, sized by the Root's value.
@@ -186,8 +193,8 @@ export const SplitterRoot = parts.Root
 export const SplitterPanel = parts.Panel
 
 /**
- * The line between two panels that resizes them: a focusable separator once the panels around it
- * are known, static before.
+ * The line between two panels that resizes them: a focusable separator from the server on, with
+ * the values of the panel before it until the panels around it are known.
  * Renders a `<div>` element.
  */
 export const SplitterSeparator = parts.Separator

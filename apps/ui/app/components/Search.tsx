@@ -1,7 +1,7 @@
 /**
  * The shell's search (⌘K): a searchable list of the pages by their showcase group, then the
- * site's other pages (the blog), then the `/ui` pages where the section is built (the root
- * loader's); each result is marked Docs or UI, "new" on the components of `newComponents`, ✓ on
+ * site's other pages (the blog), then the `/ui` pages where the section is built (`useUiSearch`);
+ * each result is marked Docs or UI, "new" on the components of `newComponents`, ✓ on
  * the current one. Built with our Combobox, its input inside the popup (upstream's `input-inside-popup` demo):
  * ↑ ↓, Enter and Esc are the Combobox's own.
  * `DocsLayout` renders it with its own trigger (the sidebar's Search button, or an icon at narrow
@@ -9,15 +9,16 @@
  */
 import { Combobox } from '@hamur/ui-react/combobox'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useLocation, useNavigate, useRouteLoaderData } from 'react-router'
+import { useRoute, useRouter } from '@hamur/adapter-react'
 import { newComponents } from '../../../ui-showcase/src/site'
 import { groups, pages, type DocPage } from '../lib/pages'
 import { hrefOf } from '../lib/sections'
-import type { UiSearchEntry } from '../lib/ui-search.server'
+import type { UiSearchEntry } from '../lib/ui-code'
+import { useUiSearch } from '../lib/ui-search'
 import { Icon } from './icons'
 import { withFramework } from './Sections'
 
-/** A result: a docs page, or a `/ui` page (the root loader's), marked with its section. */
+/** A result: a docs page, or a `/ui` page, marked with its section. */
 interface Item {
   id: string
   label: string
@@ -37,7 +38,6 @@ interface Group {
  * components and opened at their own address.
  */
 const SITE: Record<string, string> = { blog: '/blog' }
-const NONE: UiSearchEntry[] = []
 
 const docsItem = (page: DocPage): Item => ({
   id: `docs:${page.id}`,
@@ -134,10 +134,9 @@ export function Search({
   triggerClassName: string
   trigger: ReactNode
 }) {
-  const navigate = useNavigate()
-  const { pathname } = useLocation()
-  const loaded = useRouteLoaderData('root') as { ui?: UiSearchEntry[] } | undefined
-  const ui = loaded?.ui ?? NONE
+  const ui = useUiSearch()
+  const { navigate } = useRouter()
+  const pathname = useRoute().path
   const items = useMemo(() => [...DOCS, ...uiGroups(ui)], [ui])
   const here = useMemo(() => {
     const all = items.flatMap((g) => g.items)

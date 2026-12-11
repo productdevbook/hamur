@@ -25,7 +25,7 @@ import {
   SHADCN_SVELTE_PKG,
   type App,
 } from '../../../../packages/ui/docs/installation.ts'
-import type { ShownItem, UiItem, UiProse } from './ui-code.ts'
+import type { ProofTools, ShownItem, ThemePreset, UiItem, UiProse } from './ui-code.ts'
 
 const UI = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../packages/ui')
 /** What an item's emitted content is made of: a change here rebuilds the registry. */
@@ -213,16 +213,6 @@ export function themeTokens(baseUrl: string) {
   return { light: vars.light ?? {}, dark: vars.dark ?? {}, theme: vars.theme ?? {} }
 }
 
-/** A preset theme (`theme-<name>`) of the registry, for Themes. */
-export interface ThemePreset {
-  /** The base color: `neutral`, `stone`, … */
-  name: string
-  title: string
-  /** Token names without `--`, in the theme file's order, and their values. */
-  light: Record<string, string>
-  dark: Record<string, string>
-}
-
 /** Every `registry:theme` item, in `registry.ts`'s order, as `/r/react/theme-<name>.json` has it. */
 export function themePresets(baseUrl: string): ThemePreset[] {
   const items = built(baseUrl).build.items.react ?? {}
@@ -246,11 +236,9 @@ export const noticeText = () => readFileSync(join(UI, 'NOTICE'), 'utf8')
  * The tools and versions `packages/ui/scripts/shadcn-proof.ts` pins, from the file it reads its
  * steps from (`packages/ui/docs/installation.ts`), so the pages show what the proofs run.
  */
-export function proofTools() {
+export function proofTools(): ProofTools {
   return { shadcn: SHADCN, shadcnSvelte: SHADCN_SVELTE_PKG }
 }
-
-export type ProofTools = ReturnType<typeof proofTools>
 
 /** Every app of `/ui/installation`, with the steps the proof runs for it (plain data). */
 export const installApps = (): App[] => apps()

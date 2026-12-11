@@ -1,4 +1,4 @@
-// shadcn base-vega `command` (test/fixtures/shadcn/command.json, fetched 2026-11-06), built on
+// shadcn base-vega `command` (packages/ui/test/fixtures/shadcn/command.json, fetched 2026-11-06), built on
 // Base UI's Autocomplete with its list inline instead of cmdk. cmdk's attributes are written as
 // Base UI's: its `data-selected` (the item the keyboard is on) is `data-highlighted`, and
 // `data-[disabled=true]:` is `data-disabled:`. cmdk's `[cmdk-group-heading]` is the Base UI group

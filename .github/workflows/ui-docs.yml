@@ -6,6 +6,7 @@ on:
     paths:
       - "apps/ui/**"
       - "apps/ui-showcase/**"
+      - "apps/ui-examples/**"
       - "packages/ui/**"
       - "packages/ui-*/**"
       - "scripts/ui/reports/**"
@@ -42,7 +43,7 @@ jobs:
         working-directory: apps/ui
       - name: Deploy to Cloudflare
         if: env.HAS_CLOUDFLARE == 'true'
-        run: bunx wrangler deploy
+        run: bunx wrangler deploy --config .output/wrangler.json
         working-directory: apps/ui
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

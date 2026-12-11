@@ -51,18 +51,17 @@ function decodeEntities(text: string) {
 export function usePartState(instance: AnyInstance, slot: string): Record<string, unknown> {
   const handle = instance.part(slot as never)
   let state: () => any = () => handle.evaluate().state ?? {}
+  // Read from `first`, not from the signal the watch writes: a signal read after a write during hydration renders its reader again.
+  const first = untrack(() => handle.evaluate().state ?? {})
   if (!isServer) {
-    const [signal, setState] = createSignal<unknown>(
-      untrack(() => handle.evaluate().state ?? {}),
-      { ownedWrite: true, equals: false },
-    )
+    const [signal, setState] = createSignal<unknown>(first, { ownedWrite: true, equals: false })
     onCleanup(
       instance.watch((tracker) => setState(handle.evaluate(undefined, tracker).state ?? {})),
     )
     state = signal as () => any
   }
   const view: Record<string, unknown> = {}
-  for (const name of Object.keys(untrack(state))) {
+  for (const name of Object.keys(first)) {
     Object.defineProperty(view, name, { enumerable: true, get: () => state()[name] })
   }
   return view

@@ -260,7 +260,7 @@ upstream does not have, written from the CSS Color 4 formulas with no dependency
 (hex 3, 4, 6 and 8, `rgb()`/`rgba()` and `hsl()`/`hsla()` modern and legacy, `hwb()`, `lab()`,
 `lch()`, `oklab()`, `oklch()`, `color()` with the ten predefined spaces, the 148 named colors and
 `transparent`, `none`, angle units; ASCII case-insensitive; `null` otherwise), `convertColor`
-(through XYZ D65, the RGB matrices derived from their primaries), `formatColor` in the ten formats
+(through xyz-d65, the RGB matrices derived from their primaries), `formatColor` in the ten formats
 of `COLOR_FORMATS` (hex bytes rounded half up), `areColorsEqual` within a format's precision,
 `mapColorToGamut` (CSS Color 4 §13.2) and `reduceChromaToGamut` (constant hue) into `srgb` or
 `display-p3`, the working color (`toWorkingColor`, `reconcileWorkingColor`: the echo rule and the

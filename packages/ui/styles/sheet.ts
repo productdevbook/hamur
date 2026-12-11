@@ -1,4 +1,4 @@
-// shadcn base-vega `sheet` (test/fixtures/shadcn/sheet.json, fetched 2026-11-05), a Base UI
+// shadcn base-vega `sheet` (packages/ui/test/fixtures/shadcn/sheet.json, fetched 2026-11-05), a Base UI
 // Dialog. It animates with Base UI's `data-starting-style` and `data-ending-style`; `data-side`
 // is the content's own attribute. The title's `cn-font-heading` placeholder is left out.
 

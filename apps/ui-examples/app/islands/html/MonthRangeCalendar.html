@@ -1,0 +1,52 @@
+<div class="stack">
+  <hamur-month-range-calendar class="calendar" locale="en-US" today="2026-11-07" aria-label="Lease">
+    <div class="calendar-header">
+      <hamur-month-range-calendar-prev-button
+        ><button class="calendar-nav">‹</button></hamur-month-range-calendar-prev-button
+      >
+      <hamur-month-range-calendar-heading
+        class="calendar-heading"
+      ></hamur-month-range-calendar-heading>
+      <hamur-month-range-calendar-next-button
+        ><button class="calendar-nav">›</button></hamur-month-range-calendar-next-button
+      >
+    </div>
+    <hamur-month-range-calendar-month-grid
+      ><table class="calendar-grid"></table
+    ></hamur-month-range-calendar-month-grid>
+  </hamur-month-range-calendar>
+  <p class="muted" id="readout"></p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/month-range-calendar'
+
+  // The grid renders its own rows; the example's classes go on the elements it renders.
+  const CLASSES = {
+    'month-range-calendar-cell': 'calendar-cell calendar-period-cell',
+    'month-range-calendar-month': 'calendar-period',
+  }
+  const root = document.querySelector('hamur-month-range-calendar')
+  const style = () => {
+    for (const [slot, names] of Object.entries(CLASSES))
+      for (const part of root.querySelectorAll(`[data-slot="${slot}"]`))
+        part.classList.add(...names.split(' '))
+  }
+  new MutationObserver(style).observe(root, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ['data-slot'],
+  })
+  style()
+
+  // A range is a property: an object has no attribute spelling.
+  const readout = document.querySelector('#readout')
+  const show = (value) => {
+    readout.textContent = `Lease: ${value.start} to ${value.end}`
+  }
+  root.addEventListener('valuechange', (event) => {
+    if (event.detail.value) show(event.detail.value)
+  })
+  root.value = { start: '2026-03', end: '2026-06' }
+  show(root.value)
+</script>

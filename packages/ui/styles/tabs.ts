@@ -1,6 +1,6 @@
 import { cva } from 'class-variance-authority'
 
-// shadcn base-vega `tabs` (test/fixtures/shadcn/tabs.json, fetched 2026-11-06), a Base UI Tabs.
+// shadcn base-vega `tabs` (packages/ui/test/fixtures/shadcn/tabs.json, fetched 2026-11-06), a Base UI Tabs.
 // shadcn's `data-horizontal:`/`data-vertical:` and their `group-…/tabs:` forms are custom variants
 // of `shadcn/tailwind.css`, which the theme does not import; they are written
 // `data-[orientation=…]:`, which match Base UI's `data-orientation` (as in styles/separator.ts).

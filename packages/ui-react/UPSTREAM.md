@@ -1,7 +1,7 @@
 # packages/ui-react and upstream: the fork point
 
 `packages/ui-react` forked from mui/base-ui at `bba5f87a6` (Bump typescript-eslint to 8.72.1
-(#6142), 2026-10-30), the merge base of `next-architecture` and `master` ("How the commit was
+(mui/base-ui#6142), 2026-10-30), the merge base of `next-architecture` and `master` ("How the commit was
 determined" below). Since decision 74 (2026-11-13, `docs/design/README.md` Decisions) hamur breaks
 from Base UI: upstream is not the spec, no sync item is planned, and an upstream fix may still be
 taken as an ordinary item judged on its own (`docs/design/log/break-from-upstream.md`, "Goes").
@@ -73,7 +73,7 @@ changes reach the mirror without a copy. The script still lists them as dependen
 
 ## How the commit was determined
 
-`bba5f87a6` (Bump typescript-eslint to 8.72.1 (#6142), 2026-10-30) is the merge base of
+`bba5f87a6` (Bump typescript-eslint to 8.72.1 (mui/base-ui#6142), 2026-10-30) is the merge base of
 `next-architecture` and `master`. Three checks:
 
 - History: `git log --merges bba5f87a6..next-architecture` is empty, and the first branch commit

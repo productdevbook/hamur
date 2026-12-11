@@ -1,4 +1,4 @@
-// shadcn base-vega `toggle-group` (test/fixtures/shadcn/toggle-group.json, fetched 2026-11-05).
+// shadcn base-vega `toggle-group` (packages/ui/test/fixtures/shadcn/toggle-group.json, fetched 2026-11-05).
 // `data-vertical:` and `group-data-horizontal/toggle-group:` (variants of `shadcn/tailwind.css`)
 // are written with `data-[orientation=…]`, which matches Base UI's `data-orientation`; the item's
 // Radix-era `data-[state=on]:bg-muted` is written `data-pressed:bg-muted`, Base UI's attribute

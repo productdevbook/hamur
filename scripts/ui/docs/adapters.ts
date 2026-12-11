@@ -660,10 +660,17 @@ interface VueDefinition {
   option: (key: string) => Node
 }
 
+/** The value under `as` and `satisfies` casts: `parts.Root as unknown as new <V>() => ...` is `parts.Root`. */
+function uncast(node: Node): Node {
+  while (node?.type === 'TSAsExpression' || node?.type === 'TSSatisfiesExpression')
+    node = node.expression
+  return node
+}
+
 /** A Vue component's `defineComponent` options, following `const A = B` and `Menu.Item`. */
 function vueDefinition(found: Resolved, depth = 0): VueDefinition | null {
   if (found.kind !== 'node' || depth > 8) return null
-  const init = found.node.init
+  const init = uncast(found.node.init)
   if (init?.type === 'Identifier' || init?.type === 'MemberExpression') {
     const target = resolveVueValue(found.file, init)
     return target ? vueDefinition(target, depth + 1) : null
@@ -782,7 +789,7 @@ function createPartsMember(file: ParsedFile, node: Node) {
   if (inline.type !== 'Identifier') return null
   const declared = findDeclaration(file, node.object.name)
   if (declared?.kind !== 'node') return null
-  const call = declared.node.init
+  const call = uncast(declared.node.init)
   if (call?.type !== 'CallExpression' || !PARTS_FACTORIES.includes(call.callee.name)) return null
   return { file: declared.file, call, part: node.property.name as string }
 }
@@ -793,7 +800,7 @@ function generatedPart(
   depth = 0,
 ): { file: ParsedFile; call: Node; part: string } | null {
   if (found.kind !== 'node' || depth > 8) return null
-  const init = found.node.init
+  const init = uncast(found.node.init)
   const generated = createPartsMember(found.file, init)
   if (generated) return generated
   // `createProvider(primitive)`: the root of a primitive with no slot.

@@ -1,5 +1,5 @@
 /**
- * Every Angular example of the showcase (`apps/ui-showcase/src/examples/angular`) renders on
+ * Every Angular example of the showcase (`apps/ui-examples/app/islands/angular`) renders on
  * the server and hydrates without an error, and the render that hydrates leaves the server's
  * markup byte for byte. Two things aside: Angular's hydration markers, and how each DOM
  * serializes a `style` the client writes again (`normalizeStyles`).
@@ -18,12 +18,15 @@ import {
 declare global {
   // Vite's, which this package's types do not include.
   interface ImportMeta {
-    glob<T>(pattern: string, options: { eager: true }): Record<string, T>
+    glob<T>(pattern: string | string[], options: { eager: true }): Record<string, T>
   }
 }
 
-const modules = import.meta.glob<{ Example?: Type<unknown> }>(
-  '../../../apps/ui-showcase/src/examples/angular/*.ts',
+const modules = import.meta.glob<{ default?: Type<unknown> }>(
+  [
+    '../../../apps/ui-examples/app/islands/angular/*.ts',
+    '!../../../apps/ui-examples/app/islands/angular/_*.ts',
+  ],
   { eager: true },
 )
 
@@ -40,9 +43,12 @@ function asRoot(example: Type<unknown>): Type<unknown> {
 }
 
 const cases = Object.entries(modules)
-  .map(([path, module]) => ({ name: path.split('/').pop()!.replace(/\.ts$/, ''), module }))
-  .filter(({ name, module }) => module.Example && !NOT_EXAMPLES.has(name))
-  .map(({ name, module }) => ({ name, root: asRoot(module.Example!) }))
+  .map(([path, module]) => ({
+    name: path.split('/').pop()!.replace(/\.ts$/, ''),
+    example: module.default,
+  }))
+  .filter(({ name, example }) => example && !NOT_EXAMPLES.has(name))
+  .map(({ name, example }) => ({ name, root: asRoot(example!) }))
 
 describe('showcase examples', () => {
   it('finds the examples', () => {

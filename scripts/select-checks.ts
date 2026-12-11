@@ -38,6 +38,7 @@ const RULES: Rule[] = [
       "packages/ui-*/**",
       "apps/ui/**",
       "apps/ui-showcase/**",
+      "apps/ui-examples/**",
       "tests/ui/**",
       "tests/ui-upstream/**",
       "tsconfig/ui-base.json",

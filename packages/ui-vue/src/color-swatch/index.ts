@@ -1,7 +1,7 @@
 import type { ColorSwatchLabels } from '@hamur/ui-core'
 import { colorSwatchPrimitive, colorSwatchTags } from '@hamur/ui-dom/color-swatch'
 import { createParts } from '../primitive'
-import type { RootCapability } from '../primitive'
+import type { RootCapability, WithProps } from '../primitive'
 import { useFormatLocale } from '../server'
 import { useColorPickerRootContext } from '../color-picker/context'
 
@@ -57,7 +57,13 @@ const parts = createParts(colorSwatchPrimitive, colorSwatchTags, colorSwatchRoot
  * the picker's color unless `color` is given.
  * Renders a `<div>` element.
  */
-export const ColorSwatchRoot = parts.Root
+export const ColorSwatchRoot: WithProps<
+  typeof parts.Root,
+  {
+    /** The color, any CSS color string, or `null` for no color. */
+    color?: string | null | undefined
+  }
+> = parts.Root
 
 export const ColorSwatch = {
   Root: ColorSwatchRoot,

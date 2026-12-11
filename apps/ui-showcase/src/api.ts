@@ -6,7 +6,7 @@ export function track(name: string, props?: Record<string, string>) {
   ;(w.yuvaq = w.yuvaq || []).push(['track', name, props ? { props } : {}])
 }
 
-/** JSON calls to the worker. A failed call throws the server's message. */
+/** JSON calls to the API (`../ui-examples/server`). A failed call throws the server's message. */
 export async function api<T = unknown>(path: string, method = 'GET', data?: unknown): Promise<T> {
   let response: Response
   try {

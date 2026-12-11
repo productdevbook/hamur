@@ -54,3 +54,15 @@ describe('WeekCalendar form association', () => {
     expect(submitted(form)).toEqual([])
   })
 })
+
+describe('WeekCalendar value attribute', () => {
+  it('selects the week its value attribute names', async () => {
+    mount({ attributes: 'value="2026-11-11"' })
+    await tick()
+    expect(
+      document.querySelector(
+        'tbody tr[role="row"][aria-selected="true"] [data-value="2026-11-11"]',
+      ),
+    ).not.toBeNull()
+  })
+})

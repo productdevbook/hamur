@@ -1,6 +1,6 @@
 import { cva } from 'class-variance-authority'
 
-// shadcn base-vega `button-group` (test/fixtures/shadcn/button-group.json, fetched 2026-11-05).
+// shadcn base-vega `button-group` (packages/ui/test/fixtures/shadcn/button-group.json, fetched 2026-11-05).
 // The separator's `data-horizontal:`/`data-vertical:` are written as in styles/separator.ts.
 export const buttonGroupVariants = cva(
   "flex w-fit items-stretch *:focus-visible:relative *:focus-visible:z-10 has-[>[data-slot=button-group]]:gap-2 has-[select[aria-hidden=true]:last-child]:[&>[data-slot=select-trigger]:last-of-type]:rounded-r-md [&>[data-slot=select-trigger]:not([class*='w-'])]:w-fit [&>input]:flex-1",

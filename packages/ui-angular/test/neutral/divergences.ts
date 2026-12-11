@@ -1,3 +1,4 @@
+// Issue numbers in this file are mui/base-ui's: the test titles are upstream's.
 /**
  * Upstream tests the Angular neutral run does not execute, by reason. A name is a fragment of the
  * full test name (`<Menu.List /> > keys > title`); it skips every test that contains it, so a title
@@ -355,6 +356,8 @@ export const hydrationKeepsNodes = [
   '<ImageCropper.Root /> > server rendering > counts an image already complete at hydration',
   'hydrates without an error or a warning, keeping the Frame and its path',
   '<SkipNavLink /> > hydration > is revealed at mount when it is already focused at hydration',
+  '<DataTable /> > server rendering > keeps the server’s cells when it hydrates',
+  '<Splitter.Root /> > server rendering > keeps the server’s Separators when it hydrates',
 ]
 
 /**

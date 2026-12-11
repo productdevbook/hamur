@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { after, test } from 'node:test'
-import { columnKey, differing, testKey, WEB_ONLY_LAYER_FILES } from './reuse'
+import { differing, testKey, WEB_ONLY_LAYER_FILES } from './reuse'
 import { reuseCell, reuseLines } from './reuse-report'
 
 const ADAPTERS = ['vue', 'svelte', 'angular', 'solid', 'web']
@@ -95,30 +95,10 @@ function fixture() {
     'src/button/button.test.tsx',
   ])
     write(root, `tests/ui/${file}`, `layer ${file}\n`)
-  for (const file of [
-    'index.html',
-    'src/main.ts',
-    'src/isolated.ts',
-    'src/options.ts',
-    'src/scenarios.ts',
-    'src/ReactDemo.tsx',
-    'src/libNext.ts',
-    'src/libUpstream.ts',
-    'src/VueDemo.ts',
-    'src/SvelteDemo.ts',
-    'src/SvelteDemo.svelte',
-    'src/SvelteToast.svelte',
-    'src/AngularDemo.ts',
-    'src/SolidDemo.tsx',
-    'src/WebDemo.ts',
-  ])
-    write(root, `playground/compare/${file}`, `compare ${file}\n`)
   for (const file of ['bun.lock', 'vitest.config.mts', 'scripts/ui/vitest.shared.mts', 'test/setupVitest.ts'])
     write(root, file, `root ${file}\n`)
   write(root, 'scripts/ui/release/finalize.ts', 'release\n')
   write(root, 'tsconfig.base.json', '{}\n')
-  write(root, 'scripts/ui/parity/browser.js', 'browser\n')
-  write(root, 'scripts/ui/parity/stability.ts', 'stability\n')
   spawnSync('git', ['init', '-q'], { cwd: root })
   spawnSync('git', ['add', '-A'], { cwd: root })
   return root
@@ -140,27 +120,6 @@ function testKeys(root: string) {
   )
 }
 
-const parityKeys = (root: string) =>
-  Object.fromEntries(
-    [
-      'next-react',
-      'next-react#2',
-      'next-vue',
-      'next-svelte',
-      'next-angular',
-      'next-solid',
-      'next-web',
-    ].map((column) => [
-      column,
-      columnKey(
-        root,
-        column,
-        ['browser.js', 'stability.ts'].map((file) => resolve(root, 'scripts/ui/parity', file)),
-        'runColumn',
-      ),
-    ]),
-  )
-
 /** The suites whose key changed when `edit` ran. */
 function rerun(edit: (root: string) => void) {
   const root = fixture()
@@ -172,21 +131,12 @@ function rerun(edit: (root: string) => void) {
   return reran.sort()
 }
 
-function rerunColumns(edit: (root: string) => void) {
-  const root = fixture()
-  const before = parityKeys(root)
-  edit(root)
-  const after = parityKeys(root)
-  return Object.keys(before).filter((column) => before[column] !== after[column])
-}
-
 const append = (file: string) => (root: string) =>
   write(root, file, `${readFileSync(resolve(root, file), 'utf8')}// changed\n`)
 
 test('an unchanged tree gives the same keys', () => {
   const root = fixture()
   assert.deepEqual(testKeys(root), testKeys(root))
-  assert.deepEqual(parityKeys(root), parityKeys(root))
 })
 
 test('a one-line change in a framework source reruns that framework only', () => {
@@ -280,36 +230,6 @@ test('a web-only change reruns the web rows and keeps the five other frameworks'
     append('tests/ui/src/neutral/web-adapter.ts')(root)
   })
   assert.deepEqual(reran, ['neutral-web', 'web'])
-  const columns = rerunColumns((root) => {
-    append('packages/ui-web/src/button/index.ts')(root)
-    append('playground/compare/src/WebDemo.ts')(root)
-  })
-  assert.deepEqual(columns, ['next-web'])
-})
-
-test('a parity column reruns for its package, its demo or the shared page, and no other', () => {
-  assert.deepEqual(rerunColumns(append('packages/ui-vue/src/button/index.ts')), ['next-vue'])
-  assert.deepEqual(rerunColumns(append('playground/compare/src/SvelteToast.svelte')), [
-    'next-svelte',
-  ])
-  assert.deepEqual(rerunColumns(append('packages/ui-react/src/button/index.ts')), [
-    'next-react',
-    'next-react#2',
-  ])
-  assert.deepEqual(rerunColumns(append('tests/ui-upstream/react/src/button/index.ts')), [
-    'next-react',
-    'next-react#2',
-  ])
-  const all = rerunColumns(append('packages/ui-dom/src/button/index.ts'))
-  assert.equal(all.length, 7)
-  assert.equal(rerunColumns(append('playground/compare/src/options.ts')).length, 7)
-  assert.equal(rerunColumns(append('bun.lock')).length, 7)
-  assert.equal(rerunColumns(append('scripts/ui/parity/stability.ts')).length, 7)
-})
-
-test('a parity column ignores tests and the five-column page', () => {
-  assert.deepEqual(rerunColumns(append('packages/ui-vue/src/button/Button.test.ts')), [])
-  assert.deepEqual(rerunColumns(append('playground/compare/src/main.ts')), [])
 })
 
 test('only the web package names the web-only layer files', () => {

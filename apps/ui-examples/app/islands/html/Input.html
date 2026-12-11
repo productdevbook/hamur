@@ -1,0 +1,17 @@
+<div class="stack">
+  <hamur-input id="name">
+    <input class="input" aria-label="Name" placeholder="Your name" />
+  </hamur-input>
+  <hamur-input disabled>
+    <input class="input" aria-label="Disabled" placeholder="Disabled" />
+  </hamur-input>
+  <p class="muted">You typed: <span id="state"></span></p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/input'
+
+  document.querySelector('#name').addEventListener('valuechange', (event) => {
+    document.querySelector('#state').textContent = event.detail.value
+  })
+</script>

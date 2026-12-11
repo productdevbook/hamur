@@ -47,6 +47,9 @@ class Probe {
   }
 }
 
+/** A part that is a component takes the host element itself; a directive is put on an empty component's. */
+const isComponent = (type: Type<unknown>) => Boolean((type as { ɵcmp?: unknown }).ɵcmp)
+
 /** An empty component: only here so `createComponent` has something to put the directives on. */
 @Component({ selector: 'base-ui-test-anchor', template: '' })
 export class Anchor {}
@@ -651,9 +654,11 @@ export class PartInst extends ElInst {
     const { inputProps, domProps, handlers } = this.split(node)
     // Plain attributes first, as a template's static attributes are in place before directives run.
     this.props.update(domProps, (name) => name === 'ref' || isHandler(name))
-    const directives: any[] = [
-      { type: node.def.directive, bindings: this.own.bindings(inputProps, handlers) },
-    ]
+    const ownBindings = this.own.bindings(inputProps, handlers)
+    const asComponent = isComponent(node.def.directive)
+    const directives: any[] = asComponent
+      ? []
+      : [{ type: node.def.directive, bindings: ownBindings }]
     if (this.rendered) {
       const rendered = this.rendered.split(node.with!.props)
       directives.push({
@@ -667,11 +672,12 @@ export class PartInst extends ElInst {
         this.rendered?.readDefaults(injector)
       },
     })
-    this.componentRef = createComponent(Anchor, {
+    this.componentRef = createComponent(asComponent ? (node.def.directive as Type<any>) : Anchor, {
       environmentInjector: this.env.injector,
       hostElement: this.element,
       elementInjector: this.env.parentInjector,
       directives: [...directives, Probe],
+      ...(asComponent ? { bindings: ownBindings } : {}),
     })
     probes.delete(this.element)
     bound.set(this.componentRef.injector.get(node.def.directive) as object, this.own)

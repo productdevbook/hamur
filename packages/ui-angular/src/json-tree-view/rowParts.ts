@@ -1,5 +1,5 @@
 import {
-  ApplicationRef,
+  Component,
   DestroyRef,
   Directive,
   ElementRef,
@@ -9,6 +9,7 @@ import {
   effect,
   inject,
   untracked,
+  viewChild,
 } from '@angular/core'
 import type { JsonTreeViewNode } from '@hamur/ui-core'
 import { treeGroupPrimitive } from '@hamur/ui-dom/tree'
@@ -40,13 +41,15 @@ export class JsonTreeViewItemTemplate {
   constructor() {
     const root = injectJsonTreeViewRootContext()
     const template = inject<TemplateRef<JsonTreeViewTemplateContext>>(TemplateRef)
-    const anchor = inject(ViewContainerRef).element.nativeElement as Node
+    const container = inject(ViewContainerRef)
     root.template.set(template)
-    root.templateAnchor.set(anchor)
+    root.templateAnchor.set(container.element.nativeElement as Node)
+    root.templateContainer.set(container)
     inject(DestroyRef).onDestroy(() => {
       if (untracked(root.template) === template) {
         root.template.set(null)
         root.templateAnchor.set(null)
+        root.templateContainer.set(null)
       }
     })
   }
@@ -57,14 +60,16 @@ export class JsonTreeViewItemTemplate {
  * Renders nothing in a `virtualized` tree, whose rows are flat. Apply it to a `div` in the item,
  * after its content.
  */
-@Directive({
+@Component({
   selector: '[hamurJsonTreeViewGroup]',
   exportAs: 'hamurJsonTreeViewGroup',
   providers: [providePrimitive(treeGroupPrimitive), provideTreeGroup],
+  template: '<ng-template #rows />',
 })
 export class JsonTreeViewGroup extends TreeGroup {
   /** The members the group renders. */
   readonly members: ReturnType<typeof computed<JsonTreeViewNode[]>>
+  private readonly rows = viewChild('rows', { read: ViewContainerRef })
 
   constructor() {
     super()
@@ -74,7 +79,8 @@ export class JsonTreeViewGroup extends TreeGroup {
     }
     const group = inject(TREE_GROUP)
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement
-    const views = new NodeViews(inject(ApplicationRef), host, () => null)
+    const rows = this.rows
+    const views = new NodeViews(() => rows() ?? null)
     useHostPresence(host, () => !root.isVirtualized(), 'JsonTreeViewGroup')
 
     /** The members to render: none while closed (unless kept), flat or filtered out. */
@@ -97,6 +103,7 @@ export class JsonTreeViewGroup extends TreeGroup {
     effect(() => {
       const template = root.template()
       const members = this.members()
+      rows()
       untracked(() =>
         views.sync(template, members, [
           { provide: TREE_ITEM, useValue: item },

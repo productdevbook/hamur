@@ -2,7 +2,7 @@ import { clampValue, formatNumber } from './range'
 
 /**
  * The color value model of ColorPicker, ColorSwatch and ColorSwatchPicker: parsing every CSS
- * Color 4 syntax, conversion between its color spaces (through XYZ D65), gamut mapping into sRGB
+ * Color 4 syntax, conversion between its color spaces (through xyz-d65), gamut mapping into sRGB
  * and Display P3 (CSS Color 4 §13.2, chroma reduction in Oklch), serialization in ten formats, the
  * working color the controls move (unrounded, with the hue kept where a gray makes it powerless),
  * the channels and their ranges, generated color names, and the gradients of the controls.
@@ -129,8 +129,8 @@ function chromaticity(x: number, y: number): ColorCoords {
   return [x / y, 1, (1 - x - y) / y]
 }
 
-const D65 = chromaticity(0.3127, 0.329)
-const D50 = chromaticity(0.3457, 0.3585)
+const WHITE_D65 = chromaticity(0.3127, 0.329)
+const WHITE_D50 = chromaticity(0.3457, 0.3585)
 
 /** Linear RGB to XYZ from the primaries' chromaticities and the white point. */
 function primariesToXyz(primaries: [number, number][], white: ColorCoords): Matrix {
@@ -161,7 +161,7 @@ function chromaticAdaptation(from: ColorCoords, to: ColorCoords): Matrix {
   return multiply(invert(BRADFORD), multiply(gain, BRADFORD))
 }
 
-const D65_TO_D50 = chromaticAdaptation(D65, D50)
+const D65_TO_D50 = chromaticAdaptation(WHITE_D65, WHITE_D50)
 const D50_TO_D65 = invert(D65_TO_D50)
 
 interface RgbSpace {
@@ -169,7 +169,7 @@ interface RgbSpace {
   fromXyz: Matrix
   toLinear: (c: number) => number
   fromLinear: (c: number) => number
-  /** Whether `toXyz` gives XYZ D50 (ProPhoto) rather than D65. */
+  /** Whether `toXyz` gives xyz-d50 (ProPhoto) rather than xyz-d65. */
   d50?: boolean
 }
 
@@ -207,17 +207,17 @@ const REC2020_ALPHA = 1.09929682680944
 const REC2020_BETA = 0.018053968510807
 
 const RGB_SPACES: Partial<Record<ColorSpaceName, RgbSpace>> = {
-  srgb: rgbSpace(SRGB_PRIMARIES, D65, srgbToLinear, srgbFromLinear),
-  'srgb-linear': rgbSpace(SRGB_PRIMARIES, D65, identity, identity),
-  'display-p3': rgbSpace(P3_PRIMARIES, D65, srgbToLinear, srgbFromLinear),
-  'display-p3-linear': rgbSpace(P3_PRIMARIES, D65, identity, identity),
+  srgb: rgbSpace(SRGB_PRIMARIES, WHITE_D65, srgbToLinear, srgbFromLinear),
+  'srgb-linear': rgbSpace(SRGB_PRIMARIES, WHITE_D65, identity, identity),
+  'display-p3': rgbSpace(P3_PRIMARIES, WHITE_D65, srgbToLinear, srgbFromLinear),
+  'display-p3-linear': rgbSpace(P3_PRIMARIES, WHITE_D65, identity, identity),
   'a98-rgb': rgbSpace(
     [
       [0.64, 0.33],
       [0.21, 0.71],
       [0.15, 0.06],
     ],
-    D65,
+    WHITE_D65,
     signed((c) => c ** (563 / 256)),
     signed((c) => c ** (256 / 563)),
   ),
@@ -227,7 +227,7 @@ const RGB_SPACES: Partial<Record<ColorSpaceName, RgbSpace>> = {
       [0.159597, 0.840403],
       [0.036598, 0.000105],
     ],
-    D50,
+    WHITE_D50,
     signed((c) => (c <= 16 / 512 ? c / 16 : c ** 1.8)),
     signed((c) => (c >= 1 / 512 ? c ** (1 / 1.8) : c * 16)),
     true,
@@ -238,7 +238,7 @@ const RGB_SPACES: Partial<Record<ColorSpaceName, RgbSpace>> = {
       [0.17, 0.797],
       [0.131, 0.046],
     ],
-    D65,
+    WHITE_D65,
     signed((c) =>
       c < REC2020_BETA * 4.5 ? c / 4.5 : ((c + REC2020_ALPHA - 1) / REC2020_ALPHA) ** (1 / 0.45),
     ),
@@ -246,7 +246,7 @@ const RGB_SPACES: Partial<Record<ColorSpaceName, RgbSpace>> = {
   ),
 }
 
-// Oklab's two matrices as CSS Color 4 defines them (XYZ D65 to LMS, then cube-rooted LMS to Lab).
+// Oklab's two matrices as CSS Color 4 defines them (xyz-d65 to LMS, then cube-rooted LMS to Lab).
 const XYZ_TO_LMS: Matrix = [
   [0.819022437996703, 0.3619062600528904, -0.1288737815209879],
   [0.0329836539323885, 0.9292868615863434, 0.0361446663506424],
@@ -353,7 +353,7 @@ function srgbToHwb(rgb: ColorCoords): ColorCoords {
 
 function xyzD50ToLab(xyz: ColorCoords): ColorCoords {
   const [fx, fy, fz] = xyz.map((value, i) => {
-    const v = value / D50[i]
+    const v = value / WHITE_D50[i]
     return v > LAB_EPSILON ? Math.cbrt(v) : (LAB_KAPPA * v + 16) / 116
   })
   return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)]
@@ -366,7 +366,7 @@ function labToXyzD50([l, a, b]: ColorCoords): ColorCoords {
   const x = fx ** 3 > LAB_EPSILON ? fx ** 3 : (116 * fx - 16) / LAB_KAPPA
   const y = l > LAB_KAPPA * LAB_EPSILON ? fy ** 3 : l / LAB_KAPPA
   const z = fz ** 3 > LAB_EPSILON ? fz ** 3 : (116 * fz - 16) / LAB_KAPPA
-  return [x * D50[0], y * D50[1], z * D50[2]]
+  return [x * WHITE_D50[0], y * WHITE_D50[1], z * WHITE_D50[2]]
 }
 
 function xyzToOklab(xyz: ColorCoords): ColorCoords {

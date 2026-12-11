@@ -39,6 +39,6 @@ export type SortableListRootActions<Item = any> = SortableListActions<Item>
 
 /** `valueChange`: once per committed move. */
 export interface SortableListValueChangeEvent<Item = any> {
-  value: Item[]
+  value: readonly Item[]
   details: SortableListRootChangeEventDetails<Item>
 }

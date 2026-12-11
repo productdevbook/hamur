@@ -55,7 +55,8 @@ describe('server rendering without a DOM', () => {
       expect(html).toContain('flex:0 0 200px;min-width:120px;')
       expect(html).toContain('flex:70 1 0px;')
       expect(html).toContain('flex:30 1 0px;')
-      expect(html).not.toContain('tabindex')
+      expect(html).toMatch(/<div[^>]*role="separator"[^>]*tabindex="0"/)
+      expect(html).toContain('aria-valuenow=')
       expect(warn).not.toHaveBeenCalled()
     } finally {
       warn.mockRestore()

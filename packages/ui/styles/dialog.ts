@@ -1,4 +1,4 @@
-// shadcn base-vega `dialog` (test/fixtures/shadcn/dialog.json, fetched 2026-11-05). State is
+// shadcn base-vega `dialog` (packages/ui/test/fixtures/shadcn/dialog.json, fetched 2026-11-05). State is
 // styled with Base UI's `data-open` and `data-closed`. shadcn's `cn-font-heading` placeholder on
 // the title is left out: its CLI resolves it from the style item, which has no heading font here.
 

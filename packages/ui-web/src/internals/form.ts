@@ -53,7 +53,7 @@ export function provide(element: Element, key: string, value: Provided) {
 export function contextOf(element: Element, key: string, self = false): Provided | undefined {
   let node: Node | null = self ? element : parentOf(element)
   while (node) {
-    const found = node instanceof Element ? provided.get(node)?.get(key) : undefined
+    const found = node.nodeType === 1 ? provided.get(node as Element)?.get(key) : undefined
     if (found) return found
     node = parentOf(node)
   }
@@ -91,7 +91,9 @@ const attributeChanged = (record: MutationRecord) =>
   record.oldValue !== (record.target as Element).getAttribute(record.attributeName!)
 
 const parentOf = (node: Node): Node | null =>
-  node.parentNode instanceof ShadowRoot ? node.parentNode.host : node.parentNode
+  node.parentNode?.nodeType === 11
+    ? ((node.parentNode as ShadowRoot).host ?? node.parentNode)
+    : node.parentNode
 
 /** The keys of the Field, Form and labelable scope contexts. */
 export const FIELD = 'field'

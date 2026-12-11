@@ -1,7 +1,7 @@
 /*
  * Gray, one of shadcn/ui's base colors (MIT, see ../../NOTICE): light on `:root`, dark on `.dark`.
  * Values as shadcn's registry serves them (`r/colors/gray.json`, `cssVarsV4`), fetched 2026-11-06
- * (test/fixtures/shadcn/colors/gray.json). Pair with ../base.css.
+ * (packages/ui/test/fixtures/shadcn/colors/gray.json). Pair with ../base.css.
  */
 
 :root {

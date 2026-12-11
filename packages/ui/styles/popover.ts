@@ -1,4 +1,4 @@
-// shadcn base-vega `popover` (test/fixtures/shadcn/popover.json, fetched 2026-11-05). The popup
+// shadcn base-vega `popover` (packages/ui/test/fixtures/shadcn/popover.json, fetched 2026-11-05). The popup
 // keys on Base UI's `data-open`, `data-closed` and `data-side`.
 
 export const popoverContentPositionerClassName = 'isolate z-50'

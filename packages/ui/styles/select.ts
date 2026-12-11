@@ -1,4 +1,4 @@
-// shadcn base-vega `select` (test/fixtures/shadcn/select.json, fetched 2026-11-05). The popup's
+// shadcn base-vega `select` (packages/ui/test/fixtures/shadcn/select.json, fetched 2026-11-05). The popup's
 // `cn-menu-target` and `cn-menu-translucent` are placeholders shadcn's CLI resolves from its
 // style item, as `cn-font-heading` is; they are left out (10 · As built, BN-309).
 

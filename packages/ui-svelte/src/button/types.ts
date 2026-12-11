@@ -1,4 +1,5 @@
 import type { ActionDetails, ButtonClickDetails, ButtonState } from '@hamur/ui-core'
+import type { HTMLButtonAttributes } from 'svelte/elements'
 import type { PartProps } from '../internals/primitive.svelte'
 
 export type { ButtonState }
@@ -19,6 +20,8 @@ export interface ButtonProps extends PartProps<ButtonState> {
    * @default true
    */
   nativeButton?: boolean | undefined
+  /** The native button's `type`, such as `'submit'` in a form. */
+  type?: HTMLButtonAttributes['type']
   /**
    * An async function run on click, after `onclick`, with the click event and its details, which
    * carry a `signal`. While its promise is pending, the button has `data-pending` and

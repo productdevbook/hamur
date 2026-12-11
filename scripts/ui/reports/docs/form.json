@@ -345,6 +345,10 @@
             "reason": "inherited from @types/react, undocumented upstream"
           },
           {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
             "name": "onsubmit",
             "reason": "HTML attribute `onSubmit`, in the framework's case"
           }

@@ -257,7 +257,13 @@ const apiOf = (instance: Parameters<PartLife>[0]) => instance.api as unknown as 
  * `(file, index)` for each, keyed by the file. Vue wraps the slot it hands to a part, so the arity
  * is read from the function the consumer passed.
  */
-const listLife: PartLife = (instance, props) => {
+const listLife: PartLife<
+  {},
+  {
+    default?: (slot: { state: FileUploadListState }) => VNode[]
+    item?: (file: File, index: number) => VNode[]
+  }
+> = (instance, props) => {
   provide(ListKey, () => Boolean(props.rejected))
   const internal = getCurrentInstance()!
   const value = useState(instance, (state: { value: readonly File[] }) => state.value)

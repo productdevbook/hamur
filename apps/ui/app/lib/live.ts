@@ -15,8 +15,7 @@ import {
   type Fw,
   type PartData,
 } from './data'
-import type { PartProps } from './play'
-import { addToAngular } from './source'
+import type { PartProps } from './examples'
 
 export const NAMED_SCOPE = '@hamur'
 export const NAME = 'hamur'
@@ -36,66 +35,30 @@ export const byBoardOrder = <T extends { id: string }>(list: T[]) =>
 export const rootOf = (data: ComponentData, tree: { part: string; depth: number }[]) =>
   tree.find((t) => t.depth === 0)?.part ?? data.parts[0]?.name ?? ''
 
-/** What the preview gives the example: a listener on each of the Root's events. */
-interface RootPlan {
-  props: Record<string, PartProps>
-  /** Angular: the example compiled again with the listeners in its template. */
-  angular?: (Example: any) => Promise<any>
-}
-
-let angularMounts = 0
-
+/**
+ * What the preview gives the example's parts (`play('<Part>')`): a listener on each of the Root's
+ * events, under the name the library's examples take it by.
+ */
 export function rootPlan(
   data: ComponentData,
   root: string,
   fw: Fw,
   onEvent: (label: string, args: unknown[]) => void,
-): RootPlan {
+): Record<string, PartProps> {
   const part = data.parts.find((p) => p.name === root)
-  if (!part) return { props: {} }
-  const events = part.props.filter((p) => p.kind === 'event' && hasProp(p, fw))
-  if (fw === 'angular') {
-    return {
-      props: {},
-      async angular(Example: any) {
-        const meta = Example.__annotations__?.[0]
-        if (!meta?.template) return Example
-        const { Component } = await import('@angular/core')
-        const template = addToAngular(meta.template, data.component, (name) =>
-          name !== root
-            ? []
-            : events.flatMap((ev) => {
-                const channel = ev.frameworks.angular
-                return channel?.via === 'output'
-                  ? [`(${channel.name})="__pageEvent('${propName(ev, fw)}', $event)"`]
-                  : []
-              }),
-        )
-        class Page extends Example {
-          __pageEvent = (label: string, value: unknown) => onEvent(label, [value])
-        }
-        // A fresh selector per mount: a second subclass with the example's selector collides (NG0912).
-        Component({
-          ...meta,
-          selector: `${meta?.selector ?? 'page'}-page-${++angularMounts}`,
-          template,
-        })(Page)
-        return Page
-      },
-    }
-  }
+  if (!part) return {}
   const props: PartProps = {}
-  for (const ev of events) {
+  for (const ev of part.props.filter((p) => p.kind === 'event' && hasProp(p, fw))) {
     const channel = ev.frameworks[fw]
     const label = propName(ev, fw)
     const handler = (...args: unknown[]) => onEvent(label, args)
     if (fw === 'vue' && channel?.via === 'emit') {
       props[`on${channel.name[0].toUpperCase()}${channel.name.slice(1)}`] = handler
-    } else if (channel?.via === 'prop' || fw === 'react') {
+    } else if (channel?.via === 'prop' || channel?.via === 'output' || fw === 'react') {
       props[channel?.name ?? ev.name] = handler
     }
   }
-  return { props: { [root]: props } }
+  return { [root]: props }
 }
 
 /**

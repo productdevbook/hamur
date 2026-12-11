@@ -1,4 +1,4 @@
-// shadcn base-vega `card` (test/fixtures/shadcn/card.json, fetched 2026-11-05). `size="sm"` is
+// shadcn base-vega `card` (packages/ui/test/fixtures/shadcn/card.json, fetched 2026-11-05). `size="sm"` is
 // styled through `data-size` on the root. shadcn's `cn-font-heading` placeholder on the title is
 // left out, as in Dialog: no heading font ships with the tokens.
 

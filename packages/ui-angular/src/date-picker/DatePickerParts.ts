@@ -231,7 +231,7 @@ export class DatePickerPortal extends PopoverPortal {}
   exportAs: 'hamurDatePickerPositioner',
   providers: [
     providePopupPositioner(() => DatePickerPositioner),
-    provideDefaultInputs(DatePickerPositioner, { align: 'start' }),
+    provideDefaultInputs(PopoverPositioner, { align: 'start' }),
   ],
 })
 export class DatePickerPositioner extends PopoverPositioner {
