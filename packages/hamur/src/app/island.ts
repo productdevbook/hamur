@@ -154,9 +154,9 @@ const withoutCode = (name: string, rendered: string) =>
 
 /**
  * The default export of an island's reference module in the server bundle, which the build writes for an island whose every
- * use it read is `on="only"`: a function that throws when a library calls it, marked with `key` and `library` by `markIsland`.
+ * use it read is `on="only"`: a function that throws when a library calls it, which `markIsland` marks with its key and library.
  */
-export function referenceOnly(key: string, library?: string): () => never {
+export function referenceOnly(key: string): () => never {
   const name = key.startsWith(ISLANDS_DIR) ? key.slice(ISLANDS_DIR.length) : key
   const reference = (): never => {
     throw withoutCode(name, "as a component")
@@ -413,10 +413,10 @@ export function renderIsland(
     typeof component === "function" || (typeof component === "object" && component !== null)
       ? keys.get(component)?.entry
       : undefined
-  if (trigger !== "only" && referencesOnly.has(component as object)) throw withoutCode(name, `with on="${trigger}"`)
-  const render =
-    trigger === "only" ? undefined : library === page.library ? page.render : entry?.renderComponent?.bind(entry)
-  if (!render && trigger !== "only")
+  const reference = referencesOnly.has(component as object)
+  if (trigger !== "only" && reference) throw withoutCode(name, `with on="${trigger}"`)
+  const render = reference ? undefined : library === page.library ? page.render : entry?.renderComponent?.bind(entry)
+  if (!render && !reference)
     throw new DiagnosticError(
       "HAMUR_E3038",
       `Island ${name} is a ${library} island, but experimental.islandLibraries does not list ${library}`,
@@ -429,7 +429,7 @@ export function renderIsland(
     props: text,
   }
   let island: IslandRender = { uid, attributes: { ...attributes, ...kept } }
-  if (render) {
+  if (render && trigger !== "only") {
     const rendered = ({ html, head }: { html: string; head?: string }) => {
       if (head && !page.heads.includes(head)) page.heads.push(head)
       return html

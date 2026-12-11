@@ -444,7 +444,7 @@ const RENDER_IT = 'Render it with on="only", or import it in the file that rende
 
 test('a reference module renders with on="only" as the island\'s module does: the same attributes, no render, no library lookup', () => {
   const { app, calls } = islandPage()
-  const reference = markIsland(referenceOnly("islands/vue/Chart", "vue"), "islands/vue/Chart", "vue")
+  const reference = markIsland(referenceOnly("islands/vue/Chart"), "islands/vue/Chart", "vue")
   const island = renderIsland(app, "a", reference, { points: [1, 2] }, "only")
   expect(island.html).toBeUndefined()
   expect(island.attributes).toEqual({
@@ -465,19 +465,22 @@ test('an own-library reference module renders with on="only" under the page\'s l
   expect(renderIsland(app, "a", reference, { start: 1 }, "only").attributes.library).toBe("react")
 })
 
-test('an island with on="only" of a library the page does not list renders its element; one that renders fails', () => {
+test('an island with on="only" of a library the page\'s render does not hold fails, as one that renders does', () => {
   const { app } = islandPage()
   function Like() {}
   markIsland(Like, "islands/Like", "svelte")
-  expect(renderIsland(app, "a", Like, {}, "only").attributes.library).toBe("svelte")
-  expect(() => renderIsland(app, "b", Like, {}, "load")).toThrow(
-    diagnostic("HAMUR_E3038", "Island Like is a svelte island, but experimental.islandLibraries does not list svelte"),
-  )
+  for (const trigger of ["only", "load"] as const)
+    expect(() => renderIsland(app, trigger, Like, {}, trigger)).toThrow(
+      diagnostic(
+        "HAMUR_E3038",
+        "Island Like is a svelte island, but experimental.islandLibraries does not list svelte",
+      ),
+    )
 })
 
 test("a reference module rendered with a trigger that renders fails before anything renders", () => {
   const { app, calls } = islandPage()
-  const reference = markIsland(referenceOnly("islands/vue/Chart", "vue"), "islands/vue/Chart", "vue")
+  const reference = markIsland(referenceOnly("islands/vue/Chart"), "islands/vue/Chart", "vue")
   expect(() => renderIsland(app, "a", reference, {}, "visible")).toThrow(
     diagnostic("HAMUR_E3075", `${NO_CODE} with on="visible". ${RENDER_IT}`),
   )
@@ -488,7 +491,7 @@ test("a reference module rendered with a trigger that renders fails before anyth
 })
 
 test("a reference module called as a component fails", () => {
-  const reference = referenceOnly("islands/vue/Chart", "vue")
+  const reference = referenceOnly("islands/vue/Chart")
   expect(() => (reference as () => unknown)()).toThrow(
     diagnostic("HAMUR_E3075", `${NO_CODE} as a component. ${RENDER_IT}`),
   )

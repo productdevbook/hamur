@@ -227,7 +227,7 @@ export function islandReferenceServerFile(hamur: HamurContext, entry: IslandEntr
   const marked = [q(entry.key), ...(entry.library ? [q(entry.library)] : [])].join(", ")
   return writeGenerated(
     path,
-    `import { markIsland, referenceOnly } from ${q(importPath(path, ISLAND))};\nexport default markIsland(referenceOnly(${marked}), ${marked});\n`,
+    `import { markIsland, referenceOnly } from ${q(importPath(path, ISLAND))};\nexport default markIsland(referenceOnly(${q(entry.key)}), ${marked});\n`,
   )
 }
 
