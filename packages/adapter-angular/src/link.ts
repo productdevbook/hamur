@@ -13,6 +13,7 @@ import {
   input,
   numberAttribute,
   output,
+  type InputSignal,
   type Signal,
 } from "@angular/core"
 import { withoutBase } from "hamur/app"
@@ -75,7 +76,10 @@ const optionalBoolean = (value: unknown): boolean | undefined =>
   },
 })
 export class Link<T extends string = string> {
-  readonly to = input.required<CheckedTarget<T> | RouteLocation>({ alias: "hamurLink" })
+  // Written out so the published declaration keeps RouteLocation, which typegen fills in, instead of its expansion.
+  readonly to: InputSignal<CheckedTarget<T> | RouteLocation> = input.required<CheckedTarget<T> | RouteLocation>({
+    alias: "hamurLink",
+  })
   readonly replace = input(false, { transform: booleanAttribute })
   readonly prefetch = input<boolean | undefined, unknown>(undefined, { transform: optionalBoolean })
   readonly prefetchOn = input<PrefetchOn>()

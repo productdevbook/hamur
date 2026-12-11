@@ -1,4 +1,5 @@
 import { isUiFolder } from "../../scripts/lib/source.ts"
+import { publishedModules } from "../../scripts/published.ts"
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join, sep } from "node:path"
@@ -172,19 +173,18 @@ export interface Fixture {
   close(): Promise<void>
 }
 
+/** Links Hamur and every package of `packages/` into `root` as they are published (`scripts/published.ts`), with each adapter's dependencies. */
 export async function linkPackages(root: string): Promise<void> {
   const modules = join(root, "node_modules")
+  const published = await publishedModules()
   await mkdir(join(modules, "@hamur"), { recursive: true })
   const link = (target: string, path: string) => symlink(target, path).catch(() => {})
-  await link(join(REPO, "packages/hamur"), join(modules, "hamur"))
+  await link(join(published, "hamur"), join(modules, "hamur"))
   for (const dir of await readdir(join(REPO, "packages"))) {
     if (dir === "hamur" || isUiFolder(join(REPO, "packages", dir))) continue
-    if (!dir.startsWith("adapter-")) {
-      await link(join(REPO, "packages", dir), join(modules, "@hamur", dir))
-      continue
-    }
+    await link(join(published, "@hamur", dir), join(modules, "@hamur", dir))
+    if (!dir.startsWith("adapter-")) continue
     const adapter = join(REPO, "packages", dir)
-    await link(adapter, join(modules, "@hamur", dir))
     for (const entry of await readdir(join(adapter, "node_modules")).catch(() => [] as string[])) {
       // `typescript` is a peer of adapter-angular but tooling here: only an angular app gets it, below.
       if (entry === "@hamur" || entry === "hamur" || entry === "typescript" || entry.startsWith(".")) continue
