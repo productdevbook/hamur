@@ -91,6 +91,7 @@ describe("cloudflare", () => {
       const wrangler = JSON.parse(await readFile(join(app.root, ".output/wrangler.json"), "utf8"))
       expect(wrangler.no_bundle).toBe(true)
       expect(wrangler.find_additional_modules).toBe(true)
+      expect(wrangler.rules).toEqual([{ type: "ESModule", globs: ["**/*.mjs"] }])
       expect(await Bun.file(join(app.root, ".output/server/admin/index.mjs")).exists()).toBe(true)
       await loadsLazily(app)
     } finally {
