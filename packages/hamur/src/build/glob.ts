@@ -4,6 +4,7 @@ import { importsMatch } from "./imports.ts"
 import { position, parseFirst } from "./asset-url.ts"
 import { sha256Hex } from "./assets.ts"
 import type { HamurContext } from "./context.ts"
+import { islandOfFile, islandReferenceServerFile } from "./islands.ts"
 import { fromRealPath } from "./paths.ts"
 import { applyEdits, findCalls, mask, members, type Edit } from "./source-scan.ts"
 import type { ChainStep } from "./transform-chain.ts"
@@ -25,6 +26,8 @@ export interface GlobSpec {
   query: string
   base?: string
   exhaustive: boolean
+  /** The server build: each match is an island imported as its reference module, never its code. */
+  references?: true
 }
 
 /** A glob module the build registered; dev re-runs `source` through `refreshGlobs` when a matching file is added or removed. */
@@ -39,13 +42,15 @@ interface GlobState {
   records: Map<string, GlobRecord>
   /** Part of the transform cache key; `refreshGlobs` bumps it when a glob lists other files. */
   version: number
+  /** The ids of the globs whose matches the server build imports as their islands' reference modules. */
+  references: Set<string>
 }
 
 const states = new WeakMap<HamurContext, GlobState>()
 
 export function globState(hamur: HamurContext): GlobState {
   let state = states.get(hamur)
-  if (!state) states.set(hamur, (state = { records: new Map(), version: 0 }))
+  if (!state) states.set(hamur, (state = { records: new Map(), version: 0, references: new Set() }))
   return state
 }
 
@@ -87,8 +92,12 @@ function split(absolute: string): { cwd: string; glob: string } {
   return { cwd: parts.slice(0, at).join("/") || "/", glob: parts.slice(at).join("/") }
 }
 
-/** The module text of one glob: the listing is taken when this runs. */
-export async function globSource(hamur: HamurContext, importer: string, spec: GlobSpec): Promise<string> {
+/** The files one glob matches, each with its key, in the order of their keys: the listing is taken when this runs. */
+export async function globFiles(
+  hamur: HamurContext,
+  importer: string,
+  spec: GlobSpec,
+): Promise<Array<[string, string]>> {
   const { buildDir, outputDir } = hamur.options
   const form = (text: string) => resolveForm(hamur, importer, text.replace(/^!/, ""))!
   const positive = spec.patterns.filter((pattern) => !pattern.startsWith("!"))
@@ -118,10 +127,16 @@ export async function globSource(hamur: HamurContext, importer: string, spec: Gl
       }
     } catch {}
   }
-  const entries = [...found].sort(([, a], [, b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return [...found].sort(([, a], [, b]) => (a < b ? -1 : a > b ? 1 : 0))
+}
+
+/** The module text of one glob: the listing is taken when this runs. */
+export async function globSource(hamur: HamurContext, importer: string, spec: GlobSpec): Promise<string> {
+  const entries = await globFiles(hamur, importer, spec)
   const imports: string[] = []
   const lines = entries.map(([file, key], index) => {
-    const specifier = JSON.stringify(file + spec.query)
+    const island = spec.references ? islandOfFile(hamur, file) : undefined
+    const specifier = JSON.stringify(island ? islandReferenceServerFile(hamur, island) : file + spec.query)
     const pick = spec.import === undefined ? "" : JSON.stringify(spec.import)
     if (!spec.eager)
       return `  ${JSON.stringify(key)}: () => import(${specifier})${pick ? `.then((m) => m[${pick}])` : ""},`
@@ -131,17 +146,18 @@ export async function globSource(hamur: HamurContext, importer: string, spec: Gl
   return `${imports.join("\n")}${imports.length ? "\n" : ""}export default {\n${lines.join("\n")}${lines.length ? "\n" : ""}};\n`
 }
 
-/**
- * Every `import.meta.glob(patterns, options?)` call becomes the default import of its glob module, registered
- * through `register`. A call the scanner cannot read as literals fails the build in the format of a build call-site error. `undefined` when nothing changes.
- */
-export async function rewriteGlobs(
-  code: string,
-  file: string,
-  jsx: boolean,
-  hamur: HamurContext,
-  register: (record: GlobRecord) => Promise<string>,
-): Promise<string | undefined> {
+/** One `import.meta.glob(…)` call: its offsets, what it asks for and the id of its glob module. */
+export interface GlobCall {
+  start: number
+  close: number
+  spec: GlobSpec
+  id: string
+}
+
+const globId = (shown: string, spec: GlobSpec) => `#hamur/glob/${sha256Hex(JSON.stringify([shown, spec]))}`
+
+/** Every `import.meta.glob(patterns, options?)` call of `code`. A call the scanner cannot read as literals fails in the format of a build call-site error. */
+export function readGlobCalls(code: string, file: string, jsx: boolean, hamur: HamurContext): GlobCall[] {
   const { rootDir } = hamur.options
   const masked = mask(code, { jsx })
   const calls = findCalls(masked, ["import\\.meta\\.glob"])
@@ -152,7 +168,6 @@ export async function rewriteGlobs(
     if (!calls.some((call) => mention.index >= call.start && mention.index <= call.close))
       throw fail(mention.index, UNREADABLE)
   }
-  if (!calls.length) return undefined
   const LITERALS = "import.meta.glob takes string literals"
   const text = (start: number, end: number) => {
     const raw = code.slice(start, end)
@@ -165,9 +180,7 @@ export async function rewriteGlobs(
     if (!parsed || parsed.quasis.length !== 1) throw fail(at, LITERALS)
     return { at, value: parsed.quasis[0]! }
   }
-  const edits: Edit[] = []
-  const locals = new Map<string, { local: string; specifier: string }>()
-  for (const call of calls) {
+  return calls.map((call) => {
     const args = members(masked, call.open, call.close)
     if (args.length < 1 || args.length > 2) throw fail(call.start, LITERALS)
     const first = text(args[0]!.start, args[0]!.end)
@@ -216,7 +229,30 @@ export async function rewriteGlobs(
         }
       }
     }
-    const id = `#hamur/glob/${sha256Hex(JSON.stringify([shown, spec]))}`
+    return { start: call.start, close: call.close, spec, id: globId(shown, spec) }
+  })
+}
+
+/**
+ * Every `import.meta.glob(patterns, options?)` call becomes the default import of its glob module, registered
+ * through `register`; a call whose id is in `references` imports its matches' reference modules. A call the scanner cannot read as literals fails the build in the format of a build call-site error. `undefined` when nothing changes.
+ */
+export async function rewriteGlobs(
+  code: string,
+  file: string,
+  jsx: boolean,
+  hamur: HamurContext,
+  register: (record: GlobRecord) => Promise<string>,
+  references?: ReadonlySet<string>,
+): Promise<string | undefined> {
+  const calls = readGlobCalls(code, file, jsx, hamur)
+  if (!calls.length) return undefined
+  const shown = fromRealPath([hamur.options.rootDir])(file)
+  const edits: Edit[] = []
+  const locals = new Map<string, { local: string; specifier: string }>()
+  for (const call of calls) {
+    const spec: GlobSpec = references?.has(call.id) ? { ...call.spec, references: true } : call.spec
+    const id = spec === call.spec ? call.id : globId(shown, spec)
     const specifier = await register({ id, importer: file, spec, source: () => globSource(hamur, file, spec) })
     if (!locals.has(id)) locals.set(id, { local: `__hamurGlob${locals.size}`, specifier })
     edits.push({ start: call.start, end: call.close + 1, text: locals.get(id)!.local })
@@ -284,6 +320,7 @@ export function globStep(hamur: HamurContext): ChainStep {
     code: CALL,
     version: () => state.version,
     sees: (path, namespace, loaded) => namespace === "file" && (loaded ? COMPILED : FROM_DISK).test(path),
-    transform: (code, { path, loader }) => rewriteGlobs(code, path, loader !== "ts", hamur, register),
+    transform: (code, { path, loader, target }) =>
+      rewriteGlobs(code, path, loader !== "ts", hamur, register, target === "server" ? state.references : undefined),
   }
 }

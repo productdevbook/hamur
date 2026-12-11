@@ -11,7 +11,7 @@ import { ScanError } from "../scan/pages.ts"
 import { createRouteRules } from "../shared/route-rules.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
-import { importPath } from "./paths.ts"
+import { importPath, realPath } from "./paths.ts"
 import { sourceDirs } from "./layers.ts"
 import { writeGenerated } from "./server-only-pages.ts"
 
@@ -216,6 +216,29 @@ export function islandServerFile(hamur: HamurContext, entry: IslandEntry): strin
   const path = join(islandServerDir(hamur), `${entry.name.replace(/\//g, "__")}-server.js`)
   const contents = `import component from ${q(importPath(path, entry.file))};\n${library ? `import * as library from ${q(importPath(path, Bun.resolveSync(library.serverEntry, hamur.options.rootDir)))};\n` : ""}import { markIsland } from ${q(importPath(path, ISLAND))};\nexport default markIsland(component, ${q(entry.key)}${second});\n`
   return writeGenerated(path, contents)
+}
+
+/**
+ * The island's reference module of the server build, `<buildDir>/islands/<name with / as __>-reference.js`: its key and library,
+ * no code, for an import whose every use is `on="only"`.
+ */
+export function islandReferenceServerFile(hamur: HamurContext, entry: IslandEntry): string {
+  const path = join(islandServerDir(hamur), `${entry.name.replace(/\//g, "__")}-reference.js`)
+  const marked = [q(entry.key), ...(entry.library ? [q(entry.library)] : [])].join(", ")
+  return writeGenerated(
+    path,
+    `import { markIsland, referenceOnly } from ${q(importPath(path, ISLAND))};\nexport default markIsland(referenceOnly(${marked}), ${marked});\n`,
+  )
+}
+
+const islandsByFile = new WeakMap<IslandEntry[], Map<string, IslandEntry>>()
+
+/** The island whose file is `file`, by its real path. */
+export function islandOfFile(hamur: HamurContext, file: string): IslandEntry | undefined {
+  const islands = hamur.islands ?? []
+  let byFile = islandsByFile.get(islands)
+  if (!byFile) islandsByFile.set(islands, (byFile = new Map(islands.map((entry) => [realPath(entry.file), entry]))))
+  return byFile.get(realPath(file))
 }
 
 export function islandServerDir(hamur: HamurContext): string {
