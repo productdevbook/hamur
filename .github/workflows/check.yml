@@ -54,7 +54,7 @@ jobs:
             echo "main's tree $tree passed check on a pull request"
             tested=true
           else
-            # Else the commit of main its pull request's head passed on: what main changed since then runs again.
+            # Else find the commit of main on which the pull request's head passed; only what main changed since runs again.
             head=$(gh api "repos/$REPO/commits/$SHA/pulls" -q '[.[] | select(.merged_at != null)][0].head.sha // empty') || head=""
             last='[.artifacts[] | select(.workflow_run.repository_id != null and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].workflow_run.id // empty'
             run=""
