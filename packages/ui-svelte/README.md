@@ -499,14 +499,14 @@ and `playing` are also `$bindable`.
 `docs/design/log/as-built/531-svelte.md`): `Root`, `Panel` and `Separator` (`src/splitter/parts/`,
 the public types are `src/splitter/types.ts`). The primitive's controller registers the Panels and
 the Separators from their `bind`, in DOM order, so the server and the hydration render each Separator
-static and each Panel from its props: its entry in `value` or `defaultValue`, else a percent
+from the Panel before it and each Panel from its props: its entry in `value` or `defaultValue`, else a percent
 `defaultSize`, else the Root's `fallbackShare`. A Svelte Root cannot see the Panels among its
 children, so each Panel registers when it renders (`useSplitterPanel`) and the Root's `fallbackShare`
 is what the Panels so far leave of 100, shared among those without a size (`getSplitterFallbackShare`
 over the Panels rendered so far): the server and the first client render agree, and a Panel after
 them that has no size changes the share on the client only. A px `defaultSize` renders
 `flex: 0 0 <length>` until the first measurement. After mount the controller resolves the layout and
-the Separators become widgets. The Root's `value` is `$bindable`.
+the Separators' values. The Root's `value` is `$bindable`.
 `breadcrumb` is not in upstream; the spec is `docs/design/log/breadcrumb.md` and the neutral suite
 `tests/ui/src/breadcrumb/`. The parts are generated over dom's `breadcrumbPrimitive`
 (`bun scripts/ui/gen-parts.ts breadcrumb --framework svelte`, BN-529,

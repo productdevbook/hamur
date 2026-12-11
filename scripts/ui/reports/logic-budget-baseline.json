@@ -4304,7 +4304,7 @@
         "eventKey": 0
       },
       "solid": {
-        "lines": 403,
+        "lines": 421,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,

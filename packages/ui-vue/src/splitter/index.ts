@@ -193,8 +193,8 @@ export const SplitterRoot: WithProps<
 export const SplitterPanel = parts.Panel
 
 /**
- * The line between two panels that resizes them: a focusable separator once the panels around it
- * are known, static before.
+ * The line between two panels that resizes them: a focusable separator from the server on, with
+ * the values of the panel before it until the panels around it are known.
  * Renders a `<div>` element.
  */
 export const SplitterSeparator = parts.Separator

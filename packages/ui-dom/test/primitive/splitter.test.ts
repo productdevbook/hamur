@@ -52,6 +52,48 @@ describe('splitterPrimitive in the DOM', () => {
     expect(other.style.flex).toBe('70 1 0px')
   })
 
+  it('makes a Separator a widget from the Panel rendered before it while the parts are not known', () => {
+    const instance = create({ fallbackShare: 65 })
+    render(instance, 'panel', { key: 'a', defaultSize: 35, minSize: 20, 'aria-label': 'Files' })
+    const separator = render(instance, 'separator', { key: 's' })
+    render(instance, 'panel', { key: 'b', minSize: 30 })
+    expect(separator.getAttribute('role')).toBe('separator')
+    expect(separator.getAttribute('tabindex')).toBe('0')
+    expect(separator.getAttribute('aria-valuenow')).toBe('35')
+    expect(separator.getAttribute('aria-valuemin')).toBe('20')
+    expect(separator.getAttribute('aria-valuemax')).toBe('100')
+    expect(separator.getAttribute('aria-valuetext')).toBe('35%')
+    expect(separator.getAttribute('aria-label')).toBe('Files')
+    expect(separator.hasAttribute('aria-controls')).toBe(false)
+  })
+
+  it('gives the second Separator to render the Panel rendered second', () => {
+    const instance = create({ defaultValue: { a: 20, b: 50, c: 30 } })
+    render(instance, 'panel', { key: 'a' })
+    render(instance, 'separator', { key: 's1' })
+    render(instance, 'panel', { key: 'b', 'aria-label': 'Editor', maxSize: 60 })
+    const second = render(instance, 'separator', { key: 's2' })
+    render(instance, 'panel', { key: 'c' })
+    expect(second.getAttribute('aria-valuenow')).toBe('50')
+    expect(second.getAttribute('aria-valuemax')).toBe('60')
+    expect(second.getAttribute('aria-label')).toBe('Editor')
+  })
+
+  it('keeps a Separator static while the parts are not known when it is disabled, its primary Panel comes after it, or no Panel came before it', () => {
+    const disabled = create({ disabled: true })
+    render(disabled, 'panel', { key: 'a' })
+    const off = render(disabled, 'separator', { key: 's' })
+    expect(off.hasAttribute('tabindex')).toBe(false)
+    expect(off.hasAttribute('aria-valuenow')).toBe(false)
+    const after = create()
+    render(after, 'panel', { key: 'a' })
+    const next = render(after, 'separator', { key: 's', primaryPanel: 'after' })
+    expect(next.hasAttribute('tabindex')).toBe(false)
+    const alone = render(create(), 'separator', { key: 's' })
+    expect(alone.getAttribute('role')).toBe('separator')
+    expect(alone.hasAttribute('tabindex')).toBe(false)
+  })
+
   it('makes the Separator a widget named after its primary Panel once the parts are known', async () => {
     const { separator } = layout({ defaultValue: { a: 30, b: 70 } })
     await flush()

@@ -1086,9 +1086,27 @@ const splitterState = () => ({
   dragging: undefined as unknown,
   /** Raised each time the registered parts or their props change. */
   order: 0,
-  /** The runtime, once the api made it. */
-  box: { runtime: undefined } as { runtime: SplitterRuntime | undefined },
+  /** The runtime, once the api made it, and the parts as the renderer renders them before it. */
+  box: {
+    runtime: undefined,
+    rendered: { panels: new Map(), separators: new Map() },
+  } as SplitterBox,
 })
+
+interface RenderedPanel {
+  size: number
+  input: SplitterPanelInput
+  label: { label?: string | undefined; labelledBy?: string | undefined }
+}
+
+interface SplitterBox {
+  runtime: SplitterRuntime | undefined
+  /**
+   * Until the parts are registered (the server, the render that hydrates): each Panel's size,
+   * limits and name, and each Separator's position, in the order the renderer first renders them.
+   */
+  rendered: { panels: Map<string, RenderedPanel>; separators: Map<unknown, number> }
+}
 
 interface SplitterView {
   readonly value: SplitterValue
@@ -1096,7 +1114,7 @@ interface SplitterView {
   readonly measured: boolean
   readonly dragging: unknown
   readonly order: number
-  readonly box: { runtime: SplitterRuntime | undefined }
+  readonly box: SplitterBox
 }
 
 export interface SplitterPanelPartProps {
@@ -1405,23 +1423,74 @@ function panelModel(state: SplitterView, options: SplitterOptions, props: Splitt
     options.fallbackShare
   const metrics = state.measured ? (state.box.runtime?.controller.getMetrics() ?? null) : null
   const collapsed = isSplitterPanelCollapsed(size, resolveSplitterPanelConstraints(input, metrics))
+  if (state.order === 0) {
+    state.box.rendered.panels.set(key, {
+      size,
+      input,
+      label: { label: props['aria-label'], labelledBy: props['aria-labelledby'] },
+    })
+  }
   return { input, size, collapsed, pending }
 }
 
-/** A Separator's values and its primary Panel, `null` while it is static. */
+interface SeparatorModel {
+  values: SplitterSeparatorValues
+  panelId: string | undefined
+  panelLabel: { label?: string | undefined; labelledBy?: string | undefined } | undefined
+}
+
+/** A Separator's values and its primary Panel's id and name, `null` while it is static. */
 function separatorModel(
   state: SplitterView,
   options: SplitterOptions,
   props: SplitterSeparatorPartProps,
-) {
+): SeparatorModel | null {
   const { order, value, measured } = state
   void [value, measured, options.disabled, options.orientation, props.disabled, props.primaryPanel]
+  if (order === 0) return renderedSeparatorModel(state, options, props)
   const runtime = state.box.runtime
-  const entry = order > 0 ? runtime?.separators.get(props.key) : undefined
+  const entry = runtime?.separators.get(props.key)
   const values = entry ? runtime!.controller.getSeparatorValues(entry.element) : null
   if (!values) return null
   const primary = runtime!.orderedPanels[values.panel]
-  return { values, primary }
+  return {
+    values,
+    panelId: primary?.element.id || undefined,
+    panelLabel: primary ? panelLabel(primary) : undefined,
+  }
+}
+
+const OPEN_PANEL = /* @__PURE__ */ resolveSplitterPanelConstraints(panelInput({}), null)
+
+/**
+ * A Separator's values before the parts are registered (the server and the render that hydrates
+ * it), from what the renderer rendered before it, which every renderer has rendered by then: the
+ * `n`th Separator sits after Panel `n`, its primary Panel, at the size that Panel renders, and
+ * the Panels after it are taken as one without limits until the controller knows them. One whose
+ * primary Panel comes after it stays static until then.
+ */
+function renderedSeparatorModel(
+  state: SplitterView,
+  options: SplitterOptions,
+  props: SplitterSeparatorPartProps,
+): SeparatorModel | null {
+  const { panels, separators } = state.box.rendered
+  if (!separators.has(props.key)) separators.set(props.key, separators.size)
+  const index = separators.get(props.key)!
+  const before = [...panels.values()].slice(0, index + 1)
+  if (options.disabled || props.disabled || props.primaryPanel === 'after') return null
+  if (before.length <= index) return null
+  const rest = Math.max(100 - before.reduce((total, panel) => total + panel.size, 0), 0)
+  const values = getSplitterSeparatorValues({
+    sizes: [...before.map((panel) => panel.size), rest],
+    constraints: [
+      ...before.map((panel) => resolveSplitterPanelConstraints(panel.input, null)),
+      OPEN_PANEL,
+    ],
+    index,
+    primaryPanel: 'before',
+  })
+  return { values, panelId: undefined, panelLabel: before[index]!.label }
 }
 
 /**
@@ -1429,8 +1498,9 @@ function separatorModel(
  * `separator` slots with `SplitterController`, which the api makes and the Root's `bind`
  * connects. The parts register through their `bind`; after each change of them the api sorts them
  * into document order, raises `order` and syncs the layout. A Panel's size is the value, its
- * props or the renderer's `fallbackShare`, as the server renders; a Separator is a widget once it
- * sits between two registered Panels.
+ * props or the renderer's `fallbackShare`, as the server renders; a Separator is a widget from the
+ * server on, with the values of the Panel rendered before it until the parts are registered, and
+ * static once registered where it does not sit between two Panels.
  */
 export const splitterPrimitive = /* @__PURE__ */ definePrimitive({
   name: 'splitter',
@@ -1548,9 +1618,9 @@ export const splitterPrimitive = /* @__PURE__ */ definePrimitive({
               step: (options as SplitterOptions).step,
               locale: (options as SplitterOptions).locale,
               getAriaValueText: props.getAriaValueText,
-              panelId: model?.primary?.element.id || undefined,
+              panelId: model?.panelId,
               named: Boolean(own['aria-label'] || own['aria-labelledby']),
-              panelLabel: model?.primary ? panelLabel(model.primary) : undefined,
+              panelLabel: model?.panelLabel,
             })
             const out: Record<string, string | undefined> = { tabindex: undefined, ...own }
             for (const [name, value] of Object.entries({ tabindex: tabIndex, ...aria })) {

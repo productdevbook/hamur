@@ -807,7 +807,10 @@ panel's name). `test/splitter.test.ts` drives the controller on jsdom elements w
 through a minimal adapter. `splitterPrimitive` and `splitterTags` (BN-531) are Splitter as a
 primitive, with `SplitterController` as its runtime: the keyed `panel` and `separator` parts
 register through their `bind`, and the renderer passes `getSplitterFallbackShare` of the Panels it
-renders as the internal `fallbackShare` option. A part's release and the bind of the part that
+renders as the internal `fallbackShare` option. Until the parts are registered (the server, the
+render that hydrates) each Separator is a widget with the values of the Panel rendered before it,
+in render order, the Panels after it taken as one without limits (static when its `primaryPanel`
+is `after`). A part's release and the bind of the part that
 takes its place a microtask later lay out as one change (`missing` alone), and `sync` does not rely
 on the renderer holding the first layout's `initialize` write. `docs/design/log/as-built/531-core.md`
 says how a renderer wires each part.
