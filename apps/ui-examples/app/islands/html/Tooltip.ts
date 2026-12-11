@@ -1,4 +1,4 @@
 import { webIsland } from '../../web-island'
 import source from './Tooltip.html?raw'
 
-export default webIsland(source, { '@hamur/ui-web/tooltip': () => import('@hamur/ui-web/tooltip') })
+export default await webIsland(source, { '@hamur/ui-web/tooltip': () => import('@hamur/ui-web/tooltip') })

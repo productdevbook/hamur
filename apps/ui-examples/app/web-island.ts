@@ -1,8 +1,9 @@
 /**
  * An html example as an island. The example is the file a reader writes, `<File>.html`: its markup,
  * then a `<script type="module">` that imports `@hamur/ui-web` entries and sets the markup up. The
- * island renders the markup on the server and runs the script when it hydrates; `entries` loads
- * every entry the script imports.
+ * island renders the markup on the server, with the attributes its elements write when they upgrade
+ * (`renderFragment`), and runs the script when it hydrates; `entries` loads every entry the script
+ * imports, on the server before the island renders. The wrapper awaits the island it exports.
  *
  * A file the markup names, such as `<video src="../../assets/clip.webm">`, is written as a reader
  * would write it, relative to the `.html` file. The wrapper imports the file, which gives its served
@@ -42,7 +43,7 @@ function scoped(host: ParentNode): Document {
   })
 }
 
-export function webIsland(source: string, entries: Entries, assets: Assets = {}) {
+export async function webIsland(source: string, entries: Entries, assets: Assets = {}) {
   const match = SCRIPT.exec(source)
   const markup = Object.entries(assets).reduce(
     (text, [path, url]) => text.replaceAll(`"${path}"`, `"${url}"`),
@@ -56,8 +57,15 @@ export function webIsland(source: string, entries: Entries, assets: Assets = {})
     if (!entry) throw new Error(`The web example imports ${specifier}, which its island does not load.`)
     return entry()
   }
+  let rendered = markup
+  if (typeof document === 'undefined') {
+    const { renderFragment } = await import('@hamur/ui-web/server')
+    for (const [, , specifier] of imports) await load(specifier!)
+    for (const [, , specifier] of body.matchAll(/__load\((['"])(.+?)\1\)/g)) await load(specifier!)
+    rendered = renderFragment(markup)
+  }
   return defineIsland({
-    render: () => markup,
+    render: () => rendered,
     hydrate(el) {
       void (async () => {
         const bindings = new Map<string, unknown>([[LOAD, load]])

@@ -1,6 +1,6 @@
 import { webIsland } from '../../web-island'
 import source from './NumberField.html?raw'
 
-export default webIsland(source, {
+export default await webIsland(source, {
   '@hamur/ui-web/number-field': () => import('@hamur/ui-web/number-field'),
 })

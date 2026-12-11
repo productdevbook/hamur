@@ -1,4 +1,4 @@
 import { webIsland } from '../../web-island'
 import source from './Toolbar.html?raw'
 
-export default webIsland(source, { '@hamur/ui-web/toolbar': () => import('@hamur/ui-web/toolbar') })
+export default await webIsland(source, { '@hamur/ui-web/toolbar': () => import('@hamur/ui-web/toolbar') })
