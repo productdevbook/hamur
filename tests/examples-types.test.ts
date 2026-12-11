@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { cp, mkdir, mkdtemp, readdir, realpath, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { publishedModules } from "../scripts/published.ts"
 
 const EXAMPLES = join(import.meta.dir, "../examples")
 const names = [
@@ -26,7 +27,7 @@ async function run(cwd: string, cmd: string[]) {
   return { output: stdout + stderr, code }
 }
 
-// A fresh clone: the example's sources without `.hamur`, with the installed packages linked in.
+// A fresh clone: the example's sources without `.hamur`, with the installed packages linked in, Hamur's as published.
 async function copyExample(name: string): Promise<string> {
   const source = join(EXAMPLES, name)
   const dir = join(parent, `${name}-${crypto.randomUUID().slice(0, 8)}`)
@@ -36,8 +37,15 @@ async function copyExample(name: string): Promise<string> {
   })
   const modules = join(dir, "node_modules")
   await mkdir(modules)
-  for (const entry of await readdir(join(source, "node_modules")))
-    await symlink(await realpath(join(source, "node_modules", entry)), join(modules, entry))
+  const published = await publishedModules()
+  for (const entry of await readdir(join(source, "node_modules"))) {
+    if (entry === "hamur") await symlink(join(published, "hamur"), join(modules, entry))
+    else if (entry === "@hamur") {
+      await mkdir(join(modules, entry))
+      for (const name of await readdir(join(source, "node_modules", entry)))
+        await symlink(join(published, entry, name), join(modules, entry, name))
+    } else await symlink(await realpath(join(source, "node_modules", entry)), join(modules, entry))
+  }
   return dir
 }
 
