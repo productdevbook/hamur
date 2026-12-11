@@ -1,0 +1,157 @@
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
+import { availableParallelism } from "node:os"
+import { basename, join } from "node:path"
+import { packageDirs, readPackageJson } from "./lib/source.ts"
+import { angularPartial, copySources, declarations, isScript, writeAngularFiles } from "./release.ts"
+
+const ROOT = join(import.meta.dir, "..")
+const CACHE = join(ROOT, "node_modules/.cache/hamur-published")
+const SHIPPED = ["src", "bin", "templates", "skills"]
+const INPUTS = ["bun.lock", "scripts/release.ts", "scripts/published.ts", "scripts/lib/source.ts"]
+const STALE_LOCK_MS = 15 * 60_000
+
+type Json = Record<string, any>
+
+function filesBelow(dir: string): string[] {
+  if (!existsSync(dir)) return []
+  return (readdirSync(dir, { recursive: true }) as string[])
+    .filter((file) => !file.split(/[\\/]/).includes("node_modules") && statSync(join(dir, file)).isFile())
+    .sort()
+}
+
+/** A hash of everything the declarations and the published manifests are made from. */
+export function inputHash(root = ROOT): string {
+  const hash = new Bun.CryptoHasher("sha1")
+  const add = (file: string) => {
+    hash.update(file.slice(root.length))
+    hash.update(readFileSync(file))
+  }
+  for (const file of INPUTS) if (existsSync(join(root, file))) add(join(root, file))
+  for (const file of filesBelow(join(root, "tsconfig"))) add(join(root, "tsconfig", file))
+  for (const dir of packageDirs(root)) {
+    if (existsSync(join(dir, "package.json"))) add(join(dir, "package.json"))
+    for (const sub of ["src", "bin"]) for (const file of filesBelow(join(dir, sub))) add(join(dir, sub, file))
+  }
+  return hash.digest("hex").slice(0, 16)
+}
+
+/** `pkg.exports` as published: a script entry gets its declaration as `types` and keeps its source as the runtime target. */
+function publishedExports(exports: Record<string, unknown>, out: string): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(exports).map(([key, value]) => {
+      if (typeof value !== "string" || !isScript(value)) return [key, value]
+      const types = `./dist/types/${value.slice(2).replace(/\.[jt]sx?$/, ".d.ts")}`
+      return [key, existsSync(join(out, types)) ? { types, default: value } : value]
+    }),
+  )
+}
+
+/** The package's own `node_modules`, without the workspace's `hamur` and `@hamur/*`: those resolve to the published siblings. */
+function linkDependencies(dir: string, out: string): void {
+  const modules = join(dir, "node_modules")
+  if (!existsSync(modules)) return
+  for (const entry of readdirSync(modules)) {
+    if (entry === "hamur" || entry === "@hamur" || entry.startsWith(".")) continue
+    const names = entry.startsWith("@") ? readdirSync(join(modules, entry)).map((name) => `${entry}/${name}`) : [entry]
+    for (const name of names) {
+      mkdirSync(join(out, "node_modules", name, ".."), { recursive: true })
+      symlinkSync(realpathSync(join(modules, name)), join(out, "node_modules", name))
+    }
+  }
+}
+
+async function publishPackage(root: string, dir: string, out: string): Promise<void> {
+  const pkg = readPackageJson(dir) as Json
+  if (!pkg?.exports) {
+    symlinkSync(dir, out)
+    return
+  }
+  mkdirSync(out, { recursive: true })
+  const isCore = pkg.name === "hamur"
+  const angular = await angularPartial(dir, pkg)
+  if (angular) copySources(dir, out, isCore)
+  for (const entry of SHIPPED)
+    if (existsSync(join(dir, entry)) && !existsSync(join(out, entry))) symlinkSync(join(dir, entry), join(out, entry))
+  await declarations(root, dir, join(out, "dist"), isCore)
+  if (angular) writeAngularFiles(angular, dir, out)
+  linkDependencies(dir, out)
+  writeFileSync(
+    join(out, "package.json"),
+    `${JSON.stringify({ ...pkg, exports: publishedExports(pkg.exports, out) }, null, 2)}\n`,
+  )
+}
+
+async function build(root: string, target: string): Promise<void> {
+  const modules = join(target, "node_modules")
+  mkdirSync(join(modules, "@hamur"), { recursive: true })
+  const dirs = packageDirs(root)
+  let next = 0
+  const worker = async () => {
+    while (next < dirs.length) {
+      const dir = dirs[next++]!
+      const name = basename(dir)
+      await publishPackage(root, dir, name === "hamur" ? join(modules, "hamur") : join(modules, "@hamur", name))
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, worker))
+}
+
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
+
+async function ensure(root: string): Promise<string> {
+  const hash = inputHash(root)
+  const target = join(CACHE, hash)
+  const modules = join(target, "node_modules")
+  const lock = `${target}.lock`
+  mkdirSync(CACHE, { recursive: true })
+  for (;;) {
+    if (existsSync(modules)) return modules
+    try {
+      mkdirSync(lock)
+    } catch {
+      const held = statSync(lock, { throwIfNoEntry: false })
+      if (held && Date.now() - held.mtimeMs > STALE_LOCK_MS) rmSync(lock, { recursive: true, force: true })
+      await sleep(500)
+      continue
+    }
+    const scratch = `${target}.${process.pid}`
+    try {
+      rmSync(scratch, { recursive: true, force: true })
+      await build(root, scratch)
+      renameSync(scratch, target)
+      for (const entry of readdirSync(CACHE))
+        if (entry !== hash && /^[0-9a-f]{16}$/.test(entry)) rmSync(join(CACHE, entry), { recursive: true, force: true })
+    } finally {
+      rmSync(scratch, { recursive: true, force: true })
+      rmSync(lock, { recursive: true, force: true })
+    }
+  }
+}
+
+let built: Promise<string> | undefined
+
+/**
+ * The `node_modules` folder of every package of `packages/` as it is published: each script export resolves its types to the
+ * declarations the release emits and runs its source; an Angular package carries its partial compile. Built once for the
+ * current sources, keyed by their hash, and shared by every test process.
+ */
+export function publishedModules(): Promise<string> {
+  return (built ??= ensure(ROOT))
+}
+
+if (import.meta.main) {
+  const start = performance.now()
+  const modules = await publishedModules()
+  console.log(`published packages in ${modules} (${((performance.now() - start) / 1000).toFixed(1)} s)`)
+}
