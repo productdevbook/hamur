@@ -17,9 +17,18 @@
         >Finance</hamur-overflow-list-item
       >
       <hamur-overflow-list-item class="overflow-list-chip" value="People">People</hamur-overflow-list-item>
-      <hamur-overflow-list-indicator class="overflow-list-indicator"
-        ><button type="button" class="button" id="more"></button
-      ></hamur-overflow-list-indicator>
+      <hamur-overflow-list-indicator class="overflow-list-indicator">
+        <hamur-menu>
+          <hamur-menu-trigger
+            ><button type="button" class="button" id="more"></button
+          ></hamur-menu-trigger>
+          <hamur-menu-portal>
+            <hamur-menu-positioner side-offset="6">
+              <hamur-menu-popup class="menu" id="hidden-items"></hamur-menu-popup>
+            </hamur-menu-positioner>
+          </hamur-menu-portal>
+        </hamur-menu>
+      </hamur-overflow-list-indicator>
     </hamur-overflow-list>
   </div>
   <p class="muted" id="hidden">Nothing hidden</p>
@@ -29,19 +38,46 @@
   hamur-overflow-list {
     display: flex;
   }
+
+  hamur-menu-popup,
+  hamur-menu-item {
+    display: block;
+  }
 </style>
 
 <script type="module">
-  import '@hamur/ui-web/overflow-list'
-
-  // The Indicator holds your trigger; the root's `hiddenitemschange` event lists the hidden Items.
+  // The Indicator holds your trigger. `onHiddenItemsChange` lists the hidden Items; it is set before
+  // the element is defined so that it also gets the first list, which the row measures on definition.
   const list = document.querySelector('#teams')
   const more = document.querySelector('#more')
-  list.addEventListener('hiddenitemschange', (event) => {
-    const values = event.detail.value.map((item) => item.value)
-    more.textContent = `${values.length} more`
-    document.querySelector('#hidden').textContent = values.length
-      ? `Hidden: ${values.join(', ')}`
+  const portal = document.querySelector('hamur-menu-portal')
+  let hidden = []
+
+  // The menu's content is in the page only while it is open: the items are written as it mounts.
+  const fill = () => {
+    const popup = portal.querySelector('#hidden-items')
+    if (!popup || popup.dataset.items === hidden.join()) return
+    popup.dataset.items = hidden.join()
+    popup.replaceChildren(
+      ...hidden.map((value) => {
+        const item = document.createElement('hamur-menu-item')
+        item.className = 'menu-item'
+        item.textContent = value
+        return item
+      }),
+    )
+  }
+  new MutationObserver(fill).observe(portal, { childList: true, subtree: true })
+
+  list.onHiddenItemsChange = (items) => {
+    hidden = items.map((item) => item.value)
+    more.textContent = `${hidden.length} more`
+    more.setAttribute('aria-label', `${hidden.length} more items`)
+    document.querySelector('#hidden').textContent = hidden.length
+      ? `Hidden: ${hidden.join(', ')}`
       : 'Nothing hidden'
-  })
+    fill()
+  }
+  await import('@hamur/ui-web/menu')
+  await import('@hamur/ui-web/overflow-list')
 </script>

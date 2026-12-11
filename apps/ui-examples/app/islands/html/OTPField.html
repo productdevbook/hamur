@@ -32,7 +32,7 @@
   import '@hamur/ui-web/otp-field'
   import '@hamur/ui-web/separator'
 
-  const code = document.querySelector('#otp-code')
+  const code = document.querySelector('hamur-otp-field')
   const state = document.querySelector('#state')
   code.addEventListener('valuechange', (event) => {
     state.textContent = `${event.detail.value.length} of 6 digits`

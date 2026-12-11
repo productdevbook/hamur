@@ -28,6 +28,7 @@
 
   for (const button of document.querySelectorAll('.toolbar-button'))
     button.addEventListener('click', () => {
+      if (button.getAttribute('aria-disabled') === 'true') return
       document.querySelector('#state').textContent = button.dataset.name
     })
 </script>

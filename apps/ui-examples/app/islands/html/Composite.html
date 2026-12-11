@@ -1,6 +1,5 @@
 <div class="stack">
   <hamur-composite
-    id="formatting"
     class="toolbar"
     role="toolbar"
     aria-label="Text formatting"
@@ -18,10 +17,15 @@
 <script type="module">
   import '@hamur/ui-web/composite'
 
-  document.querySelector('#formatting').addEventListener('click', (event) => {
-    const item = event.target.closest('hamur-composite-item')
+  const toolbar = document.querySelector('hamur-composite')
+  const press = (item) => {
     if (item && !item.hasAttribute('disabled')) {
       document.querySelector('#last').textContent = item.textContent
     }
+  }
+  toolbar.addEventListener('click', (event) => press(event.target.closest('hamur-composite-item')))
+  // An item is a custom element with the button role, so Enter and Space press it as a button does.
+  toolbar.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') press(event.target.closest('hamur-composite-item'))
   })
 </script>

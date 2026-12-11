@@ -1,4 +1,4 @@
-<hamur-field class="field">
+<hamur-field name="statement" class="field">
   <hamur-field-label><label>Statement month</label></hamur-field-label>
   <hamur-month-picker locale="en-US" today="2026-11-07">
     <hamur-month-picker-control class="date-field date-picker-control">
@@ -12,7 +12,16 @@
           <hamur-month-picker-calendar class="calendar">
           <div class="calendar-header">
             <hamur-calendar-prev-button><button class="calendar-nav">‹</button></hamur-calendar-prev-button>
-            <hamur-calendar-heading class="calendar-heading"></hamur-calendar-heading>
+            <div class="calendar-caption">
+              <hamur-calendar-heading class="calendar-heading"></hamur-calendar-heading>
+              <hamur-calendar-view-trigger>
+                <button class="calendar-view-trigger">
+                  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                    <path d="M2.5 4.5 6 8l3.5-3.5" />
+                  </svg>
+                </button>
+              </hamur-calendar-view-trigger>
+            </div>
             <hamur-calendar-next-button><button class="calendar-nav">›</button></hamur-calendar-next-button>
           </div>
           <hamur-calendar-month-grid><table class="calendar-grid"></table></hamur-calendar-month-grid>

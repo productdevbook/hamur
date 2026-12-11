@@ -1,9 +1,10 @@
+<hamur-field name="graduation" class="field">
+<hamur-field-label><label>Graduation year</label></hamur-field-label>
 <hamur-year-calendar
   class="calendar"
   locale="en-US"
   today="2026-11-07"
-  aria-label="Graduation year"
-  value="2026"
+  max="2026"
 >
   <div class="calendar-header">
     <hamur-year-calendar-prev-button
@@ -18,8 +19,10 @@
     ><table class="calendar-grid"></table
   ></hamur-year-calendar-year-grid>
 </hamur-year-calendar>
+</hamur-field>
 
 <script type="module">
+  import '@hamur/ui-web/field'
   import '@hamur/ui-web/year-calendar'
 
   // The grid renders its own rows; the example's classes go on the elements it renders.
