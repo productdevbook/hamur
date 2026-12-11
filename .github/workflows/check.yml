@@ -53,6 +53,17 @@ jobs:
           if [ -n "$tree" ] && [ "$(gh api "repos/$REPO/actions/artifacts?name=tested-tree-$tree&per_page=100" -q "$own" 2>/dev/null || echo 0)" -gt 0 ]; then
             echo "main's tree $tree passed check on a pull request"
             tested=true
+          else
+            # Else the commit of main its pull request's head passed on: what main changed since then runs again.
+            head=$(gh api "repos/$REPO/commits/$SHA/pulls" -q '[.[] | select(.merged_at != null)][0].head.sha // empty') || head=""
+            last='[.artifacts[] | select(.workflow_run.repository_id != null and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].workflow_run.id // empty'
+            run=""
+            if [ -n "$head" ]; then run=$(gh api "repos/$REPO/actions/artifacts?name=tested-head-$head&per_page=100" -q "$last") || run=""; fi
+            if [ -n "$run" ] && gh run download "$run" -R "$REPO" -n "tested-head-$head" -D "$RUNNER_TEMP/tested" &&
+              base=$(cat "$RUNNER_TEMP/tested/tested-base") && git fetch --quiet --depth=1 origin "$base"; then
+              echo "the head $head of this push's pull request passed check on $base of main"
+              tested="since:$base"
+            fi
           fi
           echo "tested=$tested" >> "$GITHUB_OUTPUT"
       # The last green commit and not the previous one, so that a small change after a red commit still runs what is red.
@@ -69,7 +80,7 @@ jobs:
       - id: select
         env:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || steps.green.outputs.base }}
-          TESTED: ${{ steps.find.outputs.tested == 'true' && 'tested' || '' }}
+          TESTED: ${{ steps.find.outputs.tested == 'true' && 'tested' || steps.find.outputs.tested != 'false' && steps.find.outputs.tested || '' }}
         run: bun scripts/select-checks.ts "$BASE" "$TESTED" | tee -a "$GITHUB_OUTPUT"
 
   static:
@@ -553,12 +564,20 @@ jobs:
           fi
           tree=$(gh api "repos/$REPO/git/commits/$SHA" -q .tree.sha)
           echo "$tree" > tested-tree
+          gh api "repos/$REPO/git/commits/$SHA" -q '.parents[0].sha' > tested-base
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
       - if: steps.tree.outputs.tree != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tested-tree-${{ steps.tree.outputs.tree }}
           path: tested-tree
+          retention-days: 14
+      # The commit of main the pull request's head passed on, for the gate of its push to main.
+      - if: steps.tree.outputs.tree != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-head-${{ github.event.pull_request.head.sha }}
+          path: tested-base
           retention-days: 14
 
   metrics:
