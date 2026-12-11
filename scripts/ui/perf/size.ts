@@ -414,15 +414,17 @@ export async function measureSizes() {
  * Separator targets of 2026-11-13 (React 2,349, Vue 2,138) having been accepted over by decision 84;
  * a rise that moves a floor past it is a decision to take, not a drift. A framework whose renderer
  * is not built yet has no entry. `kernel` (`floor/kernel.ts`) is the same primitive through the
- * kernel and `bindPart` alone.
+ * kernel and `bindPart` alone. Angular's and the web's ceilings were raised to 12,800 and 12,500 B
+ * when their elements began to take the nodes the server rendered (Angular's hydration keeps the
+ * elements a part adds, the web's parts adopt the server's attributes): +406 and +226 B on a floor.
  */
 const FLOORS: { column: string; file: string; ceiling: number }[] = [
   { column: 'next-react', file: 'react.tsx', ceiling: 10750 },
   { column: 'vue', file: 'vue.ts', ceiling: 11000 },
   { column: 'svelte', file: 'svelte.ts', ceiling: 11300 },
-  { column: 'angular', file: 'angular.ts', ceiling: 12500 },
+  { column: 'angular', file: 'angular.ts', ceiling: 12800 },
   { column: 'solid', file: 'solid.tsx', ceiling: 11050 },
-  { column: 'web', file: 'web.ts', ceiling: 12250 },
+  { column: 'web', file: 'web.ts', ceiling: 12500 },
 ]
 const KERNEL_FLOOR = { file: 'kernel.ts', target: 1500 }
 

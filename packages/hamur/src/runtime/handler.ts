@@ -608,6 +608,8 @@ export interface AppHandlerOptions {
   /** The static step asks `env.ASSETS.fetch` for a GET or HEAD, where `files` is absent: the cloudflare preset with a non-empty `assets.run_worker_first`. */
   assetsBinding?: boolean
   errorPage?: unknown
+  /** Imports the module of `errorPage` on the first error page instead, so a server starts without it. */
+  loadErrorPage?: () => Promise<{ default?: unknown }>
   /** `app/redirect.<ext>`, rendered for the redirect pages the prerender writes. */
   redirectPage?: unknown
   serverRoutes?: LazyServerRoute[]
@@ -1184,6 +1186,7 @@ export function createAppHandler({
   files,
   assetsBinding = false,
   errorPage,
+  loadErrorPage,
   redirectPage,
   serverRoutes: builtServerRoutes = [],
   serverComponents = new Map(),
@@ -6201,6 +6204,10 @@ export function createAppHandler({
     return copy
   }
 
+  let loadedErrorPage: Promise<unknown> | undefined
+  const errorPageOf = (): Promise<unknown> =>
+    loadErrorPage ? (loadedErrorPage ??= loadErrorPage().then((module) => module.default)) : Promise.resolve(errorPage)
+
   async function errorResponse(url: URL, raw: unknown, event: HamurEvent, routed: boolean): Promise<Response> {
     const asked = pageAsks.get(event)
     if (asked) {
@@ -6217,15 +6224,17 @@ export function createAppHandler({
       ...(stack ? { stack } : {}),
     }
     await hooks.callHook("page:error", error).catch((hookError) => report(hookError, event, "hook", { handled: false }))
-    if (errorPage !== undefined) {
+    if (errorPage !== undefined || loadErrorPage) {
       try {
-        return await standaloneResponse(url, event, {
-          tree: errorTree(errorPage, dev ? error : withoutStack(error), props, async () => {}),
-          error,
-          props,
-          status: error.status,
-          statusText: wireStatusText(error),
-        })
+        const page = await errorPageOf()
+        if (page !== undefined)
+          return await standaloneResponse(url, event, {
+            tree: errorTree(page, dev ? error : withoutStack(error), props, async () => {}),
+            error,
+            props,
+            status: error.status,
+            statusText: wireStatusText(error),
+          })
       } catch (renderError) {
         await report(renderError, event, "error-page", { masked: { status: error.status, message: error.message } })
       }

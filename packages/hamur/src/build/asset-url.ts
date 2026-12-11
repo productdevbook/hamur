@@ -71,6 +71,8 @@ export async function rewriteAssetUrls(
   jsx: boolean,
   scope: AssetUrlScope,
 ): Promise<string | undefined> {
+  // Only a call whose base is import.meta.url is rewritten, and that needs "meta" in the code.
+  if (!code.includes("meta")) return undefined
   const { hamur, url, warn } = scope
   const { rootDir } = hamur.options
   const masked = mask(code, { jsx })

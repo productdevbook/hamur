@@ -1,14 +1,28 @@
 /** Shiki, loaded on first use, with a dark and a light theme at once (switched by CSS). */
-import type { HighlighterGeneric } from 'shiki'
+import type { HighlighterCore } from 'shiki/core'
 
 const THEME = 'vitesse-black'
 const LANGS = ['tsx', 'vue', 'svelte', 'typescript', 'css', 'html'] as const
-let highlighter: Promise<HighlighterGeneric<any, any>> | undefined
+let highlighter: Promise<HighlighterCore> | undefined
 
 const LIGHT = 'github-light-high-contrast'
 const load = () =>
-  (highlighter ??= import('shiki').then(({ createHighlighter }) =>
-    createHighlighter({ themes: [THEME, LIGHT], langs: [...LANGS] }),
+  (highlighter ??= Promise.all([
+    import('shiki/core'),
+    import('shiki/engine/oniguruma'),
+  ]).then(([{ createHighlighterCore }, { createOnigurumaEngine }]) =>
+    createHighlighterCore({
+      themes: [import('shiki/themes/vitesse-black.mjs'), import('shiki/themes/github-light-high-contrast.mjs')],
+      langs: [
+        import('shiki/langs/tsx.mjs'),
+        import('shiki/langs/vue.mjs'),
+        import('shiki/langs/svelte.mjs'),
+        import('shiki/langs/typescript.mjs'),
+        import('shiki/langs/css.mjs'),
+        import('shiki/langs/html.mjs'),
+      ],
+      engine: createOnigurumaEngine(import('shiki/wasm')),
+    }),
   ))
 
 /**

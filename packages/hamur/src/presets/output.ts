@@ -812,6 +812,15 @@ export async function keepHomeSlash(hamur: HamurContext, handling: unknown): Pro
   if (!decided) await Bun.write(file, `${text}${text === "" || text.endsWith("\n") ? "" : "\n"}${home} ${bare} 200\n`)
 }
 
+/** The rule that uploads the server's `.mjs` modules beside `server/index.mjs`. Wrangler's default rules match no JavaScript file, so `find_additional_modules` alone uploads the entry only. */
+export const SERVER_MODULE_RULE = { type: "ESModule", globs: ["**/*.mjs"] }
+
+/** The app's `rules`, then `SERVER_MODULE_RULE` unless the app has an `ESModule` rule of its own. */
+export function moduleRules(own: unknown): unknown[] {
+  const rules = Array.isArray(own) ? own : []
+  return rules.some((rule) => isRecord(rule) && rule.type === "ESModule") ? rules : [...rules, SERVER_MODULE_RULE]
+}
+
 /** `.output/wrangler.json` for `wrangler deploy`: the app's `wrangler.json`, `.jsonc` or `.toml` with the preset's keys over it, and `.wrangler/deploy/config.json` pointing at it. */
 export async function finalizeCloudflare(hamur: HamurContext): Promise<void> {
   await rateLimitInMemory(hamur, "cloudflare")
@@ -839,7 +848,7 @@ export async function finalizeCloudflare(hamur: HamurContext): Promise<void> {
     compatibility_date: compatibilityDate(own),
     compatibility_flags: compatibilityFlags(hamur, flags),
     no_bundle: true,
-    ...(branched ? { find_additional_modules: true } : {}),
+    ...(branched ? { find_additional_modules: true, rules: moduleRules(own.rules) } : {}),
     assets,
     ...cronTriggers(hamur, own),
     ...taskQueue(own, platformQueue(hamur)),

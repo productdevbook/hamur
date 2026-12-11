@@ -322,7 +322,7 @@ function exportEntries(dir: string, pkg: Json): Entry[] {
   return [...entries, ...runtimeInputs(dir, pkg)]
 }
 
-const isScript = (file: string) => /\.[jt]sx?$/.test(file) && !file.endsWith(".svelte.ts")
+export const isScript = (file: string) => /\.[jt]sx?$/.test(file) && !file.endsWith(".svelte.ts")
 
 function targetOf(pkg: Json, key: string): "bun" | "browser" {
   if (RUNTIME_KEYS.test(key)) return "browser"
@@ -390,7 +390,7 @@ type AngularFiles = Map<string, { code: string; types?: string }>
  * links; the adapter's own `compilePartial` runs `NgtscProgram` in `compilationMode: "partial"`. A module with an `./angular`
  * export is compiled by the adapter's program, with the Angular the adapter installs.
  */
-async function angularPartial(pkgDir: string, pkg: Json): Promise<AngularFiles | undefined> {
+export async function angularPartial(pkgDir: string, pkg: Json): Promise<AngularFiles | undefined> {
   if (!pkg.peerDependencies?.["@angular/compiler-cli"] && !pkg.exports?.["./angular"]) return undefined
   const adapter = existsSync(join(pkgDir, "src/compile.ts")) ? pkgDir : join(dirname(pkgDir), "adapter-angular")
   const { compilePartial } = (await import(join(adapter, "src/compile.ts"))) as {
@@ -400,7 +400,7 @@ async function angularPartial(pkgDir: string, pkg: Json): Promise<AngularFiles |
 }
 
 /** An app's build reads `src/` and Angular's compiler reads the declarations: both get what the partial compile wrote. */
-function writeAngularFiles(compiled: AngularFiles, pkgDir: string, publishDir: string): void {
+export function writeAngularFiles(compiled: AngularFiles, pkgDir: string, publishDir: string): void {
   for (const [file, { code, types }] of compiled) {
     const rel = relative(realpathSync(pkgDir), file)
     if (!types) fail(`The partial compile of ${basename(pkgDir)} wrote no declarations for ${rel}`)
@@ -565,7 +565,7 @@ export function declarationPasses(root: string, pkgDir: string, isCore: boolean)
   ]
 }
 
-async function declarations(root: string, pkgDir: string, outdir: string, isCore: boolean): Promise<void> {
+export async function declarations(root: string, pkgDir: string, outdir: string, isCore: boolean): Promise<void> {
   const scratch = mkdtempSync(join(tmpdir(), "hamur-dts-"))
   const config = join(root, `tsconfig.release-${basename(pkgDir)}.json`)
   try {
@@ -617,7 +617,7 @@ function copyComponents(pkgDir: string, outdir: string): void {
 }
 
 /** An adapter's `src/test/` holds the repo's browser test scripts; the core's is `hamur/test`, which ships. */
-function copySources(pkgDir: string, publishDir: string, isCore: boolean): void {
+export function copySources(pkgDir: string, publishDir: string, isCore: boolean): void {
   const filter = (source: string) => !/\.(?:test|spec)\.[jt]sx?$/.test(source) && basename(source) !== "node_modules"
   const published = (source: string) => {
     const path = relative(join(pkgDir, "src"), source)

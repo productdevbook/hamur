@@ -34,6 +34,7 @@ import {
   durableObjects,
   socketObjectConfig,
   globsIntersect,
+  moduleRules,
   workerFirstPatterns,
 } from "./output.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
@@ -320,6 +321,15 @@ describe("an app-level wrangler config", () => {
     await app.write("wrangler.json", "{")
     await expect(rebuild()).rejects.toThrow("Cannot parse wrangler.json")
   })
+})
+
+test("moduleRules adds the .mjs rule after the app's rules, unless the app has an ESModule rule", () => {
+  const esm = { type: "ESModule", globs: ["**/*.mjs"] }
+  expect(moduleRules(undefined)).toEqual([esm])
+  const text = { type: "Text", globs: ["**/*.md"] }
+  expect(moduleRules([text])).toEqual([text, esm])
+  const own = { type: "ESModule", globs: ["**/*.js"] }
+  expect(moduleRules([text, own])).toEqual([text, own])
 })
 
 describe("the paths of an app-level wrangler config", () => {

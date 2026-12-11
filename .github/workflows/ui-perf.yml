@@ -4,24 +4,14 @@ name: ui perf
 # entry's gzip more than 1% over its baseline, a floor over its ceiling or a development message in production) and the page
 # size budget (`scripts/ui/perf/page-size.ts --check` against `scripts/ui/reports/page-size-baseline.json`: exit 1 on a set's
 # gzip more than 1% over its ceiling).
+#
+# A pull request starts it through `gate`, not through a `paths` filter: GitHub reads only the first 300 changed files
+# against a filter, so a pull request that changes thousands of files starts nothing when the paths it reads sort after
+# them.
 
 on:
   pull_request:
     branches: [main]
-    paths:
-      - "packages/ui-core/**"
-      - "packages/ui-dom/**"
-      - "packages/ui-react/**"
-      - "packages/ui-vue/**"
-      - "packages/ui-svelte/**"
-      - "packages/ui-solid/**"
-      - "packages/ui-angular/**"
-      - "packages/ui-web/**"
-      - "scripts/ui/perf/**"
-      - "scripts/ui/reports/page-size-baseline.json"
-      - "scripts/ui/reports/size-baseline.json"
-      - "scripts/ui/reports/size-accepted.json"
-      - ".github/workflows/ui-perf.yml"
   schedule:
     - cron: "0 4 * * *"
   workflow_dispatch:
@@ -37,7 +27,37 @@ env:
   TZ: UTC
 
 jobs:
+  gate:
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-2x4
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.paths.outputs.run }}
+    steps:
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          run=true
+          if [ "$EVENT" = pull_request ]; then
+            reads='^(packages/ui-(core|dom|react|vue|svelte|solid|angular|web)/|scripts/ui/perf/|scripts/ui/reports/(page-size-baseline|size-baseline|size-accepted)\.json$|\.github/workflows/ui-perf\.yml$)'
+            if git diff --name-only --no-renames HEAD^1 HEAD | grep -Eq "$reads"; then
+              echo "the pull request changes a path ui perf reads"
+            else
+              echo "the pull request changes no path ui perf reads"
+              run=false
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   size:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on:
       - nscloud-ubuntu-24.04-amd64-8x16-with-cache
       - nscloud-cache-tag-hamur-public

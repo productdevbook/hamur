@@ -19,6 +19,7 @@ The build writes a Worker and `.output/wrangler.json`, with the assets binding f
   hamur.json
   wrangler.json              your wrangler config merged with the preset's keys
   server/index.mjs           the Worker module: fetch, scheduled, queue, email, tail
+  server/<id>/index.mjs      with build.serverBundles: a branch, and server/chunks/*.mjs the code it shares
   public/                    served by the assets binding; below app.baseURL, such as public/app/ for "/app/"
 .wrangler/deploy/config.json  points a plain `wrangler deploy` at .output/wrangler.json
 ```
@@ -54,7 +55,7 @@ The build selects it when `WORKERS_CI` is set, unless `--preset`, `preset` or `H
 
 The levels are the `features` of the preset: `hamur build` warns or fails when the app uses a feature the preset does not run (see [Preset features](/deploy#preset-features)).
 
-Your own Worker settings go in a `wrangler.json`, `wrangler.jsonc` or `wrangler.toml` in the app root (first found in that order): `kv_namespaces`, `vars`, `d1_databases`, `routes` and the rest. The build merges that file into `.output/wrangler.json`. Never edit `.output/wrangler.json`: every build rewrites it. The preset owns `main`, `no_bundle`, `assets.directory`, `assets.binding` and `assets.not_found_handling`, and sets them over your file. `compatibility_flags` is the union of your flags and `nodejs_compat`; `name` is yours, or the project's name when you give none.
+Your own Worker settings go in a `wrangler.json`, `wrangler.jsonc` or `wrangler.toml` in the app root (first found in that order): `kv_namespaces`, `vars`, `d1_databases`, `routes` and the rest. The build merges that file into `.output/wrangler.json`. Never edit `.output/wrangler.json`: every build rewrites it. The preset owns `main`, `no_bundle`, `assets.directory`, `assets.binding` and `assets.not_found_handling`, and sets them over your file; with `build.serverBundles` it also sets `find_additional_modules` and adds a rule to your `rules` (see [Size and startup](/deploy/presets/cloudflare#size-and-startup)). `compatibility_flags` is the union of your flags and `nodejs_compat`; `name` is yours, or the project's name when you give none.
 
 @include samples/wrangler.jsonc
 
@@ -91,6 +92,14 @@ The build adds up the `.map` files of `.output/server/` and, past either limit, 
 - `upload_source_maps` in your own wrangler config is kept as written and the build does not measure: `true` uploads the maps and fails the deploy when they are over a limit, `false` never uploads them.
 
 The size Cloudflare counts is of the encoded map, a few percent smaller than the file, so a map just over 60 MiB on disk can be one Cloudflare would take; set `upload_source_maps: true` to try it. The limit on the Worker itself is separate: 64 MiB uncompressed, with no compressed limit.
+
+## Size and startup
+
+Cloudflare counts every module the Worker uploads toward the 64 MiB, and refuses a Worker whose global scope takes more than 1 second to parse and run ([source](https://developers.cloudflare.com/workers/platform/limits/)). Without `build.serverBundles` the Worker is the one module `server/index.mjs`, and a dynamic `import()` stays inside it: the imported code runs only on first use, but it is uploaded and parsed with the rest. Either way, a `?raw` import, a JSON file and an `import.meta.glob` of them are part of the Worker's size whether or not they load lazily; data the server reads at run time belongs in storage (`cloudflare-kv`, `cloudflare-r2`) instead. The error page module (`app/error.tsx`) is imported on the first error page, so what it imports does not run at startup.
+
+With `build.serverBundles`, each branch is `server/<id>/index.mjs`, loaded on the first request that needs it, and the code it shares is in `server/chunks/`. Wrangler's default rules upload no JavaScript module beside the entry, so `.output/wrangler.json` sets `find_additional_modules: true` and adds `{ "type": "ESModule", "globs": ["**/*.mjs"] }` after your own `rules`, unless one of them is already an `ESModule` rule.
+
+`hamur build --analyze` shows what each package adds to the server. `wrangler check startup --config .output/wrangler.json` prints the size Wrangler uploads and writes a CPU profile of the Worker's startup.
 
 ## Compatibility date
 
