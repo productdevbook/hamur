@@ -37,6 +37,8 @@ import { FileUpload } from '../../src/file-upload'
 import { FloatingPanel } from '../../src/floating-panel'
 import { FocusTrap } from '../../src/focus-trap'
 import { Form } from '../../src/form'
+import { EmojiPicker } from '../../src/emoji-picker'
+import { emojiFixture } from '../../../ui-core/test/emoji-picker-fixture'
 import { GridList } from '../../src/grid-list'
 import { ImageCropper } from '../../src/image-cropper'
 import { InfiniteScroll } from '../../src/infinite-scroll'
@@ -2465,6 +2467,22 @@ export const compositions: Record<string, Composition> = {
         </For>
         <TagGroup.Empty>No filters</TagGroup.Empty>
       </TagGroup.Root>
+    ),
+  },
+  EmojiPicker: {
+    covers: ['emoji-picker'],
+    render: () => (
+      <EmojiPicker.Root data={emojiFixture} emojiVersion={15} columns={5} virtualized={false}>
+        <EmojiPicker.Search />
+        <EmojiPicker.Viewport>
+          <EmojiPicker.Empty>No results</EmojiPicker.Empty>
+          <EmojiPicker.List />
+        </EmojiPicker.Viewport>
+        <EmojiPicker.SkinTone>
+          <EmojiPicker.SkinToneItem value="none" />
+          <EmojiPicker.SkinToneItem value="dark" />
+        </EmojiPicker.SkinTone>
+      </EmojiPicker.Root>
     ),
   },
   GridList: {

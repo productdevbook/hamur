@@ -38,6 +38,8 @@ import { MeterGroup } from '../../src/meter-group'
 import { ProgressGroup } from '../../src/progress-group'
 import { QrCode } from '../../src/qr-code'
 import { AgentAvatar } from '../../src/agent-avatar'
+import { EmojiPicker, EmojiPickerListContent } from '../../src/emoji-picker'
+import { emojiFixture } from '../../../ui-core/test/emoji-picker-fixture'
 import { NavigationMenu } from '../../src/navigation-menu'
 import { NumberField } from '../../src/number-field'
 import { OTPField } from '../../src/otp-field'
@@ -704,6 +706,20 @@ export const compositions: Record<string, Type<unknown>> = {
       <canvas hamurAgentAvatarFace></canvas>
     </div>
     <p>after</p>`,
+  ),
+  'emoji-picker': root(
+    [EmojiPicker, EmojiPickerListContent],
+    `
+    <div hamurEmojiPickerRoot [data]="data" [emojiVersion]="15" [columns]="5" [virtualized]="false">
+      <input hamurEmojiPickerSearch />
+      <div hamurEmojiPickerViewport>
+        <div hamurEmojiPickerEmpty>No results</div>
+        <div hamurEmojiPickerList></div>
+      </div>
+      <button hamurEmojiPickerSkinToneItem value="dark"></button>
+    </div>
+    <p>after</p>`,
+    { data: emojiFixture },
   ),
   timer: root(
     [Timer],
