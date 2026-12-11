@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { selectChecks, type Job } from "./select-checks.ts"
+import { selectAfterPullRequest, selectChecks, type Job } from "./select-checks.ts"
 
 const REPO = join(import.meta.dir, "..")
 const LIGHT: Job[] = [
@@ -88,6 +88,31 @@ test("a change to the large app's generator runs its tests in check and browser"
 test("a change to the tests runs every test and publishes no preview", () => {
   expect(selectChecks(["tests/browser/hmr.test.ts"])).toEqual({ skip: ["preview"], tests: [] })
   expect(selectChecks(["tests/cli.test.ts", "README.md"])).toEqual({ skip: ["preview"], tests: [] })
+})
+
+const TESTED: Job[] = ["static", "check", "packed", "workerd", "wrangler-dev", "conformance", "browser", "webkit"]
+
+test("after a pull request passed on a base main has not changed since, main runs none of the jobs it passed", () => {
+  const { skip } = selectAfterPullRequest(everything, [])
+  expect(skip).toEqual(expect.arrayContaining(TESTED))
+  expect(skip).not.toContain("check-macos")
+  expect(skip).not.toContain("metrics")
+})
+
+test("after a pull request passed, main runs again only what its own changes since that base select", () => {
+  expect(selectAfterPullRequest(everything, ["apps/web/content/03-routing.md"])).toEqual({
+    skip: TESTED.filter((job) => LIGHT.includes(job)),
+    tests: selectChecks(["apps/web/content/03-routing.md"]).tests,
+  })
+  expect(selectAfterPullRequest(everything, ["packages/ui-react/src/dialog/index.ts"]).skip).toEqual(
+    TESTED.filter((job) => LIGHT.includes(job)),
+  )
+  expect(selectAfterPullRequest(everything, ["packages/hamur/src/index.ts"])).toEqual(everything)
+})
+
+test("not knowing what main changed since the pull request's base runs what main's own selection runs", () => {
+  const sinceGreen = selectChecks(["README.md"])
+  expect(selectAfterPullRequest(sinceGreen, undefined)).toEqual(sinceGreen)
 })
 
 const listed = Bun.spawnSync(["git", "ls-files", "-z", "packages", "tests", "bench"], { cwd: REPO })

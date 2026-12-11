@@ -134,15 +134,38 @@ export function selectChecks(paths: readonly string[] | undefined): Selection {
   return { skip, tests: [...new Set([...own, "apps/web", ...rules.flatMap((rule) => rule!.tests!)])].sort() }
 }
 
+/**
+ * What a push to main runs when its pull request's head passed every job on `base` of main: the jobs of `TESTED` only
+ * for the paths main changed since (`sinceBase`), the others as `sinceGreen` selects them. `undefined` paths run what
+ * `sinceGreen` runs.
+ */
+export function selectAfterPullRequest(sinceGreen: Selection, sinceBase: readonly string[] | undefined): Selection {
+  if (!sinceBase) return sinceGreen
+  const again: Selection = sinceBase.length ? selectChecks(sinceBase) : { skip: [...TESTED], tests: [] }
+  const skip = [...new Set<Job>([...sinceGreen.skip, ...TESTED.filter((job) => again.skip.includes(job))])]
+  return { skip, tests: [...again.tests] }
+}
+
 /** The paths that differ between two commits, with both names of a renamed file; `undefined` when git cannot tell. */
-function changedPaths(base: string): string[] | undefined {
-  const diff = Bun.spawnSync(["git", "diff", "--name-only", "--no-renames", "-z", base, "HEAD", "--"])
+function changedPaths(base: string, head = "HEAD"): string[] | undefined {
+  const diff = Bun.spawnSync(["git", "diff", "--name-only", "--no-renames", "-z", base, head, "--"])
   return diff.exitCode === 0 ? diff.stdout.toString().split("\0").filter(Boolean) : undefined
 }
 
 if (import.meta.main) {
+  // `tested`: main's tree passed check on a pull request. `since:<commit>`: the pull request's head passed it on that
+  // commit of main, and main changed since; with `base`, the last green commit of main, both are compared with HEAD^1.
   const [base, tested] = process.argv.slice(2)
-  const { skip, tests } = selectChecks(base ? changedPaths(base) : undefined)
+  const sinceGreen = selectChecks(base ? changedPaths(base) : undefined)
+  const prBase = tested?.startsWith("since:") ? tested.slice("since:".length) : undefined
+  const sinceBase =
+    prBase && base
+      ? [changedPaths(prBase, "HEAD^1"), changedPaths(base, "HEAD^1")].reduce<string[] | undefined>(
+          (all, paths) => (all && paths ? [...new Set([...all, ...paths])] : undefined),
+          [],
+        )
+      : undefined
+  const { skip, tests } = prBase ? selectAfterPullRequest(sinceGreen, sinceBase) : sinceGreen
   // The few selected tests fill one shard.
   const shards = tests.length ? [1] : SHARDS
   const skipped = tested === "tested" ? [...new Set<Job>([...skip, ...TESTED])] : skip
