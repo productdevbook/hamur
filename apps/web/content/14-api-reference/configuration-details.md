@@ -569,6 +569,14 @@ Default: `false`.
 
 `//# allFunctionsCalledOnLoad` on the entry, layout and page chunks. See [Build output](/build-output#buildcompilehints).
 
+### `build.sourcemap`
+
+Default: unset (`"linked"` in `hamur dev`).
+
+- `"none"`, `"linked"` or `"external"` covers the client and the server bundle with their sources; `{ client?, server?, serverSources? }` sets each side.
+- `client` defaults to `"none"`. `server` defaults to `"linked"` on `bun` and `cloudflare` and `"none"` on the other presets. `serverSources` defaults to `false`, which writes every `sourcesContent` entry of a server map as `null`.
+- A server map asked for on a preset that deploys none is not written, with `HAMUR_W2124`. See [Build output](/build-output#buildsourcemap).
+
 ### `build.sourcemapIgnoreList`
 
 Default: `true`.
