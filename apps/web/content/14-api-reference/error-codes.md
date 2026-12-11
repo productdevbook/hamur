@@ -755,6 +755,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2120](/errors/HAMUR_E2120) | HAMUR_ORIGIN is not an origin |  |
 | [HAMUR_E2121](/errors/HAMUR_E2121) | HAMUR_APP_CDN_URL is not an absolute URL |  |
 | [HAMUR_E2122](/errors/HAMUR_E2122) | A prerendered page's file is missing beside a server bundle that left the page out |  |
+| [HAMUR_W2123](/errors/HAMUR_W2123) | The server's source maps are larger than Cloudflare takes |  |
 
 ## Client and shared app code (3001 – 3999)
 

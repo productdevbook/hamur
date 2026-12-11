@@ -50,6 +50,7 @@ The build selects it when `WORKERS_CI` is set, unless `--preset`, `preset` or `H
 - `scheduledTasks` become `triggers.crons`; `tasks.queue` uses Cloudflare Queues; `tasks.runOnStart` does not run. The request body limit is Cloudflare's: 100 MB (Free, Pro) to 5 GB (Enterprise).
 - `fs`, `sqlite`, `netlify-blobs`, `vercel-blob` and `vercel-runtime-cache` storage fail the build.
 - The server output (`.output/server/`) is at most 64 MiB uncompressed ([source](https://developers.cloudflare.com/workers/platform/limits/)); `hamur build` warns above it (`HAMUR_W2087`).
+- The source maps of the server are at most 60 MiB encoded and 15 MiB gzipped ([source](https://developers.cloudflare.com/workers/observability/source-maps/)); above that the build leaves them out of the upload (`HAMUR_W2123`, see [Source maps](/deploy/presets/cloudflare#source-maps)).
 
 The levels are the `features` of the preset: `hamur build` warns or fails when the app uses a feature the preset does not run (see [Preset features](/deploy#preset-features)).
 
@@ -79,6 +80,17 @@ A prerendered `about/index.html` is then answered at the form the app links to, 
 ## Observability
 
 `cloudflare.observability: true` writes `observability: { enabled: true }` into `.output/wrangler.json`, so Cloudflare keeps Workers Logs and traces for the Worker. An `observability` key in your own wrangler config wins, with its sampling and logging settings. With `server.tracing` on, the request span carries `cloud.provider: "cloudflare"` and `cloudflare.ray`, the value of `cf-ray`, so a span finds its request in the Cloudflare dashboard; Hamur adds no exporter. `cloudflare-pages` does not take the key: Pages Functions have no `observability` setting, and its logs are read with `wrangler pages deployment tail`. The span attributes apply on Pages as well.
+
+## Source maps
+
+The server build writes `server/index.mjs.map` beside the Worker and links it from the module, and Wrangler 4.150.0 and later uploads the maps it finds, so stack traces in Workers Logs name your source. Cloudflare refuses a Worker version whose maps are over 60 MiB encoded or 15 MiB gzipped (`total sourcemap size is too large`, code 10021), however small the Worker is. A server that bundles large packages, grammars or many `?raw` sources can reach that.
+
+The build adds up the `.map` files of `.output/server/` and, past either limit, writes `upload_source_maps: false` into `.output/wrangler.json` and warns with the size and the limit (`HAMUR_W2123`). The Worker deploys with no maps uploaded, and the files stay in `.output/server/`. To change that:
+
+- `build.sourcemap: "none"` stops the server build from writing maps at all.
+- `upload_source_maps` in your own wrangler config is kept as written and the build does not measure: `true` uploads the maps and fails the deploy when they are over a limit, `false` never uploads them.
+
+The size Cloudflare counts is of the encoded map, a few percent smaller than the file, so a map just over 60 MiB on disk can be one Cloudflare would take; set `upload_source_maps: true` to try it. The limit on the Worker itself is separate: 64 MiB uncompressed, with no compressed limit.
 
 ## Compatibility date
 

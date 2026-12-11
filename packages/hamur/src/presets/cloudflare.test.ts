@@ -2299,6 +2299,61 @@ describe("assets.html_handling follows app.trailingSlash", () => {
   }, 120_000)
 })
 
+describe("source maps over what Cloudflare takes", () => {
+  let app: FakeApp
+  const wrangler = async () =>
+    (await Bun.file(join(app.root, ".output/wrangler.json")).json()) as Record<string, unknown>
+
+  async function rebuild(mapMiB: number): Promise<string[]> {
+    const lines: string[] = []
+    const warn = console.warn
+    console.warn = (line: string) => void lines.push(line)
+    const overrides: HamurConfig = {
+      hooks: {
+        "prerender:done": async () => {
+          await Bun.write(join(app.root, ".output/server/index.mjs.map"), new Uint8Array(mapMiB * 1024 * 1024))
+        },
+      },
+    }
+    try {
+      await build(await createContext({ rootDir: app.root, overrides }))
+    } finally {
+      console.warn = warn
+    }
+    return lines.filter((line) => line.includes("HAMUR_W2123"))
+  }
+
+  beforeAll(async () => {
+    app = await createApp(
+      {
+        "package.json": JSON.stringify({ name: "big-maps", type: "module" }),
+        "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+      },
+      `export default { framework: "fake", preset: "cloudflare" };`,
+    )
+  })
+
+  afterAll(() => app.cleanup())
+
+  test("maps over 60 MiB are left out of the upload and the build warns with the size", async () => {
+    const [warning, ...rest] = await rebuild(61)
+    expect(rest).toEqual([])
+    expect(warning).toContain("The server source maps are 61 MiB encoded, over the 60 MiB Cloudflare takes")
+    expect((await wrangler()).upload_source_maps).toBe(false)
+  }, 120_000)
+
+  test("maps under the limit leave upload_source_maps to wrangler", async () => {
+    expect(await rebuild(5)).toEqual([])
+    expect(await wrangler()).not.toHaveProperty("upload_source_maps")
+  }, 120_000)
+
+  test("an upload_source_maps of the app's own wrangler config is kept and not measured", async () => {
+    await app.write("wrangler.jsonc", `{ "upload_source_maps": true }`)
+    expect(await rebuild(61)).toEqual([])
+    expect((await wrangler()).upload_source_maps).toBe(true)
+  }, 120_000)
+})
+
 describe("subscribe on cloudflare reads the RPC subscribe of the HamurWebSocket object", () => {
   const BEHIND = 'subscribe("doc:42") fell 256 messages behind; the stream ends'
   const Base = class {
