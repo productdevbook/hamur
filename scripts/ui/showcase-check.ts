@@ -3545,7 +3545,10 @@ const mediaTimeIs = (root: Scope, type: string, want: string, step: string) =>
     root.page(),
     async () =>
       (
-        await root.locator(`time[data-type=${type}] [aria-hidden=true]`).first().textContent()
+        await root
+          .locator(`${isHtml ? '' : 'time'}[data-type=${type}] [aria-hidden=true]`)
+          .first()
+          .textContent()
       )?.trim() ?? null,
     want,
     (got) => `${step}: the ${type} time reads "${got}", expected "${want}"`,
@@ -3579,7 +3582,8 @@ async function mediaVolume(root: Scope) {
   await mediaIs(root, 'volume', 0.9, 'ArrowLeft twice on the Volume')
 }
 const mediaNoError = async (root: Scope, step: string) => {
-  if (await root.locator('.media-player-error').count())
+  const error = isHtml ? '.media-player-error:not([hidden])' : '.media-player-error'
+  if (await root.locator(error).count())
     throw new Error(`${step}: the Error is rendered`)
   await attributeIs(root, 'data-error', null, step)
 }

@@ -3,10 +3,16 @@
  * then a `<script type="module">` that imports `@hamur/ui-web` entries and sets the markup up. The
  * island renders the markup on the server and runs the script when it hydrates; `entries` loads
  * every entry the script imports.
+ *
+ * A file the markup names, such as `<video src="../../assets/clip.webm">`, is written as a reader
+ * would write it, relative to the `.html` file. The wrapper imports the file, which gives its served
+ * URL, and passes it as `assets`, keyed by the path the markup writes; the island renders the URL in
+ * its place, on the server and in the browser alike.
  */
 import { defineIsland } from '@hamur/adapter-html'
 
 type Entries = Record<string, () => Promise<object>>
+type Assets = Record<string, string>
 
 const SCRIPT = /<script type="module">\n([\s\S]*?)<\/script>\s*$/
 const IMPORT = /^[ \t]*import\s+(?:\{([^}]*)\}\s*from\s*)?['"](@hamur\/ui-web\/[\w-]+)['"]\s*;?[ \t]*$/gm
@@ -36,9 +42,12 @@ function scoped(host: ParentNode): Document {
   })
 }
 
-export function webIsland(source: string, entries: Entries) {
+export function webIsland(source: string, entries: Entries, assets: Assets = {}) {
   const match = SCRIPT.exec(source)
-  const markup = (match ? source.slice(0, match.index) : source).trimEnd()
+  const markup = Object.entries(assets).reduce(
+    (text, [path, url]) => text.replaceAll(`"${path}"`, `"${url}"`),
+    (match ? source.slice(0, match.index) : source).trimEnd(),
+  )
   const script = match?.[1] ?? ''
   const imports = [...script.matchAll(IMPORT)]
   const body = script.replace(IMPORT, '').replace(DYNAMIC, `${LOAD}($1)`)
