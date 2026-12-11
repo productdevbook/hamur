@@ -128,11 +128,19 @@
   }
   const popover = document.querySelector('#popover')
   const trigger = document.querySelector('#trigger')
-  const picker = document.querySelector('#picker')
+  const prepared = new WeakSet()
 
-  picker.data = data
-  picker.addEventListener('emojiselect', (event) => {
-    trigger.textContent = event.detail.emoji.emoji
-    popover.open = false
-  })
+  // A closed popup leaves the document, so the picker is prepared whenever it is put back.
+  const prepare = () => {
+    const picker = document.querySelector('#picker')
+    if (!picker || prepared.has(picker)) return
+    prepared.add(picker)
+    picker.data = data
+    picker.addEventListener('emojiselect', (event) => {
+      trigger.textContent = event.detail.emoji.emoji
+      popover.open = false
+    })
+  }
+  new MutationObserver(prepare).observe(document.body, { subtree: true, childList: true })
+  prepare()
 </script>
