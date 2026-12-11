@@ -1,6 +1,6 @@
 import { DestroyRef, effect, inject, untracked } from '@angular/core'
 import { hostAnchors } from './hostAnchors'
-import { claimHost, markPlaceholder, unmarkPlaceholder } from './ssr'
+import { injectSsrState, markPlaceholder, unmarkPlaceholder } from './ssr'
 
 /**
  * Keeps `host` in the document only while `present()` is true, for a part that renders nothing in
@@ -16,7 +16,7 @@ export function useHostPresence(
   { whenHidden = false }: { whenHidden?: boolean } = {},
 ) {
   let placeholder: Comment | null = null
-  claimHost(host)
+  injectSsrState().claimHost(host)
   effect(() => {
     const isPresent = present()
     untracked(() => {

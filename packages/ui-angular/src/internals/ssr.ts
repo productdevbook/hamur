@@ -73,9 +73,6 @@ export function markPlaceholder(placeholder: Node, host: Element) {
   placeholders.set(placeholder, host)
 }
 
-/** The hosts put back from their HTML that no part of the hydrating client has taken yet. */
-const unclaimedHosts = new Set<Element>()
-
 /** The elements `adopt` returned: their children are the server's too. */
 const adoptedParents = new WeakSet<Node>()
 
@@ -83,26 +80,7 @@ const adoptedParents = new WeakSet<Node>()
 const takenChildren = new WeakSet<Element>()
 
 /** Every element of the server's DOM, when the restore puts hosts back: what is not in it Angular made. */
-const serverElements = new WeakSet<Element>()
-
-/**
- * A part that takes its host out of the document (`useHostPresence`) calls it with the host it renders.
- * A host the restore put back is the part's own when hydration found it. When Angular made the host
- * again (it does for a host the server took out inside a component), the copy the restore put back
- * next to it is left over, and goes.
- */
-export function claimHost(host: Element) {
-  if (unclaimedHosts.delete(host) || serverElements.has(host)) {
-    return
-  }
-  for (const copy of unclaimedHosts) {
-    if (copy.parentNode === host.parentNode && copy.localName === host.localName) {
-      copy.remove()
-      unclaimedHosts.delete(copy)
-      return
-    }
-  }
-}
+const serverDom = new WeakSet<Element>()
 
 /** Forgets the comment `markPlaceholder` marked once its host's part is destroyed. */
 export function unmarkPlaceholder(placeholder: Node) {
@@ -132,6 +110,8 @@ interface Taken {
   elements: Map<Node, Element[]>
   /** The comment that followed an element in the server DOM (the anchor of a view container on it). */
   anchors: WeakMap<Element, Comment>
+  /** The hosts put back from their HTML that no part of the hydrating client has taken yet. */
+  hosts: Set<Element>
 }
 
 const appliedRestores = new WeakMap<object, Taken>()
@@ -145,10 +125,15 @@ function restoreOnce(doc: Document, state: Element | null, restores: Restore[]) 
   }
   if (restores.some((restore) => restore.h !== undefined)) {
     for (const element of (state?.parentElement ?? doc.body).querySelectorAll('*')) {
-      serverElements.add(element)
+      serverDom.add(element)
     }
   }
-  const taken: Taken = { scripts: new Map(), elements: new Map(), anchors: new WeakMap() }
+  const taken: Taken = {
+    scripts: new Map(),
+    elements: new Map(),
+    anchors: new WeakMap(),
+    hosts: new Set(),
+  }
   appliedRestores.set(key, taken)
   applyRestores(doc, state, restores, (node, parent) => {
     if (node.nodeName === 'SCRIPT') {
@@ -161,7 +146,7 @@ function restoreOnce(doc: Document, state: Element | null, restores: Restore[]) 
       if (list) list.unshift(node as Element)
       else taken.elements.set(parent, [node as Element])
     }
-  })
+  }, (host) => taken.hosts.add(host))
   return taken
 }
 
@@ -247,6 +232,13 @@ export interface SsrState {
   ): T | null
   /** The comment the server rendered right after an element `adopt` returned, which a view container on it expects there. */
   anchorOf(element: Element): Comment | null
+  /**
+   * A part that takes its host out of the document (`useHostPresence`) calls it with the host it renders.
+   * A host the restore put back is the part's own when hydration found it. When Angular made the host
+   * again (it does for a host the server took out inside a component), the copy the restore put back
+   * next to it is left over, and goes.
+   */
+  claimHost(host: Element): void
 }
 
 /** Per application. Created by the first part; see the comment at the top of the file. */
@@ -269,6 +261,7 @@ function createSsrState(): SsrState {
   let serverScripts = new Map<Node, HTMLScriptElement>()
   let serverElements = new Map<Node, Element[]>()
   let serverAnchors = new WeakMap<Element, Comment>()
+  let unclaimedHosts = new Set<Element>()
   const restoredScripts: HTMLScriptElement[] = []
   if (server) {
     const app = inject(ApplicationRef)
@@ -310,6 +303,7 @@ function createSsrState(): SsrState {
     serverScripts = taken.scripts
     serverElements = taken.elements
     serverAnchors = taken.anchors
+    unclaimedHosts = taken.hosts
     hydrating.set(true)
     afterNextRender(() => {
       for (const host of unclaimedHosts) host.remove()
@@ -373,6 +367,18 @@ function createSsrState(): SsrState {
       takenChildren.add(found)
       adoptedParents.add(found)
       return found as T
+    },
+    claimHost(host) {
+      if (unclaimedHosts.delete(host) || serverDom.has(host)) {
+        return
+      }
+      for (const copy of unclaimedHosts) {
+        if (copy.parentNode === host.parentNode && copy.localName === host.localName) {
+          copy.remove()
+          unclaimedHosts.delete(copy)
+          return
+        }
+      }
     },
     anchorOf(element) {
       const anchor = serverAnchors.get(element) ?? null
@@ -592,6 +598,7 @@ function applyRestores(
   state: Element | null,
   restores: Restore[],
   onRemoved: (node: Node, parent: Node) => void,
+  onPut: (host: Element) => void,
 ) {
   const root = (state?.parentElement ?? doc.body)?.querySelector('[ng-version]')
   for (let i = restores.length - 1; i >= 0; i -= 1) {
@@ -611,8 +618,8 @@ function applyRestores(
     } else {
       const template = doc.createElement('template')
       template.innerHTML = restore.h
-      for (const element of template.content.querySelectorAll('*')) serverElements.add(element)
-      for (const host of template.content.children) unclaimedHosts.add(host)
+      for (const element of template.content.querySelectorAll('*')) serverDom.add(element)
+      for (const host of template.content.children) onPut(host)
       node.parentNode.replaceChild(template.content, node)
     }
   }
