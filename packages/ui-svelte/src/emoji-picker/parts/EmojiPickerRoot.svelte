@@ -19,4 +19,4 @@
   const part = usePart('emoji-picker', 'root', () => ({}), control.rest, { ref: (node) => { ref = node as typeof ref; control.ref(node) } })
 </script>
 
-<Part {part} tag="div" /><TagListStatus {instance} {uid} {options} rest={() => rest} /><HiddenInput name="emoji-picker" slot="input" ref={control.inputRef} />
+<Part {part} tag="div" /><HiddenInput name="emoji-picker" slot="input" ref={control.inputRef} /><TagListStatus {instance} {uid} {options} rest={() => rest} />
