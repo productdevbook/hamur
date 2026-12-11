@@ -2170,8 +2170,9 @@ export const residues: Record<string, Residue> = {
   },
   // Search, categories, the grid of the tree's data, the active emoji and a skin tone; the booleans after the first two vary one at a time.
   // Not on web: the elements make the groups, rows and items when they upgrade, so a server template has none to compare.
+  // Not on Angular: its neutral List host builds the grid in an effect, which a server render does not run (`test/ssr/compositions.ts` renders and hydrates the grid on the server).
   'emoji-picker': {
-    frameworks: ['react-next', 'vue', 'svelte', 'angular', 'solid'],
+    frameworks: ['react-next', 'vue', 'svelte', 'solid'],
     single: ['required', 'readOnly', 'keepSearchFocus', 'virtualized'],
   },
   // Three rows (none with `empty`), each with its content, handle, indicator, text, description

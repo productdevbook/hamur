@@ -714,7 +714,22 @@ export const compositions: Record<string, Type<unknown>> = {
       <input hamurEmojiPickerSearch />
       <div hamurEmojiPickerViewport>
         <div hamurEmojiPickerEmpty>No results</div>
-        <div hamurEmojiPickerList></div>
+        <div hamurEmojiPickerList>
+          <ng-template hamurEmojiPickerListContent let-list>
+            @for (group of list.groups; track group.id) {
+              <div hamurEmojiPickerGroup [group]="group">
+                <div hamurEmojiPickerGroupLabel [group]="group">{{ group.label }}</div>
+                @for (row of group.rows; track row.index) {
+                  <div hamurEmojiPickerRow [row]="row">
+                    @for (cell of row.cells; track cell.key) {
+                      <div hamurEmojiPickerItem [cell]="cell">{{ cell.emoji }}</div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </ng-template>
+        </div>
       </div>
       <button hamurEmojiPickerSkinToneItem value="dark"></button>
     </div>
