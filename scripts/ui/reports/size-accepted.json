@@ -185,9 +185,9 @@
     "to": 64259
   },
   "angular/switch": {
-    "decision": "210",
-    "from": 22304,
-    "to": 23644
+    "decision": "257",
+    "from": 23668,
+    "to": 24315
   },
   "solid/cascader": {
     "decision": "183",
@@ -305,14 +305,14 @@
     "to": 22027
   },
   "angular/otp-field": {
-    "decision": "183",
-    "from": 26454,
-    "to": 28896
+    "decision": "257",
+    "from": 28924,
+    "to": 29384
   },
   "angular/separator": {
-    "decision": "84",
-    "from": 12550,
-    "to": 14473
+    "decision": "257",
+    "from": 12343,
+    "to": 12791
   },
   "solid/context-menu": {
     "decision": "183",
@@ -355,9 +355,9 @@
     "to": 13113
   },
   "angular/button": {
-    "decision": "210",
-    "from": 13531,
-    "to": 14081
+    "decision": "257",
+    "from": 14081,
+    "to": 14531
   },
   "solid/button": {
     "decision": "210",
@@ -395,14 +395,14 @@
     "to": 47392
   },
   "angular/input": {
-    "decision": "183",
-    "from": 17076,
-    "to": 19873
+    "decision": "257",
+    "from": 20088,
+    "to": 20570
   },
   "angular/use-render": {
-    "decision": "84",
-    "from": 4183,
-    "to": 4398
+    "decision": "257",
+    "from": 4432,
+    "to": 4887
   },
   "solid/input": {
     "decision": "183",
@@ -430,9 +430,9 @@
     "to": 15902
   },
   "angular/toggle": {
-    "decision": "210",
-    "from": 24084,
-    "to": 24338
+    "decision": "257",
+    "from": 24338,
+    "to": 24762
   },
   "solid/toggle": {
     "decision": "210",
@@ -455,9 +455,9 @@
     "to": 13933
   },
   "angular/avatar": {
-    "decision": "84",
-    "from": 6822,
-    "to": 17732
+    "decision": "257",
+    "from": 15424,
+    "to": 15883
   },
   "solid/avatar": {
     "decision": "183",
@@ -495,24 +495,24 @@
     "to": 13879
   },
   "angular/meter": {
-    "decision": "84",
-    "from": 6442,
-    "to": 17312
+    "decision": "257",
+    "from": 15299,
+    "to": 15738
   },
   "angular/meter-group": {
-    "decision": "84",
-    "from": 7483,
-    "to": 20798
+    "decision": "257",
+    "from": 18424,
+    "to": 18878
   },
   "angular/progress": {
-    "decision": "84",
-    "from": 6673,
-    "to": 17654
+    "decision": "257",
+    "from": 15621,
+    "to": 16059
   },
   "angular/progress-group": {
-    "decision": "84",
-    "from": 7827,
-    "to": 21299
+    "decision": "257",
+    "from": 18597,
+    "to": 19051
   },
   "solid/meter": {
     "decision": "183",
@@ -540,9 +540,9 @@
     "to": 18300
   },
   "angular/collapsible": {
-    "decision": "84",
-    "from": 13318,
-    "to": 22004
+    "decision": "257",
+    "from": 19415,
+    "to": 19893
   },
   "solid/collapsible": {
     "decision": "183",
@@ -890,9 +890,9 @@
     "to": 30317
   },
   "next-react/splitter": {
-    "decision": "183",
-    "from": 12865,
-    "to": 22459
+    "decision": "257",
+    "from": 21920,
+    "to": 22151
   },
   "next-react/stepper": {
     "decision": "183",
@@ -1335,9 +1335,9 @@
     "to": 32361
   },
   "vue/splitter": {
-    "decision": "183",
-    "from": 12459,
-    "to": 23158
+    "decision": "257",
+    "from": 22785,
+    "to": 23027
   },
   "vue/stepper": {
     "decision": "183",
@@ -1780,9 +1780,9 @@
     "to": 31873
   },
   "svelte/splitter": {
-    "decision": "183",
-    "from": 14087,
-    "to": 22896
+    "decision": "257",
+    "from": 22812,
+    "to": 23061
   },
   "svelte/stepper": {
     "decision": "183",
@@ -1875,44 +1875,44 @@
     "to": 40712
   },
   "angular/accordion": {
-    "decision": "183",
-    "from": 15947,
-    "to": 22824
+    "decision": "257",
+    "from": 22556,
+    "to": 23031
   },
   "angular/alert-dialog": {
-    "decision": "183",
-    "from": 30167,
-    "to": 46306
+    "decision": "257",
+    "from": 43732,
+    "to": 44197
   },
   "angular/angle-slider": {
-    "decision": "183",
-    "from": 15412,
-    "to": 30123
+    "decision": "257",
+    "from": 30088,
+    "to": 30554
   },
   "angular/autocomplete": {
-    "decision": "183",
-    "from": 77105,
-    "to": 101932
+    "decision": "257",
+    "from": 97222,
+    "to": 98398
   },
   "angular/breadcrumb": {
-    "decision": "183",
-    "from": 7299,
-    "to": 14801
+    "decision": "257",
+    "from": 15580,
+    "to": 16025
   },
   "angular/carousel": {
-    "decision": "183",
-    "from": 23426,
-    "to": 30574
+    "decision": "257",
+    "from": 30402,
+    "to": 30878
   },
   "angular/checkbox": {
-    "decision": "210",
-    "from": 32953,
-    "to": 34332
+    "decision": "257",
+    "from": 34332,
+    "to": 34973
   },
   "angular/checkbox-group": {
-    "decision": "210",
-    "from": 21985,
-    "to": 23338
+    "decision": "257",
+    "from": 23338,
+    "to": 24016
   },
   "angular/color-picker": {
     "decision": "183",
@@ -1920,9 +1920,9 @@
     "to": 115473
   },
   "angular/color-swatch": {
-    "decision": "183",
-    "from": 12840,
-    "to": 21346
+    "decision": "257",
+    "from": 22231,
+    "to": 22686
   },
   "angular/combobox": {
     "decision": "183",
@@ -1930,9 +1930,9 @@
     "to": 101781
   },
   "angular/composite": {
-    "decision": "183",
-    "from": 14329,
-    "to": 24319
+    "decision": "257",
+    "from": 24876,
+    "to": 25336
   },
   "angular/context-menu": {
     "decision": "183",
@@ -1940,14 +1940,14 @@
     "to": 99044
   },
   "angular/csp-provider": {
-    "decision": "183",
-    "from": 607,
-    "to": 12210
+    "decision": "257",
+    "from": 13044,
+    "to": 13496
   },
   "angular/date-field": {
-    "decision": "183",
-    "from": 24266,
-    "to": 41175
+    "decision": "257",
+    "from": 41290,
+    "to": 42003
   },
   "angular/date-picker": {
     "decision": "183",
@@ -1960,19 +1960,19 @@
     "to": 131206
   },
   "angular/date-time-field": {
-    "decision": "183",
-    "from": 24241,
-    "to": 40455
+    "decision": "257",
+    "from": 40481,
+    "to": 41179
   },
   "angular/dialog": {
-    "decision": "183",
-    "from": 29927,
-    "to": 46206
+    "decision": "257",
+    "from": 43631,
+    "to": 44087
   },
   "angular/direction-provider": {
-    "decision": "183",
-    "from": 524,
-    "to": 11422
+    "decision": "257",
+    "from": 12246,
+    "to": 12695
   },
   "angular/drawer": {
     "decision": "183",
@@ -1980,54 +1980,54 @@
     "to": 66067
   },
   "angular/field": {
-    "decision": "183",
-    "from": 13454,
-    "to": 26604
+    "decision": "257",
+    "from": 26900,
+    "to": 27343
   },
   "angular/fieldset": {
-    "decision": "183",
-    "from": 4959,
-    "to": 13022
+    "decision": "257",
+    "from": 13881,
+    "to": 14322
   },
   "angular/file-upload": {
-    "decision": "183",
-    "from": 21710,
-    "to": 36369
+    "decision": "257",
+    "from": 36198,
+    "to": 36695
   },
   "angular/focus-trap": {
-    "decision": "183",
-    "from": 12386,
-    "to": 20029
+    "decision": "257",
+    "from": 19989,
+    "to": 20487
   },
   "angular/form": {
-    "decision": "210",
-    "from": 14551,
-    "to": 15158
+    "decision": "257",
+    "from": 15158,
+    "to": 15570
   },
   "angular/image-cropper": {
-    "decision": "183",
-    "from": 29871,
-    "to": 41256
+    "decision": "257",
+    "from": 40502,
+    "to": 41018
   },
   "angular/infinite-scroll": {
-    "decision": "183",
-    "from": 16850,
-    "to": 25535
+    "decision": "257",
+    "from": 25377,
+    "to": 25904
   },
   "angular/listbox": {
-    "decision": "183",
-    "from": 39279,
-    "to": 42326
+    "decision": "257",
+    "from": 42754,
+    "to": 43215
   },
   "angular/live-announcer": {
-    "decision": "183",
-    "from": 5917,
-    "to": 12952
+    "decision": "257",
+    "from": 13855,
+    "to": 14308
   },
   "angular/mention-input": {
-    "decision": "183",
-    "from": 79134,
-    "to": 108838
+    "decision": "257",
+    "from": 104181,
+    "to": 105396
   },
   "angular/menu": {
     "decision": "183",
@@ -2035,14 +2035,14 @@
     "to": 100337
   },
   "angular/menubar": {
-    "decision": "183",
-    "from": 12625,
-    "to": 26288
+    "decision": "257",
+    "from": 26585,
+    "to": 27045
   },
   "angular/month-field": {
-    "decision": "183",
-    "from": 36567,
-    "to": 40415
+    "decision": "257",
+    "from": 40453,
+    "to": 41159
   },
   "angular/month-picker": {
     "decision": "183",
@@ -2060,24 +2060,24 @@
     "to": 69168
   },
   "angular/number-field": {
-    "decision": "210",
-    "from": 34252,
-    "to": 34699
+    "decision": "257",
+    "from": 34699,
+    "to": 35231
   },
   "angular/overflow-list": {
-    "decision": "183",
-    "from": 13101,
-    "to": 21612
+    "decision": "257",
+    "from": 21589,
+    "to": 22050
   },
   "angular/pagination": {
-    "decision": "183",
-    "from": 19173,
-    "to": 27757
+    "decision": "257",
+    "from": 27579,
+    "to": 28027
   },
   "angular/password-input": {
-    "decision": "183",
-    "from": 12388,
-    "to": 23442
+    "decision": "257",
+    "from": 23545,
+    "to": 24041
   },
   "angular/preview-card": {
     "decision": "183",
@@ -2085,34 +2085,34 @@
     "to": 61503
   },
   "angular/radio": {
-    "decision": "210",
-    "from": 39117,
-    "to": 40314
+    "decision": "257",
+    "from": 40314,
+    "to": 40919
   },
   "angular/radio-group": {
-    "decision": "210",
-    "from": 29794,
-    "to": 31145
+    "decision": "257",
+    "from": 31145,
+    "to": 31757
   },
   "angular/rating-display": {
-    "decision": "183",
-    "from": 6300,
-    "to": 14304
+    "decision": "257",
+    "from": 14275,
+    "to": 14723
   },
   "angular/scroll-area": {
-    "decision": "183",
-    "from": 12520,
-    "to": 21293
+    "decision": "257",
+    "from": 21939,
+    "to": 22441
   },
   "angular/search-field": {
-    "decision": "183",
-    "from": 13513,
-    "to": 25424
+    "decision": "257",
+    "from": 25434,
+    "to": 25877
   },
   "angular/segment-group": {
-    "decision": "210",
-    "from": 47014,
-    "to": 48416
+    "decision": "257",
+    "from": 48416,
+    "to": 49056
   },
   "angular/select": {
     "decision": "210",
@@ -2120,49 +2120,49 @@
     "to": 83780
   },
   "angular/skip-nav-link": {
-    "decision": "183",
-    "from": 5557,
-    "to": 13292
+    "decision": "257",
+    "from": 14092,
+    "to": 14526
   },
   "angular/slider": {
-    "decision": "210",
-    "from": 34301,
-    "to": 34758
+    "decision": "257",
+    "from": 34758,
+    "to": 35298
   },
   "angular/splitter": {
-    "decision": "183",
-    "from": 15239,
-    "to": 24057
+    "decision": "257",
+    "from": 24033,
+    "to": 24713
   },
   "angular/tabs": {
-    "decision": "210",
-    "from": 30299,
-    "to": 31727
+    "decision": "257",
+    "from": 31727,
+    "to": 32398
   },
   "angular/textarea-autosize": {
-    "decision": "183",
-    "from": 10773,
-    "to": 23315
+    "decision": "257",
+    "from": 23472,
+    "to": 23951
   },
   "angular/time-field": {
-    "decision": "183",
-    "from": 24238,
-    "to": 40496
+    "decision": "257",
+    "from": 40519,
+    "to": 41184
   },
   "angular/toast": {
-    "decision": "183",
-    "from": 34947,
-    "to": 46205
+    "decision": "257",
+    "from": 44764,
+    "to": 45224
   },
   "angular/toggle-group": {
-    "decision": "210",
-    "from": 23642,
-    "to": 25001
+    "decision": "257",
+    "from": 25001,
+    "to": 25665
   },
   "angular/toolbar": {
-    "decision": "183",
-    "from": 13997,
-    "to": 22988
+    "decision": "257",
+    "from": 23583,
+    "to": 24072
   },
   "angular/tooltip": {
     "decision": "183",
@@ -2185,14 +2185,14 @@
     "to": 120085
   },
   "angular/virtualizer": {
-    "decision": "183",
-    "from": 19843,
-    "to": 30541
+    "decision": "257",
+    "from": 31216,
+    "to": 32412
   },
   "angular/visually-hidden": {
-    "decision": "183",
-    "from": 4670,
-    "to": 11567
+    "decision": "257",
+    "from": 12472,
+    "to": 12921
   },
   "angular/week-calendar": {
     "decision": "183",
@@ -2205,9 +2205,9 @@
     "to": 103434
   },
   "angular/year-field": {
-    "decision": "183",
-    "from": 36566,
-    "to": 40400
+    "decision": "257",
+    "from": 40440,
+    "to": 41141
   },
   "angular/year-picker": {
     "decision": "183",
@@ -2560,9 +2560,9 @@
     "to": 30403
   },
   "solid/splitter": {
-    "decision": "183",
-    "from": 14070,
-    "to": 22414
+    "decision": "257",
+    "from": 22424,
+    "to": 22694
   },
   "solid/stepper": {
     "decision": "183",
@@ -2655,54 +2655,54 @@
     "to": 39449
   },
   "web/button": {
-    "decision": "210",
-    "from": 13410,
-    "to": 15090
+    "decision": "257",
+    "from": 15090,
+    "to": 15337
   },
   "web/csp-provider": {
-    "decision": "200",
-    "from": 11126,
-    "to": 12800
+    "decision": "257",
+    "from": 12918,
+    "to": 13140
   },
   "web/direction-provider": {
-    "decision": "200",
-    "from": 10365,
-    "to": 12030
+    "decision": "257",
+    "from": 12184,
+    "to": 12419
   },
   "web/meter": {
-    "decision": "200",
-    "from": 12896,
-    "to": 14560
+    "decision": "257",
+    "from": 14695,
+    "to": 14916
   },
   "web/progress": {
-    "decision": "200",
-    "from": 13140,
-    "to": 14823
+    "decision": "257",
+    "from": 14953,
+    "to": 15172
   },
   "web/separator": {
-    "decision": "200",
-    "from": 10429,
-    "to": 12098
+    "decision": "257",
+    "from": 12250,
+    "to": 12482
   },
   "web/toggle": {
-    "decision": "210",
-    "from": 16105,
-    "to": 16304
+    "decision": "257",
+    "from": 16304,
+    "to": 16540
   },
   "web/avatar": {
-    "decision": "200",
-    "from": 13304,
-    "to": 14987
+    "decision": "257",
+    "from": 14958,
+    "to": 15189
   },
   "web/checkbox": {
-    "decision": "210",
-    "from": 23927,
-    "to": 25129
+    "decision": "257",
+    "from": 25129,
+    "to": 25604
   },
   "web/checkbox-group": {
-    "decision": "210",
-    "from": 21555,
-    "to": 22772
+    "decision": "257",
+    "from": 22772,
+    "to": 23193
   },
   "web/field": {
     "decision": "200",
@@ -2710,54 +2710,54 @@
     "to": 26811
   },
   "web/fieldset": {
-    "decision": "200",
-    "from": 12425,
-    "to": 14100
+    "decision": "257",
+    "from": 14208,
+    "to": 14450
   },
   "web/form": {
-    "decision": "210",
-    "from": 14531,
-    "to": 16313
+    "decision": "257",
+    "from": 16313,
+    "to": 16549
   },
   "web/input": {
-    "decision": "200",
-    "from": 17620,
-    "to": 19669
+    "decision": "257",
+    "from": 19386,
+    "to": 19646
   },
   "web/number-field": {
-    "decision": "210",
-    "from": 32332,
-    "to": 34024
+    "decision": "257",
+    "from": 34024,
+    "to": 34567
   },
   "web/radio": {
-    "decision": "200",
-    "from": 21920,
-    "to": 23983
+    "decision": "257",
+    "from": 23690,
+    "to": 24005
   },
   "web/radio-group": {
-    "decision": "210",
-    "from": 28671,
-    "to": 29943
+    "decision": "257",
+    "from": 29943,
+    "to": 30476
   },
   "web/switch": {
-    "decision": "210",
-    "from": 21515,
-    "to": 22747
+    "decision": "257",
+    "from": 22763,
+    "to": 23205
   },
   "web/segment-group": {
-    "decision": "210",
-    "from": 38221,
-    "to": 39488
+    "decision": "257",
+    "from": 39488,
+    "to": 39986
   },
   "web/tabs": {
-    "decision": "210",
-    "from": 27694,
-    "to": 28982
+    "decision": "257",
+    "from": 28982,
+    "to": 29436
   },
   "web/toggle-group": {
-    "decision": "210",
-    "from": 21075,
-    "to": 22311
+    "decision": "257",
+    "from": 22311,
+    "to": 22719
   },
   "web/combobox": {
     "decision": "210",
@@ -2778,5 +2778,280 @@
     "decision": "210",
     "from": 52056,
     "to": 52578
+  },
+  "angular/agent-avatar": {
+    "decision": "257",
+    "from": 19790,
+    "to": 20250
+  },
+  "angular/clipboard": {
+    "decision": "257",
+    "from": 19003,
+    "to": 19479
+  },
+  "angular/color-swatch-picker": {
+    "decision": "257",
+    "from": 35140,
+    "to": 35589
+  },
+  "angular/currency-input": {
+    "decision": "257",
+    "from": 38127,
+    "to": 38598
+  },
+  "angular/data-table": {
+    "decision": "257",
+    "from": 35031,
+    "to": 35694
+  },
+  "angular/editable": {
+    "decision": "257",
+    "from": 31369,
+    "to": 31814
+  },
+  "angular/emoji-picker": {
+    "decision": "257",
+    "from": 35573,
+    "to": 36201
+  },
+  "angular/grid-list": {
+    "decision": "257",
+    "from": 33528,
+    "to": 34034
+  },
+  "angular/json-tree-view": {
+    "decision": "257",
+    "from": 74380,
+    "to": 75697
+  },
+  "angular/marquee": {
+    "decision": "257",
+    "from": 25643,
+    "to": 26119
+  },
+  "angular/masked-input": {
+    "decision": "257",
+    "from": 32910,
+    "to": 33398
+  },
+  "angular/presence": {
+    "decision": "257",
+    "from": 14159,
+    "to": 14623
+  },
+  "angular/qr-code": {
+    "decision": "257",
+    "from": 26038,
+    "to": 26522
+  },
+  "angular/rating": {
+    "decision": "257",
+    "from": 30937,
+    "to": 31397
+  },
+  "angular/scheduler": {
+    "decision": "257",
+    "from": 45080,
+    "to": 45607
+  },
+  "angular/signature-pad": {
+    "decision": "257",
+    "from": 32675,
+    "to": 33179
+  },
+  "angular/sortable-list": {
+    "decision": "257",
+    "from": 39063,
+    "to": 39585
+  },
+  "angular/stepper": {
+    "decision": "257",
+    "from": 36613,
+    "to": 37137
+  },
+  "angular/tag-group": {
+    "decision": "257",
+    "from": 35008,
+    "to": 35533
+  },
+  "angular/tags-input": {
+    "decision": "257",
+    "from": 49064,
+    "to": 49618
+  },
+  "angular/timer": {
+    "decision": "257",
+    "from": 26782,
+    "to": 27318
+  },
+  "web/accordion": {
+    "decision": "257",
+    "from": 21407,
+    "to": 21678
+  },
+  "web/agent-avatar": {
+    "decision": "257",
+    "from": 19380,
+    "to": 19593
+  },
+  "web/angle-slider": {
+    "decision": "257",
+    "from": 27990,
+    "to": 28334
+  },
+  "web/breadcrumb": {
+    "decision": "257",
+    "from": 13734,
+    "to": 13950
+  },
+  "web/clipboard": {
+    "decision": "257",
+    "from": 17840,
+    "to": 18424
+  },
+  "web/collapsible": {
+    "decision": "257",
+    "from": 18554,
+    "to": 18806
+  },
+  "web/color-swatch": {
+    "decision": "257",
+    "from": 22205,
+    "to": 22470
+  },
+  "web/composite": {
+    "decision": "257",
+    "from": 23515,
+    "to": 23758
+  },
+  "web/data-table": {
+    "decision": "257",
+    "from": 33240,
+    "to": 33599
+  },
+  "web/date-picker": {
+    "decision": "257",
+    "from": 113332,
+    "to": 115532
+  },
+  "web/date-range-picker": {
+    "decision": "257",
+    "from": 113372,
+    "to": 115553
+  },
+  "web/focus-trap": {
+    "decision": "257",
+    "from": 19373,
+    "to": 19594
+  },
+  "web/infinite-scroll": {
+    "decision": "257",
+    "from": 24304,
+    "to": 24578
+  },
+  "web/live-announcer": {
+    "decision": "257",
+    "from": 13830,
+    "to": 14055
+  },
+  "web/marquee": {
+    "decision": "257",
+    "from": 24137,
+    "to": 24399
+  },
+  "web/media-player": {
+    "decision": "257",
+    "from": 45773,
+    "to": 46383
+  },
+  "web/meter-group": {
+    "decision": "257",
+    "from": 17359,
+    "to": 17579
+  },
+  "web/month-picker": {
+    "decision": "257",
+    "from": 113351,
+    "to": 115538
+  },
+  "web/month-range-picker": {
+    "decision": "257",
+    "from": 113390,
+    "to": 115565
+  },
+  "web/overflow-list": {
+    "decision": "257",
+    "from": 19829,
+    "to": 20059
+  },
+  "web/password-input": {
+    "decision": "257",
+    "from": 22956,
+    "to": 23436
+  },
+  "web/presence": {
+    "decision": "257",
+    "from": 14009,
+    "to": 14236
+  },
+  "web/progress-group": {
+    "decision": "257",
+    "from": 17326,
+    "to": 17547
+  },
+  "web/rating": {
+    "decision": "257",
+    "from": 28837,
+    "to": 29209
+  },
+  "web/rating-display": {
+    "decision": "257",
+    "from": 14055,
+    "to": 14268
+  },
+  "web/scroll-area": {
+    "decision": "257",
+    "from": 20999,
+    "to": 21236
+  },
+  "web/skip-nav-link": {
+    "decision": "257",
+    "from": 13928,
+    "to": 14149
+  },
+  "web/splitter": {
+    "decision": "257",
+    "from": 23480,
+    "to": 24110
+  },
+  "web/textarea-autosize": {
+    "decision": "257",
+    "from": 22592,
+    "to": 22838
+  },
+  "web/toolbar": {
+    "decision": "257",
+    "from": 22918,
+    "to": 23187
+  },
+  "web/visually-hidden": {
+    "decision": "257",
+    "from": 12462,
+    "to": 12690
+  },
+  "web/week-picker": {
+    "decision": "257",
+    "from": 95576,
+    "to": 97296
+  },
+  "web/year-picker": {
+    "decision": "257",
+    "from": 113335,
+    "to": 115523
+  },
+  "web/year-range-picker": {
+    "decision": "257",
+    "from": 113374,
+    "to": 115549
   }
 }
