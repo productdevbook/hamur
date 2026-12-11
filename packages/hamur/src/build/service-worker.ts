@@ -11,7 +11,7 @@ import { queryGuard, queryPlugin } from "./query.ts"
 import { serviceWorkerModulePlugin, type ServiceWorkerManifest } from "./service-worker-types.ts"
 import { clientOutDir } from "./client.ts"
 import { defines, publicPath } from "./shared.ts"
-import { resolveSourcemap } from "./sourcemap.ts"
+import { clientSourcemap } from "./sourcemap.ts"
 import { wasmPlugin } from "./wasm.ts"
 import { runWorkerBuild, workerBuildConfig, type BuiltWorker } from "./workers.ts"
 
@@ -198,7 +198,7 @@ export async function buildServiceWorker(hamur: HamurContext, pages: readonly Pr
   const entry = serviceWorkerOf(hamur)
   if (entry === undefined) return
   await writeGeneratedEntry(hamur)
-  const { client: sourcemap } = resolveSourcemap(options)
+  const sourcemap = clientSourcemap(options)
   const maps = sourcemap === "linked" || sourcemap === "external"
   const { serviceWorkerManifest } = await import("./service-worker-module.ts")
   const manifest = await serviceWorkerManifest(hamur, pages)

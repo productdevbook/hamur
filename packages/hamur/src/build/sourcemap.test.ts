@@ -4,7 +4,7 @@ import { validateConfig } from "../config/validate.ts"
 import { definePreset, presetProblem } from "../presets/define.ts"
 import { PRESETS, resolveServerSourcemap } from "../presets/index.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
-import { resolveSourcemap, sourcemapWarning } from "./sourcemap.ts"
+import { clientSourcemap, resolveSourcemap, sourcemapWarning } from "./sourcemap.ts"
 
 function options(
   sourcemap: SourcemapMode | SourcemapSides,
@@ -118,13 +118,17 @@ test("the build of --debug-prerender sets the string linked, which keeps sources
 test.each(["netlify-edge", "edgeone-pages", "zeabur", "stormkit", "bun-compile"])(
   "%s deploys no server maps: asked for them, it gets none and one warning",
   (preset) => {
-    for (const sourcemap of ["linked", { server: "linked" }, { serverSources: true }] as const) {
+    for (const [sourcemap, setting, value] of [
+      ["linked", "build.sourcemap", '"linked"'],
+      [{ server: "linked" }, "build.sourcemap.server", '"linked"'],
+      [{ serverSources: true }, "build.sourcemap.serverSources", "true"],
+    ] as const) {
       expect(resolveSourcemap(options(sourcemap, preset)).server).toBe("none")
       expect(resolveSourcemap(options(sourcemap, preset)).serverSources).toBe(WITHOUT)
       expect(sourcemapWarning(options(sourcemap, preset))).toBe(
         diagnostic(
           "HAMUR_W2124",
-          `build.sourcemap.server is "linked", but the ${preset} preset deploys no server source maps; none are written`,
+          `${setting} is ${value}, but the ${preset} preset deploys no server source maps; none are written`,
         ),
       )
     }
@@ -134,12 +138,47 @@ test.each(["netlify-edge", "edgeone-pages", "zeabur", "stormkit", "bun-compile"]
   },
 )
 
-test("vercel deploys the server's maps unless its runtime is edge", () => {
-  const edge = { runtime: "edge" } as ResolvedConfig["vercel"]
-  expect(resolveSourcemap(options({ server: "linked" }, "vercel")).server).toBe("linked")
-  expect(sourcemapWarning(options({ server: "linked" }, "vercel"))).toBeUndefined()
-  expect(resolveSourcemap(options({ server: "linked" }, "vercel", { vercel: edge })).server).toBe("none")
-  expect(sourcemapWarning(options({ server: "linked" }, "vercel", { vercel: edge }))).toContain("HAMUR_W2124")
+test("vercel copies its function without the maps, so it writes none and says so", () => {
+  expect(resolveSourcemap(options({ server: "linked" }, "vercel")).server).toBe("none")
+  expect(sourcemapWarning(options({ server: "linked" }, "vercel"))).toContain("HAMUR_W2124")
+  expect(sourcemapWarning(options({}, "vercel"))).toBeUndefined()
+})
+
+test("the client mode needs no preset", () => {
+  expect(clientSourcemap({ dev: false, build: { sourcemap: { client: "linked" } } } as never)).toBe("linked")
+  expect(clientSourcemap({ dev: false, build: { sourcemap: "external" } } as never)).toBe("external")
+  expect(clientSourcemap({ dev: false, build: { sourcemap: {} } } as never)).toBe("none")
+  expect(clientSourcemap({ dev: true, build: { sourcemap: "none" } } as never)).toBe("linked")
+})
+
+test("the warning names what the app wrote", () => {
+  const warning = (sourcemap: SourcemapMode | SourcemapSides) => sourcemapWarning(options(sourcemap, "zeabur"))
+  const line = (setting: string, value: string) =>
+    diagnostic(
+      "HAMUR_W2124",
+      `${setting} is ${value}, but the zeabur preset deploys no server source maps; none are written`,
+    )
+  expect(warning("linked")).toBe(line("build.sourcemap", '"linked"'))
+  expect(warning("external")).toBe(line("build.sourcemap", '"external"'))
+  expect(warning({ server: "external" })).toBe(line("build.sourcemap.server", '"external"'))
+  expect(warning({ serverSources: true })).toBe(line("build.sourcemap.serverSources", "true"))
+})
+
+test("a serverSourcemap function that returns something else fails naming the preset", () => {
+  const custom = definePreset({
+    name: "custom",
+    runtime: "custom",
+    serverTarget: "node",
+    lifetime: "process",
+    startup: "load",
+    ownsProcess: true,
+    entry: "/x/entry.ts",
+    features: PRESETS[0]!.features,
+    serverSourcemap: (() => ({ default: "inline", ships: true })) as never,
+  })
+  expect(() => resolveServerSourcemap(custom)).toThrow(
+    'Preset "custom" serverSourcemap must be { default: "none" | "linked", ships: boolean } or a function of the config',
+  )
 })
 
 test("every built-in preset states its server source maps; one that does not gets none written and maps shipped", () => {

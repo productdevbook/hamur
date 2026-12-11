@@ -54,7 +54,7 @@ import {
 import { chainPlugin } from "./transform-chain.ts"
 import { importScanOf } from "./import-guard.ts"
 import { contentMemo } from "./memo.ts"
-import { resolveSourcemap } from "./sourcemap.ts"
+import { clientSourcemap } from "./sourcemap.ts"
 
 export interface ClientBuild {
   output: Bun.BuildOutput
@@ -216,7 +216,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const once = !stylesOnly && bundlesOnce(hamur)
   if (once && islands.length) throw new Error(islandsBundleError(hamur))
   const inline = once && options.build.clientBundle === "inline"
-  const maps = resolveSourcemap(options).client
+  const maps = clientSourcemap(options)
   const assetUrl = buildAssetUrl(hamur)
   const config: Bun.BuildConfig = {
     entrypoints: stylesOnly

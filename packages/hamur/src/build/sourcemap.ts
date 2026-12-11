@@ -12,12 +12,19 @@ export interface ResolvedSourcemap {
 type SourcemapOptions = Pick<ResolvedConfig, "dev" | "preset" | "build" | "vercel">
 
 interface Request extends ResolvedSourcemap {
-  /** True when the preset cannot deploy the maps the app asked for, so `server` was turned off. */
-  refused: boolean
+  /** What the app wrote that asks for the server's maps, when the preset cannot deploy them and `server` was turned off. */
+  refused?: { setting: string; value: string }
+}
+
+/** The mode of the client bundle's maps; it needs no preset. */
+export function clientSourcemap(options: Pick<ResolvedConfig, "dev" | "build">): SourcemapMode {
+  if (options.dev) return "linked"
+  const value = options.build.sourcemap
+  return typeof value === "string" ? value : (value.client ?? "none")
 }
 
 function request(options: SourcemapOptions): Request {
-  if (options.dev) return { client: "linked", server: "linked", serverSources: true, refused: false }
+  if (options.dev) return { client: "linked", server: "linked", serverSources: true }
   const value = options.build.sourcemap
   const preset = getPreset(options.preset)
   const { default: defaultMode, ships } = resolveServerSourcemap(preset, options as ResolvedConfig)
@@ -36,21 +43,28 @@ function request(options: SourcemapOptions): Request {
     }
   }
   // A static preset drops the server after the prerender, which reads its maps, so nothing it writes is deployed
-  const refused = wanted.server !== "none" && !ships && preset.runtime !== "static"
-  return refused ? { ...wanted, server: "none", serverSources: false, refused } : { ...wanted, refused }
+  if (wanted.server === "none" || ships || preset.runtime === "static") return wanted
+  const refused =
+    typeof value === "string"
+      ? { setting: "build.sourcemap", value: JSON.stringify(value) }
+      : value.server !== undefined
+        ? { setting: "build.sourcemap.server", value: JSON.stringify(value.server) }
+        : { setting: "build.sourcemap.serverSources", value: "true" }
+  return { ...wanted, server: "none", serverSources: false, refused }
 }
 
 /** The maps of the client bundle, of the server bundle, and whether the server's carry their sources: the one place `build.sourcemap`, the preset and `dev` meet. */
 export function resolveSourcemap(options: SourcemapOptions): ResolvedSourcemap {
-  const { client, server, serverSources } = request(options)
-  return { client, server, serverSources }
+  const { server, serverSources } = request(options)
+  return { client: clientSourcemap(options), server, serverSources }
 }
 
 /** `HAMUR_W2124` when the app asked for server maps on a preset that deploys none, else `undefined`. */
 export function sourcemapWarning(options: SourcemapOptions): string | undefined {
-  if (!request(options).refused) return undefined
+  const { refused } = request(options)
+  if (!refused) return undefined
   return diagnostic(
     "HAMUR_W2124",
-    `build.sourcemap.server is "linked", but the ${options.preset} preset deploys no server source maps; none are written`,
+    `${refused.setting} is ${refused.value}, but the ${options.preset} preset deploys no server source maps; none are written`,
   )
 }

@@ -181,6 +181,25 @@ describe("vercel edge", () => {
     }
   }, 60_000)
 
+  test('build.sourcemap "linked" writes no server map for either bundle on vercel: the function is copied without them', async () => {
+    const app = await built(
+      `preset: "vercel", build: { sourcemap: "linked" }, routeRules: { "/api/**": { function: { runtime: "edge" } } }`,
+    )
+    try {
+      for (const dir of [".output/server", ".output/server-edge", ".vercel/output/functions"]) {
+        const files = (await readdir(join(app.root, dir), { recursive: true })).map(String)
+        expect(
+          files.filter((file) => file.endsWith(".map")),
+          dir,
+        ).toEqual([])
+        for (const file of files.filter((name) => name.endsWith(".mjs")))
+          expect(await Bun.file(join(app.root, dir, file)).text(), `${dir}/${file}`).not.toContain("sourceMappingURL=")
+      }
+    } finally {
+      await app.cleanup()
+    }
+  }, 60_000)
+
   test("bun- and node-only storage drivers, queues and isr rules are refused with the edge runtime", async () => {
     const refused = async (config: string, message: string) => {
       const created = await createApp({}, `export default { framework: "fake", preset: "vercel", ${config} };`)

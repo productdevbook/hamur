@@ -54,6 +54,19 @@ export function featuresProblem(value: unknown): string | undefined {
   return undefined
 }
 
+/** The first way `value` breaks `ServerSourcemap`, or `undefined`; a `serverSourcemap` function's result is checked with it when the build evaluates it. */
+export function serverSourcemapProblem(value: unknown): string | undefined {
+  const map = value as Record<string, unknown> | null
+  if (
+    typeof map !== "object" ||
+    map === null ||
+    (map.default !== "none" && map.default !== "linked") ||
+    typeof map.ships !== "boolean"
+  )
+    return 'serverSourcemap must be { default: "none" | "linked", ships: boolean } or a function of the config'
+  return undefined
+}
+
 /** The first way `value` breaks the `Preset` contract, or `undefined`. */
 export function presetProblem(value: unknown): string | undefined {
   if (typeof value !== "object" || value === null || Array.isArray(value))
@@ -78,14 +91,8 @@ export function presetProblem(value: unknown): string | undefined {
     if (features) return features
   }
   if (preset.serverSourcemap !== undefined && typeof preset.serverSourcemap !== "function") {
-    const { serverSourcemap } = preset as { serverSourcemap: Record<string, unknown> | null }
-    if (
-      typeof serverSourcemap !== "object" ||
-      serverSourcemap === null ||
-      (serverSourcemap.default !== "none" && serverSourcemap.default !== "linked") ||
-      typeof serverSourcemap.ships !== "boolean"
-    )
-      return 'serverSourcemap must be { default: "none" | "linked", ships: boolean } or a function of the config'
+    const problem = serverSourcemapProblem(preset.serverSourcemap)
+    if (problem) return problem
   }
   if ("detect" in preset)
     return "has detect: a preset outside Hamur is chosen by preset or --preset, never by the environment"

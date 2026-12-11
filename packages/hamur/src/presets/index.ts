@@ -12,6 +12,7 @@ import {
   isPresetError,
   PresetError,
   presetProblem,
+  serverSourcemapProblem,
   type PresetInput,
 } from "./define.ts"
 import { doorTable, serverExports } from "../build/functions.ts"
@@ -233,10 +234,6 @@ const SERVER_MAPS_ON: ServerSourcemap = { default: "linked", ships: true }
 const SERVER_MAPS_OFF: ServerSourcemap = { default: "none", ships: true }
 /** A preset whose deployed output holds no server maps: the platform's copy leaves them out, or no server is deployed. */
 const SERVER_MAPS_NONE: ServerSourcemap = { default: "none", ships: false }
-const VERCEL_MAPS = (options: ResolvedConfig): ServerSourcemap => ({
-  default: "none",
-  ships: options.vercel?.runtime !== "edge",
-})
 
 const BUILT_IN: PresetInput[] = [
   {
@@ -293,7 +290,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: VERCEL,
-    serverSourcemap: VERCEL_MAPS,
+    serverSourcemap: SERVER_MAPS_NONE,
     cdnTagHeader: "vercel-cache-tag",
     limits: { serverBytes: 250 * MIB, measure: "raw", source: "https://vercel.com/docs/functions/limitations" },
     finalize: finalizeVercel,
@@ -869,7 +866,11 @@ export function resolveFeatures(preset: Preset, options: ResolvedConfig = NO_CON
 /** `preset.serverSourcemap` evaluated for `options`. */
 export function resolveServerSourcemap(preset: Preset, options: ResolvedConfig = NO_CONFIG): ServerSourcemap {
   const value = preset.serverSourcemap ?? SERVER_MAPS_OFF
-  return typeof value === "function" ? value(options) : value
+  if (typeof value !== "function") return value
+  const resolved = value(options)
+  const problem = serverSourcemapProblem(resolved)
+  if (problem) throw new PresetError("HAMUR_E2001", problem, preset.name)
+  return resolved
 }
 
 /** The built-in presets that run `feature`, without a variant whose `runtime` is another of them (`bun-compile` beside `bun`). */

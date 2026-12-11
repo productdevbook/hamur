@@ -5356,9 +5356,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2124: {
     title: "Server source maps are asked for on a preset that deploys none",
-    messages: [
-      'build.sourcemap.server is "linked", but the <preset> preset deploys no server source maps; none are written',
-    ],
+    messages: ["<setting> is <value>, but the <preset> preset deploys no server source maps; none are written"],
     cause:
       "`build.sourcemap.server` (or `serverSources`, or a `build.sourcemap` string) asks for server source maps, and the preset's deployed output cannot hold them: its copy of the server leaves them out, or it deploys no server. The build writes none.",
     fix: 'Remove `build.sourcemap.server` for this preset, or set it to `"none"`. To publish the client maps alone, set `build.sourcemap` to `{ client: "linked" }`.',

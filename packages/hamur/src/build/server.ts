@@ -89,7 +89,7 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
       asset: "assets/[name]-[hash].[ext]",
     },
     ...(!edge && options.preset === "bun" ? { banner: BUN_ONLY } : {}),
-    sourcemap: maps.server,
+    sourcemap: edge ? "none" : maps.server,
     define: defines(hamur, "server"),
     plugins: [
       queryPlugin(hamur, assetUrl, "server"),
