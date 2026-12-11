@@ -953,8 +953,12 @@ class ServerDocument {
 
   importNode(node: ServerNode, deep = false) {
     const copy = node.cloneNode(deep)
-    for (const child of copy.nodeType === 11 ? (copy as ServerFragment).childNodes : [copy])
+    for (const child of copy.nodeType === 11 ? (copy as ServerFragment).childNodes : [copy]) {
       imported.add(child)
+      if (child.nodeType !== 1) continue
+      for (const element of [child as ServerElement, ...descendants(child as ServerParentNode)])
+        copied.set(element, new Set(element.getAttributeNames()))
+    }
     return copy
   }
 
@@ -1103,7 +1107,10 @@ let kept: (node: ServerNode) => boolean = () => false
 
 function childrenOf(node: ServerNode) {
   const now = (node as ServerFragment).childNodes
-  const children = [...((written.get(node) as ServerNode[] | undefined) ?? now)]
+  const own = written.get(node) as ServerNode[] | undefined
+  // A node added since (a copy) is written with all its children.
+  if (!own) return now
+  const children = [...own]
   for (const [index, child] of now.entries())
     if (!written.has(child) && kept(child))
       children.splice(index ? children.indexOf(now[index - 1]!) + 1 : 0, 0, child)
@@ -1143,6 +1150,8 @@ function serializeFragment(document: ServerDocument, keep = kept) {
 
 /** The nodes a part copied from a `<template>` (a list's rows), which the browser takes as its copies. */
 const imported = new WeakSet<ServerNode>()
+/** The attributes each element of such a copy had in the template: its author's. */
+const copied = new WeakMap<ServerElement, Set<string>>()
 
 class Unobserved {
   observe() {}
@@ -1258,6 +1267,8 @@ export function renderFragment(html: string): string {
   return withStandIns(() => {
     document.live = true
     for (const part of parts) if (part.isConnected) part.connectedCallback()
+    for (const element of document.fragment.querySelectorAll('*'))
+      if (!authored.has(element) && copied.has(element)) authored.set(element, copied.get(element)!)
     // An absent part's element has only its `hidden` in the browser, and its children are out of
     // the document, until the part is present: what is inside it stays as the author wrote it.
     const absent = new Set(

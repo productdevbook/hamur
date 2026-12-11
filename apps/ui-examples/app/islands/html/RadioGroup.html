@@ -1,19 +1,19 @@
 <div class="stack">
-  <hamur-radio-group class="stack" id="plan" name="plan">
+  <hamur-radio-group class="stack" id="plan" name="plan" value="pro">
     <label class="row">
-      <hamur-radio class="radio" data-value="free">
+      <hamur-radio class="radio" value="free">
         <hamur-radio-indicator class="radio-indicator"></hamur-radio-indicator>
       </hamur-radio>
       free
     </label>
     <label class="row">
-      <hamur-radio class="radio" data-value="pro">
+      <hamur-radio class="radio" value="pro">
         <hamur-radio-indicator class="radio-indicator"></hamur-radio-indicator>
       </hamur-radio>
       pro
     </label>
     <label class="row">
-      <hamur-radio class="radio" data-value="team">
+      <hamur-radio class="radio" value="team">
         <hamur-radio-indicator class="radio-indicator"></hamur-radio-indicator>
       </hamur-radio>
       team
@@ -33,10 +33,7 @@
   import '@hamur/ui-web/radio'
   import '@hamur/ui-web/radio-group'
 
-  // A radio's and a group's value can be any value, so it is a property.
-  for (const radio of document.querySelectorAll('hamur-radio')) radio.value = radio.dataset.value
   const plan = document.querySelector('#plan')
-  plan.value = 'pro'
   plan.addEventListener('valuechange', (event) => {
     document.querySelector('#state').textContent = event.detail.value
   })

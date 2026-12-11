@@ -13,7 +13,7 @@
     <hamur-color-swatch-picker-item class="color-swatch-picker-item" value="#0090ff" aria-label="Info"></hamur-color-swatch-picker-item>
     <hamur-color-swatch-picker-item class="color-swatch-picker-item" value="#8e4ec6" aria-label="Brand"></hamur-color-swatch-picker-item>
   </hamur-color-swatch-picker>
-  <p class="muted" id="token-name">Info</p>
+  <p class="muted">Selected: <span id="token-name">Info (#0090ff)</span></p>
 </div>
 
 <script type="module">
@@ -21,7 +21,10 @@
 
   const picker = document.querySelector('#token')
   picker.addEventListener('valuechange', (event) => {
-    const item = picker.querySelector(`[value="${event.detail.value}"]`)
-    document.querySelector('#token-name').textContent = item?.getAttribute('aria-label') ?? 'None'
+    const value = event.detail.value
+    const item = picker.querySelector(`[value="${value}"]`)
+    document.querySelector('#token-name').textContent = item
+      ? `${item.getAttribute('aria-label')} (${value})`
+      : 'none'
   })
 </script>

@@ -2475,12 +2475,21 @@ async function segmentRootIs(page: Page, name: string, orientation: string) {
   )
   return root
 }
-/** The Items' names, and a hidden radio input after each, named `field`. */
+/**
+ * The Items' names, and a hidden radio input after each, named `field`; in html the form-associated
+ * Root holds the value and the name.
+ */
 async function segmentItemsAre(page: Page, names: string[], field: string | null) {
   const items = await segmentItems(page)
   const got = items.map((item) => item.name)
   if (JSON.stringify(got) !== JSON.stringify(names))
     throw new Error(`the Items are ${JSON.stringify(got)}, expected ${JSON.stringify(names)}`)
+  if (isHtml) {
+    const name = await page.locator('.host hamur-segment-group').getAttribute('name')
+    if (field !== null && name !== field)
+      throw new Error(`the Root is named ${name}, expected the name ${field}`)
+    return items
+  }
   for (const item of items) {
     if (item.input === null) throw new Error(`${item.name} has no hidden radio input after it`)
     if (field !== null && !item.input.startsWith(`${field}=`))
@@ -3619,7 +3628,8 @@ interface InfiniteNode {
   getBoundingClientRect(): { top: number }
   ownerDocument: { activeElement: InfiniteNode | null }
 }
-const infiniteArticles = (page: Page) => page.locator('.host .infinite-scroll [role=feed] article')
+const infiniteArticles = (page: Page) =>
+  page.locator(`.host .infinite-scroll [role=feed] ${isHtml ? '[role=article]' : 'article'}`)
 const infiniteScroller = (page: Page) => page.locator('.host .infinite-scroll-scroller')
 const infiniteCountIs = (page: Page, want: number, step: string) =>
   until(
@@ -6215,9 +6225,15 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.locator('.host', { hasText: 'Plan: free' }).waitFor({ timeout: 3000 })
     await team.click()
     await page.locator('.host', { hasText: 'Plan: team' }).waitFor({ timeout: 3000 })
-    // The hidden inputs carry the name for a form.
-    const inputs = await page.locator('.host input[type=radio][name=plan]').count()
-    if (inputs !== 3) throw new Error(`${inputs} inputs named plan, expected 3`)
+    // The hidden inputs carry the name for a form; in html the form-associated group holds it.
+    if (isHtml) {
+      const group = page.locator('.host [role=radiogroup]')
+      const held = `${await group.getAttribute('name')}=${await formValue(group)}`
+      if (held !== 'plan=team') throw new Error(`the group holds ${held}, expected plan=team`)
+    } else {
+      const inputs = await page.locator('.host input[type=radio][name=plan]').count()
+      if (inputs !== 3) throw new Error(`${inputs} inputs named plan, expected 3`)
+    }
     // Locked, the group keeps its value.
     await page.locator('.host').getByText('Lock the choice').click()
     await page.waitForFunction(() =>
@@ -6582,7 +6598,11 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await valueNowIs(input, '120', 'on mount')
     await attributeIs(input, 'max', '359', 'on mount')
     await attributeIs(input, 'aria-valuetext', await angleText(page, 120, 'long'), 'on mount')
-    await textIs(page.locator('.host output'), await angleText(page, 120, 'narrow'), 'on mount')
+    await textIs(
+      page.locator(isHtml ? '.host hamur-angle-slider-value' : '.host output'),
+      await angleText(page, 120, 'narrow'),
+      'on mount',
+    )
     await angleMarkersAre(page, 5, 120, 'on mount')
     await input.focus()
     await page.keyboard.press('End')

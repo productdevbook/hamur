@@ -981,6 +981,10 @@ class PartElement extends Base {
     return element instanceof PartElement ? element.#instance : undefined
   }
 
+  static wrote(element: Element, key: string) {
+    return element instanceof PartElement && key in element.#values
+  }
+
   /**
    * The accessors of the options or slot props `descriptors` on a part's prototype. `id` stays the
    * element's own, and so does a form-associated control's `form` (its form owner; the attribute
@@ -1026,6 +1030,8 @@ export const instanceOf = (element: Element) => PartElement.instanceOf(element)
 export const reattach = (element: Element) => PartElement.reattach(element)
 /** Binds a part that is not bound yet (a cell before its row, which checks it). */
 export const attach = (element: Element) => PartElement.attach(element)
+/** Whether a property set the option `key` of an element (a value no attribute holds). */
+export const wrote = (element: Element, key: string) => PartElement.wrote(element, key)
 
 export type Tags<P extends Primitive> = { readonly [K in SlotName<P>]?: string }
 

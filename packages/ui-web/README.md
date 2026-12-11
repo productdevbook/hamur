@@ -84,7 +84,11 @@ it.
   attributes and listeners; the wrapper gets `display: contents` and nothing else.
 - **Options.** A `string`, `number`, `boolean` or `enum` option is an attribute in kebab case
   (`loop-focus`), reflected by a property in camel case (`loopFocus`). Other options (an array, an
-  element, a value of any type such as a Radio's and a RadioGroup's `value`) are properties only.
+  element, a value of any type) are properties. A few of them also take an attribute, as an html
+  author writes them, unless the property was written: a string `value` on a Radio, a RadioGroup, a
+  SegmentGroup and its Items and a ColorSwatchPicker; an AngleSlider's number `value`; a Splitter
+  Panel's sizes (`default-size="35"`, a number in percent or a length such as `240px`); and a
+  JsonTreeView's `value`, the JSON text of the value.
 - **Value and default.** As on a native form control, the attribute is the default and the property
   the current value: `checked` starts the Switch on, `element.checked` reads and writes the current
   state, and a property write dispatches no event. Writing `undefined` puts the default back (a

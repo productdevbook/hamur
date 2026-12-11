@@ -2,23 +2,23 @@
   "name": "@hamur/ui-web",
   "version": "0.1.0",
   "description": "Headless, accessible, unstyled UI components as web components.",
-  "license": "MIT",
   "keywords": [
-    "ui",
-    "headless",
     "accessibility",
-    "web-components",
-    "custom-elements"
+    "custom-elements",
+    "headless",
+    "ui",
+    "web-components"
   ],
+  "homepage": "https://hamur.dev",
+  "bugs": {
+    "url": "https://github.com/productdevbook/hamur/issues"
+  },
+  "license": "MIT",
   "author": "productdevbook",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/productdevbook/hamur.git",
     "directory": "packages/ui-web"
-  },
-  "homepage": "https://hamur.dev",
-  "bugs": {
-    "url": "https://github.com/productdevbook/hamur/issues"
   },
   "type": "module",
   "sideEffects": [
@@ -30,13 +30,16 @@
     "./server": "./src/server.ts",
     "./*": "./src/*/index.ts"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsdown && bun ../../scripts/ui/release/finalize.ts"
   },
   "dependencies": {
-    "@hamur/ui-utils": "workspace:*",
     "@hamur/ui-core": "workspace:*",
-    "@hamur/ui-dom": "workspace:*"
+    "@hamur/ui-dom": "workspace:*",
+    "@hamur/ui-utils": "workspace:*"
   },
   "devDependencies": {
     "@hamur/ui-behavior-tests": "workspace:*",
@@ -44,8 +47,5 @@
     "tsdown": "latest",
     "typescript": "npm:@typescript/typescript6@6.0.2"
   },
-  "customElements": "custom-elements.json",
-  "publishConfig": {
-    "access": "public"
-  }
+  "customElements": "custom-elements.json"
 }

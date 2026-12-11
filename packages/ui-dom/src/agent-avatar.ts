@@ -463,7 +463,9 @@ export const agentAvatarPrimitive = /* @__PURE__ */ definePrimitive({
       },
       attachFace(element) {
         const own = element.localName === 'canvas'
-        const canvas = (own ? element : element.ownerDocument.createElement('canvas')) as HTMLCanvasElement
+        const canvas = (
+          own ? element : element.ownerDocument.createElement('canvas')
+        ) as HTMLCanvasElement
         if (!own) {
           canvas.style.cssText = faceStyle
           element.append(canvas)

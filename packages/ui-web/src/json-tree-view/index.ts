@@ -17,7 +17,7 @@ import { named } from '../internals/list'
 import { changeEvents } from '../internals/own-parts'
 import { followSelect, joinHooks } from '../internals/picker'
 import { ELEMENT_PREFIX } from '../internals/prefix'
-import { defineParts, hasChildren, instanceOf } from '../internals/primitive'
+import { defineParts, hasChildren, instanceOf, wrote } from '../internals/primitive'
 import type { PartHooks } from '../internals/primitive'
 import { partsIn, renderEach, templateIn } from '../internals/template'
 import type { Each } from '../internals/template'
@@ -85,8 +85,28 @@ const track = ({ state, options }: View) => {
   void [own.rangeThreshold, own.labels]
 }
 
+/**
+ * Gives `item` its node, and the members a server copy already holds in its Groups theirs, before
+ * they upgrade, as a new copy's are given before it connects.
+ */
+function giveRow(instance: AnyInstance, item: HTMLElement & Props, node: JsonTreeViewNode) {
+  if (!sameNode(item.node as JsonTreeViewNode | undefined, node)) item.node = node
+  for (const group of item.querySelectorAll(GROUP)) {
+    if (group.parentElement?.closest(ITEM) !== item) continue
+    const held = [...group.querySelectorAll(ITEM)].filter(
+      (member) => member.parentElement?.closest(GROUP) === group,
+    )
+    const members = held.length ? api(instance).getMembers(node) : []
+    if (held.length === members.length)
+      held.forEach((member, index) =>
+        giveRow(instance, member as HTMLElement & Props, members[index]!),
+      )
+  }
+}
+
 /** The rows of `nodes`: a copy of the Root's `<template>` for each node, its Items given the node. */
 const rows = (
+  instance: AnyInstance,
   shown: (view: View) => readonly JsonTreeViewNode[],
   template?: HTMLTemplateElement,
 ): Each<JsonTreeViewNode> => ({
@@ -96,8 +116,12 @@ const rows = (
   },
   key: (node) => node.id,
   give(nodes, node) {
-    for (const item of partsIn(nodes, [ITEM]).filter((element) => !element.closest(GROUP)))
-      if (!sameNode(item.node as JsonTreeViewNode | undefined, node)) item.node = node
+    // The copy's own Item, not one of its Group's members (a server copy sits in a Group already).
+    const own = partsIn(nodes, [ITEM]).filter((element) => {
+      const group = element.closest(GROUP)
+      return !group || !nodes.some((copy) => copy.contains(group))
+    })
+    for (const item of own) giveRow(instance, item, node)
   },
   fallback: markup,
   template,
@@ -248,10 +272,25 @@ function renderVirtual(element: HTMLElement, instance: AnyInstance) {
 
 const EMPTY_ROWS: readonly never[] = []
 
+const parsed = new WeakMap<Element, { json: string; value: unknown }>()
+
+/**
+ * The `value` attribute, the JSON text of the value, as an html author writes it, unless a `value`
+ * property was written; parsed again only when the text changes, so the value stays the same object.
+ */
+function jsonAttribute(host: HTMLElement): Props {
+  const json = host.getAttribute('value')
+  if (json === null || wrote(host, 'value')) return {}
+  let last = parsed.get(host)
+  if (last?.json !== json) parsed.set(host, (last = { json, value: JSON.parse(json) }))
+  return { value: last.value }
+}
+
 const root: PartHooks = named(TreeNameCheck, {
   options: (host) => ({
     direction: isRtl(host) ? 'rtl' : 'ltr',
     baseId: host.id || keyOf(host),
+    ...jsonAttribute(host),
     ...changeEvents('onHighlightChange', 'onMatchCountChange')(host),
   }),
   // The rows of the top-level nodes, the Empty after them, the status region and the hidden
@@ -276,7 +315,7 @@ const root: PartHooks = named(TreeNameCheck, {
         : renderEach(
             element,
             instance,
-            rows(() => api(instance).getRoots()),
+            rows(instance, () => api(instance).getRoots()),
           )
     }
     render()
@@ -369,6 +408,7 @@ const group = defineTreeGroup(GROUP, ITEM, rootOf, nodeValue, (element, tree, it
     element,
     tree,
     rows(
+      tree,
       (view) => {
         const current = ((item as Props).node as JsonTreeViewNode | undefined) ?? node
         const own = element as Props
@@ -385,7 +425,8 @@ const group = defineTreeGroup(GROUP, ITEM, rootOf, nodeValue, (element, tree, it
 })
 
 /**
- * A read-only tree of one value that came from JSON: `<hamur-json-tree-view>` renders a copy of
+ * A read-only tree of one value that came from JSON, the `value` property or the JSON text of the
+ * `value` attribute: `<hamur-json-tree-view>` renders a copy of
  * its `<template>` (else the documented row) for each top-level node, and each Group one for each
  * member while it is shown; the Key, Value and Count show the node's texts while they are empty.
  * The status region and the type descriptions follow the Root.
