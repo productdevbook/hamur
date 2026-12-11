@@ -5345,6 +5345,15 @@ export const DIAGNOSTICS = {
       "The build served this page as its prerendered file only, so the server bundle holds no code to render it, and the server found no file for its URL: `.output/public` and `.output/server` come from different builds, or the public files were not deployed.",
     fix: "Deploy `.output/public` and `.output/server` of the same build together.",
   },
+  HAMUR_W2123: {
+    title: "The server's source maps are larger than Cloudflare takes",
+    messages: [
+      'The server source maps are <size>, over the <limit> Cloudflare takes (<source>); wrangler.json sets upload_source_maps to false so the deploy is not refused. Set build.sourcemap to "none" to stop writing them, or set upload_source_maps in your wrangler config to decide yourself',
+    ],
+    cause:
+      "Wrangler uploads the source maps of the Worker beside it, and Cloudflare refuses a version whose maps are over 60 MiB encoded or 15 MiB gzipped. The server build wrote maps past that, so the cloudflare preset writes `upload_source_maps: false` into `.output/wrangler.json`; the Worker deploys and its stack traces name the bundle instead of the source.",
+    fix: 'Make the server bundle smaller, set `build.sourcemap` to `"none"`, or set `upload_source_maps` in your own wrangler config, which the build keeps as written.',
+  },
   HAMUR_W3001: {
     title: "A page's transition meta is not a value Hamur reads",
     messages: [

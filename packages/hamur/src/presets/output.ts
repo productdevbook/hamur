@@ -15,6 +15,7 @@ import { platformQueue, queueBinding } from "../build/tasks.ts"
 import { buildLogger } from "../log/index.ts"
 import { checkPlatformServed, rateLimitInMemory, warnPlatformLimits } from "./access-rules.ts"
 import { runtimeName } from "./index.ts"
+import { sourceMapLimitWarning } from "./source-map-limit.ts"
 import { SOCKET_BINDING, SOCKET_CLASS, SOCKET_MIGRATION } from "./cloudflare.ts"
 import { isPlainObject, merge } from "../shared/merge.ts"
 import { shownPath } from "../config/errors.ts"
@@ -825,9 +826,15 @@ export async function finalizeCloudflare(hamur: HamurContext): Promise<void> {
   const branched = Object.keys(await serverBranches(hamur)).length > 0
   const { assets, warnings } = cloudflareAssets(hamur, own)
   for (const warning of warnings) buildLogger("hamur").warn(warning)
+  const mapWarning =
+    own.upload_source_maps === undefined
+      ? await sourceMapLimitWarning(join(hamur.options.outputDir, "server"))
+      : undefined
+  if (mapWarning) buildLogger("hamur").warn(mapWarning)
   const config = {
     name: await projectName(hamur),
     ...relocateWranglerPaths(hamur, own),
+    ...(mapWarning ? { upload_source_maps: false } : {}),
     main: "server/index.mjs",
     compatibility_date: compatibilityDate(own),
     compatibility_flags: compatibilityFlags(hamur, flags),
