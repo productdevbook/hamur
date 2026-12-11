@@ -13,6 +13,7 @@ const counts = (page: Page, id: string, start: string) =>
   )
 
 browserDescribe("islands whose server bundle holds their reference only", () => {
+  // An island page starts no navigator, so `goto` has no client to settle on; the islands mount on their own.
   let server: Awaited<ReturnType<typeof previewFixture>> | undefined
   beforeAll(async () => {
     server = await previewFixture("islands-only", "islands-only")
@@ -21,7 +22,7 @@ browserDescribe("islands whose server bundle holds their reference only", () => 
   const target = { label: "islands-only", origin: () => server!.origin, output: () => server?.output() ?? "" }
 
   browserTest('each on="only" island of vue, svelte, solid and html mounts over its fallback', target, async (page) => {
-    await page.goto("/only")
+    await page.gotoScriptFree("/only")
     for (const [library, start] of [
       ["vue", "Only vue 1"],
       ["svelte", "Only svelte 2"],
@@ -35,7 +36,7 @@ browserDescribe("islands whose server bundle holds their reference only", () => 
   })
 
   browserTest("the same libraries' visible islands hydrate their server HTML", target, async (page) => {
-    await page.goto("/visible")
+    await page.gotoScriptFree("/visible")
     for (const [library, start] of [
       ["vue", "Shown vue 1"],
       ["svelte", "Shown svelte 2"],
@@ -48,7 +49,7 @@ browserDescribe("islands whose server bundle holds their reference only", () => 
   })
 
   browserTest('an own island of an island page mounts with on="only"', target, async (page) => {
-    await page.goto("/own")
+    await page.gotoScriptFree("/own")
     await counts(page, "own", "Own 1")
     expect(page.problems()).toEqual([])
   })
