@@ -208,11 +208,16 @@ class App {
     throw new Error(`${url} did not show ${text} in ${CHANGE_MS / 1000} s; it answered:\n${last.slice(0, 4000)}`)
   }
 
+  /** The bun preset writes server maps, which show whether a package was bundled twice; the node preset writes none. */
   private async built(hamur: string, ...preset: string[]): Promise<void> {
     await this.run([hamur, "build", ...preset])
     const output = join(this.dir, ".output/server")
     const maps = (readdirSync(output, { recursive: true }) as string[]).filter((file) => file.endsWith(".map"))
-    this.check(maps.length > 0, "the server build wrote source maps")
+    const node = preset.includes("node")
+    this.check(
+      node ? !maps.length : maps.length > 0,
+      `the ${node ? "node" : "bun"} server build ${node ? "wrote no" : "wrote"} source maps`,
+    )
     const second = maps.flatMap((file) => {
       const { sources } = JSON.parse(readFileSync(join(output, file), "utf8")) as { sources: string[] }
       return sources.filter((source) => SECOND_COPY.test(source))
