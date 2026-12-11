@@ -5305,7 +5305,7 @@
         "eventKey": 0
       },
       "angular": {
-        "lines": 948,
+        "lines": 979,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,

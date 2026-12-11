@@ -26,6 +26,7 @@ const kept = [
   'JsonTreeViewVirtualized',
   'Virtualizer',
   'VirtualizerChat',
+  'VirtualizerDataTable',
   'VirtualizerListbox',
   'VirtualizerScrollToIndex',
 ]

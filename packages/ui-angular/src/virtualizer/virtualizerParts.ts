@@ -97,6 +97,17 @@ export abstract class VirtualizerActionsBase implements VirtualizerActions {
 /** The template a `hamurVirtualizerItem` or `hamurVirtualizerGroupHeader` hands the Virtualizer. */
 export const createTemplateSignal = <T>() => signal<TemplateRef<T> | null>(null)
 
+/** The view container at a template's own anchor: its views are placed before that comment, which hydration claims. */
+const templateContainers = new WeakMap<TemplateRef<any>, ViewContainerRef>()
+
+export function registerTemplateContainer(template: TemplateRef<any>, container: ViewContainerRef) {
+  templateContainers.set(template, container)
+}
+
+export function unregisterTemplateContainer(template: TemplateRef<any>) {
+  templateContainers.delete(template)
+}
+
 interface TemplateSlot<Context> {
   /** The comment that marks where the slot's nodes start, when they are placed by hand (a table's rows, a header). */
   start: Comment | null
@@ -181,7 +192,8 @@ interface SectionEntry {
 
 function slotNodes(slot: TemplateSlot<unknown>): Node[] {
   const roots = slot.view.rootNodes as Node[]
-  const start = slot.start!
+  const start = slot.start
+  if (!start) return roots
   const last = roots[roots.length - 1]
   if (!last || !start.parentNode) return [start, ...roots]
   const nodes: Node[] = [start]
@@ -415,7 +427,8 @@ class VirtualizerRenderer {
 
     if (table) {
       this.removeLayers()
-      this.appendOwn(host, content)
+      const anchor = itemTemplate ? templateContainers.get(itemTemplate)?.element.nativeElement : null
+      this.appendOwn(host, content, anchor?.parentNode === host ? anchor : null)
       this.renderPadding(snapshot)
     } else {
       this.removePadding()
@@ -438,10 +451,15 @@ class VirtualizerRenderer {
     }
   }
 
-  private appendOwn(host: HTMLElement, nodes: Node[]) {
+  /** Puts `nodes` in order at the end of `host`, or before `end` (the comment a view container of the host is anchored at). */
+  private appendOwn(host: HTMLElement, nodes: Node[], end: Node | null = null) {
     const own = new Set(nodes)
-    let first: Node | null = null
-    for (let node = host.lastChild; node && own.has(node); node = node.previousSibling) {
+    let first: Node | null = end
+    for (
+      let node = end ? end.previousSibling : host.lastChild;
+      node && own.has(node);
+      node = node.previousSibling
+    ) {
       first = node
     }
     let previous: Node | null = null
@@ -527,15 +545,24 @@ class VirtualizerRenderer {
     if (!slot) {
       const itemChannel = signal(channel)
       const context = { $implicit: item, index, props: channel.props }
+      const tableContainer = entry.slotsHost ? undefined : templateContainers.get(template)
       const created = entry.slotsHost
         ? this.createHostedSlot<VirtualizerItemContext>(
-            entry.slotsHost,
+            entry.slotsHost.instance.container(),
             position,
             template,
             context,
             itemChannel.asReadonly(),
           )
-        : this.createSlot<VirtualizerItemContext>(template, context, itemChannel.asReadonly())
+        : tableContainer
+          ? this.createHostedSlot<VirtualizerItemContext>(
+              tableContainer,
+              undefined,
+              template,
+              context,
+              itemChannel.asReadonly(),
+            )
+          : this.createSlot<VirtualizerItemContext>(template, context, itemChannel.asReadonly())
       slot = { ...created, channel: itemChannel }
       entry.slots[position] = slot
       pending.push(slot.view)
@@ -568,8 +595,8 @@ class VirtualizerRenderer {
 
   /** A view of the row's own container, which the hydrating client takes from the server's. */
   private createHostedSlot<Context>(
-    host: ComponentRef<VirtualizerSlots>,
-    index: number,
+    container: ViewContainerRef,
+    index: number | undefined,
     template: TemplateRef<Context>,
     context: Context,
     channel: Signal<VirtualizerItemChannel>,
@@ -577,7 +604,7 @@ class VirtualizerRenderer {
     const injector = Injector.create({
       providers: [{ provide: VIRTUALIZER_ITEM, useValue: channel }],
     })
-    const view = host.instance.container().createEmbeddedView(template, context, { index, injector })
+    const view = container.createEmbeddedView(template, context, { index, injector })
     return { start: null, view, template }
   }
 
@@ -646,9 +673,12 @@ class VirtualizerRenderer {
     }
     if (!this.padding) {
       const make = () => {
-        const part = new PartElement(this.root, 'padding', 'tr', this.doc)
-        const body = markAdded(this.doc.createElement('tbody'))
-        body.appendChild(part.element)
+        const body = markAdded(
+          this.ssr.adopt<HTMLElement>(parent, 'tbody', (candidate) => !candidate.hasAttribute('data-slot')) ??
+            this.doc.createElement('tbody'),
+        )
+        const part = new PartElement(this.root, 'padding', 'tr', this.doc, this.adoption(body, false))
+        if (part.element.parentNode !== body) body.appendChild(part.element)
         return { part, body }
       }
       const before = make()
