@@ -417,8 +417,7 @@ jobs:
           chmod +x "$RUNNER_TEMP/bin/workerd"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/bin/workerd" --version
-      - run: bun scripts/published.ts
-      - run: bun test --parallel=4 --timeout 60000 --timings=tests/timings/check.json tests/conformance/conformance-
+      - run: bun scripts/published.ts bun test --parallel=4 --timeout 60000 --timings=tests/timings/check.json tests/conformance/conformance-
       - name: third-party adapter conformance
         run: bun test tests/conformance/conformance-fixtures.test.ts
         env:
@@ -460,9 +459,8 @@ jobs:
           HAMUR_BROWSER_BUILDS: ${{ runner.temp }}/browser-builds
         run: |
           "$CHROME_PATH" --version
-          bun scripts/published.ts
           files=$(bun scripts/shard-tests.ts "$SHARD" tests/timings/browser.json tests/browser/)
-          bun test --parallel=3 --no-isolate --preload ./tests/browser/setup.ts --timings=tests/timings/browser.json --update-timings $files
+          bun scripts/published.ts bun test --parallel=3 --no-isolate --preload ./tests/browser/setup.ts --timings=tests/timings/browser.json --update-timings $files
       - name: Upload how long each file took, for scripts/refresh-timings.ts
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

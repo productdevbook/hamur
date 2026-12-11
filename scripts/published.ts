@@ -143,15 +143,25 @@ let built: Promise<string> | undefined
 
 /**
  * The `node_modules` folder of every package of `packages/` as it is published: each script export resolves its types to the
- * declarations the release emits and runs its source; an Angular package carries its partial compile. Built once for the
- * current sources, keyed by their hash, and shared by every test process.
+ * declarations the release emits and runs its source; an Angular package carries its partial compile. Built for the current
+ * sources, keyed by their hash; a run started by this script reads the one it built from `HAMUR_PUBLISHED_MODULES`, so a test
+ * that writes below `packages/` never makes another process build it again.
  */
 export function publishedModules(): Promise<string> {
-  return (built ??= ensure(ROOT))
+  const pinned = process.env.HAMUR_PUBLISHED_MODULES
+  return (built ??= pinned ? Promise.resolve(pinned) : ensure(ROOT))
 }
 
 if (import.meta.main) {
   const start = performance.now()
-  const modules = await publishedModules()
-  console.log(`published packages in ${modules} (${((performance.now() - start) / 1000).toFixed(1)} s)`)
+  const modules = await ensure(ROOT)
+  console.error(`published packages in ${modules} (${((performance.now() - start) / 1000).toFixed(1)} s)`)
+  const command = process.argv.slice(2)
+  if (command.length) {
+    const child = Bun.spawn(command, {
+      stdio: ["inherit", "inherit", "inherit"],
+      env: { ...process.env, HAMUR_PUBLISHED_MODULES: modules },
+    })
+    process.exit(await child.exited)
+  }
 }
