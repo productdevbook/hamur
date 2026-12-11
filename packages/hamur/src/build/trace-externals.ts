@@ -63,7 +63,7 @@ function exportTargets(value: unknown, into: string[]): void {
   else if (value && typeof value === "object") for (const item of Object.values(value)) exportTargets(item, into)
 }
 
-const clean = (path: string) => path.replace(/^\.\//, "")
+const clean = (path: string) => path.replace(/^\.\//, "").replace(/\/+$/, "")
 
 /** The globs of what `files` and `exports` name, or `undefined` when neither can be read: then the whole directory is copied. */
 function keepGlobs(manifest: PackageJson): string[] | undefined {
