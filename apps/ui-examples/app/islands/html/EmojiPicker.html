@@ -1,0 +1,178 @@
+<div class="stack">
+  <hamur-emoji-picker class="emoji-picker" id="picker">
+    <div class="emoji-picker-bar">
+      <hamur-emoji-picker-search><input class="emoji-picker-search" /></hamur-emoji-picker-search>
+      <hamur-emoji-picker-search-clear><button type="button" class="emoji-picker-clear">Clear</button></hamur-emoji-picker-search-clear>
+    </div>
+    <hamur-emoji-picker-categories class="emoji-picker-categories"></hamur-emoji-picker-categories>
+    <hamur-emoji-picker-viewport class="emoji-picker-viewport">
+      <hamur-emoji-picker-loading class="emoji-picker-note">Loading emoji</hamur-emoji-picker-loading>
+      <hamur-emoji-picker-error class="emoji-picker-note">Emoji could not be loaded</hamur-emoji-picker-error>
+      <hamur-emoji-picker-empty class="emoji-picker-note">No emoji found</hamur-emoji-picker-empty>
+      <hamur-emoji-picker-list class="emoji-picker-list"></hamur-emoji-picker-list>
+    </hamur-emoji-picker-viewport>
+    <div class="emoji-picker-footer">
+      <hamur-emoji-picker-active-emoji class="emoji-picker-active"></hamur-emoji-picker-active-emoji>
+      <hamur-emoji-picker-skin-tone class="emoji-picker-tones"></hamur-emoji-picker-skin-tone>
+    </div>
+  </hamur-emoji-picker>
+  <p class="muted">Last emoji: <span id="emoji-picker-last">none</span></p>
+</div>
+
+<style>
+  hamur-emoji-picker,
+  hamur-emoji-picker-viewport,
+  hamur-emoji-picker-list,
+  hamur-emoji-picker-group,
+  hamur-emoji-picker-group-label,
+  hamur-emoji-picker-row,
+  hamur-emoji-picker-item,
+  hamur-emoji-picker-categories,
+  hamur-emoji-picker-skin-tone,
+  hamur-emoji-picker-active-emoji,
+  hamur-emoji-picker-loading,
+  hamur-emoji-picker-error,
+  hamur-emoji-picker-empty {
+    display: block;
+  }
+  hamur-emoji-picker-row {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    height: 32px;
+  }
+  hamur-emoji-picker-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    font-size: 20px;
+    line-height: 1;
+    cursor: default;
+    outline: 0;
+  }
+  hamur-emoji-picker-item img {
+    width: 22px;
+    height: 22px;
+  }
+  hamur-emoji-picker-item[data-highlighted] {
+    background: var(--demo-hover);
+  }
+  hamur-emoji-picker-group-label {
+    height: 28px;
+    box-sizing: border-box;
+    padding: 6px 4px 0;
+    background: var(--demo-surface);
+    color: var(--demo-muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  [hidden] {
+    display: none;
+  }
+  hamur-emoji-picker-categories,
+  hamur-emoji-picker-skin-tone {
+    display: flex;
+  }
+  hamur-emoji-picker-group-label {
+    position: sticky;
+    top: 0;
+  }
+  hamur-emoji-picker-search {
+    display: flex;
+    flex: 1;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/emoji-picker'
+
+  const tones = (base, codes) => ({
+    light: base + codes[0],
+    'medium-light': base + codes[1],
+    medium: base + codes[2],
+    'medium-dark': base + codes[3],
+    dark: base + codes[4],
+  })
+  const T = ['\u{1F3FB}', '\u{1F3FC}', '\u{1F3FD}', '\u{1F3FE}', '\u{1F3FF}']
+  const data = {
+    locale: 'en',
+    version: 15,
+    groups: [
+      { id: 'smileys', label: 'Smileys' },
+      { id: 'people', label: 'People' },
+      { id: 'food', label: 'Food' },
+      { id: 'flags', label: 'Flags' },
+      { id: 'custom', label: 'Custom' },
+    ],
+    emojis: [
+      { emoji: '😀', name: 'grinning face', tags: ['smile', 'happy'], shortcodes: [':grinning:'], group: 'smileys', version: 1 },
+      { emoji: '😃', name: 'grinning face with big eyes', tags: ['smile', 'happy'], group: 'smileys', version: 1 },
+      { emoji: '😄', name: 'grinning face with smiling eyes', tags: ['smile'], group: 'smileys', version: 1 },
+      { emoji: '😁', name: 'beaming face with smiling eyes', tags: ['grin'], group: 'smileys', version: 1 },
+      { emoji: '😂', name: 'face with tears of joy', tags: ['laugh', 'tears'], group: 'smileys', version: 1 },
+      { emoji: '🙂', name: 'slightly smiling face', tags: ['smile'], group: 'smileys', version: 1 },
+      { emoji: '😉', name: 'winking face', tags: ['wink'], group: 'smileys', version: 1 },
+      { emoji: '😍', name: 'smiling face with heart-eyes', tags: ['love'], group: 'smileys', version: 1 },
+      { emoji: '😢', name: 'crying face', tags: ['sad', 'tear'], group: 'smileys', version: 1 },
+      { emoji: '🥲', name: 'smiling face with tear', tags: ['smile', 'tear'], group: 'smileys', version: 13 },
+      { emoji: '🫠', name: 'melting face', tags: ['melt'], group: 'smileys', version: 14 },
+      { emoji: '🫨', name: 'shaking face', tags: ['shake'], group: 'smileys', version: 15 },
+      { emoji: '👋', name: 'waving hand', tags: ['hello', 'wave'], group: 'people', version: 1, skins: tones('👋', T) },
+      { emoji: '👍', name: 'thumbs up', tags: ['like', 'yes'], group: 'people', version: 1, skins: tones('👍', T) },
+      { emoji: '👎', name: 'thumbs down', tags: ['dislike', 'no'], group: 'people', version: 1, skins: tones('👎', T) },
+      { emoji: '👏', name: 'clapping hands', tags: ['applause'], group: 'people', version: 1, skins: tones('👏', T) },
+      { emoji: '🙏', name: 'folded hands', tags: ['please', 'thanks'], group: 'people', version: 1, skins: tones('🙏', T) },
+      { emoji: '💪', name: 'flexed biceps', tags: ['strong'], group: 'people', version: 1, skins: tones('💪', T) },
+      { emoji: '🧑', name: 'person', tags: ['adult'], group: 'people', version: 5, skins: tones('🧑', T) },
+      { emoji: '🫶', name: 'heart hands', tags: ['love'], group: 'people', version: 14, skins: tones('🫶', T) },
+      { emoji: '🍎', name: 'red apple', tags: ['fruit'], group: 'food', version: 1 },
+      { emoji: '🍌', name: 'banana', tags: ['fruit'], group: 'food', version: 1 },
+      { emoji: '🍕', name: 'pizza', tags: ['cheese'], group: 'food', version: 1 },
+      { emoji: '🍔', name: 'hamburger', tags: ['burger'], group: 'food', version: 1 },
+      { emoji: '🍣', name: 'sushi', tags: ['fish'], group: 'food', version: 1 },
+      { emoji: '🍩', name: 'doughnut', tags: ['sweet'], group: 'food', version: 1 },
+      { emoji: '☕', name: 'hot beverage', tags: ['coffee', 'tea'], group: 'food', version: 4 },
+      { emoji: '🫐', name: 'blueberries', tags: ['fruit'], group: 'food', version: 13 },
+      { emoji: '🇹🇷', name: 'flag: Türkiye', tags: ['turkey', 'turkiye'], group: 'flags', version: 2 },
+      { emoji: '🇩🇪', name: 'flag: Germany', tags: ['german'], group: 'flags', version: 2 },
+      { emoji: '🇯🇵', name: 'flag: Japan', tags: ['japanese'], group: 'flags', version: 2 },
+      { emoji: '🇧🇷', name: 'flag: Brazil', tags: ['brazilian'], group: 'flags', version: 2 },
+      { name: 'party parrot', tags: ['party', 'bird'], group: 'custom', version: 1, id: 'party-parrot', src: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 22 22%22%3E%3Ccircle cx=%2211%22 cy=%2211%22 r=%2210%22 fill=%22%2322c55e%22/%3E%3C/svg%3E' },
+    ],
+  }
+  const categories = [
+    ['smileys', 'Smileys'],
+    ['people', 'People'],
+    ['food', 'Food'],
+    ['flags', 'Flags'],
+    ['custom', 'Custom'],
+  ]
+  const toneNames = ['none', 'light', 'medium-light', 'medium', 'medium-dark', 'dark']
+
+  const picker = document.querySelector('#picker')
+  const last = document.querySelector('#emoji-picker-last')
+  let recent = []
+
+  for (const [value, label] of categories) {
+    const category = document.createElement('hamur-emoji-picker-category')
+    category.setAttribute('value', value)
+    category.className = 'emoji-picker-category'
+    category.innerHTML = '<button type="button"></button>'
+    category.querySelector('button').textContent = label
+    document.querySelector('hamur-emoji-picker-categories').append(category)
+  }
+  for (const value of toneNames) {
+    const tone = document.createElement('hamur-emoji-picker-skin-tone-item')
+    tone.setAttribute('value', value)
+    tone.innerHTML = '<button type="button" class="emoji-picker-tone"></button>'
+    document.querySelector('hamur-emoji-picker-skin-tone').append(tone)
+  }
+
+  picker.data = data
+  picker.addEventListener('emojiselect', (event) => {
+    const { emoji } = event.detail
+    last.textContent = emoji.name
+    recent = [emoji.value, ...recent.filter((value) => value !== emoji.value)].slice(0, 16)
+    picker.recent = recent
+  })
+</script>

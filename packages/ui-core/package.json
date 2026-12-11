@@ -1,6 +1,6 @@
 {
   "name": "@hamur/ui-core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The framework-agnostic logic of hamur UI: props, state attributes, stores and state machines of every component.",
   "keywords": [
     "accessibility",

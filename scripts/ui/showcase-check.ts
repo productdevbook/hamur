@@ -366,6 +366,8 @@ const components = [
   'TreeSelect',
   'TreeSelectFilter',
   'TreeSelectForm',
+  'EmojiPicker',
+  'EmojiPickerPopover',
   'GridList',
   'GridListMultiple',
   'GridListLayout',
@@ -12837,6 +12839,61 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.locator('.host .tree-select-clear').click()
     await selectValueIs(page, 'Choose regions')
     return 'required blocks an empty submit; checking Americas checks its countries and keeps the popup open; the form submits the checked leaves; Clear empties the value'
+  },
+  async EmojiPicker(page) {
+    const grid = page.locator('.host [role=grid]')
+    await grid.waitFor({ timeout: 3000 })
+    const search = page.locator('.host input[type=search]')
+    const cell = (name: string) => grid.locator(`[role=gridcell][aria-label="${name}"]`)
+    await cell('grinning face').waitFor({ timeout: 3000 })
+    await until(
+      page,
+      () => grid.locator('[role=gridcell][tabindex="0"]').count(),
+      1,
+      (got) => `the grid has ${got} tab stops`,
+    )
+    await readoutShows(page, 'Last emoji: none', 'on mount')
+    await search.click()
+    await page.keyboard.type('pizza')
+    await until(
+      page,
+      () => grid.locator('[role=gridcell]').count(),
+      1,
+      (got) => `the search "pizza" shows ${got} emoji`,
+    )
+    await until(
+      page,
+      () => page.locator('.host [role=status]').textContent(),
+      '1 emoji found',
+      (got) => `the status says "${got}"`,
+    )
+    await page.keyboard.press('ArrowDown')
+    await until(
+      page,
+      () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ''),
+      'pizza',
+      (got) => `Down from the search focuses "${got}"`,
+    )
+    await page.keyboard.press('Enter')
+    await readoutShows(page, 'Last emoji: pizza', 'Enter on pizza')
+    await page.keyboard.press('x')
+    await focusIsOn(search, 'a printable key in the grid')
+    return 'a grid of named emoji with one tab stop; typing filters and announces the count; Down enters the grid, Enter chooses, a printable key returns to the search'
+  },
+  async EmojiPickerPopover(page) {
+    const open = page.locator('.host button', { hasText: 'Add a reaction' })
+    await open.click()
+    const grid = page.locator('[role=grid]')
+    await grid.waitFor({ timeout: 3000 })
+    await grid.locator('[role=gridcell][aria-label="pizza"]').click()
+    await until(
+      page,
+      () => grid.count(),
+      0,
+      (got) => `the popover stays open after a choice (${got} grids)`,
+    )
+    await focusIsOn(page.locator('.host button').first(), 'the choice')
+    return 'a press on an emoji closes the popover and returns focus to its trigger'
   },
   async GridList(page) {
     const grid = page.locator('.host [role=grid]')

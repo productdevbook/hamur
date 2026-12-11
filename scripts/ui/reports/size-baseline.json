@@ -128,6 +128,10 @@
       "min": 77476,
       "gzip": 24004
     },
+    "emoji-picker": {
+      "min": 103971,
+      "gzip": 31162
+    },
     "field": {
       "min": 78046,
       "gzip": 23850
@@ -606,6 +610,10 @@
       "min": 81546,
       "gzip": 25373
     },
+    "emoji-picker": {
+      "min": 106943,
+      "gzip": 32450
+    },
     "field": {
       "min": 78899,
       "gzip": 24595
@@ -1080,6 +1088,10 @@
       "min": 84100,
       "gzip": 25045
     },
+    "emoji-picker": {
+      "min": 115786,
+      "gzip": 32801
+    },
     "field": {
       "min": 84587,
       "gzip": 25266
@@ -1553,6 +1565,10 @@
     "editable": {
       "min": 109862,
       "gzip": 31369
+    },
+    "emoji-picker": {
+      "min": 130155,
+      "gzip": 35573
     },
     "field": {
       "min": 92085,
@@ -2032,6 +2048,10 @@
       "min": 78841,
       "gzip": 24120
     },
+    "emoji-picker": {
+      "min": 102270,
+      "gzip": 30814
+    },
     "field": {
       "min": 76562,
       "gzip": 23706
@@ -2509,6 +2529,10 @@
     "editable": {
       "min": 99473,
       "gzip": 29744
+    },
+    "emoji-picker": {
+      "min": 115830,
+      "gzip": 34387
     },
     "field": {
       "min": 87421,

@@ -1,0 +1,3637 @@
+{
+  "component": "EmojiPicker",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/emoji-picker/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/emoji-picker/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/emoji-picker/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/emoji-picker/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/emoji-picker/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/emoji-picker/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "ActiveEmoji",
+      "export": "EmojiPickerActiveEmoji",
+      "description": "A preview of the highlighted emoji, hidden from assistive technology.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: EmojiPickerActiveEmojiState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EmojiPickerActiveEmojiState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EmojiPickerActiveEmojiState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-emoji-picker-active-emoji",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Categories",
+      "export": "EmojiPickerCategories",
+      "description": "The toolbar of buttons that scroll to a group.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: EmojiPickerCategoriesState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EmojiPickerCategoriesState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EmojiPickerCategoriesState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-emoji-picker-categories",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Category",
+      "export": "EmojiPickerCategory",
+      "description": "A button that scrolls the grid to a group. It marks the group in view with `aria-current`.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "value",
+          "type": "string",
+          "default": null,
+          "required": true,
+          "description": "The id of the group the button scrolls to.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: EmojiPickerCategoryState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EmojiPickerCategoryState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EmojiPickerCategoryState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-emoji-picker-category",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Empty",
+      "export": "EmojiPickerEmpty",
+      "description": "Content shown when no emoji matches the search. Renders nothing otherwise.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: EmojiPickerEmptyState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EmojiPickerEmptyState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EmojiPickerEmptyState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-emoji-picker-empty",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Error",
+      "export": "EmojiPickerError",
+      "description": "Content shown when the data failed to load. Renders nothing otherwise.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: EmojiPickerErrorState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EmojiPickerErrorState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EmojiPickerErrorState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-emoji-picker-error",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Group",
+      "export": "EmojiPickerGroup",
+      "description": "A group of emoji: a `rowgroup` named after its label. Renders its label and rows when it has no children.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "group",
+          "type": "EmojiPickerGroup",
+          "default": null,
+          "required": true,
+          "description": "The group to render, from the `List` children function.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "group",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "group",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "group",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "group",
+              "via": "input"
+            },
+            "solid": {
+              "name": "group",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: EmojiPickerGroupState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EmojiPickerGroupState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EmojiPickerGroupState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-emoji-picker-group",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "GroupLabel",
+      "export": "EmojiPickerGroupLabel",
+      "description": "The visible label of a group. Hidden from assistive technology, which reads the group's name.\nRenders the group's label when it has no children.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "group",
+          "type": "EmojiPickerGroup",
+          "default": null,
+          "required": true,
+          "description": "The group the label names, from the `List` children function.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "group",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "group",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "group",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "group",
+              "via": "input"
+            },
+            "solid": {
+              "name": "group",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: EmojiPickerGroupLabelState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EmojiPickerGroupLabelState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EmojiPickerGroupLabelState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-emoji-picker-group-label",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Item",
+      "export": "EmojiPickerItem",
+      "description": "One emoji: a `gridcell` named after the emoji. Renders the glyph, or the image of a custom\nemoji, when it has no children.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "cell",
+          "type": "EmojiPickerCell",
+          "default": null,
+          "required": true,
+          "description": "The emoji to render, from the `List` children function.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "cell",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "cell",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "cell",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "cell",
+              "via": "input"
+            },
+            "solid": {
+              "name": "cell",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: EmojiPickerItemState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EmojiPickerItemState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EmojiPickerItemState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-emoji-picker-item",
+      "dataAttributes": [
+        {
+          "name": "data-highlighted",
+          "description": "Present when the emoji is highlighted."
+        },
+        {
+          "name": "data-selected",
+          "description": "Present when the emoji is the value."
+        },
+        {
+          "name": "data-custom",
+          "description": "Present when the emoji is a custom image."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the component is disabled."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "List",
+      "export": "EmojiPickerList",
+      "description": "The grid of emoji: a `grid` that holds the roving tab stop. Renders the groups of the window\nwhen it has no children, and calls a function child with them.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "children",
+          "type": "React.ReactNode | ((list: EmojiPickerListData) => React.ReactNode)",
+          "default": null,
+          "required": false,
+          "description": "The groups to render. A function is called with the groups of the window and the count.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: EmojiPickerListState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EmojiPickerListState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EmojiPickerListState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
+      "element": "hamur-emoji-picker-list",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Loading",
+      "export": "EmojiPickerLoading",
+      "description": "Content shown while the data loads. Renders nothing otherwise.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: EmojiPickerLoadingState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EmojiPickerLoadingState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EmojiPickerLoadingState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-emoji-picker-loading",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "EmojiPickerRoot",
+      "description": "Groups all parts of the emoji picker. Loads the emoji data, holds the search, the skin tone and\nthe value, and is followed by the status region.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "data",
+          "type": "EmojiPickerDataSource",
+          "default": null,
+          "required": false,
+          "description": "The emoji: an `EmojiData` object, or a function that returns one or a promise of one. The\npicker holds no emoji of its own.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "data",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "data",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "data",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "data",
+              "via": "input"
+            },
+            "solid": {
+              "name": "data",
+              "via": "prop"
+            },
+            "web": {
+              "name": "data",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "columns",
+          "type": "number",
+          "default": "8",
+          "required": false,
+          "description": "The emoji in each row.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "columns",
+              "via": "input"
+            },
+            "solid": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "web": {
+              "name": "columns",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "skinTone",
+          "type": "\"none\" | \"light\" | \"medium-light\" | \"medium\" | \"medium-dark\" | \"dark\"",
+          "default": "'none'",
+          "required": false,
+          "description": "The skin tone applied to every emoji that has variants. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "skinTone",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "skinTone",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "skinTone",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "skinTone",
+              "via": "input"
+            },
+            "solid": {
+              "name": "skinTone",
+              "via": "prop"
+            },
+            "web": {
+              "name": "skinTone",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultSkinTone",
+          "type": "\"none\" | \"light\" | \"medium-light\" | \"medium\" | \"medium-dark\" | \"dark\"",
+          "default": "'none'",
+          "required": false,
+          "description": "The skin tone when the picker is initially rendered. Use when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultSkinTone",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultSkinTone",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultSkinTone",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultSkinTone",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultSkinTone",
+              "via": "prop"
+            },
+            "web": {
+              "name": "skinTone",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onSkinToneChange",
+          "type": "((skinTone: \"none\" | \"light\" | \"medium-light\" | \"medium\" | \"medium-dark\" | \"dark\", eventDetails: EmojiPickerRootSkinToneChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the skin tone changes.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onSkinToneChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "skinToneChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onSkinToneChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "skinToneChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onSkinToneChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "skintonechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "default": "''",
+          "required": false,
+          "description": "The search text. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "search",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "search",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "search",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "search",
+              "via": "input"
+            },
+            "solid": {
+              "name": "search",
+              "via": "prop"
+            },
+            "web": {
+              "name": "search",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "defaultSearch",
+          "type": "string",
+          "default": "''",
+          "required": false,
+          "description": "The search text when the picker is initially rendered. Use when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultSearch",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultSearch",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultSearch",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultSearch",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultSearch",
+              "via": "prop"
+            },
+            "web": {
+              "name": "search",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onSearchChange",
+          "type": "((search: string, eventDetails: EmojiPickerRootSearchChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the search text changes.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onSearchChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "searchChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onSearchChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "searchChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onSearchChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "searchchange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "onEmojiSelect",
+          "type": "((emoji: EmojiPickerEmoji, eventDetails: EmojiPickerSelectEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when an emoji is chosen. Cancel the details to stop the `value` change.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onEmojiSelect",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "emojiSelect",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onEmojiSelect",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "emojiSelect",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onEmojiSelect",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onEmojiSelect",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "selectable",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the chosen emoji is the picker's value: turns on `value`, `aria-selected` and the form\nvalue.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "selectable",
+              "via": "input"
+            },
+            "solid": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "web": {
+              "name": "selectable",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "string | null",
+          "default": null,
+          "required": false,
+          "description": "The chosen emoji: its glyph, or a custom emoji's `id`. Use when controlled; only with\n`selectable`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultValue",
+          "type": "string | null",
+          "default": null,
+          "required": false,
+          "description": "The chosen emoji when the picker is initially rendered. Use when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: string | null, eventDetails: EmojiPickerValueEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the chosen emoji changes.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valuechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the field when a form is submitted.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "name",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "name",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "name",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "name",
+              "via": "input"
+            },
+            "solid": {
+              "name": "name",
+              "via": "prop"
+            },
+            "web": {
+              "name": "name",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "form",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The id of the form the hidden input belongs to.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "form",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "form",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "form",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "form",
+              "via": "input"
+            },
+            "solid": {
+              "name": "form",
+              "via": "prop"
+            },
+            "web": {
+              "name": "form",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user must choose an emoji before submitting a form.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "required",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "required",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "required",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "required",
+              "via": "input"
+            },
+            "solid": {
+              "name": "required",
+              "via": "prop"
+            },
+            "web": {
+              "name": "required",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "readOnly",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user should be unable to choose an emoji or change the skin tone.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "readOnly",
+              "via": "input"
+            },
+            "solid": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "web": {
+              "name": "read-only",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "recent",
+          "type": "readonly string[]",
+          "default": null,
+          "required": false,
+          "description": "The recently chosen emoji, newest first, as `EmojiPickerEmoji.value`. Shown as the first group\nwhile there is no search. Keep the list with `addRecent`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "recent",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "recent",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "recent",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "recent",
+              "via": "input"
+            },
+            "solid": {
+              "name": "recent",
+              "via": "prop"
+            },
+            "web": {
+              "name": "recent",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "groups",
+          "type": "readonly string[]",
+          "default": null,
+          "required": false,
+          "description": "The ids of the groups to show, in order. All groups of the data by default.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "groups",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "groups",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "groups",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "groups",
+              "via": "input"
+            },
+            "solid": {
+              "name": "groups",
+              "via": "prop"
+            },
+            "web": {
+              "name": "groups",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "emojiVersion",
+          "type": "number | \"auto\"",
+          "default": "'auto'",
+          "required": false,
+          "description": "The highest Emoji version shown. `auto` hides what the platform cannot draw once mounted; a\nnumber turns the detection off.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "emojiVersion",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "emojiVersion",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "emojiVersion",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "emojiVersion",
+              "via": "input"
+            },
+            "solid": {
+              "name": "emojiVersion",
+              "via": "prop"
+            },
+            "web": {
+              "name": "emojiVersion",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "filter",
+          "type": "((emoji: { emoji?: string | undefined; name: string; tags?: string[] | undefined; shortcodes?: string[] | undefined; group: string; version: number; skins?: Partial<Record<\"light\" | \"medium-light\" | \"medium\" | \"medium-dark\" | \"dark\", string>> | undefined; id?: string | undefined; src?: string | undefined; }, query: string) => boolean)",
+          "default": null,
+          "required": false,
+          "description": "Replaces the search match. Results keep the data order.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "filter",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "filter",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "filter",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "filter",
+              "via": "input"
+            },
+            "solid": {
+              "name": "filter",
+              "via": "prop"
+            },
+            "web": {
+              "name": "filter",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "keepSearchFocus",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether focus stays in the search field: it becomes a combobox that points at the highlighted\nemoji.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "keepSearchFocus",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "keepSearchFocus",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "keepSearchFocus",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "keepSearchFocus",
+              "via": "input"
+            },
+            "solid": {
+              "name": "keepSearchFocus",
+              "via": "prop"
+            },
+            "web": {
+              "name": "keep-search-focus",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "virtualized",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether only the rows near the scroll position are rendered.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "virtualized",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "virtualized",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "virtualized",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "virtualized",
+              "via": "input"
+            },
+            "solid": {
+              "name": "virtualized",
+              "via": "prop"
+            },
+            "web": {
+              "name": "virtualized",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "EmojiPickerLabelsInput",
+          "default": null,
+          "required": false,
+          "description": "The texts the picker adds.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: EmojiPickerRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EmojiPickerRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EmojiPickerRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:skinTone",
+            "reason": "v-model of `skinTone`"
+          },
+          {
+            "name": "update:search",
+            "reason": "v-model of `search`"
+          },
+          {
+            "name": "update:value",
+            "reason": "v-model of `value`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-emoji-picker",
+      "dataAttributes": [
+        {
+          "name": "data-loading",
+          "description": "Present while the data loads."
+        },
+        {
+          "name": "data-empty",
+          "description": "Present when no emoji matches the search or the data has none."
+        },
+        {
+          "name": "data-searching",
+          "description": "Present while a search is active."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the component is disabled."
+        },
+        {
+          "name": "data-readonly",
+          "description": "Present when the user cannot choose an emoji."
+        },
+        {
+          "name": "data-required",
+          "description": "Present when an emoji must be chosen."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Row",
+      "export": "EmojiPickerRow",
+      "description": "A row of emoji. Renders its emoji when it has no children.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "row",
+          "type": "EmojiPickerRow",
+          "default": null,
+          "required": true,
+          "description": "The row to render, from the `List` children function.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "row",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "row",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "row",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "row",
+              "via": "input"
+            },
+            "solid": {
+              "name": "row",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: EmojiPickerRowState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EmojiPickerRowState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EmojiPickerRowState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-emoji-picker-row",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Search",
+      "export": "EmojiPickerSearch",
+      "description": "The search field. It filters the emoji as you type, and the Down arrow key moves into the grid.\nRenders an `<input>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: EmojiPickerSearchState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EmojiPickerSearchState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EmojiPickerSearchState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-emoji-picker-search",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "SearchClear",
+      "export": "EmojiPickerSearchClear",
+      "description": "Clears the search and returns focus to the search field. Renders nothing while the search is empty.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: EmojiPickerSearchClearState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EmojiPickerSearchClearState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EmojiPickerSearchClearState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-emoji-picker-search-clear",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "SkinTone",
+      "export": "EmojiPickerSkinTone",
+      "description": "The radio group that chooses the skin tone.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: EmojiPickerSkinToneState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EmojiPickerSkinToneState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EmojiPickerSkinToneState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-emoji-picker-skin-tone",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "SkinToneItem",
+      "export": "EmojiPickerSkinToneItem",
+      "description": "One skin tone of the radio group. Renders a `<button>` element.",
+      "props": [
+        {
+          "name": "value",
+          "type": "\"none\" | \"light\" | \"medium-light\" | \"medium\" | \"medium-dark\" | \"dark\"",
+          "default": "'none'",
+          "required": false,
+          "description": "The skin tone the radio chooses.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: EmojiPickerSkinToneItemState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EmojiPickerSkinToneItemState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EmojiPickerSkinToneItemState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-emoji-picker-skin-tone-item",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Viewport",
+      "export": "EmojiPickerViewport",
+      "description": "The scrolling area of the grid; the rows rendered follow its scroll position.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: EmojiPickerViewportState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EmojiPickerViewportState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EmojiPickerViewportState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-emoji-picker-viewport",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "web:Group:group:missing",
+      "message": "web Group lacks `group`",
+      "allowed": "The web Group takes its `group` as a JavaScript property set before the element attaches: the model object is not an attribute, and the generated manifest declares no option for it.",
+      "tracked": null
+    },
+    {
+      "id": "web:GroupLabel:group:missing",
+      "message": "web GroupLabel lacks `group`",
+      "allowed": "The web GroupLabel takes its `group` as a JavaScript property set before the element attaches: the model object is not an attribute, and the generated manifest declares no option for it.",
+      "tracked": null
+    },
+    {
+      "id": "web:Item:cell:missing",
+      "message": "web Item lacks `cell`",
+      "allowed": "The web Item takes its `cell` as a JavaScript property set before the element attaches: the model object is not an attribute, and the generated manifest declares no option for it.",
+      "tracked": null
+    },
+    {
+      "id": "svelte:Root:inputRef:extra",
+      "message": "svelte Root declares `inputRef`, which React does not",
+      "allowed": "The Svelte Root is generated from the primitive's form control, which declares `inputRef` for the hidden input; the React Root takes no `inputRef` and the picker's value is read from its own state.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Root:inputRef:extra",
+      "message": "angular Root declares `inputRef`, which React does not",
+      "allowed": "The Angular Root is generated from the primitive's form control, which declares `inputRef` for the hidden input; the React Root takes no `inputRef` and the picker's value is read from its own state.",
+      "tracked": null
+    },
+    {
+      "id": "web:Row:row:missing",
+      "message": "web Row lacks `row`",
+      "allowed": "The web Row takes its `row` as a JavaScript property set before the element attaches: the model object is not an attribute, and the generated manifest declares no option for it.",
+      "tracked": null
+    },
+    {
+      "id": "web:Status:extra",
+      "message": "web has a Status part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

@@ -443,6 +443,7 @@ const COMPONENTS = [
   'virtualizer',
   'sortable-list',
   'grid-list',
+  'emoji-picker',
   'tree',
   'tree-group',
   'json-tree-view',
@@ -601,6 +602,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'infinite-scroll',
   'sortable-list',
   'grid-list',
+  'emoji-picker',
   'transfer-list',
   'transfer-list-list',
   'data-table',
@@ -639,6 +641,7 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
   'tags-input': ['hiddenInput', 'nameInput'],
   'mention-input': ['hiddenInput'],
   'signature-pad': ['hiddenInput'],
+  'emoji-picker': ['input'],
   'image-cropper': ['hiddenInput'],
   'date-field': ['hiddenInput'],
   'date-time-field': ['hiddenInput'],
@@ -2372,6 +2375,31 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     exports: [
       "export type { SortableListRootProps, SortableListRootState, SortableListRootActions, SortableListRootLabels, SortableListRootChangeEventReason, SortableListRootChangeEventCustomProperties, SortableListRootChangeEventDetails } from '../types'",
       "export type { SortableListListProps, SortableListListState, SortableListItemProps, SortableListItemState, SortableListHandleProps, SortableListHandleState, SortableListMoveButtonProps, SortableListMoveButtonState } from '../types'",
+    ],
+  },
+  'emoji-picker': {
+    typedRef: true,
+    typedRoot: true,
+    anyOptions: true,
+    skip: ['status', 'list', 'group', 'groupLabel', 'row', 'item'],
+    before: { from: '../emojiPickerParts.svelte', name: 'useEmojiPickerRootOptions', authored: true },
+    after: { from: '../../internals/tag-list/TagListStatus.svelte', name: 'TagListStatus' },
+    hooks: {
+      root: { from: '../emojiPickerParts.svelte', name: 'useEmojiPickerRoot' },
+      search: { from: '../emojiPickerParts.svelte', name: 'useEmojiPickerNamed' },
+      searchClear: { from: '../emojiPickerParts.svelte', name: 'useEmojiPickerNamed' },
+      categories: { from: '../emojiPickerParts.svelte', name: 'useEmojiPickerNamed' },
+      category: { from: '../emojiPickerParts.svelte', name: 'useEmojiPickerKeyedNamed' },
+      skinTone: { from: '../emojiPickerParts.svelte', name: 'useEmojiPickerNamed' },
+      skinToneItem: { from: '../emojiPickerParts.svelte', name: 'useEmojiPickerKeyedNamed' },
+    },
+    exports: [
+      "export { default as List } from '../EmojiPickerList.svelte'",
+      "export { default as Group } from '../EmojiPickerGroup.svelte'",
+      "export { default as GroupLabel } from '../EmojiPickerGroupLabel.svelte'",
+      "export { default as Row } from '../EmojiPickerRow.svelte'",
+      "export { default as Item } from '../EmojiPickerItem.svelte'",
+      "export type { EmojiPickerRootProps, EmojiPickerRootState, EmojiPickerListProps, EmojiPickerGroupProps, EmojiPickerGroupLabelProps, EmojiPickerRowProps, EmojiPickerItemProps } from '../types'",
     ],
   },
   'grid-list': {
@@ -7537,6 +7565,67 @@ const ANGULAR_NAMES: Record<
       hooks: { from: '../gridListParts', name: 'injectGridListGroupLabel' },
       inputs: ID_INPUT,
     },
+    status: { skip: true },
+  },
+  'emoji-picker': {
+    root: {
+      hooks: { from: '../emojiPickerParts', name: 'injectEmojiPickerRoot' },
+      payloads: { onEmojiSelect: 'emoji', onSearchChange: 'value', onSkinToneChange: 'value' },
+      inputs: {
+        filter: {
+          type: "((emoji: import('@hamur/ui-core').EmojiDataEntry, query: string) => boolean) | undefined",
+          initial: 'undefined',
+          doc: 'Replaces the search match. Results keep the data order.',
+        },
+      },
+    },
+    search: { hooks: { from: '../emojiPickerParts', name: 'injectEmojiPickerNamed' } },
+    searchClear: { hooks: { from: '../emojiPickerParts', name: 'injectEmojiPickerKeyed' } },
+    categories: { hooks: { from: '../emojiPickerParts', name: 'injectEmojiPickerNamed' } },
+    category: { hooks: { from: '../emojiPickerParts', name: 'injectEmojiPickerKeyed' } },
+    list: { hooks: { from: '../emojiPickerParts', name: 'injectEmojiPickerNamed' } },
+    group: {
+      hooks: { from: '../emojiPickerParts', name: 'injectEmojiPickerGroup' },
+      inputs: {
+        group: {
+          type: "import('@hamur/ui-core').EmojiPickerGroup | undefined",
+          initial: 'undefined',
+          doc: 'The group to render, from the list content template.',
+        },
+      },
+    },
+    groupLabel: {
+      hooks: { from: '../emojiPickerParts', name: 'injectEmojiPickerGroup' },
+      inputs: {
+        group: {
+          type: "import('@hamur/ui-core').EmojiPickerGroup | undefined",
+          initial: 'undefined',
+          doc: 'The group the label names.',
+        },
+      },
+    },
+    row: {
+      hooks: { from: '../emojiPickerParts', name: 'injectEmojiPickerRow' },
+      inputs: {
+        row: {
+          type: "import('@hamur/ui-core').EmojiPickerRow | undefined",
+          initial: 'undefined',
+          doc: 'The row to render, from the list content template.',
+        },
+      },
+    },
+    item: {
+      hooks: { from: '../emojiPickerParts', name: 'injectEmojiPickerItem' },
+      inputs: {
+        cell: {
+          type: "import('@hamur/ui-core').EmojiPickerCell | undefined",
+          initial: 'undefined',
+          doc: 'The emoji to render, from the list content template.',
+        },
+      },
+    },
+    skinTone: { hooks: { from: '../emojiPickerParts', name: 'injectEmojiPickerNamed' } },
+    skinToneItem: { hooks: { from: '../emojiPickerParts', name: 'injectEmojiPickerKeyed' } },
     status: { skip: true },
   },
   tree: {

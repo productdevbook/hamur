@@ -8392,3 +8392,69 @@ export function spotlightCover() {
     ),
   ])
 }
+
+// ════ Emoji Picker ════════════════════════════════════════════════════════════════════════
+// the Root holds the Search, the Viewport with the List of Groups, Rows and Items, and the SkinTone
+const emojiGrid = (x, y, cols, rows, pitch, r, cls) =>
+  Array.from({ length: rows }, (_, row) =>
+    Array.from({ length: cols }, (_, col) =>
+      circle(x + pitch * col + pitch / 2, y + pitch * row + pitch / 2, r, cls),
+    ),
+  ).flat()
+
+export function emojiPickerDrawing() {
+  const x0 = 70,
+    x1 = 330,
+    top = 44,
+    pitch = 28,
+    gx = x0 + 22,
+    gy = top + 66
+  return frame({
+    name: 'Emoji Picker',
+    total: 17,
+    scale: 1,
+    rowH: 30,
+    parts: [
+      ['Root', 'loads the data'],
+      ['Search', 'role searchbox'],
+      ['List', 'role grid'],
+      ['Group', 'role rowgroup'],
+      ['Row', 'role row'],
+      ['Item', 'role gridcell'],
+      ['SkinTone', 'role radiogroup'],
+    ],
+    body: [
+      vline(x0, 20, 300, 'axis'),
+      vline(x1, 20, 300, 'axis'),
+      rect(x0, top - 6, x1 - x0, 238, 8, 'part'),
+      rect(x0 + 12, top + 6, x1 - x0 - 24, 22, 11, 'part'),
+      bar(x0 + 28, top + 17, 90, 4),
+      bar(gx, gy - 14, 60, 4, 'bar dk'),
+      rect(gx - 8, gy - 4, 6 * pitch + 16, 2 * pitch + 8, 4, 'thin dashed'),
+      rect(gx - 4, gy, 6 * pitch + 8, pitch, 3, 'thin dashed'),
+      ...emojiGrid(gx, gy, 6, 2, pitch, 8, 'part'),
+      ...emojiGrid(gx, top + 188, 6, 1, pitch, 6, 'part'),
+      dimH(gx, gx + pitch, gy + 2 * pitch + 14, gy + 2 * pitch + 4, '28'),
+    ],
+    bals: [
+      [1, x1, top - 6 + 4, 40],
+      [2, x1 - 12, top + 17, 76],
+      [3, x1 - 12, gy + 4, 112],
+      [4, gx + 6 * pitch + 12, gy - 12, 148],
+      [5, gx + 6 * pitch + 4, gy + pitch / 2, 184],
+      [6, gx + 5 * pitch + pitch / 2, gy + pitch + pitch / 2, 220],
+      [7, gx + 5 * pitch + pitch / 2, top + 188 + pitch / 2, 256],
+    ],
+  })
+}
+export function emojiPickerCover() {
+  const x0 = 82,
+    x1 = 198
+  return cover('Emoji Picker', [
+    `<g class="trace">${vline(x0, 2, 98, 'axis')}${vline(x1, 2, 98, 'axis')}</g>`,
+    rect(x0, 4, x1 - x0, 92, 6, 'part'),
+    rect(x0 + 8, 10, x1 - x0 - 16, 14, 7, 'part'),
+    bar(x0 + 18, 17, 40, 3),
+    ...emojiGrid(x0 + 11, 30, 5, 3, 19, 6, 'part'),
+  ])
+}

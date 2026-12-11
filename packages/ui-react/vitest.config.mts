@@ -160,6 +160,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'infinite-scroll',
   'virtualizer',
   'grid-list',
+  'emoji-picker',
   'sortable-list',
   'tree',
   'json-tree-view',

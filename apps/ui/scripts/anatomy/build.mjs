@@ -43,6 +43,7 @@ const anatomy = {
   'direction-provider': [K.directionProviderCover, K.directionProviderDrawing],
   drawer: [K.drawerCover, K.drawerDrawing],
   editable: [K.editableCover, K.editableDrawing],
+  'emoji-picker': [K.emojiPickerCover, K.emojiPickerDrawing],
   field: [K.fieldCover, K.fieldDrawing],
   'file-upload': [K.fileUploadCover, K.fileUploadDrawing],
   'floating-panel': [K.floatingPanelCover, K.floatingPanelDrawing],

@@ -21,6 +21,7 @@ export const reactActivity = [
  * that is a component producing a wrapper (`<div><button /></div>`), has no equivalent.
  */
 export const renderCallbacks = [
+  'shows the highlighted emoji in the ActiveEmoji part',
   'renders a customized root element with a function',
   'renders a customized root element with an element',
   'should pass the ref to the custom component',
@@ -358,6 +359,12 @@ export const hydrationKeepsNodes = [
   '<DataTable /> > server rendering > keeps the server’s cells when it hydrates',
   '<Splitter.Root /> > server rendering > keeps the server’s Separators when it hydrates',
 ]
+
+/**
+ * The EmojiPicker's data and options reach the primitive after the first render, in an effect that
+ * does not run on the server: the server markup has the grid and no emoji.
+ */
+export const emojiPickerServer = ['renders the grid on the server']
 
 /**
  * Collapsible.Panel tests that pass a `render` callback to remove or replace the panel element:
@@ -1043,6 +1050,7 @@ export const knownDivergences = [
   ...dialogHandwritten,
   ...reactActivity,
   ...renderCallbacks,
+  ...emojiPickerServer,
   ...reactOnly,
   ...warningText,
   ...liveAnnouncerDivergences,

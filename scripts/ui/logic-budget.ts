@@ -169,6 +169,7 @@ const NEW_COMPONENTS = [
   'floating-panel',
   'focus-trap',
   'grid-list',
+  'emoji-picker',
   'image-cropper',
   'json-tree-view',
   'infinite-scroll',

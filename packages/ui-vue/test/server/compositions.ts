@@ -42,7 +42,9 @@ import { FileUpload } from '../../src/file-upload'
 import { Fieldset } from '../../src/fieldset'
 import { FocusTrap } from '../../src/focus-trap'
 import { Form } from '../../src/form'
+import { EmojiPicker } from '../../src/emoji-picker'
 import { GridList } from '../../src/grid-list'
+import { emojiFixture } from '../../../ui-core/test/emoji-picker-fixture'
 import { ImageCropper } from '../../src/image-cropper'
 import { InfiniteScroll } from '../../src/infinite-scroll'
 import { Input } from '../../src/input'
@@ -1616,6 +1618,22 @@ export const compositions: Composition[] = [
         h(Cascader.Label, null, () => 'Location'),
         cascaderColumns(),
       ]),
+  },
+  {
+    name: 'EmojiPicker',
+    render: () =>
+      h(
+        EmojiPicker.Root,
+        { data: emojiFixture, emojiVersion: 15, columns: 6, virtualized: false },
+        () => [
+          h(EmojiPicker.Search),
+          h(EmojiPicker.SkinTone, null, () => h(EmojiPicker.SkinToneItem, { value: 'dark' })),
+          h(EmojiPicker.Viewport, null, () => [
+            h(EmojiPicker.Empty, null, () => 'No emoji'),
+            h(EmojiPicker.List),
+          ]),
+        ],
+      ),
   },
   {
     name: 'GridList',
