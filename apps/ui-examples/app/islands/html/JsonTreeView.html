@@ -1,9 +1,11 @@
-<!-- The template is the row of one node; the Root copies it per node, and each Group per member. -->
+<!-- The value is the JSON text of `value`. The template is the row of one node; the Root copies it
+     per node, and each Group per member. -->
 <hamur-json-tree-view
   class="json-tree"
   id="profile"
   aria-label="Profile"
   default-expanded-depth="2"
+  value='{"id":4821,"name":"Ada Lovelace","active":true,"roles":["admin","editor"],"address":{"city":"London","country":"GB","geo":{"lat":51.5072,"lng":-0.1276}},"manager":null}'
 >
   <template>
     <hamur-json-tree-view-item class="json-tree-item">
@@ -31,16 +33,5 @@
 </style>
 
 <script type="module">
-  // The value is any value, so it is a property, set before the element upgrades: the containers
-  // open up to `default-expanded-depth` from the first value.
-  const viewer = document.querySelector('#profile')
-  viewer.value = {
-    id: 4821,
-    name: 'Ada Lovelace',
-    active: true,
-    roles: ['admin', 'editor'],
-    address: { city: 'London', country: 'GB', geo: { lat: 51.5072, lng: -0.1276 } },
-    manager: null,
-  }
-  await import('@hamur/ui-web/json-tree-view')
+  import '@hamur/ui-web/json-tree-view'
 </script>

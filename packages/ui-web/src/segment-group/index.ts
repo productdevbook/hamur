@@ -9,6 +9,7 @@ import {
 } from '@hamur/ui-dom/segment-group'
 import { controlRoot, fieldOf, groupOf, groupRoot, itemDisabledOf } from '../internals/field'
 import { DEFAULT_LABELABLE, LABELABLE, contextOf, defineControl, provide } from '../internals/form'
+import { attributeOption } from '../internals/own-parts'
 
 const group = groupRoot(RadioGroupFieldLink, {
   legend: true,
@@ -22,6 +23,7 @@ const root = defineControl(segmentGroupPrimitive, segmentGroupTags, {
   parts: {
     root: {
       ...group,
+      options: attributeOption('value', 'defaultValue'),
       // The Field's label names the group: an Item takes neither its control id nor its label id.
       bind(element, instance, part) {
         const stop = group.bind?.(element, instance, part)
@@ -48,15 +50,18 @@ const root = defineControl(segmentGroupPrimitive, segmentGroupTags, {
 
 const item = defineControl(segmentGroupItemPrimitive, segmentGroupItemTags, {
   parts: {
-    root: controlRoot('segment-group', (instance, host) => {
-      const api = instance.api as RadioApi
-      api.setGroup(groupOf(host, 'segment-group'))
-      api.setParent({
-        ...NO_RADIO_PARENT,
-        itemDisabled: itemDisabledOf(host),
-        setFieldTouched: fieldOf(host).setTouched,
-      })
-    }),
+    root: {
+      options: attributeOption('value'),
+      ...controlRoot('segment-group', (instance, host) => {
+        const api = instance.api as RadioApi
+        api.setGroup(groupOf(host, 'segment-group'))
+        api.setParent({
+          ...NO_RADIO_PARENT,
+          itemDisabled: itemDisabledOf(host),
+          setFieldTouched: fieldOf(host).setTouched,
+        })
+      }),
+    },
   },
 })
 

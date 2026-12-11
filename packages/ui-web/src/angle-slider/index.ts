@@ -6,6 +6,7 @@ import {
 } from '@hamur/ui-dom/angle-slider'
 import type { AngleSliderOptions, AngleSliderView } from '@hamur/ui-dom/angle-slider'
 import { defineControl } from '../internals/form'
+import { attributeOption } from '../internals/own-parts'
 import type { PartHooks } from '../internals/primitive'
 import { fallbackText, textControl } from '../internals/text'
 
@@ -25,6 +26,7 @@ const input: PartHooks = {
 const parts = defineControl(angleSliderPrimitive, angleSliderTags, {
   formAssociated: true,
   parts: {
+    root: { options: attributeOption('value', 'defaultValue', Number) },
     thumb: { inner: 'input' },
     input,
     value: fallbackText(({ state, options }) => {

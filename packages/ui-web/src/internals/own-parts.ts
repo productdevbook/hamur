@@ -1,4 +1,5 @@
 import { ELEMENT_PREFIX } from './prefix'
+import { wrote } from './primitive'
 import type { PartHooks } from './primitive'
 
 type Props = Record<string, unknown>
@@ -96,4 +97,16 @@ export const textAttribute =
     return attribute !== null && (host as unknown as Props)[name] == null
       ? { [name]: attribute }
       : {}
+  }
+
+/**
+ * The attribute of an option no attribute holds (a value of any type, a size), as an html author
+ * writes it (`<hamur-radio value="pro">`, `default-size="35"`): the `option`, `parse`d from its
+ * text, unless a property set `key`.
+ */
+export const attributeOption =
+  (key: string, option = key, parse: (text: string) => unknown = (text) => text) =>
+  (host: HTMLElement): Props => {
+    const text = host.getAttribute(key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`))
+    return text !== null && !wrote(host, key) ? { [option]: parse(text) } : {}
   }

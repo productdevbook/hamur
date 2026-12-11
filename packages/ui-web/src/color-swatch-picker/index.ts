@@ -8,6 +8,7 @@ import type { PickerScope } from '../internals/color-picker-scope'
 import { groupRoot, isRtl } from '../internals/field'
 import { authorLabels } from '../internals/labels'
 import { listForm } from '../internals/list-form'
+import { attributeOption } from '../internals/own-parts'
 import { defineParts } from '../internals/primitive'
 
 const group = groupRoot(ColorSwatchPickerFieldLink, {
@@ -15,6 +16,8 @@ const group = groupRoot(ColorSwatchPickerFieldLink, {
   scoped: false,
   groupField: true,
 })
+
+const startValue = attributeOption('value', 'defaultValue')
 
 const parts = defineParts(colorSwatchPickerPrimitive, colorSwatchPickerTags, {
   formAssociated: true,
@@ -26,6 +29,7 @@ const parts = defineParts(colorSwatchPickerPrimitive, colorSwatchPickerTags, {
         const picker = pickerScope(host)?.value as PickerScope | undefined
         return {
           direction: isRtl(host) ? 'rtl' : 'ltr',
+          ...startValue(host),
           picker: picker?.model,
           pickerActions: picker?.actions,
         }
