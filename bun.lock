@@ -1246,7 +1246,7 @@
     },
     "packages/ui-angular": {
       "name": "@hamur/ui-angular",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@floating-ui/dom": "^1.8.0",
         "@floating-ui/utils": "^0.2.12",
@@ -1278,7 +1278,7 @@
     },
     "packages/ui-core": {
       "name": "@hamur/ui-core",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@floating-ui/utils": "^0.2.12",
         "etiket": "^1.1.0",
@@ -1291,7 +1291,7 @@
     },
     "packages/ui-dom": {
       "name": "@hamur/ui-dom",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@floating-ui/dom": "^1.8.0",
         "@floating-ui/utils": "^0.2.12",
@@ -1331,7 +1331,7 @@
     },
     "packages/ui-react": {
       "name": "@hamur/ui-react",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@floating-ui/react-dom": "^2.1.9",
         "@floating-ui/utils": "^0.2.12",
@@ -1360,7 +1360,7 @@
     },
     "packages/ui-solid": {
       "name": "@hamur/ui-solid",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@floating-ui/dom": "^1.8.0",
         "@floating-ui/utils": "^0.2.12",
@@ -1392,7 +1392,7 @@
     },
     "packages/ui-svelte": {
       "name": "@hamur/ui-svelte",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@floating-ui/dom": "^1.8.0",
         "@floating-ui/utils": "^0.2.12",
@@ -1448,7 +1448,7 @@
     },
     "packages/ui-vue": {
       "name": "@hamur/ui-vue",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@floating-ui/dom": "^1.8.0",
         "@floating-ui/utils": "^0.2.12",
@@ -1472,7 +1472,7 @@
     },
     "packages/ui-web": {
       "name": "@hamur/ui-web",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@hamur/ui-core": "workspace:*",
         "@hamur/ui-dom": "workspace:*",

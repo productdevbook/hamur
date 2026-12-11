@@ -43,7 +43,7 @@ npm install @hamur/ui-web
 It has no peer dependency: a page that uses it pays no framework runtime.
 
 ```json
-{ "dependencies": { "@hamur/ui-web": "^0.1.0" } }
+{ "dependencies": { "@hamur/ui-web": "^0.2.0" } }
 ```
 
 The docs site shows the package beside the five frameworks (BN-658): a component's page has a Web
