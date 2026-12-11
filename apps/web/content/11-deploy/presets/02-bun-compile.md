@@ -27,7 +27,7 @@
 | ------------------- | ----------------- | --------------------------------------------------------- |
 | `bunCompile.name`   | `"app"`           | the file name below `.output/`                            |
 | `bunCompile.target` | the build machine | any `Bun.Build.CompileTarget`, such as `bun-linux-x64`    |
-| `build.bytecode`    | `false`           | add Bun bytecode of the server to the executable          |
+| `build.bytecode`    | `true`            | Bun bytecode of the server in the executable; `false` omits it |
 | `server.https`      | unset             | as on `bun`; env `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` win |
 | `server.unix`       | unset             | as on `bun`; env `HAMUR_UNIX_SOCKET` wins                 |
 | `server.http2`      | `false`           | as on `bun`; env `HAMUR_HTTP2` wins; experimental in Bun  |
@@ -56,7 +56,7 @@ export default defineConfig({ preset: "bun-compile", bunCompile: { target: "bun-
 
 `bunCompile.target` is any `Bun.Build.CompileTarget` (`bun-linux-x64`, `bun-linux-arm64-musl`, `bun-darwin-arm64`, `bun-windows-x64`, and the `-baseline` and `-modern` forms); unset it is the machine that builds, and another target makes Bun download that platform's runtime. `bunCompile.name` is the file name below `.output/` (default `app`, and `.exe` is added for a `bun-windows-*` target). A target that is not one of Bun's fails the load: `bunCompile.target "bun-linux" is not a Bun compile target`.
 
-`build.bytecode: true` (default `false`) adds Bun bytecode of the server to the executable. It needs this preset, since Bun writes ESM bytecode only into a compiled executable; any other preset fails with `build.bytecode needs the bun-compile preset: Bun writes ESM bytecode only into a compiled executable`.
+`build.bytecode` is `true` on this preset unless the app sets it to `false`: the executable carries Bun bytecode of the server, so it starts sooner and is larger. On a hello app built with Bun 1.4.5, the start to the first response was a median of 28.8 ms with bytecode and 82.6 ms without, and the executable grew from 110,459,056 to 115,304,624 bytes (+4.4%); the figures are information only. Set `build.bytecode: false` to build the executable without bytecode. If Bun fails the build with bytecode on, `hamur build` fails with Bun's message and `; set build.bytecode to false to build the executable without bytecode`; it does not retry. Any other preset leaves bytecode off, and `build.bytecode: true` there fails with `build.bytecode needs the bun-compile preset: Bun writes ESM bytecode only into a compiled executable`.
 
 The executable starts the server whenever it runs: it listens on `PORT` (default 3000) and `HOST`, drains on `SIGTERM` and `SIGINT`, and reads `HAMUR_SSL_KEY`, `HAMUR_SSL_CERT` and `HAMUR_UNIX_SOCKET` (or `server.https` and `server.unix`) as the [bun server](/deploy/presets/bun#https-and-unix-sockets) does. It reads `server.http2`, `server.http3`, `HAMUR_HTTP2` and `HAMUR_HTTP3` too ([HTTP/2 and HTTP/3](/deploy/presets/bun#http2-and-http3)). `hamur preview` runs it.
 
