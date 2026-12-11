@@ -9350,7 +9350,7 @@ textarea.editable-input[data-autoresize] {
 }
 .emoji-picker-viewport {
   box-sizing: border-box;
-  height: 240px;
+  height: 256px;
   overflow-y: auto;
 }
 .emoji-picker-note {
@@ -9371,12 +9371,12 @@ textarea.editable-input[data-autoresize] {
   font-weight: 500;
 }
 .emoji-picker-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   height: 32px;
 }
 .emoji-picker-item {
   display: flex;
-  flex: 1;
   align-items: center;
   justify-content: center;
   min-width: 0;

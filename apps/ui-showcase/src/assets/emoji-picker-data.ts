@@ -53,6 +53,6 @@ export const emojiData: EmojiData = {
     { emoji: '🇩🇪', name: 'flag: Germany', tags: ['german'], group: 'flags', version: 2 },
     { emoji: '🇯🇵', name: 'flag: Japan', tags: ['japanese'], group: 'flags', version: 2 },
     { emoji: '🇧🇷', name: 'flag: Brazil', tags: ['brazilian'], group: 'flags', version: 2 },
-    { name: 'party parrot', tags: ['party', 'bird'], group: 'custom', version: 1, id: 'party-parrot', src: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' },
+    { name: 'party parrot', tags: ['party', 'bird'], group: 'custom', version: 1, id: 'party-parrot', src: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 22 22%22%3E%3Ccircle cx=%2211%22 cy=%2211%22 r=%2210%22 fill=%22%2322c55e%22/%3E%3C/svg%3E' },
   ],
 }
