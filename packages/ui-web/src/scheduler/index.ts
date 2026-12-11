@@ -348,6 +348,7 @@ const parts = defineParts(schedulerPrimitive, schedulerTags, {
       },
     },
     heading: {
+      attrs: (attrs) => ({ ...attrs, role: 'heading', 'aria-level': '2' }),
       options: (host) => ({ id: host.id || keyOf(host) }),
       bind: fallbackText((view) => schedulerHeadingText(modelOf(view))).bind,
     },

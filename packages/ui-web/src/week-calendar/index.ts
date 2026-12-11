@@ -26,12 +26,14 @@ import { addStatus } from '../internals/commit'
 import { changeEvents } from '../internals/events'
 import { groupRoot, isRtl } from '../internals/field'
 import { listForm } from '../internals/list-form'
+import { valueAttribute } from '../internals/own-parts'
 import { ELEMENT_PREFIX } from '../internals/prefix'
 import { defineParts } from '../internals/primitive'
 import type { Elements, PartHooks } from '../internals/primitive'
 import { fallbackText } from '../internals/text'
 
 const ROOT = `${ELEMENT_PREFIX}-week-calendar`
+const startValue = valueAttribute('defaultValue')
 const tag = (part: string) => `${ROOT}-${part}`
 const modelOf = (view: { state: unknown; options: unknown }) =>
   weekCalendarModel(view.state, view.options)
@@ -146,6 +148,7 @@ const parts: Elements<typeof weekCalendarPrimitive, typeof weekCalendarTags> = d
         options: (host) => ({
           direction: isRtl(host) ? 'rtl' : 'ltr',
           ...changeEvents(host, ['visibleMonth', 'highlight']),
+          ...startValue(host),
         }),
         bind(element, instance, own) {
           const stop = group.bind!(element, instance, own)

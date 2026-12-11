@@ -76,11 +76,24 @@
   ]
   const tour = document.querySelector('#tour')
   tour.steps = steps
-  // The title and the description are markup the page fills from the step it moves to; the portal
-  // has moved them to the body.
+  // The title and the description are markup the page fills from the step the tour is on; the
+  // portal has moved them to the body, so they are written as they mount.
+  let current = steps[0].id
+  const fill = () => {
+    const title = document.body.querySelector('#tour-title')
+    const description = document.body.querySelector('#tour-description')
+    if (!title || !description) return
+    const step = steps.find((candidate) => candidate.id === current)
+    const [heading, body] = [step?.data.title ?? '', step?.data.body ?? '']
+    if (title.textContent !== heading) title.textContent = heading
+    if (description.textContent !== body) description.textContent = body
+  }
+  new MutationObserver(fill).observe(document.body, { childList: true, subtree: true })
   tour.addEventListener('stepchange', (event) => {
-    const step = steps.find((candidate) => candidate.id === event.detail.value)
-    document.body.querySelector('#tour-title').textContent = step?.data.title ?? ''
-    document.body.querySelector('#tour-description').textContent = step?.data.body ?? ''
+    current = event.detail.value
+    fill()
+  })
+  tour.addEventListener('openchange', (event) => {
+    if (event.detail.value) queueMicrotask(fill)
   })
 </script>

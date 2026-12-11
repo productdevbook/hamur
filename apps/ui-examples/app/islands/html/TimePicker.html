@@ -48,47 +48,59 @@
 
   const picker = document.querySelector('#picker')
   const field = document.querySelector('#start')
-  const list = document.querySelector('#times')
   const output = document.querySelector('#start-value')
+  const portal = document.querySelector('hamur-popover-portal')
 
   const pad = (number) => String(number).padStart(2, '0')
-  for (let index = 0; index < 96; index++) {
+  const items = Array.from({ length: 96 }, (_, index) => {
     const hour = Math.floor(index / 4)
     const minute = (index % 4) * 15
     const label = `${hour % 12 || 12}:${pad(minute)} ${hour < 12 ? 'AM' : 'PM'}`
-    list.insertAdjacentHTML(
-      'beforeend',
-      `<hamur-listbox-item class="listbox-item" value="${pad(hour)}:${pad(minute)}">
+    return `<hamur-listbox-item class="listbox-item" value="${pad(hour)}:${pad(minute)}">
         <hamur-listbox-item-indicator class="listbox-item-indicator">✓</hamur-listbox-item-indicator>
         <hamur-listbox-item-text class="listbox-item-text">${label}</hamur-listbox-item-text>
-      </hamur-listbox-item>`,
-    )
-  }
+      </hamur-listbox-item>`
+  }).join('')
 
   const show = (value) => {
     output.textContent = value ?? 'none'
   }
   field.value = '09:30'
-  list.value = '09:30'
   show('09:30')
   picker.open = false
+
+  // The popup's content is in the page only while it is open: the list is set up as it mounts.
+  const setUp = () => {
+    const list = portal.querySelector('#times')
+    if (!list) return
+    if (list.hasAttribute('data-ready')) {
+      list.value = field.value
+      // Back in the page the list keeps its first item as its stop: the popup focuses the chosen one.
+      requestAnimationFrame(() => list.querySelector('[aria-selected="true"]')?.focus())
+      return
+    }
+    list.setAttribute('data-ready', '')
+    list.value = field.value
+    list.insertAdjacentHTML('beforeend', items)
+    list.addEventListener('valuechange', (event) => {
+      field.value = event.detail.value
+      show(event.detail.value)
+      picker.open = false
+    })
+    list.addEventListener('click', (event) => {
+      if (event.target.closest('hamur-listbox-item')) picker.open = false
+    })
+    list.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') picker.open = false
+    })
+  }
+  new MutationObserver(setUp).observe(portal, { childList: true, subtree: true })
+  setUp()
 
   picker.addEventListener('openchange', (event) => {
     picker.open = event.detail.value
   })
   field.addEventListener('valuechange', (event) => {
-    list.value = event.detail.value
     show(event.detail.value)
-  })
-  list.addEventListener('valuechange', (event) => {
-    field.value = event.detail.value
-    show(event.detail.value)
-    picker.open = false
-  })
-  list.addEventListener('click', (event) => {
-    if (event.target.closest('hamur-listbox-item')) picker.open = false
-  })
-  list.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') picker.open = false
   })
 </script>

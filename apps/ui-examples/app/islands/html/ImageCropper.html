@@ -1,8 +1,8 @@
 <div class="stack">
-  <hamur-image-cropper class="image-cropper" id="cropper">
+  <hamur-image-cropper class="image-cropper">
     <hamur-image-cropper-viewport class="image-cropper-viewport">
       <hamur-image-cropper-image>
-        <img alt="Purple mountains above a lake at sunset" />
+        <img alt="A lake at sunset below purple mountains" />
       </hamur-image-cropper-image>
       <hamur-image-cropper-area class="image-cropper-area">
         <hamur-image-cropper-grid class="image-cropper-grid"></hamur-image-cropper-grid>
@@ -42,52 +42,119 @@
     </hamur-image-cropper-viewport>
     <hamur-image-cropper-status></hamur-image-cropper-status>
   </hamur-image-cropper>
+  <hamur-slider class="slider" min="1" max="5" step="0.1">
+    <div class="slider-head">
+      <hamur-slider-label>Zoom</hamur-slider-label>
+      <span class="muted" id="zoom-text">100%</span>
+    </div>
+    <hamur-slider-control class="slider-control">
+      <hamur-slider-track class="slider-track">
+        <hamur-slider-indicator class="slider-indicator"></hamur-slider-indicator>
+        <hamur-slider-thumb class="slider-thumb" aria-label="Zoom"></hamur-slider-thumb>
+      </hamur-slider-track>
+    </hamur-slider-control>
+  </hamur-slider>
   <div class="row image-cropper-toolbar">
     <button class="button" type="button" data-turn="-90">Rotate left</button>
     <button class="button" type="button" data-turn="90">Rotate right</button>
-    <button class="button" type="button" data-zoom="0.25">Zoom in</button>
-    <button class="button" type="button" data-zoom="-0.25">Zoom out</button>
+    <button class="button" type="button" data-flip="horizontal">Flip horizontal</button>
+    <button class="button" type="button" data-flip="vertical">Flip vertical</button>
+    <button class="button" type="button" id="crop">Crop</button>
   </div>
-  <p class="muted" id="crop-text"></p>
+  <p class="muted" id="transform-text">Rotation: 0°. Flip: none.</p>
+  <img class="image-cropper-result" id="result" alt="The cropped image" hidden />
 </div>
 
 <style>
   hamur-image-cropper,
   hamur-image-cropper-viewport,
-  hamur-image-cropper-area {
+  hamur-image-cropper-area,
+  hamur-slider,
+  hamur-slider-control,
+  hamur-slider-track {
     display: block;
   }
 </style>
 
 <script type="module">
   import '@hamur/ui-web/image-cropper'
+  import '@hamur/ui-web/slider'
 
-  const cropper = document.querySelector('#cropper')
+  const cropper = document.querySelector('hamur-image-cropper')
+  const slider = document.querySelector('hamur-slider')
   const image = cropper.querySelector('hamur-image-cropper-image')
   image.src =
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='960' height='640'%3E%3Crect width='960' height='640' fill='%23f59e0b'/%3E%3Cpath d='M0 420 260 180 470 380 650 220 960 440V640H0Z' fill='%236d28d9'/%3E%3Crect y='470' width='960' height='170' fill='%231e3a8a'/%3E%3C/svg%3E"
 
-  // The zoom and the rotation are options the buttons write; the changes are events.
+  // The zoom, the rotation and the flip are the app's: the cropper and the Slider write them.
   let zoom = 1
   let rotation = 0
+  let flip = 'none'
+  const draw = () => {
+    cropper.zoom = zoom
+    cropper.rotation = rotation
+    cropper.flip = flip
+    slider.value = zoom
+    document.querySelector('#zoom-text').textContent = `${Math.round(zoom * 100)}%`
+    document.querySelector('#transform-text').textContent = `Rotation: ${rotation}°. Flip: ${flip}.`
+  }
+  const normalize = (degrees) => {
+    const turn = ((degrees % 360) + 360) % 360
+    return turn > 180 ? turn - 360 : turn
+  }
+  // A flip after a turn is the toggled flip with the rotation negated.
+  const flipAlong = (axis) => {
+    const horizontal = flip === 'horizontal' || flip === 'both'
+    const vertical = flip === 'vertical' || flip === 'both'
+    const next = {
+      horizontal: axis === 'horizontal' ? !horizontal : horizontal,
+      vertical: axis === 'vertical' ? !vertical : vertical,
+    }
+    rotation = normalize(-rotation)
+    flip =
+      next.horizontal && next.vertical
+        ? 'both'
+        : next.horizontal
+          ? 'horizontal'
+          : next.vertical
+            ? 'vertical'
+            : 'none'
+  }
   for (const button of document.querySelectorAll('[data-turn]'))
     button.addEventListener('click', () => {
-      rotation = (rotation + Number(button.dataset.turn) + 360) % 360
-      cropper.rotation = rotation
+      rotation = 180 - ((((180 - rotation - Number(button.dataset.turn)) % 360) + 360) % 360)
+      draw()
     })
-  for (const button of document.querySelectorAll('[data-zoom]'))
+  for (const button of document.querySelectorAll('[data-flip]'))
     button.addEventListener('click', () => {
-      zoom = Math.min(5, Math.max(1, zoom + Number(button.dataset.zoom)))
-      cropper.zoom = zoom
+      flipAlong(button.dataset.flip)
+      draw()
     })
   cropper.addEventListener('zoomchange', (event) => {
     zoom = event.detail.value
-    cropper.zoom = zoom
+    draw()
   })
-  cropper.addEventListener('valuechange', (event) => {
-    const crop = event.detail.value
-    document.querySelector('#crop-text').textContent = crop
-      ? `Crop: ${Math.round(crop.width)} by ${Math.round(crop.height)} at ${Math.round(crop.x)}, ${Math.round(crop.y)}.`
-      : ''
+  cropper.addEventListener('rotationchange', (event) => {
+    rotation = event.detail.value
+    draw()
   })
+  cropper.addEventListener('flipchange', (event) => {
+    flip = event.detail.value
+    draw()
+  })
+  slider.addEventListener('valuechange', (event) => {
+    zoom = event.detail.value
+    draw()
+  })
+
+  const actions = { current: null }
+  cropper.actionsRef = actions
+  const result = document.querySelector('#result')
+  document.querySelector('#crop').addEventListener('click', async () => {
+    const blob = await actions.current.toBlob()
+    if (result.src.startsWith('blob:')) URL.revokeObjectURL(result.src)
+    result.src = URL.createObjectURL(blob)
+    result.hidden = false
+  })
+  draw()
 </script>

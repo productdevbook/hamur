@@ -1,3 +1,4 @@
+import '../week-calendar/index'
 import { weekCalendarPrimitive } from '@hamur/ui-dom/week-calendar'
 import {
   WeekPickerFieldLink,
@@ -12,7 +13,6 @@ import {
 } from '@hamur/ui-dom/week-picker'
 import type { WeekPickerApi } from '@hamur/ui-dom/week-picker'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
-import '../week-calendar/index'
 import { addStatus } from '../internals/commit'
 import { changeEvents } from '../internals/events'
 import { groupRoot, isRtl } from '../internals/field'

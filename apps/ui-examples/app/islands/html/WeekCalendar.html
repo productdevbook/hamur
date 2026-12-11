@@ -1,8 +1,9 @@
+<hamur-field class="field">
+<hamur-field-label><label class="calendar-label">Reporting week</label></hamur-field-label>
 <hamur-week-calendar
   class="calendar"
   locale="en-US"
   today="2026-11-11"
-  aria-label="Reporting week"
   value="2026-11-11"
 >
   <div class="calendar-header">
@@ -16,8 +17,10 @@
   </div>
   <hamur-week-calendar-grid><table class="calendar-grid"></table></hamur-week-calendar-grid>
 </hamur-week-calendar>
+</hamur-field>
 
 <script type="module">
+  import '@hamur/ui-web/field'
   import '@hamur/ui-web/week-calendar'
 
   // The grid renders its own rows; the example's classes go on the elements it renders.

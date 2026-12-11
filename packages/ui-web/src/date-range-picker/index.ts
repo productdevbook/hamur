@@ -1,3 +1,4 @@
+import '../calendar/index'
 import { dateRangePickerPrimitive, dateRangePickerTags } from '@hamur/ui-dom/date-range-picker'
 import { dateFieldPrimitive } from '@hamur/ui-dom/date-field'
 import { rangeCalendarPrimitive } from '@hamur/ui-dom/range-calendar'

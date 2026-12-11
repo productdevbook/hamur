@@ -19,12 +19,19 @@
       </button>
     </hamur-scheduler-next-button>
     <hamur-scheduler-heading class="scheduler-heading"></hamur-scheduler-heading>
+    <hamur-toggle-group class="toggle-group" aria-label="View">
+      <hamur-toggle value="day"><button class="toggle">Day</button></hamur-toggle>
+      <hamur-toggle value="workWeek"><button class="toggle">Work week</button></hamur-toggle>
+      <hamur-toggle value="week"><button class="toggle">Week</button></hamur-toggle>
+    </hamur-toggle-group>
   </div>
   <hamur-scheduler-grid class="scheduler-grid"></hamur-scheduler-grid>
 </hamur-scheduler>
 
 <script type="module">
   import '@hamur/ui-web/scheduler'
+  import '@hamur/ui-web/toggle'
+  import '@hamur/ui-web/toggle-group'
 
   const root = document.querySelector('hamur-scheduler')
   root.events = [
@@ -35,6 +42,16 @@
     { id: 'one-on-one', title: '1:1', start: '2026-11-12T11:00', end: '2026-11-12T11:30' },
     { id: 'offsite', title: 'Team offsite', start: '2026-11-13', end: '2026-11-14', allDay: true },
   ]
+  // The view is the app's: the group writes it, and the Scheduler follows.
+  const views = document.querySelector('hamur-toggle-group')
+  views.value = ['week']
+  views.addEventListener('valuechange', (event) => {
+    if (event.detail.value[0]) root.view = event.detail.value[0]
+  })
+  root.addEventListener('viewchange', (event) => {
+    views.value = [event.detail.value]
+  })
+
   // A move or a resize is a request: the app writes the events back.
   root.addEventListener('eventchange', (event) => {
     const change = event.detail.value

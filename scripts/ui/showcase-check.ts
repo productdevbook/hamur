@@ -54,6 +54,10 @@ const onlyFrameworks = arg('frameworks', '').split(',').filter(Boolean)
 // `--viewports`: just these (`desktop`, `mobile`); both by default.
 const onlyViewports = arg('viewports', '').split(',').filter(Boolean)
 const ssr = process.argv.includes('--ssr')
+/** The framework of the example being checked: the html column's elements differ in structure, never in what they promise. */
+let isHtml = false
+/** A calendar's Heading: web renders `<hamur-…-heading role="heading" aria-level="2">`, the others an `<h2>`. */
+const HEADING = 'h2, [role=heading][aria-level="2"]'
 const ROOT = resolve(import.meta.dirname, '../..')
 process.env.NODE_OPTIONS = withTypescript6()
 const frameworks = [
@@ -882,10 +886,28 @@ const hiddenInput = (page: Page, field = 0) =>
     .locator('input:not([data-type])')
     .or(fieldRoot(page, field).locator('xpath=following-sibling::input[1]'))
     .first()
+interface ValueNode {
+  localName: string
+  value?: unknown
+  parentElement: ValueNode | null
+}
+/** What a web control submits: its own `value`, or its nearest web ancestor's (a picker's Control). */
+const formValue = (control: Scope) =>
+  control.evaluate((node) => {
+    for (let el = node as unknown as ValueNode | null; el; el = el.parentElement)
+      if (el.localName.startsWith('hamur-') && 'value' in el) return String(el.value ?? '')
+    return ''
+  })
+// The html Root is form-associated and has no hidden input: it holds the value the form gets.
+/** What a single-value calendar form holds: the hidden input's value, or in html the root's. */
+const calendarFormValue = (page: Page, name: string) =>
+  isHtml
+    ? formValue(page.locator('.host [data-slot$="calendar"]').first())
+    : page.locator(`.host input[name="${name}"]`).inputValue()
 const hiddenValueIs = (page: Page, want: string, step: string, field = 0) =>
   until(
     page,
-    () => hiddenInput(page, field).inputValue(),
+    () => (isHtml ? formValue(fieldRoot(page, field)) : hiddenInput(page, field).inputValue()),
     want,
     (got) => `${step}: the hidden input holds "${got}", expected "${want}"`,
   )
@@ -1092,7 +1114,7 @@ const weekTriggerFocused = (page: Page, step: string) =>
 
 // Pagination. A control is found by its name ("Page 4", "Next page"), the current page by
 // aria-current; the range reads the Items and the Ellipsis in order ("1 … 4 5 6 … 10").
-const pager = (page: Page) => page.locator('.host nav').first()
+const pager = (page: Page) => page.locator(isHtml ? '.host hamur-pagination' : '.host nav').first()
 const pagerControl = (page: Page, name: string) => pager(page).locator(`[aria-label="${name}"]`)
 const pagerRange = (page: Page) =>
   pager(page)
@@ -1275,7 +1297,7 @@ const pick = (page: Page, files: { name: string; type: string; bytes: number }[]
   )
 const fileNames = (page: Page, list: string) =>
   page
-    .locator(`.host ${list} > li .file-upload-name`)
+    .locator(`.host ${list}${isHtml ? '' : ' > li'} .file-upload-name`)
     .evaluateAll((els) => (els as unknown as SegmentNode[]).map((el) => el.textContent ?? ''))
 const fileNamesAre = (page: Page, list: string, want: string[], step: string) =>
   until(
@@ -1653,7 +1675,8 @@ interface PadNode {
   closest(selector: string): unknown
 }
 const padControl = (page: Page) => page.locator('.host [role=application]').first()
-const padPaths = (page: Page) => page.locator('.host [role=application] > svg path')
+const padPaths = (page: Page) =>
+  page.locator(isHtml ? '.host [role=application] svg path' : '.host [role=application] > svg path')
 /** Draws one stroke across the pad, `width` CSS px wide, in 12 moves. */
 async function drawStroke(page: Page, width = 200) {
   const box = (await padControl(page).boundingBox())!
@@ -2003,7 +2026,7 @@ const timerDrawn = (page: Page) => page.locator('.host .timer-value > [aria-hidd
 /** The Value's drawn text and the visually hidden long form a screen reader reads. */
 async function timerTextIs(page: Page, drawn: string, spoken: string, step: string) {
   await textIs(timerDrawn(page), drawn, step)
-  await textIs(page.locator('.host .timer-value > span:not([aria-hidden])'), spoken, step)
+  await textIs(page.locator('.host .timer-value > :not([aria-hidden])'), spoken, step)
 }
 /** The Value's role, live setting and name from the Label. */
 async function timerValueIs(page: Page, label: string) {
@@ -2311,7 +2334,7 @@ const schedulerHeadingIs = async (root: Scope, from: string, to: string, step: s
   const want = plain(await schedulerRangeText(root.page(), from, to))
   await until(
     root.page(),
-    async () => plain(await root.locator('h2').textContent()),
+    async () => plain(await root.locator(HEADING).textContent()),
     want,
     (got) => `${step}: the Heading reads "${got}", expected "${want}"`,
   )
@@ -2778,6 +2801,9 @@ interface MaskedNode {
     getElementById(id: string): MaskedNode | null
   }
 }
+/** The hidden input's attributes: the web Root is form-associated and renders no hidden input. */
+const hiddenAttributeIs = (...args: Parameters<typeof attributeIs>) =>
+  isHtml ? Promise.resolve() : attributeIs(...args)
 /** The example's parts: the Root, its Input, its Guide and the hidden input it renders last. */
 function maskedParts(page: Page) {
   const root = page.locator('.host .masked-input')
@@ -2794,7 +2820,10 @@ async function maskedIs(page: Page, text: string, value: string, step: string) {
   await inputValueIs(input, text, step)
   await until(
     page,
-    () => hidden.evaluate((node) => (node as unknown as MaskedNode).value),
+    () =>
+      isHtml
+        ? formValue(maskedParts(page).root)
+        : hidden.evaluate((node) => (node as unknown as MaskedNode).value),
     value,
     (got) => `${step}: the hidden input holds "${got}", expected "${value}"`,
   )
@@ -2864,7 +2893,7 @@ async function maskedInputAttributesAre(
     await attributeIs(input, name, null, 'on mount')
   await attributeIs(guide, 'aria-hidden', 'true', 'on mount')
   await attributeIs(guide, 'role', null, 'on mount')
-  await attributeIs(hidden, 'tabindex', '-1', 'on mount')
+  await hiddenAttributeIs(hidden, 'tabindex', '-1', 'on mount')
 }
 interface CurrencyNode {
   value: string
@@ -2892,7 +2921,10 @@ async function currencyIs(page: Page, text: string, value: string, step: string)
   await inputValueIs(input, text, step)
   await until(
     page,
-    () => hidden.evaluate((node) => (node as unknown as CurrencyNode).value),
+    () =>
+      isHtml
+        ? formValue(currencyParts(page).root)
+        : hidden.evaluate((node) => (node as unknown as CurrencyNode).value),
     value,
     (got) => `${step}: the hidden input holds "${got}", expected "${value}"`,
   )
@@ -2965,9 +2997,9 @@ async function currencyInputAttributesAre(page: Page, autocomplete: string) {
     'required',
   ])
     await attributeIs(input, name, null, 'on mount')
-  await attributeIs(hidden, 'type', 'number', 'on mount')
-  await attributeIs(hidden, 'tabindex', '-1', 'on mount')
-  await attributeIs(hidden, 'step', 'any', 'on mount')
+  await hiddenAttributeIs(hidden, 'type', 'number', 'on mount')
+  await hiddenAttributeIs(hidden, 'tabindex', '-1', 'on mount')
+  await hiddenAttributeIs(hidden, 'step', 'any', 'on mount')
 }
 interface AutosizeNode {
   value: string
@@ -3294,15 +3326,17 @@ const breadcrumbLevelsAre = (page: Page, want: string[], step: string) =>
 const breadcrumbCurrent = (page: Page) =>
   breadcrumbNav(page)
     .locator('[aria-current]')
-    .evaluateAll((els) =>
-      (els as unknown as BreadcrumbNode[]).map(
-        (el) =>
-          `${el.tagName.toLowerCase()} ${el.getAttribute('aria-current')} ${(el.textContent ?? '').trim()}`,
-      ),
+    .evaluateAll(
+      (els, html) =>
+        (els as unknown as BreadcrumbNode[]).map(
+          (el) =>
+            `${html && el.tagName === 'HAMUR-BREADCRUMB-PAGE' ? 'span' : el.tagName.toLowerCase()} ${el.getAttribute('aria-current')} ${(el.textContent ?? '').trim()}`,
+        ),
+      isHtml,
     )
 async function breadcrumbSeparatorsOk(page: Page, count: number, text: string | null) {
   const separators = await breadcrumbNav(page)
-    .locator('ol > li[aria-hidden]')
+    .locator(isHtml ? 'hamur-breadcrumb-separator' : 'ol > li[aria-hidden]')
     .evaluateAll((els) =>
       (els as unknown as BreadcrumbNode[]).map(
         (el) =>
@@ -4982,7 +5016,13 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if (await avatars.nth(0).getByText('AL').count()) throw new Error('"AL" shows beside the image')
     // The second fails to load: no image element, the initials instead.
     await avatars.nth(1).getByText('GH').waitFor({ timeout: 3000 })
-    if (await avatars.nth(1).locator('img').count())
+    // The html Image wraps the author's `<img>`: a failed one is hidden, not removed.
+    if (
+      await avatars
+        .nth(1)
+        .locator(isHtml ? 'img:not([hidden])' : 'img')
+        .count()
+    )
       throw new Error('a failed image stays in the DOM')
     // The third has no image and shows its initials once the delay has passed.
     await avatars.nth(2).getByText('KJ').waitFor({ timeout: 3000 })
@@ -5115,7 +5155,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(root, 'aria-label', 'Researcher is thinking', 'on mount')
     await attributeIs(root, 'data-state', 'thinking', 'on mount')
     await attributeIs(picture, 'aria-hidden', 'true', 'on mount')
-    if ((await root.locator('canvas').count()) !== 0) throw new Error('a canvas is drawn, expected no Face')
+    if ((await root.locator('canvas').count()) !== 0)
+      throw new Error('a canvas is drawn, expected no Face')
     await page.locator('.host button', { hasText: 'done' }).click()
     await attributeIs(root, 'data-state', 'done', 'the done button')
     await attributeIs(root, 'aria-label', 'Researcher is done', 'the done button')
@@ -5558,7 +5599,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
   },
   async Scheduler(page) {
     const root = await schedulerRoot(page)
-    const heading = root.locator('h2')
+    const heading = root.locator(HEADING)
     const grid = root.locator('[role=grid]')
     const headingId = await heading.getAttribute('id')
     await attributeIs(root, 'role', 'group', 'on mount')
@@ -5662,7 +5703,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
   async SchedulerMonth(page) {
     const root = await schedulerRoot(page)
     await attributeIs(root, 'data-view', 'month', 'on mount')
-    await textIs(root.locator('h2'), 'November 2026', 'on mount')
+    await textIs(root.locator(HEADING), 'November 2026', 'on mount')
     const headers = root.locator('[role=columnheader]')
     if ((await headers.count()) !== 7) throw new Error(`${await headers.count()} weekday headers`)
     const cells = root.locator('[role=gridcell]')
@@ -5693,7 +5734,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       () => 'MoreButton: it is still there',
     )
     await root.locator('button[aria-label="Next month"]').click()
-    await textIs(root.locator('h2'), 'December 2026', 'Next month')
+    await textIs(root.locator(HEADING), 'December 2026', 'Next month')
     return 'a month of 35 cells under 7 weekdays; the 10th draws two Events and a MoreButton (+2, "2 more events on Tuesday, November 10"), whose press shows all four; Team offsite on both its days; Next month moves to December 2026'
   },
   async SchedulerAgenda(page) {
@@ -5945,7 +5986,13 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if ((await expanded()) !== 'false')
       throw new Error(`starts with aria-expanded ${await expanded()}`)
     const panel = page.locator('.host .collapsible-panel')
-    if (await panel.count()) throw new Error('the closed panel is in the DOM')
+    // The html Panel is the author's element: closed, it stays in the page, hidden and empty.
+    if (
+      await (
+        isHtml ? page.locator('.host .collapsible-panel:not([hidden]), .host .keys') : panel
+      ).count()
+    )
+      throw new Error('the closed panel is in the DOM')
     await trigger.click()
     await page.locator('.host', { hasText: 'Panel is open' }).waitFor({ timeout: 3000 })
     await panel.getByText('alien-bean-pasta').waitFor({ timeout: 3000 })
@@ -5965,7 +6012,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     await trigger.click()
     await page.locator('.host', { hasText: 'Panel is closed' }).waitFor({ timeout: 3000 })
-    await panel.waitFor({ state: 'detached', timeout: 3000 })
+    if (isHtml) await page.locator('.host .keys').waitFor({ state: 'detached', timeout: 3000 })
+    else await panel.waitFor({ state: 'detached', timeout: 3000 })
     // Back-to-back key presses: an odd number leaves it open, once the animation has settled.
     for (let i = 0; i < 3; i++) await page.keyboard.press('Enter')
     await page.locator('.host', { hasText: 'Panel is open' }).waitFor({ timeout: 3000 })
@@ -6731,9 +6779,10 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       { timeout: 3000 },
     )
     await triggers.nth(0).click()
+    // The html Panel is the author's element: closed, it stays in the page, hidden and empty.
     await page.waitForFunction(
-      () => document.querySelectorAll('.host .accordion-panel').length === 0,
-      undefined,
+      (selector) => document.querySelectorAll(selector).length === 0,
+      isHtml ? '.host .accordion-panel:not([hidden])' : '.host .accordion-panel',
       { timeout: 3000 },
     )
     return 'starts with one open, a click opens another and closes it, the panel animates'
@@ -8855,7 +8904,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
         throw new Error(
           `${name}: the button is ${size?.width} by ${size?.height}, expected 32 by 32`,
         )
-      await visuallyHiddenBox(button.locator('span'), name, name)
+      await visuallyHiddenBox(button.locator(isHtml ? 'hamur-visually-hidden' : 'span'), name, name)
       const text = (await button.textContent())?.trim()
       if (text !== name) throw new Error(`${name}: the button's text is "${text}"`)
     }
@@ -9064,7 +9113,15 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const button = page.getByRole('button', { name: /panel$/ })
     const panel = page.locator('.host .presence-panel')
     await button.waitFor({ timeout: 3000 })
-    if (await panel.count()) throw new Error('the panel is in the document before it is shown')
+    // The html Presence is the author's element: absent, it stays in the page, hidden and empty.
+    if (
+      await (
+        isHtml
+          ? page.locator('.host .presence-panel:not([hidden]), .host .presence-panel > *')
+          : panel
+      ).count()
+    )
+      throw new Error('the panel is in the document before it is shown')
     await button.click()
     await panel.waitFor({ timeout: 3000 })
     await page
@@ -9102,7 +9159,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       .catch(() => {
         throw new Error('the leaving panel has no data-ending-style and inert')
       })
-    await panel.waitFor({ state: 'detached', timeout: 3000 })
+    await panel.waitFor({ state: isHtml ? 'hidden' : 'detached', timeout: 3000 })
     await button.click()
     await panel.waitFor({ timeout: 3000 })
     return 'the panel is absent at first; showing it writes data-open and drops data-starting-style; hiding it writes data-closed, data-ending-style and inert, then removes it; it can be shown again'
@@ -9218,8 +9275,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const named = await maskedNameAndDescription(page)
     if (named.join(' / ') !== 'Phone number / 10 digits, area code first.')
       throw new Error(`the Input is named and described by ${JSON.stringify(named)}`)
-    await attributeIs(hidden, 'name', 'phone', 'on mount')
-    await attributeIs(hidden, 'pattern', '(?:\\d){10}', 'on mount')
+    await hiddenAttributeIs(hidden, 'name', 'phone', 'on mount')
+    await hiddenAttributeIs(hidden, 'pattern', '(?:\\d){10}', 'on mount')
     await maskedIs(page, '', '', 'on mount')
     await maskedGuideIs(page, '', '(___) ___-____', 'on mount')
     await input.click()
@@ -9258,7 +9315,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.keyboard.type('378282246310005')
     await maskedIs(page, '3782 822463 10005', '378282246310005', 'an American Express number')
     await attributeIs(root, 'data-complete', '', 'an American Express number')
-    await attributeIs(hidden, 'pattern', '(?:\\d){15}', 'an American Express number')
+    await hiddenAttributeIs(hidden, 'pattern', '(?:\\d){15}', 'an American Express number')
     await page.keyboard.press('Backspace')
     await page.keyboard.type('6')
     await maskedIs(page, '3782 822463 10006', '378282246310006', 'a wrong last digit')
@@ -9387,8 +9444,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const send = page.locator('.host button[type=submit]')
     await maskedIs(page, '(212) 555-0123', '2125550123', 'on mount')
     await attributeIs(input, 'aria-required', 'true', 'on mount')
-    await attributeIs(hidden, 'required', '', 'on mount')
-    await attributeIs(hidden, 'name', 'phone', 'on mount')
+    await hiddenAttributeIs(hidden, 'required', '', 'on mount')
+    await hiddenAttributeIs(hidden, 'name', 'phone', 'on mount')
     await send.click()
     await textIs(output, 'phone=2125550123', 'Send')
     await maskedClear(page)
@@ -9430,8 +9487,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const named = await currencyNameAndDescription(page)
     if (named.join(' / ') !== 'Price / In US dollars.')
       throw new Error(`the Input is named and described by ${JSON.stringify(named)}`)
-    await attributeIs(hidden, 'name', 'price', 'on mount')
-    await attributeIs(hidden, 'min', '0', 'on mount')
+    await hiddenAttributeIs(hidden, 'name', 'price', 'on mount')
+    await hiddenAttributeIs(hidden, 'min', '0', 'on mount')
     await currencyIs(page, '', '', 'on mount')
     await attributeIs(root, 'data-filled', null, 'on mount')
     await input.click()
@@ -9601,9 +9658,9 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const send = page.locator('.host button[type=submit]')
     await currencyIs(page, '$250.00', '250', 'on mount')
     await attributeIs(input, 'aria-required', 'true', 'on mount')
-    await attributeIs(hidden, 'required', '', 'on mount')
-    await attributeIs(hidden, 'name', 'amount', 'on mount')
-    await attributeIs(hidden, 'max', '5000', 'on mount')
+    await hiddenAttributeIs(hidden, 'required', '', 'on mount')
+    await hiddenAttributeIs(hidden, 'name', 'amount', 'on mount')
+    await hiddenAttributeIs(hidden, 'max', '5000', 'on mount')
     await send.click()
     await textIs(output, 'amount=250', 'Send')
     await currencyClear(page)
@@ -9848,7 +9905,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const grid = page.locator('.host [role=grid]')
     if (
       (await grid.getAttribute('aria-labelledby')) !==
-      (await page.locator('.host h2').getAttribute('id'))
+      (await page.locator(`.host :is(${HEADING})`).getAttribute('id'))
     )
       throw new Error('the grid is not labelled by its Heading')
     await cellAttribute(page, '2026-11-12', 'aria-selected', 'true', 'on mount')
@@ -10011,7 +10068,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const grid = page.locator('.host [role=grid]')
     if (
       (await grid.getAttribute('aria-labelledby')) !==
-      (await page.locator('.host h2').getAttribute('id'))
+      (await page.locator(`.host :is(${HEADING})`).getAttribute('id'))
     )
       throw new Error('the grid is not labelled by its Heading')
     await weekHeadersAre(
@@ -10626,14 +10683,15 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if (small) throw new Error(`${small} targets are smaller than 32 by 32`)
     if ((await calendarNav(page, 'Previous year').getAttribute('aria-disabled')) !== 'true')
       throw new Error('Previous year is not aria-disabled at the year of min')
-    const hidden = page.locator('.host input[name="billing"]')
-    if ((await hidden.getAttribute('type')) !== 'month')
-      throw new Error('the hidden input is not type="month"')
+    if (!isHtml) {
+      const type = await page.locator('.host input[name="billing"]').getAttribute('type')
+      if (type !== 'month') throw new Error('the hidden input is not type="month"')
+    }
     await calendarCell(page, '2026-03').click()
     await cellAttribute(page, '2026-03', 'aria-selected', 'true', 'a click on March')
     await until(
       page,
-      () => hidden.inputValue(),
+      () => calendarFormValue(page, 'billing'),
       '2026-03',
       (got) => `a click on March: the hidden input holds ${got}`,
     )
@@ -10643,7 +10701,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.keyboard.press('Enter')
     await until(
       page,
-      () => hidden.inputValue(),
+      () => calendarFormValue(page, 'billing'),
       '2026-05',
       (got) => `Enter on May: the hidden input holds ${got}`,
     )
@@ -10753,12 +10811,11 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       throw new Error('Next years is not aria-disabled at max')
     if ((await calendarCell(page, '2027').count()) !== 0) throw new Error('2027 is shown')
     await cellAttribute(page, '2026', 'aria-current', 'date', 'this year')
-    const hidden = page.locator('.host input[name="graduation"]')
     await calendarCell(page, '2020').click()
     await cellAttribute(page, '2020', 'aria-selected', 'true', 'a click on 2020')
     await until(
       page,
-      () => hidden.inputValue(),
+      () => calendarFormValue(page, 'graduation'),
       '2020',
       (got) => `a click on 2020: the hidden input holds ${got}`,
     )
@@ -10789,7 +10846,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await segmentTargetsOk(page)
     if ((await fieldSegment(page, 'month').getAttribute('autocomplete')) !== 'cc-exp-month')
       throw new Error('the month segment does not carry cc-exp-month')
-    if ((await hiddenInput(page).getAttribute('type')) !== 'month')
+    if (!isHtml && (await hiddenInput(page).getAttribute('type')) !== 'month')
       throw new Error('the hidden input is not type="month"')
     await fieldSegment(page, 'month').click()
     await page.keyboard.type('12')
@@ -10818,7 +10875,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await segmentTargetsOk(page)
     if ((await fieldSegment(page, 'year').getAttribute('autocomplete')) !== 'bday-year')
       throw new Error('the year segment does not carry bday-year')
-    if ((await hiddenInput(page).getAttribute('type')) !== 'number')
+    if (!isHtml && (await hiddenInput(page).getAttribute('type')) !== 'number')
       throw new Error('the hidden input is not type="number"')
     await fieldSegment(page, 'year').click()
     await page.keyboard.type('1990')
@@ -12080,11 +12137,15 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
   },
   async Breadcrumb(page) {
     await breadcrumbNav(page).waitFor({ timeout: 3000 })
-    if (
-      (await breadcrumbNav(page).evaluate((el) => (el as unknown as BreadcrumbNode).tagName)) !==
-      'NAV'
+    // The web Root is a custom element that takes the navigation role.
+    const rootIsNav = await breadcrumbNav(page).evaluate(
+      (el, html) =>
+        html
+          ? (el as unknown as BreadcrumbNode).getAttribute('role') === 'navigation'
+          : (el as unknown as BreadcrumbNode).tagName === 'NAV',
+      isHtml,
     )
-      throw new Error('the Root is not a nav')
+    if (!rootIsNav) throw new Error('the Root is not a nav')
     await breadcrumbLevelsAre(page, ['Home', 'Components', 'Navigation', 'Breadcrumb'], 'on mount')
     await breadcrumbSeparatorsOk(page, 3, '/')
     const current = await breadcrumbCurrent(page)
@@ -13952,7 +14013,12 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const trigger = page.locator('.host .select')
     await selectValueIs(page, 'Choose a city')
     await attributeIs(trigger, 'aria-haspopup', 'tree', 'on mount')
-    if (await page.locator('.host .cascader-clear').count())
+    // The web Clear's button stays in the page, hidden, while there is no value.
+    if (
+      await page
+        .locator(isHtml ? '.host .cascader-clear:not([hidden])' : '.host .cascader-clear')
+        .count()
+    )
       throw new Error('the Clear shows without a value')
     await trigger.click()
     const tree = page.locator('[role=tree][aria-label="Places"]')
@@ -13967,7 +14033,11 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       ],
       'opening',
     )
-    if ((await cascaderItem(tree, 'Asia').locator('.cascader-item-icon').count()) !== 1)
+    if (
+      (await cascaderItem(tree, 'Asia')
+        .locator(isHtml ? '.cascader-item-icon:not([hidden])' : '.cascader-item-icon')
+        .count()) !== 1
+    )
       throw new Error('the parent Asia has no chevron')
     await page.keyboard.press('ArrowRight')
     await cascaderFocusIs(page, 'Japan', 'ArrowRight on Asia')
@@ -13986,7 +14056,11 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     await page.keyboard.press('ArrowRight')
     await cascaderFocusIs(page, 'Seoul', 'ArrowRight on Korea')
-    if (await cascaderItem(tree, 'Seoul').locator('.cascader-item-icon').count())
+    if (
+      await cascaderItem(tree, 'Seoul')
+        .locator(isHtml ? '.cascader-item-icon:not([hidden])' : '.cascader-item-icon')
+        .count()
+    )
       throw new Error('the leaf Seoul has a chevron')
     await page.keyboard.press('ArrowLeft')
     await cascaderFocusIs(page, 'Korea', 'ArrowLeft on Seoul')
@@ -14414,9 +14488,12 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(strike, 'aria-disabled', 'true', 'the disabled Item')
     await attributeIs(strike, 'data-focusable', '', 'the disabled Item')
     await bold.focus()
-    const right = await compositePath(page, Array(6).fill('ArrowRight'))
-    if (right !== 'Italic,Underline,Strike,Font size,Font size,Bold')
-      throw new Error(`ArrowRight visited ${right}`)
+    // An html Item is its own element and cannot be an input, so the toolbar has no text field.
+    const right = await compositePath(page, Array(isHtml ? 4 : 6).fill('ArrowRight'))
+    const wantRight = isHtml
+      ? 'Italic,Underline,Strike,Bold'
+      : 'Italic,Underline,Strike,Font size,Font size,Bold'
+    if (right !== wantRight) throw new Error(`ArrowRight visited ${right}`)
     await page.keyboard.press('Enter')
     await compositeShows(page, 'Last pressed: Bold', 'Enter on Bold')
     await root.getByRole('button', { name: 'Italic' }).click()
@@ -14749,7 +14826,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await inertIs(open, true, 'Open panel behind the panel')
     await inertIs(panel, false, 'the panel')
     await host.getByRole('button', { name: 'Cancel' }).click()
-    await panel.waitFor({ state: 'detached', timeout: 3000 })
+    // The html panel stays in the page, hidden.
+    await panel.waitFor({ state: isHtml ? 'hidden' : 'detached', timeout: 3000 })
     await trapFocusIs(page, 'button Open panel', 'Cancel')
     await trapMarked(page, false, 'Cancel')
     return 'Open panel focuses Title and marks the page inert; Cancel closes it, unmarks the page and return focus to Open panel'
@@ -15757,7 +15835,9 @@ async function buildAndServe(dir: string, development = false) {
 /** Tailwind's preflight, then the stage the docs page's preview gives an example on the dark ground of the site. */
 const HARNESS_CSS =
   readFileSync(
-    createRequire(resolve(ROOT, 'scripts/ui/showcase-ssr/package.json')).resolve('tailwindcss/preflight.css'),
+    createRequire(resolve(ROOT, 'scripts/ui/showcase-ssr/package.json')).resolve(
+      'tailwindcss/preflight.css',
+    ),
     'utf8',
   ) + readFileSync(resolve(ROOT, 'scripts/ui/showcase-ssr/harness.css'), 'utf8')
 
@@ -15795,7 +15875,13 @@ const markHost = (controls: string) => {
  * a few; a closed popup's content that leaves the document is not replaced). The interactions that
  * follow show it responds.
  */
-async function loaded(page: Page, url: string, strict: boolean, errors: string[], warnings: string[]) {
+async function loaded(
+  page: Page,
+  url: string,
+  strict: boolean,
+  errors: string[],
+  warnings: string[],
+) {
   const response = await page.goto(url)
   if (!response || response.status() !== 200)
     throw new Error(`${url} answered ${response?.status()}`)
@@ -15930,7 +16016,9 @@ const selected = frameworks.flatMap(([framework, extension]) =>
             (!changedExamples || changedExamples.get(framework)?.has(component)) &&
             // Web has an example for some components only.
             (framework !== 'html' ||
-              existsSync(resolve(ROOT, `apps/ui-examples/app/islands/html/${component}.${extension}`))),
+              existsSync(
+                resolve(ROOT, `apps/ui-examples/app/islands/html/${component}.${extension}`),
+              )),
         )
         .map((component) => ({ framework, component })),
 )
@@ -15980,6 +16068,7 @@ for (const viewport of [
       else if (m.type() === 'warning') warnings.push(m.text())
     })
     try {
+      isHtml = framework === 'html'
       await loaded(page, `${base}/${framework}/${component}`, ssr, errors, warnings)
       const result = await interactions[component](page)
       if (ssr) {

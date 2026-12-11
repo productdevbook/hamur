@@ -79,3 +79,16 @@ describe('Rating form association', () => {
     expect(submitted(form)).toEqual([['score', '4']])
   })
 })
+
+describe('Rating value attribute', () => {
+  it('checks the star its value attribute names', async () => {
+    const container = document.createElement('div')
+    container.innerHTML = `<hamur-rating value="3" aria-label="Score">${[1, 2, 3, 4, 5]
+      .map((star) => `<hamur-rating-item value="${star}"></hamur-rating-item>`)
+      .join('')}</hamur-rating>`
+    document.body.append(container)
+    await tick()
+    const checked = stars(container).filter((star) => star.getAttribute('aria-checked') === 'true')
+    expect(checked.map((star) => star.getAttribute('value'))).toEqual(['3'])
+  })
+})

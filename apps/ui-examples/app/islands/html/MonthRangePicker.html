@@ -1,35 +1,76 @@
-<hamur-field class="field">
-  <hamur-field-label><label>Billing period</label></hamur-field-label>
-  <hamur-month-range-picker locale="en-US" today="2026-11-07">
-    <hamur-month-range-picker-control class="date-field date-picker-control">
-      <hamur-month-range-picker-input type="start" class="date-field-input date-range-picker-input"></hamur-month-range-picker-input>
-      <hamur-month-range-picker-separator class="date-range-picker-separator">–</hamur-month-range-picker-separator>
-      <hamur-month-range-picker-input type="end" class="date-field-input date-range-picker-input"></hamur-month-range-picker-input>
-      <hamur-month-range-picker-clear><button class="date-field-clear">×</button></hamur-month-range-picker-clear>
-      <hamur-month-range-picker-trigger><button class="date-picker-trigger"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11v10h-11zM2.5 6.5h11M5.5 1.5v3M10.5 1.5v3" /></svg></button></hamur-month-range-picker-trigger>
-    </hamur-month-range-picker-control>
-    <hamur-month-range-picker-portal>
-      <hamur-month-range-picker-positioner side-offset="8">
-        <hamur-month-range-picker-popup class="popover date-picker-popup">
-          <hamur-month-range-picker-calendar class="calendar">
-          <div class="calendar-header">
-            <hamur-calendar-prev-button><button class="calendar-nav">‹</button></hamur-calendar-prev-button>
-            <hamur-calendar-heading class="calendar-heading"></hamur-calendar-heading>
-            <hamur-calendar-next-button><button class="calendar-nav">›</button></hamur-calendar-next-button>
-          </div>
-          <hamur-calendar-month-grid><table class="calendar-grid"></table></hamur-calendar-month-grid>
-          <hamur-calendar-year-grid><table class="calendar-grid"></table></hamur-calendar-year-grid>
-          </hamur-month-range-picker-calendar>
-          <hamur-month-range-picker-close><button class="button date-picker-close">Close</button></hamur-month-range-picker-close>
-        </hamur-month-range-picker-popup>
-      </hamur-month-range-picker-positioner>
-    </hamur-month-range-picker-portal>
-  </hamur-month-range-picker>
-</hamur-field>
+<div class="stack">
+  <hamur-field name="period" class="field">
+    <hamur-field-label><label>Reporting period</label></hamur-field-label>
+    <hamur-month-range-picker locale="en-US" today="2026-11-07">
+      <hamur-month-range-picker-control class="date-field date-picker-control">
+        <hamur-month-range-picker-input type="start" class="date-field-input date-range-picker-input"></hamur-month-range-picker-input>
+        <hamur-month-range-picker-separator class="date-range-picker-separator">–</hamur-month-range-picker-separator>
+        <hamur-month-range-picker-input type="end" class="date-field-input date-range-picker-input"></hamur-month-range-picker-input>
+        <hamur-month-range-picker-clear><button class="date-field-clear">×</button></hamur-month-range-picker-clear>
+        <hamur-month-range-picker-trigger><button class="date-picker-trigger"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11v10h-11zM2.5 6.5h11M5.5 1.5v3M10.5 1.5v3" /></svg></button></hamur-month-range-picker-trigger>
+      </hamur-month-range-picker-control>
+      <hamur-month-range-picker-portal>
+        <hamur-month-range-picker-positioner side-offset="8">
+          <hamur-month-range-picker-popup class="popover date-picker-popup date-picker-with-presets">
+            <div role="group" aria-label="Presets" class="date-picker-presets">
+              <hamur-month-range-picker-preset
+                ><button class="date-picker-preset">This quarter</button></hamur-month-range-picker-preset
+              >
+              <hamur-month-range-picker-preset
+                ><button class="date-picker-preset">Last 6 months</button></hamur-month-range-picker-preset
+              >
+            </div>
+            <hamur-month-range-picker-calendar class="calendar">
+            <div class="calendar-header">
+              <hamur-calendar-prev-button><button class="calendar-nav">‹</button></hamur-calendar-prev-button>
+              <hamur-calendar-heading class="calendar-heading"></hamur-calendar-heading>
+              <hamur-calendar-next-button><button class="calendar-nav">›</button></hamur-calendar-next-button>
+            </div>
+            <hamur-calendar-month-grid><table class="calendar-grid"></table></hamur-calendar-month-grid>
+            <hamur-calendar-year-grid><table class="calendar-grid"></table></hamur-calendar-year-grid>
+            </hamur-month-range-picker-calendar>
+            <hamur-month-range-picker-close><button class="button date-picker-close">Close</button></hamur-month-range-picker-close>
+          </hamur-month-range-picker-popup>
+        </hamur-month-range-picker-positioner>
+      </hamur-month-range-picker-portal>
+    </hamur-month-range-picker>
+  </hamur-field>
+  <p class="muted">Period: <span id="readout">none</span></p>
+</div>
 
 <script type="module">
   import '@hamur/ui-web/field'
   import '@hamur/ui-web/month-range-picker'
+
+  const picker = document.querySelector('hamur-month-range-picker')
+
+  // A preset's range is a function of today, so it is a property.
+  const month = (year, index) => {
+    const date = new Date(Date.UTC(year, index, 1))
+    return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`
+  }
+  const parts = (today) => today.split('-').map(Number)
+  const thisQuarter = (today) => {
+    const [year, number] = parts(today)
+    const first = Math.floor((number - 1) / 3) * 3
+    return { start: month(year, first), end: month(year, first + 2) }
+  }
+  const lastSixMonths = (today) => {
+    const [year, number] = parts(today)
+    return { start: month(year, number - 6), end: today }
+  }
+  const mountPresets = () => {
+    const presets = document.querySelectorAll('hamur-month-range-picker-preset')
+    if (presets[0]) presets[0].value = thisQuarter
+    if (presets[1]) presets[1].value = lastSixMonths
+  }
+  new MutationObserver(mountPresets).observe(document.body, { childList: true, subtree: true })
+  mountPresets()
+
+  picker.addEventListener('valuechange', (event) => {
+    const value = event.detail.value
+    document.querySelector('#readout').textContent = value ? `${value.start} to ${value.end}` : 'none'
+  })
 
   // The grids render their own rows inside the popup; the example's classes go on what they render.
   const CLASSES = {

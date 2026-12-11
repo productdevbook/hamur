@@ -1,7 +1,14 @@
 <hamur-spotlight id="palette" hotkey="Mod+K">
-  <hamur-spotlight-trigger>
-    <button type="button" class="button">Open command palette</button>
-  </hamur-spotlight-trigger>
+  <div class="stack">
+    <div class="row">
+      <hamur-spotlight-trigger>
+        <button type="button" class="button">
+          Open command palette <kbd id="shortcut" aria-hidden="true"></kbd>
+        </button>
+      </hamur-spotlight-trigger>
+    </div>
+    <p class="muted" id="last">Last command: none</p>
+  </div>
   <hamur-spotlight-portal>
     <hamur-spotlight-backdrop class="backdrop"></hamur-spotlight-backdrop>
     <hamur-spotlight-popup class="dialog">
@@ -16,7 +23,7 @@
         </hamur-spotlight-input>
       </label>
       <hamur-spotlight-empty>
-        <div class="combobox-empty">No commands match.</div>
+        <div class="combobox-empty">No commands match ""</div>
       </hamur-spotlight-empty>
       <hamur-spotlight-list class="select-list">
         <hamur-spotlight-group class="select-group">
@@ -58,14 +65,47 @@
 </style>
 
 <script type="module">
+  import { getHotkeyKeys } from '@hamur/ui-web/hotkeys'
   import '@hamur/ui-web/spotlight'
 
-  // The commands the input filters the list by are a property; the list shows the ones that match.
-  document.querySelector('#palette').items = [
+  const glyphs = { Meta: '⌘', Control: 'Ctrl' }
+  const keys = getHotkeyKeys('Mod+K')[0]
+  document.querySelector('#shortcut').textContent = keys
+    .map((key) => glyphs[key] ?? key)
+    .join(keys.includes('Meta') ? '' : '+')
+
+  const commands = [
     { value: 'Navigation', items: ['Go to Dashboard', 'Go to Projects', 'Go to Settings'] },
     {
       value: 'Actions',
       items: ['Create project', 'Invite teammate', 'Toggle theme', 'Copy link'],
     },
   ]
+  const palette = document.querySelector('#palette')
+  palette.items = commands
+
+  document.addEventListener('click', (event) => {
+    const item = event.target.closest('hamur-spotlight-item')
+    if (item) document.querySelector('#last').textContent = `Last command: ${item.textContent.trim()}`
+  })
+
+  // The Empty and the Status are the example's text: they follow the query, and are written
+  // where they mount, the Status only once the query has settled.
+  const labels = commands.flatMap((group) => group.items)
+  let query = ''
+  const write = (selector, text) => {
+    const element = document.querySelector(selector)
+    if (element && element.textContent !== text) element.textContent = text
+  }
+  const show = () => {
+    const needle = query.trim().toLowerCase()
+    const count = labels.filter((label) => label.toLowerCase().includes(needle)).length
+    write('.combobox-empty', `No commands match "${query}".`)
+    write('.combobox-status', count === 1 ? '1 result' : `${count} results`)
+  }
+  palette.addEventListener('valuechange', (event) => {
+    query = event.detail.value
+    show()
+  })
+  new MutationObserver(show).observe(document.body, { childList: true, subtree: true })
 </script>

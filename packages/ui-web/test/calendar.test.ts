@@ -73,3 +73,21 @@ describe('Calendar form association', () => {
     expect(submitted(form)).toEqual([])
   })
 })
+
+describe('Calendar value attribute', () => {
+  it('selects the day its value attribute names', async () => {
+    mount({ attributes: 'value="2026-11-12"' })
+    await tick()
+    expect(cell('2026-11-12').getAttribute('aria-selected')).toBe('true')
+    expect(cell('2026-11-13').getAttribute('aria-selected')).toBe('false')
+  })
+
+  it('lets a click replace it', async () => {
+    const { root } = mount({ attributes: 'value="2026-11-12"' })
+    await tick()
+    await userEvent.click(cell('2026-11-09'))
+    await tick()
+    expect(root.value).toBe('2026-11-09')
+    expect(cell('2026-11-12').getAttribute('aria-selected')).toBe('false')
+  })
+})

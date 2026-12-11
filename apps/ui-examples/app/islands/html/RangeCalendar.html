@@ -1,15 +1,18 @@
-<hamur-range-calendar class="calendar" locale="en-US" today="2026-11-07" aria-label="Stay">
-  <div class="calendar-header">
-    <hamur-range-calendar-prev-button
-      ><button class="calendar-nav">‹</button></hamur-range-calendar-prev-button
-    >
-    <hamur-range-calendar-heading class="calendar-heading"></hamur-range-calendar-heading>
-    <hamur-range-calendar-next-button
-      ><button class="calendar-nav">›</button></hamur-range-calendar-next-button
-    >
-  </div>
-  <hamur-range-calendar-grid><table class="calendar-grid"></table></hamur-range-calendar-grid>
-</hamur-range-calendar>
+<div class="stack">
+  <hamur-range-calendar class="calendar" locale="en-US" today="2026-11-07" aria-label="Stay">
+    <div class="calendar-header">
+      <hamur-range-calendar-prev-button
+        ><button class="calendar-nav">‹</button></hamur-range-calendar-prev-button
+      >
+      <hamur-range-calendar-heading class="calendar-heading"></hamur-range-calendar-heading>
+      <hamur-range-calendar-next-button
+        ><button class="calendar-nav">›</button></hamur-range-calendar-next-button
+      >
+    </div>
+    <hamur-range-calendar-grid><table class="calendar-grid"></table></hamur-range-calendar-grid>
+  </hamur-range-calendar>
+  <p class="muted" id="readout"></p>
+</div>
 
 <script type="module">
   import '@hamur/ui-web/range-calendar'
@@ -34,5 +37,13 @@
   style()
 
   // A range is a property: an object has no attribute spelling.
+  const readout = document.querySelector('#readout')
+  const show = (value) => {
+    readout.textContent = `Check-in ${value.start}, check-out ${value.end}`
+  }
+  root.addEventListener('valuechange', (event) => {
+    if (event.detail.value) show(event.detail.value)
+  })
   root.value = { start: '2026-11-10', end: '2026-11-13' }
+  show(root.value)
 </script>

@@ -15,24 +15,25 @@
           placeholder="Components, hooks, guides"
         />
       </hamur-search-field-input>
-      <hamur-search-field-clear class="search-field-clear">
-        <button type="button" aria-label="Clear">
+      <hamur-search-field-clear>
+        <button type="button" class="search-field-clear">
           <svg class="search-field-svg" viewBox="0 0 16 16">
             <path d="M4 4l8 8M12 4l-8 8" />
           </svg>
         </button>
       </hamur-search-field-clear>
     </hamur-search-field>
-    <hamur-field-description class="muted">Escape clears.</hamur-field-description>
+    <hamur-field-description class="muted">Enter searches; Escape clears.</hamur-field-description>
   </hamur-field>
-  <p class="muted">Searching for <span id="query">dialog</span></p>
+  <p class="muted" id="searched">No search yet</p>
 </div>
 
 <script type="module">
   import '@hamur/ui-web/field'
   import '@hamur/ui-web/search-field'
 
-  document.querySelector('hamur-search-field').addEventListener('valuechange', (event) => {
-    document.querySelector('#query').textContent = event.detail.value || '(nothing)'
-  })
+  // A function is not an attribute, so it is a property.
+  document.querySelector('hamur-search-field').onSearch = (value) => {
+    document.querySelector('#searched').textContent = `Last search: ${value || '(empty)'}`
+  }
 </script>
