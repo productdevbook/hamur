@@ -792,6 +792,20 @@ export const scenes: Record<string, Scene[]> = {
     { parts: ['Loading'], props: { loading: true } },
     { parts: ['Error'], props: { error: true } },
   ],
+  'emoji-picker': [
+    { parts: ['Empty'], props: { search: 'qqqq' } },
+    { parts: ['SearchClear'], props: { search: 'smile' } },
+    { parts: ['Loading'], props: { data: () => new Promise(() => {}) } },
+    {
+      parts: ['Error'],
+      props: { data: () => Promise.reject(new Error('offline')) },
+      act: async () => {
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 0))
+        })
+      },
+    },
+  ],
   'grid-list': [
     { parts: ['Empty'], props: { empty: true } },
     { parts: ['Group', 'GroupLabel'], props: { grouped: true } },

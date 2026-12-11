@@ -1,0 +1,653 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/emoji-picker/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-emoji-picker",
+          "attributes": [
+            {
+              "name": "columns",
+              "fieldName": "columns",
+              "type": {
+                "text": "number"
+              },
+              "default": "8",
+              "description": "The emoji in each row."
+            },
+            {
+              "name": "search",
+              "fieldName": "search",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The default of `search`."
+            },
+            {
+              "name": "selectable",
+              "fieldName": "selectable",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the chosen emoji is the picker's value: turns on `value`, `aria-selected` and the form value."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the form the hidden input belongs to."
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must choose an emoji before submitting a form."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to choose an emoji or change the skin tone."
+            },
+            {
+              "name": "keep-search-focus",
+              "fieldName": "keepSearchFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether focus stays in the search field: it becomes a combobox that points at the highlighted emoji."
+            },
+            {
+              "name": "virtualized",
+              "fieldName": "virtualized",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether only the rows near the scroll position are rendered."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "data",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The emoji: an `EmojiData` object, or a function that returns one or a promise of one. The picker holds no emoji of its own."
+            },
+            {
+              "kind": "field",
+              "name": "columns",
+              "type": {
+                "text": "number"
+              },
+              "default": "8",
+              "description": "The emoji in each row.",
+              "attribute": "columns",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "skinTone",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "\"none\"",
+              "description": "The current value; a write changes it with no `skintonechange` event. The skin tone applied to every emoji that has variants. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "search",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The current value; a write changes it with no `searchchange` event. The search text. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "onEmojiSelect",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when an emoji is chosen. Cancel the details to stop the `value` change."
+            },
+            {
+              "kind": "field",
+              "name": "selectable",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the chosen emoji is the picker's value: turns on `value`, `aria-selected` and the form value.",
+              "attribute": "selectable",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The chosen emoji: its glyph, or a custom emoji's `id`. Use when controlled; only with `selectable`."
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the form the hidden input belongs to.",
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must choose an emoji before submitting a form.",
+              "attribute": "required",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to choose an emoji or change the skin tone.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "recent",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The recently chosen emoji, newest first, as `EmojiPickerEmoji.value`. Shown as the first group while there is no search. Keep the list with `addRecent`."
+            },
+            {
+              "kind": "field",
+              "name": "groups",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The ids of the groups to show, in order. All groups of the data by default."
+            },
+            {
+              "kind": "field",
+              "name": "emojiVersion",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "\"auto\"",
+              "description": "The highest Emoji version shown. `auto` hides what the platform cannot draw once mounted; a number turns the detection off."
+            },
+            {
+              "kind": "field",
+              "name": "filter",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Replaces the search match. Results keep the data order."
+            },
+            {
+              "kind": "field",
+              "name": "keepSearchFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether focus stays in the search field: it becomes a combobox that points at the highlighted emoji.",
+              "attribute": "keep-search-focus",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "virtualized",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether only the rows near the scroll position are rendered.",
+              "attribute": "virtualized",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts the picker adds."
+            }
+          ],
+          "events": [
+            {
+              "name": "skintonechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `skinTone` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "searchchange",
+              "type": {
+                "text": "CustomEvent<{ value: string; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `search` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Search",
+          "tagName": "hamur-emoji-picker-search",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "SearchClear",
+          "tagName": "hamur-emoji-picker-search-clear",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Categories",
+          "tagName": "hamur-emoji-picker-categories",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Category",
+          "tagName": "hamur-emoji-picker-category",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the group the button scrolls to."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the group the button scrolls to.",
+              "attribute": "value",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Viewport",
+          "tagName": "hamur-emoji-picker-viewport",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Loading",
+          "tagName": "hamur-emoji-picker-loading",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Error",
+          "tagName": "hamur-emoji-picker-error",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Empty",
+          "tagName": "hamur-emoji-picker-empty",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "List",
+          "tagName": "hamur-emoji-picker-list",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Group",
+          "tagName": "hamur-emoji-picker-group",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "GroupLabel",
+          "tagName": "hamur-emoji-picker-group-label",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Row",
+          "tagName": "hamur-emoji-picker-row",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-emoji-picker-item",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ActiveEmoji",
+          "tagName": "hamur-emoji-picker-active-emoji",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "SkinTone",
+          "tagName": "hamur-emoji-picker-skin-tone",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "SkinToneItem",
+          "tagName": "hamur-emoji-picker-skin-tone-item",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "\"none\" | \"light\" | \"medium-light\" | \"medium\" | \"medium-dark\" | \"dark\""
+              },
+              "default": "\"none\"",
+              "description": "The skin tone the radio chooses."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "\"none\" | \"light\" | \"medium-light\" | \"medium\" | \"medium-dark\" | \"dark\""
+              },
+              "default": "\"none\"",
+              "description": "The skin tone the radio chooses.",
+              "attribute": "value",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-emoji-picker-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-emoji-picker",
+          "declaration": {
+            "name": "Root",
+            "module": "src/emoji-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-emoji-picker-search",
+          "declaration": {
+            "name": "Search",
+            "module": "src/emoji-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-emoji-picker-search-clear",
+          "declaration": {
+            "name": "SearchClear",
+            "module": "src/emoji-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-emoji-picker-categories",
+          "declaration": {
+            "name": "Categories",
+            "module": "src/emoji-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-emoji-picker-category",
+          "declaration": {
+            "name": "Category",
+            "module": "src/emoji-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-emoji-picker-viewport",
+          "declaration": {
+            "name": "Viewport",
+            "module": "src/emoji-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-emoji-picker-loading",
+          "declaration": {
+            "name": "Loading",
+            "module": "src/emoji-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-emoji-picker-error",
+          "declaration": {
+            "name": "Error",
+            "module": "src/emoji-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-emoji-picker-empty",
+          "declaration": {
+            "name": "Empty",
+            "module": "src/emoji-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-emoji-picker-list",
+          "declaration": {
+            "name": "List",
+            "module": "src/emoji-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-emoji-picker-group",
+          "declaration": {
+            "name": "Group",
+            "module": "src/emoji-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-emoji-picker-group-label",
+          "declaration": {
+            "name": "GroupLabel",
+            "module": "src/emoji-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-emoji-picker-row",
+          "declaration": {
+            "name": "Row",
+            "module": "src/emoji-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-emoji-picker-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/emoji-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-emoji-picker-active-emoji",
+          "declaration": {
+            "name": "ActiveEmoji",
+            "module": "src/emoji-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-emoji-picker-skin-tone",
+          "declaration": {
+            "name": "SkinTone",
+            "module": "src/emoji-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-emoji-picker-skin-tone-item",
+          "declaration": {
+            "name": "SkinToneItem",
+            "module": "src/emoji-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-emoji-picker-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/emoji-picker/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

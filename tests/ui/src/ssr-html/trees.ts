@@ -34,6 +34,7 @@ import { fieldTree } from '../../../../packages/ui-dom/src/field'
 import { fileUploadTree } from '../../../../packages/ui-dom/src/file-upload'
 import { floatingPanelTree } from '../../../../packages/ui-dom/src/floating-panel'
 import { focusTrapTree } from '../../../../packages/ui-dom/src/focus-trap'
+import { emojiPickerTree } from '../../../../packages/ui-dom/src/emoji-picker'
 import { gridListTree } from '../../../../packages/ui-dom/src/grid-list'
 import { imageCropperTree } from '../../../../packages/ui-dom/src/image-cropper'
 import { infiniteScrollTree } from '../../../../packages/ui-dom/src/infinite-scroll'
@@ -142,6 +143,7 @@ export const trees: Record<string, PartTree> = {
   'floating-panel': floatingPanelTree,
   'focus-trap': focusTrapTree,
   form: formTree,
+  'emoji-picker': emojiPickerTree,
   'grid-list': gridListTree,
   'image-cropper': imageCropperTree,
   'infinite-scroll': infiniteScrollTree,

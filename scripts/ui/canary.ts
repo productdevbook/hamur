@@ -238,6 +238,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'tree-select': /^(TreeSelect|tree-select\.)/,
   carousel: /^(Carousel|carousel\.)/,
   'grid-list': /^(GridList|grid-list\.)/,
+  'emoji-picker': /^(EmojiPicker|emoji-picker\.)/,
   splitter: /^(Splitter|splitter\.)/,
   'data-table': /^(DataTable|data-table\.)/,
   stepper: /^(Stepper|stepper\.)/,

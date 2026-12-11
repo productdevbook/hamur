@@ -704,6 +704,12 @@ what the input would.
 - **GridList.** The rows are your `<hamur-grid-list-item>`s, each with one ItemContent cell that
   holds its own buttons and links; an Item's `value` and `onAction` are properties. The status
   region follows the Root.
+- **EmojiPicker.** `data` is a property of the Root (an `EmojiData` object, or a function that
+  returns one or a promise). The List renders its groups, rows and emoji from it; each generated
+  Group, Row and Item takes its model as the `group`, `row` or `cell` property. Search,
+  SearchClear, Category and SkinToneItem wrap your `<input>` or `<button>`. `emojiselect`,
+  `valuechange`, `searchchange` and `skinTonechange` report the changes. Form-associated when
+  `selectable`: the form gets the chosen emoji under `name`. The status region follows the Root.
 - **TransferList.** `items` is a property of the Root. Each side's List renders its `<template>`
   once per item the side shows and gives every `<hamur-transfer-list-item>` in a copy the item as
   its `value`; an ItemText with no children shows the item's label, and a server template's copies

@@ -1,6 +1,6 @@
 # @hamur/ui-angular
 
-Angular 22.2.4 adapter of the framework-agnostic `@hamur/ui-core` and `@hamur/ui-dom`. Standalone directives, signals, zoneless: no `NgModule`, no Zone.js. Ported: Switch, Field, Fieldset, Form, Dialog, Toolbar, Tabs, Accordion, ScrollArea, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Listbox, Calendar, RangeCalendar, MonthCalendar, MonthRangeCalendar, YearCalendar, YearRangeCalendar, DateField, TimeField, DateTimeField, MonthField, YearField, DatePicker, DateRangePicker, MonthPicker, MonthRangePicker, YearPicker, YearRangePicker, Pagination, Rating, RatingDisplay, FileUpload, ColorPicker, ColorSwatch, ColorSwatchPicker, Tree, TreeSelect, Carousel, GridList, DataTable, Stepper, Splitter, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode, Timer, FloatingPanel (Menu has its own section below), Marquee, SegmentGroup, MediaPlayer, Scheduler, TransferList, MaskedInput, MentionInput, CurrencyInput, TextareaAutosize, WeekCalendar, WeekPicker (Menu has its own section below).
+Angular 22.2.4 adapter of the framework-agnostic `@hamur/ui-core` and `@hamur/ui-dom`. Standalone directives, signals, zoneless: no `NgModule`, no Zone.js. Ported: Switch, Field, Fieldset, Form, Dialog, Toolbar, Tabs, Accordion, ScrollArea, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Listbox, Calendar, RangeCalendar, MonthCalendar, MonthRangeCalendar, YearCalendar, YearRangeCalendar, DateField, TimeField, DateTimeField, MonthField, YearField, DatePicker, DateRangePicker, MonthPicker, MonthRangePicker, YearPicker, YearRangePicker, Pagination, Rating, RatingDisplay, FileUpload, ColorPicker, ColorSwatch, ColorSwatchPicker, Tree, TreeSelect, Carousel, GridList, EmojiPicker, DataTable, Stepper, Splitter, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode, Timer, FloatingPanel (Menu has its own section below), Marquee, SegmentGroup, MediaPlayer, Scheduler, TransferList, MaskedInput, MentionInput, CurrencyInput, TextareaAutosize, WeekCalendar, WeekPicker (Menu has its own section below).
 
 This package is a port of [Base UI](https://github.com/mui/base-ui) and is not affiliated with or
 endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
@@ -906,6 +906,18 @@ that receives `{ scrollTo, next, previous, play, stop }`.
   binding gives it a value.
 - The Root's `model`, `controller`, `slideList` and `context` and the TabList's `context` are gone
   (decision 125).
+
+### EmojiPicker
+
+Not in upstream. `EmojiPicker` is the array of its 17 parts, generated over dom's `emojiPickerPrimitive`
+(`bun scripts/ui/gen-parts.ts emoji-picker --framework angular`: `src/emoji-picker/parts/`; the hooks
+are `src/emoji-picker/emojiPickerParts.ts`). The root (`hamurEmojiPickerRoot`) takes `data`, emits
+`emojiSelect` (`{ emoji, details }`), `valueChange`, `searchChange` and `skinToneChange` (`{ value,
+details }`), and renders the status region and the hidden input after itself. Angular parts are
+attributes of the author's elements, so the grid's content is the template
+`<ng-template hamurEmojiPickerListContent let-list>` inside `hamurEmojiPickerList`, with `list.groups`
+and `list.count`; the group, label, row and item take the model object they render as `[group]`,
+`[row]` and `[cell]`. There is no default rendering of the groups.
 
 ### GridList
 

@@ -1,0 +1,63 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { EmojiPicker } from '@hamur/ui-vue/emoji-picker'
+import { Popover } from '@hamur/ui-vue/popover'
+import { emojiData } from '../../assets/emoji-picker-data'
+import { play } from '../play'
+
+const open = ref(false)
+const chosen = ref('')
+
+function select(emoji: { emoji: string }) {
+  chosen.value = emoji.emoji
+  open.value = false
+}
+</script>
+
+<template>
+  <Popover.Root v-model:open="open" v-bind="play('Root')">
+    <Popover.Trigger class="button" v-bind="play('Trigger')">{{
+      chosen || 'Add a reaction'
+    }}</Popover.Trigger>
+    <Popover.Portal>
+      <Popover.Positioner :side-offset="8">
+        <Popover.Popup class="popover emoji-picker-popup" aria-label="Reaction">
+          <EmojiPicker.Root
+            class="emoji-picker"
+            :data="emojiData"
+            :columns="6"
+            @emoji-select="select"
+          >
+            <EmojiPicker.Search class="emoji-picker-search" />
+            <EmojiPicker.Viewport class="emoji-picker-viewport">
+              <EmojiPicker.Empty class="emoji-picker-note">No emoji found</EmojiPicker.Empty>
+              <EmojiPicker.List class="emoji-picker-list" v-slot="{ groups }">
+                <EmojiPicker.Group
+                  v-for="group in groups"
+                  :key="group.id"
+                  :group="group"
+                  class="emoji-picker-group"
+                >
+                  <EmojiPicker.GroupLabel :group="group" class="emoji-picker-group-label" />
+                  <EmojiPicker.Row
+                    v-for="row in group.rows"
+                    :key="row.index"
+                    :row="row"
+                    class="emoji-picker-row"
+                  >
+                    <EmojiPicker.Item
+                      v-for="cell in row.cells"
+                      :key="cell.key"
+                      :cell="cell"
+                      class="emoji-picker-item"
+                    />
+                  </EmojiPicker.Row>
+                </EmojiPicker.Group>
+              </EmojiPicker.List>
+            </EmojiPicker.Viewport>
+          </EmojiPicker.Root>
+        </Popover.Popup>
+      </Popover.Positioner>
+    </Popover.Portal>
+  </Popover.Root>
+</template>

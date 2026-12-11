@@ -890,6 +890,13 @@ through a context and reads its virtualizer row for `index`; the ids a row reads
 already carries `aria-labelledby` and `aria-describedby`. `ItemIndicator` stays mounted through its
 exit. The status region renders after the Root's element.
 
+`emoji-picker` is not in upstream. Its parts are generated over dom's `emojiPickerPrimitive`
+(`bun scripts/ui/gen-parts.ts emoji-picker --framework svelte`, hooks in `emojiPickerParts.svelte.ts`, types in
+`types.ts`). `List`, `Group`, `GroupLabel`, `Row` and `Item` are hand-written: each takes its model (`group`, `row`,
+`cell`) as a prop and renders its default content from it, and `List` calls its `children` snippet with
+`{ groups, count }`. The Root's hook is `useFormControl` (the hidden input only while `selectable`), and the status
+region renders after the Root's element.
+
 `data-table` is not in upstream; the spec is `docs/design/log/data-table.md` and the neutral suite
 `tests/ui/src/data-table/`. Its parts are generated over dom's `dataTablePrimitive`
 (`bun scripts/ui/gen-parts.ts data-table --framework svelte`) in `src/data-table/parts/`, one instance
