@@ -30,8 +30,10 @@ const disabledIsOption = [
 
 /** The adapter has no `renderToString` of a tree (`serverRendering`); the server side is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
 const waveFiveServerRendering = [
-  '<DataTable /> > server rendering > hydrates without a mismatch and then makes the first body cell the tab stop',
-  '<DataTable /> > server rendering > the server markup has no cell tabindex and the status region after the table',
+  '<DataTable /> > server rendering > hydrates without a mismatch and keeps the first body cell as the tab stop',
+  '<DataTable /> > server rendering > keeps the server’s cells when it hydrates',
+  '<DataTable /> > server rendering > the server markup has no tab stop in table mode',
+  '<DataTable /> > server rendering > the server markup has one tab stop, on the first cell of the selected row, and the status region after the table',
   '<InfiniteScroll /> > server and hydration > creates no observer on the server and one per Sentinel when the client takes over',
   '<InfiniteScroll /> > server and hydration > hydrates without a mismatch and then works',
   '<InfiniteScroll /> > server and hydration > renders the Feed with its role and name, the Articles with aria-posinset and aria-setsize, the Sentinels, the Triggers and an empty status region',

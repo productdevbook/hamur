@@ -173,6 +173,8 @@ export interface DataTableBox {
   commitSort: ((next: DataTableSort, event: Event) => boolean) | undefined
   /** Raises the parts' revision; `release` for a part that let go of its element. */
   bump: ((release?: boolean) => void) | undefined
+  /** The keys of the row and the cell that hold the tab stop before the Root is bound. */
+  firstStop: { row: string | undefined; cell: string | undefined }
 }
 
 /** The state as the attributes read it. */
@@ -521,6 +523,28 @@ function watchCells(el: HTMLElement, box: DataTableBox, controller: DataTableCon
   return () => observer.disconnect()
 }
 
+/**
+ * Whether a cell holds the grid's tab stop before the Root is bound, when no cell is measured yet
+ * (the server's markup and the render that hydrates it): the first cell, in render order, of the
+ * first selected body row, else of the first body row, where the controller puts it once bound.
+ */
+function isFirstTabStop(state: DataTableView, options: DataTableOptions, props: CellProps) {
+  const { row } = props
+  if (!options.grid || options.disabled || !row || row.placeholder || row.section !== 'body') {
+    return false
+  }
+  const stop = state.box.firstStop
+  if (stop.row === undefined) {
+    const selection = options.selectable ? selectionOf(state, options) : null
+    const selected = Array.isArray(selection) ? selection.length > 0 : selection != null
+    if (selected && !rowInfoOf(state, options, row).selected) return false
+    stop.row = row.key
+  }
+  if (stop.row !== row.key) return false
+  stop.cell ??= String(props.key)
+  return stop.cell === String(props.key)
+}
+
 /** The attributes and binding of the three cell parts: their role, column, tab stop and state. */
 function cellSlot(kind: 'cell' | 'rowheader' | 'columnheader') {
   return {
@@ -532,6 +556,7 @@ function cellSlot(kind: 'cell' | 'rowheader' | 'columnheader') {
           ? String(props.columnIndex + 1)
           : undefined,
       tabindex: (state: DataTableView, options: DataTableOptions, props: CellProps) => {
+        if (!state.mounted) return isFirstTabStop(state, options, props) ? '0' : undefined
         const info = cellInfoOf(state, options, props.key)
         return options.grid && info.focusable ? (info.tabStop ? '0' : '-1') : undefined
       },
@@ -765,6 +790,7 @@ export const dataTablePrimitive = /* @__PURE__ */ definePrimitive({
       commit: undefined,
       commitSort: undefined,
       bump: undefined,
+      firstStop: { row: undefined, cell: undefined },
     } as DataTableBox,
   }),
   api: (context) => {

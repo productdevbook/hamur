@@ -1013,7 +1013,7 @@
     {
       "name": "Separator",
       "export": "SplitterSeparator",
-      "description": "The line between two panels that resizes them, by pointer and by keyboard. It is static on the\nserver and until the panels around it are known.\nRenders a `<div>` element.",
+      "description": "The line between two panels that resizes them, by pointer and by keyboard. It is focusable from\nthe server on, with the values of the panel before it until the panels around it are known.\nRenders a `<div>` element.",
       "props": [
         {
           "name": "className",

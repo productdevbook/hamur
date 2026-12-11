@@ -446,17 +446,31 @@ describe('<Splitter.Root />', () => {
       expect(first.style.minWidth).toBe('200px')
     })
 
-    it('renders Separators static on the server and makes them widgets after hydration', async () => {
+    it('renders Separators as widgets from the Panels’ props on the server', async () => {
+      const { container } = await renderToString(
+        <TestSplitter
+          panels={[{ value: 'a', props: { minSize: 20 } }, 'b']}
+          rootProps={{ defaultValue: { a: 30, b: 70 } }}
+        />,
+      )
+      const line = container.querySelector<HTMLElement>('[data-testid="separator-0"]')!
+      expect(line).toHaveAttribute('role', 'separator')
+      expect(line).toHaveAttribute('aria-orientation', 'vertical')
+      expect(line).toHaveAttribute('tabindex', '0')
+      expect(line).toHaveAttribute('aria-valuenow', '30')
+      expect(line).toHaveAttribute('aria-valuemin', '20')
+      expect(line).toHaveAttribute('aria-valuemax', '100')
+      expect(line).toHaveAttribute('aria-label', 'Panel A')
+    })
+
+    it('keeps the server’s Separators when it hydrates', async () => {
       const { container, hydrate } = await renderToString(
         <TestSplitter rootProps={{ defaultValue: { a: 30, b: 70 } }} />,
       )
       const line = () => container.querySelector<HTMLElement>('[data-testid="separator-0"]')!
-      expect(line()).toHaveAttribute('role', 'separator')
-      expect(line()).toHaveAttribute('aria-orientation', 'vertical')
-      expect(line()).not.toHaveAttribute('tabindex')
-      expect(line()).not.toHaveAttribute('aria-valuenow')
-      expect(line()).not.toHaveAttribute('aria-controls')
+      const server = line()
       await hydrate()
+      expect(line()).toBe(server)
       expect(line()).toHaveAttribute('tabindex', '0')
       expect(line()).toHaveAttribute('aria-valuenow', '30')
       expect(line()).toHaveAttribute(

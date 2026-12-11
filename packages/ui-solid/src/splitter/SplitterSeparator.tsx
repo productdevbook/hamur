@@ -1,4 +1,4 @@
-import { createUniqueId } from 'solid-js'
+import { createMemo, createUniqueId, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import type { SplitterOrientation, SplitterPrimaryPanel } from '@hamur/ui-core'
 import { splitterPrimitive, splitterTags } from '@hamur/ui-dom/splitter'
@@ -7,8 +7,8 @@ import { usePart, useRootInstance } from '../internals/primitive'
 import { withLiveProps } from '../internals/withProps'
 
 /**
- * The line between two panels that resizes them, by pointer and by keyboard. Static until the
- * panels around it are known.
+ * The line between two panels that resizes them, by pointer and by keyboard. Focusable from the
+ * server on, with the values of the panel before it until the panels around it are known.
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Splitter](https://base-ui.com/react/components/splitter)
@@ -16,7 +16,12 @@ import { withLiveProps } from '../internals/withProps'
 export function SplitterSeparator(props: SplitterSeparatorProps): JSX.Element {
   const instance = useRootInstance(splitterPrimitive, 'Splitter')
   const own = withLiveProps(props, { key: { value: createUniqueId(), enumerable: true } })
-  return usePart(instance, 'separator', own, splitterTags.separator)
+  // Made with the Panels' elements, in their order, so it follows the Panel rendered before it.
+  const element = createMemo(
+    () => untrack(() => usePart(instance, 'separator', own, splitterTags.separator)),
+    { lazy: true },
+  )
+  return element as unknown as JSX.Element
 }
 
 export interface SplitterSeparatorState {

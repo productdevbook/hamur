@@ -355,6 +355,8 @@ export const hydrationKeepsNodes = [
   '<ImageCropper.Root /> > server rendering > counts an image already complete at hydration',
   'hydrates without an error or a warning, keeping the Frame and its path',
   '<SkipNavLink /> > hydration > is revealed at mount when it is already focused at hydration',
+  '<DataTable /> > server rendering > keeps the server’s cells when it hydrates',
+  '<Splitter.Root /> > server rendering > keeps the server’s Separators when it hydrates',
 ]
 
 /**

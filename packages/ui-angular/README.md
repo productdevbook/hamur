@@ -1188,8 +1188,8 @@ input that receives `{ resize, collapse, expand, reset }`.
   `fallbackShare`) has every Panel of a static template, and a Panel added later (`@if`) raises
   the list from its first effect. The primitive's parts register with it when they bind, and it
   sorts them into document order.
-- Separators are static (`role`, `aria-orientation`) on the server and in the render that
-  hydrates; they become widgets once the controller has the elements, after the first render.
+- Separators are widgets on the server and in the render that hydrates, with the values of the
+  Panel before them; the controller's values take over once it has the elements.
 - A Separator takes its name from its primary Panel's `aria-label` or `aria-labelledby` as the
   template writes them (a Panel follows a bound `[attr.aria-label]` too); its own is the
   attribute written statically.
