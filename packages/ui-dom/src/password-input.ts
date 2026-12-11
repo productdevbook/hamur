@@ -531,3 +531,41 @@ export const passwordInputTree: PartTree = {
     ],
   },
 }
+
+/**
+ * The browser collapses the selection of an input a moment after its `type` changed, when the
+ * controller restored it at once: the selection kept before the change is written back then.
+ */
+export function keepPasswordSelection(input: HTMLInputElement) {
+  const doc = input.ownerDocument
+  let type = input.type
+  let kept:
+    | { type: string; start: number; end: number; direction: 'forward' | 'backward' | 'none' }
+    | undefined
+  let watching = false
+  const onSelection = () => {
+    if (doc.activeElement !== input || input.selectionStart == null) return
+    const start = input.selectionStart
+    const end = input.selectionEnd ?? start
+    if (watching && kept && input.type !== kept.type && start === end && kept.start !== kept.end) {
+      watching = false
+      input.setSelectionRange(kept.start, kept.end, kept.direction)
+    } else if (!watching) {
+      kept = { type: input.type, start, end, direction: input.selectionDirection ?? 'none' }
+    }
+  }
+  const observer = new MutationObserver(() => {
+    if (input.type === type) return
+    type = input.type
+    watching = true
+    setTimeout(() => {
+      watching = false
+    }, 300)
+  })
+  observer.observe(input, { attributes: true, attributeFilter: ['type'] })
+  doc.addEventListener('selectionchange', onSelection)
+  return () => {
+    observer.disconnect()
+    doc.removeEventListener('selectionchange', onSelection)
+  }
+}
