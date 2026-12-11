@@ -1889,3 +1889,68 @@ describe("Markdown pages", () => {
     ).rejects.toThrow("app/pages/about.md: HAMUR_E1114 frontmatter meta must be a mapping (got string)")
   })
 })
+
+describe("what a dynamicParams = false page adds to the 404 of an unlisted param", () => {
+  const FIXED = `export const entries = () => [{ id: "a" }];\nexport const dynamicParams = false;\nexport const load = () => ({});\n`
+  async function needsOf(page: string, load = FIXED, ext = ".tsx"): Promise<string[] | undefined> {
+    const dir = await mkdtemp(join(tmpdir(), "hamur-scan-"))
+    dirs.push(dir)
+    const files = { [`app/pages/item/[id]${ext}`]: page, "app/pages/item/[id].load.ts": load }
+    for (const [file, text] of Object.entries(files)) {
+      await mkdir(join(dir, file, ".."), { recursive: true })
+      await writeFile(join(dir, file), text)
+    }
+    const routes = await scanPages({ pagesDir: join(dir, "app/pages"), extensions: [ext], rootDir: dir })
+    return routes[0]!.refusalNeeds
+  }
+  const component = "export default function Item() { return <p>item</p> }\n"
+
+  test("a page without dynamicParams = false has no refusalNeeds; one exporting only its component and client hooks has none to give", async () => {
+    expect(await needsOf(component, "export const load = () => ({});\n")).toBeUndefined()
+    expect(await needsOf(component)).toEqual([])
+    expect(
+      await needsOf(
+        `${component}export const onEnter = () => {};\nexport const onStay = () => {};\nexport const onLeave = () => {};\nexport const shouldRefresh = () => true;\n`,
+      ),
+    ).toEqual([])
+    expect(
+      await needsOf(
+        component,
+        `${FIXED}export const head = () => ({});\nexport const blocking = false;\nexport const searchKeys = ["q"];\n`,
+      ),
+    ).toEqual([])
+  })
+
+  test("each export the 404 reads is a reason, the page file's names in source order", async () => {
+    expect(await needsOf(`export const meta = { title: "Item" };\n${component}`)).toEqual([
+      "its page file exports meta",
+    ])
+    expect(
+      await needsOf(
+        `${component}export const search = (query: unknown) => query;\nexport const meta = { layout: "docs" };\nexport { search as searchRetain };\n`,
+      ),
+    ).toEqual(["its page file exports search, meta, searchRetain"])
+    expect(await needsOf(`${component}export * from "./shared.ts";\n`)).toEqual([
+      "its page file re-exports everything of another module",
+    ])
+    expect(await needsOf(component, `${FIXED}export const headers = () => ({ "x-item": "1" });\n`)).toEqual([
+      "its load file exports headers",
+    ])
+    expect(await needsOf(component, `${FIXED}export * from "./more.ts";\n`)).toEqual([
+      "its load file re-exports everything of another module",
+    ])
+    expect(
+      await needsOf(`export const meta = {};\n${component}`, `${FIXED}export const headers = () => ({});\n`),
+    ).toEqual(["its page file exports meta", "its load file exports headers"])
+  })
+
+  test("a page file whose exports the build does not list is a reason", async () => {
+    expect(
+      await needsOf(
+        `<script setup lang="ts">\nconst a = 1;\n</script>\n<template><p>item</p></template>`,
+        FIXED,
+        ".vue",
+      ),
+    ).toEqual(["its page file is a .vue file, whose exports the build does not list"])
+  })
+})

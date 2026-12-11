@@ -1,5 +1,5 @@
 import { readdir } from "node:fs/promises"
-import { join, relative } from "node:path"
+import { extname, join, relative } from "node:path"
 import type { RouteRecord, RouteSlot } from "./types.ts"
 import { isLoadFile, LOAD_EXTENSIONS, loadFields, loadFileOf, oldFileError, orphanError } from "./page-modules.ts"
 import { checkFolderConfig } from "./folder-config.ts"
@@ -617,6 +617,62 @@ export async function exportedNames(file: string): Promise<string[]> {
   })
 }
 
+const scannerOf = (ext: string): Bun.Transpiler => {
+  const loader = SCRIPT_LOADERS[ext]!
+  let transpiler = scanners.get(loader)
+  if (!transpiler) scanners.set(loader, (transpiler = new Bun.Transpiler({ loader })))
+  return transpiler
+}
+
+/** The page module exports the 404 of an unlisted param never reads: the component, which the not-found component replaces, and the client navigation hooks. */
+const REFUSAL_INERT_EXPORTS = ["default", "shouldRefresh", "onEnter", "onStay", "onLeave"]
+const EXPORT_ALL = /^export\s*\*\s*from\b/m
+
+/** Where `code` exports `name`, for source order: `Bun.Transpiler.scan` lists export names sorted. */
+function exportAt(code: string, name: string): number {
+  const escaped = name.replace(/[$]/g, "\\$&")
+  const declared = new RegExp(
+    `\\bexport\\s+(?:async\\s+)?(?:const|let|var|function\\s*\\*?|class)\\s+${escaped}(?![\\w$])`,
+  ).exec(code)
+  const listed = new RegExp(
+    `\\bexport\\s*(?:\\*\\s*as\\s+${escaped}(?![\\w$])|\\{[^}]*?(?<![\\w$])${escaped}(?![\\w$]))`,
+  ).exec(code)
+  return Math.min(declared?.index ?? Infinity, listed?.index ?? Infinity)
+}
+
+/** The export names of a script file in source order and whether it re-exports everything of another module; `undefined` when it does not parse. */
+function scriptExports(file: string, source: string): { names: string[]; all: boolean } | undefined {
+  const transpiler = scannerOf(SCRIPT_FILE.exec(file)![1]!)
+  let code: string
+  let names: string[]
+  try {
+    names = transpiler.scan(source).exports
+    code = transpiler.transformSync(source)
+  } catch {
+    return undefined
+  }
+  return { names: names.toSorted((a, b) => exportAt(code, a) - exportAt(code, b) || 0), all: EXPORT_ALL.test(code) }
+}
+
+/** What a page file and its load file add to the 404 of a param a `dynamicParams = false` page did not list, one reason each. */
+export async function refusalNeedsOf(page: string, loader: string | undefined): Promise<string[]> {
+  const needs: string[] = []
+  if (!SCRIPT_FILE.test(page)) {
+    needs.push(`its page file is a ${extname(page)} file, whose exports the build does not list`)
+  } else {
+    const found = scriptExports(page, await Bun.file(page).text())
+    const names = found?.names.filter((name) => !REFUSAL_INERT_EXPORTS.includes(name)) ?? []
+    if (names.length) needs.push(`its page file exports ${names.join(", ")}`)
+    if (found?.all) needs.push("its page file re-exports everything of another module")
+  }
+  if (loader) {
+    const found = scriptExports(loader, await Bun.file(loader).text())
+    if (found?.names.includes("headers")) needs.push("its load file exports headers")
+    if (found?.all) needs.push("its load file re-exports everything of another module")
+  }
+  return needs
+}
+
 /** The first of `load`, `head`, `action`, `actions` that a page or layout file exports. */
 export function misplacedExport(exports: string[]): string | undefined {
   return SERVER_EXPORTS.find((name) => exports.includes(name))
@@ -1169,6 +1225,7 @@ export async function scanPages({
       path: page.path,
       file: page.file,
       ...fields,
+      ...(fields.fixedParams ? { refusalNeeds: await refusalNeedsOf(page.file, page.loader) } : {}),
       ...(error ? { error: join(pagesDir, error) } : {}),
       ...(notFound ? { notFound: join(pagesDir, notFound) } : {}),
       ...(pending ? { pending: join(pagesDir, pending) } : {}),
