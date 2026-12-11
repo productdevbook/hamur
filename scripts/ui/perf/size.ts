@@ -14,7 +14,9 @@ import angular from '@analogjs/vite-plugin-angular'
 import solid from '@solidjs/vite-plugin'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import react from '@vitejs/plugin-react'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { availableParallelism, totalmem } from 'node:os'
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
@@ -225,6 +227,99 @@ function split(builds: Map<string, Map<string, Size>>) {
   return { components, sharedChunks: round([...sharedModules.values()].reduce(add, zero())) }
 }
 
+interface Job {
+  column: Column
+  component: string
+  file: string
+}
+
+/**
+ * One subpath's build: its bytes, whether it holds a development message, and its modules when
+ * it is documented.
+ */
+interface Measured {
+  total: Size
+  dev: boolean
+  modules?: [string, Size][]
+}
+
+function sizeJobs(): Job[] {
+  return columns.flatMap((column) =>
+    subpaths(column.id === 'next-react' ? 'react-next' : column.id).map((component) => ({
+      column,
+      component,
+      file: resolve(OUT, 'entries', column.id, `${component}.ts`),
+    })),
+  )
+}
+
+async function measureJob({ column, component, file }: Job): Promise<Measured> {
+  const chunks = await bundle(
+    column.plugins(),
+    { [component]: file },
+    resolve(OUT, 'out'),
+    EXTERNAL,
+  )
+  return {
+    total: chunks.reduce(
+      (sum, c) => add(sum, { min: bytes(c.code), gzip: gzip(c.code) }),
+      zero(),
+    ),
+    dev: chunks.some((c) => c.code.includes(DEV_PREFIX)),
+    modules: COMPONENTS.includes(component) ? [...moduleSizes(chunks)] : undefined,
+  }
+}
+
+const PRELOAD = resolve(ROOT, 'scripts/ui/lib/typescript6.bun.ts')
+/**
+ * A worker process reaches about 3 GB in an Angular build, and more with each one after unless it
+ * collects its garbage: each one collects after every build, takes a short slice and exits, and
+ * one runs per 4 GB of memory.
+ */
+const SLICES = 24
+const WORKERS = Math.max(1, Math.min(availableParallelism(), Math.floor(totalmem() / 4e9)))
+
+/**
+ * Slice `k` of `n` is every `n`-th subpath from the `k`-th, bundled by a process of its own. The
+ * Angular plugin compiles its whole program again for each build, some seconds each, so one
+ * process would spend most of the run on the Angular column.
+ */
+async function measureInWorkers(jobs: Job[]): Promise<Measured[]> {
+  const n = Math.min(SLICES, jobs.length)
+  const running = new Set<ChildProcess>()
+  const run = (k: number) =>
+    new Promise<Measured[]>((done, fail) => {
+      const child = spawn(
+        process.execPath,
+        ['--preload', PRELOAD, fileURLToPath(import.meta.url), '--worker', `${k}/${n}`],
+        { stdio: 'inherit' },
+      )
+      running.add(child)
+      child.on('error', fail)
+      child.on('close', (code, signal) => {
+        running.delete(child)
+        if (code === 0) done(JSON.parse(readFileSync(resolve(OUT, `worker-${k}.json`), 'utf8')))
+        else fail(new Error(`size: slice ${k + 1} of ${n} exited with ${code ?? signal}`))
+      })
+    })
+  const parts: Measured[][] = []
+  let next = 0
+  const lane = async () => {
+    while (next < n) {
+      const k = next++
+      parts[k] = await run(k)
+    }
+  }
+  try {
+    await Promise.all(Array.from({ length: Math.min(WORKERS, n) }, lane))
+  } catch (error) {
+    next = n
+    for (const child of running) child.kill()
+    throw error
+  }
+  return jobs.map((_, i) => parts[i % n][Math.floor(i / n)])
+}
+
 /**
  * Bundles every subpath of every adapter on its own (the budget, BN-182), then splits the
  * documented components into own and shared.
@@ -232,38 +327,25 @@ function split(builds: Map<string, Map<string, Size>>) {
 export async function measureSizes() {
   rmSync(OUT, { recursive: true, force: true })
   // Write every entry file first: the Angular plugin reads the file list of tsconfig.json once.
-  const jobs: { column: Column; component: string; file: string }[] = []
-  for (const column of columns) {
-    const dir = resolve(OUT, 'entries', column.id)
-    mkdirSync(dir, { recursive: true })
-    const names = subpaths(column.id === 'next-react' ? 'react-next' : column.id)
-    for (const component of names) {
-      const file = resolve(dir, `${component}.ts`)
-      writeFileSync(file, `export * from '${column.pkg}/${component}'\n`)
-      jobs.push({ column, component, file })
-    }
+  const jobs = sizeJobs()
+  for (const { column, component, file } of jobs) {
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, `export * from '${column.pkg}/${component}'\n`)
   }
   writeRuntimeEntries()
 
   const budget: Budget = {}
   const devMessages: string[] = []
   const builds = new Map<string, Map<string, Map<string, Size>>>()
-  for (const { column, component, file } of jobs) {
-    const chunks = await bundle(
-      column.plugins(),
-      { [component]: file },
-      resolve(OUT, 'out'),
-      EXTERNAL,
-    )
-    if (chunks.some((c) => c.code.includes(DEV_PREFIX))) devMessages.push(`${column.id}/${component}`)
+  const measured = await measureInWorkers(jobs)
+  for (const [i, { column, component }] of jobs.entries()) {
+    const { total, dev, modules } = measured[i]
+    if (dev) devMessages.push(`${column.id}/${component}`)
     budget[column.id] ??= {}
-    budget[column.id][component] = chunks.reduce(
-      (sum, c) => add(sum, { min: bytes(c.code), gzip: gzip(c.code) }),
-      zero(),
-    )
-    if (COMPONENTS.includes(component)) {
+    budget[column.id][component] = total
+    if (modules) {
       if (!builds.has(column.id)) builds.set(column.id, new Map())
-      builds.get(column.id)!.set(component, moduleSizes(chunks))
+      builds.get(column.id)!.set(component, new Map(modules))
     }
   }
 
@@ -451,7 +533,16 @@ export function checkBudget(
   return failures
 }
 
-if (import.meta.main) {
+const worker = process.argv.indexOf('--worker')
+if (import.meta.main && worker !== -1) {
+  const [k, n] = process.argv[worker + 1].split('/').map(Number)
+  const measured: Measured[] = []
+  for (const job of sizeJobs().filter((_, i) => i % n === k)) {
+    measured.push(await measureJob(job))
+    Bun.gc(true)
+  }
+  writeFileSync(resolve(OUT, `worker-${k}.json`), JSON.stringify(measured))
+} else if (import.meta.main) {
   const { sizes } = await measureSizes()
   console.log(JSON.stringify(sizes, null, 2))
 }
