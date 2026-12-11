@@ -79,7 +79,7 @@ export default class Example {
     ['flags', 'Flags'],
     ['custom', 'Custom'],
   ]
-  readonly tones = ['none', 'light', 'medium-light', 'medium', 'medium-dark', 'dark']
+  readonly tones = ['none', 'light', 'medium-light', 'medium', 'medium-dark', 'dark'] as const
   readonly recent = signal<string[]>([])
   readonly last = signal('none')
 

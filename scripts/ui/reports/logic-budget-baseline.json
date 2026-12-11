@@ -1537,7 +1537,7 @@
   },
   "emoji-picker": {
     "core": 806,
-    "dom": 1661,
+    "dom": 1671,
     "packages": {
       "react-next": {
         "lines": 894,
@@ -5808,8 +5808,8 @@
     }
   },
   "internals": {
-    "core": 6847,
-    "dom": 38881,
+    "core": 6848,
+    "dom": 38882,
     "packages": {
       "react-next": {
         "lines": 5235,
@@ -5833,7 +5833,7 @@
         "eventKey": 0
       },
       "angular": {
-        "lines": 4824,
+        "lines": 4825,
         "addEventListener": 5,
         "setTimeout": 1,
         "requestAnimationFrame": 1,

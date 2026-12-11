@@ -1093,13 +1093,13 @@ const splitterState = () => ({
   } as SplitterBox,
 })
 
-interface RenderedPanel {
+export interface RenderedPanel {
   size: number
   input: SplitterPanelInput
   label: { label?: string | undefined; labelledBy?: string | undefined }
 }
 
-interface SplitterBox {
+export interface SplitterBox {
   runtime: SplitterRuntime | undefined
   /**
    * Until the parts are registered (the server, the render that hydrates): each Panel's size,
