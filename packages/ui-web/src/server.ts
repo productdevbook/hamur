@@ -33,3 +33,15 @@ export function renderAttributes<P extends Primitive, K extends SlotName<P>>(
     .map(([name, value]) => (value === '' ? name : `${name}="${escape(value)}"`))
     .join(' ')
 }
+
+/**
+ * `html` with the attributes each part writes when its element upgrades: the elements of the
+ * entries imported before (`import '@hamur/ui-web/switch'`) read their options from the markup,
+ * bind to their roots and write the server's evaluation, as they would in the browser, so the
+ * elements that upgrade over it write none of them again. The markup is kept as written, with the
+ * elements a part adds that the browser adopts (a slider thumb's `input`, a template's copies). An
+ * absent part's element gets only its `hidden`. An attribute the element reads as its author's (an
+ * option, a part's `aria-label`) and an id the author did not write, with the attributes that name
+ * one, are the browser's to write.
+ */
+export { renderFragment } from '@hamur/ui-dom/server-dom'

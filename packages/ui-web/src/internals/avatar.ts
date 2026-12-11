@@ -1,5 +1,6 @@
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import type { AvatarApi } from '@hamur/ui-dom/avatar'
+import { SERVER } from '@hamur/ui-dom/server-dom'
 import type { PartHooks } from './primitive'
 
 interface Mounted {
@@ -20,6 +21,8 @@ export const avatarImage: PartHooks = {
   bind(element, instance) {
     const api = instance.api as AvatarApi
     if (!element.hasAttribute('alt')) element.setAttribute('alt', '')
+    // The image loads in the browser; the server renders the Fallback, as the five do.
+    if (SERVER) return
     let entry = mounted.get(element)
     if (entry?.instance !== instance) {
       entry?.unmount()

@@ -783,8 +783,30 @@ const attributes = renderAttributes(switchPrimitive, 'root', { defaultChecked: t
 // `<hamur-switch checked ${attributes}>`
 ```
 
-An element that upgrades over those attributes writes none of them again. An absent part's
-attributes are `hidden`. A composite's items register with their root when they bind: the tab
+For markup with several elements, `renderFragment` writes every part's attributes at once: the
+elements of the entries the server imported read their options from the markup and bind to their
+roots as they do when they upgrade. The markup is kept as written. Of the elements a part adds,
+the one it renders inside its own (a slider thumb's `input`) and the copies of a `<template>` (a
+list's rows) are written, and the elements adopt them; the browser adds the others (a status
+region) when it upgrades. An absent part's element gets only its `hidden`, its children as
+written. What the browser would not take as the server's is left to it: an attribute the element
+reads as its author's (an option, a part's `aria-label`) where the author did not write it, and an
+id the author did not write, with the attributes that name one (`for`, `aria-labelledby`), since
+the ids the browser generates are not the server's. A property the page's script sets (a radio's
+`value`) is not in the markup, so the server renders without it.
+
+```ts
+import '@hamur/ui-web/switch'
+import { renderFragment } from '@hamur/ui-web/server'
+
+renderFragment(
+  '<label><hamur-switch checked><hamur-switch-thumb></hamur-switch-thumb></hamur-switch> Wi-Fi</label>',
+)
+// <label><hamur-switch checked data-slot="switch" role="switch" aria-checked="true" tabindex="0"
+//   data-checked><hamur-switch-thumb data-slot="switch-thumb" data-checked>…
+```
+
+An element that upgrades over those attributes writes none of them again. A composite's items register with their root when they bind: the tab
 stop and an item's index (`data-index`) are written then, and an item links its ToggleGroup after
 its first write, as the five write them in their effects after hydrating.
 

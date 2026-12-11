@@ -1,4 +1,6 @@
+import { spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { configDefaults, defineProject } from 'vitest/config'
 import { playwright } from '@vitest/browser-playwright'
 
@@ -18,6 +20,19 @@ const ssrHtmlCommands = {
   ssrHtmlInput: () => readFileSync(process.env.SSR_HTML_IN!, 'utf8'),
   ssrHtmlOutput: (_context: unknown, suffix: string, text: string) =>
     writeFileSync(`${process.env.SSR_HTML_OUT}${suffix}`, text),
+}
+
+// `renderFragment` runs where there is no DOM: Bun renders the fragment (`test/server-fragment/render.ts`).
+const serverCommands = {
+  renderFragment: (_context: unknown, html: string, entries: string[]) => {
+    const script = fileURLToPath(new URL('./test/server-fragment/render.ts', import.meta.url))
+    const run = spawnSync('bun', [script], {
+      input: JSON.stringify({ html, entries }),
+      encoding: 'utf8',
+    })
+    if (run.status !== 0) throw new Error(run.stderr)
+    return run.stdout
+  },
 }
 
 export default defineProject({
@@ -41,7 +56,7 @@ export default defineProject({
       screenshotFailures: false,
       headless: true,
       instances: [{ browser }],
-      commands: ssrHtmlCommands,
+      commands: { ...ssrHtmlCommands, ...serverCommands },
     },
   },
 })

@@ -34,8 +34,9 @@ import type {
 } from '@hamur/ui-core/primitive/index'
 import { bindPart, capabilitySlots, joinIds, register } from '@hamur/ui-dom/primitive/index'
 import { ELEMENT_PREFIX } from './prefix'
+import { HTMLBase, SERVER, adoptAttributes, defineServerElement } from '@hamur/ui-dom/server-dom'
 import { targetsOf, type Unbind } from '@hamur/ui-dom/primitive/index'
-import { writeAttributes } from '@hamur/ui-dom/primitive/attributes'
+import { isTextControl, writeAttributes } from '@hamur/ui-dom/primitive/attributes'
 import type { FormControl } from './form'
 
 type Props = Record<string, unknown>
@@ -55,17 +56,11 @@ const ATTRIBUTE = /^(?:string|number|boolean|enum)$/
 const BUBBLELESS =
   /^(?:focus|blur|mouseenter|mouseleave|pointerenter|pointerleave|scroll|scrollend|toggle|beforetoggle|load|error|invalid|cancel|close)$/
 
-const isTextControl = (element: Element) =>
-  element.localName === 'textarea' ||
-  (element.localName === 'input' &&
-    !/^(?:checkbox|radio|file|range|color)$/.test((element as HTMLInputElement).type))
-
 const kebab = (name: string) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
 const capitalize = (name: string) => name.charAt(0).toUpperCase() + name.slice(1)
 const pascal = (name: string) => name.split('-').map(capitalize).join('')
 
-/** On the server there is no `HTMLElement`: the classes are made, never defined. */
-const Base = (typeof HTMLElement === 'undefined' ? Object : HTMLElement) as typeof HTMLElement
+const Base = HTMLBase as typeof HTMLElement
 
 function reflect(element: Element, name: string, descriptor: OptionDescriptor, value: unknown) {
   if (value == null || (value === false && descriptor.default !== true))
@@ -287,7 +282,7 @@ export const parentOf = (element: Element) => origins.get(element) ?? element.pa
 export function place(element: Element, container: Element | null) {
   const origin = parentOf(element)
   const into = container ?? origin
-  if (!into || element.parentElement === into) return
+  if (SERVER || !into || element.parentElement === into) return
   if (container && origin) origins.set(element, origin)
   else origins.delete(element)
   moving = element
@@ -431,7 +426,7 @@ class PartElement extends Base {
     if (!this.#instance) {
       this.#ids = this.id || `base-ui-w${(sequence += 1)}`
       this.#instance = createInstance(config.primitive, {
-        host: { env: 'browser', document: this.ownerDocument },
+        host: SERVER ? { env: 'server' } : { env: 'browser', document: this.ownerDocument },
         options: this.#options() as never,
       })
     }
@@ -701,7 +696,7 @@ class PartElement extends Base {
       renderedIds.set(target, target.getAttribute('id'))
       if (!target.hasAttribute('hidden')) target.setAttribute('hidden', '')
       hiddenByPart.add(target)
-      if (!binding.hidden && target.firstChild) {
+      if (!binding.hidden && target.firstChild && !SERVER) {
         // The five render nothing: the children leave with the part and come back with it.
         const stash = target.ownerDocument.createDocumentFragment()
         stash.append(...target.childNodes)
@@ -715,7 +710,8 @@ class PartElement extends Base {
       binding.rendered?.()
       return
     }
-    if (binding.hidden || hiddenByPart.has(target)) {
+    const serverHidden = !binding.adopted && target === this && target.hasAttribute('hidden')
+    if (binding.hidden || hiddenByPart.has(target) || serverHidden) {
       target.removeAttribute('hidden')
       hiddenByPart.delete(target)
       restore(target)
@@ -739,11 +735,8 @@ class PartElement extends Base {
     if (binding.id && target.id !== binding.id && !(idTarget && attrs.id === binding.id))
       target.id = binding.id
     if (!binding.adopted) {
-      // An attribute the server already wrote (`renderAttributes`) is not written again.
       binding.adopted = true
-      for (const name in attrs)
-        if (attrs[name] !== undefined && target.getAttribute(name) === attrs[name])
-          written.set(name, attrs[name]!)
+      adoptAttributes(this, target, attrs, written)
     }
     writeAttributes(target, attrs, written)
     renderedIds.set(target, target.getAttribute('id'))
@@ -755,7 +748,7 @@ class PartElement extends Base {
       })
     } else if (binding.unbind && handling) commits.set(binding.unbind, { ...binding.props })
     else if (binding.unbind) binding.unbind.update({ ...binding.props })
-    else if (!binding.binding) {
+    else if (!binding.binding && !SERVER) {
       // A bind that writes what the part reads (a Slider thumb's registration, a Collapsible panel's
       // `beforematch`) renders it again before `bindPart` returns.
       binding.binding = true
@@ -1221,6 +1214,8 @@ export function defineParts<P extends Primitive, const T extends Tags<P>>(
       static tag = slot ? (tags as Record<string, string>)[slot] : undefined
       /** The native control the element wraps (`button`), which the author writes inside it. */
       static nativeTag = config.wrapper ? (tags as Record<string, string>)[slot ?? ''] : undefined
+      /** The element the part renders inside its own when the author wrote none (`input`). */
+      static innerTag = config.inner?.tag
     }
     PartElement.accessors(element.prototype, descriptors, element.formAssociated)
     return element
@@ -1228,18 +1223,18 @@ export function defineParts<P extends Primitive, const T extends Tags<P>>(
   const classes: Record<string, typeof PartElement> = {}
   for (const slot of slots) classes[capitalize(slot)] = make(slot)
   classes.Root = make('root' in tags ? 'root' : rootSlot)
-  if (typeof customElements !== 'undefined') {
-    for (const slot of [...slots, 'root']) {
-      const name = nameOf(slot)
-      if (!customElements.get(name))
-        customElements.define(name, classes[slot === 'root' ? 'Root' : capitalize(slot)])
-      else if (process.env.NODE_ENV !== 'production')
-        console.warn(
-          `Base UI: <${name}> is already defined, so ${pascal(primitive.name)}'s element was not. ` +
-            'The first definition stays: the element works as that one does. ' +
-            'Import each component once, or give `defineParts` another `prefix`.',
-        )
-    }
+  for (const slot of [...slots, 'root']) {
+    const name = nameOf(slot)
+    defineServerElement(name, classes[slot === 'root' ? 'Root' : capitalize(slot)])
+    if (typeof customElements === 'undefined') continue
+    if (!customElements.get(name))
+      customElements.define(name, classes[slot === 'root' ? 'Root' : capitalize(slot)])
+    else if (process.env.NODE_ENV !== 'production')
+      console.warn(
+        `Base UI: <${name}> is already defined, so ${pascal(primitive.name)}'s element was not. ` +
+          'The first definition stays: the element works as that one does. ' +
+          'Import each component once, or give `defineParts` another `prefix`.',
+      )
   }
   return classes as never
 }

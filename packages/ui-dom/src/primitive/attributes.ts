@@ -271,3 +271,9 @@ export function writeClassAndStyle(
   added.classes = classes
   added.styles = style
 }
+
+/** An element whose `input` reports every edit: a `<textarea>`, or an `<input>` that holds text. */
+export const isTextControl = (element: Element) =>
+  element.localName === 'textarea' ||
+  (element.localName === 'input' &&
+    !/^(?:checkbox|radio|file|range|color)$/.test((element as HTMLInputElement).type))

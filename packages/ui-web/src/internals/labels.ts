@@ -1,7 +1,7 @@
+import { AUTHOR_LABELS } from '@hamur/ui-dom/server-dom'
 import { writtenOf } from './primitive'
 import type { PartHooks } from './primitive'
 
-const NAMES = ['aria-label', 'aria-labelledby'] as const
 const authored = new WeakMap<Element, Map<string, string | null>>()
 
 /**
@@ -14,7 +14,7 @@ export function authorLabels(host: Element) {
   const first = !own
   if (!own) authored.set(host, (own = new Map()))
   const out: Record<string, string | undefined> = {}
-  for (const name of NAMES) {
+  for (const name of AUTHOR_LABELS) {
     const value = host.getAttribute(name)
     if (first || written?.get(name) !== value) own.set(name, value)
     out[name] = own.get(name) ?? undefined
