@@ -37,11 +37,56 @@ env:
   TZ: UTC
 
 jobs:
+  # A push to main of a pull request whose head passed this workflow on a commit of main, when main changed none of the
+  # push paths since, would test the same files again: its jobs are left out. The nightly run tests everything.
+  gate:
+    if: github.event_name == 'push'
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-2x4
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      skip: ${{ steps.reuse.outputs.skip }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+          no-cache: true
+      # A pull request from a fork can upload an artifact of any name, so only this repository's own runs count.
+      - id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          skip=false
+          head=$(gh api "repos/$REPO/commits/$SHA/pulls" -q '[.[] | select(.merged_at != null)][0].head.sha // empty') || head=""
+          own='[.artifacts[] | select(.workflow_run.repository_id != null and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].workflow_run.id // empty'
+          run=""
+          if [ -n "$head" ]; then run=$(gh api "repos/$REPO/actions/artifacts?name=ui-verified-$head&per_page=100" -q "$own") || run=""; fi
+          if [ -n "$run" ] && gh run download "$run" -R "$REPO" -n "ui-verified-$head" -D "$RUNNER_TEMP/verified"; then
+            base=$(cat "$RUNNER_TEMP/verified/base")
+            if git fetch --quiet --depth=1 origin "$base" &&
+              [ "$(bun scripts/workflow-paths.ts .github/workflows/ui-verify.yml "$base" HEAD^1)" = false ]; then
+              echo "the head $head of this push's pull request passed ui verify on $base, and main changed nothing it reads since"
+              skip=true
+            fi
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
   # Each heavy suite's Chromium run has a job of its own and the jsdom runs share a few. Within a job the jsdom runs go
   # one at a time with the builds and checks beside them, then Chromium alone: more than two Vitest processes at once on
   # 8x16 runs out of memory, and the single-frame tests do not survive a browser sharing CPU with a build.
   verify:
     name: verify (${{ matrix.name }})
+    needs: gate
+    if: ${{ !cancelled() && needs.gate.outputs.skip != 'true' }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-${{ matrix.size || '8x16' }}
     timeout-minutes: ${{ matrix.timeout || 45 }}
@@ -125,6 +170,8 @@ jobs:
   # main built the same inputs green, except in the nightly run.
   build-angular:
     name: build (angular)
+    needs: gate
+    if: ${{ !cancelled() && needs.gate.outputs.skip != 'true' }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-4x8-with-cache
       - nscloud-cache-tag-hamur-public
@@ -159,6 +206,8 @@ jobs:
   # own server). Desktop only; the mobile viewport runs the same examples again. One job per library.
   showcase-ssr:
     name: showcase ssr (${{ matrix.framework }})
+    needs: gate
+    if: ${{ !cancelled() && needs.gate.outputs.skip != 'true' }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-8x16
     timeout-minutes: 45
@@ -180,3 +229,22 @@ jobs:
         env:
           FRAMEWORK: ${{ matrix.framework }}
         shell: bash
+
+  # The base a pull request's head passed on, for the gate of its push to main.
+  verified:
+    needs: [verify, build-angular, showcase-ssr]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.verify.result == 'success' && needs.build-angular.result == 'success' && needs.showcase-ssr.result == 'success' }}
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-2x4
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: git rev-parse HEAD^1 > "$RUNNER_TEMP/base"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-verified-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/base
+          retention-days: 14
