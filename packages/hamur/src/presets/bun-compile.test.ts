@@ -302,7 +302,8 @@ describe("the default bytecode build", () => {
         const response = await fetch(`http://127.0.0.1:${port}/`)
         expect(response.status).toBe(200)
         expect(await response.text()).toContain("<h1>home</h1>")
-        if (name.includes("import()")) expect(await (await fetch(`http://127.0.0.1:${port}/api/lazy`)).text()).toBe("about")
+        if (name.includes("import()"))
+          expect(await (await fetch(`http://127.0.0.1:${port}/api/lazy`)).text()).toBe("about")
       } finally {
         child.kill()
         await child.exited

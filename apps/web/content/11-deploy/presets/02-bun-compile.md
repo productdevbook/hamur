@@ -23,15 +23,15 @@
 
 ### Config keys
 
-| Key                 | Default           | What it does                                              |
-| ------------------- | ----------------- | --------------------------------------------------------- |
-| `bunCompile.name`   | `"app"`           | the file name below `.output/`                            |
-| `bunCompile.target` | the build machine | any `Bun.Build.CompileTarget`, such as `bun-linux-x64`    |
+| Key                 | Default           | What it does                                                   |
+| ------------------- | ----------------- | -------------------------------------------------------------- |
+| `bunCompile.name`   | `"app"`           | the file name below `.output/`                                 |
+| `bunCompile.target` | the build machine | any `Bun.Build.CompileTarget`, such as `bun-linux-x64`         |
 | `build.bytecode`    | `true`            | Bun bytecode of the server in the executable; `false` omits it |
-| `server.https`      | unset             | as on `bun`; env `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` win |
-| `server.unix`       | unset             | as on `bun`; env `HAMUR_UNIX_SOCKET` wins                 |
-| `server.http2`      | `false`           | as on `bun`; env `HAMUR_HTTP2` wins; experimental in Bun  |
-| `server.http3`      | `false`           | as on `bun`; needs TLS; env `HAMUR_HTTP3` wins            |
+| `server.https`      | unset             | as on `bun`; env `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` win      |
+| `server.unix`       | unset             | as on `bun`; env `HAMUR_UNIX_SOCKET` wins                      |
+| `server.http2`      | `false`           | as on `bun`; env `HAMUR_HTTP2` wins; experimental in Bun       |
+| `server.http3`      | `false`           | as on `bun`; needs TLS; env `HAMUR_HTTP3` wins                 |
 
 ### Detection
 

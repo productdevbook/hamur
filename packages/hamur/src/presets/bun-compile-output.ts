@@ -65,7 +65,8 @@ export function compileBuildOptions(
 const BYTECODE_HINT = "; set build.bytecode to false to build the executable without bytecode"
 
 function withBytecodeHint(error: unknown): unknown {
-  if (error instanceof DiagnosticError) return new DiagnosticError(error.code, error.text + BYTECODE_HINT, { cause: error })
+  if (error instanceof DiagnosticError)
+    return new DiagnosticError(error.code, error.text + BYTECODE_HINT, { cause: error })
   if (error instanceof Error) return new Error(error.message + BYTECODE_HINT, { cause: error })
   return new Error(String(error) + BYTECODE_HINT, { cause: error })
 }
