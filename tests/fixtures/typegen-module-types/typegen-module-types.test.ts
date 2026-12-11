@@ -33,7 +33,8 @@ afterAll(() => rm(root, { recursive: true, force: true }))
 
 test(".hamur/types/image.d.ts references the module's env.d.ts", async () => {
   const first = (await Bun.file(join(root, ".hamur/types/image.d.ts")).text()).split("\n")[0]
-  expect(first).toBe(`/// <reference path="${join(REPO, "packages/image/src/env.d.ts")}" />`)
+  const installed = await realpath(join(root, "node_modules/@hamur/image/src/env.d.ts"))
+  expect(first).toBe(`/// <reference path="${installed}" />`)
 }, 120_000)
 
 test("an app whose tsconfig names nothing of @hamur/image type-checks an import of @hamur/image/html", async () => {
