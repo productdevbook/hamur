@@ -53,3 +53,12 @@ describe('YearCalendar form association', () => {
     expect(submitted(form)).toEqual([])
   })
 })
+
+describe('YearCalendar value attribute', () => {
+  it('selects the year its value attribute names', async () => {
+    mount({ attributes: 'value="2027"' })
+    await tick()
+    expect(cell('2027').getAttribute('aria-selected')).toBe('true')
+    expect(cell('2026').getAttribute('aria-selected')).toBe('false')
+  })
+})

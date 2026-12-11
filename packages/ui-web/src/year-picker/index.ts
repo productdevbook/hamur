@@ -1,3 +1,4 @@
+import '../calendar/index'
 import { yearPickerPrimitive, yearPickerTags } from '@hamur/ui-dom/year-picker'
 import { yearFieldPrimitive } from '@hamur/ui-dom/year-field'
 import { yearCalendarPrimitive } from '@hamur/ui-dom/year-calendar'

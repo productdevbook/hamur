@@ -5,6 +5,7 @@ import {
 } from '@hamur/ui-dom/number-field'
 import type { NumberFieldView } from '@hamur/ui-dom/number-field'
 import { defineControl } from '../internals/form'
+import { authorNamed } from '../internals/labels'
 import { ELEMENT_PREFIX } from '../internals/prefix'
 import { textControl } from '../internals/text'
 import { enableActions } from '@hamur/ui-core/action'
@@ -13,6 +14,8 @@ enableActions()
 
 const parts = defineControl(numberFieldPrimitive, numberFieldTags, {
   parts: {
+    increment: authorNamed,
+    decrement: authorNamed,
     control: {
       bind(element, instance, part) {
         const input = element as HTMLInputElement

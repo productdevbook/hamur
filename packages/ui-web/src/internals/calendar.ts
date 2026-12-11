@@ -32,6 +32,7 @@ import { addStatus } from './commit'
 import { changeEvents } from './events'
 import { groupRoot, isRtl } from './field'
 import { listForm } from './list-form'
+import { valueAttribute } from './own-parts'
 import { ELEMENT_PREFIX } from './prefix'
 import { defineParts, instanceOf } from './primitive'
 import type { DefineOptions, Elements, PartHooks } from './primitive'
@@ -411,13 +412,14 @@ export class CalendarForm extends listForm({
 export function defineCalendarParts<P extends Primitive>(
   primitive: P,
   tags: typeof calendarTags,
+  rootHooks?: PartHooks,
 ): Elements<P, typeof calendarTags> {
   const root = `${ELEMENT_PREFIX}-${primitive.name}`
   return defineParts(primitive, tags, {
     form: CalendarForm,
     formAssociated: true,
     roots: PICKER_CALENDARS,
-    parts: calendarParts(root),
+    parts: calendarParts(root, rootHooks),
   }) as never
 }
 
@@ -431,4 +433,10 @@ export function definePickerCalendar(primitive: Primitive, name: string, rootHoo
     { root: 'div', status: 'span' },
     { names: { root: name, parts: name }, parts: calendarParts(name, rootHooks, false) },
   ).Root
+}
+
+/** A single-value calendar's root: its `value` attribute is the date, month or year it starts on. */
+const startValue = valueAttribute('defaultValue')
+export const singleValueRoot: PartHooks = {
+  options: (host) => (host.hasAttribute('multiple') ? {} : startValue(host)),
 }

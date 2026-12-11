@@ -30,7 +30,7 @@ import { authorLabels, authorNamed } from './labels'
 import { listForm } from './list-form'
 import { definePopup } from './popup'
 import { ELEMENT_PREFIX } from './prefix'
-import { defineParts, instanceOf, listen, parentOf } from './primitive'
+import { attach, defineParts, instanceOf, listen, parentOf } from './primitive'
 import type { Elements, PartHooks, Tags } from './primitive'
 import { defineSegmentField } from './segment-field'
 
@@ -228,6 +228,9 @@ export function definePickerPopover(
     return own
   }
 
+  const partNames = ['trigger', 'portal', 'positioner', 'popup', 'close', ...(hooks.more ?? [])]
+    .map((slot) => `${root}-${slot}`)
+    .join()
   const parts = definePopup(
     popoverPrimitive,
     {
@@ -253,6 +256,10 @@ export function definePickerPopover(
           },
           bind(_, instance, { host }) {
             const picker = host.parentElement!
+            // The parts upgrade before this root is defined: they found no instance to bind to.
+            queueMicrotask(() => {
+              for (const part of picker.querySelectorAll(partNames)) attach(part)
+            })
             return instance.watch((tracker) => {
               void (instance.view(tracker).state as Props).open
               refreshes.get(picker)?.()

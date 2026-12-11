@@ -1,3 +1,4 @@
+import '../calendar/index'
 import { monthPickerPrimitive, monthPickerTags } from '@hamur/ui-dom/month-picker'
 import { monthFieldPrimitive } from '@hamur/ui-dom/month-field'
 import { monthCalendarPrimitive } from '@hamur/ui-dom/month-calendar'

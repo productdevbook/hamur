@@ -2,7 +2,8 @@ import { getClipboardInputValue } from '@hamur/ui-core/clipboard'
 import { clipboardPrimitive, clipboardTags } from '@hamur/ui-dom/clipboard'
 import { defineParts } from '../internals/primitive'
 import type { PartHooks } from '../internals/primitive'
-import { changeEvents, namedByText, ownParts } from '../internals/own-parts'
+import { authorNamed } from '../internals/labels'
+import { changeEvents, namedByText, ownParts, valueAttribute } from '../internals/own-parts'
 
 export type {
   ClipboardLabels,
@@ -29,9 +30,18 @@ const value: PartHooks = {
 
 const parts = defineParts(clipboardPrimitive, clipboardTags, {
   parts: {
-    root: { ...ownParts('clipboard', [], ['status']), options: changeEvents('onStatusChange') },
+    root: {
+      ...ownParts('clipboard', [], ['status']),
+      options: (host) => ({
+        ...changeEvents('onStatusChange')(host),
+        ...valueAttribute('value')(host),
+      }),
+    },
     value,
-    trigger: namedByText,
+    trigger: {
+      ...authorNamed,
+      options: (host) => ({ ...namedByText.options!(host), ...authorNamed.options!(host) }),
+    },
   },
 })
 

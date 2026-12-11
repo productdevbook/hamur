@@ -67,6 +67,9 @@ describe('Scheduler rendering its own Grid and Agenda', () => {
     expect(slot('2026-11-10T09:00').getAttribute('role')).toBe('gridcell')
     expect(tabStops()).toEqual(['2026-11-10T09:00'])
     expect(document.querySelector('hamur-scheduler-heading')!.textContent).not.toBe('')
+    const heading = document.querySelector('hamur-scheduler-heading')!
+    expect(heading.getAttribute('role')).toBe('heading')
+    expect(heading.getAttribute('aria-level')).toBe('2')
     expect(grid().querySelector('hamur-scheduler-row-header')!.textContent).toBe('All day')
   })
 

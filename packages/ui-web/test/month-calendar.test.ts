@@ -53,3 +53,12 @@ describe('MonthCalendar form association', () => {
     expect(submitted(form)).toEqual([])
   })
 })
+
+describe('MonthCalendar value attribute', () => {
+  it('selects the month its value attribute names', async () => {
+    mount({ attributes: 'value="2026-11"' })
+    await tick()
+    expect(cell('2026-11').getAttribute('aria-selected')).toBe('true')
+    expect(cell('2026-10').getAttribute('aria-selected')).toBe('false')
+  })
+})
