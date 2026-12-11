@@ -211,6 +211,7 @@ export async function fileOnlyRecords(
 
   const fuzzy = options.app.notFoundMode === "fuzzy"
   const keptBelow = "a page below it stays in the server bundle"
+  const refusedBelow = "a 404 of an unlisted param below it renders it"
 
   /** Why a request renders the records above `route`, `undefined` when none does. */
   const visit = async (route: RouteRecord): Promise<string | undefined> => {
@@ -218,21 +219,26 @@ export async function fileOnlyRecords(
     for (const child of route.children) reasons.push(await visit(child))
     const below = reasons.includes(keptBelow) ? keptBelow : reasons.find((reason) => reason !== undefined)
     const outlet = fuzzy && !route.pathless && route.outletNotFound !== undefined && route.children.length > 0
-    const refused = route.fixedParams === true && (route.notFound ?? route.error) !== undefined
+    const covered = route.fixedParams === true && (route.notFound ?? route.error) !== undefined
+    const refused = covered && route.refusalNeeds?.length !== 0
+    const left = covered ? refusedBelow : undefined
     if (route.pathless || hasIndexChild(route)) {
       const stays = appWide ?? below ?? (outlet || refused ? "a 404 below it renders it" : undefined)
-      if (stays === undefined) records.add(route)
-      return stays
+      if (stays !== undefined) return stays
+      records.add(route)
+      return left
     }
     const reason =
       appWide ??
       (await pageReason(route)) ??
-      (refused ? "a 404 of an unlisted param renders it" : undefined) ??
+      (refused
+        ? `a 404 of an unlisted param renders it${route.refusalNeeds?.length ? `: ${route.refusalNeeds.join("; ")}` : ""}`
+        : undefined) ??
       below ??
       (outlet ? "a URL below it that matches no page renders it" : undefined)
     if (reason === undefined) {
       records.add(route)
-      return undefined
+      return left
     }
     if (prerendered(route)) kept.push({ path: route.path, reason })
     return keptBelow

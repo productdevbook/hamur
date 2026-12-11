@@ -1,8 +1,9 @@
 import { afterEach, expect, test } from "bun:test"
 import { join } from "node:path"
 import { createApp, linkPackages, type FakeApp } from "../../../../tests/utils/app.ts"
+import type { RouteRecord } from "../scan/types.ts"
 import { build } from "./build.ts"
-import { createContext } from "./context.ts"
+import { createContext, type HamurContext } from "./context.ts"
 import { fileOnlyRecords, holdsDraftMode, type WrittenPages } from "./file-only.ts"
 
 let app: FakeApp | undefined
@@ -18,9 +19,16 @@ const written = (...paths: string[]): WrittenPages => ({
   payloads: paths,
 })
 
-async function decide(files: Record<string, string>, config: string, done: WrittenPages, draftMode = false) {
+async function decide(
+  files: Record<string, string>,
+  config: string,
+  done: WrittenPages,
+  draftMode = false,
+  prepare?: (hamur: HamurContext) => void,
+) {
   app = await createApp({ ...PAGES, ...files }, `export default ${config};`)
   const hamur = await createContext({ rootDir: app.root })
+  prepare?.(hamur)
   const { records, kept } = await fileOnlyRecords(hamur, done, draftMode)
   return { paths: [...records].map((route) => route.path).sort(), kept }
 }
@@ -144,34 +152,101 @@ test('under notFoundMode "fuzzy" a page whose not-found component shows in its O
   expect(kept).toEqual([{ path: "/shop", reason: "a URL below it that matches no page renders it" }])
 })
 
-test("a page with dynamicParams = false whose unlisted param a not-found component catches stays, with the pages above it; without one it leaves", async () => {
-  const files = (boundary: boolean) => ({
-    ...PAGES,
-    "app/pages/guide.ts": `export default () => "guide";`,
-    "app/pages/guide/[slug].ts": `export default () => "post";`,
-    "app/pages/guide/[slug].load.ts": `export const entries = () => [{ slug: "a" }];\nexport const dynamicParams = false;\nexport const load = () => ({});\n`,
-    ...(boundary ? { "app/pages/guide/_not-found.ts": `export default () => "missing";` } : {}),
+const GUIDE_LOAD = `export const entries = () => [{ slug: "a" }];\nexport const dynamicParams = false;\nexport const load = () => ({});\n`
+
+/** Decides `/guide/:slug` with `dynamicParams = false` and its one entry written, under `/guide`. */
+async function decideGuide(files: Record<string, string>, change?: (slug: RouteRecord) => void) {
+  app = await createApp(
+    {
+      ...PAGES,
+      "app/pages/guide.ts": `export default () => "guide";`,
+      "app/pages/guide/[slug].ts": `export default () => "post";`,
+      "app/pages/guide/[slug].load.ts": GUIDE_LOAD,
+      ...files,
+    },
+    `export default { framework: "fake", preset: "bun" };`,
+  )
+  const hamur = await createContext({ rootDir: app.root })
+  const slug = hamur.routes.find((route) => route.path === "/guide")!.children[0]!
+  change?.(slug)
+  hamur.fixedParams = { [slug.name]: { names: ["slug"], sets: [["a"]] } }
+  const { records, kept } = await fileOnlyRecords(hamur, written("/guide", "/guide/a"), false)
+  await app.cleanup()
+  app = undefined
+  return { paths: [...records].map((route) => route.path).sort(), kept }
+}
+
+const notFound = { "app/pages/guide/_not-found.ts": `export default () => "missing";` }
+
+test("a page with dynamicParams = false whose files add nothing to the 404 of an unlisted param leaves under a not-found component or route boundary, and the page above it stays; with neither both leave", async () => {
+  const above = [{ path: "/guide", reason: "a 404 of an unlisted param below it renders it" }]
+  expect(await decideGuide(notFound)).toEqual({ paths: ["/guide/:slug"], kept: above })
+  expect(await decideGuide({ "app/pages/guide/_error.ts": `export default () => "broken";` })).toEqual({
+    paths: ["/guide/:slug"],
+    kept: above,
   })
-  for (const boundary of [true, false]) {
-    app = await createApp(files(boundary), `export default { framework: "fake", preset: "bun" };`)
-    const hamur = await createContext({ rootDir: app.root })
-    const slug = hamur.routes.find((route) => route.path === "/guide")!.children[0]!
-    hamur.fixedParams = { [slug.name]: { names: ["slug"], sets: [["a"]] } }
-    const { records, kept } = await fileOnlyRecords(hamur, written("/guide", "/guide/a"), false)
-    expect([boundary, [...records].map((route) => route.path).sort(), kept]).toEqual(
-      boundary
-        ? [
-            true,
-            [],
-            [
-              { path: "/guide", reason: "a page below it stays in the server bundle" },
-              { path: "/guide/:slug", reason: "a 404 of an unlisted param renders it" },
-            ],
-          ]
-        : [false, ["/guide", "/guide/:slug"], []],
-    )
-    await app.cleanup()
-  }
+  expect(await decideGuide({})).toEqual({ paths: ["/guide", "/guide/:slug"], kept: [] })
+})
+
+test("a page with dynamicParams = false whose files add to the 404 of an unlisted param stays with what adds, and the page above it with it", async () => {
+  const kept = (reason: string) => [
+    { path: "/guide", reason: "a page below it stays in the server bundle" },
+    { path: "/guide/:slug", reason: `a 404 of an unlisted param renders it${reason}` },
+  ]
+  const cases: Array<[files: Record<string, string>, reason: string]> = [
+    [
+      { "app/pages/guide/[slug].ts": `export default () => "post";\nexport const meta = { title: "Guide" };` },
+      ": its page file exports meta",
+    ],
+    [
+      { "app/pages/guide/[slug].ts": `export default () => "post";\nexport * from "../../shared.ts";` },
+      ": its page file re-exports everything of another module",
+    ],
+    [
+      { "app/pages/guide/[slug].load.ts": `${GUIDE_LOAD}export const headers = () => ({ "x-guide": "1" });\n` },
+      ": its load file exports headers",
+    ],
+    [
+      { "app/pages/guide/[slug].load.ts": `${GUIDE_LOAD}export * from "../../shared.ts";\n` },
+      ": its load file re-exports everything of another module",
+    ],
+    [
+      {
+        "app/pages/guide/[slug].ts": `export const meta = {};\nexport default () => "post";`,
+        "app/pages/guide/[slug].load.ts": `${GUIDE_LOAD}export const headers = () => ({});\n`,
+      },
+      ": its page file exports meta; its load file exports headers",
+    ],
+  ]
+  for (const [files, reason] of cases)
+    expect(await decideGuide({ ...notFound, "app/shared.ts": "export const shared = 1;", ...files })).toEqual({
+      paths: [],
+      kept: kept(reason),
+    })
+  expect(await decideGuide(notFound, (slug) => delete slug.refusalNeeds)).toEqual({ paths: [], kept: kept("") })
+})
+
+test("a parent with an index page above a page whose files add nothing to the 404 of an unlisted param stays, and its index page leaves", async () => {
+  const { paths, kept } = await decide(
+    {
+      "app/pages/docs.ts": `export default () => "docs layout";`,
+      "app/pages/docs/index.ts": `export default () => "docs";`,
+      "app/pages/docs/[slug].ts": `export default () => "doc";`,
+      "app/pages/docs/[slug].load.ts": GUIDE_LOAD,
+      "app/pages/_not-found.ts": `export default () => "missing";`,
+    },
+    `{ framework: "fake", preset: "bun" }`,
+    written("/docs", "/docs/a"),
+    false,
+    (hamur) => {
+      const slug = hamur.routes
+        .find((route) => route.path === "/docs")!
+        .children.find((route) => route.path === "/docs/:slug")!
+      hamur.fixedParams = { [slug.name]: { names: ["slug"], sets: [["a"]] } }
+    },
+  )
+  expect(paths).toEqual(["/docs", "/docs/:slug"])
+  expect(kept).toEqual([])
 })
 
 test("slots keep no page: a page with a slot whose URL was written leaves the bundle", async () => {
