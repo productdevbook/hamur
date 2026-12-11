@@ -4,7 +4,7 @@ import { Splitter } from '@hamur/ui-react/splitter'
 const COOKIE = 'splitter-layout'
 
 // An app reads the cookie on the server and passes it as defaultValue; the showcase has no server,
-// so the Root mounts once the browser has read it.
+// so the server renders the default layout and the browser applies the saved one once hydrated.
 function readLayout(): Record<string, number> | undefined {
   if (typeof document === 'undefined') return undefined
   const entry = document.cookie.split('; ').find((c) => c.startsWith(`${COOKIE}=`))
@@ -23,20 +23,22 @@ function writeLayout(value: Record<string, number>) {
 const savedText = (value: Record<string, number> | undefined) =>
   value ? `Saved ${Math.round(value.list)} / ${Math.round(value.reader)}` : 'Nothing saved yet'
 
+const DEFAULT_LAYOUT = { list: 40, reader: 60 }
+
 export default function SplitterPersistExample() {
-  const [initial, setInitial] = React.useState<Record<string, number> | null>(null)
+  const [value, setValue] = React.useState<Record<string, number>>(DEFAULT_LAYOUT)
   const [saved, setSaved] = React.useState<Record<string, number> | undefined>(undefined)
   React.useEffect(() => {
     const layout = readLayout()
     setSaved(layout)
-    setInitial(layout ?? { list: 40, reader: 60 })
+    if (layout) setValue(layout)
   }, [])
-  if (!initial) return <div className="stack splitter-example" />
   return (
     <div className="stack splitter-example">
       <Splitter.Root
         className="splitter"
-        defaultValue={initial}
+        value={value}
+        onValueChange={setValue}
         onValueCommitted={(value) => {
           writeLayout(value)
           setSaved(value)
