@@ -12,7 +12,7 @@ Create `app/error.tsx` to design the page that visitors see when something fails
 
 @include samples/react/error-page.tsx
 
-`useError()` is the error, with its `status`, `message` and `data`. `clearError()` tries the page again, and with `redirect` it goes to another one. Without this file, Hamur shows its own page.
+`useError()` is the error, with its `status`, `message` and `data`. `clearError()` tries the page again, and with `redirect` it goes to another one. Without this file, Hamur shows its own page. The built server imports `app/error.tsx` the first time it renders an error page, not when it starts; if the module fails to load, Hamur shows its own page with the error's status.
 
 ## Status helpers
 
