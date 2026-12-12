@@ -757,6 +757,11 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2122](/errors/HAMUR_E2122) | A prerendered page's file is missing beside a server bundle that left the page out |  |
 | [HAMUR_W2123](/errors/HAMUR_W2123) | The server's source maps are larger than Cloudflare takes |  |
 | [HAMUR_W2124](/errors/HAMUR_W2124) | Server source maps are asked for on a preset that deploys none |  |
+| [HAMUR_E2125](/errors/HAMUR_E2125) | A length or limit of a std schema is not a number it takes |  |
+| [HAMUR_E2126](/errors/HAMUR_E2126) | The pattern of std.string cannot be used |  |
+| [HAMUR_E2127](/errors/HAMUR_E2127) | std.literal or std.enum is given a value it does not take |  |
+| [HAMUR_E2128](/errors/HAMUR_E2128) | std.object, std.array, std.optional or std.nullable is given something that is not a Standard Schema |  |
+| [HAMUR_E2129](/errors/HAMUR_E2129) | A std schema is asked for a JSON Schema target it does not write |  |
 
 ## Client and shared app code (3001 – 3999)
 

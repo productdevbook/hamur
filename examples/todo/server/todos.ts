@@ -38,8 +38,7 @@ export const addTodo = defineHandler({
   async handler({ title: text }, { event }): Promise<Todo> {
     const session = await protect(event)
     const title = text.trim()
-    if (!title || title.length > 200)
-      throw createError({ status: 400, message: "A title of 1 to 200 characters is required" })
+    if (!title) throw createError({ status: 400, message: "A title of 1 to 200 characters is required" })
     const todo: Todo = { id: crypto.randomUUID(), title, done: false, createdAt: Date.now() }
     await writeTodo(session.id, todo)
     return todo

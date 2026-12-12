@@ -1,20 +1,9 @@
 import { setUserSession } from "@hamur/auth/server"
-import { createError, defineHandler, hashPassword, needsRehash, verifyPassword } from "hamur/server"
+import { createError, defineHandler, hashPassword, needsRehash, std, verifyPassword } from "hamur/server"
 import { attempts } from "./attempts.ts"
 import { findByEmail, rehash } from "./users.ts"
 
-const credentials = {
-  "~standard": {
-    version: 1 as const,
-    vendor: "example",
-    validate: (value: unknown) => {
-      const { email, password } = (value ?? {}) as { email?: unknown; password?: unknown }
-      return typeof email === "string" && email && typeof password === "string" && password
-        ? { value: { email, password } }
-        : { issues: [{ message: "Enter an email and a password" }] }
-    },
-  },
-}
+const credentials = std.object({ email: std.string({ min: 1 }), password: std.string({ min: 1 }) })
 
 let decoy: Promise<string> | undefined
 
@@ -23,7 +12,7 @@ export const login = defineHandler({
   method: "POST",
   middleware: [attempts],
   input: credentials,
-  async handler({ email, password }: { email: string; password: string }, { event }) {
+  async handler({ email, password }, { event }) {
     const account = await findByEmail(email)
     const hash = account?.passwordHash ?? (await (decoy ??= hashPassword("not a password")))
     const valid = await verifyPassword(hash, password)

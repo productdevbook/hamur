@@ -1,5 +1,4 @@
-import { createError, defineHandler, getQuery, getRouterParam, publish } from "hamur/server"
-import type { StandardSchemaV1 } from "hamur/server"
+import { createError, defineHandler, getQuery, getRouterParam, publish, std } from "hamur/server"
 
 interface Message {
   name: string
@@ -16,26 +15,17 @@ function roomOf(value: unknown): string {
   return value
 }
 
-const incoming: StandardSchemaV1<unknown, Message> = {
-  "~standard": {
-    version: 1,
-    vendor: "websocket-chat",
-    validate(value) {
-      const { name, text } = (value ?? {}) as Partial<Record<keyof Message, unknown>>
-      if (typeof name !== "string" || !name.trim() || name.length > 24)
-        return { issues: [{ message: "A name of 1 to 24 characters is required", path: ["name"] }] }
-      if (typeof text !== "string" || !text.trim() || text.length > 500)
-        return { issues: [{ message: "A text of 1 to 500 characters is required", path: ["text"] }] }
-      return { value: { name: name.trim(), text: text.trim() } }
-    },
-  },
-}
+const filled = /\S/
+const incoming = std.object({
+  name: std.string({ max: 24, pattern: filled }),
+  text: std.string({ max: 500, pattern: filled }),
+})
 
-type Outgoing = Message | { error: string }
-
-const outgoing: StandardSchemaV1<Outgoing, Outgoing> = {
-  "~standard": { version: 1, vendor: "websocket-chat", validate: (value) => ({ value: value as Outgoing }) },
-}
+const outgoing = std.object({
+  name: std.optional(std.string()),
+  text: std.optional(std.string()),
+  error: std.optional(std.string()),
+})
 
 export const chat = defineHandler({
   route: "/api/chat/:room",
@@ -45,8 +35,9 @@ export const chat = defineHandler({
       roomOf(getRouterParam(event, "room"))
     },
     open: (peer) => peer.subscribe(roomOf(peer.params.room)),
-    async message(peer, message) {
+    async message(peer, received) {
       const room = roomOf(peer.params.room)
+      const message: Message = { name: received.name.trim(), text: received.text.trim() }
       const kept = [...(history.get(room) ?? []), message].slice(-KEPT)
       history.set(room, kept)
       await publish(room, message)

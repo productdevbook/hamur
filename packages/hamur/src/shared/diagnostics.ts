@@ -5366,6 +5366,54 @@ export const DIAGNOSTICS = {
       "`build.sourcemap.server` (or `serverSources`, or a `build.sourcemap` string) asks for server source maps, and the preset's deployed output cannot hold them: its copy of the server leaves them out, or it deploys no server. The build writes none.",
     fix: 'Remove `build.sourcemap.server` for this preset, or set it to `"none"`. To publish the client maps alone, set `build.sourcemap` to `{ client: "linked" }`.',
   },
+  HAMUR_E2125: {
+    title: "A length or limit of a std schema is not a number it takes",
+    messages: [
+      "std.<builder> <option> must be a whole number of 0 or more (got <value>)",
+      "std.<builder> <option> must be a finite number (got <value>)",
+    ],
+    cause:
+      "The `min` or `max` of `std.string` or `std.array` is not a whole number of 0 or more, or the `min` or `max` of `std.number` or `std.integer` is not a finite number.",
+    fix: "Give a whole number of 0 or more for a length or an item count, and a finite number for `std.number` and `std.integer`.",
+  },
+  HAMUR_E2126: {
+    title: "The pattern of std.string cannot be used",
+    messages: ["std.string pattern must be a RegExp", "std.string pattern must not use the g or y flag"],
+    cause:
+      "The `pattern` of `std.string` is not a `RegExp`, or it has the `g` or `y` flag: a stateful `RegExp` would answer differently on each call.",
+    fix: "Give a `RegExp` without the `g` and `y` flags.",
+  },
+  HAMUR_E2127: {
+    title: "std.literal or std.enum is given a value it does not take",
+    messages: [
+      "std.literal takes a string, number, boolean or null",
+      "std.enum needs at least one value",
+      "std.enum takes strings or numbers",
+    ],
+    cause:
+      "`std.literal` takes a string, a finite number, a boolean or `null`; `std.enum` takes a non-empty list of strings or finite numbers.",
+    fix: "Give `std.literal` one of those values and `std.enum` a list of strings or numbers with at least one value.",
+  },
+  HAMUR_E2128: {
+    title: "std.object, std.array, std.optional or std.nullable is given something that is not a Standard Schema",
+    messages: [
+      "std.object takes an object of Standard Schemas",
+      'std.object member "<key>" is not a Standard Schema',
+      "std.array item is not a Standard Schema",
+      "std.optional takes a Standard Schema",
+      "std.nullable takes a Standard Schema",
+    ],
+    cause:
+      "The shape of `std.object` is not an object, a member of it is not a Standard Schema, or the schema given to `std.array`, `std.optional` or `std.nullable` is not one.",
+    fix: "Pass an object of schemas to `std.object`, and a schema built by `std` or by another Standard Schema library to the others.",
+  },
+  HAMUR_E2129: {
+    title: "A std schema is asked for a JSON Schema target it does not write",
+    messages: ['std: JSON Schema target "<target>" is not supported; use "draft-2020-12"'],
+    cause:
+      "`jsonSchema.input` or `jsonSchema.output` of a `std` schema was called with a target other than `draft-2020-12`.",
+    fix: 'Call it with `{ target: "draft-2020-12" }`.',
+  },
   HAMUR_W3001: {
     title: "A page's transition meta is not a value Hamur reads",
     messages: [

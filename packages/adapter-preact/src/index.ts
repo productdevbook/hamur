@@ -82,14 +82,11 @@ import {
   seoMetaToHead,
   createLinkSlot,
   linkAttributes,
-  linkExtraAttributes,
   linkState,
   warnRemovedLinkProps,
   relativeTarget,
   resolveLinkTarget,
   resolveRelative,
-  prefetchAttribute,
-  viewTransitionAttribute,
   checkTransitionName,
   optimisticSource,
   navigationHook,
@@ -99,7 +96,6 @@ import {
   registerSnapshot,
   setLinkState,
   linkPending,
-  LINK_DEFAULTS,
   linkDefaultsOf,
   linkPrefetchProps,
 } from "hamur/adapter"
@@ -395,7 +391,6 @@ function AnchorLink({ link: props, defaults }: { link: LinkProps; defaults: Link
     children,
     ...attrs
   } = props as LinkProps & { children?: ComponentChildren }
-  const mode = external ? "false" : prefetchAttribute(linkPrefetchProps({ prefetch, prefetchOn }, d))
   const baseURL = useContext(BaseURLContext)
   const { to, route, hrefOf, href, rest } = useLinkTarget(props, attrs)
   const anchor = useRef<HTMLAnchorElement | null>(null)
@@ -427,21 +422,20 @@ function AnchorLink({ link: props, defaults }: { link: LinkProps; defaults: Link
       ...rest,
       ref,
       ...(classes ? { [key]: classes } : {}),
-      ...(state?.exact && rest["aria-current"] === undefined ? { "aria-current": ariaCurrentValue } : {}),
-      href,
-      "data-hamur-prefetch": mode,
-      "data-hamur-replace": replace ? "" : undefined,
-      "data-hamur-view-transition": viewTransitionAttribute(viewTransition),
-      "data-hamur-pending-class": pendingClass === LINK_DEFAULTS.pendingClass ? undefined : pendingClass,
-      "data-hamur-trim": query ? "" : undefined,
-      "data-hamur-mask": mask === undefined ? undefined : hrefOf(mask),
-      "data-hamur-unmask": mask !== undefined && unmaskOnReload === false ? "false" : undefined,
-      ...linkExtraAttributes({
+      ...linkAttributes({
         href,
         external,
-        noRel,
+        ...linkPrefetchProps({ prefetch, prefetchOn }, d),
+        replace,
+        viewTransition,
+        pendingClass,
+        trim: !!query,
+        mask: mask === undefined ? undefined : hrefOf(mask),
+        unmaskOnReload,
+        ariaCurrent: state?.exact && rest["aria-current"] === undefined ? ariaCurrentValue : undefined,
         rel: rest.rel,
         target: rest.target,
+        noRel,
         prefetchedClass,
         scroll,
         prefetchDelay,

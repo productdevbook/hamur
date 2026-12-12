@@ -67,11 +67,9 @@ import {
   siteConfigOf,
   sanitizeHead,
   seoMetaToHead,
-  LINK_DEFAULTS,
   createLinkSlot,
   linkAttributes,
   linkDefaultsOf,
-  linkExtraAttributes,
   linkPending,
   linkPrefetchProps,
   linkState,
@@ -79,8 +77,6 @@ import {
   relativeTarget,
   resolveLinkTarget,
   resolveRelative,
-  prefetchAttribute,
-  viewTransitionAttribute,
   checkTransitionName,
   navigationHook,
   navigationBlocker,
@@ -423,8 +419,6 @@ function linkOf(
   const { current, href, state, maskHref, rest } = resolved
   const d = linkDefaultsOf(current?.app, defaults)
   if (typeof children === "function") return children(slotOf(props, d, resolved))
-  const mode = external ? "false" : prefetchAttribute(linkPrefetchProps({ prefetch, prefetchOn }, d))
-  const pending = pendingClass ?? d.pendingClass
   const { class: own, ...others } = rest
   const classes = [
     own,
@@ -434,12 +428,20 @@ function linkOf(
     .filter(Boolean)
     .join(" ")
   const entry: LinkEntry = { state: entryState, onBeforeNavigate }
-  const extras = linkExtraAttributes({
+  const written = linkAttributes({
     href,
     external,
-    noRel,
+    ...linkPrefetchProps({ prefetch, prefetchOn }, d),
+    replace,
+    viewTransition,
+    pendingClass: pendingClass ?? d.pendingClass,
+    trim: !!query,
+    mask: maskHref,
+    unmaskOnReload,
+    ariaCurrent: state?.exact && others["aria-current"] === undefined ? ariaCurrentValue : undefined,
     rel: rest.rel,
     target: rest.target,
+    noRel,
     prefetchedClass: prefetchedClass ?? d.prefetchedClass,
     scroll,
     prefetchDelay: prefetchDelay ?? d.prefetchDelay,
@@ -447,25 +449,22 @@ function linkOf(
   })
   const attributes: Array<[string, unknown]> = [
     ["class", classes || undefined],
-    ...Object.entries(others).filter(([name]) => !(name === "rel" && extras.rel !== undefined)),
-    ...(state?.exact && others["aria-current"] === undefined
-      ? [["aria-current", ariaCurrentValue] as [string, unknown]]
-      : []),
-    ["href", href],
-    ["data-hamur-prefetch", mode],
-    ["data-hamur-view-transition", viewTransitionAttribute(viewTransition)],
-    ["data-hamur-mask", maskHref],
-    ["data-hamur-unmask", mask !== undefined && unmaskOnReload === false ? "false" : undefined],
-    [
-      LINK_STATE_ATTRIBUTE,
-      (entryState !== undefined || onBeforeNavigate !== undefined) && current
-        ? keepLinkState((current.linkStates ??= new Map()), href, entry)
-        : undefined,
-    ],
-    ["data-hamur-pending-class", pending === LINK_DEFAULTS.pendingClass ? undefined : pending],
-    ...Object.entries(extras),
+    ...Object.entries(others).filter(([name]) => !(name in written)),
+    ...Object.entries(written).flatMap(([name, value]): Array<[string, unknown]> => [
+      [name, value],
+      ...(name === "data-hamur-prefetch"
+        ? [
+            [
+              LINK_STATE_ATTRIBUTE,
+              (entryState !== undefined || onBeforeNavigate !== undefined) && current
+                ? keepLinkState((current.linkStates ??= new Map()), href, entry)
+                : undefined,
+            ] as [string, unknown],
+          ]
+        : []),
+    ]),
   ]
-  return `<a${attributeString(attributes)}${replace ? " data-hamur-replace" : ""}${query ? " data-hamur-trim" : ""}>${children ?? ""}</a>`
+  return `<a${attributeString(attributes)}>${children ?? ""}</a>`
 }
 
 export function Link<T extends string = string>(props: LinkProps<T>): string {
