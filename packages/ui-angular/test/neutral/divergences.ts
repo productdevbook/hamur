@@ -361,12 +361,6 @@ export const hydrationKeepsNodes = [
 ]
 
 /**
- * The EmojiPicker's data and options reach the primitive after the first render, in an effect that
- * does not run on the server: the server markup has the grid and no emoji.
- */
-export const emojiPickerServer = ['renders the grid on the server']
-
-/**
  * Collapsible.Panel tests that pass a `render` callback to remove or replace the panel element:
  * a directive cannot replace its host.
  */
@@ -1050,7 +1044,6 @@ export const knownDivergences = [
   ...dialogHandwritten,
   ...reactActivity,
   ...renderCallbacks,
-  ...emojiPickerServer,
   ...reactOnly,
   ...warningText,
   ...liveAnnouncerDivergences,

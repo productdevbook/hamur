@@ -4,13 +4,15 @@
  * (`scripts/ui/reports/docs`), so a page's `load`, which runs in the browser too, reads one small
  * module and not every component's report.
  */
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { VitePluginLike } from '@hamur/vite-compat'
-import { extraEntries, hostOf } from './pages.ts'
+import { frameworks } from '../../../ui-showcase/src/site.ts'
+import { codeURL, extraEntries, hostOf, pages } from './pages.ts'
 
 const ID = 'virtual:docs/hosts'
 const REPORTS = fileURLToPath(new URL('../../../../scripts/ui/reports/docs/', import.meta.url))
+const HTML_ISLANDS = fileURLToPath(new URL('../../../ui-examples/app/islands/html/', import.meta.url))
 
 const read = <T>(name: string) => JSON.parse(readFileSync(`${REPORTS}${name}.json`, 'utf8')) as T
 
@@ -29,4 +31,14 @@ export function docsHosts(): VitePluginLike {
     resolveId: { filter: { id: /^virtual:docs\/hosts$/ }, handler: (source: string) => `\0${source}` },
     load: (id: string) => (id === `\0${ID}` ? `export const hosts = ${JSON.stringify(hostMap())}` : null),
   }
+}
+
+/** Every page's code file (`codeURL`): one per library, and Web's where the page has an html island. */
+export function docsCodePaths(): string[] {
+  const web = new Set(readdirSync(HTML_ISLANDS).flatMap((name) => (name.endsWith('.ts') ? [name.slice(0, -3)] : [])))
+  return pages.flatMap((page) =>
+    [...frameworks.map((f) => f.id), ...(page.file && web.has(page.file) ? ['web'] : [])].map((id) =>
+      codeURL(page.id, id),
+    ),
+  )
 }

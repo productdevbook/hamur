@@ -200,6 +200,19 @@ insert into hamur_exec (v) values ('a; -- not a comment');
           ),
         ).toEqual(["a", "c"])
       } else {
+        await clear()
+        await db.run`insert into hamur_suite (v) values (${"a"}), (${"b"}), (${"c"})`
+        const ids = (await db.sql<{ id: number }>`select id from hamur_suite where v <> ${"b"}`).map((row) => row.id)
+        const json = JSON.stringify(ids)
+        const found =
+          dialect === "sqlite"
+            ? await db.sql<{
+                v: string
+              }>`select v from hamur_suite where id in (select value from json_each(${json})) order by v`
+            : await db.sql<{
+                v: string
+              }>`select v from hamur_suite where id in (select id from json_table(${json}, '$[*]' columns (id bigint path '$')) as parents) order by v`
+        expect(found.map((row) => row.v)).toEqual(["a", "c"])
         const tail = dialect === "sqlite" ? "json_each" : "JSON_TABLE"
         expect(() => db.sql`select ${[1, 2]}`).toThrow(
           new TypeError(

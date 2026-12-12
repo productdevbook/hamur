@@ -6,7 +6,7 @@ import type { ClientContext } from "hamur/adapter"
 import { fetchServerComponent, serverComponentAttributes, serverComponentProps, takeServerHTML } from "hamur/adapter"
 import type { ServerComponentView } from "hamur/adapter"
 import type { HeadEntry } from "hamur/app"
-import { clientFallbackIds } from "../client-fallback.ts"
+import { clientFallbackIds } from "hamur/adapter"
 import { AppContextContext, RootBoundary, buildElement } from "../context.ts"
 import { devHydration } from "./hydration.ts"
 

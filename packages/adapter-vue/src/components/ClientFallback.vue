@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onErrorCaptured, onMounted, ref, useId } from "vue"
-import { clientFallbackIds } from "../client-fallback.ts"
+import { clientFallbackIds } from "hamur/adapter"
 
 defineProps<{ keepFallback?: boolean; onSsrError?: (error: unknown) => unknown }>()
 

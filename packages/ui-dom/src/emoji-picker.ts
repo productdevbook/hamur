@@ -809,15 +809,11 @@ export class EmojiPickerController {
   private moveFrom(from: number, move: Parameters<typeof getEmojiPickerTarget>[0]['move'], focus: boolean) {
     const view = this.getView()
     const viewport = this.box.viewport
-    const pageRows = viewport
-      ? Math.max(1, Math.floor(viewport.clientHeight / view.rowHeight) - 1)
-      : EMOJI_PICKER_PAGE_ROWS
-    const target = getEmojiPickerTarget({
-      move,
-      from,
-      model: view.model,
-      pageRows: viewport && viewport.clientHeight > 0 ? pageRows : EMOJI_PICKER_PAGE_ROWS,
-    })
+    const pageRows =
+      viewport && (viewport.clientHeight > 0 || this.state.rowHeight > 0)
+        ? Math.max(1, Math.floor(viewport.clientHeight / view.rowHeight) - 1)
+        : EMOJI_PICKER_PAGE_ROWS
+    const target = getEmojiPickerTarget({ move, from, model: view.model, pageRows })
     if (target === 'search') {
       if (focus) {
         this.focusSearch()

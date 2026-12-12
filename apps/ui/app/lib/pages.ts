@@ -47,6 +47,9 @@ export const pages: DocPage[] = rows
 
 export const pageOf = (id: string) => pages.find((p) => p.id === id) ?? null
 
+/** A page's code in one framework as highlighted HTML; the build writes each as a file (`docsCodePaths`). */
+export const codeURL = (id: string, framework: string) => `/docs-code/${id}/${framework}.json`
+
 /** The boards' group order (Home, 2026-11-04; the docs page, 2026-11-05). */
 const GROUP_ORDER = [
   'Overlays',
