@@ -1,6 +1,7 @@
 import type { IslandUses, KeptUse } from "hamur/adapter/build"
-import { parse, type SFCDescriptor } from "vue/compiler-sfc"
+import { babelParse, parse, type SFCDescriptor, type SFCScriptBlock } from "vue/compiler-sfc"
 
+const ADAPTER = "@hamur/adapter-vue"
 const ELEMENT = 1
 const TEXT = 2
 const COMMENT = 3
@@ -51,19 +52,42 @@ interface Use {
   kept: Kept | undefined
 }
 
-/** The local names under which a script imports `Island` from this adapter. */
-function islandNames(script: string): Set<string> {
-  const names = new Set<string>()
-  for (const found of script.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']@hamur\/adapter-vue["']/g)) {
-    for (const part of found[1]!.split(",")) {
-      const [imported, local = imported] = part
-        .trim()
-        .split(/\s+as\s+/)
-        .map((name) => name.trim())
-      if (imported === "Island" && local) names.add(local)
+/**
+ * The local names under which `script` imports `Island` from this adapter, and the ranges in the file of the import
+ * statements of `bindings`, read from the script's AST; `undefined` when it does not parse.
+ */
+function scriptImports(
+  script: SFCScriptBlock,
+  bindings: readonly string[],
+): { islands: string[]; ranges: Range[] } | undefined {
+  const lang = script.lang ?? "js"
+  const plugins = [
+    ...(lang === "ts" || lang === "tsx" ? (["typescript"] as const) : []),
+    ...(lang === "tsx" || lang === "jsx" ? (["jsx"] as const) : []),
+  ]
+  const program = (() => {
+    try {
+      return babelParse(script.content, { sourceType: "module", plugins }).program
+    } catch {
+      return undefined
+    }
+  })()
+  if (!program) return undefined
+  const base = script.loc.start.offset
+  const islands: string[] = []
+  const ranges: Range[] = []
+  for (const statement of program.body) {
+    if (statement.type !== "ImportDeclaration" || statement.importKind === "type") continue
+    for (const specifier of statement.specifiers) {
+      if (specifier.type === "ImportSpecifier") {
+        if (specifier.importKind === "type" || statement.source.value !== ADAPTER) continue
+        const imported = specifier.imported.type === "Identifier" ? specifier.imported.name : specifier.imported.value
+        if (imported === "Island") islands.push(specifier.local.name)
+      } else if (specifier.type === "ImportDefaultSpecifier" && bindings.includes(specifier.local.name))
+        ranges.push({ start: base + statement.start!, end: base + statement.end! })
     }
   }
-  return names
+  return { islands, ranges }
 }
 
 const isFallback = (node: Node): boolean =>
@@ -146,7 +170,15 @@ export function vueIslandUses(source: string, file: string, bindings: readonly s
   }
   const scripts = [descriptor.script, descriptor.scriptSetup].filter((block) => block !== null)
   const islands = new Set<string>()
-  for (const script of scripts) for (const name of islandNames(script.content)) islands.add(name)
+  const imports: Range[] = []
+  for (const script of scripts) {
+    const base = script.loc.start.offset
+    if (source.slice(base, base + script.content.length) !== script.content) return none
+    const read = scriptImports(script, bindings)
+    if (!read) return none
+    for (const name of read.islands) islands.add(name)
+    imports.push(...read.ranges)
+  }
   const tags = new Set<string>()
   for (const name of islands) {
     tags.add(name)
@@ -173,16 +205,6 @@ export function vueIslandUses(source: string, file: string, bindings: readonly s
   }
   const root = descriptor.template?.ast as unknown as Node | undefined
   if (root) visit(root)
-  const imports: Range[] = []
-  for (const script of scripts) {
-    const base = script.loc.start.offset
-    if (source.slice(base, base + script.content.length) !== script.content) return none
-    for (const binding of bindings)
-      for (const found of script.content.matchAll(
-        new RegExp(`import\\s+${escape(binding)}\\s*(?=,|from\\b)[\\s\\S]*?from\\s*(["'])[^"']*\\1`, "g"),
-      ))
-        imports.push({ start: base + found.index, end: base + found.index + found[0].length })
-  }
   const skipped = [...imports, ...text]
   const kept: KeptUse[] = []
   for (const binding of bindings) {

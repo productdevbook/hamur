@@ -490,4 +490,23 @@ describe("hamur:island-only · a single-file component", () => {
     const ctx = { path: file, id: file, namespace: "file", loader: "js", target: "server", dev: false, rootDir: root }
     expect(await step.transform(compiled, ctx as StepContext)).toBeUndefined()
   })
+
+  test("a file a plugin serves that is not on disk keeps its islands, and --debug says it was not read", async () => {
+    const file = join(root, "app/pages/virtual.svelte")
+    const context = hamur()
+    const step = islandOnlyStep(context, guard())
+    const ctx = { path: file, id: file, namespace: "file", loader: "js", target: "server", dev: false, rootDir: root }
+    expect(await step.transform(compiled, ctx as StepContext)).toBeUndefined()
+    noteServerIsland(context, islands[0]!, file)
+    const debug: string[] = []
+    const remove = addBuildLogSink({ write: (record) => void (record.level === "debug" && debug.push(record.msg)) })
+    const level = setBuildLogLevel("debug")
+    try {
+      reportIslandOnly(context)
+    } finally {
+      setBuildLogLevel(level)
+      remove()
+    }
+    expect(debug).toEqual([keeps("app/pages/virtual.svelte is not read: a plugin loads it and it is not on disk")])
+  })
 })

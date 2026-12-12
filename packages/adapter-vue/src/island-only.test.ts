@@ -123,6 +123,23 @@ describe("vueIslandUses", () => {
     expect(uses(sfc("<p>none</p>"), "X")).toEqual([])
   })
 
+  test("an Island import in a comment or a string is not the adapter's", () => {
+    const local = (line: string) => `<script setup lang="ts">
+${line}
+import X from "#app/islands/react/X"
+const Island = (props: object) => props
+</script>
+<template><Island :component="X" on="only" /></template>`
+    expect(uses(local('// import { Island } from "@hamur/adapter-vue"'), "X")).toEqual([])
+    expect(uses(local('/* import { Island } from "@hamur/adapter-vue" */'), "X")).toEqual([])
+    expect(uses(local('const doc = `import { Island } from "@hamur/adapter-vue"`'), "X")).toEqual([])
+    expect(uses(local('import type { Island as T } from "@hamur/adapter-vue"'), "X")).toEqual([])
+  })
+
+  test("a script that does not parse keeps the island", () => {
+    expect(uses(sfc('<Island :component="X" on="only" />', "const = ;"), "X")).toEqual([])
+  })
+
   test("Island under another name, in kebab-case, and in a regular script", () => {
     const aliased = `<script setup>
 import { Island as Host } from "@hamur/adapter-vue"

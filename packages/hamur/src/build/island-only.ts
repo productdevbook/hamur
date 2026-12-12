@@ -192,7 +192,16 @@ export function islandOnlyStep(hamur: HamurContext, guard: ImportGuard): ChainSt
         return undefined
       }
       // a .vue or .svelte file reaches the step compiled: its imports are read there, its uses in the file as written
-      const written = SCRIPT.test(path) ? source : await Bun.file(path).text()
+      const written = SCRIPT.test(path)
+        ? source
+        : await Bun.file(path)
+            .text()
+            .catch(() => undefined)
+      if (written === undefined) {
+        const reason = `${shown} is not read: a plugin loads it and it is not on disk`
+        for (const { islands } of bindings) for (const island of islands) note(state, island, path, reason)
+        return undefined
+      }
       const names = [...new Set(bindings.map(({ name }) => name))]
       const table = bindings.map(({ name, islands }) => `${name}=${islands.map(({ key }) => key).join("+")}`)
       const key = JSON.stringify([Bun.hash(written).toString(36), written.length, path, adapter.name, table])
