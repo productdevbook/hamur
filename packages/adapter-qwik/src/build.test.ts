@@ -135,6 +135,21 @@ test("renderImports maps the page to its render segment and that segment to the 
     if (listed.includes(keyOf(path)!)) expect(RENDER_CONTEXTS.has(segment.ctxName), segment.ctxName).toBe(true)
 })
 
+test("a page that imports one component from an export * barrel of three lists that one render segment; a page that imports all lists the three", () => {
+  const imports = renderImports({ metafile: clientMeta, cwd: process.cwd() })
+  const keyOf = (path: string) => Object.keys(clientMeta.inputs).find((key) => resolve(process.cwd(), key) === path)
+  const all = [...(builtClient(buildDir)?.segments ?? [])]
+  const renderOf = (origin: string) =>
+    all
+      .filter(([, segment]) => segment.origin === origin && segment.ctxName === "component$")
+      .map(([path]) => keyOf(path)!)
+  const shelf = ["One", "Two", "Three"].map((name) => renderOf(`app/components/shelf/${name}.tsx`)[0]!)
+  const listed = (page: string) =>
+    (imports[renderOf(`app/pages/${page}.tsx`)[0]!] ?? []).filter((key) => shelf.includes(key)).sort()
+  expect(listed("shelf-one")).toEqual([shelf[0]!])
+  expect(listed("shelf-all")).toEqual([...shelf].sort())
+})
+
 test("the chunk graph holds the render edges and the chunk of the index route", async () => {
   expect(graphUrl).toBeDefined()
   const text = await (await fixture.fetch(graphUrl!)).text()

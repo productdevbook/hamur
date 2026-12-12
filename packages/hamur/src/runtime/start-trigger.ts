@@ -25,9 +25,10 @@ export interface StartFunction {
  * bubble phase, after the app's handlers on the document and on `window` ran. After `load`, once the browser is idle, it adds a
  * `modulepreload` for each of `prefetch` the document does not link yet, with `crossOrigin`, its `integrity` and the script's nonce,
  * unless the start began or the reader saves data (`canAutoPrefetch`'s rule). With `graph`, the chunk graph's URL, it then imports the
- * graph and adds one for each chunk the render keys in the script's `data-hamur-render` (a JSON array) reach through static and render
- * imports, as `__hamur_render` walks them: the page on screen's levels, which its first navigation renders again. The build writes this
- * function's text, minified, into the document; it reads nothing outside itself.
+ * graph and adds one, in one task, for each chunk the names in the script's `data-hamur-render` (a JSON array) reach through static and
+ * render imports, in the order `__hamur_render` links them and with the `integrity` the import map lists: the levels of the page on
+ * screen, which its first navigation renders again. A failed import adds none. The build writes this function's text, minified, into the
+ * document; it reads nothing outside itself.
  */
 export function startTrigger(
   name: string,
@@ -35,8 +36,8 @@ export function startTrigger(
   baseURL: string,
   rootId?: string | null,
   prefetch: PrefetchFile[] = [],
-  crossOrigin?: string,
-  graph?: string,
+  crossOrigin?: string | null,
+  graph?: string | null,
 ): void {
   const types = ["pointerover", "focusin", "click"]
   const base = baseURL.replace(/\/+$/, "")
@@ -155,21 +156,43 @@ export function startTrigger(
     if (!graph || !keys.length) return
     import(graph).then(
       ({ default: chunks }: { default: ChunkGraph }) => {
-        if (started) return
-        const { render = {}, routes = {} } = chunks
+        const integrity: Record<string, string> = {}
+        for (const map of Array.from(document.querySelectorAll('script[type="importmap"]'))) {
+          try {
+            const listed = (JSON.parse(map.textContent ?? "{}") as { integrity?: Record<string, string> }).integrity
+            for (const url in listed) integrity[url] ??= listed[url]!
+          } catch {}
+        }
+        const { keys: chunkKeys, render = {}, routes = {} } = chunks
         const mark = graph.indexOf("?")
         const query = mark < 0 ? "" : graph.slice(mark)
         const path = mark < 0 ? graph : graph.slice(0, mark)
         const folder = path.slice(0, path.lastIndexOf("/") + 1)
-        const seen = new Set<number>()
-        const stack = chunks.keys.at(-1) === "entry" ? [chunks.keys.length - 1] : []
-        for (const key of keys) if (Object.hasOwn(routes, key)) stack.push(routes[key]!)
-        while (stack.length) {
-          const at = stack.pop()!
-          if (seen.has(at)) continue
-          seen.add(at)
-          if (chunks.keys[at] !== "entry") add({ url: `${folder}${chunks.files[at]}.js${query}` })
-          stack.push(...(chunks.imports[at] ?? []), ...(render[String(at)] ?? []))
+        const edgesOf = (at: number): number[] => [...(chunks.imports[at] ?? []), ...(render[String(at)] ?? [])]
+        const rendered = new Set<number>()
+        const entryAt = chunkKeys.at(-1) === "entry" ? [chunkKeys.length - 1] : []
+        for (const name of [...entryAt, ...keys]) {
+          const root = typeof name === "number" ? name : Object.hasOwn(routes, name) ? routes[name] : undefined
+          if (root === undefined || rendered.has(root)) continue
+          rendered.add(root)
+          const stack: Array<[number, number]> = [[root, 0]]
+          while (stack.length) {
+            const top = stack[stack.length - 1]!
+            const [at, next] = top
+            const edges = edgesOf(at)
+            if (next < edges.length) {
+              top[1]++
+              const to = edges[next]!
+              if (to === root || rendered.has(to)) continue
+              rendered.add(to)
+              stack.push([to, 0])
+            } else {
+              stack.pop()
+              if (chunkKeys[at] === "entry") continue
+              const url = `${folder}${chunks.files[at]}.js${query}`
+              add(integrity[url] ? { url, integrity: integrity[url] } : { url })
+            }
+          }
         }
       },
       () => {},

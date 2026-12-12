@@ -423,7 +423,7 @@ export function startTriggerText(
   graph?: string,
 ): string {
   const root = scopedApp(appId) && rootId !== undefined ? jsonForScript(rootId) : "null"
-  const cross = crossOrigin ? `,${jsonForScript(crossOrigin)}` : graph ? ",undefined" : ""
+  const cross = crossOrigin ? `,${jsonForScript(crossOrigin)}` : graph ? ",null" : ""
   const chunks = graph ? `,${jsonForScript(graph)}` : ""
   return `(${source})(${jsonForScript(appGlobal("_start", appId))},${jsonForScript(entry)},${jsonForScript(baseURL)},${root},${jsonForScript(prefetch)}${cross}${chunks})`
 }

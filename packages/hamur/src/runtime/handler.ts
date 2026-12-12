@@ -253,7 +253,7 @@ import { cdnTagValue, implicitTags } from "../server/cache-tag.ts"
 import { answerCors, corsHeaders, corsPlan } from "../server/cors.ts"
 import { createNonce, requestNonce } from "../server/csp.ts"
 import { cspHash, type CrossOrigin } from "../shared/csp.ts"
-import { layoutRenderKey, ROOT_RENDER_KEY } from "../shared/render-keys.ts"
+import { renderKeys } from "../shared/render-keys.ts"
 import type { PubsubConfig, ResolvedCsp } from "../config/types.ts"
 import {
   cspHeaderName,
@@ -704,6 +704,8 @@ export interface AppHandlerOptions {
   startTrigger?: string
   /** The chunk specifiers of the files the client entry imports statically, and theirs, dependencies first; the start trigger preloads them with the entry and the chunk graph once the page is idle. */
   entryImports?: string[]
+  /** The adapter reports render imports (`Adapter.renderImports`): the start trigger also preloads the render closure of the page on screen once it is idle. */
+  renderPreload?: boolean
   /** The minified `earlyImport` of a resumed build: every document that runs scripts defines the chunk importer with it, after the import map, so a chunk that runs before the entry imports another. */
   earlyImport?: string
   /** The app's `package.json` name and version and Hamur's version, from the build. */
@@ -1232,6 +1234,7 @@ export function createAppHandler({
   resumes = false,
   startTrigger,
   entryImports = [],
+  renderPreload = false,
   earlyImport,
   resourceInfo = {},
   spanExporters = [],
@@ -1525,7 +1528,7 @@ export function createAppHandler({
       rootId,
       prefetchURLs.map((url) => (buildIntegrity?.[url] ? { url, integrity: buildIntegrity[url] } : { url })),
       crossOrigin,
-      prefetchURLs.length ? graphURL : undefined,
+      renderPreload && prefetchURLs.length ? graphURL : undefined,
     )
   let triggerHash: Promise<string> | undefined
   const speculation = speculationRules
@@ -2057,11 +2060,6 @@ export function createAppHandler({
         )
     }
     const layout = layoutName(meta, layouts)
-    const renderKeys = [
-      ...chain.map((record) => record.name),
-      ...(layout === undefined ? [] : [layoutRenderKey(layout)]),
-      ROOT_RENDER_KEY,
-    ]
     const template = documentTemplateOf(meta.document)
     if (building && template && !/^\s*<\/body\s*>/i.test(template.end)) {
       building.refused = `${url.pathname} uses document "${String(meta.document)}", whose body marker is not followed by </body>; the holes of a shell stream after it, as children of <body>`
@@ -2614,7 +2612,13 @@ export function createAppHandler({
                 ),
                 envScript(env, nonce, taintCheck(event, dev), appId),
                 triggered
-                  ? startTriggerScript(triggered, nonce, renderKeys)
+                  ? startTriggerScript(
+                      triggered,
+                      nonce,
+                      renderPreload && prefetchURLs.length && !lost && !caught?.failure
+                        ? renderKeys(chain, layout)
+                        : undefined,
+                    )
                   : entryScript(manifest.entry, nonce, subresources),
                 ...documentHead.bodyClose,
               ],

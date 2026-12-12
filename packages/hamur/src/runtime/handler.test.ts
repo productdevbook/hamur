@@ -6812,7 +6812,6 @@ describe("a resumable adapter's document", () => {
       route: unknown
     }
   const call = `(${TRIGGER})("__hamur_start","/_hamur/e.js","/",null,[{"url":"/_hamur/e.js"}])`
-  const keys = ' data-hamur-render="[&quot;index&quot;,&quot;app:root&quot;]"'
 
   test("has no entry script and no modulepreload, keeps the import map and the stylesheets, and carries the trigger after the payload; the payload's route is its meta without functions and its search", async () => {
     const text = await (await resumedHandler().fetch(html())).text()
@@ -6820,19 +6819,17 @@ describe("a resumable adapter's document", () => {
     expect(text).not.toContain("modulepreload")
     expect(text).toContain('<script type="importmap">')
     expect(text).toContain('<link rel="stylesheet" href="/_hamur/app.css">')
-    expect(text).toContain(`<script${keys}>${call}</script>`)
-    expect(text.indexOf(`<script${keys}>${call}`)).toBeGreaterThan(text.indexOf('id="__hamur_payload"'))
+    expect(text).toContain(`<script>${call}</script>`)
+    expect(text.indexOf(`<script>${call}`)).toBeGreaterThan(text.indexOf('id="__hamur_payload"'))
     expect(payloadOf(text).route).toEqual({ meta: { title: "Home" }, params: {}, search: { q: "1" } })
   })
 
   test("the trigger carries the request's nonce, and a hash document lists its hash", async () => {
     const nonced = await (await resumedHandler({ server: { csp: resolveCsp({}) } }).fetch(html())).text()
-    expect(nonced).toMatch(
-      new RegExp(`<script nonce="[^"]+"${`${keys}>${call}`.replace(/[()[\]{}.*+?^$|\\]/g, "\\$&")}</script>`),
-    )
+    expect(nonced).toMatch(new RegExp(`<script nonce="[^"]+">${call.replace(/[()[\]{}.*+?^$|\\]/g, "\\$&")}</script>`))
     const hashed = await resumedHandler({ server: { csp: resolveCsp({ mode: "hash" }) } }).fetch(html())
     expect(hashed.headers.get("content-security-policy")).toContain(await cspHash(call))
-    expect(await hashed.text()).toContain(`<script${keys}>${call}</script>`)
+    expect(await hashed.text()).toContain(`<script>${call}</script>`)
   })
 
   test("with build.sri the import map's integrity covers the entry the trigger imports", async () => {
@@ -6872,14 +6869,14 @@ describe("a resumable adapter's document", () => {
             ...options,
           }).fetch(html())
         ).text()
-        const start = text.indexOf(`<script${keys}>(${TRIGGER})(`)
+        const start = text.indexOf(`<script>(${TRIGGER})(`)
         expect(start).toBeGreaterThan(-1)
-        return text.slice(start + `<script${keys}>(${TRIGGER})(`.length, text.indexOf(")</script>", start))
+        return text.slice(start + `<script>(${TRIGGER})(`.length, text.indexOf(")</script>", start))
       }
 
-      test("are the entry, its static imports in order and the chunk graph, each with its integrity under build.sri, and the graph whose render walk follows", async () => {
+      test("are the entry, its static imports in order and the chunk graph, each with its integrity under build.sri", async () => {
         expect(await triggerArgs()).toBe(
-          '"__hamur_start","/_hamur/e.js","/",null,[{"url":"/_hamur/e.js"},{"url":"/_hamur/b.js"},{"url":"/_hamur/a.js"},{"url":"/_hamur/g.js"}],undefined,"/_hamur/g.js"',
+          '"__hamur_start","/_hamur/e.js","/",null,[{"url":"/_hamur/e.js"},{"url":"/_hamur/b.js"},{"url":"/_hamur/a.js"},{"url":"/_hamur/g.js"}]',
         )
         expect(
           await triggerArgs({
@@ -6894,21 +6891,86 @@ describe("a resumable adapter's document", () => {
             crossOrigin: "anonymous",
           }),
         ).toBe(
-          '"__hamur_start","/_hamur/e.js","/",null,[{"url":"/_hamur/e.js","integrity":"sha384-ZQ=="},{"url":"/_hamur/b.js"},{"url":"/_hamur/a.js","integrity":"sha384-YQ=="},{"url":"/_hamur/g.js","integrity":"sha384-Zw=="}],"anonymous","/_hamur/g.js"',
+          '"__hamur_start","/_hamur/e.js","/",null,[{"url":"/_hamur/e.js","integrity":"sha384-ZQ=="},{"url":"/_hamur/b.js"},{"url":"/_hamur/a.js","integrity":"sha384-YQ=="},{"url":"/_hamur/g.js","integrity":"sha384-Zw=="}],"anonymous"',
         )
       })
 
       test("move with a run-time app.cdnURL and carry the Vercel deployment pin", async () => {
         expect(await triggerArgs({ siteEnv: { HAMUR_APP_CDN_URL: "https://cdn.test/" } })).toBe(
-          '"__hamur_start","https://cdn.test/_hamur/e.js","/",null,[{"url":"https://cdn.test/_hamur/e.js"},{"url":"https://cdn.test/_hamur/b.js"},{"url":"https://cdn.test/_hamur/a.js"},{"url":"https://cdn.test/_hamur/g.js"}],undefined,"https://cdn.test/_hamur/g.js"',
+          '"__hamur_start","https://cdn.test/_hamur/e.js","/",null,[{"url":"https://cdn.test/_hamur/e.js"},{"url":"https://cdn.test/_hamur/b.js"},{"url":"https://cdn.test/_hamur/a.js"},{"url":"https://cdn.test/_hamur/g.js"}]',
         )
         expect(await triggerArgs({ manifest: { ...preloadManifest, deploymentId: "dpl_1" } })).toBe(
-          '"__hamur_start","/_hamur/e.js?dpl=dpl_1","/",null,[{"url":"/_hamur/e.js?dpl=dpl_1"},{"url":"/_hamur/b.js?dpl=dpl_1"},{"url":"/_hamur/a.js?dpl=dpl_1"},{"url":"/_hamur/g.js?dpl=dpl_1"}],undefined,"/_hamur/g.js?dpl=dpl_1"',
+          '"__hamur_start","/_hamur/e.js?dpl=dpl_1","/",null,[{"url":"/_hamur/e.js?dpl=dpl_1"},{"url":"/_hamur/b.js?dpl=dpl_1"},{"url":"/_hamur/a.js?dpl=dpl_1"},{"url":"/_hamur/g.js?dpl=dpl_1"}]',
         )
       })
 
       test("are none with app.link.prefetch false", async () => {
         expect(await triggerArgs({ link: { prefetch: false } })).toBe('"__hamur_start","/_hamur/e.js","/",null,[]')
+      })
+    })
+
+    describe("with render imports", () => {
+      const ATTRIBUTE = /<script(?: nonce="[^"]+")? data-hamur-render="([^"]*)">/
+      const keysOf = (text: string) => {
+        const found = ATTRIBUTE.exec(text)
+        return found ? (JSON.parse(found[1]!.replaceAll("&quot;", '"')) as string[]) : undefined
+      }
+      const preloading = (options: Partial<Parameters<typeof createAppHandler>[0]> = {}) =>
+        graphHandler({ renderPreload: true, ...options })
+
+      test("the trigger's tag lists the chain, the app root and the layout, and its call passes the graph's URL last", async () => {
+        const text = await (
+          await preloading({
+            routes: [
+              {
+                ...route("docs", "/docs"),
+                component: async () => ({ default: "docs", meta: { layout: "guide" } }) as PageModule,
+              },
+            ],
+            layouts: { guide: async () => ({ default: "guide" }) },
+          }).fetch(html("/docs"))
+        ).text()
+        expect(keysOf(text)).toEqual(["docs", "app:root", "layout:guide"])
+        expect(text).toContain(`[{"url":"/_hamur/e.js"},{"url":"/_hamur/g.js"}],null,"/_hamur/g.js")</script>`)
+      })
+
+      test("two pages' trigger scripts have one text and one hash", async () => {
+        const handler = preloading({
+          server: { csp: resolveCsp({ mode: "hash" }) },
+          routes: [
+            { ...route("index", "/"), component: async () => ({ default: "index" }) as PageModule },
+            { ...route("about", "/about"), component: async () => ({ default: "about" }) as PageModule },
+          ],
+        })
+        const [one, two] = await Promise.all([handler.fetch(html("/")), handler.fetch(html("/about"))])
+        const script = (text: string) => /data-hamur-render="[^"]*">([^<]*)<\/script>/.exec(text)![1]!
+        const [first, second] = [await one.text(), await two.text()]
+        expect(keysOf(first)).toEqual(["index", "app:root"])
+        expect(keysOf(second)).toEqual(["about", "app:root"])
+        expect(script(first)).toBe(script(second))
+        const hash = await cspHash(script(first))
+        expect(one.headers.get("content-security-policy")).toContain(hash)
+        expect(two.headers.get("content-security-policy")).toContain(hash)
+      })
+
+      test("is absent without render imports, with app.link.prefetch false and for an error document", async () => {
+        expect(keysOf(await (await graphHandler().fetch(html())).text())).toBeUndefined()
+        const off = await (await preloading({ link: { prefetch: false } }).fetch(html())).text()
+        expect(off).toContain("__hamur_start")
+        expect(keysOf(off)).toBeUndefined()
+        const failing = await preloading({
+          routes: [
+            {
+              ...route("index", "/"),
+              component: async () => {
+                throw createError({ status: 500, message: "down" })
+              },
+            },
+          ],
+          errorPage: () => "<h1>error</h1>",
+        }).fetch(html())
+        expect(failing.status).toBe(500)
+        expect(keysOf(await failing.text())).toBeUndefined()
       })
     })
 

@@ -418,15 +418,15 @@ test("startTriggerText calls the build's function with the app's start global, t
   expect(startTriggerScript("x()")).toBe("<script>x()</script>")
 })
 
-test("startTriggerText passes the chunk graph's URL last, after crossorigin or its place; startTriggerScript writes the render keys as data-hamur-render", () => {
+test("startTriggerText passes the chunk graph's URL last, after crossorigin or null in its place; startTriggerScript writes the render keys as data-hamur-render", () => {
   expect(startTriggerText("function t(){}", "/_hamur/e.js", "/", undefined, undefined, [], false, "/_hamur/g.js")).toBe(
-    '(function t(){})("__hamur_start","/_hamur/e.js","/",null,[],undefined,"/_hamur/g.js")',
+    '(function t(){})("__hamur_start","/_hamur/e.js","/",null,[],null,"/_hamur/g.js")',
   )
   expect(
     startTriggerText("function t(){}", "/_hamur/e.js", "/", undefined, undefined, [], "anonymous", "/_hamur/g.js"),
   ).toBe('(function t(){})("__hamur_start","/_hamur/e.js","/",null,[],"anonymous","/_hamur/g.js")')
-  expect(startTriggerScript("x()", N, ["guides", "layout:default", "app:root"])).toBe(
-    `<script nonce="${N}" data-hamur-render="[&quot;guides&quot;,&quot;layout:default&quot;,&quot;app:root&quot;]">x()</script>`,
+  expect(startTriggerScript("x()", N, ["guides", "app:root", "layout:default"])).toBe(
+    `<script nonce="${N}" data-hamur-render="[&quot;guides&quot;,&quot;app:root&quot;,&quot;layout:default&quot;]">x()</script>`,
   )
   expect(startTriggerScript("x()", undefined, [])).toBe("<script>x()</script>")
 })
