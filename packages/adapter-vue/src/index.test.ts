@@ -979,7 +979,7 @@ describe("useNavigation pending", () => {
       },
     })
     const at = { navigator: { get: () => state, subscribe: () => () => {} } } as Partial<RenderContext>
-    expect(text((await render(context([{ id: "p", component: Phase }], at))).body)).toBe("<p>loading</p>")
+    expect(await text((await render(context([{ id: "p", component: Phase }], at))).body)).toBe("<p>loading</p>")
     expect(seen.read).toBe(false)
     expect(await body(at)).toBe("<p>loading true</p>")
     expect(seen.read).toBe(true)

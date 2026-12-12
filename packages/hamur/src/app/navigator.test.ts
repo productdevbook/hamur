@@ -9005,6 +9005,7 @@ describe("pending components", () => {
       })
       await navigator.navigate("/")
       jest.useFakeTimers()
+      expect(navigator.get().pending).toBe(false)
       const done = navigator.navigate("/late")
       await advance(550)
       expect(navigator.peek().pending).toBe(false)
