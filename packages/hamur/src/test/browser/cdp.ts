@@ -133,6 +133,7 @@ export interface Chrome {
 }
 
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
+const CLOSE_GRACE_MS = 2_000
 
 /** Starts headless Chrome on a free debugging port and connects to the browser target from the `DevTools listening on` line. */
 export async function launchChrome(executable: string, timeout = 20_000): Promise<Chrome> {
@@ -201,8 +202,17 @@ export async function launchChrome(executable: string, timeout = 20_000): Promis
     connection,
     output: () => child.output(),
     close: async () => {
-      await connection.send("Browser.close", {}, undefined, 5_000).catch(() => {})
+      const closed = await connection.send("Browser.close", {}, undefined, 5_000).then(
+        () => true,
+        () => false,
+      )
       connection.close()
+      // A SIGTERM to the group while Chrome shuts down ends its children first, and Chrome then waits 5 s before it exits.
+      if (closed) {
+        let timer: ReturnType<typeof setTimeout> | undefined
+        await Promise.race([child.exited, new Promise<void>((done) => (timer = setTimeout(done, CLOSE_GRACE_MS)))])
+        clearTimeout(timer)
+      }
       try {
         await child.stop()
       } finally {
