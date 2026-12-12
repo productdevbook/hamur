@@ -35,7 +35,7 @@ export type ChunkEdges = Omit<ChunkGraph, "files" | "styles" | "css">
 
 export interface StableChunks {
   metafile: Bun.BuildMetafile
-  /** The chunk entries of the document's import map, the entry first: the entry, every chunk some chunk imports with a static import, and the island chunks, which the islands runtime imports by specifier. */
+  /** The chunk entries of the document's import map, the entry first: the entry, every chunk some chunk imports with a static import, and every chunk a chunk names by a bare specifier; no island chunk, which an island page's payload or the chunk graph resolves. */
   importMap: Record<string, string>
   /** Every chunk specifier and the URL of its file, the entry first. */
   urls: Record<string, string>
@@ -758,11 +758,6 @@ export async function stableChunks(
   for (const meta of Object.values(outputs))
     for (const dependency of meta.imports)
       if (dependency.kind === "import-statement" && specifiers.has(dependency.path)) mapped.add(dependency.path)
-  for (const path of js) {
-    const point = outputs[path]!.entryPoint
-    if (point !== undefined && !point.startsWith("hamur-virtual:") && islands.has(realPath(metafilePath(point))))
-      mapped.add(path)
-  }
   const urls: Record<string, string> = {}
   const importMap: Record<string, string> = {}
   for (const [path, specifier] of [...specifiers].sort(([a, x], [b, y]) =>

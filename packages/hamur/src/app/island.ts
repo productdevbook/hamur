@@ -5,6 +5,7 @@ import { parse, stringify, type TaintCheck } from "../shared/serialize.ts"
 import { chunkPrefix, islandElement } from "../shared/app-id.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { logClient } from "./client-log.ts"
+import { importChunk } from "../runtime/preload.ts"
 
 /** The element around each island's server HTML, `<appId>-island`. */
 export const ISLAND_ELEMENT = islandElement()
@@ -118,9 +119,12 @@ export function connectIslands(app: AppContext): void {
   if (typeof document === "undefined" || connected.has(app)) return
   connected.add(app)
   const specifier = `${chunkPrefix()}islands-runtime`
-  import(/* @hamur-ignore */ specifier)
-    .then((runtime: { defineIslands(options: { app: AppContext; server?: readonly Element[] }): void }) =>
-      runtime.defineIslands({ app, server: serverIslands.get(app) ?? [] }),
+  importChunk(specifier)
+    .then((runtime) =>
+      (runtime as { defineIslands(options: { app: AppContext; server?: readonly Element[] }): void }).defineIslands({
+        app,
+        server: serverIslands.get(app) ?? [],
+      }),
     )
     .catch((error: unknown) => logClient("error", error))
 }

@@ -25,6 +25,7 @@ import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
 import { CLIENT_ENTRY_INPUT } from "./manifest.ts"
 import { createContentMemo } from "./memo.ts"
+import { islandChunkEntries } from "./islands.ts"
 import { installPreload, type ChunkGraph } from "../runtime/preload.ts"
 
 const apps: FakeApp[] = []
@@ -717,6 +718,55 @@ describe("stableChunks", () => {
     expect(urls[about]).toBeDefined()
     expect(manifest.importMap![about]).toBeUndefined()
     expect(Object.keys(urls).length).toBeGreaterThan(Object.keys(manifest.importMap!).length)
+  }, 60_000)
+
+  test("the import map names no island chunk that no chunk imports statically, and every one is in the urls and the graph's files", async () => {
+    const { manifest, hamur, output } = await build(
+      {
+        ...PAGES,
+        "node_modules/@hamur/adapter-fake/package.json": JSON.stringify({
+          name: "@hamur/adapter-fake",
+          version: "1.0.0",
+          type: "module",
+          exports: {
+            "./adapter": "./adapter.js",
+            "./client": "./client.js",
+            "./server": "./server.js",
+            "./island": "./island.js",
+          },
+        }),
+        "node_modules/@hamur/adapter-fake/adapter.js": `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", islandEntry: "@hamur/adapter-fake/island", peers: [] };`,
+        "node_modules/@hamur/adapter-fake/island.js": `export const hydrateIsland = () => {}; export const mountIsland = () => {}; export const unmountIsland = () => {};`,
+        "app/islands/Counter.ts": `export default () => "counter";`,
+        "app/pages/post.ts": `export const meta = { hydrate: "islands" };\nexport default () => "post";`,
+      },
+      `export default { framework: "fake", experimental: { islands: true } };`,
+    )
+    const urls = hamur.chunkURLs!
+    const keys = islandChunkEntries(hamur).map(({ key }) => key)
+    expect(keys).toContain("islands/Counter")
+    expect(keys).toContain("swap")
+    const specifierOf = new Map(Object.entries(urls).map(([specifier, url]) => [url, specifier]))
+    const statics = new Set<string>()
+    for (const meta of Object.values(output.metafile!.outputs))
+      for (const dependency of meta.imports)
+        if (dependency.kind === "import-statement" && dependency.path.endsWith(".js"))
+          statics.add(specifierOf.get(`/_hamur/${dependency.path.replace(/^\.\//, "")}`)!)
+    const graph = (
+      (await import(join(hamur.options.outputDir, "public", manifest.importMap!["#hamur-chunk/graph"]!))) as {
+        default: ChunkGraph
+      }
+    ).default
+    for (const key of keys) {
+      const specifier = `#hamur-chunk/${key}`
+      expect(urls[specifier], key).toBeDefined()
+      expect(Object.hasOwn(manifest.importMap!, specifier), key).toBe(statics.has(specifier))
+      const at = graph.keys.indexOf(key)
+      expect(at, key).toBeGreaterThanOrEqual(0)
+      expect(`/_hamur/${graph.files[at]}.js`, key).toBe(urls[specifier]!)
+    }
+    expect(statics.has("#hamur-chunk/islands/Counter")).toBe(false)
+    expect(manifest.importMap!["#hamur-chunk/islands/Counter"]).toBeUndefined()
   }, 60_000)
 
   test("every specifier a chunk keeps bare, as an import() with options does, is in the import map", async () => {

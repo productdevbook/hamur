@@ -83,6 +83,27 @@ function loadGraph(): Promise<LoadedGraph> {
 
 const chunkURL = ({ graph, folder, query }: LoadedGraph, at: number): string => `${folder}${graph.files[at]}.js${query}`
 
+const positionIn = ({ index }: LoadedGraph, specifier: string): number | undefined => {
+  const prefix = chunkPrefix()
+  return specifier.startsWith(prefix) ? index.get(specifier.slice(prefix.length)) : undefined
+}
+
+/**
+ * Imports chunk `specifier`: by the specifier when the document's import map names it, else by the URL the chunk graph gives, the
+ * graph URL's folder, `<file>.js` and its query; without an installed graph (`hamur dev`) by the specifier. It preloads nothing and
+ * reports no chunk error: a key the graph does not list rejects with an `Error`, a failed import with the browser's error.
+ */
+export function importChunk(specifier: string): Promise<unknown> {
+  if (!source) return import(/* @hamur-ignore */ specifier)
+  const { load } = source
+  if (typeof document !== "undefined" && Object.hasOwn(importMap().imports, specifier)) return load(specifier)
+  return loadGraph().then((graph) => {
+    const at = positionIn(graph, specifier)
+    if (at === undefined) throw new Error(`[hamur] The chunk ${specifier} is not in this build's chunk graph`)
+    return load(chunkURL(graph, at))
+  })
+}
+
 /**
  * The URL of the CSS file of `key` (`app`, `root`, `layout/<name>`, `route/<name>`, `error/<name>`, `not-found/<name>`,
  * `outlet-not-found/<name>`, `template/<name>`, `pending/<name>`) from the chunk graph, once it is loaded; `undefined` for a key with no
@@ -139,7 +160,6 @@ export function installPreload(
   load: Load = (specifier) => import(/* @hamur-ignore */ specifier),
   render = false,
 ): void {
-  const prefix = chunkPrefix()
   const handled = new Set<number>()
   const requested = new Set<number>()
   const scanned = new Set<number>()
@@ -199,10 +219,8 @@ export function installPreload(
     } else if (crossOrigin) link.setAttribute("crossorigin", crossOrigin)
     document.head.append(link)
   }
-  const positionOf = (specifier: string): number | undefined =>
-    specifier.startsWith(prefix) ? loaded!.index.get(specifier.slice(prefix.length)) : undefined
   const walkPreload = (specifier: string): void => {
-    const at = positionOf(specifier)
+    const at = positionIn(loaded!, specifier)
     if (at === undefined) return
     if (String(at) in loaded!.graph.dynamic && !scanned.has(at)) requested.add(at)
     if (walkedRoots.has(at)) return
@@ -254,14 +272,6 @@ export function installPreload(
   const preload = (specifier: string): void => {
     if (typeof document === "undefined") return
     whenLoaded(() => walkPreload(specifier))
-  }
-  const importChunk = (specifier: string): Promise<unknown> => {
-    if (typeof document !== "undefined" && Object.hasOwn(importMap().imports, specifier)) return load(specifier)
-    return loadGraph().then(() => {
-      const at = positionOf(specifier)
-      if (at === undefined) throw new Error(`[hamur] The chunk ${specifier} is not in this build's chunk graph`)
-      return load(chunkURL(loaded!, at))
-    })
   }
   const globals = globalThis as Record<string, unknown>
   globals[appGlobal("_preload")] = preload

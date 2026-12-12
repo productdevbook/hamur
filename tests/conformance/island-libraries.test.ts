@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import type { Manifest } from "../../packages/hamur/src/build/context.ts"
 import { buildFixture, type Fixture } from "../utils/app.ts"
 
 const FIXTURE = "islands-react-hosts"
@@ -19,6 +20,14 @@ const importMap = (html: string) =>
       imports: Record<string, string>
     }
   ).imports
+
+/** Each island chunk's specifier and the URL of its file, from the build's manifest: the import map names none of them. */
+async function islandChunkURLs(app: Fixture): Promise<Record<string, string>> {
+  const manifest = (await Bun.file(join(app.root, ".output/server/manifest.json")).json()) as Manifest
+  return Object.fromEntries(
+    Object.entries(manifest.islands?.chunks ?? {}).map(([key, chunk]) => [`#hamur-chunk/${key}`, chunk.js[0]!]),
+  )
+}
 
 /** Every JS file the document's scripts and preloads reach through static imports, as text. */
 async function staticGraph(app: Fixture, html: string, from = scriptURLs(html)): Promise<string[]> {
@@ -101,19 +110,19 @@ describe("island libraries · a React app hosting six other libraries", () => {
 
   test("the page preloads the islands runtime and its eager islands' library chunks; a page without islands neither", async () => {
     const html = await app.html("/")
-    const map = importMap(html)
+    const map = await islandChunkURLs(app)
     const urls = scriptURLs(html)
     expect(urls).toContain(map["#hamur-chunk/islands-runtime"])
     for (const library of ["vue", "svelte", "solid", "angular", "preact", "html"])
       expect(map[`#hamur-chunk/island-libraries/${library}`]).toBeString()
     expect(urls).not.toContain(map["#hamur-chunk/islands/solid/KitCounter"])
     const plainPage = await app.html("/plain")
-    expect(scriptURLs(plainPage)).not.toContain(importMap(plainPage)["#hamur-chunk/islands-runtime"])
+    expect(scriptURLs(plainPage)).not.toContain(map["#hamur-chunk/islands-runtime"])
   })
 
   test("the React page's own code holds each island's reference, never its code", async () => {
     const html = await app.html("/")
-    const map = importMap(html)
+    const map = await islandChunkURLs(app)
     const islandChunks = new Set(
       Object.entries(map)
         .filter(([name]) => name.startsWith("#hamur-chunk/island"))
@@ -180,7 +189,7 @@ describe("island libraries · a React app hosting six other libraries", () => {
     const html = await response.text()
     expect(html).toMatch(islandTag("vue/Counter", "vue"))
     expect(plain(html)).toContain("Lazy 30")
-    expect(scriptURLs(html)).toContain(importMap(html)["#hamur-chunk/islands-runtime"])
+    expect(scriptURLs(html)).toContain((await islandChunkURLs(app))["#hamur-chunk/islands-runtime"])
   })
 
   test("a page sent whole writes a large React.lazy boundary in place, with no segment for a script to move", async () => {
@@ -233,7 +242,7 @@ for (const [host, [first, second]] of Object.entries(HOSTS)) {
           new RegExp(`${islandTag(`${library}/Counter`, library).source}[\\s\\S]*?>${label} ${start}</button>`),
         )
       }
-      expect(scriptURLs(html)).toContain(importMap(html)["#hamur-chunk/islands-runtime"])
+      expect(scriptURLs(html)).toContain((await islandChunkURLs(app))["#hamur-chunk/islands-runtime"])
     })
   })
 }

@@ -450,6 +450,24 @@ export function previewFixture(
   return buildAndPreview(name, label, prepare, "build", join(FIXTURES, name))
 }
 
+/** The URL a preview serves the file of island chunk `key` at, from its build's manifest: the import map names no island chunk. */
+export function islandChunkURL(started: Started, key: string): string {
+  const manifest = JSON.parse(readFileSync(join(started.root, ".output/server/manifest.json"), "utf8")) as {
+    islands?: { chunks: Record<string, { js: string[] }> }
+  }
+  const url = manifest.islands?.chunks[key]?.js[0]
+  if (!url) throw new Error(`The build in ${started.root} has no island chunk ${key}`)
+  return new URL(url, started.origin).href
+}
+
+/** The URL a preview serves its build's chunk graph at. */
+export function chunkGraphURL(started: Started): string {
+  const manifest = JSON.parse(readFileSync(join(started.root, ".output/server/manifest.json"), "utf8")) as {
+    importMap: Record<string, string>
+  }
+  return new URL(manifest.importMap["#hamur-chunk/graph"]!, started.origin).href
+}
+
 /** `hamur build` again over the copy a preview serves, then starts the preview again so it serves that second build. */
 export async function rebuild(started: Started, name: string): Promise<void> {
   await buildCopy(started.root, "build", name)

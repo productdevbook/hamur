@@ -54,6 +54,7 @@ import { useSession } from "../server/session.ts"
 import { parse } from "../shared/serialize.ts"
 import { configureAppKey, createAppKey } from "../server/crypto/app-key.ts"
 import { renderServerIsland } from "../app/server-island.ts"
+import { markIsland, renderIsland } from "../app/island.ts"
 import { useRequestEvent } from "../app/request.ts"
 import { defineHandler } from "./function.ts"
 import { createAppHandler, fetchDependency, type LazyRoute } from "./handler.ts"
@@ -7335,4 +7336,109 @@ test("under caseSensitive false a file-only page reached in another case answers
   } finally {
     setRouteMatching()
   }
+})
+
+describe("the island chunk table of an island page's payload", () => {
+  const Counter = markIsland(() => "", "islands/Counter")
+  const Shown = markIsland(() => "", "islands/vue/Shown", "vue", {
+    renderComponent: async () => ({ html: "<p>vue</p>" }),
+  })
+  const tableManifest: Manifest = {
+    publicPath: "/_hamur/",
+    entry: "/_hamur/e.js",
+    css: [],
+    routes: Object.fromEntries(["post", "empty", "bare", "full"].map((name) => [name, { js: [], css: [] }])),
+    importMap: { "#hamur-chunk/entry": "/_hamur/e.js", "#hamur-chunk/graph": "/_hamur/g.js" },
+    foreignIslands: ["full"],
+    islands: {
+      runtime: "/_hamur/islands.js",
+      js: [],
+      chunks: {
+        "islands/Counter": { js: ["/_hamur/counter.js"], css: [] },
+        "islands/vue/Shown": { js: ["/_hamur/shown.js"], css: [] },
+        "islands/Unused": { js: ["/_hamur/unused.js"], css: [] },
+        "island-libraries/vue": { js: ["/_hamur/vue.js"], css: [] },
+        "island-libraries/svelte": { js: ["/_hamur/svelte.js"], css: [] },
+        "island-directives/visible": { js: ["/_hamur/visible.js"], css: [] },
+        "island-directives/idle": { js: ["/_hamur/idle.js"], css: [] },
+        "islands-runtime": { js: ["/_hamur/islands-runtime.js"], css: [] },
+        swap: { js: ["/_hamur/swap.js"], css: [] },
+      },
+    },
+  }
+  const tableHandler = (options: Partial<Parameters<typeof createAppHandler>[0]> = {}) =>
+    createAppHandler({
+      routes: [
+        { ...route("post", "/post"), islands: true },
+        { ...route("empty", "/empty"), islands: true },
+        {
+          ...route("bare", "/bare"),
+          islands: true,
+          component: async () => ({ default: "bare", meta: { scripts: false } }) as PageModule,
+        },
+        route("full", "/full"),
+      ],
+      adapter: {
+        renderComponent: async () => ({ html: "<p>own</p>" }),
+        render: async (ctx: RenderContext) => {
+          if (ctx.route.name === "post" || ctx.route.name === "bare") {
+            renderIsland(ctx.app, ":r0:", Counter, { start: 1 })
+            renderIsland(ctx.app, ":r1:", Shown, { start: 2 }, "visible")
+          }
+          if (ctx.route.name === "full") renderIsland(ctx.app, ":r0:", Shown, { start: 3 })
+          return { body: `<main>${ctx.route.name}</main>` }
+        },
+      },
+      adapterName: "react",
+      rootId: "r",
+      manifest: tableManifest,
+      ...options,
+    })
+  const page = async (path: string, options: Partial<Parameters<typeof createAppHandler>[0]> = {}) =>
+    (
+      await tableHandler(options).fetch(new Request(`http://localhost${path}`, { headers: { accept: "text/html" } }))
+    ).text()
+  const payloadOf = (text: string) => {
+    const found = text.match(/<script type="application\/json" id="__hamur_payload"[^>]*>(.*?)<\/script>/s)
+    return found ? (parse(found[1]!) as { islands?: boolean; islandChunks?: Record<string, string> }) : undefined
+  }
+  const preloads = (text: string) =>
+    [...text.matchAll(/<link rel="modulepreload" href="([^"]+)"/g)].map(([, href]) => href!)
+  const table = (base: string, query = "") => ({
+    "#hamur-chunk/islands/Counter": `${base}counter.js${query}`,
+    "#hamur-chunk/islands/vue/Shown": `${base}shown.js${query}`,
+    "#hamur-chunk/island-libraries/vue": `${base}vue.js${query}`,
+    "#hamur-chunk/island-directives/visible": `${base}visible.js${query}`,
+    "#hamur-chunk/swap": `${base}swap.js${query}`,
+  })
+
+  test("holds the rendered islands, their library entries, their directives and swap only, and the document preloads no chunk graph", async () => {
+    const text = await page("/post")
+    const payload = payloadOf(text)!
+    expect(payload.islands).toBe(true)
+    expect(payload.islandChunks).toEqual(table("/_hamur/"))
+    expect(preloads(text)).toContain("/_hamur/counter.js")
+    expect(preloads(text)).not.toContain("/_hamur/g.js")
+  })
+
+  test("its URLs follow HAMUR_APP_CDN_URL and the ?dpl= pin as the modulepreload links do", async () => {
+    const moved = await page("/post", { siteEnv: { HAMUR_APP_CDN_URL: "https://cdn.test/" } })
+    expect(payloadOf(moved)!.islandChunks).toEqual(table("https://cdn.test/_hamur/"))
+    expect(preloads(moved)).toContain("https://cdn.test/_hamur/counter.js")
+    const pinned = await page("/post", { manifest: { ...tableManifest, deploymentId: "dpl_1" } })
+    expect(payloadOf(pinned)!.islandChunks).toEqual(table("/_hamur/", "?dpl=dpl_1"))
+    expect(preloads(pinned)).toContain("/_hamur/counter.js?dpl=dpl_1")
+  })
+
+  test("a fully hydrated page with a foreign island, a script-free island page and an island page with no island write none", async () => {
+    const full = await page("/full")
+    expect(full).toContain("<main>full</main>")
+    expect(payloadOf(full)).toBeDefined()
+    expect(payloadOf(full)!.islandChunks).toBeUndefined()
+    for (const path of ["/bare", "/empty"]) {
+      const text = await page(path)
+      expect(text, path).toContain(`<main>${path.slice(1)}</main>`)
+      expect(text, path).not.toContain("islandChunks")
+    }
+  })
 })

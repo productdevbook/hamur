@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { readdir, readFile, stat } from "node:fs/promises"
 import { join } from "node:path"
+import type { Manifest } from "../../../packages/hamur/src/build/context.ts"
 import { buildFixture, type Fixture } from "../../utils/app.ts"
 
 const PAGE = "HAMUR_ISLAND_PAGE_MARKER_596"
@@ -103,9 +104,21 @@ test("an island inside an island is its own root, and both read the route the br
   expect(payload).not.toContain("hydrate")
 })
 
-const importMap = (html: string) =>
-  (JSON.parse(/<script type="importmap"[^>]*>([^<]*)<\/script>/.exec(html)![1]!) as { imports: Record<string, string> })
-    .imports
+/** Each island chunk's specifier and the URL of its file, from the build's manifest: the import map names none of them. */
+async function islandChunkURLs(): Promise<Record<string, string>> {
+  const manifest = (await Bun.file(join(app.root, ".output/server/manifest.json")).json()) as Manifest
+  return Object.fromEntries(
+    Object.entries(manifest.islands?.chunks ?? {}).map(([key, chunk]) => [`#hamur-chunk/${key}`, chunk.js[0]!]),
+  )
+}
+
+/** The island chunk table of an island page's payload. */
+const islandChunks = (html: string) =>
+  (
+    JSON.parse(/<script type="application\/json" id="__hamur_payload"[^>]*>([^<]*)<\/script>/.exec(html)![1]!) as {
+      islandChunks?: Record<string, string>
+    }
+  ).islandChunks ?? {}
 
 test("each directive's server HTML: the only island holds its fallback and not the component's markup", async () => {
   const html = await app.html("/directives")
@@ -130,7 +143,7 @@ test("each directive's server HTML: the only island holds its fallback and not t
 
 test("the document preloads the load and only islands and the directive modules it uses, never a chunk that waits for its directive", async () => {
   const html = await app.html("/directives")
-  const map = importMap(html)
+  const map = await islandChunkURLs()
   const shipped = new Set(scriptURLs(html))
   const url = (key: string) => {
     const found = map[`#hamur-chunk/${key}`]
@@ -156,7 +169,7 @@ test("the document preloads the load and only islands and the directive modules 
 })
 
 test("each built-in directive module is its own small chunk", async () => {
-  const map = importMap(await app.html("/directives"))
+  const map = await islandChunkURLs()
   const sizes: Record<string, number> = {}
   for (const name of ["idle", "visible", "interaction", "media", "time"])
     sizes[name] = (await stat(join(app.root, ".output/public", map[`#hamur-chunk/island-directives/${name}`]!))).size
@@ -196,9 +209,9 @@ test("a module's directive writes its name, its island's chunk is not preloaded,
   expect(html).toMatch(
     /<hamur-island uid="i0" component="#hamur-chunk\/islands\/Hover" library="react" on="hover" props="[^"]*" ssr=""><button type="button" id="hover">hover 0<\/button><\/hamur-island>/,
   )
-  const map = importMap(html)
+  const map = await islandChunkURLs()
   const shipped = new Set(scriptURLs(html))
-  expect(map["#hamur-chunk/island-directives/hover"]).toBeDefined()
+  expect(islandChunks(html)["#hamur-chunk/island-directives/hover"]).toBe(map["#hamur-chunk/island-directives/hover"]!)
   expect(shipped.has(map["#hamur-chunk/island-directives/hover"]!)).toBe(true)
   expect(shipped.has(map["#hamur-chunk/islands/Hover"]!)).toBe(false)
   expect(shipped.has(map["#hamur-chunk/island-directives/idle"]!)).toBe(false)
@@ -206,7 +219,7 @@ test("a module's directive writes its name, its island's chunk is not preloaded,
 
 test("a page without the module's directive does not preload it", async () => {
   const html = await app.html("/directives")
-  expect(new Set(scriptURLs(html)).has(importMap(html)["#hamur-chunk/island-directives/hover"]!)).toBe(false)
+  expect(new Set(scriptURLs(html)).has((await islandChunkURLs())["#hamur-chunk/island-directives/hover"]!)).toBe(false)
 })
 
 test("the SSR HTML of a persisted island carries its persist id and persist-props", async () => {
@@ -223,8 +236,9 @@ test("two islands with one persist id fail the render with its message", async (
 
 test("the swap module is a chunk of its own that the document does not preload, and the swap page keeps its markers", async () => {
   const html = await app.html("/swap-a")
-  const map = importMap(html)
+  const map = await islandChunkURLs()
   expect(map["#hamur-chunk/swap"]).toBeDefined()
+  expect(islandChunks(html)["#hamur-chunk/swap"]).toBe(map["#hamur-chunk/swap"]!)
   expect(new Set(scriptURLs(html)).has(map["#hamur-chunk/swap"]!)).toBe(false)
   expect(html).toContain('<nav data-hamur-swap=""><a href="/swap-b">To B</a></nav>')
   expect(html).toMatch(

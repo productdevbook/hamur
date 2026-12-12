@@ -1,4 +1,9 @@
 import { expect, test } from "bun:test"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { setClientApp } from "../app/client-app.ts"
+import { installPreload, type ChunkGraph } from "./preload.ts"
 import type { AdapterIslandEntry, IslandContext } from "../adapter/types.ts"
 import { can, mergeDecisions, noteCall } from "../app/authz.ts"
 import { stringify } from "../shared/serialize.ts"
@@ -845,3 +850,112 @@ test("a server element that leaves while it waits on its directive keeps its nod
     expect([second.getAttribute("uid"), second.hasAttribute("ssr")]).toEqual(["c0", false])
     expect(calls).toEqual(["hydrate i2", "unmount i2", "mount c0"])
   }))
+
+/** Sets the page's payload to `payload` and its import map to name the chunk graph `/_hamur/g.js`. */
+function islandDocument(payload: Record<string, unknown>): void {
+  const doc = globalThis.document as unknown as Record<string, unknown>
+  doc.getElementById = () => ({ textContent: stringify(payload, "payload") })
+  doc.querySelector = (selector: string) =>
+    selector === 'script[type="importmap"]'
+      ? { textContent: JSON.stringify({ imports: { "#hamur-chunk/graph": "/_hamur/g.js" } }) }
+      : {}
+}
+
+const CART_GRAPH: ChunkGraph = {
+  keys: ["islands/Cart"],
+  imports: [[]],
+  dynamic: {},
+  files: ["0123456789abcdef"],
+  styles: [],
+  css: {},
+}
+
+/** Runs `body` with a folder holding `counter.js` and `swap.js`, the files an island chunk table names. */
+async function withChunkFiles(body: (files: { counter: string; swap: string }) => Promise<void>): Promise<void> {
+  const dir = await mkdtemp(join(tmpdir(), "hamur-island-table-"))
+  try {
+    const counter = join(dir, "counter.js")
+    const swap = join(dir, "swap.js")
+    await writeFile(counter, `export default "table counter";\n`)
+    await writeFile(swap, `export default () => {};\n`)
+    await body({ counter, swap })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
+const recordingEntry = (hydrated: unknown[]): AdapterIslandEntry => ({
+  hydrateIsland: (_el, component) => void hydrated.push(component),
+  mountIsland: () => {},
+  unmountIsland: () => {},
+})
+
+test("an island page imports a chunk its payload's table names by that URL and never requests the chunk graph", () =>
+  withChunkFiles(({ counter, swap }) =>
+    onIslandPage(async ({ make, settle }) => {
+      const requested: string[] = []
+      installPreload("#hamur-chunk/graph", false, async (specifier) => {
+        requested.push(specifier)
+        return { default: CART_GRAPH }
+      })
+      islandDocument({
+        islands: true,
+        islandChunks: { "#hamur-chunk/islands/Counter": counter, "#hamur-chunk/swap": swap },
+      })
+      const hydrated: unknown[] = []
+      startIslands({ adapter: recordingEntry(hydrated) })
+      make({ component: "#hamur-chunk/islands/Counter" })
+      await settle()
+      expect(hydrated).toEqual(["table counter"])
+      expect(requested).toEqual([])
+    }),
+  ))
+
+test("an island element the page's table does not name, as a server island's answer brings, resolves through the chunk graph", () =>
+  withChunkFiles(({ swap }) =>
+    onIslandPage(async ({ make, settle }) => {
+      const requested: string[] = []
+      installPreload("#hamur-chunk/graph", false, async (specifier) => {
+        requested.push(specifier)
+        return specifier === "#hamur-chunk/graph" ? { default: CART_GRAPH } : { default: `from ${specifier}` }
+      })
+      islandDocument({ islands: true, islandChunks: { "#hamur-chunk/swap": swap } })
+      const hydrated: unknown[] = []
+      startIslands({ adapter: recordingEntry(hydrated) })
+      make({ component: "#hamur-chunk/islands/Cart" })
+      await settle()
+      expect(hydrated).toEqual(["from /_hamur/0123456789abcdef.js"])
+      expect(requested).toEqual(["#hamur-chunk/graph", "/_hamur/0123456789abcdef.js"])
+    }),
+  ))
+
+test("an island chunk that fails to load is the island's failure: app:error with source island, its server HTML kept, no app:chunkError", () =>
+  withChunkFiles(({ swap }) =>
+    onIslandPage(async ({ make, reports, settle }) => {
+      const chunkErrors: unknown[] = []
+      const clientApp = pageApp({ infos: [] })
+      clientApp.hooks.hook("app:chunkError", (info) => void chunkErrors.push(info))
+      setClientApp(clientApp)
+      try {
+        installPreload("#hamur-chunk/graph", false, async (specifier) => {
+          if (specifier === "#hamur-chunk/graph") return { default: CART_GRAPH }
+          throw new TypeError("Failed to fetch dynamically imported module")
+        })
+        islandDocument({ islands: true, islandChunks: { "#hamur-chunk/swap": swap } })
+        const hydrated: unknown[] = []
+        startIslands({
+          adapter: recordingEntry(hydrated),
+          serverIslands: (app) => void app.hooks.hook("app:error", (_error, info) => void reports.infos.push(info)),
+        })
+        const el = make({ component: "#hamur-chunk/islands/Cart" })
+        await settle()
+        expect(hydrated).toEqual([])
+        expect(reports.infos).toEqual([{ source: "island", island: "Cart" }])
+        expect(reports.logged).toEqual(["Island Cart failed to hydrate (Failed to fetch dynamically imported module)"])
+        expect(el.childNodes).toEqual([{ server: true }])
+        expect(chunkErrors).toEqual([])
+      } finally {
+        setClientApp(undefined)
+      }
+    }),
+  ))
