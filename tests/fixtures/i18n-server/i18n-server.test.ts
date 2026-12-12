@@ -70,6 +70,28 @@ describe("error pages", () => {
     expect(response.status).toBe(500)
     expect(await response.text()).toContain("<h1>Une erreur est survenue</h1>")
   })
+
+  test("with site.url, an error page writes no canonical or hreflang, and a page that renders still does", async () => {
+    const withSite = await buildFixture("i18n-server", {
+      config: { site: { url: "https://example.com" } } as FixtureOptions["config"],
+      prepare: (root) =>
+        writeFile(join(root, "app/pages/_not-found.ts"), `export default () => "<h1>Gone</h1>"\n`),
+    })
+    try {
+      for (const path of ["/fr/boom", "/fr/nope", "/fr/blog"]) {
+        const response = await withSite.fetch(path, { headers: html })
+        expect(response.status, path).toBeGreaterThanOrEqual(400)
+        const page = await response.text()
+        expect(page, path).toContain('<html lang="fr-FR"')
+        expect(page, path).not.toContain("canonical")
+        expect(page, path).not.toContain("hreflang")
+      }
+      expect(await (await withSite.fetch("/fr/nope", { headers: html })).text()).toContain("<h1>Gone</h1>")
+      expect(await withSite.html("/fr/a-propos")).toContain('rel="canonical" href="https://example.com/fr/a-propos"')
+    } finally {
+      await withSite.close()
+    }
+  })
 })
 
 describe("preferredLocaleList and preferredLocale", () => {

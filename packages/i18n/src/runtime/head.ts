@@ -8,8 +8,9 @@ const entries = new WeakMap<object, HeadEntry>()
 /**
  * The one i18n head entry of `app`, written on the first call and patched after; under `no_prefix` the locale is
  * `i18n.locale` and no alternate is written; with domains the locale is `i18n.locale` and each link's origin is its locale's domain.
+ * An error page gets no hreflang and no canonical link.
  */
-export function applyLocaleHead(app: AppContext, route: ResolvedRoute): void {
+export function applyLocaleHead(app: AppContext, route: ResolvedRoute, error = false): void {
   const i18n = (app as AppContext & { i18n: I18nRuntime }).i18n
   const config = configOf(i18n)
   const single = config.strategy === "no_prefix"
@@ -26,7 +27,7 @@ export function applyLocaleHead(app: AppContext, route: ResolvedRoute): void {
     ],
   }
   const origin = siteConfigOf(app).url
-  if (origin !== undefined || domains) {
+  if (!error && (origin !== undefined || domains)) {
     const prefix = (app.config.runtimeApp?.baseURL ?? config.baseURL ?? "/").replace(/\/$/, "")
     const bare = { ...route, query: {}, hash: "" }
     const href = (code: HamurLocale) => {
