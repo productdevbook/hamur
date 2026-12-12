@@ -122,7 +122,15 @@ import {
   type RouterErrorHandler,
 } from "./router-api.ts"
 import { MalformedPathError, parsePattern } from "../router/index.ts"
-import { appTarget, externalTargetError, isExternal, rewriteTarget, slashForm, stripBase } from "../shared/url.ts"
+import {
+  appTarget,
+  externalTargetError,
+  isExternal,
+  rewriteTarget,
+  slashForm,
+  stripBase,
+  type TrailingSlash,
+} from "../shared/url.ts"
 import { rewriteQuery } from "../shared/rewrite-query.ts"
 import {
   boundaryCatch,
@@ -188,8 +196,6 @@ import { automatically, isAutomatic, isOnline } from "./online.ts"
 import type { PageHookInfo } from "./hooks.ts"
 import {
   isViewTransitionCall,
-  isViewTransitionOption,
-  resolveViewTransition,
   viewTransitionFromAttribute,
   VIEW_TRANSITION_ATTRIBUTE,
   type ViewTransitionCall,
@@ -224,6 +230,7 @@ import type { ShowPending } from "./navigator-pending.ts"
 import { createScrollFocus } from "./navigator-scroll-focus.ts"
 import { createForms } from "./navigator-forms.ts"
 import { createPrefetch } from "./navigator-prefetch.ts"
+import { createViewTransitions } from "./navigator-view-transition.ts"
 import type { KeepAlive } from "./keepalive.ts"
 import { KEEP_ALIVE_BASE, type KeepAliveOption } from "./keepalive-key.ts"
 import { cspNonce, linkTakesNonce, setAssetAttributes, type AssetAttributes } from "../shared/csp.ts"
@@ -393,7 +400,7 @@ export interface NavigatorOptions {
   /** `#hamur/client-paths`: URLs the server answers, which stay normal browser loads. */
   paths?: ClientPaths
   /** `app.trailingSlash`: with `"redirect"` a navigation to `/about/` goes to `/about` when that form matches a page. */
-  trailingSlash?: "ignore" | "redirect" | "always" | "strict"
+  trailingSlash?: TrailingSlash
   /** The history the navigator reads and writes; without it the browser's, with the document's events. */
   history?: SessionHistory
   /** Config `appId`, default the build's; names the history key fields, and any other than `"hamur"` keeps the navigator to `root`. */
@@ -2284,36 +2291,17 @@ export function createNavigator({
     return { transition, level }
   }
 
-  let viewRunning: ViewTransitionHandle | undefined
-
-  function skipView(): void {
-    const running = viewRunning
-    viewRunning = undefined
-    try {
-      running?.skipTransition()
-    } catch {}
-  }
-
-  /** The view transition of a navigation to `to`, or none; when one runs, the class transition does not. */
-  function viewTransitionFor(
-    to: ResolvedRoute,
-    from: ResolvedRoute | null | undefined,
-    options: GoOptions,
-  ): { types: string[] } | undefined {
-    const feature = features.viewTransitions
-    if (!dom || !from || errorPageRendered || options.shallow || !feature?.viewTransitionSupported(document))
-      return undefined
-    if ((import.meta as { dev?: boolean }).dev && !isViewTransitionOption(to.meta.viewTransition))
-      devWarn(
-        `viewTransition:${to.name}`,
-        diagnostic(
-          "HAMUR_W3001",
-          `meta.viewTransition of ${to.name} is not true, false, "always" or { enabled, types? }; ignored`,
-        ),
-      )
-    const plan = resolveViewTransition(viewTransition, to.meta.viewTransition, options.viewTransition)
-    return plan && (plan.always || !reducedMotion()) ? plan : undefined
-  }
+  const { skipView, viewTransitionFor, startView } = createViewTransitions({
+    dom,
+    app,
+    features,
+    viewTransition,
+    reducedMotion,
+    devWarn,
+    get errorPageRendered() {
+      return errorPageRendered
+    },
+  })
 
   /** What a navigation to `to` asks for that is not installed yet. */
   function missingFeatures(
@@ -3890,13 +3878,7 @@ export function createNavigator({
           return run
         }
       })
-      handle = features.viewTransitions!.startViewTransition(document, () => begin(), view.types, direction)
-      if (handle) {
-        const started = (viewRunning = handle)
-        const ended = () => void (viewRunning === started && (viewRunning = undefined))
-        started.finished.then(ended, ended)
-        void app.hooks?.callHook("page:view-transition:start", started).catch((error) => logClient("error", error))
-      }
+      handle = startView(() => begin(), view.types, direction)
       rendering = handle ? await updated : await render()
     } else rendering = await render()
     if (!rendering) return void stopWatching(id)

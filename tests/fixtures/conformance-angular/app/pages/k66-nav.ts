@@ -6,7 +6,7 @@ import { Link } from "@hamur/adapter-angular"
   template: `<main>
     <h1>K66 nav</h1>
     <p><a hamurLink="/slow">K66 go slow</a></p>
-    <p><a hamurLink="/k66-brief">K66 go brief</a></p>
+    <p><a hamurLink="/k66-brief" [prefetch]="false">K66 go brief</a></p>
     <p><a hamurLink="/about">K66 go about</a></p>
   </main>`,
 })

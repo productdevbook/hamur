@@ -1,8 +1,8 @@
 import type { BunPlugin } from "bun"
 import type { HeadInput } from "../app/head.ts"
 import type { IslandLibraryName } from "../app/island.ts"
-import type { LinkDefaults } from "../app/link.ts"
 import type { GraphQLConfig, ResolvedGraphQLConfig } from "./graphql.ts"
+import type { APP_CONFIG, ConfigInput, ConfigResolved } from "./schema.ts"
 import type { HamurContext, HamurHooks } from "../build/context.ts"
 import type { HamurModule } from "../kit/module.ts"
 import type { LogLevel } from "../log/logger.ts"
@@ -14,9 +14,6 @@ import type { Secret } from "../server/storage/secrets.ts"
 import type { EnvRef } from "../shared/env-ref.ts"
 import type { TaskName } from "../server/task.ts"
 import type { RouteRule, RouteRuleTable } from "../shared/route-rules.ts"
-import type { PageTransition } from "../app/transition.ts"
-import type { ViewTransitionOption } from "../app/view-transition-option.ts"
-import type { WebAppManifest } from "../shared/manifest.ts"
 import type { SiteBase, SiteInput } from "../shared/site.ts"
 
 export type { HeadInput }
@@ -491,99 +488,7 @@ export interface HamurConfig extends ModuleOptionsConfig {
   /** `false` makes the app a SPA; `"data-only"` renders layouts and runs the loads on the server, the pages in the browser. */
   ssr?: boolean | "data-only"
   dev?: boolean
-  app?: {
-    baseURL?: string
-    buildAssetsDir?: string
-    /** The origin and path every URL under `buildAssetsDir` starts with in a build; `HAMUR_APP_CDN_URL` replaces it at server start. */
-    cdnURL?: string
-    /** The public origin, scheme, host and optional port; `HAMUR_ORIGIN` replaces it at server start. */
-    origin?: string
-    head?: ConfigHead
-    /** The id of the app root element; default `__<appId>`. */
-    rootId?: string
-    /** The tag of the app root element. */
-    rootTag?: string
-    /** More attributes of the root element, written after `id` and escaped. */
-    rootAttrs?: Record<string, string>
-    /** A file path from `rootDir` for the SPA loading template, or `false` to ignore `app/spa-loading-template.html`. */
-    spaLoadingTemplate?: string | false
-    /** The element that wraps the template and where it goes. */
-    spaLoader?: { tag?: string; attrs?: Record<string, string>; location?: "body" | "within" }
-    /** Specifier to URL for modules hosted elsewhere; merged into every document's import map, and `import()` of a key stays external in every build. */
-    importMap?: Record<string, string>
-    /** `"strict"` makes the slash significant: `/about/` is a 404 where `/about` is a page. */
-    trailingSlash?: "ignore" | "redirect" | "always" | "strict"
-    /** `false` matches the static text of page paths in any case and answers 301 to the lower-case path; default `true`. */
-    caseSensitive?: boolean
-    /** `"hash"` keeps the app path in `location.hash` (`#/about`) and needs `ssr: false`; default `"browser"`. */
-    history?: "browser" | "hash"
-    /** `"lazy"` ships only the root and the pages under a dynamic first segment in the client entry, the rest as route manifest files per first segment; default `"initial"`. */
-    routeDiscovery?: "initial" | "lazy"
-    /** What answers a URL no page matches: `app/pages/_not-found.<ext>` (`"root"`), or first the not-found component of the deepest parent page whose path is a prefix (`"fuzzy"`). */
-    notFoundMode?: "root" | "fuzzy"
-    /** The URL schemes, without `:`, a `Link`, `navigate()` or `redirect()` target may carry. */
-    linkProtocols?: string[]
-    /** Id of the element the document writes after the app root for server-rendered teleports. */
-    teleportId?: string
-    /** Tag of that element. */
-    teleportTag?: string
-    /** Extra attributes of that element. */
-    teleportAttrs?: Record<string, string>
-    /** `false` makes every page of an html app script-free and skips the client build. */
-    scripts?: boolean
-    /** `crossorigin` on the tags that load Hamur's own scripts and stylesheets; default `false`, `"anonymous"` with `build.sri`. */
-    crossOrigin?: "anonymous" | "use-credentials" | false
-    /** A prefetch that ran the target's loads adds the `link rel="preload"` of their `head` exports as `rel="prefetch"`; default `false`. */
-    prefetchPreloadTags?: boolean
-    /** The web app manifest served at `<baseURL>manifest.webmanifest`; unset or `false` serves none. */
-    manifest?: WebAppManifest | false
-    /** The client cookie jar follows the browser's `cookieStore` `change` event where it exists. */
-    cookieStore?: boolean
-    /** The client loader-data cache. */
-    data?: {
-      staleTime?: number
-      gcTime?: number
-      staleReload?: "blocking" | "background"
-      /** `refresh()` when the tab becomes visible, at most once per that many ms. */
-      refreshOnFocus?: false | number
-      /** `refresh()` on the `online` event. */
-      refreshOnReconnect?: boolean
-    }
-    /** `pending` of `useAsyncData` and `useFetch` is also true for an `idle` entry with no data. */
-    asyncData?: { pendingWhenIdle?: boolean }
-    /** The class transition of every page swap; `meta.pageTransition` overrides. */
-    pageTransition?: false | PageTransition
-    /** The class transition of a layout swap. */
-    layoutTransition?: false | PageTransition
-    /** Every client navigation runs inside `document.startViewTransition`; `"always"` ignores `prefers-reduced-motion`. */
-    viewTransition?: ViewTransitionOption
-    /** Pages keep their component instances when a navigation leaves them; `true` is `{ max: 10 }`, `max` the kept pages of the app; `meta.keepalive` overrides per page. */
-    keepalive?: boolean | { max?: number }
-    /** Ms a client navigation loads before `pending` turns true, and ms its commit waits after that while the pending state is shown (a pending component on screen, or `pending` read through `useNavigation()`; a Qwik app always counts); `meta.pendingMs` and `meta.pendingMinMs` of the target override. `focus` says where the keyboard goes after a navigation. `scrollKey` keys saved scroll positions by history entry or by pathname. `repaint` waits one frame before a click navigation starts. */
-    navigation?: {
-      pendingMs?: number
-      pendingMinMs?: number
-      focus?: "heading" | "root" | "none"
-      scrollKey?: "entry" | "path"
-      repaint?: boolean
-    }
-    /** How a production client finds an app update: ms between two fetches of the version file (`false` turns the interval and the visibility check off), and whether the next navigation after one is a full load. */
-    update?: { pollInterval?: number | false; reloadOnNavigate?: boolean }
-    /** The default of `reloadApp`'s `persistState`, so Hamur's own reloads carry the app state over in `sessionStorage`; reading it back needs no key. */
-    restoreState?: boolean
-    /** What Hamur does after a chunk error: `"reload"` retries a navigation or start and then reloads, and checks for an app update after a lazy one; `"reload-immediate"` also reloads for a lazy one; `"manual"` reloads nothing and only calls `app:chunkError`. */
-    chunkErrors?: "reload" | "reload-immediate" | "manual"
-    /** The route announcer region `#__hamur_announcer`; `false` creates none and announces nothing. */
-    routeAnnouncer?: false | { politeness?: "polite" | "assertive" | "off" }
-    /** The defaults of every `Link` and `defineLink`; a prop wins. */
-    link?: LinkDefaults
-    /** One `<script type="speculationrules">` in every page document for the links the browser loads as documents; default `false`. */
-    speculationRules?: false | SpeculationRules
-    /** A request whose `user-agent` matches gets its page buffered, so late head tags land in `<head>`; default `HTML_LIMITED_BOTS` from `hamur/server`, `false` streams to every client. */
-    htmlLimitedBots?: RegExp | false
-    /** ms after which a deferred value of a page still pending is rejected with a 504 `Deferred value timed out`; it also caps a buffered render's wait; default `10000`. */
-    streamTimeout?: number
-  }
+  app?: ConfigInput<typeof APP_CONFIG>
   /** The site's URL, name, description and deploy environment. */
   site?: SiteInput
   runtimeConfig?: { public?: Record<string, unknown>; [key: string]: unknown }
@@ -809,70 +714,7 @@ export interface ResolvedConfig {
   dev: boolean
   /** `--mode`, else `development` for `hamur dev` and `production`. */
   mode: string
-  app: {
-    baseURL: string
-    buildAssetsDir: string
-    /** Ends in `/`; `""` without a CDN. */
-    cdnURL: string
-    /** As the config writes it; the server normalises it at start. */
-    origin?: string
-    head: ConfigHead
-    rootId: string
-    rootTag: string
-    rootAttrs: Record<string, string>
-    spaLoadingTemplate?: string | false
-    /** `html` is the whole loader element, `""` without a template. */
-    spaLoader: { tag: string; attrs: Record<string, string>; location: "body" | "within"; html: string }
-    importMap: Record<string, string>
-    trailingSlash: "ignore" | "redirect" | "always" | "strict"
-    caseSensitive: boolean
-    history: "browser" | "hash"
-    routeDiscovery: "initial" | "lazy"
-    notFoundMode: "root" | "fuzzy"
-    linkProtocols: string[]
-    teleportId: string
-    teleportTag: string
-    teleportAttrs: Record<string, string>
-    scripts: boolean
-    crossOrigin: "anonymous" | "use-credentials" | false
-    prefetchPreloadTags: boolean
-    manifest?: WebAppManifest | false
-    cookieStore: boolean
-    data: {
-      staleTime: number
-      gcTime: number
-      staleReload: "blocking" | "background"
-      refreshOnFocus: false | number
-      refreshOnReconnect: boolean
-    }
-    asyncData: { pendingWhenIdle: boolean }
-    pageTransition: false | PageTransition
-    layoutTransition: false | PageTransition
-    viewTransition: ViewTransitionOption
-    keepalive: boolean | { max?: number }
-    navigation: {
-      pendingMs: number
-      pendingMinMs: number
-      focus: "heading" | "root" | "none"
-      scrollKey: "entry" | "path"
-      repaint: boolean
-    }
-    update: { pollInterval: number | false; reloadOnNavigate: boolean }
-    restoreState: boolean
-    chunkErrors: "reload" | "reload-immediate" | "manual"
-    routeAnnouncer: false | { politeness: "polite" | "assertive" | "off" }
-    link: LinkDefaults & {
-      activeClass: string
-      exactActiveClass: string
-      pendingClass: string
-      externalRelAttribute: string | false
-      prefetch: boolean
-      prefetchDelay: number
-    }
-    speculationRules: false | SpeculationRules
-    htmlLimitedBots: RegExp | false
-    streamTimeout: number
-  }
+  app: ConfigResolved<typeof APP_CONFIG>
   site: SiteBase
   runtimeConfig: { public: Record<string, unknown>; [key: string]: unknown }
   routeRules: RouteRuleTable

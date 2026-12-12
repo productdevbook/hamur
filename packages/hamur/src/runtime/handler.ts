@@ -210,21 +210,12 @@ import type { createClientReports, ClientReports, ClientReportsSetting } from ".
 import type { createOtlpLogSink, OtlpLogsOptions } from "../server/telemetry/otlp-logs.ts"
 import type { createServerMetrics, MetricExporter, MetricsSetting, ServerMetrics } from "../server/telemetry/metrics.ts"
 import { declaresMore, isIncompleteBody, requestBody, tooLarge } from "../server/body.ts"
-import { cacheVariantOf } from "../server/cache-key.ts"
 import {
-  answerLife,
-  answerRescued,
-  answerSendControl,
-  answeredByCache,
-  answerWasChecked,
   calledNoStore,
-  answeredNotModified,
   bodyETag,
   notModifiedResponse,
   withBypassStatus,
   validatorsMatch,
-  answerTags,
-  appPath,
   cachedHandler,
   invalidateCachedHandler,
   isCacheFork,
@@ -233,10 +224,9 @@ import {
   setRouteCacheInvalidator,
   sha256,
   type CacheConfig,
-  type CacheLife,
   type CacheSeed,
 } from "../server/cache.ts"
-import { cdnTagValue, implicitTags } from "../server/cache-tag.ts"
+import { implicitTags } from "../server/cache-tag.ts"
 import { answerCors, corsHeaders, corsPlan } from "../server/cors.ts"
 import { createNonce, requestNonce } from "../server/csp.ts"
 import { cspHash, type CrossOrigin } from "../shared/csp.ts"
@@ -379,6 +369,7 @@ import { servePublic, type StaticOptions } from "../shared/static.ts"
 import { staticStep, type StaticContext } from "./handler/static.ts"
 import { accessStep, type AccessContext } from "./handler/access.ts"
 import { inSettleOrder, shellStep, storedShell, type ShellContext } from "./handler/shell.ts"
+import { cdnCacheControl, keptFromCdn, withCdnTags, type CdnContext } from "./handler/cdn.ts"
 import {
   callFunction,
   directAnswer,
@@ -405,7 +396,14 @@ import {
   type CachedHandler,
 } from "./handler/cache.ts"
 import { rerouteInput } from "../shared/reroute.ts"
-import { redirectTarget, rewriteTarget, setLinkProtocols, slashForm, stripBase } from "../shared/url.ts"
+import {
+  redirectTarget,
+  rewriteTarget,
+  setLinkProtocols,
+  slashForm,
+  stripBase,
+  type TrailingSlash,
+} from "../shared/url.ts"
 import { SECURITY_HEADERS } from "../config/defaults.ts"
 import { errorDocument } from "./error-page.ts"
 import { clearMemo, requestMemo } from "../server/memo.ts"
@@ -701,7 +699,7 @@ export interface AppHandlerOptions {
   resourceInfo?: ResourceInfo
   /** `hamur dev` only: exporters added to the tracer when tracing is on. */
   spanExporters?: SpanExporter[]
-  trailingSlash?: "ignore" | "redirect" | "always" | "strict"
+  trailingSlash?: TrailingSlash
   /** Config `app.origin`: the public origin; `HAMUR_ORIGIN` replaces it at start. */
   origin?: string
   /** Config `app.caseSensitive`: `false` matches the static text of page paths in any case and redirects to the lower-case path. */
@@ -3845,91 +3843,6 @@ export function createAppHandler({
     return { html, head: recorded.input() }
   }
 
-  /** The options of a cached handler with `sendCacheControl` that answered, for the same writer a rule uses. */
-  function sentControl(event: HamurEvent, request: Request) {
-    return request.headers.get("upgrade")?.toLowerCase() === "websocket" ? undefined : answerSendControl(event)
-  }
-
-  /**
-   * A CDN answers without the check, so a checked answer it could keep is personal: one under an `isr` it holds, or one a cache
-   * entry gave after the request's middleware ran a check.
-   */
-  const keptFromCdn = (event: HamurEvent): boolean =>
-    answerWasChecked(event) && (cdnAnswers.has(event) || answeredByCache(event) || answerTags(event) !== undefined)
-
-  /** `Cache-Control: public, s-maxage=…` for a cached 2xx answer that sets no cookie and has no `cache-control` of its own. */
-  function cdnCacheControl(response: Response, event: HamurEvent, request: Request, rule: RouteRule): Response {
-    // a renderPage answer may hold the caller's context, so no shared cache may keep it
-    if (pageAsks.has(event)) return response
-    const cdnOnly = cdnAnswers.has(event)
-    if (!cdnOnly && !answeredByCache(event)) return response
-    if (request.method !== "GET" && request.method !== "HEAD") return response
-    const options = cacheOptions(rule, request) ?? sentControl(event, request)
-    if (!options || request.headers.has("authorization")) return response
-    if (response.status !== 304 || !answeredNotModified(event)) {
-      if (response.status < 200 || response.status > 299 || response.status === 206) return response
-    }
-    if (
-      response.headers.has("set-cookie") ||
-      response.headers.has("cache-control") ||
-      sessionHeaderUse(event).sent.length
-    )
-      return response
-    if (/^\s*text\/event-stream/i.test(response.headers.get("content-type") ?? "")) return response
-    // A CDN cannot see the key part a cacheVariant adds, and some ignore Vary on HTML
-    if (cacheVariantOf(event.context) !== undefined) return withHeaders(response, [["cache-control", "private"]])
-    const added: Array<[string, string]> = []
-    if (cdnOnly && runtime.name === "netlify") {
-      added.push(
-        ["cache-control", "public, max-age=0, must-revalidate"],
-        [
-          cdnCacheHeader ?? "netlify-cdn-cache-control",
-          `public, durable, s-maxage=${options.maxAge}, stale-while-revalidate=31536000`,
-        ],
-      )
-    } else {
-      const swr = options.swr ?? true
-      const life: CacheLife | undefined = answerLife(event)
-      const clientMaxAge = life ? life[2] : options.clientMaxAge
-      const staleMaxAge = life?.[1] ?? options.staleMaxAge ?? 31536000
-      const rescued = answerRescued(event)
-      const value = `public, ${clientMaxAge === null || clientMaxAge === undefined ? "" : `max-age=${rescued ? 0 : clientMaxAge}, `}s-maxage=${rescued ? 0 : (life?.[0] ?? options.maxAge)}${swr ? `, stale-while-revalidate=${staleMaxAge}` : ""}${options.staleIfError === undefined ? "" : `, stale-if-error=${options.staleIfError}`}`
-      added.push(["cache-control", value])
-      if (cdnCacheHeader) added.push([cdnCacheHeader, value])
-    }
-    const { varies, allowCookies } = options as { varies?: string[]; allowCookies?: string[] }
-    const vary = [...(varies ?? []), ...(allowCookies ? ["Cookie"] : [])]
-    if (vary.length) {
-      const existing = response.headers.get("vary")
-      added.push(["vary", [...(existing ? [existing] : []), ...vary].join(", ")])
-    }
-    return withHeaders(response, added)
-  }
-
-  const cutTagRoutes = new Set<string>()
-
-  /** A shared cached answer carries its entry's tags in the CDN tag header; a `private` or `no-store` one carries none. */
-  function withCdnTags(response: Response, event: HamurEvent, request: Request): Response {
-    if (!cdnTagHeader) return response
-    const tags = answerTags(event)
-    if (!tags?.length || /(^|[\s,])(private|no-store)([\s,=]|$)/i.test(response.headers.get("cache-control") ?? ""))
-      return response
-    const { value, cut, limit } = cdnTagValue(tags, runtime.name)
-    if (cut) {
-      const route = routeOf(request) ?? appPath(event)
-      if (!cutTagRoutes.has(route)) {
-        cutTagRoutes.add(route)
-        log.hamur.warn(
-          diagnostic(
-            "HAMUR_W2024",
-            `Cache tags of ${appPath(event)} pass the ${runtime.name} limit of ${limit}; the last ${cut} are not sent`,
-          ),
-        )
-      }
-    }
-    return value ? withHeaders(response, [[cdnTagHeader, value]]) : response
-  }
-
   /** An answer that carries a session header is personal (`private, no-store`), and one that read a header session varies on that header. */
   function withSessionHeaderUse(response: Response, event: HamurEvent): Response {
     const { read, sent } = sessionHeaderUse(event)
@@ -4263,7 +4176,10 @@ export function createAppHandler({
     const handled = dev ? await prettyJson(written, request) : written
     sent.add(event)
     const targetRule = targetRules.get(event)
-    let response = withBypassStatus(cdnCacheControl(handled, event, request, targetRule ?? matched.rule), event)
+    let response = withBypassStatus(
+      cdnCacheControl(cdnContext, handled, event, request, targetRule ?? matched.rule),
+      event,
+    )
     if (!dev && runsCode(path)) response = withHeaders(response, [[BUILD_HEADER, await buildId]])
     if (state.negotiated) response = withHeaders(response, [["vary", varyAccept(response.headers.get("vary"))]])
     response = withSecurityHeaders(response)
@@ -4294,7 +4210,7 @@ export function createAppHandler({
           (name): [string, false] => [name, false],
         ),
       ])
-    if (isDraftRequest(event) || calledNoStore(event) || keptFromCdn(event))
+    if (isDraftRequest(event) || calledNoStore(event) || keptFromCdn(cdnContext, event))
       response = withHeaders(response, [
         ["cache-control", "private, no-store"],
         ...[
@@ -4305,7 +4221,7 @@ export function createAppHandler({
           ]),
         ].map((name): [string, false] => [name, false]),
       ])
-    else response = withCdnTags(response, event, request)
+    else response = withCdnTags(cdnContext, response, event, request)
     response = await withETag(response, event, request)
     await hooks
       .callHook("beforeResponse", event, response)
@@ -5241,6 +5157,18 @@ export function createAppHandler({
     loadersOf,
     sharedContext,
     renderIsolated,
+  }
+
+  const cdnContext: CdnContext = {
+    runtime,
+    cdnCacheHeader,
+    cdnTagHeader,
+    cdnAnswers,
+    pageAsks,
+    cutTagRoutes: new Set(),
+    log,
+    withHeaders,
+    routeOf,
   }
 
   /** Adapters read `tree.error` itself, so in production it must not carry the throw's stack. */
