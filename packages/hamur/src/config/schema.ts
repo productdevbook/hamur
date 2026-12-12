@@ -3,7 +3,7 @@ import type { LinkDefaults } from "../app/link.ts"
 import type { PageTransition } from "../app/transition.ts"
 import { isViewTransitionType, type ViewTransitionOption } from "../app/view-transition-option.ts"
 import type { LogLevel } from "../log/logger.ts"
-import { BUILTIN_CACHE_PROFILES, PROFILE_NAME, type CacheProfile } from "../server/cache-profile.ts"
+import type { CacheProfile } from "../server/cache-profile.ts"
 import type { CacheDefaults } from "../server/cache.ts"
 import type { OpenAPIConfig } from "../server/openapi.ts"
 import type { Secret } from "../server/storage/secrets.ts"
@@ -1247,92 +1247,6 @@ function cdnPurgeProblems(purge: unknown, problems: string[]): void {
   }
 }
 
-const CACHE_DEFAULT_KEYS = ["maxAge", "swr", "staleMaxAge", "profile", "maxResolveTime", "staleIfError", "maxEntrySize"]
-
-/** `server.cache` holds `profiles` (names to lifetimes) and `defaults` (the plain-data options merged under every cache). */
-function cacheConfigProblems(cache: unknown): string[] {
-  if (cache === undefined) return []
-  if (!isObject(cache)) return [`server.cache must be an object (got ${show(cache)})`]
-  const problems: string[] = []
-  for (const key of Object.keys(cache))
-    if (key !== "profiles" && key !== "defaults" && key !== "statusHeader")
-      problems.push(`server.cache.${key} is not an option; use profiles, defaults or statusHeader`)
-  if (
-    cache.statusHeader !== undefined &&
-    typeof cache.statusHeader !== "boolean" &&
-    !(typeof cache.statusHeader === "string" && HEADER_NAME.test(cache.statusHeader))
-  )
-    problems.push(`server.cache.statusHeader must be true, false or a header name (got ${show(cache.statusHeader)})`)
-  const seconds = (path: string, value: unknown, positive: boolean) => {
-    if (!(typeof value === "number" && Number.isFinite(value) && (positive ? value > 0 : value >= 0)))
-      problems.push(
-        `${path} must be a ${positive ? "positive" : "non-negative"} number of seconds (got ${show(value)})`,
-      )
-  }
-  const { profiles, defaults } = cache
-  const names = new Set(Object.keys(BUILTIN_CACHE_PROFILES))
-  if (profiles !== undefined) {
-    if (!isObject(profiles))
-      problems.push(`server.cache.profiles must be an object of profile names to { maxAge } (got ${show(profiles)})`)
-    else {
-      for (const [name, profile] of Object.entries(profiles)) {
-        if (!PROFILE_NAME.test(name)) {
-          problems.push(
-            `server.cache.profiles key ${show(name)} must start with a lower-case letter and hold only a-z, 0-9 and -`,
-          )
-          continue
-        }
-        names.add(name)
-        const at = `server.cache.profiles.${name}`
-        if (!isObject(profile)) {
-          problems.push(`${at} must be an object with maxAge (got ${show(profile)})`)
-          continue
-        }
-        for (const key of Object.keys(profile))
-          if (!["maxAge", "staleMaxAge", "clientMaxAge"].includes(key))
-            problems.push(`${at}.${key} is not an option; use maxAge, staleMaxAge or clientMaxAge`)
-        seconds(`${at}.maxAge`, profile.maxAge, true)
-        for (const key of ["staleMaxAge", "clientMaxAge"])
-          if (profile[key] !== undefined) seconds(`${at}.${key}`, profile[key], false)
-      }
-    }
-  }
-  if (defaults !== undefined) {
-    if (!isObject(defaults)) problems.push(`server.cache.defaults must be an object (got ${show(defaults)})`)
-    else {
-      for (const [key, value] of Object.entries(defaults)) {
-        const at = `server.cache.defaults.${key}`
-        if (typeof value === "function") problems.push(`${at} is not an option here; defaults reach the server as JSON`)
-        else if (!CACHE_DEFAULT_KEYS.includes(key))
-          problems.push(`${at} is not an option; use ${CACHE_DEFAULT_KEYS.join(", ")}`)
-      }
-      if (defaults.maxAge !== undefined && typeof defaults.maxAge !== "function")
-        seconds("server.cache.defaults.maxAge", defaults.maxAge, true)
-      if (defaults.staleMaxAge !== undefined && typeof defaults.staleMaxAge !== "function")
-        seconds("server.cache.defaults.staleMaxAge", defaults.staleMaxAge, false)
-      if (defaults.staleIfError !== undefined && typeof defaults.staleIfError !== "function")
-        seconds("server.cache.defaults.staleIfError", defaults.staleIfError, false)
-      checkBoolean("server.cache.defaults.swr", defaults.swr, problems)
-      const { maxResolveTime, profile } = defaults
-      if (maxResolveTime !== undefined && !(typeof maxResolveTime === "number" && maxResolveTime >= 0))
-        problems.push(
-          `server.cache.defaults.maxResolveTime must be a number of seconds, 0 or Infinity (got ${show(maxResolveTime)})`,
-        )
-      const { maxEntrySize } = defaults
-      if (
-        maxEntrySize !== undefined &&
-        !(typeof maxEntrySize === "number" && Number.isSafeInteger(maxEntrySize) && maxEntrySize > 0)
-      )
-        problems.push(
-          `server.cache.defaults.maxEntrySize must be a positive integer of bytes (got ${show(maxEntrySize)})`,
-        )
-      if (profile !== undefined && !(typeof profile === "string" && names.has(profile)))
-        problems.push(`server.cache.defaults.profile: unknown profile ${show(profile)}`)
-    }
-  }
-  return problems
-}
-
 /** The `server` section. */
 export const SERVER_CONFIG = {
   trustProxy: /* @__PURE__ */ flag(false),
@@ -1737,7 +1651,6 @@ export const SERVER_CONFIG = {
   >({
     default: { profiles: {}, defaults: {}, statusHeader: false },
     devDefault: { profiles: {}, defaults: {}, statusHeader: true },
-    check: (value, _path, problems) => void problems.push(...cacheConfigProblems(value)),
   }),
   /** `POST <baseURL>_hamur/revalidate` (or `path` under the base) with `Authorization: Bearer <token>`; the token defaults to `HAMUR_REVALIDATE_TOKEN`, at least 32 characters. Default `false`. */
   revalidate: /* @__PURE__ */ key<false | { token?: Secret; path?: string }>({
