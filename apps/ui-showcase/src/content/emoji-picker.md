@@ -72,8 +72,8 @@ Grid with one roving tab stop, and a search field that hands focus to it
 
 | Example | How |
 | ------- | --- |
-| `EmojiPicker` | Search, categories, the grid built from the `List` function child, the active emoji and the skin tones; the chosen emoji joins the recent group. |
-| `EmojiPickerPopover` | The picker in a Popover from a button; choosing an emoji shows it on the button and closes the popover. |
+| `hero` | Search, categories, the grid built from the `List` function child, the active emoji and the skin tones; the chosen emoji joins the recent group. |
+| `popover` | The picker in a Popover from a button; choosing an emoji shows it on the button and closes the popover. |
 
 ## Animation
 
