@@ -3,7 +3,7 @@ import { formatLog } from "../config/errors.ts"
 import { missingDoorExport } from "./functions.ts"
 import { serverOnlyGuard } from "./import-guard.ts"
 import type { Adapter, AdapterBuildContext } from "../adapter/types.ts"
-import { kitState } from "../kit/context.ts"
+import { bindPlugins, kitState } from "../kit/context.ts"
 import { withTransforms } from "./transforms.ts"
 import { virtualMetafile, type BuildTarget } from "./vfs.ts"
 import { importMapExternals } from "./import-map.ts"
@@ -205,6 +205,7 @@ async function bundle(
   const result = await around(() =>
     Bun.build({
       ...config,
+      ...(hamur && config.plugins ? { plugins: bindPlugins(hamur, config.plugins) } : {}),
       ...(flags.length ? { features: [...new Set([...(config.features ?? []), ...flags])] } : {}),
       ...(drop.length ? { drop: [...new Set([...(config.drop ?? []), ...drop])] } : {}),
       ...(optimize.length ? { optimizeImports: optimize } : {}),

@@ -128,10 +128,9 @@ interface Active {
   adapter?: string
 }
 
-let active: Active | undefined
-/** A context that must survive awaits shared with other calls (devtools RPC calls overlap); it wins over `active`. */
+/** Holds the context per async chain: builds, hooks and devtools calls overlap in one process, so a shared variable would be restored out of order. */
 const scoped = new AsyncLocalStorage<Active>()
-const current = (): Active | undefined => scoped.getStore() ?? active
+const current = (): Active | undefined => scoped.getStore()
 const states = new WeakMap<HamurContext, KitState>()
 
 /** From `build:before` on, pages, server routes and templates have been read, so a kit call that adds to them would be lost. */
@@ -191,19 +190,39 @@ export function kitState(hamur: HamurContext): KitState {
 }
 
 export async function withHamur<T>(hamur: HamurContext, fn: () => T | Promise<T>, hook?: RunningHook): Promise<T> {
-  if (scoped.getStore()) return scoped.run({ hamur, hook }, async () => await fn())
-  const previous = active
-  active = { hamur, hook }
-  try {
-    return await fn()
-  } finally {
-    active = previous
-  }
+  return scoped.run({ hamur, hook }, async () => await fn())
 }
 
-/** Runs `fn` with `hamur` as the context of every await inside it, unaffected by calls that overlap it. */
-export function runInHamur<T>(hamur: HamurContext, fn: () => T | Promise<T>): Promise<T> {
-  return scoped.run({ hamur }, async () => await fn())
+const PLUGIN_CALLBACKS = new Set<string | symbol>(["onStart", "onEnd", "onResolve", "onLoad"])
+
+/**
+ * `plugins` whose callbacks run in the context that is active now, or in `hamur`'s when none is. Bun's bundler calls
+ * `onStart`, `onResolve`, `onLoad` and `onEnd` from native code, where the async context of the build is lost.
+ */
+export function bindPlugins(hamur: HamurContext, plugins: readonly Bun.BunPlugin[]): Bun.BunPlugin[] {
+  const bound = current() ?? { hamur }
+  return plugins.map((plugin) => ({
+    ...plugin,
+    setup(build) {
+      const proxy: Bun.PluginBuilder = new Proxy(build, {
+        get(target, key) {
+          if (PLUGIN_CALLBACKS.has(key)) {
+            return (...args: unknown[]) => {
+              const callback = args.pop() as (...given: unknown[]) => unknown
+              ;(target as unknown as Record<string | symbol, (...given: unknown[]) => unknown>)[key](
+                ...args,
+                (...given: unknown[]) => scoped.run(bound, () => callback(...given)),
+              )
+              return proxy
+            }
+          }
+          const value = Reflect.get(target, key)
+          return typeof value === "function" ? value.bind(target) : value
+        },
+      })
+      return plugin.setup(proxy)
+    },
+  }))
 }
 
 /** Runs an adapter's hook function so the kit calls in it name the adapter `label`. */

@@ -197,6 +197,7 @@ test("the published hamur has no runtime export but still ships the runtime file
       "function-route",
       "function",
       "handler",
+      "hot-updates",
       "island-idle",
       "island-interaction",
       "island-media",
