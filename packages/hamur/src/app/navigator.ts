@@ -60,8 +60,7 @@ import { $fetch } from "./fetch.ts"
 import { fetchDependency } from "./fetch-dependency.ts"
 import type { Head, HeadEntry, HeadInput } from "./head.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { anchorLike, decideIntercept, decideSubmit } from "./intercept.ts"
-import { enhancedOptions } from "./forms.ts"
+import { anchorLike, decideIntercept } from "./intercept.ts"
 import { stringify } from "../shared/serialize.ts"
 import {
   createPageProbe,
@@ -227,6 +226,7 @@ import type { Shallow } from "./navigator-shallow.ts"
 import type { ShowIntercept } from "./navigator-intercept.ts"
 import type { ShowPending } from "./navigator-pending.ts"
 import { createScrollFocus } from "./navigator-scroll-focus.ts"
+import { createForms } from "./navigator-forms.ts"
 import type { KeepAlive } from "./keepalive.ts"
 import { KEEP_ALIVE_BASE, type KeepAliveOption } from "./keepalive-key.ts"
 import { cspNonce, linkTakesNonce, setAssetAttributes, type AssetAttributes } from "../shared/csp.ts"
@@ -715,12 +715,6 @@ export interface GoOptions extends NavigateOptions {
 function withoutFormState(payload: Payload): Payload {
   const { handlerState: _handlerState, ...rest } = payload
   return rest
-}
-
-function urlEncoded(formData: FormData): URLSearchParams {
-  const params = new URLSearchParams()
-  for (const [name, value] of formData) params.append(name, typeof value === "string" ? value : value.name)
-  return params
 }
 
 export interface EntryState {
@@ -1331,12 +1325,6 @@ export function createNavigator({
   let unloading = false
   /** The unload that runs is one the navigator let go, or a form submission's. */
   let unloadLetGo = false
-  let submitting = 0
-  let nativeSubmit: Event | undefined
-  const submitted = <T>(run: Promise<T>): Promise<T> => {
-    submitting++
-    return run.finally(() => void submitting--)
-  }
   let markReady: () => void = () => {}
   const ready = new Promise<void>((resolve) => (markReady = resolve))
   let entered = false
@@ -4838,53 +4826,17 @@ export function createNavigator({
     if (takingClicks) takeClick(event)
   })
 
-  listen("submit", (event) => {
-    const form = event.target as HTMLFormElement | null
-    if (typeof form?.getAttribute !== "function" || (roots && nearestRoot(event.composedPath(), roots) !== root)) return
-    const submitter = event.submitter ?? null
-    const decision = decideSubmit(
-      event,
-      {
-        method: form.getAttribute("method"),
-        action: form.getAttribute("action"),
-        enctype: form.getAttribute("enctype"),
-        target: form.getAttribute("target"),
-        reload: form.hasAttribute("data-hamur-reload"),
-        replace: form.hasAttribute("data-hamur-replace"),
-      },
-      submitter && {
-        formMethod: submitter.getAttribute("formmethod"),
-        formAction: submitter.getAttribute("formaction"),
-        formEnctype: submitter.getAttribute("formenctype"),
-        formTarget: submitter.getAttribute("formtarget"),
-        reload: submitter.hasAttribute("data-hamur-reload"),
-      },
-      { current: pageURL().href, baseURL, paths, matchPage },
-    )
-    if (!decision.intercept) {
-      const target = submitter?.getAttribute("formtarget") ?? form.getAttribute("target")
-      if (!event.defaultPrevented && (!target || target === "_self")) nativeSubmit = event
-      return
-    }
-    event.preventDefault()
-    const formData = new FormData(form, submitter)
-    const enhanced = enhancedOptions(form)
-    if (enhanced?.onSubmit) {
-      let cancelled = false
-      try {
-        enhanced.onSubmit({ formData, submitter, cancel: () => void (cancelled = true) })
-      } catch (error) {
-        logClient("error", error)
-      }
-      if (cancelled) return
-    }
-    const action = new URL(decision.action, appLocation())
-    const query = urlEncoded(formData).toString()
-    const to = `${action.pathname}${query ? `?${query}` : ""}${action.hash}`
-    void submitted(startNavigation(to, { replace: decision.replace }, "form")).catch((error) =>
-      logClient("error", error),
-    )
+  const { onSubmit, submitUnload } = createForms({
+    root,
+    roots,
+    baseURL,
+    paths,
+    matchPage,
+    appLocation,
+    pageURL,
+    startNavigation,
   })
+  listen("submit", onSubmit)
 
   /** Gives an entry the navigator did not write (a native `#hash` link) a history key; the scroll listener already kept the previous entry's position. */
   function stamp(): EntryState {
@@ -5029,8 +4981,8 @@ export function createNavigator({
   // Not pagehide: Chrome drops a replaceState made there on reload.
   const onBeforeUnload = (event: Event) => {
     entries.replace(entries.location, { ...(entries.state as object), hamurScroll: scrollSnapshot() })
-    unloadLetGo = unloading || (nativeSubmit !== undefined && !nativeSubmit.defaultPrevented) || submitting > 0
-    nativeSubmit = undefined
+    const submits = submitUnload()
+    unloadLetGo = unloading || submits
     if (unloading) return void (unloading = false)
     const record = openAttempt("leave", undefined, undefined)
     record.nav = {
