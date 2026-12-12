@@ -1,0 +1,56 @@
+import type { RouteRule } from "../../config/types.ts"
+import type { HamurEvent } from "../../server/event.ts"
+import type { createAccessRules, RuleRequest } from "../../shared/route-rules.ts"
+import { isCorsPreflight } from "../../server/cors.ts"
+import { requireBasicAuth } from "../../server/crypto/basic-auth.ts"
+import { restrictByRule } from "../../server/ip-restriction.ts"
+import { isPrerender } from "../../shared/prerender.ts"
+
+/** What the access step reads: the `ipRestriction` and `basicAuth` rules of the route rules. */
+export interface AccessContext {
+  ipRestrictionRules: ReturnType<typeof createAccessRules<"ipRestriction">>
+  basicAuthRules: ReturnType<typeof createAccessRules<"basicAuth">>
+}
+
+/** The access rules of a request. `check` sets `api` while a rule runs, so its refusal is answered as an API error. */
+export interface AccessCheck {
+  /** A file name stands for its route only when that file answers, so the rule is known once the file is looked up. */
+  fileDecides: boolean
+  check(served: boolean): Promise<void>
+}
+
+/** The access step: the rules that match `below`, checked against the file that answers or the route. */
+export function accessStep(
+  context: AccessContext,
+  request: Request,
+  event: HamurEvent,
+  rule: RouteRule,
+  below: string | undefined,
+  asked: RuleRequest,
+  setApi: (api: boolean) => void,
+): AccessCheck {
+  const { ipRestrictionRules, basicAuthRules } = context
+  const restriction =
+    below === undefined || ipRestrictionRules.empty ? undefined : ipRestrictionRules.match(below, asked)
+  const guard = below === undefined || basicAuthRules.empty ? undefined : basicAuthRules.match(below, asked)
+  const check = async (served: boolean) => {
+    if (isPrerender(request)) return
+    const met = <T>(found: { files: T[]; route: T | false | undefined } | undefined): T[] =>
+      !found ? [] : served ? found.files : found.route ? [found.route] : []
+    for (const ip of met(restriction)) {
+      setApi(true)
+      restrictByRule(event, ip)
+      setApi(false)
+    }
+    if (rule.cors && isCorsPreflight(event)) return
+    for (const auth of met(guard)) {
+      setApi(true)
+      await requireBasicAuth(event, auth)
+      setApi(false)
+    }
+  }
+  // The access rules of a path apply whoever answers it.
+  const decides = (found: { files: unknown[]; route: unknown } | undefined) =>
+    found !== undefined && JSON.stringify(found.files) !== JSON.stringify(found.route ? [found.route] : [])
+  return { fileDecides: decides(restriction) || decides(guard), check }
+}

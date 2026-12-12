@@ -250,8 +250,7 @@ import {
   type CacheSeed,
 } from "../server/cache.ts"
 import { cdnTagValue, implicitTags } from "../server/cache-tag.ts"
-import { answerCors, corsHeaders, corsPlan, isCorsPreflight } from "../server/cors.ts"
-import { requireBasicAuth } from "../server/crypto/basic-auth.ts"
+import { answerCors, corsHeaders, corsPlan } from "../server/cors.ts"
 import { createNonce, requestNonce } from "../server/csp.ts"
 import { cspHash, type CrossOrigin } from "../shared/csp.ts"
 import type { PubsubConfig, ResolvedCsp } from "../config/types.ts"
@@ -303,7 +302,6 @@ import { closeAfterTasks, endRequest, holdAfterWork, watchedBody } from "../serv
 import { createCronEndpoint, type CronEndpointOptions } from "../server/cron-endpoint.ts"
 import { createTaskEndpoint, type TaskEndpointOptions } from "../server/task-endpoint.ts"
 import { createRevalidateEndpoint, revalidateToken, type RevalidateOptions } from "../server/revalidate-endpoint.ts"
-import { restrictByRule } from "../server/ip-restriction.ts"
 import { limitByRule } from "../server/rate-limit.ts"
 import {
   armDeadline,
@@ -400,6 +398,7 @@ import { deferredEntries, settledOf } from "../shared/deferred.ts"
 import { deferValues, settleWithin, type DeferredValues, type SettlingValues } from "./deferred.ts"
 import { servePublic, type StaticOptions } from "../shared/static.ts"
 import { staticStep, type StaticContext } from "./handler/static.ts"
+import { accessStep, type AccessContext } from "./handler/access.ts"
 import { rerouteInput } from "../shared/reroute.ts"
 import { redirectTarget, rewriteTarget, setLinkProtocols, slashForm, stripBase } from "../shared/url.ts"
 import { SECURITY_HEADERS } from "../config/defaults.ts"
@@ -1585,10 +1584,10 @@ export function createAppHandler({
     return found
   }
   const rules = createRouteRules(routeRules)
-  const ipRestrictionRules = createAccessRules(routeRules, "ipRestriction")
-  const basicAuthRules = createAccessRules(routeRules, "basicAuth")
-  const restricts = !ipRestrictionRules.empty
-  const guards = !basicAuthRules.empty
+  const accessContext: AccessContext = {
+    ipRestrictionRules: createAccessRules(routeRules, "ipRestriction"),
+    basicAuthRules: createAccessRules(routeRules, "basicAuth"),
+  }
   const serverRoutes = builtServerRoutes.map((route) => ({ ...route, handler: memoImport(route.handler) }))
   const serverRouter = createServerRouter(serverRoutes, baseURL)
   const configHead = fixedHead(withHeadBase(head, builtBaseURL, baseURL))
@@ -5507,24 +5506,9 @@ export function createAppHandler({
       if (!pass) await hooks.callHook("request", event)
       const below = stripBase(url.pathname, baseURL)
       const asked = ruleRequest(request, url, () => getRequestURL(event).hostname)
-      const restriction = below === undefined || !restricts ? undefined : ipRestrictionRules.match(below, asked)
-      const guard = below === undefined || !guards ? undefined : basicAuthRules.match(below, asked)
-      const checkAccess = async (served: boolean) => {
-        if (isPrerender(request)) return
-        const met = <T>(found: { files: T[]; route: T | false | undefined } | undefined): T[] =>
-          !found ? [] : served ? found.files : found.route ? [found.route] : []
-        for (const ip of met(restriction)) {
-          api = true
-          restrictByRule(event, ip)
-          api = false
-        }
-        if (rule.cors && isCorsPreflight(event)) return
-        for (const auth of met(guard)) {
-          api = true
-          await requireBasicAuth(event, auth)
-          api = false
-        }
-      }
+      const access = accessStep(accessContext, request, event, rule, below, asked, (value) => {
+        api = value
+      })
       let originChecked = false
       let revalidateTried = false
       const origin = () => {
@@ -5841,20 +5825,16 @@ export function createAppHandler({
         },
       }
       const lookUpFile = () => staticStep(staticContext, request, event, url, rule, pass !== undefined)
-      // The access rules of a path apply whoever answers it; a file name stands for its route only when that file answers, so the rule is known once the file is looked up.
-      const decides = (found: { files: unknown[]; route: unknown } | undefined) =>
-        found !== undefined && JSON.stringify(found.files) !== JSON.stringify(found.route ? [found.route] : [])
-      const fileDecides = decides(restriction) || decides(guard)
       let lookedUp: { file: Response | undefined; taken: boolean } | undefined
-      if (fileDecides && runsStage("staticFiles", event)) {
+      if (access.fileDecides && runsStage("staticFiles", event)) {
         lookedUp = { file: await lookUpFile(), taken: false }
         try {
-          await checkAccess(lookedUp.file !== undefined)
+          await access.check(lookedUp.file !== undefined)
         } catch (error) {
           await lookedUp.file?.body?.cancel()
           throw error
         }
-      } else await checkAccess(false)
+      } else await access.check(false)
       // The default pipeline checks the origin at its place in routeRules(); any other fetch may answer first, so it is checked here.
       const run = pageAsks.has(event) ? PAGES_ALONE : appFetch
       if (run !== defaultPipeline && !SAFE_METHODS.has(request.method)) {
