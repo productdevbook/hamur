@@ -2772,7 +2772,9 @@ export function createNavigator({
     setRootHTML,
     payload,
     baseURL,
-    errorPage,
+    get errorPage() {
+      return errorPage
+    },
     fixedParams,
     fetcher,
     paths,

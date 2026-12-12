@@ -328,7 +328,6 @@ export function createNavigate(state: NavigateState) {
     setRootHTML,
     payload,
     baseURL,
-    errorPage,
     fixedParams,
     fetcher,
     paths,
@@ -551,7 +550,7 @@ export function createNavigate(state: NavigateState) {
             record.error = toPageError(error)
             navigationError(error, "navigation", route)
             logShownError(error)
-            if (errorPage === undefined) {
+            if (state.errorPage === undefined) {
               state.unloading = true
               loadDocument(url.href)
               return true
@@ -594,7 +593,7 @@ export function createNavigate(state: NavigateState) {
       if (reloadApp({ path: url.href })) return
       state.unloading = false
       const error = createError({ status: 503, message: CHUNK_FAILED_MESSAGE })
-      if (errorPage !== undefined) return failToErrorPage(error)
+      if (state.errorPage !== undefined) return failToErrorPage(error)
       record.error = error
       navigationError(error, "chunk", target)
       logShownError(error)
@@ -690,7 +689,7 @@ export function createNavigate(state: NavigateState) {
     }
     const failToErrorPage = (error: unknown) => {
       if (stale()) return
-      if (errorPage === undefined) return fail(error)
+      if (state.errorPage === undefined) return fail(error)
       record.error = toPageError(error)
       navigationError(error, "navigation", target)
       logShownError(error)
@@ -748,7 +747,7 @@ export function createNavigate(state: NavigateState) {
         saveReloadState(url.href)
         return fail(error)
       }
-      if (errorPage !== undefined)
+      if (state.errorPage !== undefined)
         return failToErrorPage(createError({ status: 503, message: CHUNK_FAILED_MESSAGE, cause: error }))
       record.error = toPageError(error)
       navigationError(error, "chunk", target)
