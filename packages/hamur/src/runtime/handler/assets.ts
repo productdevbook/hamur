@@ -1,0 +1,93 @@
+import type { Manifest } from "../../build/context.ts"
+import { type LazyRoute, ROOT_NOT_FOUND_ID } from "../../app/routes.ts"
+import { chunkClosure } from "../chunk-closure.ts"
+import { chunkPrefix } from "../../shared/app-id.ts"
+
+/** `lost`: the URL matches no page, so the not-found component in the `Outlet` of the chain's last route, or the root one, shows too. `slots`: what the slots render. */
+export function routeAssets(
+  manifest: Manifest,
+  chain: LazyRoute[],
+  layout?: string,
+  lost = false,
+  slots: string[] = [],
+) {
+  const shown = lost
+    ? [chain.length ? manifest.outletNotFound?.[chain.at(-1)!.name] : manifest.notFound?.[ROOT_NOT_FOUND_ID]]
+    : []
+  const entries = [
+    ...(manifest.root ? [manifest.root] : []),
+    ...(layout ? [manifest.layouts?.[layout], manifest.loaders?.[`layout:${layout}`]] : []),
+    ...[...chain.map((route) => route.name), ...slots].flatMap((name) => [
+      manifest.routes[name],
+      manifest.loaders?.[name],
+      manifest.boundaries?.[name],
+      manifest.notFound?.[name],
+      manifest.templates?.[name],
+      manifest.folderConfig?.[name],
+      manifest.pending?.[name],
+    ]),
+    ...shown,
+  ]
+  return {
+    entry: manifest.entry,
+    js: chunkClosure(manifest, [
+      ...(manifest.app?.js ?? []),
+      ...(manifest.plugins?.js ?? []),
+      ...entries.flatMap((entry) => entry?.js ?? []),
+    ]),
+    css: manifest.css,
+    routeCss: entries.flatMap((entry) => entry?.css ?? []),
+  }
+}
+
+/** The islands runtime and the chunks an island page rendered, by chunk key; the JS of a `lazy` key waits for its directive. */
+export function islandAssets(
+  manifest: Manifest,
+  islands: NonNullable<Manifest["islands"]>,
+  keys: string[],
+  lazy: string[],
+) {
+  const chunks = keys.flatMap((key) => islands.chunks[key] ?? [])
+  const eager = keys.filter((key) => !lazy.includes(key)).flatMap((key) => islands.chunks[key] ?? [])
+  const { runtime = "" } = islands
+  return {
+    entry: runtime,
+    js: chunkClosure(manifest, [runtime, ...islands.js, ...eager.flatMap((chunk) => chunk.js)]).filter(
+      (url) => url !== runtime,
+    ),
+    css: chunks.flatMap((chunk) => chunk.css),
+  }
+}
+
+/** An island page's island chunk table: the specifier of each chunk of `keys` and of `swap`, and the URL of its file; `undefined` when none has one. */
+export function islandChunkTable(
+  islands: NonNullable<Manifest["islands"]>,
+  keys: string[],
+  appId: string,
+): Record<string, string> | undefined {
+  const prefix = chunkPrefix(appId)
+  const table: Record<string, string> = {}
+  for (const key of [...keys, "swap"]) {
+    const url = islands.chunks[key]?.js[0]
+    if (url) table[`${prefix}${key}`] = url
+  }
+  return Object.keys(table).length ? table : undefined
+}
+
+/** The islands runtime of a fully hydrated page, `islands-runtime`, and the chunks of the foreign islands it rendered: preloads only, as the page's own entry runs. */
+export function foreignIslandAssets(
+  manifest: Manifest,
+  islands: NonNullable<Manifest["islands"]>,
+  keys: string[],
+  lazy: string[],
+) {
+  const runtime = islands.chunks[FOREIGN_RUNTIME]
+  const eager = keys.filter((key) => !lazy.includes(key)).flatMap((key) => islands.chunks[key] ?? [])
+  return {
+    entry: "",
+    js: chunkClosure(manifest, [...(runtime?.js ?? []), ...eager.flatMap((chunk) => chunk.js)]),
+    css: keys.flatMap((key) => islands.chunks[key]?.css ?? []),
+  }
+}
+
+const FOREIGN_RUNTIME = "islands-runtime"
