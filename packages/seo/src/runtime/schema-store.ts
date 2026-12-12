@@ -1,5 +1,6 @@
 import { siteConfigOf, canonicalURL } from "hamur/adapter"
 import type { AppContext, HeadEntry } from "hamur/app"
+import type { ResolvedConfig } from "hamur"
 import { buildGraph } from "../schema/graph.ts"
 import type { IdentityNode, SchemaNode } from "../schema.ts"
 
@@ -7,7 +8,7 @@ export interface SchemaOrgRuntime {
   enabled: boolean
   identity: IdentityNode | null
   baseURL: string
-  trailingSlash: "ignore" | "redirect" | "always" | "strict"
+  trailingSlash: ResolvedConfig["app"]["trailingSlash"]
   /** Route name → the string-literal `meta.title` of its page, read at build. */
   titles: Record<string, string>
 }

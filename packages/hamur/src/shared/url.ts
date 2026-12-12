@@ -6,6 +6,10 @@ export function stripBase(pathname: string, baseURL: string): string | undefined
   return pathname.startsWith(`${base}/`) ? pathname.slice(base.length) : undefined
 }
 
+/** The values of `app.trailingSlash`. */
+export const TRAILING_SLASH = ["ignore", "redirect", "always", "strict"] as const
+export type TrailingSlash = (typeof TRAILING_SLASH)[number]
+
 /** `pathname` with the slash `app.trailingSlash: "always"` wants, or undefined for the root, a file-like path, `/_hamur/` and a path that has it. */
 export function slashForm(pathname: string, baseURL: string): string | undefined {
   const path = stripBase(pathname, baseURL)

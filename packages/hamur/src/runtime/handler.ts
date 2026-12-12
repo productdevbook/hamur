@@ -404,7 +404,14 @@ import {
   type CachedHandler,
 } from "./handler/cache.ts"
 import { rerouteInput } from "../shared/reroute.ts"
-import { redirectTarget, rewriteTarget, setLinkProtocols, slashForm, stripBase } from "../shared/url.ts"
+import {
+  redirectTarget,
+  rewriteTarget,
+  setLinkProtocols,
+  slashForm,
+  stripBase,
+  type TrailingSlash,
+} from "../shared/url.ts"
 import { SECURITY_HEADERS } from "../config/defaults.ts"
 import { errorDocument } from "./error-page.ts"
 import { clearMemo, requestMemo } from "../server/memo.ts"
@@ -698,7 +705,7 @@ export interface AppHandlerOptions {
   resourceInfo?: ResourceInfo
   /** `hamur dev` only: exporters added to the tracer when tracing is on. */
   spanExporters?: SpanExporter[]
-  trailingSlash?: "ignore" | "redirect" | "always" | "strict"
+  trailingSlash?: TrailingSlash
   /** Config `app.origin`: the public origin; `HAMUR_ORIGIN` replaces it at start. */
   origin?: string
   /** Config `app.caseSensitive`: `false` matches the static text of page paths in any case and redirects to the lower-case path. */

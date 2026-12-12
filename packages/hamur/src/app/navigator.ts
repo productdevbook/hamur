@@ -122,7 +122,15 @@ import {
   type RouterErrorHandler,
 } from "./router-api.ts"
 import { MalformedPathError, parsePattern } from "../router/index.ts"
-import { appTarget, externalTargetError, isExternal, rewriteTarget, slashForm, stripBase } from "../shared/url.ts"
+import {
+  appTarget,
+  externalTargetError,
+  isExternal,
+  rewriteTarget,
+  slashForm,
+  stripBase,
+  type TrailingSlash,
+} from "../shared/url.ts"
 import { rewriteQuery } from "../shared/rewrite-query.ts"
 import {
   boundaryCatch,
@@ -392,7 +400,7 @@ export interface NavigatorOptions {
   /** `#hamur/client-paths`: URLs the server answers, which stay normal browser loads. */
   paths?: ClientPaths
   /** `app.trailingSlash`: with `"redirect"` a navigation to `/about/` goes to `/about` when that form matches a page. */
-  trailingSlash?: "ignore" | "redirect" | "always" | "strict"
+  trailingSlash?: TrailingSlash
   /** The history the navigator reads and writes; without it the browser's, with the document's events. */
   history?: SessionHistory
   /** Config `appId`, default the build's; names the history key fields, and any other than `"hamur"` keeps the navigator to `root`. */

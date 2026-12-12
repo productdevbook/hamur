@@ -1,9 +1,10 @@
 import type { SiteConfig } from "../shared/site.ts"
+import type { TrailingSlash } from "../shared/url.ts"
 import type { Head, HeadEntry, HeadInput } from "./head.ts"
 
 export interface SiteHeadPage {
   baseURL: string
-  trailingSlash?: "ignore" | "redirect" | "always" | "strict"
+  trailingSlash?: TrailingSlash
   pathname: string
   search: string
   error?: boolean
