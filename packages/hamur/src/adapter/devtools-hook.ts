@@ -53,7 +53,7 @@ export function installDevtoolsHook<A extends AdapterClientEntry>(adapter: A): A
         }
       },
       pending() {
-        const state = shown?.navigator.get()
+        const state = shown?.navigator.peek()
         return state?.state === "loading" || state?.revalidation === "loading"
       },
       navigate(path) {

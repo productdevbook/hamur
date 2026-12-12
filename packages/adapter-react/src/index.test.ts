@@ -1558,7 +1558,7 @@ test("a kept page keeps its state in a hidden Activity across /a → /b → /a a
   })
 })
 
-test("useSnapshot restores a client-only and a lazy key that register after a reload; Link with state keeps the app's object and callback refs", async () => {
+test("useSnapshot restores a client-only and a lazy key that register after a reload; Link with state keeps the app's object and callback refs; in the browser useNavigation().pending counts as a read and its state, a Link and useLinkStatus() do not", async () => {
   const run = Bun.spawn(["bun", join(import.meta.dir, "test/navigation-client.ts")], { stdout: "pipe", stderr: "pipe" })
   const [out, err, code] = await Promise.all([
     new Response(run.stdout).text(),
@@ -1573,6 +1573,7 @@ test("useSnapshot restores a client-only and a lazy key that register after a re
     objectRef: "A",
     objectState: { from: "list" },
     callbackRef: ["a", null],
+    pendingRead: { state: false, pending: true },
   })
 })
 
