@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { OVERLAY_HOOK_SCRIPT } from "../packages/hamur/src/dev/overlay.ts"
 import { freePort, linkPackages, writeDoorFiles } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let root: string
@@ -38,8 +39,7 @@ beforeAll(async () => {
 }, 40_000)
 
 afterAll(async () => {
-  proc?.kill("SIGTERM")
-  await proc?.exited
+  if (proc) await stopProcess(proc)
   await rm(root, { recursive: true, force: true })
 })
 

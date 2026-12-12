@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { createApp, type FakeApp } from "./utils/app.ts"
 import { diagnostic } from "../packages/hamur/src/shared/diagnostics.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const WRANGLER = process.env.HAMUR_TEST_WRANGLER
@@ -44,8 +45,7 @@ async function startDev(root: string): Promise<{ origin: string; log: () => stri
     })()
   }
   stops.push(async () => {
-    child.kill()
-    await child.exited
+    await stopProcess(child)
   })
   const deadline = Date.now() + 60_000
   while (Date.now() < deadline) {

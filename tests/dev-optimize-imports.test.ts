@@ -5,6 +5,7 @@ import { dirname, join } from "node:path"
 import { clientBundle } from "./utils/dev.ts"
 import { freePort, linkPackages } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const REPO = join(import.meta.dir, "..")
 const CLI = join(REPO, "packages/hamur/bin/hamur.ts")
@@ -14,8 +15,7 @@ let output = ""
 
 afterEach(async () => {
   for (const proc of procs.splice(0)) {
-    proc.kill("SIGTERM")
-    await proc.exited
+    await stopProcess(proc)
   }
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true })
 })

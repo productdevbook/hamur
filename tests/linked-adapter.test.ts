@@ -9,6 +9,7 @@ import { freePort } from "./utils/app.ts"
 import { clientBundle } from "./utils/dev.ts"
 import { track } from "./utils/processes.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const REPO = join(import.meta.dir, "..")
 const CLI = join(REPO, "packages/hamur/bin/hamur.ts")
@@ -138,8 +139,7 @@ describe("hamur dev with a linked react adapter", () => {
   }, 40_000)
 
   afterAll(async () => {
-    proc?.kill("SIGTERM")
-    await proc?.exited
+    if (proc) await stopProcess(proc)
     await rm(root, { recursive: true, force: true })
   })
 

@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { importsMatch, importsPlugin, mapImport, type ScopeCache } from "./imports.ts"
+import { trackDirectory } from "../../../../tests/utils/processes.ts"
 
 type Callback = (args: { path: string; importer: string; kind: string }) => { path: string } | undefined
 
@@ -23,7 +24,7 @@ function rules(root: string) {
 }
 
 function project() {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "hamur-imports-")))
+  const root = realpathSync(trackDirectory(mkdtempSync(join(tmpdir(), "hamur-imports-"))))
   for (const dir of ["app/styles", "app/pages", "shared", "node_modules/pkg", "layer/app", "layer/lib"])
     mkdirSync(join(root, dir), { recursive: true })
   writeFileSync(
