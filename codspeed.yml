@@ -1,0 +1,9 @@
+benchmarks:
+  - name: build
+    exec: bun packages/hamur/bin/hamur.ts build bench/.work/codspeed/build --preset bun --force
+  - name: render
+    exec: bun bench/codspeed/render.ts
+  - name: router
+    exec: bun bench/codspeed/router.ts
+  - name: payload
+    exec: bun bench/codspeed/payload.ts
