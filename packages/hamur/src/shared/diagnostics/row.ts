@@ -9,3 +9,8 @@ export interface DiagnosticRow {
   readonly fix: string
   readonly retired?: true
 }
+
+type Intersection<T> = (T extends unknown ? (value: T) => void : never) extends (value: infer I) => void ? I : never
+
+/** Called as `/* @__PURE__ *\/ join(…)`, so a build that uses no row drops the table. */
+export const join = <T extends object[]>(...blocks: T): Intersection<T[number]> => Object.assign({}, ...blocks)

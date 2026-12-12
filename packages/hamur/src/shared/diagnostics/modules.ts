@@ -1,3 +1,4 @@
+import { join } from "./row.ts"
 import { DIAGNOSTICS as alpine } from "./alpine.ts"
 import { DIAGNOSTICS as auth } from "./auth.ts"
 import { DIAGNOSTICS as blob } from "./blob.ts"
@@ -18,24 +19,24 @@ import { DIAGNOSTICS as mail } from "./mail.ts"
 import { DIAGNOSTICS as notifications } from "./notifications.ts"
 import { DIAGNOSTICS as tailwind } from "./tailwind.ts"
 
-export const MODULES = {
-  ...alpine,
-  ...auth,
-  ...blob,
-  ...content,
-  ...css,
-  ...db,
-  ...devtools,
-  ...fonts,
-  ...i18n,
-  ...icon,
-  ...image,
-  ...ogImage,
-  ...pwa,
-  ...scripts,
-  ...seo,
-  ...viteCompat,
-  ...mail,
-  ...notifications,
-  ...tailwind,
-}
+export const MODULES = /* @__PURE__ */ join(
+  alpine,
+  auth,
+  blob,
+  content,
+  css,
+  db,
+  devtools,
+  fonts,
+  i18n,
+  icon,
+  image,
+  ogImage,
+  pwa,
+  scripts,
+  seo,
+  viteCompat,
+  mail,
+  notifications,
+  tailwind,
+)
