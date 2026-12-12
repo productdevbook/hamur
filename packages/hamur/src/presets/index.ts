@@ -234,9 +234,44 @@ const SERVER_MAPS_NONE: ServerSourcemap = { default: "none", ships: false }
 const VERCEL_MAPS = (options: ResolvedConfig): ServerSourcemap =>
   options.vercel?.runtime === "edge" ? SERVER_MAPS_NONE : SERVER_MAPS_OFF
 
-const BUILT_IN: PresetInput[] = [
+/** A marker of the build's environment that selects a preset; `env` ending in `*` is a prefix, `value` must equal the variable, `also` names a second variable that must be non-empty. */
+interface DetectionMarker {
+  env: string
+  value?: string
+  also?: string
+  /** The preset whose marker this one is tried before, where the table order differs from the rows' order. */
+  before?: string
+}
+
+/** A built-in driver of `hamur/storage` a preset runs, and the names besides the preset that share its row (`vercel-edge` runs where `vercel` does). */
+interface StorageFact {
+  driver: string
+  also?: string[]
+}
+
+/** What a built-in preset states of itself beside its `Preset` fields. */
+interface PresetFacts {
+  /** The markers that select the preset; none where only `preset` or `--preset` chooses it. */
+  detect: DetectionMarker[]
+  /** The drivers that do not run everywhere and run on this preset. */
+  storage: StorageFact[]
+  /** Whether the preset runs `scheduledTasks`. */
+  schedule: boolean
+}
+
+export type BuiltInRow = PresetInput & PresetFacts
+
+/** The name a `vercel` build with Edge Functions goes by in the storage lists below; it is no preset. */
+export const VERCEL_EDGE = "vercel-edge"
+
+const drivers = (...names: string[]): StorageFact[] => names.map((driver) => ({ driver }))
+
+export const BUILT_IN: BuiltInRow[] = [
   {
     name: "bun",
+    detect: [],
+    storage: drivers("fs", "redis", "sqlite"),
+    schedule: true,
     runtime: "bun",
     lifetime: "process",
     startup: "load",
@@ -251,6 +286,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "node",
+    detect: [],
+    storage: drivers("fs", "redis"),
+    schedule: true,
     runtime: "node",
     lifetime: "process",
     startup: "load",
@@ -265,6 +303,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "static",
+    detect: [],
+    storage: drivers("fs", "redis", "sqlite"),
+    schedule: false,
     runtime: "static",
     lifetime: "process",
     startup: "load",
@@ -280,6 +321,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "vercel",
+    detect: [{ env: "VERCEL" }],
+    storage: [...drivers("vercel-runtime-cache"), { driver: "vercel-blob", also: [VERCEL_EDGE] }],
+    schedule: true,
     runtime: "vercel",
     lifetime: "request",
     startup: "request",
@@ -303,6 +347,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "vercel-static",
+    detect: [],
+    storage: [],
+    schedule: false,
     runtime: "static",
     lifetime: "process",
     startup: "load",
@@ -320,6 +367,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "netlify",
+    detect: [{ env: "NETLIFY" }],
+    storage: drivers("netlify-blobs"),
+    schedule: true,
     runtime: "netlify",
     lifetime: "request",
     startup: "request",
@@ -339,6 +389,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "netlify-static",
+    detect: [],
+    storage: [],
+    schedule: false,
     runtime: "static",
     lifetime: "process",
     startup: "load",
@@ -356,6 +409,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "netlify-edge",
+    detect: [],
+    storage: [],
+    schedule: false,
     runtime: "netlify-edge",
     lifetime: "request",
     startup: "request",
@@ -379,6 +435,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "cloudflare",
+    detect: [{ env: "WORKERS_CI" }],
+    storage: drivers("redis", "cloudflare-kv", "cloudflare-r2", "cloudflare-cache"),
+    schedule: true,
     runtime: "cloudflare",
     lifetime: "request",
     startup: "request",
@@ -402,6 +461,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "cloudflare-pages",
+    detect: [{ env: "CF_PAGES" }],
+    storage: drivers("redis", "cloudflare-kv", "cloudflare-r2", "cloudflare-cache"),
+    schedule: false,
     runtime: "cloudflare",
     lifetime: "request",
     startup: "request",
@@ -419,6 +481,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "cloudflare-pages-static",
+    detect: [],
+    storage: [],
+    schedule: false,
     runtime: "static",
     lifetime: "process",
     startup: "load",
@@ -436,6 +501,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "cloudflare-static",
+    detect: [],
+    storage: [],
+    schedule: false,
     runtime: "static",
     lifetime: "process",
     startup: "load",
@@ -453,6 +521,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "standard",
+    detect: [],
+    storage: [],
+    schedule: false,
     runtime: "standard",
     lifetime: "process",
     startup: "request",
@@ -467,6 +538,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "node-middleware",
+    detect: [],
+    storage: [],
+    schedule: false,
     runtime: "node-middleware",
     lifetime: "process",
     startup: "request",
@@ -481,6 +555,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "aws-lambda",
+    detect: [],
+    storage: [],
+    schedule: false,
     runtime: "aws-lambda",
     lifetime: "request",
     startup: "request",
@@ -501,6 +578,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "lambda-edge",
+    detect: [],
+    storage: [],
+    schedule: false,
     runtime: "lambda-edge",
     lifetime: "request",
     startup: "request",
@@ -521,6 +601,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "aws-amplify",
+    detect: [{ env: "AWS_APP_ID" }],
+    storage: [],
+    schedule: false,
     runtime: "aws-amplify",
     lifetime: "process",
     startup: "load",
@@ -541,6 +624,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "azure-swa",
+    detect: [{ env: "INPUT_AZURE_STATIC_WEB_APPS_API_TOKEN" }],
+    storage: [],
+    schedule: false,
     runtime: "azure",
     lifetime: "request",
     startup: "request",
@@ -557,6 +643,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "azure-functions",
+    detect: [],
+    storage: [],
+    schedule: false,
     runtime: "azure",
     lifetime: "request",
     startup: "request",
@@ -572,6 +661,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "edgeone-pages",
+    detect: [{ env: "EO_PAGES_CI" }],
+    storage: [],
+    schedule: false,
     runtime: "edgeone-pages",
     lifetime: "request",
     startup: "request",
@@ -586,6 +678,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "zeabur",
+    detect: [{ env: "ZEABUR" }],
+    storage: [],
+    schedule: false,
     runtime: "zeabur",
     lifetime: "request",
     startup: "request",
@@ -600,6 +695,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "zeabur-static",
+    detect: [],
+    storage: [],
+    schedule: false,
     runtime: "static",
     lifetime: "process",
     startup: "load",
@@ -616,6 +714,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "stormkit",
+    detect: [{ env: "STORMKIT" }],
+    storage: [],
+    schedule: false,
     runtime: "stormkit",
     lifetime: "request",
     startup: "request",
@@ -630,6 +731,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "zephyr",
+    detect: [{ env: "ZEPHYR_*" }],
+    storage: [],
+    schedule: false,
     runtime: "zephyr",
     lifetime: "process",
     startup: "request",
@@ -643,6 +747,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "firebase-app-hosting",
+    detect: [{ env: "FIREBASE_APP_HOSTING", before: "edgeone-pages" }],
+    storage: [],
+    schedule: false,
     runtime: "node",
     lifetime: "process",
     startup: "load",
@@ -658,6 +765,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "iis-node",
+    detect: [],
+    storage: [],
+    schedule: false,
     runtime: "node",
     lifetime: "process",
     startup: "load",
@@ -673,6 +783,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "iis-handler",
+    detect: [],
+    storage: [],
+    schedule: false,
     runtime: "node",
     lifetime: "process",
     startup: "load",
@@ -688,6 +801,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "github-pages",
+    detect: [{ env: "GITHUB_PAGES", also: "GITHUB_ACTIONS" }],
+    storage: [],
+    schedule: false,
     runtime: "static",
     lifetime: "process",
     startup: "load",
@@ -703,6 +819,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "gitlab-pages",
+    detect: [],
+    storage: [],
+    schedule: false,
     runtime: "static",
     lifetime: "process",
     startup: "load",
@@ -718,6 +837,9 @@ const BUILT_IN: PresetInput[] = [
   },
   {
     name: "bun-compile",
+    detect: [],
+    storage: [],
+    schedule: false,
     runtime: "bun",
     lifetime: "process",
     startup: "load",
@@ -734,41 +856,41 @@ const BUILT_IN: PresetInput[] = [
 ]
 
 /** The built-in presets, each checked by `definePreset` as a third-party one is. */
-export const PRESETS: Preset[] = BUILT_IN.map((preset) => definePreset(preset))
+export const PRESETS: Preset[] = BUILT_IN.map(({ detect, storage, schedule, ...preset }) => definePreset(preset))
 
-/** A marker row; `env` ending in `*` is a prefix, `value` must equal the variable, `also` names a second variable that must be non-empty. */
-interface DetectionRow {
+/** A marker with the preset it selects. */
+interface DetectionRow extends DetectionMarker {
   preset: string
-  env: string
-  value?: string
-  also?: string
+}
+
+/** The host aliases of `node` and what the build logs for each. */
+const ALIASES: Record<
+  string,
+  Pick<Preset, "finalize"> & Partial<Pick<Preset, "features">> & { detect: DetectionMarker[] }
+> = {
+  render: { detect: [{ env: "RENDER" }], finalize: finalizeHost("render") },
+  koyeb: { detect: [{ env: "KOYEB_APP_NAME" }], finalize: finalizeHost("koyeb") },
+  heroku: {
+    detect: [{ env: "DYNO" }],
+    finalize: finalizeHost("heroku", "Add to Procfile: web: node .output/server/index.mjs"),
+  },
+  cleavr: { detect: [{ env: "CLEAVR" }], finalize: finalizeHost("cleavr") },
+  flightcontrol: { detect: [{ env: "FLIGHTCONTROL" }], finalize: finalizeHost("flightcontrol") },
+  upsun: { detect: [{ env: "PLATFORM_APPLICATION_NAME" }], finalize: finalizeHost("upsun") },
+  zerops: { detect: [{ env: "ZEROPS_PROJECT_ID" }], finalize: finalizeHost("zerops") },
+  alwaysdata: { detect: [{ env: "ALWAYSDATA_HTTPD_PORT" }], finalize: finalizeHost("alwaysdata") },
+  digitalocean: { detect: [{ env: "APP_PLATFORM" }], finalize: finalizeHost("digitalocean") },
+  "cloud-run": { detect: [{ env: "K_SERVICE" }], finalize: finalizeCloudRun, features: row("S - S - - S -") },
 }
 
 /** The one table that picks a preset from the build's environment; the first row that matches wins, platform presets before host aliases. */
 export const DETECTION: DetectionRow[] = [
-  { env: "VERCEL", preset: "vercel" },
-  { env: "NETLIFY", preset: "netlify" },
-  { env: "WORKERS_CI", preset: "cloudflare" },
-  { env: "CF_PAGES", preset: "cloudflare-pages" },
-  { env: "AWS_APP_ID", preset: "aws-amplify" },
-  { env: "INPUT_AZURE_STATIC_WEB_APPS_API_TOKEN", preset: "azure-swa" },
-  { env: "FIREBASE_APP_HOSTING", preset: "firebase-app-hosting" },
-  { env: "EO_PAGES_CI", preset: "edgeone-pages" },
-  { env: "ZEABUR", preset: "zeabur" },
-  { env: "STORMKIT", preset: "stormkit" },
-  { env: "ZEPHYR_*", preset: "zephyr" },
-  { env: "GITHUB_PAGES", also: "GITHUB_ACTIONS", preset: "github-pages" },
-  { env: "RENDER", preset: "render" },
-  { env: "KOYEB_APP_NAME", preset: "koyeb" },
-  { env: "DYNO", preset: "heroku" },
-  { env: "CLEAVR", preset: "cleavr" },
-  { env: "FLIGHTCONTROL", preset: "flightcontrol" },
-  { env: "PLATFORM_APPLICATION_NAME", preset: "upsun" },
-  { env: "ZEROPS_PROJECT_ID", preset: "zerops" },
-  { env: "ALWAYSDATA_HTTPD_PORT", preset: "alwaysdata" },
-  { env: "APP_PLATFORM", preset: "digitalocean" },
-  { env: "K_SERVICE", preset: "cloud-run" },
-]
+  ...BUILT_IN.flatMap((preset) => preset.detect.map((marker) => ({ ...marker, preset: preset.name }))),
+  ...Object.entries(ALIASES).flatMap(([name, alias]) => alias.detect.map((marker) => ({ ...marker, preset: name }))),
+].flatMap((row, _, rows) => {
+  if (row.before) return []
+  return [...rows.filter(({ before }) => before === row.preset).map(({ before, ...moved }) => moved), row]
+})
 
 function matches(row: DetectionRow, env: Record<string, string | undefined>): boolean {
   if (row.also && !env[row.also]) return false
@@ -777,20 +899,6 @@ function matches(row: DetectionRow, env: Record<string, string | undefined>): bo
     return Object.entries(env).some(([key, value]) => key.startsWith(prefix) && !!value)
   }
   return row.value === undefined ? !!env[row.env] : env[row.env] === row.value
-}
-
-/** The host aliases of `node` and what the build logs for each. */
-const ALIASES: Record<string, Pick<Preset, "finalize"> & Partial<Pick<Preset, "features">>> = {
-  render: { finalize: finalizeHost("render") },
-  koyeb: { finalize: finalizeHost("koyeb") },
-  heroku: { finalize: finalizeHost("heroku", "Add to Procfile: web: node .output/server/index.mjs") },
-  cleavr: { finalize: finalizeHost("cleavr") },
-  flightcontrol: { finalize: finalizeHost("flightcontrol") },
-  upsun: { finalize: finalizeHost("upsun") },
-  zerops: { finalize: finalizeHost("zerops") },
-  alwaysdata: { finalize: finalizeHost("alwaysdata") },
-  digitalocean: { finalize: finalizeHost("digitalocean") },
-  "cloud-run": { finalize: finalizeCloudRun, features: row("S - S - - S -") },
 }
 
 /** The names of the host aliases of `node`. */
@@ -857,7 +965,10 @@ export const presetSource = (name: string): string | undefined => LOADED.get(nam
 
 /** The preset or host alias `name`, a built-in one or one `loadPreset` loaded; `undefined` for any other name. */
 export function findPreset(name: string): Preset | undefined {
-  if (Object.hasOwn(ALIASES, name)) return { ...findPreset("node")!, alias: name, ...ALIASES[name] }
+  if (Object.hasOwn(ALIASES, name)) {
+    const { finalize, features } = ALIASES[name]!
+    return { ...findPreset("node")!, alias: name, ...(finalize ? { finalize } : {}), ...(features ? { features } : {}) }
+  }
   return PRESETS.find((candidate) => candidate.name === name) ?? LOADED.get(name)?.preset
 }
 
@@ -972,29 +1083,27 @@ export function generatePreset(selected: string): string {
   return findPreset(selected)?.prerender ? selected : "static"
 }
 
-/** The name a `vercel` build with Edge Functions goes by in the storage lists below; it is no preset. */
-export const VERCEL_EDGE = "vercel-edge"
 const EVERYWHERE = [...PRESETS.map((preset) => preset.name), VERCEL_EDGE]
+
+/** The built-in storage drivers that run on every preset. */
+const EVERYWHERE_DRIVERS = ["memory", "s3", "azure-blob", "planetscale", "overlay", "null", "github", "http"]
+
+/** The names whose row lists `driver`; `static`, which has no server, comes last. */
+function storageHosts(driver: string): string[] {
+  return BUILT_IN.flatMap((preset) =>
+    preset.storage.filter((fact) => fact.driver === driver).flatMap((fact) => [preset.name, ...(fact.also ?? [])]),
+  ).sort((a, b) => Number(a === "static") - Number(b === "static"))
+}
 
 /** The built-in storage drivers and the presets their `hamur/storage` functions list; where each runs is `STORAGE_TRAITS`. */
 export const STORAGE_PRESETS: Record<string, string[]> = {
-  memory: EVERYWHERE,
-  fs: ["bun", "node", "static"],
-  redis: ["bun", "node", "cloudflare", "cloudflare-pages", "static"],
-  s3: EVERYWHERE,
-  sqlite: ["bun", "static"],
-  "cloudflare-kv": ["cloudflare", "cloudflare-pages"],
-  "cloudflare-r2": ["cloudflare", "cloudflare-pages"],
-  "cloudflare-cache": ["cloudflare", "cloudflare-pages"],
-  "netlify-blobs": ["netlify"],
-  "vercel-blob": ["vercel", VERCEL_EDGE],
-  "vercel-runtime-cache": ["vercel"],
-  "azure-blob": EVERYWHERE,
-  planetscale: EVERYWHERE,
-  overlay: EVERYWHERE,
-  null: EVERYWHERE,
-  github: EVERYWHERE,
-  http: EVERYWHERE,
+  ...Object.fromEntries(EVERYWHERE_DRIVERS.map((driver) => [driver, EVERYWHERE])),
+  ...Object.fromEntries(
+    [...new Set(BUILT_IN.flatMap((preset) => preset.storage.map((fact) => fact.driver)))].map((driver) => [
+      driver,
+      storageHosts(driver),
+    ]),
+  ),
 }
 
 /** What the storage rule reads of the preset, with `serverTarget` as the build resolves it. */
@@ -1039,7 +1148,7 @@ export function overlayLayers(mount: StorageMount, label = ""): Array<StorageMou
 }
 
 /** The presets that run `scheduledTasks`. */
-export const SCHEDULE_PRESETS = ["bun", "node", "vercel", "netlify", "cloudflare"]
+export const SCHEDULE_PRESETS = BUILT_IN.filter((preset) => preset.schedule).map((preset) => preset.name)
 
 const PASSWORD = join(DIR, "../server/password")
 

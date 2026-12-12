@@ -9,7 +9,17 @@ import { loadConfig } from "../config/load.ts"
 import type { HamurContext } from "../build/context.ts"
 import type { StorageMount } from "../config/types.ts"
 import { defineStorageDriver, fs, memory, nullDriver, overlay, redis, s3, sqlite } from "../storage/index.ts"
-import { checkPreset, DETECTION, getPreset, PRESETS, runtimeName, selectPreset } from "./index.ts"
+import {
+  BUILT_IN,
+  checkPreset,
+  DETECTION,
+  getPreset,
+  PRESETS,
+  runtimeName,
+  SCHEDULE_PRESETS,
+  selectPreset,
+  STORAGE_PRESETS,
+} from "./index.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
 
 const apps: FakeApp[] = []
@@ -196,6 +206,26 @@ describe("selectPreset", () => {
     expect(() => getPreset("nope")).toThrow(
       'Unknown preset "nope". Known: bun, node, static, vercel, vercel-static, netlify, netlify-static, netlify-edge, cloudflare, cloudflare-pages, cloudflare-pages-static, cloudflare-static, standard, node-middleware, aws-lambda, lambda-edge, aws-amplify, azure-swa, azure-functions, edgeone-pages, zeabur, zeabur-static, stormkit, zephyr, firebase-app-hosting, iis-node, iis-handler, github-pages, gitlab-pages, bun-compile, render, koyeb, heroku, cleavr, flightcontrol, upsun, zerops, alwaysdata, digitalocean, cloud-run',
     )
+  })
+})
+
+describe("the rows of BUILT_IN", () => {
+  test("every row states the same members, and the lists derived from them are the ones the presets ran on", () => {
+    for (const row of BUILT_IN) {
+      const missing = ["detect", "storage", "schedule"].filter((member) => !(member in row))
+      expect({ preset: row.name, missing }).toEqual({ preset: row.name, missing: [] })
+    }
+    for (const preset of PRESETS)
+      expect(["detect", "storage", "schedule"].some((member) => member in preset)).toBe(false)
+    expect(SCHEDULE_PRESETS).toEqual(["bun", "node", "vercel", "netlify", "cloudflare"])
+    expect(STORAGE_PRESETS.fs).toEqual(["bun", "node", "static"])
+    expect(STORAGE_PRESETS.redis).toEqual(["bun", "node", "cloudflare", "cloudflare-pages", "static"])
+    expect(STORAGE_PRESETS.sqlite).toEqual(["bun", "static"])
+    expect(STORAGE_PRESETS["vercel-blob"]).toEqual(["vercel", "vercel-edge"])
+    expect(STORAGE_PRESETS["vercel-runtime-cache"]).toEqual(["vercel"])
+    expect(STORAGE_PRESETS["cloudflare-kv"]).toEqual(["cloudflare", "cloudflare-pages"])
+    expect(STORAGE_PRESETS["netlify-blobs"]).toEqual(["netlify"])
+    expect(STORAGE_PRESETS.memory).toContain("vercel-edge")
   })
 })
 
