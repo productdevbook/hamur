@@ -33,7 +33,7 @@ import {
 const PASSWORD = join(import.meta.dir, "../server/password")
 
 /** What the storage rule reads of the preset, with `serverTarget` as the build resolves it. */
-type StorageTraits = Pick<Preset, "lifetime" | "serverTarget" | "runtime">
+export type StorageTraits = Pick<Preset, "lifetime" | "serverTarget" | "runtime">
 
 const onCloudflare = (preset: StorageTraits) => preset.runtime === "cloudflare"
 

@@ -1212,4 +1212,5 @@ export const STORAGE_PRESETS: Record<string, string[]> = {
 /** The presets that run `scheduledTasks`. */
 export const SCHEDULE_PRESETS = BUILT_IN.filter((preset) => preset.schedule).map((preset) => preset.name)
 
+import type { StorageTraits } from "./check.ts"
 export { checkPreset, exportsMetrics, overlayLayers, passwordEntry, passwordHashProblem } from "./check.ts"
