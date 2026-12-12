@@ -514,15 +514,20 @@ test("at idle the graph is imported and its chunks are linked in __hamur_render'
   expect(appended.map((link) => link.href)).toEqual(trigger.slice(1))
 })
 
-test("the render walk links nothing without the attribute, with a null graph or for a name the graph lacks", async () => {
+test("the render walk links nothing without the attribute or with a null graph, and a name the graph lacks adds nothing to the entry's slot", async () => {
   const graph = graphFile()
+  const folder = graph.slice(0, graph.lastIndexOf("/") + 1)
   startTrigger(NAME, entry().url, "/docs/", null, [{ url: graph }], null, graph)
   render(["guide"])
   startTrigger(NAME, entry().url, "/docs/", null, [{ url: graph }], null, null)
+  await idleWalk()
+  expect(new Set(appended.map((link) => link.href))).toEqual(new Set([graph]))
+  appended = []
+  idles = []
   render(["missing"])
   startTrigger(NAME, entry().url, "/docs/", null, [{ url: graph }], null, graph)
   await idleWalk()
-  expect(new Set(appended.map((link) => link.href))).toEqual(new Set([graph]))
+  expect(appended.map((link) => link.href)).toEqual([graph, `${folder}fe.js`])
 })
 
 test("a failing graph import links nothing more and throws nothing", async () => {
