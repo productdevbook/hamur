@@ -19,6 +19,8 @@ export interface Segment {
 
 export interface BuildState {
   segments: Map<string, Segment>
+  /** The optimizer's module of each file it split, by absolute path: the `qrl` of each segment and the export that holds it. */
+  files: Map<string, string>
 }
 
 type Side = Pick<AdapterBuildContext, "buildDir" | "target" | "dev">
@@ -31,7 +33,7 @@ const keyOf = ({ buildDir, target, dev }: Side): string => `${buildDir}\0${targe
 
 /** A new table for one build side; `plugins(ctx)` starts each build with it. */
 export function freshState(ctx: Side): BuildState {
-  const state: BuildState = { segments: new Map() }
+  const state: BuildState = { segments: new Map(), files: new Map() }
   states.set(keyOf(ctx), state)
   return state
 }

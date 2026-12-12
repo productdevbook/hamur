@@ -6909,6 +6909,71 @@ describe("a resumable adapter's document", () => {
       })
     })
 
+    describe("with render imports", () => {
+      const ATTRIBUTE = /<script(?: nonce="[^"]+")? data-hamur-render="([^"]*)">/
+      const keysOf = (text: string) => {
+        const found = ATTRIBUTE.exec(text)
+        return found ? (JSON.parse(found[1]!.replaceAll("&quot;", '"')) as string[]) : undefined
+      }
+      const preloading = (options: Partial<Parameters<typeof createAppHandler>[0]> = {}) =>
+        graphHandler({ renderPreload: true, ...options })
+
+      test("the trigger's tag lists the chain, the app root and the layout, and its call passes the graph's URL last", async () => {
+        const text = await (
+          await preloading({
+            routes: [
+              {
+                ...route("docs", "/docs"),
+                component: async () => ({ default: "docs", meta: { layout: "guide" } }) as PageModule,
+              },
+            ],
+            layouts: { guide: async () => ({ default: "guide" }) },
+          }).fetch(html("/docs"))
+        ).text()
+        expect(keysOf(text)).toEqual(["docs", "app:root", "layout:guide"])
+        expect(text).toContain(`[{"url":"/_hamur/e.js"},{"url":"/_hamur/g.js"}],null,"/_hamur/g.js")</script>`)
+      })
+
+      test("two pages' trigger scripts have one text and one hash", async () => {
+        const handler = preloading({
+          server: { csp: resolveCsp({ mode: "hash" }) },
+          routes: [
+            { ...route("index", "/"), component: async () => ({ default: "index" }) as PageModule },
+            { ...route("about", "/about"), component: async () => ({ default: "about" }) as PageModule },
+          ],
+        })
+        const [one, two] = await Promise.all([handler.fetch(html("/")), handler.fetch(html("/about"))])
+        const script = (text: string) => /data-hamur-render="[^"]*">([^<]*)<\/script>/.exec(text)![1]!
+        const [first, second] = [await one.text(), await two.text()]
+        expect(keysOf(first)).toEqual(["index", "app:root"])
+        expect(keysOf(second)).toEqual(["about", "app:root"])
+        expect(script(first)).toBe(script(second))
+        const hash = await cspHash(script(first))
+        expect(one.headers.get("content-security-policy")).toContain(hash)
+        expect(two.headers.get("content-security-policy")).toContain(hash)
+      })
+
+      test("is absent without render imports, with app.link.prefetch false and for an error document", async () => {
+        expect(keysOf(await (await graphHandler().fetch(html())).text())).toBeUndefined()
+        const off = await (await preloading({ link: { prefetch: false } }).fetch(html())).text()
+        expect(off).toContain("__hamur_start")
+        expect(keysOf(off)).toBeUndefined()
+        const failing = await preloading({
+          routes: [
+            {
+              ...route("index", "/"),
+              component: async () => {
+                throw createError({ status: 500, message: "down" })
+              },
+            },
+          ],
+          errorPage: () => "<h1>error</h1>",
+        }).fetch(html())
+        expect(failing.status).toBe(500)
+        expect(keysOf(await failing.text())).toBeUndefined()
+      })
+    })
+
     test("the core's early chunk importer follows the import map, before the payload, with the request's nonce or listed by its hash", async () => {
       const text = await (await graphHandler().fetch(html())).text()
       const map = text.indexOf('<script type="importmap">')

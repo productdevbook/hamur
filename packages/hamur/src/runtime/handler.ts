@@ -228,6 +228,7 @@ import { implicitTags } from "../server/cache-tag.ts"
 import { answerCors, corsHeaders, corsPlan } from "../server/cors.ts"
 import { createNonce, requestNonce } from "../server/csp.ts"
 import { cspHash, type CrossOrigin } from "../shared/csp.ts"
+import { renderKeys } from "../shared/render-keys.ts"
 import type { PubsubConfig, ResolvedCsp } from "../config/types.ts"
 import {
   cspHeaderName,
@@ -677,6 +678,8 @@ export interface AppHandlerOptions {
   startTrigger?: string
   /** The chunk specifiers of the files the client entry imports statically, and theirs, dependencies first; the start trigger preloads them with the entry and the chunk graph once the page is idle. */
   entryImports?: string[]
+  /** The adapter reports render imports (`Adapter.renderImports`): the start trigger also preloads the render closure of the page on screen once it is idle. */
+  renderPreload?: boolean
   /** The minified `earlyImport` of a resumed build: every document that runs scripts defines the chunk importer with it, after the import map, so a chunk that runs before the entry imports another. */
   earlyImport?: string
   /** The app's `package.json` name and version and Hamur's version, from the build. */
@@ -1192,6 +1195,7 @@ export function createAppHandler({
   resumes = false,
   startTrigger,
   entryImports = [],
+  renderPreload = false,
   earlyImport,
   resourceInfo = {},
   spanExporters = [],
@@ -1484,6 +1488,7 @@ export function createAppHandler({
       rootId,
       prefetchURLs.map((url) => (buildIntegrity?.[url] ? { url, integrity: buildIntegrity[url] } : { url })),
       crossOrigin,
+      renderPreload && prefetchURLs.length ? graphURL : undefined,
     )
   let triggerHash: Promise<string> | undefined
   const speculation = speculationRules
@@ -2573,7 +2578,15 @@ export function createAppHandler({
                   written,
                 ),
                 envScript(env, nonce, taintCheck(event, dev), appId),
-                triggered ? startTriggerScript(triggered, nonce) : entryScript(manifest.entry, nonce, subresources),
+                triggered
+                  ? startTriggerScript(
+                      triggered,
+                      nonce,
+                      renderPreload && prefetchURLs.length && !lost && !caught?.failure
+                        ? renderKeys(chain, layout)
+                        : undefined,
+                    )
+                  : entryScript(manifest.entry, nonce, subresources),
                 ...documentHead.bodyClose,
               ],
         ...(nonce ? { nonce } : {}),

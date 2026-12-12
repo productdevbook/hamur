@@ -376,7 +376,8 @@ export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
             `${path}: the default export of a Qwik ${kind} must be a component$ (found: ${found})`,
           )
       }
-      if (segments)
+      if (segments) {
+        state.files.set(id, parent.code)
         for (const module of output.modules) {
           if (!module.segment) continue
           const file = segmentPath(join(dirname(id), basename(module.path)))
@@ -390,6 +391,7 @@ export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
             parent: module.segment.parent,
           })
         }
+      }
       const core = CORE_DIST.test(id)
       if (devClient) {
         const app = !library && !id.startsWith(OWN_DIR + sep)
