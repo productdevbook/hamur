@@ -63,7 +63,7 @@ test.each([
   const { skip, tests } = selectChecks([path])
   expect(skip).toEqual(LIGHT)
   expect(tests).toContain("apps/web")
-  expect(tests).toContain("scripts/release.test.ts")
+  expect(tests).toContain("scripts/release.slow.test.ts")
   expect(tests).toContain("scripts/lib/roots.test.ts")
 })
 
@@ -87,7 +87,7 @@ test("a change to the large app's generator runs its tests in check and browser"
 
 test("a change to the tests runs every test and publishes no preview", () => {
   expect(selectChecks(["tests/browser/hmr.test.ts"])).toEqual({ skip: ["preview"], tests: [] })
-  expect(selectChecks(["tests/cli.test.ts", "README.md"])).toEqual({ skip: ["preview"], tests: [] })
+  expect(selectChecks(["tests/cli.slow.test.ts", "README.md"])).toEqual({ skip: ["preview"], tests: [] })
 })
 
 const TESTED: Job[] = ["static", "check", "packed", "workerd", "wrangler-dev", "conformance", "browser", "webkit"]

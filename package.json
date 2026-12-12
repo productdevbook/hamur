@@ -37,6 +37,7 @@
     "test:browser": "bun test --preload ./tests/browser/setup.ts tests/browser",
     "link": "bun scripts/link.ts",
     "docs:registry": "bun scripts/registry-pages.ts",
+    "check:changed": "bun scripts/check-changed.ts",
     "check:deps": "bun scripts/check-deps.ts",
     "check:esm": "bun scripts/check-esm.ts",
     "check:api-docs": "bun scripts/check-api-docs.ts",

@@ -247,7 +247,7 @@ The build reads the file and keeps only what is safe to put in a page: SVG 2's e
 
 ### Where these are tested
 
-- Queries and `build.assetsInclude`: `packages/hamur/src/build/query.test.ts`, `packages/hamur/src/build/assets.test.ts`, and the same values under `hamur dev` in `tests/dev.test.ts`.
+- Queries and `build.assetsInclude`: `packages/hamur/src/build/query.test.ts`, `packages/hamur/src/build/assets.test.ts`, and the same values under `hamur dev` in `tests/dev.slow.test.ts`.
 - `new URL`: `packages/hamur/src/build/asset-url.test.ts`, `packages/hamur/src/runtime/asset-base.test.ts`, and server HTML against the hydrated page in `tests/browser/asset-url.test.ts`.
 - Globs: `packages/hamur/src/build/glob.test.ts`, the dev refresh in `tests/dev-glob.test.ts`, and every overload under `tsc` in `tests/fixtures/typegen-html/app/globs.ts`.
 - Variable dynamic imports: `packages/hamur/src/build/dynamic-import.test.ts`, `tests/browser/dynamic-import.test.ts`.
