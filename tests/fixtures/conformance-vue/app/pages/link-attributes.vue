@@ -8,7 +8,7 @@ import { Link } from "@hamur/adapter-vue"
     <Link
       to="/about"
       replace
-      prefetch-on="visible"
+      prefetch-on="visibility"
       view-transition
       pending-class="busy"
       prefetched-class="ready"

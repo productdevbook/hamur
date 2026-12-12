@@ -8,7 +8,7 @@ export default component$(() => {
       <Link
         to="/about"
         replace
-        prefetchOn="visible"
+        prefetchOn="visibility"
         viewTransition
         pendingClass="busy"
         prefetchedClass="ready"

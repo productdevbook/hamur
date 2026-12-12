@@ -4,7 +4,7 @@ export default function Page(): string {
   return `<main><h1>Link attributes</h1>${Link({
     to: "/about",
     replace: true,
-    prefetchOn: "visible",
+    prefetchOn: "visibility",
     viewTransition: true,
     pendingClass: "busy",
     prefetchedClass: "ready",

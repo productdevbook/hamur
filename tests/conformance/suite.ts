@@ -501,7 +501,7 @@ function pages(library: string) {
         const expected = linkAttributes({
           href: "/about",
           replace: true,
-          prefetchOn: "visible",
+          prefetchOn: "visibility",
           viewTransition: true,
           pendingClass: "busy",
           prefetchedClass: "ready",

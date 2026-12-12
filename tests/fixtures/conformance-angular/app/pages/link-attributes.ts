@@ -8,7 +8,7 @@ import { Link } from "@hamur/adapter-angular"
     <a
       hamurLink="/about"
       replace
-      prefetchOn="visible"
+      prefetchOn="visibility"
       [viewTransition]="true"
       pendingClass="busy"
       prefetchedClass="ready"
