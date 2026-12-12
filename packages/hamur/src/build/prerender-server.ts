@@ -6,6 +6,7 @@ import {
   collectCacheTags,
   collectChecks,
   collectErrors,
+  collectIslandKeys,
   collectPrerenderRoutes,
   collectServerIslands,
   collectShell,
@@ -65,6 +66,8 @@ export interface PrerenderAnswer {
   nonce: boolean
   routes: string[]
   islands: string[]
+  /** The chunk keys of the islands a fully hydrated page rendered, sorted. */
+  islandKeys: string[]
   shell?: ShellBuild
   staticReads: string[]
   cacheTags: string[]
@@ -161,6 +164,7 @@ export async function answer(fetch: PrerenderFetch, base: string, ask: Prerender
   const errors = ask.errors ? collectErrors(request) : []
   const routes = ask.routes ? collectPrerenderRoutes(request) : []
   const islands = ask.islands ? collectServerIslands(request) : []
+  const islandKeys = collectIslandKeys(request)
   const response = await fetch(request)
   const nonce = hasNonce(response)
   const refused = islands.length > 0 || staticReads.length > 0 || shell?.refused !== undefined
@@ -178,6 +182,7 @@ export async function answer(fetch: PrerenderFetch, base: string, ask: Prerender
     nonce,
     routes: [...routes],
     islands: [...islands],
+    islandKeys: [...islandKeys].sort(),
     ...(shell ? { shell: { ...shell } } : {}),
     staticReads: [...staticReads],
     cacheTags: [...cacheTags],

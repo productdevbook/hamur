@@ -177,6 +177,7 @@ import {
   appGlobal,
   appRoots,
   bundleAppId,
+  chunkPrefix,
   DEFAULT_APP_ID,
   historyField,
   nearestRoot,
@@ -1247,6 +1248,22 @@ export function createNavigator({
         ...(!layoutRendered && shown !== undefined ? [layoutRenderKey(shown)] : []),
       ])
     if (layout !== undefined && (!layoutRendered || layout !== shown)) render([layoutRenderKey(layout)])
+  }
+  const preloadedIslands = new Set<string>()
+  /** Preloads the chunks of the islands a payload file names, each once per document, and prefetches their stylesheets. */
+  function preloadIslands(result: DataResult): void {
+    if (result.type !== "data" || !result.islandKeys) return
+    const preload = (globalThis as unknown as Record<string, ((specifier: string) => void) | undefined>)[
+      appGlobal("_preload", appId)
+    ]
+    if (!preload) return
+    const keys = [...new Set(result.islandKeys)].filter((key) => !preloadedIslands.has(key))
+    for (const key of keys) {
+      preloadedIslands.add(key)
+      preload(`${chunkPrefix(appId)}${key}`)
+    }
+    if (cssURL && keys.length)
+      void Promise.all(keys.map((key) => cssURL(key))).then((urls) => prefetchStyles(cssList(urls)), noop)
   }
   let dropped: Element[] = []
   const cleanups: Array<() => void> = []
@@ -3471,6 +3488,7 @@ export function createNavigator({
       const answer = await readFile(payloadPath)
       record.dataMs += now() - fileStart
       if (stale()) return dropStyles(id, await cssLoad)
+      preloadIslands(answer)
       if (answer.type === "data") {
         file = answer
         if (prefetched) prefetchedData = true
@@ -3516,6 +3534,7 @@ export function createNavigator({
           const dataStart = now()
           data = await readFile(source)
           record.dataMs += now() - dataStart
+          preloadIslands(data)
         } else if (localRoutes(loaders, kept).size) {
           const source = await loadSource(loaders, match.path, url.search)
           const heldData = (shownPayload.data ?? {}) as Record<string, unknown>
@@ -4000,6 +4019,7 @@ export function createNavigator({
     const match = matchPath(url.pathname)
     if (!match) return { type: "skipped" }
     if (hasRedirectRule(match.path, paths)) return prefetchDocument(url)
+    if (fixedParams) for (const record of match.chain) Promise.resolve(fixedParams(record)).catch(noop)
     if (!visible) preloadRender(match.chain)
     announcePrefetch(url)
     const shownLayout = shownChain.find(isLayoutRecord)
@@ -4022,7 +4042,9 @@ export function createNavigator({
     if (payloadPath !== undefined) {
       if (!listing) loadModules(match.chain, false).catch(noop)
       const file = readFile(payloadPath, visible ? "low" : undefined)
-      if ((await file).type === "data" || isPrerenderedData()) held = file
+      const answer = await file
+      if (!visible) preloadIslands(answer)
+      if (answer.type === "data" || isPrerenderedData()) held = file
     }
     if (!held && data && !isPrerenderedData() && hasLoaders(loaders)) {
       const kept = await keptRoutes(url, match, loaders).catch(() => new Set<string>())

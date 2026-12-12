@@ -3948,6 +3948,155 @@ describe("a payload key with a query", () => {
   })
 })
 
+describe("the islands a payload file names", () => {
+  const preloaded: string[] = []
+  beforeEach(() => {
+    preloaded.length = 0
+    g.__hamur_preload = (specifier: string) => void preloaded.push(specifier)
+  })
+  afterEach(() => {
+    delete g.__hamur_preload
+    setBuildId(undefined)
+  })
+  const BOTH = ["#hamur-chunk/island-libraries/vue", "#hamur-chunk/islands/demo"]
+
+  /** 100 visible links to `/blog/p<n>` and a hover link to `/blog/h`, every one with a payload file naming `islandKeys`. */
+  function islandSetup(islandKeys?: unknown, extra: Partial<NavigatorOptions> = {}) {
+    setBuildId("b1")
+    const files: string[] = []
+    const made = prefetchSetup(undefined, {
+      paths: { ...emptyClientPaths(), payloads: true },
+      fetch: async (input) => {
+        const { pathname } = new URL(input, "http://localhost")
+        if (pathname === "/_payloads.json")
+          return listAnswer(["/blog/h", ...Array.from({ length: 100 }, (_, at) => `/blog/p${at}`)])
+        if (!pathname.endsWith("/_payload.json")) return routesAnswer({ post: { from: "load" } })
+        files.push(pathname)
+        return jsonResponse({
+          route: "post",
+          data: { post: { from: "file" } },
+          state: {},
+          buildId: "b1",
+          ...(islandKeys === undefined ? {} : { islandKeys }),
+        })
+      },
+      ...extra,
+    })
+    return { ...made, files }
+  }
+
+  test("a hover preloads both islands of the file; prefetch() and the click send no second request and preload nothing again", async () => {
+    const { hover, files, cleanup } = islandSetup(["island-libraries/vue", "islands/demo"])
+    try {
+      hover()
+      await until(() => preloaded.length > 0)
+      expect(preloaded).toEqual(BOTH)
+      expect(await navigator!.prefetch("/blog/h")).toMatchObject({ type: "loaded" })
+      await navigator!.navigate("/blog/h")
+      expect(files).toEqual(["/blog/h/_payload.json"])
+      expect(preloaded).toEqual(BOTH)
+    } finally {
+      cleanup()
+    }
+  })
+
+  test("a visible prefetch preloads no island; the click that reads its held file does, with no second request", async () => {
+    const { showAll, runIdle, files, cleanup } = islandSetup(["island-libraries/vue", "islands/demo"])
+    try {
+      showAll()
+      await runIdle()
+      expect(files).toHaveLength(32)
+      expect(preloaded).toEqual([])
+      await navigator!.navigate("/blog/p0")
+      expect(files.filter((path) => path === "/blog/p0/_payload.json")).toHaveLength(1)
+      expect(files).toHaveLength(32)
+      expect(preloaded).toEqual(BOTH)
+    } finally {
+      cleanup()
+    }
+  })
+
+  test("a file with no field, or a key repeated, calls once per key; no _preload global does nothing", async () => {
+    const none = islandSetup()
+    try {
+      expect(await navigator!.prefetch("/blog/h")).toMatchObject({ type: "loaded" })
+      expect(preloaded).toEqual([])
+    } finally {
+      none.cleanup()
+    }
+    const twice = islandSetup(["islands/demo", "islands/demo"])
+    try {
+      await navigator!.prefetch("/blog/h")
+      await navigator!.prefetch("/blog/p1")
+      expect(preloaded).toEqual(["#hamur-chunk/islands/demo"])
+    } finally {
+      twice.cleanup()
+    }
+    delete g.__hamur_preload
+    const bare = islandSetup(["islands/demo"])
+    try {
+      expect(await navigator!.prefetch("/blog/h")).toMatchObject({ type: "loaded" })
+      expect(preloaded).toEqual(["#hamur-chunk/islands/demo"])
+    } finally {
+      bare.cleanup()
+    }
+  })
+
+  test("an island key with CSS adds a prefetch link of its stylesheet; one without adds none", async () => {
+    setBuildId("b1")
+    const dom = installHead([{ href: "/global.css", scoped: false }])
+    const asked: string[] = []
+    const { navigator } = setup(
+      async (input) => {
+        const { pathname } = new URL(input, "http://localhost")
+        if (pathname === "/_payloads.json") return listAnswer(["/blog/a"])
+        return jsonResponse({
+          route: "post",
+          data: { post: {} },
+          state: {},
+          buildId: "b1",
+          islandKeys: ["islands/demo", "islands/plain"],
+        })
+      },
+      {
+        routes: [page("index", "/"), page("post", "/blog/:slug", true)],
+        paths: { ...emptyClientPaths(), payloads: true },
+        cssURL: async (key) => (asked.push(key), key === "islands/demo" ? "/demo.css" : undefined),
+      },
+    )
+    await navigator.prefetch("/blog/a")
+    await idle()
+    expect(asked).toContain("islands/demo")
+    expect(asked).toContain("islands/plain")
+    expect(dom.hrefs()).toEqual(["/global.css (global)", "prefetch:/demo.css (global)"])
+    expect(dom.find("/demo.css").as).toBe("style")
+  })
+
+  test("a visible prefetch of a dynamicParams = false route requests its params file once, and the click requests none", async () => {
+    const realFetch = globalThis.fetch
+    const asked: string[] = []
+    globalThis.fetch = (async (input: string) => {
+      asked.push(String(input))
+      return Response.json({ names: ["slug"], sets: Array.from({ length: 100 }, (_, at) => [`p${at}`]) })
+    }) as unknown as typeof fetch
+    const { showAll, runIdle, cleanup } = islandSetup(undefined, {
+      routes: [page("index", "/"), { ...page("post", "/blog/:slug", true), fixedParams: true }],
+      fixedParams: createFixedSource("/", "/_hamur/", "b1"),
+    })
+    try {
+      showAll()
+      await runIdle()
+      expect(asked).toEqual(["/_hamur/params/b1/post.json"])
+      await navigator!.navigate("/blog/p3")
+      expect(asked).toEqual(["/_hamur/params/b1/post.json"])
+      expect(location.pathname).toBe("/blog/p3")
+    } finally {
+      cleanup()
+      globalThis.fetch = realFetch
+    }
+  })
+})
+
 describe("ahead of the click", () => {
   afterEach(() => setBuildId(undefined))
 

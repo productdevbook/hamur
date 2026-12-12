@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { createApp, publicDotfiles, type FakeApp } from "../../../../tests/utils/app.ts"
+import { buildFixture, createApp, publicDotfiles, type FakeApp } from "../../../../tests/utils/app.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { addBuildLogSink } from "../log/index.ts"
 import { build } from "./build.ts"
@@ -2217,4 +2217,47 @@ test("a context made without progress prerenders with a no-op", async () => {
   const hamur = await createContext({ rootDir: root })
   expect(hamur.progress("Prerendering", 1).update(1)).toBeUndefined()
   await build(hamur)
+})
+
+test("the payload file of a fully hydrated page names the islands it rendered, sorted; an island page and a page with none name none", async () => {
+  const fixture = await buildFixture("islands-host-html", {
+    config: {
+      experimental: { islands: true, islandLibraries: ["react", "svelte"] },
+      routeRules: Object.fromEntries(["/two", "/none", "/isle"].map((path) => [path, { prerender: true }])),
+    },
+    prepare: async (root) => {
+      const imports = `import { island } from "@hamur/adapter-html";\nimport First from "#app/islands/react/Counter";\nimport Second from "#app/islands/svelte/Counter";\n`
+      await Bun.write(
+        join(root, "app/pages/two.ts"),
+        `${imports}export default () => "<main><h1>Two</h1>" + island(First, { start: 1, label: "React" }, { on: "visible" }) + island(Second, { start: 2, label: "Svelte" }, { on: "load" }) + "</main>";`,
+      )
+      await Bun.write(join(root, "app/pages/none.ts"), `export default () => "<main><h1>None</h1></main>";`)
+      await Bun.write(
+        join(root, "app/pages/isle.ts"),
+        `${imports}export const meta = { hydrate: "islands" };\nexport default () => "<main><h1>Isle</h1>" + island(First, { start: 3, label: "React" }) + "</main>";`,
+      )
+    },
+  })
+  try {
+    const output = (file: string) => Bun.file(join(fixture.root, ".output/public", file))
+    const keysOf = async (page: string) => {
+      const file = output(`${page}/_payload.json`)
+      return (await file.exists()) ? (parse(await file.text()) as { islandKeys?: unknown }).islandKeys : undefined
+    }
+    expect(await keysOf("two")).toEqual([
+      "island-directives/visible",
+      "island-libraries/react",
+      "island-libraries/svelte",
+      "islands/react/Counter",
+      "islands/svelte/Counter",
+    ])
+    expect(await output("none/_payload.json").exists()).toBe(true)
+    expect(await keysOf("none")).toBeUndefined()
+    expect(await keysOf("isle")).toBeUndefined()
+    const document = await output("two/index.html").text()
+    expect(document).toContain("<h1>Two</h1>")
+    expect(document).not.toContain("islandKeys")
+  } finally {
+    await fixture.close()
+  }
 })

@@ -366,6 +366,7 @@ import { isWarmup } from "../shared/warmup.ts"
 import {
   PRERENDER_INPUTS_HEADER,
   addError,
+  addIslandKeys,
   addServerIslands,
   addStaticRead,
   carryMarks,
@@ -2517,6 +2518,7 @@ export function createAppHandler({
         log.hamur.warn(devIslands)
       }
       const unscripted = bare || (islandPage !== undefined && !shipped)
+      if (foreignRendered?.keys.length && !unscripted) addIslandKeys(event.request, foreignRendered.keys)
       const triggered =
         triggerText &&
         serverRendered &&
