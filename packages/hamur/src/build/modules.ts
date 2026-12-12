@@ -11,7 +11,7 @@ import {
   runtimeName,
   serverTargetOf,
 } from "../presets/index.ts"
-import { declaresKvNamespace, usesAssetsBinding, usesSocketObject } from "../presets/output.ts"
+import { declaresKvNamespace, usesAssetsBinding, usesSocketObject } from "../presets/cloudflare-output.ts"
 import { readLiterals } from "../scan/page-meta.ts"
 import { pluginName, pluginsFor } from "../scan/plugins.ts"
 import { kitState } from "../kit/context.ts"

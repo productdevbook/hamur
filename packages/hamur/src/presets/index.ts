@@ -24,22 +24,16 @@ import { finalizeStormkit } from "./stormkit-output.ts"
 import { finalizeZeabur, finalizeZeaburStatic } from "./zeabur-output.ts"
 import { finalizeGithubPages, finalizeGitlabPages } from "./pages-output.ts"
 import { finalizeIisHandler, finalizeIisNode } from "./iis-output.ts"
-import {
-  finalizeAwsAmplify,
-  finalizeAwsLambda,
-  finalizeCloudRun,
-  finalizeHost,
-  finalizeFirebaseAppHosting,
-  finalizeLambdaEdge,
-  finalizeCloudflare,
-  finalizeCloudflarePages,
-  finalizeNetlify,
-  finalizeNetlifyEdge,
-  finalizeVercel,
-  functionRules,
-  ruleProxyTarget,
-  ruleRedirectTarget,
-} from "./output.ts"
+import { finalizeAwsAmplify } from "./aws-amplify-output.ts"
+import { finalizeAwsLambda } from "./aws-lambda-output.ts"
+import { finalizeCloudRun } from "./cloud-run-output.ts"
+import { finalizeHost } from "./host-output.ts"
+import { finalizeFirebaseAppHosting } from "./firebase-output.ts"
+import { finalizeLambdaEdge } from "./lambda-edge-output.ts"
+import { finalizeCloudflare, finalizeCloudflarePages } from "./cloudflare-output.ts"
+import { finalizeNetlify } from "./netlify-output.ts"
+import { finalizeNetlifyEdge } from "./netlify-edge-output.ts"
+import { finalizeVercel, functionRules, ruleProxyTarget, ruleRedirectTarget } from "./vercel-output.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
 import { finalizeStatic } from "./static.ts"
 import {
