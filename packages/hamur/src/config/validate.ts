@@ -37,7 +37,6 @@ import {
   isOrigin,
   isRemovedSecret,
   isSecretOption,
-  list,
   originOf,
   quoted,
   show,
