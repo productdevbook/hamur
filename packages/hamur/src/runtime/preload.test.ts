@@ -92,13 +92,10 @@ test("__hamur_preload sets link.nonce from the csp-nonce meta's .nonce property,
   globalThis.__hamur_preload!("#hamur-chunk/page")
   await settle()
   globalThis.__hamur_preload!("#hamur-chunk/other")
-  expect(added.map(({ rel, href, nonce }) => ({ rel, href, nonce }))).toEqual(
-    ["a", "b", "page", "other"].map((key) => ({
-      rel: "modulepreload",
-      href: `/_hamur/${key}.js`,
-      nonce: "bWV0YS1ub25jZS0xMjM0NTY3OA==",
-    })),
-  )
+  expect(added.map(({ rel, href, nonce }) => ({ rel, href, nonce }))).toEqual([
+    { rel: "modulepreload", href: "/_hamur/a.js", nonce: "bWV0YS1ub25jZS0xMjM0NTY3OA==" },
+    { rel: "modulepreload", href: "/_hamur/b.js", nonce: "bWV0YS1ub25jZS0xMjM0NTY3OA==" },
+  ])
   expect(metaReads()).toBe(1)
 })
 
@@ -107,7 +104,7 @@ test("without the meta, __hamur_preload sets no nonce", async () => {
   installPreload(GRAPH, false, loader(graph).load)
   globalThis.__hamur_preload!("#hamur-chunk/page")
   await settle()
-  expect(added).toHaveLength(3)
+  expect(added).toHaveLength(2)
   for (const link of added) expect("nonce" in link).toBe(false)
 })
 
@@ -141,7 +138,6 @@ test("__hamur_preload writes the import map's integrity for each URL and the bui
   expect(added.map(({ href, attributes }) => ({ href, attributes }))).toEqual([
     { href: "/_hamur/a.js", attributes: { integrity: "sha384-YQ==", crossorigin: "anonymous" } },
     { href: "/_hamur/b.js", attributes: { crossorigin: "anonymous" } },
-    { href: "/_hamur/page.js", attributes: { crossorigin: "anonymous" } },
   ])
 })
 
@@ -177,19 +173,30 @@ describe("loading the chunk graph", () => {
     globalThis.__hamur_preload!("#hamur-chunk/two")
     expect(links()).toEqual([])
     await settle()
-    expect(links()).toEqual(["/_hamur/b.js", "/_hamur/a.js", "/_hamur/one.js", "/_hamur/c.js", "/_hamur/two.js"])
+    expect(links()).toEqual(["/_hamur/b.js", "/_hamur/a.js", "/_hamur/c.js"])
   })
 
-  test("a chunk's links come after those of its own imports, its own last, each chunk once per document", async () => {
+  test("a chunk's links come after those of its own imports, each chunk once per document", async () => {
     const links = page(["x", "y", "z", "w"])
     installPreload(GRAPH, false, loader(graphOf({ page: ["x", "y"], x: ["z"], y: ["z", "w"], other: ["y", "w"] })).load)
     globalThis.__hamur_preload!("#hamur-chunk/page")
     await settle()
-    expect(links()).toEqual(["/_hamur/z.js", "/_hamur/x.js", "/_hamur/w.js", "/_hamur/y.js", "/_hamur/page.js"])
+    expect(links()).toEqual(["/_hamur/z.js", "/_hamur/x.js", "/_hamur/w.js", "/_hamur/y.js"])
     globalThis.__hamur_preload!("#hamur-chunk/other")
     globalThis.__hamur_preload!("#hamur-chunk/page")
-    expect(links()).toHaveLength(6)
-    expect(links().at(-1)).toBe("/_hamur/other.js")
+    expect(links()).toHaveLength(4)
+  })
+
+  test("withRoot links the chunk itself after its closure, once, also when its closure was walked before", async () => {
+    const links = page(["x", "y", "z"])
+    installPreload(GRAPH, false, loader(graphOf({ page: ["x"], x: ["z"], other: ["y"] })).load)
+    globalThis.__hamur_preload!("#hamur-chunk/page", true)
+    await settle()
+    expect(links()).toEqual(["/_hamur/z.js", "/_hamur/x.js", "/_hamur/page.js"])
+    globalThis.__hamur_preload!("#hamur-chunk/other")
+    globalThis.__hamur_preload!("#hamur-chunk/other", true)
+    globalThis.__hamur_preload!("#hamur-chunk/page", true)
+    expect(links()).toEqual(["/_hamur/z.js", "/_hamur/x.js", "/_hamur/page.js", "/_hamur/y.js", "/_hamur/other.js"])
   })
 
   test("every chunk the graph lists is linked by its file, a key the import map lacks too; a specifier the graph lacks is skipped", async () => {
@@ -199,7 +206,7 @@ describe("loading the chunk graph", () => {
     globalThis.__hamur_preload!("#hamur-chunk/unknown")
     globalThis.__hamur_preload!("/_hamur/a.js")
     await settle()
-    expect(links()).toEqual(["/_hamur/a.js", "/_hamur/c.js", "/_hamur/b.js", "/_hamur/page.js"])
+    expect(links()).toEqual(["/_hamur/a.js", "/_hamur/c.js", "/_hamur/b.js"])
   })
 
   test("a failed import of the graph throws nothing and drops the calls it kept; the next call imports it again", async () => {
@@ -221,7 +228,7 @@ describe("loading the chunk graph", () => {
       globalThis.__hamur_preload!("#hamur-chunk/page")
       await settle()
       expect(calls).toEqual([GRAPH, GRAPH])
-      expect(links()).toEqual(["/_hamur/a.js", "/_hamur/b.js", "/_hamur/page.js"])
+      expect(links()).toEqual(["/_hamur/a.js", "/_hamur/b.js"])
       expect(rejections).toEqual([])
     } finally {
       process.off("unhandledRejection", onRejection)
@@ -249,9 +256,9 @@ describe("loading the chunk graph", () => {
     installPreload(GRAPH, false, loader(graphOf({ x: ["a"], a: ["x"], y: ["a"] })).load)
     globalThis.__hamur_preload!("#hamur-chunk/x")
     await settle()
-    expect(links()).toEqual(["/_hamur/a.js", "/_hamur/x.js"])
+    expect(links()).toEqual(["/_hamur/a.js"])
     globalThis.__hamur_preload!("#hamur-chunk/y")
-    expect(links()).toEqual(["/_hamur/a.js", "/_hamur/x.js", "/_hamur/y.js"])
+    expect(links()).toEqual(["/_hamur/a.js", "/_hamur/x.js"])
   })
 })
 
@@ -447,9 +454,9 @@ describe("__hamur_render", () => {
     installPreload(GRAPH, false, loader(graphWithAll()).load, true)
     globalThis.__hamur_preload!("#hamur-chunk/segment")
     await settle()
-    expect(preloads(added)).toEqual(["/_hamur/shared.js", "/_hamur/child.js", "/_hamur/dep.js", "/_hamur/segment.js"])
+    expect(preloads(added)).toEqual(["/_hamur/shared.js", "/_hamur/child.js", "/_hamur/dep.js"])
     globalThis.__hamur_render!(["guide"])
-    expect(preloads(added).slice(4)).toEqual(["/_hamur/child-segment.js", "/_hamur/page.js"])
+    expect(preloads(added).slice(3)).toEqual(["/_hamur/child-segment.js", "/_hamur/segment.js", "/_hamur/page.js"])
     expect(new Set(preloads(added)).size).toBe(preloads(added).length)
   })
 

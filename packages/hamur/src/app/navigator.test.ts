@@ -3952,7 +3952,8 @@ describe("the islands a payload file names", () => {
   const preloaded: string[] = []
   beforeEach(() => {
     preloaded.length = 0
-    g.__hamur_preload = (specifier: string) => void preloaded.push(specifier)
+    g.__hamur_preload = (specifier: string, withRoot?: boolean) =>
+      void preloaded.push(withRoot ? specifier : `closure only ${specifier}`)
   })
   afterEach(() => {
     delete g.__hamur_preload

@@ -1257,15 +1257,15 @@ export function createNavigator({
       ])
     if (layout !== undefined && (!layoutRendered || layout !== shown)) render([layoutRenderKey(layout)])
   }
-  /** Preloads the chunks of the islands a payload file names and prefetches their stylesheets; `__<appId>_preload` links each chunk once per document. */
+  /** Preloads the chunks of the islands a payload file names, each with its static closure, and prefetches their stylesheets; `__<appId>_preload` links each chunk once per document. */
   function preloadIslands(result: DataResult): void {
     if (result.type !== "data" || !result.islandKeys) return
-    const preload = (globalThis as unknown as Record<string, ((specifier: string) => void) | undefined>)[
+    const preload = (globalThis as unknown as Record<string, ((specifier: string, withRoot?: boolean) => void) | undefined>)[
       appGlobal("_preload", appId)
     ]
     if (!preload) return
     const keys = [...new Set(result.islandKeys)]
-    for (const key of keys) preload(`${chunkPrefix(appId)}${key}`)
+    for (const key of keys) preload(`${chunkPrefix(appId)}${key}`, true)
     if (cssURL && keys.length)
       void Promise.all(keys.map((key) => cssURL(key))).then((urls) => prefetchStyles(cssList(urls)), noop)
   }
