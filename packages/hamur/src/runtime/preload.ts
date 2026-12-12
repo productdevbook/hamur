@@ -150,9 +150,9 @@ export interface ChunkGraph {
 const GRAPH_ATTEMPTS = 2
 
 /**
- * `__<appId>_preload(specifier)` adds a `modulepreload` link for each chunk in the specifier's static closure, dependencies first, each
- * once per document. `__<appId>_import(specifier)` preloads the same way and imports the chunk: a specifier the document's import map
- * names directly, any other by the URL the chunk graph gives, the graph URL's folder, `<file>.js` and its query; it reports a chunk error.
+ * `__<appId>_preload(specifier)` adds a `modulepreload` link for each chunk in the specifier's static closure and then for the chunk
+ * itself, dependencies first, each once per document. `__<appId>_import(specifier)` preloads the static closure the same way and imports
+ * the chunk: a specifier the document's import map names directly, any other by the URL the chunk graph gives, the graph URL's folder, `<file>.js` and its query; it reports a chunk error.
  * Both, and `__<appId>_prefetch`, import the chunk graph `graph` at their first call and keep their calls, in order, until it is there;
  * when the import fails the kept calls are dropped and an import rejects. `__<appId>_render(names)` adds a `modulepreload` link for each
  * chunk the named routes reach through static and render imports, when `render` says the build wrote render imports. `load` imports a
@@ -226,15 +226,17 @@ export function installPreload(
     } else if (crossOrigin) link.setAttribute("crossorigin", crossOrigin)
     document.head.append(link)
   }
-  const walkPreload = (specifier: string): void => {
+  const walkPreload = (specifier: string, withRoot = false): void => {
     const at = positionIn(loaded!, specifier)
     if (at === undefined) return
     if (String(at) in loaded!.graph.dynamic && !scanned.has(at)) requested.add(at)
-    if (walkedRoots.has(at)) return
-    walkedRoots.add(at)
     readNonce()
-    // A cycle can lead back to a root walked before, so `handled` is no bound for the walk.
-    walk(staticEdges, at, new Set(), preloadOnce)
+    if (!walkedRoots.has(at)) {
+      walkedRoots.add(at)
+      // A cycle can lead back to a root walked before, so `handled` is no bound for the walk.
+      walk(staticEdges, at, new Set(), preloadOnce)
+    }
+    if (withRoot) preloadOnce(at)
   }
   const readNonce = (): void => {
     nonce ??= document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.nonce || null
@@ -276,12 +278,12 @@ export function installPreload(
     if (attempts >= GRAPH_ATTEMPTS && !loading) return
     loadGraph().then(run, () => {})
   }
-  const preload = (specifier: string): void => {
+  const preload = (specifier: string, withRoot = false): void => {
     if (typeof document === "undefined") return
-    whenLoaded(() => walkPreload(specifier))
+    whenLoaded(() => walkPreload(specifier, withRoot))
   }
   const globals = globalThis as Record<string, unknown>
-  globals[appGlobal("_preload")] = preload
+  globals[appGlobal("_preload")] = (specifier: string): void => preload(specifier, true)
   globals[appGlobal("_import")] = (specifier: string): Promise<unknown> => {
     preload(specifier)
     return observeLazyImport(importChunk(specifier))
