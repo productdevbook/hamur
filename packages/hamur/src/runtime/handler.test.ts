@@ -7244,6 +7244,80 @@ test("a file-only page with dynamicParams = false answers a param its entries di
   expect(lines.filter((line) => line.includes("HAMUR_E2122"))).toEqual([])
 })
 
+test("an unlisted param of a file-only page under a not-found component answers the 404 an untrimmed page answers: the layout, the page above with its data and headers, and the component", async () => {
+  const adapter = {
+    render: async (ctx: {
+      tree: {
+        components: Array<{ id: string; component: unknown; props?: { error?: { status: number; message: string } } }>
+      }
+    }) => ({
+      body: ctx.tree.components
+        .map(
+          (entry) =>
+            `[${entry.id} ${String(entry.component)}${entry.props?.error ? ` ${entry.props.error.status} ${entry.props.error.message}` : ""}]`,
+        )
+        .join(""),
+    }),
+  }
+  const guide = {
+    load: async () => ({ nav: "guide-nav" }),
+    headers: () => ({ "cache-control": "max-age=60", "x-guide": "1" }),
+  }
+  const handlerOf = (trimmed: boolean) => {
+    const slug: LazyRoute = trimmed
+      ? {
+          name: "guide-slug",
+          path: "/guide/:slug",
+          children: [],
+          component: fileOnlyPage,
+          loader: fileOnlyPage as never,
+          sharedLoader: fileOnlyPage as never,
+        }
+      : {
+          name: "guide-slug",
+          path: "/guide/:slug",
+          children: [],
+          component: async () => ({ default: "Slug" }),
+          loader: async () => ({ load: typedLoad(() => ({ post: 1 })) }),
+          sharedLoader: async () => ({ load: typedLoad(() => ({ post: 1 })) }),
+        }
+    return createAppHandler({
+      routes: [
+        {
+          name: "guide",
+          path: "/guide",
+          children: [{ ...slug, notFound: async () => ({ default: "GuideNotFound" }) }],
+          component: async () => ({ default: "Guide" }),
+          loader: async () => guide,
+          sharedLoader: async () => guide,
+        },
+      ],
+      layouts: { default: async () => ({ default: "Layout" }) },
+      adapter,
+      rootId: "r",
+      errorPage: "E",
+      files: writtenFiles({ "guide/a/index.html": "<p>guide a</p>" }),
+      fixedParams: { "guide-slug": { names: ["slug"], sets: [["a"]] } },
+    })
+  }
+  const html = { headers: { accept: "text/html" } }
+  setSystemTime(new Date("2026-01-01T00:00:00Z"))
+  const answers = await Promise.all(
+    [false, true].map(async (trimmed) => {
+      const answer = await quietly(() => handlerOf(trimmed).fetch(new Request("http://localhost/guide/zzz", html)))
+      return { status: answer.status, headers: [...answer.headers], body: await answer.text() }
+    }),
+  ).finally(() => setSystemTime())
+  expect(answers[0]!.status).toBe(404)
+  expect(answers[0]!.body).toContain(
+    "[layout:default Layout][guide Guide][guide-slug:not-found GuideNotFound 404 Page Not Found: /guide/zzz]",
+  )
+  expect(new Headers(answers[0]!.headers).get("x-guide")).toBe("1")
+  expect(answers[1]).toEqual(answers[0]!)
+  const listed = await handlerOf(true).fetch(new Request("http://localhost/guide/a", html))
+  expect([listed.status, await listed.text()]).toEqual([200, "<p>guide a</p>"])
+})
+
 test("under caseSensitive false a file-only page reached in another case answers the file of its lower-case path", async () => {
   try {
     const handler = createAppHandler({

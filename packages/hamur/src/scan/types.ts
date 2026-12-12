@@ -15,6 +15,11 @@ export interface RouteRecord {
   entries?: true
   /** `export const dynamicParams = false` beside `entries`; only the listed param sets exist. */
   fixedParams?: true
+  /**
+   * On a record with `fixedParams`, what its page and load files add to the 404 of a param `entries` did not list, one reason each;
+   * empty when they add nothing, so the record can leave the server bundle while a not-found component answers that 404.
+   */
+  refusalNeeds?: string[]
   /** The loader file exports `blocking = false`; the route renders without waiting for its data. */
   blocking?: false
   /** The nearest route boundary covering this route, absolute. */

@@ -600,3 +600,36 @@ export function dropUnusedImports(source: string, names: ReadonlySet<string>, js
 export function identifiers(text: string): Set<string> {
   return new Set(text.match(/[A-Za-z_$][\w$]*/g))
 }
+
+const escapeSource = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/-]/g, "\\$&")
+
+/** The end of the opening tag that starts at `from` (after its name) and whether it closes itself, or `undefined` when it never ends. */
+export function openingTag(source: string, from: number): { end: number; selfClosing: boolean } | undefined {
+  let depth = 0
+  let quote = ""
+  for (let i = from; i < source.length; i++) {
+    const char = source[i]!
+    if (quote) {
+      if (char === "\\" && depth > 0) i++
+      else if (char === quote) quote = ""
+    } else if (char === '"' || char === "'" || (char === "`" && depth > 0)) quote = char
+    else if (char === "{") depth++
+    else if (char === "}") depth--
+    else if (char === ">" && depth === 0) return { end: i + 1, selfClosing: source[i - 1] === "/" }
+  }
+  return undefined
+}
+
+/** The text between `<Name …>` and its closing tag, as offsets, or `undefined` for a self-closing or unbalanced element. */
+export function bodyOf(source: string, name: string, from: number): { start: number; end: number } | undefined {
+  const open = openingTag(source, from + name.length + 1)
+  if (!open || open.selfClosing) return undefined
+  const tags = new RegExp(`<(/?)${escapeSource(name)}(?![\\w$.:-])`, "g")
+  tags.lastIndex = open.end
+  for (let depth = 1, found = tags.exec(source); found; found = tags.exec(source)) {
+    if (found[1]) {
+      if (--depth === 0) return { start: open.end, end: found.index }
+    } else if (!openingTag(source, found.index + found[0].length)?.selfClosing) depth++
+  }
+  return undefined
+}

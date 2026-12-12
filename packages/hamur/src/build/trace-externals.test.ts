@@ -199,6 +199,28 @@ describe("the trace", () => {
     }
   })
 
+  test("a `files` entry that ends in a slash keeps its directory", async () => {
+    const root = await mkdtemp(join(tmpdir(), "hamur-trace-"))
+    try {
+      await mkdir(join(root, "node_modules/split/cjs"), { recursive: true })
+      await writeFile(
+        join(root, "node_modules/split/package.json"),
+        JSON.stringify({
+          name: "split",
+          version: "1.0.0",
+          files: ["index.js", "cjs/"],
+          exports: { ".": "./index.js" },
+        }),
+      )
+      await writeFile(join(root, "node_modules/split/index.js"), `module.exports = require("./cjs/split.js")`)
+      await writeFile(join(root, "node_modules/split/cjs/split.js"), "module.exports = 1")
+      await traceExternals(root, join(root, "out"), ["split"], [])
+      expect(existsSync(join(root, "out/node_modules/split/cjs/split.js"))).toBe(true)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
   test("a dependency in a different version is nested below the package that needs it, and scoped packages are copied", async () => {
     const root = await mkdtemp(join(tmpdir(), "hamur-trace-"))
     const write = (file: string, content: string) =>
