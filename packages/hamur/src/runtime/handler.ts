@@ -324,7 +324,6 @@ import {
 } from "./server-components.ts"
 import {
   sealedPropsOpen,
-  sealedServerIslandProps,
   sealServerIslandProps,
   serverIslandCacheText,
   serverIslandInput,
@@ -333,8 +332,8 @@ import {
 } from "./server-islands.ts"
 import { fromOtherBuild, skewAnswer } from "./skew.ts"
 import { beginServerIslands, renderedServerIslands, serverIslandHoles } from "../app/server-island.ts"
-import { CDN_CACHE_HEADERS, shellKey, type Shell, type ShellHole, type ShellTable } from "../shared/shells.ts"
-import { holdDeferred, limitSettled, serverIslandHole } from "./shells.ts"
+import { CDN_CACHE_HEADERS, type ShellHole, type ShellTable } from "../shared/shells.ts"
+import { holdDeferred, limitSettled } from "./shells.ts"
 import { beginIslandPage, renderedIslands } from "../app/island.ts"
 import { repeatedPartialNames, repeatedPartialWarning } from "../app/partial.ts"
 import {
@@ -393,12 +392,13 @@ import {
 } from "../shared/prerender.ts"
 import { payloadTypesOf } from "../app/payload.ts"
 import { dumpHydration } from "../app/hydration.ts"
-import { formatPath, stringify, type DeferredWrite, type PayloadTypes } from "../shared/serialize.ts"
+import { stringify, type DeferredWrite, type PayloadTypes } from "../shared/serialize.ts"
 import { deferredEntries, settledOf } from "../shared/deferred.ts"
 import { deferValues, settleWithin, type DeferredValues, type SettlingValues } from "./deferred.ts"
 import { servePublic, type StaticOptions } from "../shared/static.ts"
 import { staticStep, type StaticContext } from "./handler/static.ts"
 import { accessStep, type AccessContext } from "./handler/access.ts"
+import { inSettleOrder, shellStep, storedShell, type ShellContext } from "./handler/shell.ts"
 import { rerouteInput } from "../shared/reroute.ts"
 import { redirectTarget, rewriteTarget, setLinkProtocols, slashForm, stripBase } from "../shared/url.ts"
 import { SECURITY_HEADERS } from "../config/defaults.ts"
@@ -966,27 +966,6 @@ function relay(
       return reader.cancel(reason)
     },
   })
-}
-
-/** Reads every one of `sources` at once and gives each text as it comes, `undefined` once every source ended. */
-function inSettleOrder(sources: Array<() => Promise<string | undefined>>): () => Promise<string | undefined> {
-  const waiting = new Map<number, Promise<{ index: number; text: string | undefined }>>()
-  const live = new Set(sources.keys())
-  return async () => {
-    while (live.size) {
-      for (const index of live) {
-        if (waiting.has(index)) continue
-        const read = sources[index]!().then((text) => ({ index, text }))
-        read.catch(() => {})
-        waiting.set(index, read)
-      }
-      const { index, text } = await Promise.race(waiting.values())
-      waiting.delete(index)
-      if (text !== undefined) return text
-      live.delete(index)
-    }
-    return undefined
-  }
 }
 
 function oneChunk(text: string): ReadableStream<Uint8Array> {
@@ -2044,7 +2023,7 @@ export function createAppHandler({
       (event.method !== "GET" && event.method !== "HEAD") ||
       url.search !== ""
         ? undefined
-        : storedShell(url)
+        : storedShell(shellContext, url)
 
     const full = isFullPayload(event.request)
     const mode = documentMode(event, cached)
@@ -2083,7 +2062,7 @@ export function createAppHandler({
     }
     if (building && app) limitSettled(app.asyncData, building, streamTimeout)
     const ctx = loaderContext(event, url, route, context)
-    if (stored && app) return shellAnswer(event, url, stored, match, chain, layout, ctx, app)
+    if (stored && app) return shellStep(shellContext, event, url, stored, match, chain, layout, ctx, app)
     const hints =
       server.earlyHints &&
       page &&
@@ -2733,209 +2712,6 @@ export function createAppHandler({
     } finally {
       if (!owned) deferred?.stop()
     }
-  }
-
-  /** The shell the build stored for the path of `url`. */
-  function storedShell(url: URL): Shell | undefined {
-    if (baseMoved) return undefined
-    const path = stripBase(url.pathname, baseURL)
-    const key = path === undefined ? undefined : shellKey(path)
-    return key !== undefined && Object.hasOwn(shells, key) ? shells[key] : undefined
-  }
-
-  /**
-   * The answer of a path whose shell the build stored, once server and route middleware ran: the shell at once, then, as
-   * each settles, the resolve script of a deferred hole from this request's loads and the HTML of a server island rendered for
-   * this request, then the close. Nothing else the loads give is sent: the shell outside its holes is the build's, and its status
-   * and headers are those middleware left, but for `cache-control`: the answer holds the visitor's holes, so it is always
-   * `private, no-store`, whatever middleware or a rule set.
-   */
-  function shellAnswer(
-    event: HamurEvent,
-    url: URL,
-    shell: Shell,
-    match: TableMatch,
-    chain: LazyRoute[],
-    layout: string | undefined,
-    ctx: BaseLoaderContext,
-    app: AppContext,
-  ): Response {
-    const headers = new Headers(event.response.headers)
-    headers.set("content-type", HTML_HEADERS["content-type"])
-    headers.set("cache-control", "private, no-store")
-    shellAnswers.add(event)
-    const init = {
-      status: event.response.status,
-      ...(event.response.statusText ? { statusText: event.response.statusText } : {}),
-      headers,
-    }
-    sent.add(event)
-    sealResponse(app, ignoredWrite(url))
-    if (event.method === "HEAD") return new Response(null, init)
-    const nonce = requestNonce(event)
-    const deferredHoles = shell.holes.filter(
-      (hole): hole is Extract<ShellHole, { kind: "deferred" }> => hole.kind === "deferred",
-    )
-    const islandHoles = shell.holes.filter(
-      (hole): hole is Extract<ShellHole, { kind: "server-island" }> => hole.kind === "server-island",
-    )
-    const stops: Array<() => void> = []
-    let halted = false
-    const stop = () => {
-      halted = true
-      for (const halt of stops) halt()
-    }
-    const sources: Array<() => Promise<string | undefined>> = []
-    if (deferredHoles.length) {
-      const resolves = holeValues(event, url, match, chain, layout, ctx, app).then(({ values, errors, failure }) => {
-        const entries = deferredEntries(values)
-        const size = Math.max(...deferredHoles.map((hole) => hole.id)) + 1
-        const raws: Promise<unknown>[] = Array.from({ length: size }, () => Promise.resolve(undefined))
-        const roots: string[] = Array.from({ length: size }, () => "payload.data")
-        for (const hole of deferredHoles) {
-          const found = entries.find((entry) => entry.route === hole.route && entry.key === hole.key)
-          const plain = found ? undefined : plainHoleValue(values, hole)
-          raws[hole.id] =
-            found?.promise ??
-            (plain
-              ? Promise.resolve(plain.value)
-              : Promise.reject(
-                  errors.get(hole.route) ??
-                    failure ??
-                    createError({
-                      status: 500,
-                      message: `The load of ${hole.route} gave no deferred value${hole.key === undefined ? "" : ` ${hole.key}`} for its shell`,
-                    }),
-                ))
-          roots[hole.id] = formatPath("payload.data", hole.key === undefined ? [hole.route] : [hole.route, hole.key])
-        }
-        const settling = settleWithin(raws, {
-          timeout: streamTimeout,
-          mask: maskRendered(event),
-          signal: event.request.signal,
-        })
-        stops.push(settling.stop)
-        if (halted) settling.stop()
-        return resolveScripts(
-          event,
-          app,
-          nonce,
-          { ...settling, ids: new Map(), roots },
-          deferredHoles.map((hole) => hole.id),
-        )
-      })
-      let read: (() => Promise<string | undefined>) | undefined
-      sources.push(async () => (read ??= await resolves)())
-    }
-    if (islandHoles.length) {
-      let previous: Promise<unknown> = Promise.resolve()
-      const renders = islandHoles.map((hole) => {
-        const html = previous.then(() => islandHoleHtml(event, hole))
-        previous = html.catch(() => {})
-        return html
-      })
-      const islands = settleWithin(renders, {
-        timeout: streamTimeout,
-        mask: maskRendered(event),
-        signal: event.request.signal,
-      })
-      stops.push(islands.stop)
-      const next = islands.settling(islandHoles.map((_, index) => index))
-      sources.push(async () => {
-        for (let index = await next(); index !== undefined; index = await next()) {
-          const settled = settledOf(islands.promises[index]!)
-          if (settled?.status === "fulfilled")
-            return serverIslandHole(islandHoles[index]!.name, islandHoles[index]!.uid, settled.value as string)
-        }
-        return undefined
-      })
-    }
-    const read =
-      sources.length === 0 ? async () => undefined : sources.length === 1 ? sources[0]! : inSettleOrder(sources)
-    let closed = false
-    const body = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(encoder.encode(shell.html))
-      },
-      async pull(controller) {
-        if (closed) return
-        let text: string | undefined
-        try {
-          text = await read()
-        } catch (error) {
-          stop()
-          throw error
-        }
-        if (closed) return
-        if (text !== undefined) return controller.enqueue(encoder.encode(text))
-        closed = true
-        stop()
-        controller.enqueue(encoder.encode(shell.end))
-        controller.close()
-      },
-      cancel() {
-        closed = true
-        stop()
-      },
-    })
-    return markStreamBody(new Response(body, init))
-  }
-
-  /** The value a load gave this request where the build saw a promise, which the hole takes as settled. */
-  function plainHoleValue(
-    values: Record<string, unknown>,
-    hole: { route: string; key?: string },
-  ): { value: unknown } | undefined {
-    if (!Object.hasOwn(values, hole.route)) return undefined
-    const data = values[hole.route]
-    if (hole.key === undefined) return { value: data }
-    return typeof data === "object" && data !== null && Object.hasOwn(data, hole.key)
-      ? { value: (data as Record<string, unknown>)[hole.key] }
-      : undefined
-  }
-
-  /** This request's data of the chain's and the slots' loads, the error of each route whose load failed, and what stopped the run when it threw. */
-  async function holeValues(
-    event: HamurEvent,
-    url: URL,
-    match: TableMatch,
-    chain: LazyRoute[],
-    layout: string | undefined,
-    ctx: BaseLoaderContext,
-    app: AppContext,
-  ): Promise<{ values: Record<string, unknown>; errors: Map<string, unknown>; failure?: unknown }> {
-    const values: Record<string, unknown> = {}
-    const errors = new Map<string, unknown>()
-    const shared = { shared: sharedContext(app, event) }
-    try {
-      const runs = await Promise.all([
-        loadersOf(event, loaderChain(chain, layout), ctx, shared),
-        ...slotLoads(match).map(async (slot) =>
-          loadersOf(
-            event,
-            loaderChain(slot.match.chain, undefined),
-            { ...ctx, ...(await slotInput(url, slot.match)) },
-            shared,
-          ),
-        ),
-      ])
-      for (const outcome of runs.flat()) {
-        if (outcome.type === "data") values[outcome.name] = outcome.data
-        else if (outcome.type === "error") errors.set(outcome.name, outcome.error)
-      }
-      return { values, errors }
-    } catch (failure) {
-      return { values, errors, failure }
-    }
-  }
-
-  /** The HTML of a shell's server island for this request, from the props the build sealed; it renders as the island endpoint renders it. */
-  async function islandHoleHtml(event: HamurEvent, hole: { name: string; p?: string }): Promise<string> {
-    const load = serverIslands.get(hole.name)
-    if (!load) throw createError({ status: 404, message: `Unknown server island ${hole.name}` })
-    const module = await load()
-    const props = await sealedServerIslandProps(hole.name, module, await buildId, hole.p, dev)
-    return (await renderIsolated(event, `island:${hole.name}`, module, props)).html
   }
 
   /** The resolve script of each of `pending` as its value settles; a value the serializer refuses is sent as its masked error. */
@@ -6110,6 +5886,25 @@ export function createAppHandler({
       if (typeof raw === "object" && raw !== null) maskLogged.add(raw)
     }
     return error
+  }
+
+  const shellContext: ShellContext = {
+    shells,
+    baseURL,
+    baseMoved,
+    streamTimeout,
+    dev,
+    buildId,
+    serverIslands,
+    shellAnswers,
+    sent,
+    ignoredWrite,
+    maskRendered,
+    resolveScripts,
+    loaderChain,
+    loadersOf,
+    sharedContext,
+    renderIsolated,
   }
 
   /** Adapters read `tree.error` itself, so in production it must not carry the throw's stack. */
