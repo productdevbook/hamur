@@ -28,15 +28,15 @@ import serve, {
   type WorkersHandler,
   type WorkersSocket,
 } from "./cloudflare.ts"
+import { COMPATIBILITY_DATE } from "./output.ts"
 import {
-  COMPATIBILITY_DATE,
   durableBinding,
   durableObjects,
   socketObjectConfig,
   globsIntersect,
   moduleRules,
   workerFirstPatterns,
-} from "./output.ts"
+} from "./cloudflare-output.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
 import { cloudflareKV, cloudflareR2 } from "../storage/index.ts"
 

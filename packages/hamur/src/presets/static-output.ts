@@ -6,15 +6,14 @@ import {
   appWranglerConfig,
   cloudflareStaticAssets,
   compatibilityDate,
-  copyPublicBelowBase,
   keepHomeSlash,
   movePublicBelowBase,
-  projectName,
   relocateWranglerPaths,
   selectEnvironment,
-  vercelRoutes,
   WRANGLER_DEPLOY,
-} from "./output.ts"
+} from "./cloudflare-output.ts"
+import { copyPublicBelowBase, projectName } from "./output.ts"
+import { vercelRoutes } from "./vercel-output.ts"
 import { finalizeStatic, warnStatic } from "./static.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
