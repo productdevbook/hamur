@@ -505,6 +505,8 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
     }
     if (row.usage && row.code.startsWith("HAMUR_W"))
       add(row.file, row.line, `"${row.code}" is a warning; usage is for errors`)
+    if (row.message !== undefined && /[{}]/.test(row.message.replace(/\{\w+\}/g, "")))
+      add(row.file, row.line, `"${row.code}" has a "{" or "}" in its message outside a {name} placeholder`)
     if (!isLine(row.cause)) add(row.file, row.line, `"${row.code}" has no cause`)
     if (!isLine(row.fix)) add(row.file, row.line, `"${row.code}" has no fix`)
     if (row.fix !== undefined && row.cause !== undefined && bare(row.fix) === bare(row.cause))

@@ -279,6 +279,19 @@ test("a string or template literal that repeats a row's message fails; diagnosti
   ])
 })
 
+test("a brace in a row's message outside a {name} placeholder fails", () => {
+  const root = tree({
+    [TABLE]: table([
+      'HAMUR_E0001: { title: "One", message: "expected { key: {name} }", cause: "The cause.", fix: "The fix." }',
+      'HAMUR_E0002: { title: "Two", message: "{a} and {b}", cause: "The cause.", fix: "The fix." }',
+    ]),
+    "packages/hamur/src/config/a.ts": USES_BOTH,
+  })
+  expect(report(root)).toEqual([
+    `${TABLE}:2 "HAMUR_E0001" has a "{" or "}" in its message outside a {name} placeholder`,
+  ])
+})
+
 test("the tree passes", () => {
   expect(checkDiagnostics(join(import.meta.dir, ".."))).toEqual([])
 })
