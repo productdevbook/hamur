@@ -174,18 +174,8 @@ import { searchCodecFor } from "./search-codec.ts"
 import { trimSearch, trimSearchSync } from "./search-query.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { createRouteAnnouncer, disposeAnnouncers, pageAnnouncement } from "./announcer.ts"
-import { deepActive, focusAfterNavigation, isTextEntry } from "./focus.ts"
-import {
-  containerElement,
-  createScrollStore,
-  readContainers,
-  restoredPosition,
-  restoreContainers,
-  scrollAction,
-  type ScrollAction,
-  type ScrollInput,
-  type ScrollPosition,
-} from "./scroll.ts"
+import { deepActive } from "./focus.ts"
+import { restoreContainers, type ScrollPosition } from "./scroll.ts"
 import { appHistory, isHashHistory, type History as SessionHistory } from "./history.ts"
 import {
   appGlobal,
@@ -236,6 +226,7 @@ import type { Refresh } from "./navigator-refresh.ts"
 import type { Shallow } from "./navigator-shallow.ts"
 import type { ShowIntercept } from "./navigator-intercept.ts"
 import type { ShowPending } from "./navigator-pending.ts"
+import { createScrollFocus } from "./navigator-scroll-focus.ts"
 import type { KeepAlive } from "./keepalive.ts"
 import { KEEP_ALIVE_BASE, type KeepAliveOption } from "./keepalive-key.ts"
 import { cspNonce, linkTakesNonce, setAssetAttributes, type AssetAttributes } from "../shared/csp.ts"
@@ -1173,8 +1164,6 @@ export function createNavigator({
         })
       : undefined
   if (linkCheck) setLinkCheck(linkCheck.check)
-  const scrolls = createScrollStore()
-  const pathKeyed = navigation?.scrollKey === "path"
   const listeners = new Set<() => void>()
   const dataCache = createDataCache({ now })
   /** The kept routes' data each prefetched shared run read; it is used only while the navigation holds the same. */
@@ -2058,19 +2047,6 @@ export function createNavigator({
     }
   }
 
-  /** Where a position is kept: the history entry, or the page's pathname under `scrollKey: "path"`. */
-  function scrollSlot(pathname: string): string {
-    return pathKeyed ? pathname : key
-  }
-
-  function scrollSnapshot(): ScrollPosition {
-    return { x: scrollX, y: scrollY, containers: readContainers(globalThis.document) }
-  }
-
-  function saveScroll(): void {
-    if (dom) scrolls.save(scrollSlot(rendered.split("?")[0]!), scrollSnapshot())
-  }
-
   function writeEntry(
     href: string,
     replace: boolean | undefined,
@@ -2449,72 +2425,28 @@ export function createNavigator({
       .catch((error) => logClient("error", error))
   }
 
-  /** The navigations that move no focus: the options that say so, a shallow or refreshing one, and one that keeps the page on screen. */
-  function focusSkipped(options: GoOptions, to: ResolvedRoute, from: ResolvedRoute): boolean {
-    if (
-      options.keepFocus ||
-      options.scroll === false ||
-      options.shallow ||
-      options.refreshAll ||
-      options.refresh?.length
-    )
-      return true
-    return !errorPageRendered && swapLevel(to, from) === undefined
-  }
-
-  /** Leaves a text-entry control that still has the focus, and an element the app focused itself during the update. */
-  function moveFocus(entering: Element[], hash: string, before: Element | null): void {
-    const active = deepActive()
-    if (active && isTextEntry(active)) return
-    if (active && active !== before && active !== document.body) return
-    focusAfterNavigation({ mode: focusMode === "root" ? "root" : "heading", hash, entering, root })
-  }
-
-  function applyScroll(action: ScrollAction): void {
-    if (!dom || action.type === "none") return
-    const behavior = action.behavior
-    if (action.type === "position") {
-      behavior ? scrollTo({ left: action.x, top: action.y, behavior }) : scrollTo(action.x, action.y)
-      return restoreContainers(globalThis.document, action.containers)
-    }
-    if (action.type === "hash") {
-      const element = document.getElementById(action.id) ?? document.getElementsByName(action.id)[0]
-      if (element) return behavior ? element.scrollIntoView({ behavior }) : element.scrollIntoView()
-    }
-    if (action.type === "top" && action.container !== undefined) {
-      const element = containerElement(globalThis.document, action.container)
-      if (element) return element.scrollTo({ top: 0, left: 0, behavior })
-      devWarn(
-        `scrollContainer:${action.container}`,
-        `scrollBehavior: no element has data-hamur-scroll-restore="${action.container}"`,
-      )
-    }
-    behavior ? scrollTo({ top: 0, left: 0, behavior }) : scrollTo(0, 0)
-  }
-
-  /** The scroll of a navigation from `from` to `to`, by `scrollBehavior` when `app/router.options.ts` sets one; a promise only when it returned one, whose answer is dropped once `live()` is false. */
-  function scrollFor(
-    to: ResolvedRoute,
-    from: ResolvedRoute,
-    input: ScrollInput,
-    live: () => boolean,
-  ): Promise<void> | undefined {
-    const full: ScrollInput = { ...input, to, from, pathKey: pathKeyed, report: devWarn }
-    if (!scrollBehavior) return void applyScroll(scrollAction(full))
-    if (!input.popstate && input.scroll === false) return
-    if (dom) restoreContainers(globalThis.document, restoredPosition(full)?.containers)
-    let action: ScrollAction | Promise<ScrollAction>
-    try {
-      action = scrollBehavior(to, from, input.saved)
-    } catch (error) {
-      return void logClient("error", error)
-    }
-    if (typeof (action as Promise<ScrollAction>).then !== "function") return void applyScroll(action as ScrollAction)
-    return Promise.resolve(action).then(
-      (answer) => void (live() && applyScroll(answer)),
-      (error) => logClient("error", error),
-    )
-  }
+  const { scrolls, pathKeyed, scrollSlot, scrollSnapshot, saveScroll, focusSkipped, moveFocus, scrollFor, onScroll } =
+    createScrollFocus({
+      dom,
+      root,
+      navigation,
+      focusMode,
+      scrollBehavior,
+      swapLevel,
+      devWarn,
+      get key() {
+        return key
+      },
+      get rendered() {
+        return rendered
+      },
+      get errorPageRendered() {
+        return errorPageRendered
+      },
+      get unpainted() {
+        return unpainted
+      },
+    })
 
   /** A document load of `href`; under a history other than the browser's an app URL's entry is written and loaded again with `go(0)`. */
   function loadDocument(href: string, how: "assign" | "replace" | "reload" = "assign"): void {
@@ -5128,14 +5060,6 @@ export function createNavigator({
     else restore()
   }
 
-  let scrollFrame = 0
-  const onScroll = () => {
-    if (scrollFrame) return
-    scrollFrame = requestAnimationFrame(() => {
-      scrollFrame = 0
-      if (!unpainted) saveScroll()
-    })
-  }
   if (dom && linkMarks) {
     const unmark = () => linkMarks.clear()
     const remark = (event: Event) => {
