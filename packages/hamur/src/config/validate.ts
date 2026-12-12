@@ -1,6 +1,5 @@
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { suggest } from "../shared/suggest.ts"
-import { BUN_LOADER_EXTENSIONS } from "../shared/bun-loaders.ts"
 import { APP_ID_PATTERN } from "../shared/app-id.ts"
 import { siteOrigin, tenantHost } from "../shared/site.ts"
 import type { HamurHooks } from "../build/context.ts"
@@ -22,7 +21,6 @@ import {
   cookieKeyConflicts,
   patternParams,
   routeRuleKeyProblem,
-  routeRulePatternProblem,
   splitRuleKey,
   targetParams,
   WHEN_KEYS,
@@ -30,10 +28,9 @@ import {
   type RouteRuleTable,
 } from "../shared/route-rules.ts"
 import { isHydrationMismatchMode } from "../shared/hydration.ts"
-import { SERVER_BUNDLE_ID } from "../build/server-bundles.ts"
 import { THEME_NAMES } from "../markdown/highlight/themes.ts"
 import { checkBoolean, isInteger, isObject, list, show } from "./checks.ts"
-import { APP_CONFIG, sectionProblems } from "./schema.ts"
+import { APP_CONFIG, BUILD_CONFIG, sectionProblems } from "./schema.ts"
 
 /** The top-level keys of `HamurConfig`; a module's `configKey` is the only other key that does not warn. */
 export const CONFIG_KEYS = [
@@ -349,38 +346,8 @@ function siteProblems(config: HamurConfig): string[] {
 /** `Bun.Build.CompileTarget` of bun-types 1.4.4 (`bun.d.ts` 3170): SIMD, then libc (linux only); windows has the SIMD forms for x64 only. */
 const COMPILE_TARGET =
   /^bun-(?:(?:darwin|linux)-(?:x64|arm64|aarch64)(?:-(?:baseline|modern))?|linux-(?:x64|arm64|aarch64)(?:-(?:baseline|modern))?-(?:glibc|musl)|windows-(?:x64|arm64|aarch64)|windows-x64-(?:baseline|modern))$/
-const CODINGS = ["gzip", "brotli", "zstd"]
 const PASSWORD_ALGORITHMS = ["pbkdf2-sha256", "argon2id"]
-const SOURCEMAPS = ["none", "linked", "external"]
-const SOURCEMAP_KEYS = ["client", "server", "serverSources"]
-const CLIENT_BUNDLES = ["split", "single", "inline"]
-const SRI_ALGORITHMS = ["sha256", "sha384", "sha512"]
 const REDIRECT_STATUS = [301, 302, 303, 307, 308]
-
-function sourcemapProblems(value: unknown): string[] {
-  if (value === undefined) return []
-  if (typeof value === "string" && SOURCEMAPS.includes(value)) return []
-  if (!isObject(value))
-    return [
-      `build.sourcemap must be ${list(SOURCEMAPS).replace(/ or ([^ ]*)$/, ", $1")} or an object { client?, server?, serverSources? } (got ${show(value)})`,
-    ]
-  const problems: string[] = []
-  for (const key of Object.keys(value))
-    if (!SOURCEMAP_KEYS.includes(key))
-      problems.push(
-        `build.sourcemap has no key ${JSON.stringify(key)} (keys: ${SOURCEMAP_KEYS.map((name) => JSON.stringify(name)).join(", ")})`,
-      )
-  for (const side of ["client", "server"] as const) {
-    const mode = value[side]
-    if (mode !== undefined && !(typeof mode === "string" && SOURCEMAPS.includes(mode)))
-      problems.push(`build.sourcemap.${side} must be ${list(SOURCEMAPS)} (got ${show(mode)})`)
-  }
-  if (value.serverSources !== undefined && typeof value.serverSources !== "boolean")
-    problems.push(`build.sourcemap.serverSources must be a boolean (got ${show(value.serverSources)})`)
-  else if (value.serverSources === true && value.server === "none")
-    problems.push('build.sourcemap.serverSources is true but build.sourcemap.server is "none"')
-  return problems
-}
 
 const HOST_NAME = /^\.?[a-z\d_-]+(?:\.[a-z\d_-]+)*$/i
 const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/
@@ -395,7 +362,6 @@ function originOf(value: unknown): string {
 
 const isOrigin = (value: unknown): boolean => typeof value === "string" && originOf(value) === value
 
-const SERVER_LOGGER_CALLS = ["console", "console.log", "console.warn", "console.error"]
 const LOG_LEVELS = ["trace", "debug", "info", "warn", "error", "fatal", "silent"]
 const LOG_FORMATS = ["json", "pretty", false]
 const DEBUG_KEYS = ["hooks", "templates", "modules"]
@@ -909,14 +875,8 @@ export function validateConfig(config: HamurConfig): string[] {
   const ssr = at("ssr")
   if (ssr !== undefined && typeof ssr !== "boolean" && ssr !== "data-only")
     problems.push(`ssr must be true, false or "data-only" (got ${show(ssr)})`)
+  sectionProblems("build", BUILD_CONFIG, config.build, config as Record<string, unknown>, problems)
   for (const path of [
-    "build.minify",
-    "build.bytecode",
-    "build.sourcemapIgnoreList",
-    "build.compileHints",
-    "build.minifyHtml",
-    "build.cache",
-    "build.extractAsyncDataHandlers",
     "server.trustProxy",
     "server.serverTiming",
     "server.asyncContext",
@@ -934,17 +894,6 @@ export function validateConfig(config: HamurConfig): string[] {
   const cacheDir = at("cacheDir")
   if (cacheDir !== undefined && (typeof cacheDir !== "string" || cacheDir === ""))
     problems.push(`cacheDir must be a non-empty string (got ${show(cacheDir)})`)
-
-  const compress = at("build.compressPublic")
-  if (isObject(compress)) {
-    for (const key of Object.keys(compress))
-      if (!CODINGS.includes(key)) problems.push(`build.compressPublic.${key} is not a coding; use gzip, brotli or zstd`)
-    if (Object.entries(compress).some(([key, value]) => CODINGS.includes(key) && typeof value !== "boolean")) {
-      problems.push(`build.compressPublic must be a boolean or { gzip?, brotli?, zstd? } (got ${show(compress)})`)
-    }
-  } else if (compress !== undefined && typeof compress !== "boolean") {
-    problems.push(`build.compressPublic must be a boolean or { gzip?, brotli?, zstd? } (got ${show(compress)})`)
-  }
 
   for (const key of ["storage", "devStorage"]) {
     const mounts = at(key)
@@ -1207,210 +1156,6 @@ export function validateConfig(config: HamurConfig): string[] {
           problems.push(`firebase.appHosting.${key} is not a key name (letters, digits and _)`)
     }
   }
-  const traceInclude = at("build.traceInclude")
-  if (traceInclude !== undefined) {
-    if (!Array.isArray(traceInclude) || !traceInclude.every((glob) => typeof glob === "string" && glob !== "")) {
-      problems.push(`build.traceInclude must be an array of globs (got ${show(traceInclude)})`)
-    } else {
-      for (const glob of traceInclude) {
-        if (glob.startsWith("/") || /^[A-Za-z]:/.test(glob) || glob.split(/[\\/]/).includes(".."))
-          problems.push(`build.traceInclude ${show(glob)} must be relative to the project root and stay inside it`)
-      }
-    }
-  }
-  const inlineLimit = at("build.assetsInlineLimit")
-  if (inlineLimit !== undefined && !(isInteger(inlineLimit) && inlineLimit >= 0))
-    problems.push(`build.assetsInlineLimit must be a non-negative integer (got ${show(inlineLimit)})`)
-  const inlineStyles = at("build.inlineStyles")
-  if (inlineStyles !== undefined && !(isInteger(inlineStyles) && inlineStyles >= 0))
-    problems.push(`build.inlineStyles must be a non-negative integer (got ${show(inlineStyles)})`)
-  const cssModules = at("build.cssModules")
-  if (cssModules !== undefined && !isObject(cssModules))
-    problems.push(`build.cssModules must be an object (got ${show(cssModules)})`)
-  else if (cssModules) {
-    for (const key of Object.keys(cssModules))
-      if (key !== "localsConvention" && key !== "generateScopedName")
-        problems.push(`build.cssModules.${key} is not an option; use localsConvention or generateScopedName`)
-    const { localsConvention, generateScopedName } = cssModules
-    if (
-      localsConvention !== undefined &&
-      !(localsConvention === "asIs" || localsConvention === "camelCase" || localsConvention === "camelCaseOnly")
-    ) {
-      problems.push(
-        `build.cssModules.localsConvention must be "asIs", "camelCase" or "camelCaseOnly" (got ${show(localsConvention)})`,
-      )
-    }
-    if (
-      generateScopedName !== undefined &&
-      !(
-        typeof generateScopedName === "string" &&
-        /\[(local|hash)\]/.test(generateScopedName) &&
-        /^(?:[A-Za-z0-9_-]|\[(?:name|local|hash)\])+$/.test(generateScopedName)
-      )
-    ) {
-      problems.push(
-        `build.cssModules.generateScopedName must be a template such as "[name]_[local]_[hash]": [name], [local] and [hash] with letters, digits, _ and -, holding [local] or [hash] (got ${show(generateScopedName)})`,
-      )
-    }
-  }
-  const hashSalt = at("build.hashSalt")
-  if (hashSalt !== undefined && typeof hashSalt !== "string")
-    problems.push(`build.hashSalt must be a string (got ${show(hashSalt)})`)
-  for (const key of ["chunkSizeWarningLimit", "minChunkSize"] as const) {
-    const value = at(`build.${key}`)
-    if (value !== undefined && !(isInteger(value) && value >= 0))
-      problems.push(`build.${key} must be a non-negative integer (got ${show(value)})`)
-  }
-  const license = at("build.license")
-  if (license !== undefined && typeof license !== "boolean") {
-    if (!isObject(license))
-      problems.push(`build.license must be a boolean or { fileName?, includeServer? } (got ${show(license)})`)
-    else {
-      for (const key of Object.keys(license))
-        if (key !== "fileName" && key !== "includeServer")
-          problems.push(`build.license.${key} is not an option; use fileName or includeServer`)
-      const fileName = license.fileName
-      if (
-        fileName !== undefined &&
-        !(typeof fileName === "string" && /^[^/\\]+$/.test(fileName) && fileName !== "." && fileName !== "..")
-      )
-        problems.push(`build.license.fileName must be a file name such as "licenses.json" (got ${show(fileName)})`)
-      if (license.includeServer !== undefined && typeof license.includeServer !== "boolean")
-        problems.push(`build.license.includeServer must be a boolean (got ${show(license.includeServer)})`)
-    }
-  }
-  const assetsInclude = at("build.assetsInclude")
-  if (assetsInclude !== undefined) {
-    if (!Array.isArray(assetsInclude))
-      problems.push(`build.assetsInclude must be an array of extensions (got ${show(assetsInclude)})`)
-    else {
-      for (const entry of assetsInclude) {
-        if (typeof entry !== "string" || !/^[a-z0-9]+$/.test(entry))
-          problems.push(`build.assetsInclude entries are extensions without a dot (got ${show(entry)})`)
-        else if (BUN_LOADER_EXTENSIONS.has(entry))
-          problems.push(
-            `build.assetsInclude cannot list ${show(entry)}: Bun loads .${entry} files itself; import one with ?url for its URL`,
-          )
-      }
-    }
-  }
-  const conditions = at("build.conditions")
-  if (conditions !== undefined) {
-    if (!isObject(conditions)) problems.push(`build.conditions must be an object (got ${show(conditions)})`)
-    else {
-      for (const side of ["client", "server"]) {
-        const list = conditions[side]
-        if (
-          list !== undefined &&
-          !(Array.isArray(list) && list.every((entry) => typeof entry === "string" && entry !== ""))
-        )
-          problems.push(`build.conditions.${side} must be an array of strings (got ${show(list)})`)
-      }
-    }
-  }
-  const dedupe = at("build.dedupe")
-  if (dedupe !== undefined) {
-    if (!Array.isArray(dedupe)) problems.push(`build.dedupe must be an array of package names (got ${show(dedupe)})`)
-    else
-      for (const entry of dedupe)
-        if (typeof entry !== "string" || !/^(?:@[a-z0-9~._-]+\/)?[a-z0-9~._-]+$/.test(entry))
-          problems.push(`build.dedupe entries are package names (got ${show(entry)})`)
-  }
-  const features = at("build.features")
-  if (features !== undefined) {
-    if (!Array.isArray(features)) problems.push(`build.features must be an array of strings (got ${show(features)})`)
-    else
-      for (const entry of features)
-        if (typeof entry !== "string" || !/^\S+$/.test(entry))
-          problems.push(`build.features entries are non-empty strings without spaces (got ${show(entry)})`)
-  }
-  const optimizeImports = at("build.optimizeImports")
-  if (optimizeImports !== undefined) {
-    if (!Array.isArray(optimizeImports))
-      problems.push(`build.optimizeImports must be an array of package names (got ${show(optimizeImports)})`)
-    else
-      for (const entry of optimizeImports)
-        if (typeof entry !== "string" || !/^(?:@[a-z0-9~._-]+\/)?[a-z0-9~._-]+$/.test(entry))
-          problems.push(`build.optimizeImports entries are package names (got ${show(entry)})`)
-  }
-  const drop = at("build.drop")
-  if (drop !== undefined) {
-    if (!isObject(drop)) problems.push(`build.drop must be an object (got ${show(drop)})`)
-    else {
-      for (const side of ["client", "server"]) {
-        const list = drop[side]
-        if (list === undefined) continue
-        if (!Array.isArray(list)) {
-          problems.push(`build.drop.${side} must be an array of strings (got ${show(list)})`)
-          continue
-        }
-        for (const entry of list) {
-          if (
-            typeof entry !== "string" ||
-            !(entry === "debugger" || /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/.test(entry))
-          )
-            problems.push(
-              `build.drop.${side} entries are "debugger" or a name such as "console" or "console.log" (got ${show(entry)})`,
-            )
-          else if (side === "server" && SERVER_LOGGER_CALLS.includes(entry))
-            problems.push(
-              `build.drop.server cannot drop ${show(entry)}: the server logger writes through console.log, console.warn and console.error; drop "console.debug" or set server.logLevel`,
-            )
-        }
-      }
-    }
-  }
-  const worker = at("build.worker")
-  if (worker !== undefined) {
-    if (!isObject(worker)) problems.push(`build.worker must be an object (got ${show(worker)})`)
-    else if (
-      worker.plugins !== undefined &&
-      !(
-        Array.isArray(worker.plugins) &&
-        worker.plugins.every(
-          (entry) => isObject(entry) && typeof entry.name === "string" && typeof entry.setup === "function",
-        )
-      )
-    ) {
-      problems.push(`build.worker.plugins must be an array of Bun plugins (got ${show(worker.plugins)})`)
-    }
-  }
-  for (const side of ["client", "server"]) {
-    const protection = at(`build.importProtection.${side}`)
-    if (protection === undefined) continue
-    if (!isObject(protection))
-      problems.push(`build.importProtection.${side} must be an object (got ${show(protection)})`)
-    else if (
-      protection.deny !== undefined &&
-      !(
-        Array.isArray(protection.deny) &&
-        protection.deny.every((entry) => typeof entry === "string" || entry instanceof RegExp)
-      )
-    ) {
-      problems.push(
-        `build.importProtection.${side}.deny must be an array of strings and RegExps (got ${show(protection.deny)})`,
-      )
-    }
-  }
-  checkBoolean("build.typecheck", at("build.typecheck"), problems)
-  const bundles = at("build.serverBundles")
-  if (bundles !== undefined) {
-    if (!isObject(bundles))
-      problems.push(`build.serverBundles must be an object of branch ids to page patterns (got ${show(bundles)})`)
-    else {
-      for (const [id, patterns] of Object.entries(bundles)) {
-        if (!SERVER_BUNDLE_ID.test(id)) problems.push(`build.serverBundles.${id} must match ${SERVER_BUNDLE_ID}`)
-        if (!Array.isArray(patterns) || !patterns.every((pattern) => typeof pattern === "string"))
-          problems.push(`build.serverBundles.${id} must be an array of route patterns (got ${show(patterns)})`)
-        else {
-          for (const pattern of patterns) {
-            const problem = routeRulePatternProblem(pattern)
-            if (problem) problems.push(`build.serverBundles.${id}: ${problem}`)
-          }
-        }
-      }
-    }
-  }
   for (const path of ["node.requestTimeout", "node.headersTimeout"]) {
     const value = at(path)
     if (value !== undefined && !(isInteger(value) && value >= 0))
@@ -1430,18 +1175,8 @@ export function validateConfig(config: HamurConfig): string[] {
     )
   }
 
-  problems.push(...sourcemapProblems(at("build.sourcemap")))
-  const clientBundle = at("build.clientBundle")
-  if (clientBundle !== undefined && !CLIENT_BUNDLES.includes(clientBundle as string))
-    problems.push(`build.clientBundle must be ${list(CLIENT_BUNDLES)} (got ${show(clientBundle)})`)
   sectionProblems("app", APP_CONFIG, config.app, config as Record<string, unknown>, problems)
   if (at("app.history") === "hash" && at("ssr") !== false) problems.push('app.history "hash" needs ssr: false')
-
-  const sri = at("build.sri")
-  if (sri !== undefined && sri !== false && !SRI_ALGORITHMS.includes(sri as string))
-    problems.push(
-      `build.sri must be ${SRI_ALGORITHMS.map((entry) => JSON.stringify(entry)).join(", ")} or false (got ${show(sri)})`,
-    )
 
   const routes = at("prerender.routes")
   if (routes !== undefined && typeof routes !== "function") {

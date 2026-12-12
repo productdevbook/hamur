@@ -13,7 +13,7 @@ import type {
   SriAlgorithm,
   TracingConfig,
 } from "./types.ts"
-import { APP_CONFIG, sectionDefaults } from "./schema.ts"
+import { APP_CONFIG, BUILD_CONFIG, sectionDefaults } from "./schema.ts"
 
 /** The security headers every answer of the handler gets unless it already has that header. */
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
@@ -304,38 +304,7 @@ export function createDefaults(dev: boolean): HamurConfig {
       errorPages: [404],
       cache: false,
     },
-    build: {
-      compressPublic: false,
-      traceInclude: [],
-      assetsInlineLimit: 4096,
-      inlineStyles: 0,
-      cssModules: { localsConvention: "asIs", generateScopedName: "[name]_[local]_[hash]" },
-      hashSalt: "",
-      chunkSizeWarningLimit: 500,
-      minChunkSize: 16384,
-      clientBundle: "split",
-      license: false,
-      assetsInclude: [],
-      conditions: {},
-      dedupe: [],
-      features: [],
-      drop: {},
-      optimizeImports: [],
-      minify: !dev,
-      sourcemap: dev ? "linked" : {},
-      sourcemapIgnoreList: true,
-      compileHints: false,
-      minifyHtml: false,
-      cache: false,
-      extractAsyncDataHandlers: false,
-      define: {},
-      plugins: [],
-      external: [],
-      importProtection: {},
-      worker: { plugins: [] },
-      typecheck: false,
-      serverBundles: {},
-    },
+    build: sectionDefaults(BUILD_CONFIG, dev),
     extends: [],
     node: {},
     vercel: { functions: {}, config: {}, runtime: "node" },
