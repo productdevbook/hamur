@@ -2518,7 +2518,11 @@ export function createAppHandler({
         log.hamur.warn(devIslands)
       }
       const unscripted = bare || (islandPage !== undefined && !shipped)
-      if (foreignRendered?.keys.length && !unscripted) addIslandKeys(event.request, foreignRendered.keys)
+      if (foreignRendered?.keys.length && !unscripted)
+        addIslandKeys(
+          event.request,
+          foreignRendered.keys.filter((key) => !foreignRendered.lazy.includes(key)),
+        )
       const triggered =
         triggerText &&
         serverRendered &&

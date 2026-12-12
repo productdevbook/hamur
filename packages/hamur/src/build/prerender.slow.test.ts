@@ -2219,7 +2219,7 @@ test("a context made without progress prerenders with a no-op", async () => {
   await build(hamur)
 })
 
-test("the payload file of a fully hydrated page names the islands it rendered, sorted; an island page and a page with none name none", async () => {
+test("the payload file of a fully hydrated page names the islands it rendered that start at once, sorted; an island page and a page with none name none", async () => {
   const fixture = await buildFixture("islands-host-html", {
     config: {
       experimental: { islands: true, islandLibraries: ["react", "svelte"] },
@@ -2246,9 +2246,7 @@ test("the payload file of a fully hydrated page names the islands it rendered, s
     }
     expect(await keysOf("two")).toEqual([
       "island-directives/visible",
-      "island-libraries/react",
       "island-libraries/svelte",
-      "islands/react/Counter",
       "islands/svelte/Counter",
     ])
     expect(await output("none/_payload.json").exists()).toBe(true)

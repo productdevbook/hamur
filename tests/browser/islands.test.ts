@@ -731,91 +731,124 @@ for (const [host, first, second] of [
       })
   })
 
-browserDescribe("a hover on a link to a prerendered page with foreign islands", () => {
-  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
-  beforeAll(async () => {
-    server = await previewFixture("islands-host-preact", "islands-host-preact-prefetch", async (root) => {
-      await Bun.write(
-        join(root, "hamur.config.ts"),
-        `export default { framework: "preact", experimental: { islandLibraries: ["react", "solid"] }, routeRules: { "/later": { prerender: true } } }`,
-      )
-      await Bun.write(
-        join(root, "app/islands/react/Later.tsx"),
-        `import { useState } from "react"
+for (const cdn of [false, true])
+  browserDescribe(
+    `a hover on a link to a prerendered page with foreign islands${cdn ? ", under app.cdnURL" : ""}`,
+    () => {
+      let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+      let root = ""
+      let cdnServer: ReturnType<typeof Bun.serve> | undefined
+      let cdnOrigin = ""
+      beforeAll(async () => {
+        if (cdn) {
+          cdnServer = Bun.serve({
+            port: 0,
+            hostname: "127.0.0.1",
+            async fetch(request) {
+              const { pathname } = new URL(request.url)
+              const file =
+                root && pathname.startsWith("/_hamur/") ? Bun.file(join(root, ".output/public", pathname)) : undefined
+              const headers = { "access-control-allow-origin": "*" }
+              if (!file || !(await file.exists())) return new Response("Not found", { status: 404, headers })
+              return new Response(file, { headers })
+            },
+          })
+          cdnOrigin = `http://127.0.0.1:${cdnServer.port}`
+        }
+        const label = `islands-host-preact-prefetch${cdn ? "-cdn" : ""}`
+        server = await previewFixture("islands-host-preact", label, async (at) => {
+          root = at
+          await Bun.write(
+            join(at, "hamur.config.ts"),
+            `export default { framework: "preact", experimental: { islandLibraries: ["react", "solid"] }, routeRules: { "/later": { prerender: true } }${cdn ? `, app: { cdnURL: ${JSON.stringify(`${cdnOrigin}/`)} }` : ""} }`,
+          )
+          await Bun.write(
+            join(at, "app/islands/react/Later.tsx"),
+            `import { useState } from "react"
 export default function Later({ start }: { start: number }) {
   const [count, setCount] = useState(start)
   return <button type="button" id="later-counter" onClick={() => setCount(count + 1)}>{\`Later \${count}\`}</button>
 }`,
-      )
-      await Bun.write(
-        join(root, "app/pages/from.tsx"),
-        `import { Island, Link } from "@hamur/adapter-preact"
+          )
+          await Bun.write(
+            join(at, "app/pages/from.tsx"),
+            `import { Island, Link } from "@hamur/adapter-preact"
 import Second from "#app/islands/solid/Counter"
 export default function From() {
   return <main><h1>From</h1><Island component={Second} props={{ start: 2, label: "Solid" }} /><Link to="/later" prefetchOn="interaction">Later</Link></main>
 }`,
-      )
-      await Bun.write(
-        join(root, "app/pages/later.tsx"),
-        `import { Island } from "@hamur/adapter-preact"
+          )
+          await Bun.write(
+            join(at, "app/pages/later.tsx"),
+            `import { Island } from "@hamur/adapter-preact"
 import Later from "#app/islands/react/Later"
+import Below from "#app/islands/react/Counter"
 export default function LaterPage() {
-  return <main><h1>Later</h1><Island component={Later} props={{ start: 5 }} on="visible" /></main>
+  return <main><h1>Later</h1><Island component={Later} props={{ start: 5 }} /><div style={{ height: "300vh" }} /><Island component={Below} props={{ start: 7, label: "Below" }} on="visible" /></main>
 }`,
-      )
-    })
-  }, SERVER_TIMEOUT)
-  afterAll(() => server?.stop())
-  const target = {
-    label: "islands-host-preact-prefetch",
-    origin: () => server!.origin,
-    output: () => server?.output() ?? "",
-  }
+          )
+        })
+      }, SERVER_TIMEOUT)
+      afterAll(async () => {
+        await server?.stop()
+        cdnServer?.stop(true)
+      })
+      const target = {
+        label: `islands-host-preact-prefetch${cdn ? "-cdn" : ""}`,
+        origin: () => server!.origin,
+        output: () => server?.output() ?? "",
+      }
+      /** Where the browser loads island chunk `key` from: the CDN under `app.cdnURL`, else the app's origin. */
+      const chunkURL = (key: string) => {
+        const url = islandChunkURL(server!, key)
+        return cdn ? `${cdnOrigin}${new URL(url).pathname}` : url
+      }
 
-  browserTest(
-    "the hover preloads the target's island chunks, and the click requests no chunk, payload file or params file",
-    target,
-    async (page) => {
-      await page.goto("/from")
-      await page.waitFor(
-        () => page.evaluate<string | null>(`document.getElementById("solid-counter")?.textContent ?? null`),
-        (value) => value !== null,
-        "the solid island",
+      browserTest(
+        "the hover preloads the chunks of the target's islands that start at once, and the click requests no chunk, payload file or params file",
+        target,
+        async (page) => {
+          await page.goto("/from")
+          await page.waitFor(
+            () => page.evaluate<string | null>(`document.getElementById("solid-counter")?.textContent ?? null`),
+            (value) => value !== null,
+            "the solid island",
+          )
+          const chunks = ["islands/react/Later", "island-libraries/react"].map(chunkURL)
+          await page.evaluate(
+            `document.querySelector('a[href="/later"]').dispatchEvent(new MouseEvent("mouseover", { bubbles: true }))`,
+          )
+          await page.waitFor(
+            async () => chunks.every((url) => page.requests.includes(url)),
+            Boolean,
+            "the island chunks of /later",
+          )
+          expect(page.requests.some((url) => new URL(url).pathname === "/later/_payload.json")).toBe(true)
+          await page.settle()
+          expect(page.requests).not.toContain(chunkURL("islands/react/Counter"))
+          const before = page.requests.length
+          await page.click("Later")
+          await page.waitFor(
+            () => heading(page),
+            (value) => value === "Later",
+            "the later page",
+          )
+          await page.waitFor(
+            () =>
+              page.evaluate<string | null>(
+                `(() => { const button = document.getElementById("later-counter"); if (!button) return null; button.click(); return button.textContent; })()`,
+              ),
+            (value) => value !== null && value !== "Later 5",
+            "the later island to hydrate",
+          )
+          const after = page.requests.slice(before).map((url) => new URL(url).pathname)
+          expect(after.filter((path) => path.endsWith(".js") || path.endsWith(".json"))).toEqual([])
+          if (cdn) expect(page.requests.filter((url) => url.startsWith(`${server!.origin}/_hamur/`))).toEqual([])
+          expect(page.problems()).toEqual([])
+        },
       )
-      const chunks = ["islands/react/Later", "island-libraries/react", "island-directives/visible"].map((key) =>
-        islandChunkURL(server!, key),
-      )
-      await page.evaluate(
-        `document.querySelector('a[href="/later"]').dispatchEvent(new MouseEvent("mouseover", { bubbles: true }))`,
-      )
-      await page.waitFor(
-        async () => chunks.every((url) => page.requests.includes(url)),
-        Boolean,
-        "the island chunks of /later",
-      )
-      expect(page.requests.some((url) => new URL(url).pathname === "/later/_payload.json")).toBe(true)
-      await page.settle()
-      const before = page.requests.length
-      await page.click("Later")
-      await page.waitFor(
-        () => heading(page),
-        (value) => value === "Later",
-        "the later page",
-      )
-      await page.waitFor(
-        () =>
-          page.evaluate<string | null>(
-            `(() => { const button = document.getElementById("later-counter"); if (!button) return null; button.click(); return button.textContent; })()`,
-          ),
-        (value) => value !== null && value !== "Later 5",
-        "the later island to hydrate",
-      )
-      const after = page.requests.slice(before).map((url) => new URL(url).pathname)
-      expect(after.filter((path) => path.endsWith(".js") || path.endsWith(".json"))).toEqual([])
-      expect(page.problems()).toEqual([])
     },
   )
-})
 
 browserDescribe('an angular app under appId "acme" hosting react and vue islands', () => {
   let server: Awaited<ReturnType<typeof previewFixture>> | undefined
