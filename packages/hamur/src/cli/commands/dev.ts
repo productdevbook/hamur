@@ -18,21 +18,7 @@ const LOG_LINES = 50
 const FAILED_LINES = 20
 const SUBCOMMANDS = new Set(["status", "logs", "stop"])
 /** The `hamur dev` options a `--background` start passes on to the server it starts. */
-const PASSED = [
-  "port",
-  "host",
-  "dotenv",
-  "mode",
-  "open",
-  "qr",
-  "https",
-  "clear-screen",
-  "inspect",
-  "debug",
-  "config",
-  "set",
-  "log-level",
-]
+const PASSED = ["port", "host", "dotenv", "mode", "open", "qr", "https", "clear-screen", "inspect", "debug"] as const
 
 const devOptions = {
   port: { type: "string" },
@@ -185,8 +171,11 @@ async function background(root: string, config: ConfigFlags, values: Values, out
     const value = values[key]
     if (value === undefined || value === false) return []
     if (value === true) return [`--${key}`]
-    return (Array.isArray(value) ? value : [value]).map((item) => `--${key}=${item}`)
+    return [`--${key}=${value}`]
   })
+  if (config.configFile !== undefined) args.push(`--config=${config.configFile}`)
+  for (const entry of config.set ?? []) args.push(`--set=${entry}`)
+  if (config.logLevel !== undefined) args.push(`--log-level=${config.logLevel}`)
   mkdirSync(buildDir, { recursive: true })
   // The output goes to a file of its own until the child holds the lock, so a start that loses a race never truncates the log of the server that won.
   const pending = join(buildDir, `${DEV_LOG}.${randomUUID()}.tmp`)
