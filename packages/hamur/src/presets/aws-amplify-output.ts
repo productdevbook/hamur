@@ -1,7 +1,7 @@
 import { cp, rm } from "node:fs/promises"
 import { join } from "node:path"
 import hamurPackage from "../../package.json" with { type: "json" }
-import { HamurContext } from "../build/context.ts"
+import type { HamurContext } from "../build/context.ts"
 import { assetsPath } from "../build/shared.ts"
 
 const AMPLIFY_ENTRY = `import { fileURLToPath } from "node:url";

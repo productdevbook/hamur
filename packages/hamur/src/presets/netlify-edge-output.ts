@@ -1,6 +1,6 @@
 import { mkdir, readdir, rm } from "node:fs/promises"
 import { join, relative, sep } from "node:path"
-import { HamurContext } from "../build/context.ts"
+import type { HamurContext } from "../build/context.ts"
 import { buildLogger } from "../log/index.ts"
 import { checkPlatformServed, rateLimitInMemory } from "./access-rules.ts"
 import { diagnostic } from "../shared/diagnostics.ts"

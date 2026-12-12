@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { cp, mkdir, rm } from "node:fs/promises"
 import { join, relative, sep } from "node:path"
-import { HamurContext } from "../build/context.ts"
+import type { HamurContext } from "../build/context.ts"
 import { scheduledTaskTable, platformQueue } from "../build/tasks.ts"
 import { assetsPath } from "../build/shared.ts"
 import { buildLogger } from "../log/index.ts"

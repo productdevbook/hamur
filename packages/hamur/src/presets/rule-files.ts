@@ -1,5 +1,5 @@
 import { join } from "node:path"
-import { HamurContext } from "../build/context.ts"
+import type { HamurContext } from "../build/context.ts"
 import { assetsPath } from "../build/shared.ts"
 import { buildLogger } from "../log/index.ts"
 import { runtimeName } from "./index.ts"

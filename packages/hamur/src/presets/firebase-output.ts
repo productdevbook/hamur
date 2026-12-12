@@ -1,6 +1,6 @@
 import { join, relative } from "node:path"
 import hamurPackage from "../../package.json" with { type: "json" }
-import { HamurContext } from "../build/context.ts"
+import type { HamurContext } from "../build/context.ts"
 import { isRecord } from "./output.ts"
 
 const YAML_PLAIN = /^[A-Za-z0-9_./][A-Za-z0-9_./ -]*$/

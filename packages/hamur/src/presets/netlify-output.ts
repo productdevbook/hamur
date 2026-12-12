@@ -1,6 +1,6 @@
 import { cp, readdir, rm, rmdir } from "node:fs/promises"
 import { join, relative } from "node:path"
-import { HamurContext } from "../build/context.ts"
+import type { HamurContext } from "../build/context.ts"
 import { scheduledTaskTable } from "../build/tasks.ts"
 import { hasCopiedServerAssets } from "../build/server-assets.ts"
 import { buildLogger } from "../log/index.ts"

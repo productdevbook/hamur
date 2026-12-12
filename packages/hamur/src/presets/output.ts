@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs"
 import { cp, rename } from "node:fs/promises"
 import { join } from "node:path"
-import { HamurContext } from "../build/context.ts"
+import type { HamurContext } from "../build/context.ts"
 import { runtimeName } from "./index.ts"
 
 /** Workers compatibility date written to `wrangler.json`; raised by hand when the runtime needs a newer one. */

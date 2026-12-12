@@ -1,5 +1,5 @@
 import { join } from "node:path"
-import { HamurContext } from "../build/context.ts"
+import type { HamurContext } from "../build/context.ts"
 import { buildLogger } from "../log/index.ts"
 import { rateLimitInMemory } from "./access-rules.ts"
 
