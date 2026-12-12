@@ -11296,16 +11296,25 @@ describe("link pending marks", () => {
   })
 
   test("the link marks and a useLinkStatus() read through get() do not hold the commit", async () => {
+    let release = () => {}
+    const loaded = new Promise<void>((resolve) => (release = resolve))
     const app = open({
-      routes: [page("index", "/"), slow("slow", "/slow", 300)],
-      navigation: { pendingMs: 20, pendingMinMs: 5_000 },
+      routes: [
+        page("index", "/"),
+        {
+          ...page("slow", "/slow"),
+          hasLoader: true,
+          sharedLoader: async () => ({ load: () => loaded.then(() => ({})) }),
+        },
+      ],
+      navigation: { pendingMs: 20, pendingMinMs: 600_000 },
     })
-    const started = Date.now()
     const done = app.navigate("/slow")
     await until(() => app.peek().pending && anchors[0]!.marked)
     expect(linkPending("/slow", app.get())).toBe(true)
+    release()
+    await until(() => new URL(location.href).pathname === "/slow")
     await done
-    expect(Date.now() - started).toBeLessThan(2_000)
     expect(anchors[0]!.clean).toBe(true)
   })
 
