@@ -1,5 +1,4 @@
 import type { HeadInput } from "../app/head.ts"
-import type { IslandLibraryName } from "../app/island.ts"
 import type { GraphQLConfig, ResolvedGraphQLConfig } from "./graphql.ts"
 import type {
   APP_CONFIG,
@@ -7,7 +6,10 @@ import type {
   ConfigInput,
   ConfigResolved,
   CSP_MODES,
+  DEV_SERVER_CONFIG,
+  EXPERIMENTAL_CONFIG,
   LOCALS_CONVENTIONS,
+  PRERENDER_CONFIG,
   SOURCEMAP_MODES,
   SERVER_CONFIG,
   SRI_ALGORITHMS,
@@ -300,34 +302,7 @@ export interface FirebaseConfig {
   }
 }
 
-export interface PrerenderConfig {
-  /** Paths to prerender, or a function of the page paths without params (sorted) that returns them; under `ssr: false` a listed path renders in full. */
-  routes?: string[] | ((context: { staticPaths: string[] }) => string[] | Promise<string[]>)
-  crawl?: boolean
-  ignore?: Array<string | RegExp | ((path: string) => boolean)>
-  failOnError?: boolean
-  concurrency?: number
-  /** Bun workers that render pages from the one queue the main thread keeps, `prerender.concurrency` each; `"auto"` is every core but one; default `1`, in process. */
-  workers?: number | "auto"
-  /** What the prerender does when two routes yield one path; default `"warn"`. */
-  conflict?: "error" | "warn" | "ignore"
-  /** Where a page's HTML is written: `"directory"` (`about/index.html`, default), `"file"` (`about.html`), or `"preserve"` (as the page file is named). */
-  format?: "directory" | "file" | "preserve"
-  /** Server presets seed every page without params whose chain has no `load`; default `false`. */
-  staticPages?: boolean
-  /** A crawled link `/page#x` to a written page with no element `id="x"` or `<a name="x">`; default `"warn"`. */
-  onMissingId?: "fail" | "warn" | "ignore"
-  /** Page routes marked for prerender that no written path matched; default `"warn"`. `"fail"` throws whatever `failOnError` says. */
-  onUnseenRoutes?: "fail" | "warn" | "ignore"
-  /** Within one prerender run, `GET` handler calls and `useFetch` `GET`s with a derived key run once; default `true`. */
-  sharedData?: boolean
-  /** The `<status>.html` files the static preset writes; `true` is `[404]`, `false` none; default `[404]`. */
-  errorPages?: boolean | number[]
-  /** Keep each written path in `.hamur/cache/prerender/` and copy it instead of rendering while its `cacheKey` and the bundle are unchanged; default `false`. */
-  cache?: boolean
-  /** The key of a path; `undefined` never reuses. An `entries` item's own `cacheKey` wins. */
-  cacheKey?: (route: { path: string; params: Record<string, string | string[] | undefined> }) => string | undefined
-}
+export interface PrerenderConfig extends ConfigInput<typeof PRERENDER_CONFIG> {}
 
 /** `"linked"` and `"external"` write a `.map` file; only `"linked"` ends the bundle with the `sourceMappingURL` comment. */
 export type SourcemapMode = (typeof SOURCEMAP_MODES)[number]
@@ -469,42 +444,10 @@ export interface HamurConfig extends ModuleOptionsConfig {
   /** `http` serves `POST <baseURL>_hamur/tasks/<name>` in a build behind a bearer token read from runtime config; `runOnStart` runs tasks once at server start. */
   tasks?: TasksConfig
   /** `tasks` (default `false`): `hamur dev` runs `scheduledTasks`. `handlers`: dev handlers, `handler` a file from the app root whose default export is the function. */
-  devServer?: {
-    port?: number
-    host?: string
-    open?: boolean | string
-    https?: boolean | DevServerHttps
-    allowedHosts?: string[] | true
-    prefetch?: boolean
-    tasks?: boolean
-    hmr?: boolean
-    timing?: boolean
-    console?: boolean | "warn" | "error"
-    ssrLogs?: boolean
-    logFetches?: boolean | { fullUrl: boolean }
-    indicator?: false | { position: "bottom-left" | "bottom-right" }
-    hydrationMismatch?: "overlay" | "console" | false
-    chromeWorkspace?: boolean
-    updateCheck?: boolean
-    slowWarning?: number | false
-    inspect?: boolean
-    mcp?: boolean
-    handlers?: DevServerHandler[]
-    warmup?: string[]
-    watch?: { poll?: number | false }
-  }
+  devServer?: ConfigInput<typeof DEV_SERVER_CONFIG>
   hooks?: HooksInput
   /** `runtimeBaseURL`: `HAMUR_APP_BASE_URL` replaces `app.baseURL` at server start, on a preset that serves its own files. `mcp`: the `mcp` key of `defineHandler` serves an MCP endpoint. */
-  experimental?: {
-    webmcp?: boolean
-    offlineRetry?: boolean
-    svelteAsync?: boolean
-    reactCompiler?: boolean
-    islands?: boolean
-    islandLibraries?: IslandLibraryName[]
-    runtimeBaseURL?: boolean
-    mcp?: boolean
-  }
+  experimental?: ConfigInput<typeof EXPERIMENTAL_CONFIG>
   future?: HamurFutureFlags
   /** The app id, default `"hamur"`: the prefix of the payload script, the default `app.rootId`, the `window` globals, the `sessionStorage` keys, the history key fields and the chunk specifiers, so several apps share one page. */
   appId?: string
@@ -571,21 +514,7 @@ export interface ResolvedConfig {
   storage: Record<string, StorageMount>
   devStorage: Record<string, StorageMount>
   server: ConfigResolved<typeof SERVER_CONFIG>
-  prerender: PrerenderConfig & {
-    crawl: boolean
-    ignore: NonNullable<PrerenderConfig["ignore"]>
-    failOnError: boolean
-    concurrency: number
-    workers: number | "auto"
-    conflict: NonNullable<PrerenderConfig["conflict"]>
-    format: NonNullable<PrerenderConfig["format"]>
-    staticPages: boolean
-    onMissingId: NonNullable<PrerenderConfig["onMissingId"]>
-    onUnseenRoutes: NonNullable<PrerenderConfig["onUnseenRoutes"]>
-    sharedData: boolean
-    errorPages: boolean | number[]
-    cache: boolean
-  }
+  prerender: ConfigResolved<typeof PRERENDER_CONFIG>
   build: ConfigResolved<typeof BUILD_CONFIG>
   /** The entries of `extends`. */
   extends: string[]
@@ -603,41 +532,9 @@ export interface ResolvedConfig {
   gitlabPages: GitlabPagesConfig
   scheduledTasks: Record<string, string | string[]>
   tasks: { http?: TasksConfig["http"]; runOnStart: string[]; queue?: TasksConfig["queue"] }
-  devServer: {
-    port: number
-    host: string
-    open: false | string
-    https?: boolean | DevServerHttps
-    allowedHosts: string[] | true
-    prefetch: boolean
-    tasks: boolean
-    hmr: boolean
-    timing: boolean
-    console: boolean | "warn" | "error"
-    ssrLogs: boolean
-    logFetches: boolean | { fullUrl: boolean }
-    indicator: false | { position: "bottom-left" | "bottom-right" }
-    hydrationMismatch: "overlay" | "console" | false
-    chromeWorkspace: boolean
-    updateCheck: boolean
-    slowWarning: number | false
-    inspect: boolean
-    mcp: boolean
-    handlers: DevServerHandler[]
-    warmup: string[]
-    watch: { poll: number | false }
-  }
+  devServer: ConfigResolved<typeof DEV_SERVER_CONFIG>
   hooks: HooksInput
-  experimental: {
-    webmcp: boolean
-    offlineRetry: boolean
-    svelteAsync: boolean
-    reactCompiler: boolean
-    islands: boolean
-    islandLibraries: IslandLibraryName[]
-    runtimeBaseURL: boolean
-    mcp: boolean
-  }
+  experimental: ConfigResolved<typeof EXPERIMENTAL_CONFIG>
   future: Required<HamurFutureFlags>
   appId: string
   react: { strictMode: boolean; identifierPrefix?: string }

@@ -27,10 +27,8 @@ import {
   type RouteRule,
   type RouteRuleTable,
 } from "../shared/route-rules.ts"
-import { isHydrationMismatchMode } from "../shared/hydration.ts"
 import { THEME_NAMES } from "../markdown/highlight/themes.ts"
 import {
-  allowedHostsProblems,
   checkBoolean,
   HEADER_NAME,
   isHttpUrl,
@@ -50,7 +48,10 @@ import {
   BUILD_CONFIG,
   CSP_DIRECTIVE_NAME,
   CSP_DIRECTIVES,
+  DEV_SERVER_CONFIG,
+  EXPERIMENTAL_CONFIG,
   LOG_LEVELS,
+  PRERENDER_CONFIG,
   PUBSUB_KEYS,
   SERVER_CONFIG,
   sectionProblems,
@@ -257,30 +258,11 @@ const REMOVED_KEYS = [{ path: "build.target", message: "build.target was removed
 /** The keys of `HamurConfig.future`; a flag comes in with its first reader. */
 const FUTURE_KEYS = [] as const satisfies readonly (keyof HamurFutureFlags)[]
 
-/** The keys of `HamurConfig.experimental`; a key comes in with its first reader. */
-const EXPERIMENTAL_KEYS = [
-  "webmcp",
-  "offlineRetry",
-  "svelteAsync",
-  "reactCompiler",
-  "islands",
-  "islandLibraries",
-  "runtimeBaseURL",
-  "mcp",
-] as const
+/** The keys of `HamurConfig.experimental`. */
+const EXPERIMENTAL_KEYS = Object.keys(EXPERIMENTAL_CONFIG) as (keyof typeof EXPERIMENTAL_CONFIG)[]
 
 const SITE_KEYS = ["url", "name", "description", "env", "indexable", "canonicalQuery", "headDefaults", "tenants"]
 const TENANT_KEYS = ["hosts", "url", "name", "indexable"]
-
-/** A value as JSON where it is one (`{}`, `[]`), else as `show` writes it. */
-function showJson(value: unknown): string {
-  if (!Array.isArray(value) && !isObject(value)) return show(value)
-  try {
-    return JSON.stringify(value) ?? show(value)
-  } catch {
-    return show(value)
-  }
-}
 
 /** The origin a tenant `url` such as `b.com` was meant to be, for the example in its message. */
 function exampleOrigin(value: unknown): string {
@@ -366,37 +348,8 @@ const REDIRECT_STATUS = [301, 302, 303, 307, 308]
 
 const DEBUG_KEYS = ["hooks", "templates", "modules"]
 
-const PRERENDER_FORMATS: readonly string[] = ["directory", "file", "preserve"]
-const PRERENDER_CONFLICTS: readonly string[] = ["error", "warn", "ignore"]
-const PRERENDER_REPORTS: readonly string[] = ["fail", "warn", "ignore"]
 const QUEUE_NAME = /^[a-z0-9][a-z0-9_-]*$/
 const BINDING_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
-
-const ISLAND_LIBRARIES = ["react", "preact", "vue", "svelte", "solid", "angular", "html"]
-
-/** `experimental.islands` is a boolean; the libraries of foreign islands are `experimental.islandLibraries`, never the framework. */
-function islandsProblems(islands: unknown, libraries: unknown, framework: unknown, problems: string[]): void {
-  if (isObject(islands) && "libraries" in islands)
-    problems.push(
-      "experimental.islands.libraries moved to experimental.islandLibraries, and the islands of each library to app/islands/<library>/",
-    )
-  else if (islands !== undefined && typeof islands !== "boolean")
-    problems.push(`experimental.islands must be a boolean (got ${show(islands)})`)
-  if (libraries === undefined) return
-  if (!Array.isArray(libraries) || libraries.some((name) => typeof name !== "string"))
-    return void problems.push(`experimental.islandLibraries must be an array of library names (got ${show(libraries)})`)
-  const seen = new Set<string>()
-  for (const name of libraries as string[]) {
-    if (!ISLAND_LIBRARIES.includes(name))
-      problems.push(`experimental.islandLibraries lists ${show(name)}; use ${ISLAND_LIBRARIES.join(", ")}`)
-    else if (seen.has(name)) problems.push(`experimental.islandLibraries lists ${name} twice`)
-    else if (name === framework)
-      problems.push(
-        `experimental.islandLibraries lists ${name}, which is the framework; its islands are the files of app/islands/ outside the library folders`,
-      )
-    seen.add(name)
-  }
-}
 
 /** `serviceWorker.register` and `serviceWorker.dev` are booleans; `serviceWorker.generate` is `false`, `"precache"` or `"unregister"`. */
 function serviceWorkerProblems(value: unknown, problems: string[]): void {
@@ -561,24 +514,6 @@ function openApiProblems(openapi: unknown, problems: string[]): void {
   }
 }
 
-function validateDevHandlers(handlers: unknown, problems: string[]): void {
-  if (handlers === undefined) return
-  if (!Array.isArray(handlers)) {
-    problems.push(`devServer.handlers must be an array of { route, handler } (got ${show(handlers)})`)
-    return
-  }
-  handlers.forEach((entry: unknown, index) => {
-    const at = `devServer.handlers[${index}]`
-    if (!isObject(entry)) return void problems.push(`${at} must be { route, handler } (got ${show(entry)})`)
-    for (const key of Object.keys(entry))
-      if (key !== "route" && key !== "handler") problems.push(`${at}.${key} is not an option`)
-    if (typeof entry.route !== "string" || !entry.route.startsWith("/"))
-      problems.push(`${at}.route ${show(entry.route)} must start with "/"`)
-    if (!(typeof entry.handler === "string" && entry.handler.length > 0))
-      problems.push(`${at}.handler must be a file path (got ${show(entry.handler)})`)
-  })
-}
-
 const DB_QUEUE_KEYS = ["driver", "connection", "table", "concurrency", "maxAttempts"]
 
 /** `tasks.queue: { driver: "db", connection?, table?, concurrency?, maxAttempts? }`. */
@@ -718,17 +653,6 @@ export function validateConfig(config: HamurConfig): string[] {
   )
     problems.push("server.pubsub.url must be a redis:// or rediss:// URL")
   problems.push(...cacheConfigProblems(at("server.cache")))
-  for (const path of [
-    "prerender.crawl",
-    "prerender.failOnError",
-    "prerender.staticPages",
-    "prerender.sharedData",
-    "prerender.cache",
-  ]) {
-    const value = at(path)
-    if (value !== undefined && typeof value !== "boolean")
-      problems.push(`${path} must be a boolean (got ${show(value)})`)
-  }
   dirProblems(at("dir"), problems)
   const cacheDir = at("cacheDir")
   if (cacheDir !== undefined && (typeof cacheDir !== "string" || cacheDir === ""))
@@ -765,85 +689,8 @@ export function validateConfig(config: HamurConfig): string[] {
     }
   } else if (debug !== undefined && typeof debug !== "boolean")
     problems.push(`debug must be a boolean or { hooks?, templates?, modules? } (got ${show(debug)})`)
-  const port = at("devServer.port")
-  if (port !== undefined && !(isInteger(port) && port >= 0 && port <= 65535))
-    problems.push(`devServer.port must be an integer from 0 to 65535 (got ${show(port)})`)
-  const open = at("devServer.open")
-  if (
-    open !== undefined &&
-    typeof open !== "boolean" &&
-    !(typeof open === "string" && open.startsWith("/") && !open.startsWith("//"))
-  )
-    problems.push(`devServer.open must be a boolean or a path starting with "/" (got ${show(open)})`)
-  const devHttps = at("devServer.https")
-  if (devHttps !== undefined && typeof devHttps !== "boolean" && !isObject(devHttps))
-    problems.push(`devServer.https must be a boolean or { key, cert, ca?, passphrase? } (got ${show(devHttps)})`)
-  checkBoolean("devServer.prefetch", at("devServer.prefetch"), problems)
-  checkBoolean("devServer.tasks", at("devServer.tasks"), problems)
-  checkBoolean("devServer.hmr", at("devServer.hmr"), problems)
-  checkBoolean("devServer.timing", at("devServer.timing"), problems)
-  checkBoolean("devServer.ssrLogs", at("devServer.ssrLogs"), problems)
-  const logFetches = at("devServer.logFetches")
-  if (
-    logFetches !== undefined &&
-    typeof logFetches !== "boolean" &&
-    !(isObject(logFetches) && typeof logFetches.fullUrl === "boolean")
-  )
-    problems.push(`devServer.logFetches must be a boolean or { fullUrl: boolean } (got ${show(logFetches)})`)
-  const indicator = at("devServer.indicator")
-  if (indicator !== undefined && indicator !== false) {
-    if (!isObject(indicator))
-      problems.push(`devServer.indicator must be false or { position } (got ${show(indicator)})`)
-    else if (
-      indicator.position !== undefined &&
-      indicator.position !== "bottom-left" &&
-      indicator.position !== "bottom-right"
-    )
-      problems.push(
-        `devServer.indicator.position must be "bottom-left" or "bottom-right" (got ${show(indicator.position)})`,
-      )
-  }
-  const forwardConsole = at("devServer.console")
-  if (
-    forwardConsole !== undefined &&
-    typeof forwardConsole !== "boolean" &&
-    forwardConsole !== "warn" &&
-    forwardConsole !== "error"
-  )
-    problems.push(`devServer.console must be true, false, "warn" or "error" (got ${show(forwardConsole)})`)
-  const hydrationMismatch = at("devServer.hydrationMismatch")
-  if (hydrationMismatch !== undefined && !isHydrationMismatchMode(hydrationMismatch))
-    problems.push(`devServer.hydrationMismatch must be "overlay", "console" or false (got ${show(hydrationMismatch)})`)
-  checkBoolean("devServer.inspect", at("devServer.inspect"), problems)
-  checkBoolean("devServer.mcp", at("devServer.mcp"), problems)
-  checkBoolean("devServer.chromeWorkspace", at("devServer.chromeWorkspace"), problems)
-  checkBoolean("devServer.updateCheck", at("devServer.updateCheck"), problems)
-  const slowWarning = at("devServer.slowWarning")
-  if (
-    slowWarning !== undefined &&
-    slowWarning !== false &&
-    !(typeof slowWarning === "number" && Number.isFinite(slowWarning) && slowWarning > 0)
-  )
-    problems.push(`devServer.slowWarning must be a positive number of milliseconds or false (got ${show(slowWarning)})`)
-  const poll = at("devServer.watch.poll")
-  if (poll !== undefined && poll !== false && !(typeof poll === "number" && Number.isInteger(poll) && poll >= 50))
-    problems.push(`devServer.watch.poll must be an integer of at least 50 milliseconds or false (got ${show(poll)})`)
-  const warmup = at("devServer.warmup")
-  if (warmup !== undefined && !(Array.isArray(warmup) && warmup.every((entry) => typeof entry === "string")))
-    problems.push(`devServer.warmup must be an array of paths (got ${showJson(warmup)})`)
-  else if (warmup !== undefined)
-    for (const entry of warmup as string[])
-      if (!entry.startsWith("/") || entry.startsWith("//"))
-        problems.push(`devServer.warmup entry ${show(entry)} must start with "/"`)
+  sectionProblems("devServer", DEV_SERVER_CONFIG, config.devServer, config as Record<string, unknown>, problems)
   validateTasks(at, problems)
-  validateDevHandlers(at("devServer.handlers"), problems)
-  allowedHostsProblems("devServer.allowedHosts", at("devServer.allowedHosts"), problems)
-  const concurrency = at("prerender.concurrency")
-  if (concurrency !== undefined && !(isInteger(concurrency) && concurrency > 0))
-    problems.push(`prerender.concurrency must be a positive integer (got ${show(concurrency)})`)
-  const workers = at("prerender.workers")
-  if (workers !== undefined && workers !== "auto" && !(isInteger(workers) && workers > 0))
-    problems.push(`prerender.workers must be a positive integer or "auto" (got ${show(workers)})`)
 
   const node = at("node")
   if (node !== undefined && !isObject(node)) problems.push(`node must be an object (got ${show(node)})`)
@@ -982,63 +829,12 @@ export function validateConfig(config: HamurConfig): string[] {
   sectionProblems("app", APP_CONFIG, config.app, config as Record<string, unknown>, problems)
   if (at("app.history") === "hash" && at("ssr") !== false) problems.push('app.history "hash" needs ssr: false')
 
-  const routes = at("prerender.routes")
-  if (routes !== undefined && typeof routes !== "function") {
-    if (!Array.isArray(routes))
-      problems.push(
-        `prerender.routes must be an array of paths starting with "/" or a function returning one (got ${show(routes)})`,
-      )
-    else
-      for (const route of routes)
-        if (typeof route !== "string" || !route.startsWith("/"))
-          problems.push(`prerender.routes entries must be strings starting with "/" (got ${show(route)})`)
-  }
-  const format = at("prerender.format")
-  if (format !== undefined && !PRERENDER_FORMATS.includes(format as string))
-    problems.push(`prerender.format must be ${list(PRERENDER_FORMATS)} (got ${show(format)})`)
-  else if (format === "file" && at("app.trailingSlash") === "always")
-    problems.push('prerender.format "file" cannot be used with app.trailingSlash "always"')
-  const conflict = at("prerender.conflict")
-  if (conflict !== undefined && !PRERENDER_CONFLICTS.includes(conflict as string))
-    problems.push(`prerender.conflict must be one of ${quoted(PRERENDER_CONFLICTS)} (got ${show(conflict)})`)
-  for (const key of ["onMissingId", "onUnseenRoutes"]) {
-    const report = at(`prerender.${key}`)
-    if (report !== undefined && !PRERENDER_REPORTS.includes(report as string))
-      problems.push(`prerender.${key} must be one of ${quoted(PRERENDER_REPORTS)} (got ${show(report)})`)
-  }
-  const errorPages = at("prerender.errorPages")
-  if (errorPages !== undefined && typeof errorPages !== "boolean") {
-    if (!Array.isArray(errorPages))
-      problems.push(`prerender.errorPages must be a boolean or an array of status codes (got ${show(errorPages)})`)
-    else
-      for (const status of errorPages)
-        if (!Number.isInteger(status))
-          problems.push(`prerender.errorPages entries must be integer status codes (got ${show(status)})`)
-  }
-  const cacheKey = at("prerender.cacheKey")
-  if (cacheKey !== undefined && typeof cacheKey !== "function")
-    problems.push(
-      `prerender.cacheKey must be a function of { path, params } returning a string or undefined (got ${show(cacheKey)})`,
-    )
-  const ignore = at("prerender.ignore")
-  if (ignore !== undefined) {
-    if (!Array.isArray(ignore))
-      problems.push(`prerender.ignore must be an array of strings, RegExps or functions (got ${show(ignore)})`)
-    else
-      for (const entry of ignore)
-        if (typeof entry !== "string" && typeof entry !== "function" && !(entry instanceof RegExp))
-          problems.push(`prerender.ignore entries must be strings, RegExps or functions (got ${show(entry)})`)
-  }
+  sectionProblems("prerender", PRERENDER_CONFIG, config.prerender, config as Record<string, unknown>, problems)
 
   const experimental = at("experimental")
   if (experimental !== undefined && !isObject(experimental))
     problems.push(`experimental must be an object (got ${show(experimental)})`)
-  else {
-    for (const key of EXPERIMENTAL_KEYS)
-      if (key !== "islands" && key !== "islandLibraries")
-        checkBoolean(`experimental.${key}`, at(`experimental.${key}`), problems)
-    islandsProblems(at("experimental.islands"), at("experimental.islandLibraries"), at("framework"), problems)
-  }
+  sectionProblems("experimental", EXPERIMENTAL_CONFIG, config.experimental, config as Record<string, unknown>, problems)
   const future = at("future")
   if (future !== undefined && !isObject(future)) problems.push(`future must be an object (got ${show(future)})`)
   else if (future) for (const key of FUTURE_KEYS) checkBoolean(`future.${key}`, at(`future.${key}`), problems)
