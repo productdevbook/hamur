@@ -95,6 +95,11 @@ export class CDPConnection {
     return () => void listeners.delete(listener)
   }
 
+  /** Whether the WebSocket closed: the browser ended or the connection was closed. */
+  isClosed(): boolean {
+    return this.closed
+  }
+
   close(): void {
     this.ws.close()
   }
