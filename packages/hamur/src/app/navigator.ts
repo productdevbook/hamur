@@ -2521,7 +2521,7 @@ export function createNavigator({
       prerendered: undefined,
       boundary,
     })
-    const headChanged = syncHead(url, [...metaHeads(route), ...loadHeads], false, match.chain.at(-1)?.files)
+    const headChanged = syncHead(url, [...metaHeads(route), ...loadHeads], true, match.chain.at(-1)?.files)
     shownDuringUpdate = undefined
     rendered = `${url.pathname}${url.search}`
     errorPageRendered = true
@@ -4193,7 +4193,12 @@ export function createNavigator({
     if (stale()) return false
     shownPayload = next
     committed?.()
-    const headChanged = syncHead(url, [...metaHeads(route), ...loadHeads], false, match.chain.at(-1)?.files)
+    const headChanged = syncHead(
+      url,
+      [...metaHeads(route), ...loadHeads],
+      next.boundary !== undefined,
+      match.chain.at(-1)?.files,
+    )
     shownDuringUpdate = undefined
     try {
       const tree = outlets(

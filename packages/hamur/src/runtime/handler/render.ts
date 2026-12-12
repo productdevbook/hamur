@@ -259,6 +259,8 @@ export interface PageRenderContext {
   configsOf: (event: HamurEvent) => { config: AppConfigs }
   siteOf: (event: HamurEvent) => SiteConfig | undefined
   createRequestHead: (site: SiteConfig | undefined, nonce?: string, error?: HamurError, url?: URL) => Head
+  /** The render shows an error page: the site head of `head` drops its canonical link and `og:url`. */
+  showsError: (head: Head) => void
   setupApp: (event: HamurEvent, head?: Head) => Promise<AppContext>
   rewriteOf: (event: HamurEvent) => { from: string; to: string } | undefined
   at: (event: HamurEvent, phase: ErrorPhase) => void
@@ -435,6 +437,7 @@ export async function pageResponse(
     shellContext,
     documentMode,
     createRequestHead,
+    showsError,
     siteOf,
     at,
     sampledTrace,
@@ -706,6 +709,7 @@ export async function pageResponse(
           .catch((hookError) => report(hookError, event, "hook", { handled: false }))
     }
     const failure = caught?.failure
+    if (failure || (lost && !caught)) showsError(requestHead)
     const outlet = lost !== undefined && failure?.index === chain.length
     let boundary: { id: string; error: ErrorPageProps } | undefined
     if (failure) {

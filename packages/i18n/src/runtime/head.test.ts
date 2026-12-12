@@ -41,6 +41,20 @@ const appOf = (siteUrl: string | undefined, baseURL = "/") => {
 
 const rendered = (head: Head) => head.render()
 
+test("an error page keeps lang, dir and og:locale and gets no hreflang or canonical link", () => {
+  const { app, head } = appOf("https://example.com")
+  applyLocaleHead(app, route("about___fr", "/fr/a-propos"))
+  applyLocaleHead(app, route("about___fr", "/fr/a-propos"), true)
+  const out = rendered(head)
+  expect(out.htmlAttrs).toContain('lang="fr-FR"')
+  const html = out.head.join("\n")
+  expect(html).toContain('property="og:locale" content="fr_FR"')
+  expect(html).not.toContain("hreflang")
+  expect(html).not.toContain("canonical")
+  applyLocaleHead(app, route("about", "/about"))
+  expect(rendered(head).head.join("\n")).toContain('rel="canonical" href="https://example.com/about"')
+})
+
 test("a French page under /docs/ gets lang, dir, reciprocal hreflang, canonical and og:locale", () => {
   const { app, head } = appOf("https://example.com", "/docs/")
   applyLocaleHead(app, route("about___fr", "/fr/a-propos", { query: { x: "1" }, hash: "#h" }))

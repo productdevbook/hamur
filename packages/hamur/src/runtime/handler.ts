@@ -1348,23 +1348,19 @@ export function createAppHandler({
   const serverRoutes = builtServerRoutes.map((route) => ({ ...route, handler: memoImport(route.handler) }))
   const serverRouter = createServerRouter(serverRoutes, baseURL)
   const configHead = fixedHead(withHeadBase(head, builtBaseURL, baseURL))
+  const errorHeads = new WeakMap<Head, () => void>()
   const createRequestHead = (site: SiteConfig | undefined, nonce?: string, error?: HamurError, url?: URL) => {
     const manager = createHead({
       nonce,
       ...(headSubresource ? { subresource: headSubresource } : {}),
       ...(site ? { site, baseURL } : {}),
     })
-    const siteHead =
-      site &&
-      url &&
-      siteHeadInput(site, {
-        baseURL,
-        trailingSlash,
-        pathname: url.pathname,
-        search: url.search,
-        error: error !== undefined,
-      })
-    if (siteHead) manager.push(siteHead, { layer: "base" })
+    const page = url && { baseURL, trailingSlash, pathname: url.pathname, search: url.search }
+    const siteHead = site && page && siteHeadInput(site, { ...page, error: error !== undefined })
+    if (siteHead) {
+      const entry = manager.push(siteHead, { layer: "base" })
+      if (!error) errorHeads.set(manager, () => entry.patch(siteHeadInput(site, { ...page, error: true })!))
+    }
     if (error) manager.push({ title: `${error.status} ${error.message}` }, { layer: "base" })
     manager.push(configHead, { layer: "config" })
     return manager
@@ -3873,6 +3869,7 @@ export function createAppHandler({
     configsOf,
     siteOf,
     createRequestHead,
+    showsError: (head: Head) => errorHeads.get(head)?.(),
     setupApp,
     rewriteOf,
     at,

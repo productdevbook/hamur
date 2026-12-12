@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
+import { writeFile } from "node:fs/promises"
+import { join } from "node:path"
 import { browserDescribe, browserTest, previewFixture, SERVER_TIMEOUT, type ConsoleEntry } from "./runner.ts"
 
 const LIBRARIES = ["angular", "html", "preact", "react", "solid", "svelte", "vue"]
@@ -128,4 +130,54 @@ browserDescribe("not-found components in the adapters", () => {
       )
     })
   }
+})
+
+const SITE_TAGS = `({
+  canonical: document.querySelector('link[rel="canonical"]')?.href ?? null,
+  ogUrl: document.querySelector('meta[property="og:url"]')?.content ?? null,
+  ogType: document.querySelector('meta[property="og:type"]')?.content ?? null,
+})`
+
+browserDescribe("the site head on a not-found page", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  const target = { label: "html-c503", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  beforeAll(async () => {
+    server = await previewFixture("boundaries-html", "c503", (root) =>
+      writeFile(
+        join(root, "hamur.config.ts"),
+        `export default { framework: "html", app: { notFoundMode: "fuzzy" }, site: { url: "https://example.com" } }\n`,
+      ),
+    )
+  }, SERVER_TIMEOUT)
+  afterAll(() => void server?.stop())
+
+  browserTest(
+    "a 404 over HTTP carries neither a canonical link nor og:url, and a page that exists does",
+    target,
+    async (page) => {
+      const answer = await fetch(new URL("/unknown", server!.origin), { headers: { accept: "text/html" } })
+      expect(answer.status).toBe(404)
+      const html = await answer.text()
+      expect(html).not.toContain("canonical")
+      expect(html).not.toContain("og:url")
+      await page.goto("/unknown")
+      await page.waitForLines(["Page not found 404"])
+      expect(await page.evaluate(SITE_TAGS)).toEqual({ canonical: null, ogUrl: null, ogType: "website" })
+      await page.goto("/")
+      expect(await page.evaluate(SITE_TAGS)).toEqual({
+        canonical: "https://example.com/",
+        ogUrl: "https://example.com/",
+        ogType: "website",
+      })
+    },
+  )
+
+  browserTest("a not-found reached by a client navigation writes neither tag", target, async (page) => {
+    await page.goto("/")
+    await page.click("Shop 7")
+    await page.waitForLines(["Shop nav", "Shop not found 404"], ["Home"])
+    expect(page.documents).toHaveLength(1)
+    expect(await page.evaluate(SITE_TAGS)).toEqual({ canonical: null, ogUrl: null, ogType: "website" })
+  })
 })

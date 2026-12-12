@@ -687,7 +687,13 @@ async function startApp(
   syncSiteHead(
     headManager,
     siteConfigOf(app),
-    { baseURL, trailingSlash, pathname: url.pathname, search: url.search, error: payload.error !== undefined },
+    {
+      baseURL,
+      trailingSlash,
+      pathname: url.pathname,
+      search: url.search,
+      error: payload.error !== undefined || payload.boundary !== undefined,
+    },
     true,
   )
   restoreOnce(app, payload.once)
