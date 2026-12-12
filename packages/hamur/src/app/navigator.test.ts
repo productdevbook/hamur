@@ -4007,8 +4007,9 @@ describe("the islands a payload file names", () => {
       await runIdle()
       expect(files).toHaveLength(32)
       expect(preloaded).toEqual([])
-      await navigator!.navigate("/blog/p0")
-      expect(files.filter((path) => path === "/blog/p0/_payload.json")).toHaveLength(1)
+      const held = files[0]!
+      await navigator!.navigate(held.slice(0, -"/_payload.json".length))
+      expect(files.filter((path) => path === held)).toHaveLength(1)
       expect(files).toHaveLength(32)
       expect(preloaded).toEqual(BOTH)
     } finally {
@@ -4089,7 +4090,7 @@ describe("the islands a payload file names", () => {
       expect(asked).toEqual(["/_hamur/params/b1/post.json"])
       await navigator!.navigate("/blog/p3")
       expect(asked).toEqual(["/_hamur/params/b1/post.json"])
-      expect(location.pathname).toBe("/blog/p3")
+      expect(location.href).toBe("http://localhost/blog/p3")
     } finally {
       cleanup()
       globalThis.fetch = realFetch

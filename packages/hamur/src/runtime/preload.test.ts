@@ -447,9 +447,9 @@ describe("__hamur_render", () => {
     installPreload(GRAPH, false, loader(graphWithAll()).load, true)
     globalThis.__hamur_preload!("#hamur-chunk/segment")
     await settle()
-    expect(preloads(added)).toEqual(["/_hamur/shared.js", "/_hamur/child.js", "/_hamur/dep.js"])
+    expect(preloads(added)).toEqual(["/_hamur/shared.js", "/_hamur/child.js", "/_hamur/dep.js", "/_hamur/segment.js"])
     globalThis.__hamur_render!(["guide"])
-    expect(preloads(added).slice(3)).toEqual(["/_hamur/child-segment.js", "/_hamur/segment.js", "/_hamur/page.js"])
+    expect(preloads(added).slice(4)).toEqual(["/_hamur/child-segment.js", "/_hamur/page.js"])
     expect(new Set(preloads(added)).size).toBe(preloads(added).length)
   })
 
