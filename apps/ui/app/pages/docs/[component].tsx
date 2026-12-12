@@ -9,8 +9,9 @@
  * The rail lists the sections, each example and each part.
  */
 import { Button } from '@hamur/ui-react/button'
-import { useEffect, useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useData, useHead, useRouter } from '@hamur/adapter-react'
+import { highlightPage } from '#server'
 import { GITHUB_URL } from '../../../../ui-showcase/src/layout'
 import { forCopy, frameworks } from '../../../../ui-showcase/src/site'
 import { isWeb, type DocsFramework } from '../../lib/web'
@@ -22,7 +23,14 @@ import {
   type TocItem,
 } from '../../components/DocsLayout'
 import { useDocsFramework } from '../../components/links'
-import { Code, ExampleBlock, PageToasts, Preview, useCopyText } from '../../components/LivePreview'
+import {
+  Code,
+  ExampleBlock,
+  Highlighted,
+  PageToasts,
+  Preview,
+  useCopyText,
+} from '../../components/LivePreview'
 import { PageActions, PageTitle } from '../../components/PageActions'
 import { ScrollBox } from '../../components/ScrollBox'
 import { CrossLink, UI_ON } from '../../components/Sections'
@@ -91,6 +99,27 @@ function Moved({ to }: { to: Redirect }) {
   )
 }
 
+/**
+ * The page's highlighted code in `framework`: what the load sent, or, after the framework tab
+ * chose another, what the server answers; the plain code shows until then.
+ */
+function useHighlights(page: DocsPageData, framework: string) {
+  const key = `${page.id}/${framework}`
+  const sent = page.highlighted[framework]
+  const [fetched, setFetched] = useState<{ key: string; html: Record<string, string> } | null>(null)
+  useEffect(() => {
+    if (sent) return
+    let live = true
+    highlightPage({ id: page.id, framework })
+      .then((html) => live && setFetched({ key, html }))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [sent, key, page.id, framework])
+  return sent ?? (fetched?.key === key ? fetched.html : {})
+}
+
 function Docs({ page }: { page: DocsPageData }) {
   const comp = pageOf(page.id)!
   const [fw, setFramework] = useDocsFramework(comp.file)
@@ -131,48 +160,51 @@ function Docs({ page }: { page: DocsPageData }) {
   ]
 
   const styled = UI_ON && page.ui ? `/ui/components/${page.ui}` : null
+  const highlighted = useHighlights(page, fw.id)
   return (
-    <DocsLayout
-      framework={fw}
-      onFrameworkChange={setFramework}
-      page={comp}
-      counterpart={styled}
-      toc={toc}
-      links={links}
-    >
-      <div className="cp-page" data-component={page.id} data-fw={fw.id}>
-        <Head ctx={ctx} fw={fw} page={page} raw={raw} styled={styled} />
-        <Preview ctx={ctx} fw={fw} raw={raw} onFramework={setFramework} />
-        {!web && <StatusCard ctx={ctx} />}
-        <Installation ctx={ctx} fw={fw} />
-        {!web && <Anatomy ctx={ctx} />}
-        <section aria-labelledby="examples">
-          <h2 id="examples" className="u-h2">
-            Examples
-          </h2>
-          {tabs.length ? (
-            tabs.map((t) => (
-              <div key={t.key}>
-                <h3 id={`ex-${t.key}`} className="cp-h3">
-                  {t.title}
-                </h3>
-                <p className="u-p" dangerouslySetInnerHTML={{ __html: named(inline(t.how)) }} />
-                <ExampleBlock ctx={ctx} tab={t} />
-              </div>
-            ))
-          ) : (
-            <p
-              className="u-p"
-              dangerouslySetInnerHTML={{ __html: named(inline(examplesProse(ctx))) }}
-            />
-          )}
-        </section>
-        <ApiReference ctx={ctx} web={web} note={web ? <WebNames /> : undefined} />
-        <Keyboard ctx={ctx} />
-        {coming && <ComingFrom section={coming} />}
-        <Pagination ctx={ctx} />
-      </div>
-    </DocsLayout>
+    <Highlighted.Provider value={highlighted}>
+      <DocsLayout
+        framework={fw}
+        onFrameworkChange={setFramework}
+        page={comp}
+        counterpart={styled}
+        toc={toc}
+        links={links}
+      >
+        <div className="cp-page" data-component={page.id} data-fw={fw.id}>
+          <Head ctx={ctx} fw={fw} page={page} raw={raw} styled={styled} />
+          <Preview ctx={ctx} fw={fw} raw={raw} onFramework={setFramework} />
+          {!web && <StatusCard ctx={ctx} />}
+          <Installation ctx={ctx} fw={fw} />
+          {!web && <Anatomy ctx={ctx} />}
+          <section aria-labelledby="examples">
+            <h2 id="examples" className="u-h2">
+              Examples
+            </h2>
+            {tabs.length ? (
+              tabs.map((t) => (
+                <div key={t.key}>
+                  <h3 id={`ex-${t.key}`} className="cp-h3">
+                    {t.title}
+                  </h3>
+                  <p className="u-p" dangerouslySetInnerHTML={{ __html: named(inline(t.how)) }} />
+                  <ExampleBlock ctx={ctx} tab={t} />
+                </div>
+              ))
+            ) : (
+              <p
+                className="u-p"
+                dangerouslySetInnerHTML={{ __html: named(inline(examplesProse(ctx))) }}
+              />
+            )}
+          </section>
+          <ApiReference ctx={ctx} web={web} note={web ? <WebNames /> : undefined} />
+          <Keyboard ctx={ctx} />
+          {coming && <ComingFrom section={coming} />}
+          <Pagination ctx={ctx} />
+        </div>
+      </DocsLayout>
+    </Highlighted.Provider>
   )
 }
 

@@ -403,6 +403,8 @@ test(
     servers.push(served)
     expect((await fetch(`${served.origin}/api/boom`)).status).toBe(500)
     expect((await fetch(`${served.origin}/crash`)).status).toBe(500)
+    const end = Date.now() + 10_000
+    while (!served.output().includes("page boom") && Date.now() < end) await Bun.sleep(50)
     const logged = served.output()
     expect(logged).toMatch(/server\/handlers\/route_api_boom\.ts:\d+/)
     expect(logged).toMatch(/app\/pages\/crash\.ts:\d+/)

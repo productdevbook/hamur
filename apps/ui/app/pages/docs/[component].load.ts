@@ -1,6 +1,8 @@
 import { notFound, type Entries, type Load } from 'hamur/app'
+import { highlightPage } from '#server'
+import { frameworkOf } from '../../lib/code-blocks'
 import { loadPage, redirectOf, type PageData } from '../../lib/model'
-import { extraEntries, pages } from '../../lib/pages'
+import { extraEntries, pageOf, pages } from '../../lib/pages'
 
 /** A showcase entry that is not a component of its own (`filterable-menu`) moves to its page. */
 export interface Redirect {
@@ -8,19 +10,35 @@ export interface Redirect {
   hash: string
 }
 
-/** A page, and where the /ui section is built, the styled item for it (`dialog`), or null. */
-export type DocsPageData = PageData & { ui?: string | null }
+/**
+ * A page, and where the /ui section is built, the styled item for it (`dialog`), or null; and its
+ * code as highlighted HTML (`codeKey` to HTML), for the framework of the address.
+ */
+export type DocsPageData = PageData & {
+  ui?: string | null
+  highlighted: Record<string, Record<string, string>>
+}
 
 /** Every component's page, and a page for each showcase entry that is not a component of its own, which moves to its example. */
 export const entries = (() =>
   [...pages, ...extraEntries].map((page) => ({ component: page.id }))) satisfies Entries
 export const dynamicParams = false
 
-export const load = (async ({ params }): Promise<DocsPageData | Redirect> => {
+export const load = (async ({ params, query }): Promise<DocsPageData | Redirect> => {
   const id = String(params.component)
-  const to = await redirectOf(id)
+  const to = redirectOf(id)
   if (to) return { redirect: to, hash: `#ex-${id}` }
-  const page = await loadPage(id)
+  const file = pageOf(id)?.file ?? null
+  const asked = typeof query.framework === 'string' ? query.framework : ''
+  const wanted = [frameworkOf(asked, file).id]
+  const [page, ...html] = await Promise.all([
+    loadPage(id),
+    ...wanted.map((framework) => highlightPage({ id, framework }).catch(() => undefined)),
+  ])
   if (!page) notFound('No such component')
-  return page
+  const highlighted: DocsPageData['highlighted'] = {}
+  wanted.forEach((framework, i) => {
+    if (html[i]) highlighted[framework] = html[i]
+  })
+  return { ...page, highlighted }
 }) satisfies Load
