@@ -873,6 +873,16 @@
       "reason": "unreviewed"
     }
   ],
+  "packages/hamur/src/presets/check.ts": [
+    {
+      "message": "problem",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "problems.join(\"\\n\")",
+      "reason": "unreviewed"
+    }
+  ],
   "packages/hamur/src/presets/cloudflare-output.ts": [
     {
       "message": "`compatibility_date ${JSON.stringify(given)} in wrangler.json is not a YYYY-MM-DD date`",
@@ -952,14 +962,6 @@
   "packages/hamur/src/presets/index.ts": [
     {
       "message": "`Unknown preset \"${name}\". Known: ${[...PRESETS.map((candidate) => candidate.name), ...Object.keys(ALIASES)].join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "problem",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "problems.join(\"\\n\")",
       "reason": "unreviewed"
     }
   ],
