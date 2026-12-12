@@ -3718,6 +3718,75 @@ describe("the payload list", () => {
     expect(updates.at(-1)?.data).toEqual({ slow: { from: "file" } })
   })
 
+  /** `/account` and `/login` are listed; `extra` adds a guard, a middleware or a meta to `/account`. */
+  function accountSetup(account: Partial<LazyRoute> = {}, extra: Partial<NavigatorOptions> = {}) {
+    const file = (route: string) =>
+      jsonResponse({ route, data: { [route]: { from: "file" } }, state: {}, buildId: "b1" })
+    return listSetup(
+      ({ pathname }) =>
+        pathname === "/_payloads.json"
+          ? listAnswer(["/account", "/login"])
+          : pathname === "/account/_payload.json"
+            ? file("account")
+            : pathname === "/login/_payload.json"
+              ? file("login")
+              : undefined,
+      {
+        routes: [
+          page("index", "/"),
+          { ...page("account", "/account", true), ...account },
+          page("login", "/login", true),
+        ],
+        ...extra,
+      },
+    )
+  }
+
+  test("a beforeEach guard that redirects reads only the target's file", async () => {
+    const { requests, navigator } = accountSetup()
+    navigator.beforeEach((to) => (to.path === "/account" ? "/login" : true))
+    await navigator.navigate("/account")
+    expect(location.href).toBe("http://localhost/login")
+    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/login/_payload.json?_b=b1"])
+  })
+
+  test("a middleware that rewrites reads only the rewrite's file", async () => {
+    const { requests, navigator } = accountSetup({
+      component: async () => ({ default: "account", meta: { middleware: [() => rewrite("/login")] } }),
+    })
+    await navigator.navigate("/account")
+    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/login/_payload.json?_b=b1"])
+  })
+
+  test("a blocked navigation reads no file", async () => {
+    const { requests, navigator } = accountSetup()
+    navigator.block(() => true)
+    await navigator.navigate("/account")
+    expect(location.href).toBe("http://localhost/")
+    expect(requests.some(({ url }) => url.includes("_payload.json"))).toBe(false)
+  })
+
+  test("a revisit within staleTime reads the file once", async () => {
+    const { requests, navigator } = accountSetup({}, { data: { staleTime: 60_000 } })
+    await navigator.navigate("/account")
+    await navigator.navigate("/login")
+    await navigator.navigate("/account")
+    expect(sentPaths(requests)).toEqual([
+      "/_payloads.json?_b=b1",
+      "/account/_payload.json?_b=b1",
+      "/login/_payload.json?_b=b1",
+    ])
+  })
+
+  test("a page with meta.scripts false is a document load and reads no file", async () => {
+    const { requests, navigator } = accountSetup({
+      component: async () => ({ default: "account", meta: { scripts: false } }),
+    })
+    await navigator.navigate("/account")
+    expect(assigned).toEqual(["http://localhost/account"])
+    expect(requests.some(({ url }) => url.includes("_payload.json"))).toBe(false)
+  })
+
   for (const [label, list] of [
     ["a list of another build", () => listAnswer(["/slow"], "b0")],
     ["a list that is a 404", notFoundAnswer],

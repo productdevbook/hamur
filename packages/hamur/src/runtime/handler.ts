@@ -353,6 +353,7 @@ import { isActionFailure } from "../app/action.ts"
 import { FORM_KEY } from "../app/form.ts"
 import { pathSegment } from "../app/route-manifest.ts"
 import { buildIdOf } from "./build-id.ts"
+import { chunkClosure } from "./chunk-closure.ts"
 import { BUILD_HEADER } from "../app/app-update.ts"
 import { exposedDecisions, payloadDecisions, withPrincipal } from "../server/authz/expose.ts"
 import type { AuthzDecisions } from "../shared/authz.ts"
@@ -1290,6 +1291,7 @@ export function createAppHandler({
           ...new Set([
             manifest.entry,
             ...entryImports.flatMap((specifier) => manifest.importMap?.[specifier] ?? []),
+            ...chunkClosure(manifest, [...(manifest.app?.js ?? []), ...(manifest.plugins?.js ?? [])]),
             ...(graphURL ? [graphURL] : []),
           ]),
         ]
