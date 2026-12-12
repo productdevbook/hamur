@@ -36,7 +36,8 @@ import {
 } from "./navigator.ts"
 import { enhance } from "./forms.ts"
 import { serverFunctionStub } from "./server-function.ts"
-import type { AppContext } from "./app.ts"
+import { siteConfigOf, type AppContext } from "./app.ts"
+import { syncSiteHead } from "./head-defaults.ts"
 import { createState } from "./state.ts"
 import { asyncDataKey, createAsyncData } from "./async-data.ts"
 import { setDevWarnings, type NavigationWait } from "./dev-warn.ts"
@@ -8725,7 +8726,7 @@ describe("more navigate() options", () => {
 
 describe("route boundaries", () => {
   const boundary = async () => ({ default: "DashError" })
-  function boundarySetup(child: Partial<LazyRoute>, answer: () => Response) {
+  function boundarySetup(child: Partial<LazyRoute>, answer: () => Response, app = testApp()) {
     const updates: Array<{
       route: string
       ids: string[]
@@ -8734,7 +8735,6 @@ describe("route boundaries", () => {
       boundary: unknown
       error: unknown
     }> = []
-    const app = testApp()
     const errors: unknown[] = []
     app.hooks!.hook("page:error", (error) => void errors.push(error))
     const dash: LazyRoute = {
@@ -8799,6 +8799,29 @@ describe("route boundaries", () => {
       await navigator.navigate("/")
       expect(updates.at(-1)!.ids).toEqual(["index"])
       expect(updates.at(-1)!.boundary).toBeUndefined()
+    }))
+
+  test("a boundary writes no canonical or og:url, and the next page writes them again", () =>
+    quiet(async () => {
+      const head = createHead()
+      const app = testApp({ head, config: { public: {}, site: { url: "https://example.com" } } })
+      syncSiteHead(head, siteConfigOf(app), { baseURL: "/", pathname: "/", search: "" }, true)
+      const { navigator } = boundarySetup(
+        {},
+        () =>
+          jsonResponse({
+            routes: { dash: { nav: "n" }, "dash-broken": { error: createError({ status: 500, message: "broken" }) } },
+          }),
+        app,
+      )
+      expect(head.render().head.join("")).toContain('rel="canonical"')
+      await navigator.navigate("/dash/broken")
+      const shown = head.render().head.join("")
+      expect(shown).not.toContain("canonical")
+      expect(shown).not.toContain("og:url")
+      expect(shown).toContain("og:type")
+      await navigator.navigate("/")
+      expect(head.render().head.join("")).toContain('<link rel="canonical" href="https://example.com/"')
     }))
 
   test("a route middleware's throw renders the boundary of its route; a redirect from the load is followed", () =>
