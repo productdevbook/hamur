@@ -119,6 +119,6 @@ echo in markup and `$async`; the client switch is in `BROWSER.md` · K26 the fix
 
 A module adds checks without touching `suite.ts`: a file `modules/<name>.ts` exports `module` (the package, or an
 absolute path), `checks` (`{ name, path, status?, contains?, excludes?, headers? }`), and optionally `files(library)`, the
-pages written into each fixture before its build, `config`, and `env` (test values for run-time variables, set in the process unless already set; `modules/auth.ts` sets `HAMUR_KEY` to the fixed test key of `tests/auth.test.ts`, never a real secret). `modules.test.ts` builds each of the six fixtures once per
+pages written into each fixture before its build, `config`, and `env` (test values for run-time variables, set in the process unless already set; `modules/auth.ts` sets `HAMUR_KEY` to the fixed test key of `tests/auth.test.ts`, never a real secret). `modules.slow.test.ts` builds each of the six fixtures once per
 module with `modules: [module]` and runs the checks; a failure names the module, the library, the path, and what was
 expected and found. `modules/auth.ts` is the real one, `modules/demo.ts` the runner's own.

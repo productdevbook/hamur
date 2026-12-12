@@ -26,7 +26,9 @@ bun install && bun run check
 ```
 
 `bun run check` runs the format check, lint, typecheck, `bun test` and the dependency, ESM, API-docs, console, link and name checks.
-Unit tests sit next to the code as `*.test.ts`.
+Unit tests sit next to the code as `*.test.ts`; a file that takes over 60 s in `tests/timings/check.json` is named `*.slow.test.ts`.
+
+Where tests may run, `bun run check:changed` is the local check: it runs what `scripts/select-checks.ts` chooses for your diff against `origin/main` and the unit tests beside the changed files, without the `*.slow.test.ts` files. CI runs everything.
 
 ## Rules
 
