@@ -181,12 +181,14 @@ part tree the server HTML is built from (BN-626); no renderer reads either.
 
 ## Server nodes
 
-`@hamur/ui-dom/server-dom` renders a fragment of a renderer's custom elements where there is no DOM.
-A renderer makes its element classes on `ServerElementBase` when `SERVER` is true and registers each
-with `defineServerElement`; `renderFragment(html)` parses the markup, connects those elements in
-tree order over its own small DOM, with observers, frames and a computed style that do nothing,
-and writes back the markup as written with the attributes the elements wrote. `@hamur/ui-web/server`
-exports it.
+`@hamur/ui-dom/server-base` is what a renderer's element classes import: they are made on
+`ServerElementBase` when `SERVER` is true, each registered with `defineServerElement`, and
+`adoptAttributes` takes the attributes the server wrote. `@hamur/ui-dom/server-dom` renders a fragment
+of those elements where there is no DOM: `renderFragment(html)` parses the markup, connects the
+registered elements in tree order over its own small DOM, with observers, frames and a computed style
+that do nothing, and writes back the markup as written with the attributes the elements wrote.
+`@hamur/ui-web/server` exports it. Only the server loads `server-dom`, so a browser bundle holds none
+of its DOM.
 
 ## Agent bridge
 
