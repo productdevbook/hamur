@@ -48,6 +48,50 @@ describe('searchEmoji', () => {
     expect(searchEmoji(emojiFixture, 'bird')[0]!.id).toBe('party-parrot')
   })
 
+  it('matches the start of a word, not any substring', () => {
+    const entry = (name: string, tags: string[] = [], shortcodes: string[] = []) => ({
+      emoji: name,
+      name,
+      tags,
+      shortcodes,
+      group: 'objects',
+      version: 1,
+    })
+    const data = {
+      locale: 'en',
+      emojis: [
+        entry('cat face', ['pet']),
+        entry('telephone', ['communication', 'location pin']),
+        entry('books', ['education']),
+        entry('grinning face', [], [':grinning:']),
+        entry('t-shirt'),
+      ],
+    }
+    expect(names(searchEmoji(data, 'cat'))).toEqual(['cat face'])
+    expect(names(searchEmoji(data, 'cation'))).toEqual([])
+    expect(names(searchEmoji(data, 'comm'))).toEqual(['telephone'])
+    expect(names(searchEmoji(data, 'pin cat'))).toEqual([])
+    expect(names(searchEmoji(data, 'grin'))).toEqual(['grinning face'])
+    expect(names(searchEmoji(data, 'shirt'))).toEqual(['t-shirt'])
+  })
+
+  it('keeps substring matching for a query written in a script without spaces', () => {
+    const entry = (name: string, tags: string[]) => ({
+      emoji: name,
+      name,
+      tags,
+      group: 'people',
+      version: 1,
+    })
+    const data = {
+      locale: 'ja',
+      emojis: [entry('にっこり笑う顔', []), entry('猫の顔', []), entry('ใบหน้ายิ้ม', ['ยิ้ม'])],
+    }
+    expect(names(searchEmoji(data, '笑う'))).toEqual(['にっこり笑う顔'])
+    expect(names(searchEmoji(data, 'の顔'))).toEqual(['猫の顔'])
+    expect(names(searchEmoji(data, 'หน้า'))).toEqual(['ใบหน้ายิ้ม'])
+  })
+
   it('lets a filter replace the match', () => {
     const found = searchEmoji(emojiFixture, 'zzz', { filter: (entry) => entry.group === 'flags' })
     expect(found).toHaveLength(4)

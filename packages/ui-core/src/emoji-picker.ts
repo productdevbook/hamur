@@ -252,8 +252,9 @@ export interface SearchEmojiOptions {
 }
 
 /**
- * The entries that match every word of `query` in their name, tags or shortcodes, in the data's
- * order. An empty query matches every entry.
+ * The entries in which every word of `query` starts a word of their name, tags or shortcodes, in
+ * the data's order. A query word written in a script without spaces (Han, Kana, Thai, Lao, Khmer,
+ * Myanmar and the like) matches anywhere in the text. An empty query matches every entry.
  */
 export function searchEmoji(
   data: Pick<EmojiData, 'emojis' | 'locale'>,
@@ -274,8 +275,24 @@ export function searchEmoji(
       [entry.name, ...(entry.tags ?? []), ...(entry.shortcodes ?? [])].join(' '),
       data.locale,
     )
-    return words.every((word) => haystack.includes(word))
+    return words.every((word) => matchesWord(haystack, word))
   })
+}
+
+const UNSPACED_SCRIPTS =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}\p{Script=Bopomofo}]/u
+const ENDS_IN_WORD_CHARACTER = /[\p{L}\p{N}]$/u
+
+function matchesWord(haystack: string, word: string) {
+  if (UNSPACED_SCRIPTS.test(word)) {
+    return haystack.includes(word)
+  }
+  for (let at = haystack.indexOf(word); at !== -1; at = haystack.indexOf(word, at + 1)) {
+    if (at === 0 || !ENDS_IN_WORD_CHARACTER.test(haystack.slice(0, at))) {
+      return true
+    }
+  }
+  return false
 }
 
 /** The recent list with `value` moved to the front, without duplicates, cut to `limit`. */
