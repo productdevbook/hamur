@@ -1,5 +1,6 @@
 import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
 import { clientComponentModule, serverComponentModule } from "hamur/adapter/build"
+import { svelteIslandUses } from "./island-only.ts"
 import { svelteEsmEnv, svelteHydrationPlugin, sveltePlugin } from "./plugin.ts"
 import { svgComponent } from "./svg.ts"
 import { markdownComponent } from "./markdown-page.ts"
@@ -12,6 +13,7 @@ export default defineAdapter({
   serverEntry: "@hamur/adapter-svelte/runtime/server",
   keepAliveOutlet: "@hamur/adapter-svelte/runtime/keepalive",
   islandEntry: "@hamur/adapter-svelte/runtime/island",
+  islandUses: svelteIslandUses,
   errorPage: "@hamur/adapter-svelte/error-page",
   plugins: (ctx) => [sveltePlugin(ctx)],
   transforms: (ctx) => (ctx.target === "client" ? (ctx.dev ? [svelteHydrationPlugin()] : [svelteEsmEnv()]) : []),

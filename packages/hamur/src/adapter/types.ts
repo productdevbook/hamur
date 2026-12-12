@@ -170,6 +170,26 @@ export interface AdapterTransform {
   transform(code: string, ctx: TransformContext): TransformResult | Promise<TransformResult>
 }
 
+/**
+ * An occurrence of a binding that keeps its island on the server: `renders` for an `Island` the server renders (another
+ * literal `on`, or children), `on` for an `on` the build cannot read, `spread` for an `Island` with a spread or an attribute
+ * the reader cannot read, `value` for any other occurrence, `unused` for a binding with none.
+ */
+export interface KeptUse {
+  binding: string
+  /** In the source `islandUses` was given. */
+  offset: number
+  kind: "renders" | "on" | "spread" | "value" | "unused"
+  /** For `on`: the text that sets it, `on={cond ? "only" : "load"}`. */
+  on?: string
+}
+
+/** What `islandUses` read: the bindings that are only, and the occurrences that keep the others. */
+export interface IslandUses {
+  only: ReadonlySet<string>
+  kept: readonly KeptUse[]
+}
+
 /** The adapter contract this hamur implements; it goes up only when a change breaks an adapter that type-checked before. */
 export const ADAPTER_CONTRACT = 1
 
@@ -187,8 +207,9 @@ export interface Adapter {
    * The server build: the names of `bindings`, each an island `source` imports, that `source` renders only with `on="only"`, so
    * the server bundle holds the island's reference instead of its code. It reads text and runs no code; `onlyIslandUses` of
    * `hamur/adapter/build` reads the markup and the call forms. Without it every island such a file imports keeps its code.
+   * `kept` says why each other binding keeps its island, for `--debug`; a bare set gives no reason.
    */
-  islandUses?(source: string, file: string, bindings: readonly string[]): ReadonlySet<string>
+  islandUses?(source: string, file: string, bindings: readonly string[]): IslandUses | ReadonlySet<string>
   /** Build hooks in the form of a module's `hooks`, registered before `modules:done` and run in the Hamur context. */
   hooks?: ModuleHooks
   jsx?: { runtime: "automatic"; importSource: string; development?: boolean }

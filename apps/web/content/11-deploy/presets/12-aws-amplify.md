@@ -33,6 +33,10 @@ The build selects it when `AWS_APP_ID` is set, unless `--preset`, `preset` or `H
 
 No `hamur deploy` command: it exits 1 for this preset. Amplify deploys `.amplify-hosting/` through its git integration.
 
+### Source maps
+
+Unset, the preset writes no server maps. `build.sourcemap: { server: "linked" }` puts them in the compute directory and the entry calls `process.setSourceMapsEnabled(true)`, so a logged stack names your files, at 17.5 to 35 MB more memory after the first logged stack. The maps count toward the 220 MiB of the deployment (`HAMUR_W2087`), and `serverSources: true` makes them about four times larger.
+
 ### Limits
 
 - Runs: streamed answers, private `app/env.ts` entries read at run time.

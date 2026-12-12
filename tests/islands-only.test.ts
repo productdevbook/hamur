@@ -160,3 +160,69 @@ describe("islands that render only in the browser · no island of a library rend
     expect(await app.html("/only")).toContain('<p id="only-svelte-fallback">Loading svelte</p>')
   })
 })
+
+for (const [framework, library] of [
+  ["vue", "svelte"],
+  ["svelte", "vue"],
+] as const)
+  describe(`islands that render only in the browser · a ${framework} app with ${library} islands`, () => {
+    let app: Fixture
+    let files: Map<string, string>
+    const logs: string[] = []
+
+    beforeAll(async () => {
+      const remove = addBuildLogSink({ write: (record) => void logs.push(record.msg) })
+      const level = setBuildLogLevel("debug")
+      try {
+        app = await buildFixture(`islands-only-${framework}`)
+      } finally {
+        setBuildLogLevel(level)
+        remove()
+      }
+      files = await serverOutput(app.root)
+    }, 240_000)
+    afterAll(() => app?.close())
+
+    test("the server output holds no code of an island whose every use in the template is on=only", () => {
+      expect(holds(files, `marker-only-${library}`)).toBe(false)
+      expect(holds(files, `marker-own-${framework}`)).toBe(false)
+      expect(holds(files, `marker-shown-${library}`)).toBe(true)
+    })
+
+    test("a name used elsewhere, a spread, children and an on that is not a literal keep the island's code", () => {
+      for (const kept of ["elsewhere", "spread", "children", "dynamic"])
+        expect({ kept, held: holds(files, `marker-${kept}-${library}`) }).toEqual({ kept, held: true })
+    })
+
+    test("--debug names the islands kept for a use the build cannot read, and none that the server renders", () => {
+      const page = `app/pages/kept.${framework}`
+      const line = framework === "vue" ? 19 : 18
+      const on = framework === "vue" ? ':on="mode"' : "on={mode}"
+      expect(logs.filter((msg) => msg.startsWith("island ")).toSorted()).toEqual([
+        `island ${library}/Dynamic keeps its server code: ${page} uses it with ${on} at ${page}:${line + 2}`,
+        `island ${library}/Elsewhere keeps its server code: ${page} uses it also as a value at ${page}:13`,
+        `island ${library}/Spread keeps its server code: ${page} uses it in an Island with a spread at ${page}:${line + 1}`,
+      ])
+    })
+
+    test("an only island's element holds the page's fallback", async () => {
+      expect(await app.html("/only")).toContain(`<p id="only-${library}-fallback">Loading ${library}</p>`)
+      expect(await app.html("/own")).toContain('<p id="own-fallback">Loading own</p>')
+    })
+
+    test("each page's islands are the ones hamur dev renders, where the module holds the island's code", async () => {
+      const pages = ["/only", "/own", "/visible", "/kept"]
+      const built = new Map<string, string[]>()
+      for (const path of pages) built.set(path, islandsOf(await app.html(path)))
+      expect(built.get("/visible")!.join("")).toContain(`marker-shown-${library}`)
+      const dev = await startDev(app.root)
+      try {
+        for (const path of pages) {
+          const html = await (await fetch(new URL(path, dev.origin), { headers: { accept: "text/html" } })).text()
+          expect({ path, islands: islandsOf(html) }).toEqual({ path, islands: built.get(path)! })
+        }
+      } finally {
+        await dev.stop()
+      }
+    }, 120_000)
+  })

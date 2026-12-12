@@ -39,6 +39,10 @@ The build selects it when `NETLIFY` is set, unless `--preset`, `preset` or `HAMU
 
 `hamur deploy` builds, then runs `netlify deploy --no-build --dir dist --prod`; with `--preview` it runs `netlify deploy --no-build --dir dist`. See [`hamur deploy`](/deploy/platforms/hamur-deploy). The preview command of the preset, which `hamur preview` runs or prints, is `netlify dev --dir dist`.
 
+### Source maps
+
+Unset, the preset writes no server maps, and the function holds none. `build.sourcemap: { server: "linked" }` writes them into the function and the entry calls `process.setSourceMapsEnabled(true)`, so a logged stack names your files, at 17.5 to 35 MB more memory after the first logged stack. They add to the size of the function, and `serverSources: true` makes them about four times larger. The Netlify Edge preset (`netlify-edge`) writes none and strips the comment.
+
 ### Limits
 
 - Runs: streamed answers, private `app/env.ts` entries read at run time.

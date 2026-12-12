@@ -7,7 +7,8 @@ import { pathToFileURL } from "node:url"
 import { linkPackages } from "../utils/app.ts"
 import { startOnFreePort } from "../utils/ports.ts"
 import { recordNetworkChange, withNetworkRetry } from "./retry.ts"
-import { CDPSession, launchChrome, type Chrome } from "../../packages/hamur/src/test/browser/cdp.ts"
+import { CDPSession, launchChrome, type CDPConnection, type Chrome } from "../../packages/hamur/src/test/browser/cdp.ts"
+import { onInterrupt } from "../../packages/hamur/src/test/processes.ts"
 import { findChrome } from "../../packages/hamur/src/test/browser/find.ts"
 
 process.env.HAMUR_KEY ??= Buffer.from(new Uint8Array(32).fill(9)).toString("base64url")
@@ -247,7 +248,17 @@ async function startCli(root: string, command: "dev" | "preview"): Promise<Start
   }
 }
 
+/** Within the 5 s `bun test` gives an `afterAll`; `hamur dev` itself allows its runner 5 s to close. */
+const STOP_GRACE = 3_000
+
+const signalGroup = (child: Bun.Subprocess, signal: NodeJS.Signals) => {
+  try {
+    process.kill(-child.pid, signal)
+  } catch {}
+}
+
 async function startCliOn(port: number, root: string, command: "dev" | "preview"): Promise<Started> {
+  // Its own process group, so a stop also ends the runner and SSR processes `hamur dev` starts.
   const spawn = () =>
     Bun.spawn([process.execPath, CLI, command, root, "--port", String(port), "--host", "127.0.0.1"], {
       cwd: root,
@@ -255,19 +266,27 @@ async function startCliOn(port: number, root: string, command: "dev" | "preview"
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
+      detached: true,
     })
   let child = spawn()
   let output = collect(child)
+  const forget = onInterrupt(() => signalGroup(child, "SIGKILL"))
   const origin = `http://127.0.0.1:${port}`
   const kill = async () => {
     child.kill("SIGTERM")
-    const exited = await Promise.race([child.exited.then(() => true), Bun.sleep(5_000).then(() => false)])
-    if (!exited) child.kill("SIGKILL")
-    await child.exited
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const exited = await Promise.race([
+      child.exited.then(() => true),
+      new Promise<boolean>((done) => (timer = setTimeout(done, STOP_GRACE, false))),
+    ])
+    clearTimeout(timer)
+    signalGroup(child, "SIGKILL")
+    if (!exited) await child.exited
   }
   const halt = async () => {
     running.delete(started)
     await kill()
+    forget()
   }
   const answers = async () => {
     const end = Date.now() + SERVER_TIMEOUT
@@ -488,12 +507,20 @@ export async function devPlayground(library: string, prepare?: (root: string) =>
 
 let chrome: Promise<Chrome> | undefined
 
-/** Stops Chrome and every server; the preload's `afterAll`. */
+/** Stops Chrome beside every server, so a slow server stop does not hold Chrome; the preload's `afterAll`. */
 export async function stopAll(): Promise<void> {
-  await Promise.all([...running].map((started) => started.stop()))
-  previews.clear()
-  if (chrome) await (await chrome.catch(() => undefined))?.close()
+  const browser = chrome
   chrome = undefined
+  const results = await Promise.allSettled([
+    browser?.then(
+      (started) => started.close(),
+      () => {},
+    ),
+    ...[...running].map((started) => started.stop()),
+  ])
+  previews.clear()
+  const failed = results.find((result) => result.status === "rejected")
+  if (failed) throw failed.reason
 }
 
 export interface ConsoleEntry {
@@ -798,10 +825,22 @@ export class Page {
   }
 }
 
-export async function openPage(origin: string): Promise<Page> {
+/** A browser context of the worker's Chrome, started again when it ended: one lost Chrome must not fail every later test. */
+async function newContext(): Promise<{ connection: CDPConnection; browserContextId: string }> {
   chrome ??= launchChrome(CHROME!)
   const { connection } = await chrome
+  if (connection.isClosed()) {
+    const lost = chrome
+    await (await lost).close()
+    if (chrome === lost) chrome = launchChrome(CHROME!)
+    return newContext()
+  }
   const { browserContextId } = await connection.send("Target.createBrowserContext", { disposeOnDetach: true })
+  return { connection, browserContextId }
+}
+
+export async function openPage(origin: string): Promise<Page> {
+  const { connection, browserContextId } = await newContext()
   const { targetId } = await connection.send("Target.createTarget", { url: "about:blank", browserContextId })
   const { sessionId } = await connection.send("Target.attachToTarget", { targetId, flatten: true })
   const page = new Page(new CDPSession(connection, sessionId, targetId), origin, browserContextId)

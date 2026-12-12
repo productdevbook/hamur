@@ -62,7 +62,8 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
   if (branched) await writeServerBundleEntries(branched)
 
   const maps = resolveSourcemap(options)
-  if (!edge) warnSourcemap(hamur)
+  if (edge) warnEdgeSourcemap(hamur)
+  else warnSourcemap(hamur)
   const assetUrl = buildAssetUrl(hamur)
   const conditions = [
     ...(target === "browser" ? ["workerd", "worker"] : []),
@@ -155,6 +156,21 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
 }
 
 const warned = new WeakSet<HamurContext>()
+
+const warnedEdge = new WeakSet<HamurContext>()
+
+/** The Edge Function bundle of a `function: { runtime: "edge" }` rule writes no map, whatever runtime the rest of the app has. */
+function warnEdgeSourcemap(hamur: HamurContext): void {
+  const { options } = hamur
+  if (options.vercel.runtime === "edge" || warnedEdge.has(hamur)) return
+  const warning = sourcemapWarning(
+    { ...options, vercel: { ...options.vercel, runtime: "edge" } },
+    'the Edge Function of a routeRules function: { runtime: "edge" } rule',
+  )
+  if (!warning) return
+  warnedEdge.add(hamur)
+  buildLogger("hamur").warn(warning)
+}
 
 function warnSourcemap(hamur: HamurContext): void {
   const warning = sourcemapWarning(hamur.options)

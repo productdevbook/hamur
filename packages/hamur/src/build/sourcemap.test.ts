@@ -138,10 +138,17 @@ test.each(["netlify-edge", "edgeone-pages", "zeabur", "stormkit", "bun-compile"]
   },
 )
 
-test("vercel copies its function without the maps, so it writes none and says so", () => {
-  expect(resolveSourcemap(options({ server: "linked" }, "vercel")).server).toBe("none")
-  expect(sourcemapWarning(options({ server: "linked" }, "vercel"))).toContain("HAMUR_W2124")
-  expect(sourcemapWarning(options({}, "vercel"))).toBeUndefined()
+test("vercel copies the maps of its node and bun functions and writes none for the edge runtime", () => {
+  for (const runtime of ["node", "bun", undefined] as const) {
+    const vercel = (runtime ? { runtime } : {}) as ResolvedConfig["vercel"]
+    expect(resolveSourcemap(options({ server: "linked" }, "vercel", { vercel })).server).toBe("linked")
+    expect(resolveSourcemap(options({}, "vercel", { vercel })).server).toBe("none")
+    expect(sourcemapWarning(options({ server: "linked" }, "vercel", { vercel }))).toBeUndefined()
+  }
+  const edge = { runtime: "edge" } as ResolvedConfig["vercel"]
+  expect(resolveSourcemap(options({ server: "linked" }, "vercel", { vercel: edge })).server).toBe("none")
+  expect(sourcemapWarning(options({ server: "linked" }, "vercel", { vercel: edge }))).toContain("HAMUR_W2124")
+  expect(sourcemapWarning(options({}, "vercel", { vercel: edge }))).toBeUndefined()
 })
 
 test("the client mode needs no preset", () => {

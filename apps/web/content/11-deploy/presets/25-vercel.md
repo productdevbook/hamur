@@ -42,6 +42,10 @@ The build selects it when `VERCEL` is set, unless `--preset`, `preset` or `HAMUR
 
 `hamur deploy` builds, then runs `vercel deploy --prebuilt --prod`; with `--preview` it runs `vercel deploy --prebuilt`. See [`hamur deploy`](/deploy/platforms/hamur-deploy). The preview command of the preset, which `hamur preview` runs or prints, is `vercel deploy --prebuilt`.
 
+### Source maps
+
+Unset, the preset writes no server maps. With `build.sourcemap: { server: "linked" }` on the Node and Bun runtimes the function is copied with them, so the `//# sourceMappingURL=` comment at the end of each file names a file that is there. On Node the entry calls `process.setSourceMapsEnabled(true)` and a logged stack names your files, at 17.5 to 35 MB more memory after the first logged stack; Bun reads linked maps itself. The maps count toward the 250 MiB of the function (`HAMUR_W2087`), and `serverSources: true` makes them about four times larger. With `vercel.runtime: "edge"` and in the Edge Function bundle of a `function: { runtime: "edge" }` rule no map is written: asked for, the build warns (`HAMUR_W2124`).
+
 ### Limits
 
 - Runs: streamed answers, private `app/env.ts` entries read at run time.

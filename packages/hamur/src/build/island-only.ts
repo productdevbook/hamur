@@ -1,7 +1,6 @@
 import { statSync } from "node:fs"
 import { isAbsolute, sep } from "node:path"
-import { islandUseReport, type KeptUse } from "../adapter/island-uses.ts"
-import type { Adapter } from "../adapter/types.ts"
+import type { Adapter, KeptUse } from "../adapter/types.ts"
 import { buildLogger } from "../log/index.ts"
 import type { IslandEntry } from "../scan/islands.ts"
 import { position } from "./asset-url.ts"
@@ -12,22 +11,15 @@ import { fileLibraries } from "./island-plugins.ts"
 import { islandOfFile, islandReferenceServerFile } from "./islands.ts"
 import { realPath, shownPath } from "./paths.ts"
 import { formatSize } from "./report.ts"
-import { applyEdits, jsxOf, mask, parseImports, type Edit } from "./source-scan.ts"
+import { applyEdits, mask, parseImports, type Edit } from "./source-scan.ts"
 import type { ChainStep } from "./transform-chain.ts"
 
 const SCRIPT = /\.[cm]?[jt]sx?$/
+const COMPILED = /\.(?:[cm]?[jt]sx?|vue|svelte)$/
 const GLOB = /import\.meta\.glob\b/
 const BOUND = /(?<![\w$.])(?<!\bexport\s+)const\s+([\w$]+)\s*(?::[^=;]*)?=\s*$/
 const BOUND_END = /^[ \t]*(?:;|\r?\n|$|as\s|satisfies\s)/
 const escape = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/-]/g, "\\$&")
-
-/** How the adapters of the first-party libraries write an `Island`, for the reason `--debug` gives. */
-const SYNTAX: Readonly<Record<string, "markup" | "call">> = {
-  react: "markup",
-  preact: "markup",
-  solid: "markup",
-  html: "call",
-}
 
 interface IslandOnlyState {
   /** The keys of the islands a file imports as their reference module. */
@@ -76,7 +68,7 @@ function note(state: IslandOnlyState, island: IslandEntry, path: string, reason:
 
 interface Answer {
   only: string[]
-  kept: KeptUse[]
+  kept: readonly KeptUse[]
 }
 
 // One build reads a file once; a process that builds again (`--watch`, the trim phase) finds the answer for unchanged code here.
@@ -143,16 +135,16 @@ export function islandOnlyStep(hamur: HamurContext, guard: ImportGuard): ChainSt
     name: "hamur:island-only",
     files: SCRIPT,
     code,
-    sees: (path, namespace) =>
+    sees: (path, namespace, loaded) =>
       namespace === "file" &&
-      SCRIPT.test(path) &&
+      (loaded ? COMPILED : SCRIPT).test(path) &&
       !path.split(sep).includes("node_modules") &&
       !path.startsWith(`${buildDir}${sep}`),
-    async transform(source, { path }) {
+    async transform(source, { path, loader }) {
       const state = stateOf(hamur)
       state.read.add(realPath(path))
       const shown = shownPath(rootDir, path)
-      const jsx = jsxOf(path)
+      const jsx = loader !== "ts"
       const masked = mask(source, { jsx })
       const bindings: Binding[] = []
       for (const statement of parseImports(source, masked)) {
@@ -199,20 +191,27 @@ export function islandOnlyStep(hamur: HamurContext, guard: ImportGuard): ChainSt
         for (const { islands } of bindings) for (const island of islands) note(state, island, path, reason)
         return undefined
       }
+      // a .vue or .svelte file reaches the step compiled: its imports are read there, its uses in the file as written
+      const written = SCRIPT.test(path)
+        ? source
+        : await Bun.file(path)
+            .text()
+            .catch(() => undefined)
+      if (written === undefined) {
+        const reason = `${shown} is not read: a plugin loads it and it is not on disk`
+        for (const { islands } of bindings) for (const island of islands) note(state, island, path, reason)
+        return undefined
+      }
       const names = [...new Set(bindings.map(({ name }) => name))]
       const table = bindings.map(({ name, islands }) => `${name}=${islands.map(({ key }) => key).join("+")}`)
-      const key = JSON.stringify([Bun.hash(source).toString(36), source.length, path, adapter.name, table])
+      const key = JSON.stringify([Bun.hash(written).toString(36), written.length, path, adapter.name, table])
       let answer = MEMO.get(key)
       if (!answer) {
-        const only = adapter.islandUses(source, path, names)
-        const kept = names.filter((name) => !only.has(name))
-        const syntax = SYNTAX[adapter.name]
+        const read = adapter.islandUses(written, path, names)
+        const only = "kept" in read ? read.only : read
         answer = {
           only: names.filter((name) => only.has(name)),
-          kept:
-            kept.length && syntax
-              ? islandUseReport(source, { adapter: `@hamur/adapter-${adapter.name}`, syntax, bindings: kept })
-              : [],
+          kept: "kept" in read ? read.kept.filter((use) => names.includes(use.binding) && !only.has(use.binding)) : [],
         }
         remember(key, answer)
       }
@@ -226,7 +225,7 @@ export function islandOnlyStep(hamur: HamurContext, guard: ImportGuard): ChainSt
             ? `${shown} reaches it through import.meta.glob`
             : keptReason(
                 shown,
-                source,
+                written,
                 answer.kept.filter((use) => use.binding === binding.name),
               )
           for (const island of binding.islands) note(state, island, path, reason)
@@ -275,7 +274,7 @@ export function reportIslandOnly(hamur: HamurContext): void {
           ? `${shown(importer)} imports it other than by a default import`
           : importer.split(sep).includes("node_modules")
             ? `${shown(importer)} is in node_modules, which the build does not read`
-            : `${shown(importer)} is not read: the build reads the uses of islands in script files only`,
+            : `${shown(importer)} is not read: the build reads the uses of islands in script, .vue and .svelte files only`,
       )
     }
     const [first] = reasons.toSorted()

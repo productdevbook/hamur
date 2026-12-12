@@ -38,6 +38,17 @@ const until = async (done: () => boolean, what: string, ms = 10_000) => {
   }
 }
 
+/** FSEvents starts its stream after `watch` returns and reports nothing from before: write a probe until the watcher reports it. */
+const untilLive = async (base: string, events: Array<[StorageEvent, string]>) => {
+  for (let n = 0; !events.some(([, key]) => key === "probe"); n++) {
+    if (n >= 200) throw new Error("Timed out waiting for the watcher to report a probe write")
+    writeFileSync(join(base, "probe.data"), `0\n${n}`)
+    await sleep(25)
+  }
+  await sleep(150)
+  events.length = 0
+}
+
 const recorder = (storage: Storage) => {
   const events: Array<[StorageEvent, string]> = []
   const unwatch = storage.watch((event, key) => void events.push([event, key]))
@@ -248,6 +259,7 @@ test("fs: a same-size external overwrite right after an own write is reported", 
   const driver = fsDriver({ base })
   const storage = createStorage(driver)
   const { events, unwatch } = recorder(storage)
+  await untilLive(base, events)
   for (let i = 0; i < 20; i++) {
     await storage.setItem("k", 1)
     writeFileSync(join(base, "k.data"), "0\n2")

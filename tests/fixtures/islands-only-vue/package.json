@@ -1,0 +1,8 @@
+{
+  "name": "islands-only-vue",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  }
+}
