@@ -60,11 +60,14 @@ export function resolveSourcemap(options: SourcemapOptions): ResolvedSourcemap {
 }
 
 /** `HAMUR_W2124` when the app asked for server maps on a preset that deploys none, else `undefined`. */
-export function sourcemapWarning(options: SourcemapOptions): string | undefined {
+export function sourcemapWarning(
+  options: SourcemapOptions,
+  deployer = `the ${options.preset} preset`,
+): string | undefined {
   const { refused } = request(options)
   if (!refused) return undefined
   return diagnostic(
     "HAMUR_W2124",
-    `${refused.setting} is ${refused.value}, but the ${options.preset} preset deploys no server source maps; none are written`,
+    `${refused.setting} is ${refused.value}, but ${deployer} deploys no server source maps; none are written`,
   )
 }

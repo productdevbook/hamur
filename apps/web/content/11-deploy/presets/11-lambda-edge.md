@@ -33,6 +33,10 @@ None. Name it with `--preset`, `preset` in the config or `HAMUR_PRESET`; no envi
 
 No `hamur deploy` command: it exits 1 for this preset. Zip `.output/server/`, publish a numbered version in `us-east-1` and attach it to the cache behavior.
 
+### Source maps
+
+Unset, the preset writes no server maps, and with the 50 MiB limit it is the preset that can least afford them. `build.sourcemap: { server: "linked" }` puts them in the package, where the build counts their gzip size (`HAMUR_W2087`); the Lambda@Edge runtime is a browser-target bundle, so nothing reads them there and they are only dead weight. Do not write them with `serverSources: true`.
+
 ### Limits
 
 - Does not run: WebSockets and `server.syncedState`, `server.pubsub`, streamed answers, `server.metrics`, image transforms at run time, private `app/env.ts` entries read at run time, Durable Object classes.

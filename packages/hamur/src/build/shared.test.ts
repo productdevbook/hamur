@@ -1041,6 +1041,28 @@ test(
 )
 
 test(
+  "import.meta.sourcemaps is true in the server build when the maps are linked and Node is the target, and nowhere else",
+  async () => {
+    const sides = async (preset: string, sourcemap: string) => {
+      const app = await createApp(
+        { "app/pages/index.ts": `export default () => "home";` },
+        `export default { framework: "fake", preset: ${JSON.stringify(preset)}${sourcemap ? `, build: { sourcemap: ${sourcemap} }` : ""} };`,
+      )
+      apps.push(app)
+      const hamur = await createContext({ rootDir: app.root })
+      return [defines(hamur, "server")["import.meta.sourcemaps"], defines(hamur, "client")["import.meta.sourcemaps"]]
+    }
+    expect(await sides("node", `{ server: "linked" }`)).toEqual(["true", "false"])
+    expect(await sides("node", `{ server: "external" }`)).toEqual(["false", "false"])
+    expect(await sides("node", "")).toEqual(["false", "false"])
+    expect(await sides("bun", "")).toEqual(["false", "false"])
+    expect(await sides("cloudflare", "")).toEqual(["false", "false"])
+    expect(await sides("vercel", `{ server: "linked" }`)).toEqual(["true", "false"])
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
   "the client build holds the hamur policy once, across its chunks",
   async () => {
     const app = await createApp(

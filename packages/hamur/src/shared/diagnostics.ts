@@ -5348,15 +5348,20 @@ export const DIAGNOSTICS = {
   HAMUR_W2123: {
     title: "The server's source maps are larger than Cloudflare takes",
     messages: [
-      'The server source maps are <size>, over the <limit> Cloudflare takes (<source>); wrangler.json sets upload_source_maps to false so the deploy is not refused. Set build.sourcemap to "none" to stop writing them, or set upload_source_maps in your wrangler config to decide yourself',
+      'The server source maps are <size>, over the <limit> Cloudflare takes (<source>); wrangler.json sets upload_source_maps to false so the deploy is not refused. The maps hold the sources of your files: set build.sourcemap.serverSources to false (the default) to write them without, set build.sourcemap.server to "none" to stop writing them, or set upload_source_maps in your wrangler config to decide yourself',
+      'The server source maps are <size>, over the <limit> Cloudflare takes (<source>); wrangler.json sets upload_source_maps to false so the deploy is not refused. The maps hold the sources of your files, which the string form of build.sourcemap writes: use the object form, { server: "linked" }, to write them without, or { server: "none" } to stop writing them, or set upload_source_maps in your wrangler config to decide yourself',
+      'The server source maps are <size>, over the <limit> Cloudflare takes (<source>); wrangler.json sets upload_source_maps to false so the deploy is not refused. Set build.sourcemap.server to "none" to stop writing them, or set upload_source_maps in your wrangler config to decide yourself',
     ],
     cause:
-      "Wrangler uploads the source maps of the Worker beside it, and Cloudflare refuses a version whose maps are over 60 MiB encoded or 15 MiB gzipped. The server build wrote maps past that, so the cloudflare preset writes `upload_source_maps: false` into `.output/wrangler.json`; the Worker deploys and its stack traces name the bundle instead of the source.",
-    fix: 'Make the server bundle smaller, set `build.sourcemap` to `"none"`, or set `upload_source_maps` in your own wrangler config, which the build keeps as written.',
+      "Wrangler uploads the source maps of the Worker beside it, and Cloudflare refuses a version whose maps are over 60 MiB encoded or 15 MiB gzipped. The server build wrote maps past that, so the cloudflare preset writes `upload_source_maps: false` into `.output/wrangler.json`; the Worker deploys and an uncaught exception names the bundle instead of the source. Maps written with `build.sourcemap.serverSources` set to `true` hold the full text of every source file, about three quarters of their size.",
+    fix: 'Set `build.sourcemap.serverSources` to `false` (the default) to write the maps without the sources, set `build.sourcemap.server` to `"none"`, make the server bundle smaller, or set `upload_source_maps` in your own wrangler config, which the build keeps as written.',
   },
   HAMUR_W2124: {
     title: "Server source maps are asked for on a preset that deploys none",
-    messages: ["<setting> is <value>, but the <preset> preset deploys no server source maps; none are written"],
+    messages: [
+      "<setting> is <value>, but the <preset> preset deploys no server source maps; none are written",
+      'build.sourcemap.server is "linked", but the Edge Function of a routeRules function: { runtime: "edge" } rule deploys no server source maps; none are written',
+    ],
     cause:
       "`build.sourcemap.server` (or `serverSources`, or a `build.sourcemap` string) asks for server source maps, and the preset's deployed output cannot hold them: its copy of the server leaves them out, or it deploys no server. The build writes none.",
     fix: 'Remove `build.sourcemap.server` for this preset, or set it to `"none"`. To publish the client maps alone, set `build.sourcemap` to `{ client: "linked" }`.',

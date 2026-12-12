@@ -35,6 +35,10 @@ None. Name it with `--preset`, `preset` in the config or `HAMUR_PRESET`; no envi
 
 No `hamur deploy` command: it exits 1 for this preset. Zip or upload `.output/server/` as the function, and put `.output/public/` in S3 behind CloudFront.
 
+### Source maps
+
+Unset, the preset writes no server maps. `build.sourcemap: { server: "linked" }` puts them in the zip and the entry calls `process.setSourceMapsEnabled(true)`, so a stack in CloudWatch names your files, at 17.5 to 35 MB more memory after the first logged stack. The maps count toward the 250 MiB of the function: the build adds them to the size it checks (`HAMUR_W2087`), and `serverSources: true` makes them about four times larger (on `apps/ui`, 67 MiB of JavaScript and 119 MiB of maps).
+
 ### Limits
 
 - Runs: private `app/env.ts` entries read at run time.
