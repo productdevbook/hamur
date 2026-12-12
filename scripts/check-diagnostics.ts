@@ -90,6 +90,10 @@ const REQUIRE_APP_CALL = /(?<![\w$.])(?<!function\s)requireApp\s*\(/g
 const REQUIRE_APP_CODE = /^\s*(?:(["'`])[^"'`]*\1|[\w$]+)\s*,\s*(["'`])(HAMUR_[^"'`\s]*)\2/
 const DIAGNOSTIC_CALL = /(?<![\w$.])diagnostic\s*\(/g
 const FIRST_LITERAL = /^\s*(["'`])(HAMUR_[^"'`\s]*)\1/
+/** `diagnostic(code, { … })` builds a text from the row, for an error as well as a warning. */
+const VALUES_ARGUMENT = /^\s*,\s*\{/
+/** Where a row's `{name}` or a template's `${…}` stands. */
+const HOLE = "\u0000"
 const PLAIN_ERROR = /(?<![\w$.])throw\s+new\s+Error\s*\(/g
 const PLAIN_ERROR_DIRS = ["config/", "scan/", "cli/"]
 const PLAIN_THROW = /(?<![\w$.])throw\s+new\s+(Error|TypeError|RangeError)\s*\(/g
@@ -101,6 +105,7 @@ export interface Row {
   file: string
   line: number
   title?: string
+  message?: string
   cause?: string
   fix?: string
   retired: boolean
@@ -190,6 +195,7 @@ function readTable(text: string, file: string): Row[] {
         file,
         line: lineOf(kept, entry + key[0].indexOf(key[2]!)),
         title: field(...fields, "title"),
+        message: field(...fields, "message"),
         cause: field(...fields, "cause"),
         fix: field(...fields, "fix"),
         retired: /\bretired\s*:\s*true\b/.test(fields[1]),
@@ -234,6 +240,69 @@ function firstArgument(kept: string, blank: string, open: number): string {
     .trim()
   const lone = /^(["'`])((?:(?!\1).)*)\1$/.exec(text)
   return lone && !(lone[1] === "`" && lone[2]!.includes("${")) ? lone[2]! : text
+}
+
+const ESCAPES: Record<string, string> = { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f", v: "\v", 0: "\0" }
+const unescape = (raw: string): string =>
+  raw.replace(
+    /\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|\r?\n|([\s\S]))/g,
+    (_, braced, u, x, char) =>
+      braced || u || x
+        ? String.fromCodePoint(parseInt(braced ?? u ?? x, 16))
+        : char === undefined
+          ? ""
+          : (ESCAPES[char] ?? char),
+  )
+
+/**
+ * Every string and template literal of a file, its text unescaped and each `${…}` written as {@link HOLE}. `blank` (strings
+ * blanked) shows where each starts and ends, since only real quotes are left in it.
+ */
+function stringLiterals(kept: string, blank: string): Array<{ at: number; text: string }> {
+  const found: Array<{ at: number; text: string }> = []
+  const literal = (at: number): number => {
+    const quote = blank[at]!
+    if (quote !== "`") {
+      const end = blank.indexOf(quote, at + 1)
+      const close = end === -1 ? blank.length : end
+      found.push({ at, text: unescape(kept.slice(at + 1, close)) })
+      return close + 1
+    }
+    const parts: string[] = []
+    let from = at + 1
+    let i = from
+    while (i < blank.length && blank[i] !== "`") {
+      if (blank[i] === "$" && blank[i + 1] === "{") {
+        parts.push(unescape(kept.slice(from, i)))
+        i = expression(i + 2)
+        from = i + 1
+      }
+      i++
+    }
+    parts.push(unescape(kept.slice(from, i)))
+    found.push({ at, text: parts.join(HOLE) })
+    return i + 1
+  }
+  const expression = (start: number): number => {
+    let depth = 0
+    let i = start
+    while (i < blank.length) {
+      const char = blank[i]
+      if (char === '"' || char === "'" || char === "`") {
+        i = literal(i)
+        continue
+      }
+      if (char === "{") depth++
+      else if (char === "}" && depth-- === 0) return i
+      i++
+    }
+    return i
+  }
+  for (let i = 0; i < blank.length;) {
+    const char = blank[i]
+    i = char === '"' || char === "'" || char === "`" ? literal(i) : i + 1
+  }
+  return found
 }
 
 export function plainThrows(root: string): PlainThrow[] {
@@ -326,6 +395,8 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
     if (first) add(row.file, row.line, `${row.code} is also defined in ${first.file}:${first.line}`)
     else byCode.set(row.code, row)
   }
+  const texts = new Map<string, string>()
+  for (const row of rows) if (row.message !== undefined) texts.set(row.message.replace(/\{\w+\}/g, HOLE), row.code)
   const uses: Use[] = []
   const seenPending = new Set<string>()
 
@@ -334,7 +405,13 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
     for (const file of sourceFiles(join(dir, "src"))) {
       const path = relative(root, file).split("\\").join("/")
       if (TEST_FILE.test(path) || path.startsWith(`${TABLE_DIR}/`) || path === FORMATTER) continue
-      const masked = mask(readFileSync(file, "utf8"), { jsx: jsxOf(file), keepStrings: true })
+      const source = readFileSync(file, "utf8")
+      const masked = mask(source, { jsx: jsxOf(file), keepStrings: true })
+      for (const literal of stringLiterals(masked, mask(source, { jsx: jsxOf(file) }))) {
+        const code = texts.get(literal.text)
+        if (code)
+          add(path, lineOf(masked, literal.at), `repeats the text of ${code}; call diagnostic("${code}", { … })`)
+      }
       for (const match of masked.matchAll(LITERAL)) {
         const code = match[2]!
         const line = lineOf(masked, match.index!)
@@ -359,10 +436,11 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
       }
       for (const match of masked.matchAll(DIAGNOSTIC_CALL)) {
         const line = lineOf(masked, match.index!)
-        const first = FIRST_LITERAL.exec(masked.slice(match.index! + match[0].length))
+        const rest = masked.slice(match.index! + match[0].length)
+        const first = FIRST_LITERAL.exec(rest)
         if (!first)
           add(path, line, "diagnostic() needs a code literal as its first argument, so this check can read it")
-        else if (first[2]!.startsWith("HAMUR_E"))
+        else if (first[2]!.startsWith("HAMUR_E") && !VALUES_ARGUMENT.test(rest.slice(first[0].length)))
           add(
             path,
             line,
