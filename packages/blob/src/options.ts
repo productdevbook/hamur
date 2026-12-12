@@ -1,26 +1,9 @@
 import type { ResolvedBlobDriver, Secret } from "./types.ts"
 import { DiagnosticError, isEnvRef } from "hamur/kit"
+import { DRIVER_NAMES, DRIVERS, S3_SECRETS, type BlobDriverName } from "./table.ts"
 
-/** Each driver and the presets it runs on (`static` runs the server only at build, on Bun). */
-export const DRIVERS: Record<ResolvedBlobDriver["driver"], { presets: string[]; keys: string[] }> = {
-  fs: { presets: ["bun", "node", "static"], keys: ["base"] },
-  s3: {
-    presets: ["bun", "node", "static", "cloudflare", "vercel", "netlify"],
-    keys: [
-      "bucket",
-      "region",
-      "endpoint",
-      "accessKeyId",
-      "secretAccessKey",
-      "sessionToken",
-      "virtualHostedStyle",
-      "base",
-    ],
-  },
-  "cloudflare-r2": { presets: ["cloudflare"], keys: ["binding", "base"] },
-}
+export { DRIVERS }
 
-const SECRETS = ["bucket", "region", "endpoint", "accessKeyId", "secretAccessKey", "sessionToken"] as const
 const BINDING = /^[A-Za-z_][A-Za-z0-9_]*$/
 
 export const DEFAULT_FS: Extract<ResolvedBlobDriver, { driver: "fs" }> = { driver: "fs", base: ".data/blob" }
@@ -52,11 +35,18 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const isSecret = (value: unknown): value is Secret => (typeof value === "string" && value !== "") || isEnvRef(value)
 
+/** `"a", "b" or "c"`. */
+const oneOf = (names: readonly string[]): string =>
+  `${names
+    .slice(0, -1)
+    .map((name) => JSON.stringify(name))
+    .join(", ")} or ${JSON.stringify(names.at(-1))}`
+
 function resolveDriver(at: string, options: Record<string, unknown>): ResolvedBlobDriver {
   const driver = options.driver
   if (typeof driver !== "string" || !Object.hasOwn(DRIVERS, driver))
-    fail(`${at}.driver must be "fs", "s3" or "cloudflare-r2" (got ${shown(driver)})`)
-  const { keys } = DRIVERS[driver as ResolvedBlobDriver["driver"]]
+    fail(`${at}.driver must be ${oneOf(DRIVER_NAMES)} (got ${shown(driver)})`)
+  const { keys } = DRIVERS[driver as BlobDriverName]
   for (const key of Object.keys(options)) {
     if (key !== "driver" && key !== "dev" && !keys.includes(key))
       fail(`${at} has no ${JSON.stringify(key)} on the "${driver}" driver (it takes: ${keys.join(", ")})`)
@@ -74,7 +64,7 @@ function resolveDriver(at: string, options: Record<string, unknown>): ResolvedBl
     return { driver, binding, base: (base as string | undefined) ?? "" }
   }
   const resolved: ResolvedBlobDriver = { driver: "s3", base: (base as string | undefined) ?? "" }
-  for (const key of SECRETS) {
+  for (const key of S3_SECRETS) {
     const value = options[key]
     if (value === undefined) continue
     if (!isSecret(value)) fail(`${at}.${key} must be a string or env("NAME") (got ${shown(value)})`)
