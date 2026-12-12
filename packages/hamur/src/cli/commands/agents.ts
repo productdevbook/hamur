@@ -1,9 +1,9 @@
 import { loadConfig } from "../../config/load.ts"
 import { writeAgents } from "../agents.ts"
-import type { Command } from "../types.ts"
+import { defineCommand } from "../types.ts"
 import { packageManager } from "./info.ts"
 
-export const agents: Command = {
+export const agents = defineCommand({
   name: "agents",
   summary: "Write the agent rules block of AGENTS.md",
   usage: "hamur agents [root] [--check] [--debug]",
@@ -25,4 +25,4 @@ export const agents: Command = {
     out.line(result.line)
     return result.code
   },
-}
+})

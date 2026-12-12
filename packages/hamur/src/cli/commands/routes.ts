@@ -1,10 +1,10 @@
 import { createContext } from "../../build/context.ts"
 import { devRouteTable, routesText } from "../../dev/routes.ts"
-import type { Command } from "../types.ts"
+import { defineCommand } from "../types.ts"
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`
 
-export const routes: Command = {
+export const routes = defineCommand({
   name: "routes",
   summary: "Print server routes and pages in the order the router matches them",
   usage: "hamur routes [root] [--mode <name>] [--debug]",
@@ -12,7 +12,7 @@ export const routes: Command = {
   loadsConfig: true,
   options: { mode: { type: "string" }, debug: { type: "boolean" } },
   async run({ root, values, debug, config, out }) {
-    const hamur = await createContext({ rootDir: root, mode: values.mode as string | undefined, debug, ...config })
+    const hamur = await createContext({ rootDir: root, mode: values.mode, debug, ...config })
     try {
       const table = devRouteTable(hamur)
       out.result(table)
@@ -22,4 +22,4 @@ export const routes: Command = {
       await hamur.hooks.callHook("close")
     }
   },
-}
+})

@@ -4,7 +4,7 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { configFileOf, loadConfig } from "../../config/load.ts"
 import { liveDevLock } from "../../dev/lock.ts"
 import { buildLogger } from "../../log/index.ts"
-import { CliError, type Command } from "../types.ts"
+import { CliError, defineCommand } from "../types.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
 
 const DEFAULTS = [".hamur", ".output", "node_modules/.cache/hamur"]
@@ -45,7 +45,7 @@ export async function removeTree(path: string, expected?: Stats): Promise<void> 
   await rmdir(path).catch(ignoreMissing)
 }
 
-export const cleanup: Command = {
+export const cleanup = defineCommand({
   name: "cleanup",
   summary: "Remove the build, output and cache directories",
   usage: "hamur cleanup [root] [--dry-run] [--debug]",
@@ -128,4 +128,4 @@ export const cleanup: Command = {
     }
     return 0
   },
-}
+})

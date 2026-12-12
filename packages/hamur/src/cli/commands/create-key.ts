@@ -1,9 +1,9 @@
 import { join } from "node:path"
 import { writeAppKey } from "../../build/app-key.ts"
 import { createAppKey } from "../../server/crypto/app-key.ts"
-import type { Command } from "../types.ts"
+import { defineCommand } from "../types.ts"
 
-export const createKey: Command = {
+export const createKey = defineCommand({
   name: "create-key",
   summary: "Print a new app key (HAMUR_KEY), or write it to .env with --env",
   usage: "hamur create-key [root] [--env]",
@@ -19,4 +19,4 @@ export const createKey: Command = {
       writeAppKey(root).status === "written" ? `Wrote HAMUR_KEY to ${file}` : `HAMUR_KEY is already set in ${file}`,
     )
   },
-}
+})

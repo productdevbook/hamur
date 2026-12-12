@@ -1,12 +1,16 @@
-import type { ParseArgsConfig } from "node:util"
+import type { ParseArgsConfig, parseArgs } from "node:util"
 import type { CpuProf } from "./cpu-prof.ts"
 import type { ConfigFlags } from "../config/load.ts"
 import type { Output } from "./output.ts"
 import { DiagnosticError } from "../shared/diagnostics/index.ts"
 
-export interface CommandContext {
+export type CommandOptions = NonNullable<ParseArgsConfig["options"]>
+
+export type OptionValues<O extends CommandOptions> = ReturnType<typeof parseArgs<{ options: O }>>["values"]
+
+export interface CommandContext<O extends CommandOptions = CommandOptions> {
   root: string
-  values: Record<string, string | boolean | undefined>
+  values: OptionValues<O>
   positionals: string[]
   debug: boolean
   /** `--config`, `--set` and `--log-level` of a command that loads the config; `{}` for any other. */
@@ -16,7 +20,7 @@ export interface CommandContext {
   out: Output
 }
 
-export interface Command {
+export interface Command<O extends CommandOptions = CommandOptions> {
   name: string
   summary: string
   usage: string
@@ -27,12 +31,14 @@ export interface Command {
   subcommands?: readonly string[]
   /** The app's root among the positionals when it is not the first (`hamur inspect <file> [root]`); `undefined` for `.`. */
   rootOf?(positionals: string[]): string | undefined
-  options: NonNullable<ParseArgsConfig["options"]>
+  options: O
   /** Takes `--config`, `--set` and `--log-level`. */
   loadsConfig?: boolean
   /** Takes `--cpu-prof` and `--cpu-prof-md` and then runs again under `bun --cpu-prof`. */
   profiles?: boolean
-  run(ctx: CommandContext): Promise<number | void>
+  run(ctx: CommandContext<O>): Promise<number | void>
 }
+
+export const defineCommand = <O extends CommandOptions>(command: Command<O>): Command<O> => command
 
 export class CliError extends DiagnosticError {}

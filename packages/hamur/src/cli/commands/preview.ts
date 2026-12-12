@@ -15,7 +15,7 @@ import { PREVIEW_HOSTS_ENV, refuseHost, type HostOptions } from "../../dev/hosts
 import { isWildcardHost, networkUrls, serveOnPort } from "../../dev/listen.ts"
 import { ArchiveError, readArchiveFiles } from "../../shared/archive-fetch.ts"
 import { servePublic, type StaticFile } from "../../shared/static.ts"
-import { CliError, type Command } from "../types.ts"
+import { CliError, defineCommand, type OptionValues } from "../types.ts"
 import type { Output } from "../output.ts"
 
 const localURL = (hostname: string | undefined, port: number, secure = false) =>
@@ -418,7 +418,18 @@ async function extractArchive(file: string): Promise<string> {
   return dir
 }
 
-export const preview: Command = {
+const previewOptions = {
+  port: { type: "string" },
+  host: { type: "string" },
+  dotenv: { type: "string" },
+  mode: { type: "string" },
+  open: { type: "string" },
+  from: { type: "string" },
+  debug: { type: "boolean" },
+  check: { type: "boolean" },
+} as const
+
+export const preview = defineCommand({
   name: "preview",
   summary: "Run the built output",
   usage:
@@ -426,16 +437,7 @@ export const preview: Command = {
   positional: "root",
   loadsConfig: true,
   profiles: true,
-  options: {
-    port: { type: "string" },
-    host: { type: "string" },
-    dotenv: { type: "string" },
-    mode: { type: "string" },
-    open: { type: "string" },
-    from: { type: "string" },
-    debug: { type: "boolean" },
-    check: { type: "boolean" },
-  },
+  options: previewOptions,
   async run({ root, values, config, out, cpuProf }) {
     process.env.NODE_ENV = "production"
     // One flag also sets the app logger's level in the server this command starts.
@@ -444,7 +446,7 @@ export const preview: Command = {
     if (port !== undefined && !(Number.isInteger(port) && port >= 0 && port < 65536))
       throw new CliError("HAMUR_E0101", `Invalid --port: ${values.port}`)
     const open = openPathFlag(values.open)
-    const from = values.from as string | undefined
+    const from = values.from
     if (from === undefined) return servePreview(root, values, config, out, port, undefined, open, cpuProf)
     const dir = await extractArchive(from)
     const cleanup = () => {
@@ -470,11 +472,11 @@ export const preview: Command = {
       await rm(dir, { recursive: true, force: true })
     }
   },
-}
+})
 
 async function servePreview(
   root: string,
-  values: Record<string, string | boolean | undefined>,
+  values: OptionValues<typeof previewOptions>,
   config: ConfigFlags,
   out: Output,
   port: number | undefined,
@@ -482,15 +484,15 @@ async function servePreview(
   open?: string,
   cpuProf?: CpuProf,
 ): Promise<number> {
-  const hostname = values.host as string | undefined
+  const hostname = values.host
   const check = values.check === true
   if (!check) out.stream()
   const server = await startPreview({
     rootDir: root,
     port,
     host: hostname,
-    dotenv: values.dotenv as string | undefined,
-    mode: values.mode as string | undefined,
+    dotenv: values.dotenv,
+    mode: values.mode,
     check,
     outputDir,
     config,

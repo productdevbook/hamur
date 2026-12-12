@@ -19,7 +19,7 @@ export async function serveWrangler(
     ? ["pages", "dev", ".output/public"]
     : ["dev", "--config", ".output/wrangler.json"]
   const child = track(
-    Bun.spawn(["node", script, ...command, "--port", String(port), "--ip", "127.0.0.1"], {
+    Bun.spawn(["node", script, ...command, "--port", String(port), "--ip", "127.0.0.1", "--log-level", "warn"], {
       cwd: root,
       stdin: "ignore",
       detached: true,
