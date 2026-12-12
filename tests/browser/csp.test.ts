@@ -317,6 +317,102 @@ browserDescribe("build.sri", () => {
   })
 })
 
+/** Clicks the button `id` until its count leaves 0, which only a hydrated island does. */
+const waitIslandHydrated = (page: Page, id: string) =>
+  page.waitFor(
+    () =>
+      page.evaluate<string | null>(
+        `(() => { const button = document.getElementById(${JSON.stringify(id)}); if (!button) return null; button.click(); return button.textContent; })()`,
+      ),
+    (text) => text !== null && !text.endsWith(" 0"),
+    `the ${id} island to hydrate`,
+  )
+
+browserDescribe("islands · build.sri", () => {
+  describe("tests/fixtures/islands-react · server.csp in hash mode, build.sri implied", () => {
+    let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+    const target = { label: "islands-sri-hash", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+    beforeAll(async () => {
+      server = await previewFixture("islands-react", "islands-sri-hash", async (root) => {
+        await editFile(root, "hamur.config.ts", (source) =>
+          source.replace("export default {", `export default {\n  server: { csp: { mode: "hash" } },`),
+        )
+      })
+    }, SERVER_TIMEOUT)
+
+    browserTest(
+      "the map's integrity names every island file, and an island page whose policy allows the map by its hash hydrates with no securitypolicyviolation",
+      target,
+      async (page) => {
+        const manifest = (await Bun.file(join(server!.root, ".output/server/manifest.json")).json()) as {
+          islands: { chunks: Record<string, { js: string[] }> }
+        }
+        const answer = await fetch(`${server!.origin}/directives`, { headers: { accept: "text/html" } })
+        expect(answer.headers.get("content-security-policy")).toContain("'sha256-")
+        const map = JSON.parse(/<script type="importmap"[^>]*>(.*?)<\/script>/s.exec(await answer.text())![1]!) as {
+          imports: Record<string, string>
+          integrity: Record<string, string>
+        }
+        for (const [key, chunk] of Object.entries(manifest.islands.chunks)) {
+          expect(map.imports[`#hamur-chunk/${key}`], key).toBeUndefined()
+          expect(map.integrity[chunk.js[0]!], key).toStartWith("sha384-")
+        }
+
+        const violations = await watchViolations(page)
+        await page.gotoScriptFree("/directives")
+        await waitIslandHydrated(page, "eager")
+        await waitIslandHydrated(page, "idle")
+        expect(await violations()).toEqual([])
+        expect(page.console.filter((entry) => entry.text.includes("integrity"))).toEqual([])
+        expect(page.problems()).toEqual([])
+      },
+    )
+  })
+
+  describe("tests/fixtures/islands-react · one byte changed in an island chunk", () => {
+    let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+    let chunk = ""
+    const target = { label: "islands-sri-tamper", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+    beforeAll(async () => {
+      server = await previewFixture("islands-react", "islands-sri-tamper", async (root) => {
+        // the chunk is changed after start, and a static route serves the bytes it read then
+        await editFile(root, "hamur.config.ts", (source) =>
+          source.replace(
+            "export default {",
+            `export default {\n  build: { sri: "sha384" },\n  server: { staticRoutesMax: 0 },`,
+          ),
+        )
+      })
+      const manifest = (await Bun.file(join(server.root, ".output/server/manifest.json")).json()) as {
+        islands: { chunks: Record<string, { js: string[] }> }
+      }
+      chunk = manifest.islands.chunks["islands/Eager"]!.js[0]!
+      await editFile(server.root, join(".output/public", chunk), (source) => source.replace('"eager"', '"eagre"'))
+    }, SERVER_TIMEOUT)
+
+    browserTest(
+      "the browser refuses the tampered island's chunk, the island keeps its server HTML, and an untampered island hydrates",
+      target,
+      async (page) => {
+        await page.gotoScriptFree("/directives")
+        const file = chunk.split("/").at(-1)!
+        await page.waitFor(
+          async () => page.console.filter((entry) => entry.text.includes("integrity") && entry.text.includes(file)),
+          (found) => found.length > 0,
+          `a console error refusing ${file} for its integrity`,
+        )
+        await waitIslandHydrated(page, "idle")
+        expect(await page.evaluate<boolean>(`document.getElementById("eagre") === null`)).toBe(true)
+        await page.evaluate(`document.getElementById("eager").click()`)
+        await Bun.sleep(200)
+        expect(await page.evaluate<string>(`document.getElementById("eager").textContent`)).toBe("eager 0")
+      },
+    )
+  })
+})
+
 browserDescribe("conformance-angular · server.csp.trustedTypes", () => {
   let server: Awaited<ReturnType<typeof previewChanged>> | undefined
   const target = { label: "angular-csp", origin: () => server!.origin, output: () => server?.output() ?? "" }

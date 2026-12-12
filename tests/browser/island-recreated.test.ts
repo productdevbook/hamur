@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect } from "bun:test"
-import { browserDescribe, browserTest, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
+import { browserDescribe, browserTest, islandChunkURL, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
 const ISLAND = `hamur-island[component$="islands/html/Counter"]`
 
@@ -44,9 +44,7 @@ browserDescribe("an island the host page makes again", () => {
         Boolean,
         "React to render the island's boundary again",
       )
-      const chunk = await page.evaluate<string>(
-        `new URL(JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports["#hamur-chunk/islands/html/Counter"], location.href).href`,
-      )
+      const chunk = islandChunkURL(server!, "islands/html/Counter")
       const kept = { html: sent!, ssr: true, uid: "i0" }
       await page.waitFor(
         () => live(page),

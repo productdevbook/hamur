@@ -2,7 +2,16 @@ import { afterAll, beforeAll, expect } from "bun:test"
 import { mkdir, rm, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { angularWorkspace, workspaceOf } from "../utils/angular-workspace.ts"
-import { browserDescribe, browserTest, editFile, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
+import {
+  browserDescribe,
+  browserTest,
+  chunkGraphURL,
+  editFile,
+  islandChunkURL,
+  previewFixture,
+  SERVER_TIMEOUT,
+  type Page,
+} from "./runner.ts"
 
 for (const library of ["react", "preact", "vue", "svelte", "solid", "html"])
   browserDescribe(`island directives · ${library}`, () => {
@@ -13,10 +22,7 @@ for (const library of ["react", "preact", "vue", "svelte", "solid", "html"])
     afterAll(() => server?.stop())
     const target = { label: `islands-${library}`, origin: () => server!.origin, output: () => server?.output() ?? "" }
 
-    const chunkURL = (page: Page, name: string) =>
-      page.evaluate<string>(
-        `new URL(JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports[${JSON.stringify(`#hamur-chunk/islands/${name}`)}], location.href).href`,
-      )
+    const chunkURL = (name: string) => islandChunkURL(server!, `islands/${name}`)
     const requested = (page: Page, url: string) => page.requests.includes(url)
     const waitRequested = (page: Page, url: string) =>
       page.waitFor(async () => requested(page, url), Boolean, `a request of ${url}`)
@@ -38,15 +44,34 @@ for (const library of ["react", "preact", "vue", "svelte", "solid", "html"])
       await waitHydrated(page, "eager")
       await waitHydrated(page, "only")
       expect(await page.evaluate<boolean>(`document.getElementById("only-fallback") === null`)).toBe(true)
-      expect(requested(page, await chunkURL(page, "Eager"))).toBe(true)
-      expect(requested(page, await chunkURL(page, "Only"))).toBe(true)
+      expect(requested(page, chunkURL("Eager"))).toBe(true)
+      expect(requested(page, chunkURL("Only"))).toBe(true)
       expect(hydrationWarnings(page)).toEqual([])
       expect(page.problems()).toEqual([])
     })
 
+    browserTest(
+      "an island page hydrates its load, only, idle, media and visible islands from its own table, never requesting the chunk graph",
+      target,
+      async (page) => {
+        await page.viewport(500, 800)
+        await page.gotoScriptFree("/directives")
+        await waitHydrated(page, "eager")
+        await waitHydrated(page, "only")
+        await waitHydrated(page, "idle")
+        await waitHydrated(page, "narrow")
+        await page.evaluate(`document.getElementById("below").scrollIntoView({ block: "center" })`)
+        await waitHydrated(page, "below")
+        expect(page.requests.filter((url) => url === chunkGraphURL(server!))).toEqual([])
+        expect(page.console.filter((entry) => /specifier/i.test(entry.text))).toEqual([])
+        expect(hydrationWarnings(page)).toEqual([])
+        expect(page.problems()).toEqual([])
+      },
+    )
+
     browserTest("an idle island hydrates once the browser is idle", target, async (page) => {
       await page.gotoScriptFree("/directives")
-      await waitRequested(page, await chunkURL(page, "Idle"))
+      await waitRequested(page, chunkURL("Idle"))
       await waitHydrated(page, "idle")
       expect(hydrationWarnings(page)).toEqual([])
       expect(page.problems()).toEqual([])
@@ -55,7 +80,7 @@ for (const library of ["react", "preact", "vue", "svelte", "solid", "html"])
     browserTest("the visible island's chunk is requested only after it scrolls into view", target, async (page) => {
       await page.gotoScriptFree("/directives")
       await waitHydrated(page, "eager")
-      const below = await chunkURL(page, "Below")
+      const below = chunkURL("Below")
       expect(requested(page, below)).toBe(false)
       await page.evaluate(`document.getElementById("below").scrollIntoView({ block: "center" })`)
       await waitRequested(page, below)
@@ -68,7 +93,7 @@ for (const library of ["react", "preact", "vue", "svelte", "solid", "html"])
       await page.viewport(1200, 800)
       await page.gotoScriptFree("/directives")
       await waitHydrated(page, "eager")
-      const narrow = await chunkURL(page, "Narrow")
+      const narrow = chunkURL("Narrow")
       expect(requested(page, narrow)).toBe(false)
       await page.viewport(500, 800)
       await waitRequested(page, narrow)
@@ -80,7 +105,7 @@ for (const library of ["react", "preact", "vue", "svelte", "solid", "html"])
     browserTest("at 500 px the media island hydrates on load", target, async (page) => {
       await page.viewport(500, 800)
       await page.gotoScriptFree("/directives")
-      await waitRequested(page, await chunkURL(page, "Narrow"))
+      await waitRequested(page, chunkURL("Narrow"))
       await waitHydrated(page, "narrow")
       expect(page.problems()).toEqual([])
     })
@@ -114,11 +139,9 @@ for (const library of ["react", "preact", "vue", "svelte", "solid", "html"])
         async (page) => {
           await page.gotoScriptFree("/hover")
           await waitHydrated(page, "counter")
-          const directive = await page.evaluate<string>(
-            `new URL(JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports["#hamur-chunk/island-directives/hover"], location.href).href`,
-          )
+          const directive = islandChunkURL(server!, "island-directives/hover")
           await waitRequested(page, directive)
-          const hover = await chunkURL(page, "Hover")
+          const hover = chunkURL("Hover")
           expect(requested(page, hover)).toBe(false)
           const box = await page.evaluate<{ x: number; y: number }>(
             `(() => { const rect = document.getElementById("hover").getBoundingClientRect(); return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }; })()`,
@@ -282,9 +305,7 @@ browserDescribe("html islands", () => {
     target,
     async (page) => {
       await page.gotoScriptFree("/single")
-      const counter = await page.evaluate<string>(
-        `new URL(JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports["#hamur-chunk/islands/Counter"], location.href).href`,
-      )
+      const counter = islandChunkURL(server!, "islands/Counter")
       await page.waitFor(async () => page.requests.includes(counter), Boolean, "the request of the Counter chunk")
       await page.waitFor(
         () =>
@@ -294,9 +315,12 @@ browserDescribe("html islands", () => {
         (text) => text !== null && text !== "Likes 2",
         "the counter to increment",
       )
-      const chunks = await page.evaluate<string[]>(
-        `Object.entries(JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports).filter(([name]) => name.startsWith("#hamur-chunk/islands/")).map(([, url]) => new URL(url, location.href).href)`,
-      )
+      const manifest = (await Bun.file(join(server!.root, ".output/server/manifest.json")).json()) as {
+        islands: { chunks: Record<string, unknown> }
+      }
+      const chunks = Object.keys(manifest.islands.chunks)
+        .filter((key) => key.startsWith("islands/"))
+        .map((key) => islandChunkURL(server!, key))
       expect(chunks.filter((url) => page.requests.includes(url))).toEqual([counter])
       expect(page.problems()).toEqual([])
     },
@@ -367,10 +391,27 @@ async function linkReactHostsKits(root: string) {
   await symlink(join(root, "packages/multi-kit"), join(root, "node_modules/@acme/multi-kit"))
 }
 
+const HOP_PAGE = `import { Island, Link } from "@hamur/adapter-react"
+import VueCounter from "#app/islands/vue/Counter"
+
+export default function Hop() {
+  return (
+    <main>
+      <h1 id="hop">Hop</h1>
+      <Island component={VueCounter} props={{ start: 1, label: "Vue" }} />
+      <Link to="/multi">To multi</Link>
+    </main>
+  )
+}
+`
+
 browserDescribe("a react app hosting islands of six other libraries", () => {
   let server: Awaited<ReturnType<typeof previewFixture>> | undefined
   beforeAll(async () => {
-    server = await previewFixture("islands-react-hosts", "islands-react-hosts", linkReactHostsKits)
+    server = await previewFixture("islands-react-hosts", "islands-react-hosts", async (root) => {
+      await linkReactHostsKits(root)
+      await Bun.write(join(root, "app/pages/hop.tsx"), HOP_PAGE)
+    })
   }, SERVER_TIMEOUT)
   afterAll(() => server?.stop())
   const target = { label: "islands-react-hosts", origin: () => server!.origin, output: () => server?.output() ?? "" }
@@ -400,6 +441,21 @@ browserDescribe("a react app hosting islands of six other libraries", () => {
     await waitHydrated(page, "kit-counter", "Kit 7")
     expect(page.problems()).toEqual([])
   })
+
+  browserTest(
+    "a client navigation to a page of other foreign islands hydrates them through the chunk graph, which the first document preloaded",
+    target,
+    async (page) => {
+      await page.goto("/hop")
+      await waitHydrated(page, "vue-counter", "Vue 1")
+      await page.click("To multi")
+      await waitHydrated(page, "multi-solid", "Multi Solid 2")
+      expect(page.documents).toHaveLength(1)
+      expect(page.requests.filter((url) => url === chunkGraphURL(server!))).toHaveLength(1)
+      expect(page.requests).toContain(islandChunkURL(server!, "islands/solid/MultiTally"))
+      expect(page.problems()).toEqual([])
+    },
+  )
 
   browserTest(
     "one package's React file hydrates in the page and its Solid file in a Solid island",
@@ -788,6 +844,7 @@ browserDescribe("swaps between island pages · react", () => {
         (text) => text !== null && text !== "B 0",
         "the new page's counter to hydrate",
       )
+      expect(page.requests.filter((url) => url === chunkGraphURL(server!))).toEqual([])
       await page.back()
       await page.waitFor(
         () => heading(page),

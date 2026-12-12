@@ -1,7 +1,15 @@
 import { beforeAll, expect } from "bun:test"
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { browserDescribe, browserTest, eachPreview, previewChanged, SERVER_TIMEOUT, type Page } from "./runner.ts"
+import {
+  browserDescribe,
+  browserTest,
+  eachPreview,
+  islandChunkURL,
+  previewChanged,
+  SERVER_TIMEOUT,
+  type Page,
+} from "./runner.ts"
 
 const hydrationWarnings = (page: Page) => page.console.filter((entry) => /mismatch|hydrat/i.test(entry.text))
 const flags = (page: Page) =>
@@ -243,7 +251,7 @@ browserDescribe("conformance-angular · islands", () => {
       await page.gotoScriptFree("/k70-order")
       // The interaction directive listens once its chunk is in; importing it here waits for the same module.
       await page.evaluate(
-        `import("#hamur-chunk/island-directives/interaction").then(() => new Promise((resolve) => setTimeout(resolve, 100)))`,
+        `import(${JSON.stringify(islandChunkURL(server!, "island-directives/interaction"))}).then(() => new Promise((resolve) => setTimeout(resolve, 100)))`,
       )
       expect(await page.evaluate("globalThis.__k70Order ?? []"), "/k70-order: islands hydrated before a click").toEqual(
         [],

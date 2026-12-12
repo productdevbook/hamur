@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readdir, readFile, stat } from "node:fs/promises"
 import { dirname, join } from "node:path"
+import type { Manifest } from "../../packages/hamur/src/build/context.ts"
 import { addBuildLogSink } from "../../packages/hamur/src/log/index.ts"
 import { buildFixture, type Fixture } from "../utils/app.ts"
 
@@ -34,6 +35,16 @@ const importMap = (html: string) =>
   ).imports
 const payloadOf = (html: string) =>
   /<script type="application\/json" id="__hamur_payload"[^>]*>([^<]*)<\/script>/.exec(html)?.[1]
+/** The island chunk table of an island page's payload: each chunk its islands load and the URL of its file. */
+const islandChunks = (html: string) =>
+  (JSON.parse(payloadOf(html) ?? "{}") as { islandChunks?: Record<string, string> }).islandChunks ?? {}
+/** The URL of the file of island chunk `key`, from the build's manifest. */
+const islandChunkURL = async (app: Fixture, key: string) => {
+  const manifest = (await Bun.file(join(app.root, ".output/server/manifest.json")).json()) as Manifest
+  const url = manifest.islands?.chunks[key]?.js[0]
+  expect(url, key).toBeDefined()
+  return url!
+}
 
 const REACT = /react\.transitional\.element/
 
@@ -224,13 +235,8 @@ for (const library of LIBRARIES) {
 
     test("K110 · the document preloads the load and only islands and the directive modules it uses, never a chunk that waits for its directive", async () => {
       const html = await app.html("/directives")
-      const map = importMap(html)
       const shipped = new Set(scriptURLs(html))
-      const url = (key: string) => {
-        const found = map[`#hamur-chunk/${key}`]
-        expect(found, key).toBeDefined()
-        return found!
-      }
+      const url = (key: string) => islandChunkURL(app, key)
       for (const key of [
         "islands/Eager",
         "islands/Only",
@@ -238,7 +244,7 @@ for (const library of LIBRARIES) {
         "island-directives/media",
         "island-directives/visible",
       ])
-        expect(shipped.has(url(key)), key).toBe(true)
+        expect(shipped.has(await url(key)), key).toBe(true)
       for (const key of [
         "islands/Idle",
         "islands/Narrow",
@@ -246,7 +252,7 @@ for (const library of LIBRARIES) {
         "island-directives/interaction",
         "island-directives/time",
       ])
-        expect(shipped.has(url(key)), key).toBe(false)
+        expect(shipped.has(await url(key)), key).toBe(false)
     })
 
     test.skipIf(library === "html")(
@@ -320,7 +326,7 @@ describe("islands · html with react and svelte islands", () => {
     const html = await app.html("/")
     expect(payloadOf(html)).toContain('"islands":true')
     expect(
-      Object.keys(importMap(html))
+      Object.keys(islandChunks(html))
         .filter((name) => name.startsWith("#hamur-chunk/islands/"))
         .sort(),
     ).toEqual([
@@ -334,20 +340,20 @@ describe("islands · html with react and svelte islands", () => {
     const lazy = await app.html("/svelte")
     const lazyFiles = await staticGraph(app, lazy)
     expect(lazyFiles.some((code) => REACT.test(code))).toBe(false)
-    expect(scriptURLs(lazy)).not.toContain(importMap(lazy)["#hamur-chunk/island-libraries/react"])
-    expect(Object.keys(importMap(lazy))).toContain("#hamur-chunk/island-libraries/svelte")
+    expect(scriptURLs(lazy)).not.toContain(await islandChunkURL(app, "island-libraries/react"))
+    expect(Object.keys(islandChunks(lazy))).toContain("#hamur-chunk/island-libraries/svelte")
     expect(lazy).toContain('library="svelte"')
 
     const both = await app.html("/")
-    expect(scriptURLs(both)).toContain(importMap(both)["#hamur-chunk/island-libraries/react"])
-    expect(scriptURLs(both)).toContain(importMap(both)["#hamur-chunk/island-libraries/svelte"])
+    expect(scriptURLs(both)).toContain(await islandChunkURL(app, "island-libraries/react"))
+    expect(scriptURLs(both)).toContain(await islandChunkURL(app, "island-libraries/svelte"))
     expect((await staticGraph(app, both)).some((code) => REACT.test(code))).toBe(true)
   })
 
-  test("K114 · each library's island entry is a chunk of its own named by the import map", async () => {
-    const map = importMap(await app.html("/"))
+  test("K114 · each library's island entry is a chunk of its own named by the page's island chunk table", async () => {
+    const table = islandChunks(await app.html("/"))
     expect(
-      Object.keys(map)
+      Object.keys(table)
         .filter((name) => name.startsWith("#hamur-chunk/island-libraries/"))
         .sort(),
     ).toEqual(["#hamur-chunk/island-libraries/react", "#hamur-chunk/island-libraries/svelte"])
@@ -397,12 +403,12 @@ describe("islands · html with preact and svelte islands", () => {
 
   test("K114 · a page with the preact island alone loads no svelte chunk, and the page with both loads each", async () => {
     const only = await app.html("/preact")
-    expect(scriptURLs(only)).toContain(importMap(only)["#hamur-chunk/island-libraries/preact"])
-    expect(scriptURLs(only)).not.toContain(importMap(only)["#hamur-chunk/island-libraries/svelte"])
+    expect(scriptURLs(only)).toContain(await islandChunkURL(app, "island-libraries/preact"))
+    expect(scriptURLs(only)).not.toContain(await islandChunkURL(app, "island-libraries/svelte"))
     expect(only).toContain('library="preact"')
     const both = await app.html("/")
-    expect(scriptURLs(both)).toContain(importMap(both)["#hamur-chunk/island-libraries/preact"])
-    expect(scriptURLs(both)).toContain(importMap(both)["#hamur-chunk/island-libraries/svelte"])
+    expect(scriptURLs(both)).toContain(await islandChunkURL(app, "island-libraries/preact"))
+    expect(scriptURLs(both)).toContain(await islandChunkURL(app, "island-libraries/svelte"))
   })
 })
 
