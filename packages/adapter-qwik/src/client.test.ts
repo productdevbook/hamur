@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import type { ClientContext } from "hamur/adapter"
-import { update } from "./client.ts"
+import { update, updateHandlerChunks } from "./client.ts"
 
 class FakeDocument extends EventTarget {
   listening = 0
@@ -79,4 +79,29 @@ test("a qerror of a handler in another app's root does not end this app's update
   expect(doc.listening).toBe(1)
   qerror({ importError: "async", error: chunkError, element: mine })
   await expect(pending).rejects.toBe(chunkError)
+})
+
+test("the update handler's chunks are each chunk of its QRLs, resolved against its container's q:base", () => {
+  const container = { getAttribute: (name: string) => (name === "q:base" ? "/_hamur/" : null) }
+  const handler = {
+    closest: (selector: string) => (selector === "[q\\:container]" ? container : null),
+    getAttribute: (name: string) =>
+      name === "q-d:hamur--update" ? "a.js#s_run#118#update.js|#1|b.js#s_other#2#update.js,c.js" : null,
+  }
+  const selectors: string[] = []
+  const root = {
+    querySelectorAll: (selector: string) => (selectors.push(selector), [handler]),
+  } as unknown as ParentNode
+  expect(updateHandlerChunks(root, "https://example.test/guides/intro/")).toEqual([
+    "https://example.test/_hamur/a.js",
+    "https://example.test/_hamur/update.js",
+    "https://example.test/_hamur/b.js",
+    "https://example.test/_hamur/c.js",
+  ])
+  expect(selectors).toEqual(["[q-d\\:hamur--update]"])
+})
+
+test("a root with no update handler has no chunks to preload", () => {
+  const root = { querySelectorAll: () => [] } as unknown as ParentNode
+  expect(updateHandlerChunks(root, "https://example.test/")).toEqual([])
 })

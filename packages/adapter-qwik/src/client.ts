@@ -40,6 +40,7 @@ export async function hydrate(ctx: ClientContext): Promise<void> {
   connectWidgets(ctx, true)
   watchWidgets(ctx)
   if (isDev) void import("./app.tsx")
+  else preloadUpdateHandler(ctx.root)
   const detail: StartDetail = { root: ctx.root }
   document.dispatchEvent(new CustomEvent(START_EVENT, { detail }))
 }
@@ -68,6 +69,38 @@ interface LoaderError {
 
 /** The attribute qwikloader finds the root's `hamur-update` handler by. */
 const UPDATE_ATTRIBUTE = `q-d:${UPDATE_EVENT.replace(/-/g, "--")}`
+
+/**
+ * The URLs qwikloader imports for the root's `hamur-update` handler: each QRL of the attribute is `chunk#symbol#captures#chunks`, the
+ * chunks resolved against the `q:base` of the element's container.
+ */
+export function updateHandlerChunks(root: ParentNode, baseURI: string): string[] {
+  const urls = new Set<string>()
+  for (const element of Array.from(root.querySelectorAll(`[${UPDATE_ATTRIBUTE.replace(":", "\\:")}]`))) {
+    const base = new URL(element.closest("[q\\:container]")?.getAttribute("q:base") ?? "", baseURI)
+    for (const qrl of element.getAttribute(UPDATE_ATTRIBUTE)!.split("|")) {
+      const [chunk, , , more] = qrl.split("#")
+      for (const file of [chunk, ...(more ? more.split(",") : [])]) if (file) urls.add(new URL(file, base).href)
+    }
+  }
+  return [...urls]
+}
+
+/** Every navigation waits for the root's `hamur-update` handler, which qwikloader would import only once the page's data is in: its chunks are linked at the start instead. */
+function preloadUpdateHandler(root: ParentNode): void {
+  const nonce = document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.nonce
+  const linked = new Set(
+    Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]'), (link) => link.href),
+  )
+  for (const url of updateHandlerChunks(root, document.baseURI)) {
+    if (linked.has(url)) continue
+    const link = document.createElement("link")
+    link.rel = "modulepreload"
+    link.href = url
+    if (nonce) link.nonce = nonce
+    document.head.append(link)
+  }
+}
 
 /**
  * Hands the new tree, route and data to the root's `hamur-update` listener, which qwikloader resumes if needed; resolves once Qwik
