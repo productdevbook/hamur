@@ -285,7 +285,7 @@ test("listed plain throws pass, and a new one fails with its place", () => {
   const root = tree({ "packages/a/src/x.ts": `throw new Error("one")\nthrow new Error("two")\n` })
   const list = { "packages/a/src/x.ts": [{ message: "one", reason: "fault" as const }] }
   expect(plainReport(root, list)).toEqual([
-    "packages/a/src/x.ts:2 a plain Error: throw a coded error, or list it in scripts/plain-errors.json with its reason",
+    "packages/a/src/x.ts:2 a plain Error: throw a coded error, or list it in scripts/plain-errors/a.json with its reason",
   ])
 })
 
@@ -296,7 +296,7 @@ test("a listed throw that is gone fails, and one message listed once covers one 
     'packages/a/src/gone.ts:1 "one" is listed but not thrown',
   ])
   expect(plainReport(root, { "packages/a/src/x.ts": [entry] })).toEqual([
-    "packages/a/src/x.ts:2 a plain Error: throw a coded error, or list it in scripts/plain-errors.json with its reason",
+    "packages/a/src/x.ts:2 a plain Error: throw a coded error, or list it in scripts/plain-errors/a.json with its reason",
   ])
 })
 
@@ -304,7 +304,7 @@ test("a reason outside the four fails", () => {
   const root = tree({ "packages/a/src/x.ts": `throw new Error("one")\n` })
   const list = { "packages/a/src/x.ts": [{ message: "one", reason: "later" as never }] }
   expect(plainReport(root, list)).toEqual([
-    'scripts/plain-errors.json:1 packages/a/src/x.ts: "one" has reason "later"; use fault, protocol, rethrow, unreviewed',
+    'scripts/plain-errors/a.json:1 packages/a/src/x.ts: "one" has reason "later"; use fault, protocol, rethrow, unreviewed',
   ])
 })
 
