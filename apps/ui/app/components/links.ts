@@ -30,15 +30,14 @@ export function useInAppLinks(after?: () => void) {
 
 /**
  * The framework of a route: the URL's `framework` (Web included), React without one.
- * The prerendered HTML knows no query string, so the first render (hydration) uses React; a page
- * the server renders per request (`atRender`) reads the query from the first render on.
+ * The prerendered HTML knows no query string, so the first render (hydration) uses React.
  */
-export function useFrameworkParam(atRender = false): readonly [DocsFramework, (id: string) => void] {
+export function useFrameworkParam(): readonly [DocsFramework, (id: string) => void] {
   const route = useRoute()
   const { navigate } = useRouter()
   const hydrated = useHydrated()
   const param = route.query.framework
-  const id = (atRender || hydrated) && typeof param === 'string' ? param : ''
+  const id = hydrated && typeof param === 'string' ? param : ''
   const fw: DocsFramework =
     (id === webFramework.id ? webFramework : frameworkById(id)) || frameworks[0]
   const set = useCallback(
@@ -58,6 +57,6 @@ export function useFrameworkParam(atRender = false): readonly [DocsFramework, (i
  * React when the component has no web example.
  */
 export function useDocsFramework(file: string | null) {
-  const [fw, set] = useFrameworkParam(true)
+  const [fw, set] = useFrameworkParam()
   return [fw.id === webFramework.id && !hasWebExample(file) ? frameworks[0] : fw, set] as const
 }
