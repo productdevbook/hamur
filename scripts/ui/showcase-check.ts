@@ -15840,8 +15840,11 @@ const HYDRATION_WARNING = /hydrat|did not match|mismatch|NG05\d\d/i
 
 const HAMUR = resolve(ROOT, 'packages/hamur/bin/hamur.ts')
 
-/** A line of a build's output that reports a problem, such as a warning a server render logged; Hamur's own runtime has its notes. */
-const BUILD_PROBLEM = /\b(warn(ing)?|error)\b|HAMUR_[WE]\d+/i
+/**
+ * A line of a build's output that reports a problem, such as a warning a server render logged; Hamur's own runtime has its notes.
+ * The word stands alone, so a file of the build's listing such as `server/chunks/error-page-<hash>.mjs` is not one.
+ */
+const BUILD_PROBLEM = /(?<![\w/.-])(warn(ing)?|error)(?![\w/.-])|HAMUR_[WE]\d+/i
 const HAMUR_RUNTIME_LINE = /hamur\/src\/runtime\/|Could not decode sourcemap/
 
 const freePort = () =>

@@ -25,11 +25,13 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { createRequire } from 'node:module'
+import { dirname, join, relative, resolve } from 'node:path'
 
 const pkgDir = process.cwd()
 const src = resolve(pkgDir, 'src')
@@ -199,8 +201,121 @@ for (const name of ['README.md', 'LICENSE']) {
 const build = JSON.parse(readFileSync(resolve(pkgDir, 'tsconfig.build.json'), 'utf8'))
 writeFileSync(
   join(stage, 'tsconfig.build.json'),
-  `${JSON.stringify({ ...build, extends: '../tsconfig.json', include: ['**/*.ts'], exclude: ['node_modules'] }, null, 2)}\n`,
+  `${JSON.stringify(
+    {
+      ...build,
+      extends: '../tsconfig.json',
+      compilerOptions: { ...build.compilerOptions, paths: declareWorkspacePackages() },
+      include: ['**/*.ts'],
+      exclude: ['node_modules'],
+    },
+    null,
+    2,
+  )}\n`,
 )
+
+/**
+ * ng-packagr makes one program per entry point, and the workspace packages export their
+ * TypeScript sources, so each of the programs type-checked all of `@hamur/ui-core`,
+ * `@hamur/ui-dom` and `@hamur/ui-utils` that the components reach, again: nine tenths of the
+ * build. They are checked once here, in one program of the package's sources with the build's
+ * options, and their declarations (in each package's `node_modules/.cache/ng-declarations/`, so
+ * their own imports resolve as before) stand in for them through `paths`.
+ */
+function declareWorkspacePackages(): Record<string, string[]> {
+  const ts: typeof import('typescript') = createRequire(resolve(pkgDir, 'package.json'))(
+    'typescript',
+  )
+  const formatHost = {
+    getCanonicalFileName: (name: string) => name,
+    getCurrentDirectory: () => pkgDir,
+    getNewLine: () => '\n',
+  }
+  const config = ts.getParsedCommandLineOfConfigFile(
+    resolve(pkgDir, 'tsconfig.build.json'),
+    {},
+    {
+      ...ts.sys,
+      onUnRecoverableConfigFileDiagnostic: (diagnostic) => {
+        throw new Error(ts.formatDiagnostic(diagnostic, formatHost))
+      },
+    },
+  )!
+  const packages = Object.entries(pkg.dependencies as Record<string, string>)
+    .filter(([, version]) => version.startsWith('workspace:'))
+    .map(([name]) => {
+      const dir = realpathSync(resolve(pkgDir, 'node_modules', name))
+      return { name, dir, declarations: join(dir, 'node_modules/.cache/ng-declarations') }
+    })
+  const owner = (file: string) => packages.find(({ dir }) => file.startsWith(`${dir}/`))
+  const options = {
+    ...config.options,
+    // As ng-packagr sets them.
+    target: ts.ScriptTarget.ES2022,
+    composite: false,
+    removeComments: false,
+    declaration: true,
+    emitDeclarationOnly: true,
+    noEmit: false,
+    sourceMap: false,
+    declarationMap: false,
+    inlineSources: false,
+    // The packages' files are its own here, not a library's.
+    rootDir: resolve(pkgDir, '..'),
+  }
+  // A file reached through `node_modules` is a library's and has no output: the second program
+  // names the reached ones as its own.
+  const reached = ts
+    .createProgram(config.fileNames, options)
+    .getSourceFiles()
+    .map((file) => file.fileName)
+    .filter(owner)
+  const program = ts.createProgram([...config.fileNames, ...reached], options)
+  const files = program.getSourceFiles().filter((file) => owner(file.fileName))
+  const errors = files
+    .flatMap((file) => [
+      ...program.getSyntacticDiagnostics(file),
+      ...program.getSemanticDiagnostics(file),
+      ...program.getDeclarationDiagnostics(file),
+    ])
+    .filter((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error)
+  if (errors.length) {
+    console.error(ts.formatDiagnosticsWithColorAndContext(errors, formatHost))
+    process.exit(1)
+  }
+  for (const { declarations } of packages) rmSync(declarations, { recursive: true, force: true })
+  for (const file of files) {
+    program.emit(
+      file,
+      (name, text) => {
+        if (!name.endsWith('.d.ts')) return
+        const { dir, declarations } = owner(file.fileName)!
+        const target = join(
+          declarations,
+          relative(dir, file.fileName).replace(/\.tsx?$/, '.d.ts'),
+        )
+        mkdirSync(dirname(target), { recursive: true })
+        writeFileSync(target, text)
+      },
+      undefined,
+      true,
+    )
+  }
+  const paths: Record<string, string[]> = {}
+  for (const { name, dir, declarations } of packages) {
+    const exports = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).exports as Record<
+      string,
+      string | null
+    >
+    for (const [key, value] of Object.entries(exports)) {
+      if (typeof value !== 'string' || !/\.tsx?$/.test(value)) continue
+      paths[key === '.' ? name : `${name}/${key.slice(2)}`] = [
+        join(declarations, value.replace(/\.tsx?$/, '.d.ts')),
+      ]
+    }
+  }
+  return paths
+}
 
 const result = spawnSync(
   resolve(pkgDir, 'node_modules/.bin/ng-packagr'),

@@ -117,8 +117,8 @@
           "gzip": 29927
         },
         "ceiling": {
-          "min": 155125,
-          "gzip": 43606
+          "min": 157113,
+          "gzip": 44087
         }
       },
       "form": {
@@ -127,8 +127,8 @@
           "gzip": 88963
         },
         "ceiling": {
-          "min": 452486,
-          "gzip": 122013
+          "min": 458111,
+          "gzip": 123367
         }
       },
       "page": {
@@ -259,6 +259,20 @@
       "set": "page",
       "from": 238796,
       "to": 242061
+    },
+    {
+      "decision": "257",
+      "column": "angular",
+      "set": "form",
+      "from": 122013,
+      "to": 123367
+    },
+    {
+      "decision": "257",
+      "column": "angular",
+      "set": "dialog",
+      "from": 43606,
+      "to": 44087
     }
   ]
 }
