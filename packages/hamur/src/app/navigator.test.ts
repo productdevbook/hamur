@@ -8803,7 +8803,8 @@ describe("route boundaries", () => {
 
   test("a boundary writes no canonical or og:url, and the next page writes them again", () =>
     quiet(async () => {
-      const head = createHead()
+      const created = createHead()
+      const head: Head = { ...created, apply() {} }
       const app = testApp({ head, config: { public: {}, site: { url: "https://example.com" } } })
       syncSiteHead(head, siteConfigOf(app), { baseURL: "/", pathname: "/", search: "" }, true)
       const { navigator } = boundarySetup(

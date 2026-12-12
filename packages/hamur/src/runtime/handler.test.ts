@@ -7563,14 +7563,14 @@ describe("site head on the error page", () => {
 
   test("a page that exists is written with its canonical and og:url", async () => {
     const { html: body } = await get(handlerOf({ notFound: true }), html("/"))
-    expect(body).toContain('<link rel="canonical" href="https://example.com"')
-    expect(body).toContain('property="og:url" content="https://example.com"')
+    expect(body).toContain('<link rel="canonical" href="https://example.com/"')
+    expect(body).toContain('property="og:url" content="https://example.com/"')
   })
 
   test("a server 404 answered by the not-found component writes neither, and keeps the other site tags", async () => {
     const { status, html: body } = await get(handlerOf({ notFound: true }), html("/missing"))
     expect(status).toBe(404)
-    expect(body).toContain("NotFound")
+    expect(body).toContain('"boundary":{"id":":not-found"')
     expect(body).not.toContain("canonical")
     expect(body).not.toContain("og:url")
     expect(body).toContain('property="og:site_name" content="Example"')
@@ -7579,7 +7579,7 @@ describe("site head on the error page", () => {
   test("a server 404 answered by the app error page writes neither", async () => {
     const { status, html: body } = await get(handlerOf(), html("/missing"))
     expect(status).toBe(404)
-    expect(body).toContain("<p>error</p>")
+    expect(body).toContain('"error":{"status":404')
     expect(body).not.toContain("canonical")
     expect(body).not.toContain("og:url")
   })
