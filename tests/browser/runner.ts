@@ -733,16 +733,11 @@ export class Page {
       Boolean,
       "the client to start",
     )
-    if (await this.evaluate<boolean>(`typeof self[Symbol.for("bun:hmr")] === "function"`))
-      await this.waitFor(
-        async () => this.console.filter((entry) => entry.text.includes(HMR_CONNECTED)).length,
-        (count) => count >= this.loads,
-        "Bun's hot reload socket to connect",
-      )
   }
 
   async goto(path: string): Promise<void> {
     const loads = this.loads
+    const connected = this.hotSocketsOpened()
     const result = await this.session.send("Page.navigate", { url: new URL(path, this.origin).href })
     if (result.errorText) throw new Error(`Page.navigate ${path}: ${result.errorText}`)
     await this.waitFor(
@@ -751,6 +746,16 @@ export class Page {
       `the load event of ${path}`,
     )
     await this.settle()
+    if (await this.evaluate<boolean>(`typeof self[Symbol.for("bun:hmr")] === "function"`))
+      await this.waitFor(
+        async () => this.hotSocketsOpened(),
+        (count) => count > connected,
+        "Bun's hot reload socket to connect",
+      )
+  }
+
+  private hotSocketsOpened(): number {
+    return this.console.filter((entry) => entry.text.includes(HMR_CONNECTED)).length
   }
 
   /** Loads a script-free page, which never starts a client, so there is nothing to settle on. */
