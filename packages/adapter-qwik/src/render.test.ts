@@ -86,16 +86,37 @@ test("useOnDocument of the root writes q-d:hamur--update and q-d:hamur--navigati
   expect(html).toContain('"d:hamur--navigation"')
 })
 
-test("every executed script Qwik wrote carries the request's nonce, qwikloader inline among them", async () => {
+const SCRIPTS = /<script\b([^>]*)>([\s\S]*?)<\/script>/g
+const nonceOf = (response: Response) =>
+  /'nonce-([^']+)'/.exec(response.headers.get("content-security-policy") ?? "")?.[1]
+
+test("every executed script of the document carries the request's nonce, the qwikloader among them in the head", async () => {
   const { response, html } = await page(nonced, "/")
-  const nonce = /'nonce-([^']+)'/.exec(response.headers.get("content-security-policy") ?? "")?.[1]
+  const nonce = nonceOf(response)
   expect(nonce).toBeDefined()
-  const inContainer = html.slice(html.indexOf("<hamur-app"), html.indexOf("</hamur-app>"))
-  const executed = [...inContainer.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
+  const executed = [...html.matchAll(SCRIPTS)]
     .filter(([, attrs, text]) => executes(attrs!) && text !== "")
     .map(([, attrs]) => attrs!)
-  expect(executed.some((attrs) => attrs.includes('id="qwikloader"'))).toBe(true)
+  const loaders = executed.filter((attrs) => attrs.includes('id="qwikloader"'))
+  expect(loaders.length).toBe(1)
+  expect(loaders[0]).toContain("async")
+  expect(loaders[0]).toContain('type="module"')
   for (const attrs of executed) expect(attrs).toContain(`nonce="${nonce}"`)
+  const inContainer = html.slice(html.indexOf("<hamur-app"), html.indexOf("</hamur-app>"))
+  expect(inContainer).not.toContain('id="qwikloader"')
+})
+
+test("a long streamed page has the qwikloader once in the head, before the container, and none in its content", async () => {
+  const { response, html } = await page(nonced, "/long")
+  expect(response.status).toBe(200)
+  expect(html.length).toBeGreaterThan(40_000)
+  expect(html.match(/id="qwikloader"/g)?.length).toBe(1)
+  const loader = html.indexOf('id="qwikloader"')
+  expect(loader).toBeGreaterThan(-1)
+  expect(loader).toBeLessThan(html.indexOf("</head>"))
+  expect(loader).toBeLessThan(html.indexOf("<hamur-app"))
+  expect(html.slice(html.indexOf("<hamur-app"))).not.toContain("readystatechange")
+  expect(html).toContain("Section 300")
 })
 
 test("a hash document lists the hash of each executed inline script of the container", async () => {
@@ -105,6 +126,11 @@ test("a hash document lists the hash of each executed inline script of the conta
   const texts = executedScripts(inContainer)
   expect(texts.length).toBeGreaterThan(1)
   for (const text of texts) expect(policy).toContain(await cspHash(text))
+  const loader = executedScripts(html.slice(0, html.indexOf("<hamur-app"))).find((text) =>
+    text.includes("readystatechange"),
+  )
+  expect(loader).toBeDefined()
+  expect(policy).toContain(await cspHash(loader!))
 })
 
 test("the core's early chunk importer is in the head, before the container, with the request's nonce or listed by its hash", async () => {
@@ -160,6 +186,7 @@ test("a script-free page has no <script>; its q-e: attributes stay, and a Catch 
   const { response, html } = await page(nonced, "/static")
   expect(response.status).toBe(200)
   expect(html).not.toContain("<script")
+  expect(html).not.toContain("qwikloader")
   expect(html).toContain("Static page")
   expect(html).toContain("The level inside Catch")
   expect(html).toContain("q-e:click=")

@@ -9,6 +9,7 @@ import { pushAppHost } from "./app-host.ts"
 import { renderBase } from "./base.ts"
 import { settleCaught, shownError } from "./boundary.tsx"
 import { headSeed } from "./head-entries.ts"
+import { pushQwikLoader } from "./qwik-loader.ts"
 import { COMPONENT_REFUSAL, pageRefusal, renderScriptFree } from "./script-free.ts"
 import { assertSerializable } from "./serializable.ts"
 import { executedScripts } from "./scripts.ts"
@@ -42,7 +43,7 @@ function options(ctx: RenderContext): Omit<RenderToStreamOptions, "stream"> {
     ...devSymbols(ctx.baseURL),
     ...serverOnlySymbols,
     serverData: { hamur: ctx, ...(ctx.nonce ? { nonce: ctx.nonce } : {}) },
-    qwikLoader: "inline",
+    qwikLoader: "never",
     preloader: false,
     streaming: { outOfOrder: true },
     transformError: shownError(ctx.app),
@@ -147,15 +148,16 @@ function toStream(ctx: RenderContext): Promise<ReadableStream<Uint8Array>> {
   })
 }
 
-/** The page in a `hamur-app` container that resumes through the inline qwikloader. */
+/** The page in a `hamur-app` container that resumes through the qwikloader the head carries. */
 export async function render(ctx: RenderContext): Promise<RenderResult> {
   await setAdapterInstance(ctx.app, null)
   assertSerializable(ctx.payload, ctx.url.pathname)
   pushAppHost(ctx.head, true)
   if (ctx.route.meta.scripts === false) {
-    const once = () => toText(ctx, { qwikLoader: "never", streaming: { outOfOrder: false } })
+    const once = () => toText(ctx, { streaming: { outOfOrder: false } })
     return { body: await renderScriptFree(ctx, once, pageRefusal(ctx.url.pathname)) }
   }
+  pushQwikLoader(ctx.head)
   if (ctx.stream && !ctx.scriptHashes) return { body: await toStream(ctx) }
   const html = (await toText(ctx)) + headSeed(ctx.head)
   if (ctx.scriptHashes) for (const text of executedScripts(html)) ctx.scriptHashes.push(await cspHash(text))
