@@ -120,6 +120,7 @@ jobs:
       - run: bun run check:names
       - run: bun run check:preset-tiers
       - run: bun run check:modules
+      - run: bun run check:adapter-exports
       - run: bun run check:module-types
       - run: bun run check:migration-names
 

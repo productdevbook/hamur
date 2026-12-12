@@ -1,6 +1,6 @@
 import { InjectionToken, PLATFORM_ID, inject, signal } from "@angular/core"
 import type { EnvironmentInjector, EnvironmentProviders, Provider, Signal, WritableSignal } from "@angular/core"
-import { DiagnosticError, createRouterApi, routeStateOf } from "hamur/adapter"
+import { DiagnosticError, createRouterApi, routeStateOf, requireApp } from "hamur/adapter"
 import type { ClientContext, NavigationState, RenderContext, RenderTree, RouteValue, RouterApi } from "hamur/adapter"
 import { withBase } from "hamur/app"
 import type { AppContext, ErrorPageProps, RouteLocation } from "hamur/app"
@@ -53,7 +53,7 @@ export function onServer(): boolean {
 
 export function required<T>(token: InjectionToken<T>, name: string): T {
   const value = inject(token, { optional: true })
-  if (value === null) throw new DiagnosticError("HAMUR_E4610", `${name}() must be called inside a Hamur app`)
+  if (value === null) requireApp(name, "HAMUR_E4610")
   return value
 }
 
@@ -61,7 +61,7 @@ export function required<T>(token: InjectionToken<T>, name: string): T {
 export function entryOf(name: string): () => string | undefined {
   const tree = required(HAMUR_TREE, name)
   const level = inject(HAMUR_LEVEL, { optional: true })
-  if (level === null) throw new DiagnosticError("HAMUR_E4610", `${name}() must be called inside a Hamur app`)
+  if (level === null) requireApp(name, "HAMUR_E4610")
   return () => tree().components[level]?.id
 }
 

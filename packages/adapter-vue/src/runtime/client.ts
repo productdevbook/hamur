@@ -23,7 +23,7 @@ import {
 } from "hamur/adapter"
 import type { ServerComponentView } from "hamur/adapter"
 import type { HeadEntry } from "hamur/app"
-import { clientFallbackIds } from "../client-fallback.ts"
+import { clientFallbackIds } from "hamur/adapter"
 import { AppKey, createRoot } from "../context.ts"
 import type { HamurRoot } from "../context.ts"
 import { devHydration } from "./hydration.ts"

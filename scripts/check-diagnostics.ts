@@ -11,6 +11,8 @@ export interface Violation {
 
 const TABLE = "packages/hamur/src/shared/diagnostics.ts"
 const FORMATTER = "packages/hamur/src/shared/diagnostic-link.ts"
+/** Takes the code as a parameter; each call site of `requireApp` carries the code as a literal, which this check reads. */
+const REQUIRE_APP = "packages/hamur/src/adapter/require-app.ts"
 /** Pages that replace the one the docs site writes from a row at `/errors/<code>`. */
 export const PAGES = "apps/web/content/errors"
 
@@ -288,7 +290,7 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
     const packageName = basename(dir)
     for (const file of sourceFiles(join(dir, "src"))) {
       const path = relative(root, file).split("\\").join("/")
-      if (TEST_FILE.test(path) || path === TABLE || path === FORMATTER) continue
+      if (TEST_FILE.test(path) || path === TABLE || path === FORMATTER || path === REQUIRE_APP) continue
       const masked = mask(readFileSync(file, "utf8"), { jsx: jsxOf(file), keepStrings: true })
       for (const match of masked.matchAll(LITERAL)) {
         const code = match[2]!

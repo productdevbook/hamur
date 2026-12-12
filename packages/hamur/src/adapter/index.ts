@@ -2,6 +2,21 @@ export { defineAdapter } from "./define.ts"
 export { ADAPTER_CONTRACT, APP_ROOT_ID } from "./types.ts"
 export { clientFallback, routeBoundary, takeClientFallbacks } from "./boundary.ts"
 export { prehydrate } from "./prehydrate.ts"
+export { requireApp } from "./require-app.ts"
+export type { Activation } from "./activation.ts"
+export { activation, detach, later, setHidden, shown } from "./activation.ts"
+export { clientFallbackIds } from "./client-fallback.ts"
+export {
+  callHandler,
+  defaultGetCachedData,
+  fetchSlots,
+  handlerSlots,
+  keepCached,
+  refreshCached,
+  requestOf,
+  signalOf,
+  valueOf,
+} from "./async-data.ts"
 export { setAdapterInstance } from "./instance.ts"
 export { markWaiting, renderInPasses } from "./passes.ts"
 export { noteOutlet } from "./outlet.ts"
