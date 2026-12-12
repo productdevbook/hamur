@@ -200,8 +200,12 @@ function readTable(text: string, file: string): Row[] {
   return rows
 }
 
-export const PLAIN_LIST = "scripts/plain-errors.json"
 const PLAIN_DIR = "scripts/plain-errors"
+
+/** The list file of the package a source path belongs to. */
+export function plainFile(path: string): string {
+  return `${PLAIN_DIR}/${path.split("/")[1] ?? path}.json`
+}
 export const REASONS = ["fault", "protocol", "rethrow", "unreviewed"] as const
 export type PlainReason = (typeof REASONS)[number]
 export type PlainList = Record<string, Array<{ message: string; reason: PlainReason }>>
@@ -272,7 +276,7 @@ export function checkPlainErrors(root: string, list: PlainList = readPlainList(r
     const counts = new Map<string, number>()
     for (const entry of entries) {
       if (!REASONS.includes(entry.reason))
-        add(PLAIN_LIST, 1, `${file}: "${entry.message}" has reason "${entry.reason}"; use ${REASONS.join(", ")}`)
+        add(plainFile(file), 1, `${file}: "${entry.message}" has reason "${entry.reason}"; use ${REASONS.join(", ")}`)
       counts.set(entry.message, (counts.get(entry.message) ?? 0) + 1)
     }
     unused.set(file, counts)
@@ -285,7 +289,7 @@ export function checkPlainErrors(root: string, list: PlainList = readPlainList(r
       add(
         found.file,
         found.line,
-        `a plain ${found.class}: throw a coded error, or list it in ${PLAIN_LIST} with its reason`,
+        `a plain ${found.class}: throw a coded error, or list it in ${plainFile(found.file)} with its reason`,
       )
   }
   for (const [file, counts] of unused)
