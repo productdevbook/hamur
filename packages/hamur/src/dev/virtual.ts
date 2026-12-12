@@ -33,7 +33,8 @@ import { modulePackages } from "../kit/module.ts"
 import { devModes } from "./modes.ts"
 import { cssImportsPlugin } from "./css-imports.ts"
 import { buildLogger } from "../log/index.ts"
-import { DEV_TICK_FILE, openInEditorEndpoint } from "../runtime/overlay.ts"
+import { DEV_TICK_FILE, devTickKey } from "../runtime/hot-updates.ts"
+import { openInEditorEndpoint } from "../runtime/overlay.ts"
 import { CONSOLE_MAX_BYTES } from "../shared/dev-console.ts"
 import { HYDRATION_MAX_BYTES } from "../shared/hydration.ts"
 import {
@@ -454,7 +455,12 @@ export function createDevVirtual(
   let ticking: Promise<void> | undefined
   async function tick(): Promise<string> {
     ticking ??= writeFiles(
-      new Map([[DEV_TICK_FILE, `if (import.meta.hot) import.meta.hot.accept();\n// tick ${ticks++}\n`]]),
+      new Map([
+        [
+          DEV_TICK_FILE,
+          `globalThis[${q(devTickKey(appId))}] = true;\nif (import.meta.hot) import.meta.hot.accept();\n// tick ${ticks++}\n`,
+        ],
+      ]),
     ).finally(() => (ticking = undefined))
     await ticking
     return join(dir, DEV_TICK_FILE)

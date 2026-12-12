@@ -536,6 +536,9 @@ const describeArg = (arg: { value?: unknown; description?: string; type: string 
       : JSON.stringify(arg.value)
     : (arg.description ?? arg.type)
 
+/** What Bun's client logs once its socket takes updates: a page that is edited before it never gets that update. */
+const HMR_CONNECTED = "Hot-module-reloading socket connected"
+
 export class Page {
   readonly console: ConsoleEntry[] = []
   readonly documents: string[] = []
@@ -712,6 +715,12 @@ export class Page {
       Boolean,
       "the client to start",
     )
+    if (await this.evaluate<boolean>(`typeof self[Symbol.for("bun:hmr")] === "function"`))
+      await this.waitFor(
+        async () => this.console.filter((entry) => entry.text.includes(HMR_CONNECTED)).length,
+        (count) => count >= this.loads,
+        "Bun's hot reload socket to connect",
+      )
   }
 
   async goto(path: string): Promise<void> {

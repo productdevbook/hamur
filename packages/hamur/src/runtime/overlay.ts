@@ -1,6 +1,7 @@
 import { logLine, type WireLogRecord } from "../log/wire.ts"
 import { logClient } from "../app/client-log.ts"
 import { appGlobal } from "../shared/app-id.ts"
+import { followHotUpdates } from "./hot-updates.ts"
 import { diagnosticURL } from "../shared/diagnostic-link.ts"
 import type { DiagnosticCode } from "../shared/diagnostics.ts"
 import { escapeHtml } from "../shared/escape.ts"
@@ -333,43 +334,22 @@ async function send(message: string, stack: string, code?: string): Promise<void
   }
 }
 
-/** The module `hamur dev` rewrites to make Bun read the changes it kept; an update that holds only it changes nothing in the page. */
-export const DEV_TICK_FILE = "__tick.ts"
-
-/** Bun hands the modules of each hot update to this function of `globalThis`, and emits `bun:beforeUpdate` before it returns. */
-const HMR_UPDATE = Symbol.for("bun:hmr")
-
 /**
  * The listeners of `bun:beforeUpdate` and `bun:afterUpdate` that reload the page on the first hot update after a runtime
- * error, like Bun, and close the overlay after one. An update that changes nothing is neither: the tick module alone, or
- * modules with the code the last update gave them, which is how Bun's second change event for one save arrives. Otherwise
- * the update an edit made would be undone by the one that follows it. `stop` leaves Bun's function as it was.
+ * error, like Bun, and close the overlay after one. An update that changes nothing is neither (see `followHotUpdates`),
+ * or the update an edit made would be undone by the one that follows it. `stop` leaves Bun's function as it was.
  */
 export function followUpdates(
   hook: OverlayHook,
   reload: () => void,
   close: () => void,
 ): { before(): void; after(): void; stop(): void } {
-  const scope = globalThis as unknown as Record<symbol, unknown>
-  const bun = scope[HMR_UPDATE]
-  const codes = new Map<string, string>()
-  let idle = false
-  if (typeof bun === "function")
-    scope[HMR_UPDATE] = (modules: Record<string, unknown>, ...rest: unknown[]) => {
-      idle = true
-      for (const [id, module] of Object.entries(modules)) {
-        if (id.endsWith(`/${DEV_TICK_FILE}`)) continue
-        const code = String(module)
-        if (codes.get(id) !== code) idle = false
-        codes.set(id, code)
-      }
-      return bun(modules, ...rest)
-    }
+  const updates = followHotUpdates()
   let started = 0
   let closed = 0
   return {
     before() {
-      if (idle) return
+      if (updates.idle()) return
       started++
       if (hook.failed) reload()
     },
@@ -378,9 +358,7 @@ export function followUpdates(
       closed = started
       close()
     },
-    stop() {
-      if (typeof bun === "function") scope[HMR_UPDATE] = bun
-    },
+    stop: updates.stop,
   }
 }
 
