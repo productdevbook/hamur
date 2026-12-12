@@ -4,16 +4,12 @@
   import { withoutBase, type HamurLinkProps, type RouteLocation } from "hamur/app"
   import { createSubscriber } from "svelte/reactivity"
   import {
-    LINK_DEFAULTS,
     createLinkSlot,
     linkAttributes,
     linkDefaultsOf,
-    linkExtraAttributes,
     linkPending,
     linkPrefetchProps,
     linkState,
-    prefetchAttribute,
-    viewTransitionAttribute,
     relativeTarget,
     resolveLinkTarget,
     searchTarget,
@@ -100,7 +96,6 @@
     pending: pendingClass ?? resolved.pendingClass,
     prefetched: prefetchedClass ?? resolved.prefetchedClass,
   })
-  const mode = $derived(external ? "false" : prefetchAttribute(linkPrefetchProps({ prefetch, prefetchOn }, resolved)))
   const given = $derived(to)
   const linked = $derived(
     resolveLinkTarget(
@@ -129,12 +124,20 @@
     return () => setLinkState(element, undefined)
   })
   const extras = $derived(
-    linkExtraAttributes({
+    linkAttributes({
       href,
       external,
-      noRel,
+      ...linkPrefetchProps({ prefetch, prefetchOn }, resolved),
+      replace,
+      viewTransition,
+      pendingClass: classes.pending,
+      trim: !!query,
+      mask: mask === undefined ? undefined : read ? read().href(mask) : detachedHref(mask),
+      unmaskOnReload,
+      ariaCurrent: current.exact && attrs["aria-current"] === undefined ? ariaCurrentValue : undefined,
       rel: rest.rel,
       target: rest.target,
+      noRel,
       prefetchedClass: classes.prefetched,
       scroll,
       prefetchDelay: prefetchDelay ?? resolved.prefetchDelay,
@@ -187,23 +190,11 @@
     ...attrs,
     ...extras,
     ...(current.active ? { class: [rest.class, classes.active, current.exact && classes.exact] } : {}),
-    ...(current.exact && attrs["aria-current"] === undefined ? { "aria-current": ariaCurrentValue } : {}),
   })
 </script>
 
 {#if custom}
   {@render children?.(slot)}
 {:else}
-  <a
-    bind:this={anchor}
-    {...marked}
-    {href}
-    data-hamur-prefetch={mode}
-    data-hamur-replace={replace ? "" : undefined}
-    data-hamur-view-transition={viewTransitionAttribute(viewTransition)}
-    data-hamur-pending-class={classes.pending === LINK_DEFAULTS.pendingClass ? undefined : classes.pending}
-    data-hamur-trim={query ? "" : undefined}
-    data-hamur-mask={mask === undefined ? undefined : read ? read().href(mask) : detachedHref(mask)}
-    data-hamur-unmask={mask !== undefined && unmaskOnReload === false ? "false" : undefined}>{@render plain?.()}</a
-  >
+  <a bind:this={anchor} {...marked}>{@render plain?.()}</a>
 {/if}
