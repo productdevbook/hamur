@@ -239,6 +239,8 @@ interface DetectionMarker {
   env: string
   value?: string
   also?: string
+  /** The preset whose marker this one is tried before, where the table order differs from the rows' order. */
+  before?: string
 }
 
 /** A built-in driver of `hamur/storage` a preset runs, and the names besides the preset that share its row (`vercel-edge` runs where `vercel` does). */
@@ -745,7 +747,7 @@ export const BUILT_IN: BuiltInRow[] = [
   },
   {
     name: "firebase-app-hosting",
-    detect: [{ env: "FIREBASE_APP_HOSTING" }],
+    detect: [{ env: "FIREBASE_APP_HOSTING", before: "edgeone-pages" }],
     storage: [],
     schedule: false,
     runtime: "node",
@@ -885,7 +887,10 @@ const ALIASES: Record<
 export const DETECTION: DetectionRow[] = [
   ...BUILT_IN.flatMap((preset) => preset.detect.map((marker) => ({ ...marker, preset: preset.name }))),
   ...Object.entries(ALIASES).flatMap(([name, alias]) => alias.detect.map((marker) => ({ ...marker, preset: name }))),
-]
+].flatMap((row, _, rows) => {
+  if (row.before) return []
+  return [...rows.filter(({ before }) => before === row.preset).map(({ before, ...moved }) => moved), row]
+})
 
 function matches(row: DetectionRow, env: Record<string, string | undefined>): boolean {
   if (row.also && !env[row.also]) return false
