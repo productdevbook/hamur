@@ -1259,9 +1259,9 @@ export function createNavigator({
   /** Preloads the chunks of the islands a payload file names, each with its static closure, and prefetches their stylesheets; `__<appId>_preload` links each chunk once per document. */
   function preloadIslands(result: DataResult): void {
     if (result.type !== "data" || !result.islandKeys) return
-    const preload = (globalThis as unknown as Record<string, ((specifier: string, withRoot?: boolean) => void) | undefined>)[
-      appGlobal("_preload", appId)
-    ]
+    const preload = (
+      globalThis as unknown as Record<string, ((specifier: string, withRoot?: boolean) => void) | undefined>
+    )[appGlobal("_preload", appId)]
     if (!preload) return
     const keys = [...new Set(result.islandKeys)]
     for (const key of keys) preload(`${chunkPrefix(appId)}${key}`, true)
