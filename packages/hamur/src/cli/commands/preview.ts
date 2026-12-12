@@ -9,7 +9,7 @@ import { openPathFlag, openUrl } from "../open.ts"
 import { loadConfig, type ConfigFlags } from "../../config/load.ts"
 import { executableName } from "../../presets/bun-compile-output.ts"
 import type { ResolvedConfig } from "../../config/types.ts"
-import { getPreset, loadPreset, type Preset } from "../../presets/index.ts"
+import { checksOf, getPreset, loadPreset, type Preset } from "../../presets/index.ts"
 import { builtPublicDir } from "../../presets/cloudflare-output.ts"
 import { PREVIEW_HOSTS_ENV, refuseHost, type HostOptions } from "../../dev/hosts.ts"
 import { isWildcardHost, networkUrls, serveOnPort } from "../../dev/listen.ts"
@@ -229,15 +229,10 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
       ? info.prerendered.filter((path: unknown): path is string => typeof path === "string" && path !== "/")
       : []),
   ]
+  const run = checksOf(preset.name).previewRun
   let secure = false
   const origin = (at: number) => localURL(hostname, at, secure).slice(0, -1) + config.app.baseURL.replace(/\/+$/, "")
-  if (
-    check &&
-    !preset.prerender &&
-    preset.name !== "standard" &&
-    preset.name !== "node-middleware" &&
-    !preset.serveStatic
-  ) {
+  if (check && !preset.prerender && (run === undefined || run === "executable") && !preset.serveStatic) {
     throw new CliError(
       "HAMUR_E0090",
       `hamur preview --check has no local runner for the "${preset.alias ?? preset.name}" preset; its preview command is: ${preset.preview ?? "(none)"}`,
@@ -272,12 +267,12 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
     )
   }
 
-  if (preset.name === "standard" || preset.name === "node-middleware") {
+  if (run === "default" || run === "namespace") {
     const entry = join(config.outputDir, "server/index.mjs")
     if (!(await Bun.file(entry).exists()))
       throw new CliError("HAMUR_E0092", `Nothing to preview: ${entry} does not exist. Run \`hamur build\` first`)
     const loaded = await import(entry)
-    const app = (preset.name === "standard" ? loaded.default : loaded) as {
+    const app = (run === "default" ? loaded.default : loaded) as {
       fetch(request: Request, ctx?: { waitUntil(promise: Promise<unknown>): void }): Promise<Response>
     }
     const read = publicReader(join(config.outputDir, "public"))
@@ -304,7 +299,7 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
       ],
     }
 
-  const compiled = preset.name === "bun-compile"
+  const compiled = run === "executable"
   const entry = compiled
     ? join(config.outputDir, executableName(config.bunCompile))
     : join(config.outputDir, "server/index.mjs")

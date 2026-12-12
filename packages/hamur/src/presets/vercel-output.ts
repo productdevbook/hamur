@@ -6,12 +6,13 @@ import { scheduledTaskTable, platformQueue } from "../build/tasks.ts"
 import { assetsPath } from "../build/shared.ts"
 import { buildLogger } from "../log/index.ts"
 import { checkPlatformServed, rateLimitInMemory, warnPlatformLimits } from "./access-rules.ts"
-import { runtimeName } from "./index.ts"
+import { hasEdgeRule, runtimeName, VERCEL_EDGE, type Preset, type StorageTarget } from "./index.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { redirectEntries } from "../config/redirects.ts"
 import {
   fillTarget,
   hasConstraint,
+  hasIsrRule,
   routeRuleKeys,
   ruleSegments,
   sortRouteRules,
@@ -475,4 +476,50 @@ export async function finalizeVercel(hamur: HamurContext): Promise<void> {
     buildLogger("hamur").warn(diagnostic("HAMUR_W2067", warning))
   for (const warning of functionHeaderWarnings(hamur, "vercel"))
     buildLogger("hamur").warn(diagnostic("HAMUR_W2068", warning))
+}
+
+/** The names the storage rule runs for: the Edge Function bundle beside the Node or Bun one, or alone. */
+export function vercelStorageTargets(hamur: HamurContext, preset: Preset): StorageTarget[] {
+  const runtime = hamur.options.vercel?.runtime
+  const edge: StorageTarget = {
+    name: VERCEL_EDGE,
+    traits: { lifetime: "request", serverTarget: "browser", runtime: "vercel" },
+  }
+  if (runtime === "edge") return [edge]
+  const own: StorageTarget = {
+    name: preset.name,
+    traits: {
+      lifetime: preset.lifetime,
+      runtime: preset.runtime,
+      serverTarget: runtime === "bun" ? "bun" : preset.serverTarget,
+    },
+  }
+  return hasEdgeRule(hamur.routeRules) ? [own, edge] : [own]
+}
+
+export function vercelServerTarget(hamur: HamurContext): Preset["serverTarget"] {
+  return hamur.options.vercel?.runtime === "edge" ? "browser" : "node"
+}
+
+/** The options the Edge and Bun functions cannot take. */
+export function vercelProblems(hamur: HamurContext): string[] {
+  const runtime = hamur.options.vercel?.runtime
+  const problems: string[] = []
+  if (runtime === "edge" && platformQueue(hamur)) {
+    problems.push('tasks.queue is not supported with vercel.runtime "edge": the queue consumer is a Node function')
+  }
+  if (runtime === "edge" && hasIsrRule(hamur.routeRules ?? {})) {
+    problems.push(
+      'Route rules with isr are not supported with vercel.runtime "edge": an Edge Function has no prerender function; use swr or cache, or run the isr paths on "node"',
+    )
+  }
+  if ((runtime === "edge" || hasEdgeRule(hamur.routeRules)) && Object.keys(hamur.options.devStorage ?? {}).length) {
+    problems.push(
+      `devStorage is not supported with Edge Functions on vercel: the prerender loads its drivers with a top-level await, which an Edge Function bundle cannot hold`,
+    )
+  }
+  if (runtime === "bun" && platformQueue(hamur)) {
+    problems.push('tasks.queue is not supported with vercel.runtime "bun": the queue consumer is a Node function')
+  }
+  return problems
 }

@@ -40,6 +40,19 @@ async function app(files: Record<string, string>, config = `export default { fra
   return created
 }
 
+describe("BUILT_IN", () => {
+  test("every row states the same members, naming the preset that lacks one", () => {
+    const members = new Set(BUILT_IN.flatMap((row) => Object.keys(row)))
+    const lacking = BUILT_IN.flatMap((row) =>
+      ["detect", "storage", "schedule", "checks"].filter((key) => !(key in row)).map((key) => `${row.name}: ${key}`),
+    )
+    expect(lacking).toEqual([])
+    for (const row of BUILT_IN) {
+      for (const key of ["detect", "storage", "schedule", "checks"]) expect(members.has(key)).toBe(true)
+    }
+  })
+})
+
 describe("selectPreset", () => {
   test("HAMUR_PRESET, then the first DETECTION row that matches, else bun", () => {
     expect(selectPreset({})).toBe("bun")

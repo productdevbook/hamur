@@ -918,3 +918,19 @@ export async function finalizeCloudflarePages(hamur: HamurContext): Promise<void
   }
   log.info("Deploy with: wrangler pages deploy .output/public")
 }
+
+export function cloudflareProblems(hamur: HamurContext): string[] {
+  if (hamur.options.server?.syncedState && hamur.options.cloudflare?.websocket === "worker") {
+    return [
+      `server.syncedState needs cloudflare.websocket: "durable": with "worker" each isolate would keep its own values`,
+    ]
+  }
+  return []
+}
+
+export function cloudflarePagesProblems(hamur: HamurContext): string[] {
+  if (!platformQueue(hamur)) return []
+  return [
+    'tasks.queue is not supported on the "cloudflare-pages" preset: a Pages Function cannot consume a queue; use the cloudflare preset',
+  ]
+}
