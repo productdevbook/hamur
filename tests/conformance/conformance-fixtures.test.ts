@@ -10,6 +10,9 @@ test.skipIf(thirdParty !== undefined)("at least one conformance fixture exists",
 })
 
 test.skipIf(thirdParty !== undefined)("every conformance fixture has its test file", () => {
-  const missing = libraries.filter((library) => !existsSync(join(import.meta.dir, `conformance-${library}.test.ts`)))
+  const missing = libraries.filter(
+    (library) =>
+      !["test", "slow.test"].some((suffix) => existsSync(join(import.meta.dir, `conformance-${library}.${suffix}.ts`))),
+  )
   expect(missing).toEqual([])
 })

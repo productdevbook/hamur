@@ -63,7 +63,7 @@ export function localChecks(changed: readonly string[], workflow: Workflow, all:
     if (!workflow.jobs[job]) continue
     const runs = (workflow.jobs[job]?.steps ?? [])
       .map((step) => step.run?.trim())
-      .filter((run): run is string => !!run && /^bun /.test(run) && !/[\n$]/.test(run) && !NOT_A_CHECK.test(run))
+      .filter((run): run is string => !!run && run.startsWith("bun ") && !/[\n$]/.test(run) && !NOT_A_CHECK.test(run))
     if (runs.length) commands.push(...runs)
     else if (job !== "check") left.push(job)
   }
