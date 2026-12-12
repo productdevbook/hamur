@@ -20,6 +20,7 @@ test("a prerendered island page's payload names the build's URL of each chunk it
     filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
   })
   await linkPackages(root)
+  await Bun.write(join(root, "app/pages/index.tsx"), `export default function Home() {\n  return <h1>Home</h1>\n}\n`)
   const hamur = await createContext({ rootDir: root, dev: false, overrides: { preset: "static" } })
   await build(hamur)
   await hamur.hooks.callHook("close")

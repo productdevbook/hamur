@@ -884,7 +884,7 @@ async function withChunkFiles(body: (files: { counter: string; swap: string }) =
   }
 }
 
-const recordingEntry = (hydrated: unknown[]): AdapterIslandEntry => ({
+const hydratingEntry = (hydrated: unknown[]): AdapterIslandEntry => ({
   hydrateIsland: (_el, component) => void hydrated.push(component),
   mountIsland: () => {},
   unmountIsland: () => {},
@@ -903,7 +903,7 @@ test("an island page imports a chunk its payload's table names by that URL and n
         islandChunks: { "#hamur-chunk/islands/Counter": counter, "#hamur-chunk/swap": swap },
       })
       const hydrated: unknown[] = []
-      startIslands({ adapter: recordingEntry(hydrated) })
+      startIslands({ adapter: hydratingEntry(hydrated) })
       make({ component: "#hamur-chunk/islands/Counter" })
       await settle()
       expect(hydrated).toEqual(["table counter"])
@@ -921,7 +921,7 @@ test("an island element the page's table does not name, as a server island's ans
       })
       islandDocument({ islands: true, islandChunks: { "#hamur-chunk/swap": swap } })
       const hydrated: unknown[] = []
-      startIslands({ adapter: recordingEntry(hydrated) })
+      startIslands({ adapter: hydratingEntry(hydrated) })
       make({ component: "#hamur-chunk/islands/Cart" })
       await settle()
       expect(hydrated).toEqual(["from /_hamur/0123456789abcdef.js"])
@@ -944,7 +944,7 @@ test("an island chunk that fails to load is the island's failure: app:error with
         islandDocument({ islands: true, islandChunks: { "#hamur-chunk/swap": swap } })
         const hydrated: unknown[] = []
         startIslands({
-          adapter: recordingEntry(hydrated),
+          adapter: hydratingEntry(hydrated),
           serverIslands: (app) => void app.hooks.hook("app:error", (_error, info) => void reports.infos.push(info)),
         })
         const el = make({ component: "#hamur-chunk/islands/Cart" })
