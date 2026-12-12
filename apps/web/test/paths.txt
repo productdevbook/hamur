@@ -700,6 +700,11 @@
 /errors/HAMUR_E2120
 /errors/HAMUR_E2121
 /errors/HAMUR_E2122
+/errors/HAMUR_E2125
+/errors/HAMUR_E2126
+/errors/HAMUR_E2127
+/errors/HAMUR_E2128
+/errors/HAMUR_E2129
 /errors/HAMUR_E3015
 /errors/HAMUR_E3018
 /errors/HAMUR_E3019

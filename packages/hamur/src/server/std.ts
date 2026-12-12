@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from "./standard-schema.ts"
 
 type Json = Record<string, unknown>
@@ -52,8 +53,8 @@ function isStandard(value: unknown): value is Member {
   return standard?.version === 1 && typeof standard.validate === "function"
 }
 
-function definition(name: string, value: unknown): asserts value is Member {
-  if (!isStandard(value)) throw new TypeError(name)
+function definition(text: string, value: unknown): asserts value is Member {
+  if (!isStandard(value)) throw new DiagnosticError("HAMUR_E2128", text)
 }
 
 function pick(json: Json): Json {
@@ -67,7 +68,10 @@ function make<I, O>(
 ): Schema<I, O> {
   const guard = (build: (options: StandardJSONSchemaV1.Options) => Json) => (options: StandardJSONSchemaV1.Options) => {
     if (options?.target !== TARGET)
-      throw new Error(`std: JSON Schema target "${options?.target}" is not supported; use "${TARGET}"`)
+      throw new DiagnosticError(
+        "HAMUR_E2129",
+        `std: JSON Schema target "${options?.target}" is not supported; use "${TARGET}"`,
+      )
     return build(options)
   }
   return Object.freeze({
@@ -88,12 +92,15 @@ function jsonOf(schema: Member, side: "input" | "output", options: StandardJSONS
 
 function whole(name: string, key: string, value: number | undefined): void {
   if (value !== undefined && !(Number.isInteger(value) && value >= 0))
-    throw new TypeError(`std.${name} ${key} must be a whole number of 0 or more (got ${String(value)})`)
+    throw new DiagnosticError(
+      "HAMUR_E2125",
+      `std.${name} ${key} must be a whole number of 0 or more (got ${String(value)})`,
+    )
 }
 
 function finite(name: string, key: string, value: number | undefined): void {
   if (value !== undefined && !Number.isFinite(value))
-    throw new TypeError(`std.${name} ${key} must be a finite number (got ${String(value)})`)
+    throw new DiagnosticError("HAMUR_E2125", `std.${name} ${key} must be a finite number (got ${String(value)})`)
 }
 
 function prefixed(key: PropertyKey, issues: ReadonlyArray<Issue>): Issue[] {
@@ -118,8 +125,9 @@ function string(options: StringOptions = {}): Schema<string, string> {
   whole("string", "min", min)
   whole("string", "max", max)
   if (pattern !== undefined) {
-    if (!(pattern instanceof RegExp)) throw new TypeError("std.string pattern must be a RegExp")
-    if (pattern.global || pattern.sticky) throw new TypeError("std.string pattern must not use the g or y flag")
+    if (!(pattern instanceof RegExp)) throw new DiagnosticError("HAMUR_E2126", "std.string pattern must be a RegExp")
+    if (pattern.global || pattern.sticky)
+      throw new DiagnosticError("HAMUR_E2126", "std.string pattern must not use the g or y flag")
   }
   const json = () => pick({ type: "string", minLength: min, maxLength: max, pattern: pattern?.source })
   return make<string, string>((value) => {
@@ -198,7 +206,7 @@ function literal<const V extends string | number | boolean | null>(value: V): Sc
     !(value === null || typeof value === "string" || typeof value === "boolean") &&
     !(typeof value === "number" && Number.isFinite(value))
   )
-    throw new TypeError("std.literal takes a string, number, boolean or null")
+    throw new DiagnosticError("HAMUR_E2127", "std.literal takes a string, number, boolean or null")
   return make<V, V>(
     (given) => {
       if (given === undefined) return REQUIRED
@@ -209,9 +217,10 @@ function literal<const V extends string | number | boolean | null>(value: V): Sc
 }
 
 function enumOf<const V extends ReadonlyArray<string | number>>(values: V): Schema<V[number], V[number]> {
-  if (!Array.isArray(values) || values.length === 0) throw new TypeError("std.enum needs at least one value")
+  if (!Array.isArray(values) || values.length === 0)
+    throw new DiagnosticError("HAMUR_E2127", "std.enum needs at least one value")
   if (!values.every((value) => typeof value === "string" || (typeof value === "number" && Number.isFinite(value))))
-    throw new TypeError("std.enum takes strings or numbers")
+    throw new DiagnosticError("HAMUR_E2127", "std.enum takes strings or numbers")
   const message = `Expected one of ${values.map((value) => JSON.stringify(value)).join(", ")}`
   const list: Array<string | number> = [...values]
   return make<V[number], V[number]>(
@@ -280,7 +289,7 @@ function nullable<S extends Member>(schema: S): Schema<In<S> | null, Out<S> | nu
 
 function object<S extends Shape>(shape: S): Schema<Built<S, "input">, Built<S, "output">> {
   if (typeof shape !== "object" || shape === null || Array.isArray(shape))
-    throw new TypeError("std.object takes an object of Standard Schemas")
+    throw new DiagnosticError("HAMUR_E2128", "std.object takes an object of Standard Schemas")
   const entries = Object.entries(shape)
   for (const [key, member] of entries) definition(`std.object member "${key}" is not a Standard Schema`, member)
   const required = entries

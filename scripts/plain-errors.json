@@ -3041,48 +3041,6 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/server/std.ts": [
-    {
-      "message": "name",
-      "reason": "fault"
-    },
-    {
-      "message": "`std: JSON Schema target \"${options?.target}\" is not supported; use \"${TARGET}\"`",
-      "reason": "fault"
-    },
-    {
-      "message": "`std.${name} ${key} must be a whole number of 0 or more (got ${String(value)})`",
-      "reason": "fault"
-    },
-    {
-      "message": "`std.${name} ${key} must be a finite number (got ${String(value)})`",
-      "reason": "fault"
-    },
-    {
-      "message": "std.string pattern must be a RegExp",
-      "reason": "fault"
-    },
-    {
-      "message": "std.string pattern must not use the g or y flag",
-      "reason": "fault"
-    },
-    {
-      "message": "std.literal takes a string, number, boolean or null",
-      "reason": "fault"
-    },
-    {
-      "message": "std.enum needs at least one value",
-      "reason": "fault"
-    },
-    {
-      "message": "std.enum takes strings or numbers",
-      "reason": "fault"
-    },
-    {
-      "message": "std.object takes an object of Standard Schemas",
-      "reason": "fault"
-    }
-  ],
   "packages/hamur/src/server/storage/cloudflare.ts": [
     {
       "message": "`The ${driver} storage driver runs only on Cloudflare Workers (cloudflare:workers is not available)`",
