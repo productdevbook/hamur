@@ -88,6 +88,20 @@ const ROVING_STOP =
   'the items register with the roving focus when they bind: the index each one gets and the tab stop are written then, as the five do in their effects after hydrating'
 
 export const expectedLogs: Record<string, ExpectedLog[]> = {
+  'emoji-picker': [
+    {
+      match: /^[\w-]+: the upgrade wrote (id|aria-label) again$/,
+      states: () => true,
+      reason:
+        "a web part reads the `id` and `aria-label` its server template carries as the author's and writes them back, with the same value",
+    },
+    {
+      match: /^button: the upgrade wrote data-starting-style again$/,
+      states: (state) => state.props.search !== undefined,
+      reason:
+        'the Clear button, present once there is a search, starts its transition when it binds, which the five do in their effects after hydrating',
+    },
+  ],
   toggle: [
     {
       match: /^button: the upgrade wrote (tabindex|aria-disabled|aria-pressed|data-pressed) again$/,
@@ -729,7 +743,7 @@ for (const id of ['popover', 'popconfirm', 'tooltip', 'preview-card']) {
 
 // The color lane of BN-705: the form controls have no hidden input, and the picker's popup is
 // Popover's.
-for (const id of ['rating', 'color-swatch', 'color-swatch-picker', 'color-picker'])
+for (const id of ['rating', 'color-swatch', 'color-swatch-picker', 'color-picker', 'emoji-picker'])
   knownDivergences[id] = [...(knownDivergences[id] ?? []), NO_HIDDEN_INPUT]
 knownDivergences['angle-slider'] = [
   ...(knownDivergences['angle-slider'] ?? []),
@@ -2182,10 +2196,9 @@ export const residues: Record<string, Residue> = {
     ],
   },
   // Search, categories, the grid of the tree's data, the active emoji and a skin tone; the booleans after the first two vary one at a time.
-  // Not on web: the elements make the groups, rows and items when they upgrade, so a server template has none to compare.
-  // Not on Angular: its neutral List host builds the grid in an effect, which a server render does not run (`test/ssr/compositions.ts` renders and hydrates the grid on the server).
+  // Not on Angular: its neutral layer places the status region and the hidden input after the first render, which a server render skips.
   'emoji-picker': {
-    frameworks: ['react-next', 'vue', 'svelte', 'solid'],
+    frameworks: ['react-next', 'vue', 'svelte', 'solid', 'web'],
     single: ['required', 'readOnly', 'keepSearchFocus', 'virtualized'],
   },
   // Three rows (none with `empty`), each with its content, handle, indicator, text, description

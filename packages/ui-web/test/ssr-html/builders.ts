@@ -66,6 +66,7 @@ import { calendarsBuilders } from './calendars'
 import { pickersBuilders } from './pickers'
 import { listsWave5Builders } from './lists-wave5'
 import { treesBuilders } from './trees'
+import { emojiPickerBuilders } from './emoji-picker'
 
 /**
  * What `packages/ui-web/test/ssr-html.test.ts` renders for each component of the server HTML column:
@@ -729,4 +730,5 @@ export const builders: Record<string, WebBuilder> = {
   ...pickersBuilders(),
   ...listsWave5Builders(),
   ...treesBuilders(),
+  ...emojiPickerBuilders(),
 }

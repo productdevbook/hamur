@@ -22,7 +22,7 @@ import { whenAppReady } from "hamur/adapter"
 import { dynamic, isServer } from "@solidjs/web"
 import type { JSX } from "@solidjs/web"
 import { clientFallback } from "hamur/adapter"
-import { clientFallbackIds } from "./client-fallback.ts"
+import { clientFallbackIds } from "hamur/adapter"
 import {
   TIME_PROPS,
   timeView,
@@ -174,8 +174,8 @@ import type {
   RouteValue,
   RouterApi,
 } from "hamur/adapter"
-import { defaultGetCachedData, fetchSlots, handlerSlots, keepCached, refreshCached, valueOf } from "./async-data.ts"
-import { later, shown } from "./activation.ts"
+import { defaultGetCachedData, fetchSlots, handlerSlots, keepCached, refreshCached, valueOf } from "hamur/adapter"
+import { later, shown } from "hamur/adapter"
 import { ClientOnlyContext } from "./client-component.ts"
 import {
   ActivationContext,

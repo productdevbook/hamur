@@ -20,7 +20,8 @@ import {
 import { noteOutlet, routeBoundary } from "hamur/adapter"
 import type { KeptUnit, RenderContext, RenderEntry, RenderTree, RouteValue } from "hamur/adapter"
 import type { ClearErrorOptions } from "hamur/app"
-import { HAMUR_ACTIVATION, activation, detach, setHidden } from "./activation.ts"
+import { activation, detach, setHidden } from "hamur/adapter"
+import { HAMUR_ACTIVATION } from "./activation.ts"
 import {
   HAMUR_APP,
   HAMUR_CAUGHT,

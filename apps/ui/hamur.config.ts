@@ -1,7 +1,7 @@
 import css from '@hamur/css'
 import { fromVite } from '@hamur/vite-compat'
 import { defineConfig } from 'hamur'
-import { docsHosts } from './app/lib/docs-vite.ts'
+import { docsCodePaths, docsHosts } from './app/lib/docs-vite.ts'
 import { THEME_SCRIPT } from './app/lib/theme.ts'
 import { uiPreview } from './app/lib/ui-gate.ts'
 import { uiPostcss, uiSection } from './app/lib/ui-vite.ts'
@@ -23,7 +23,7 @@ export default defineConfig({
   experimental: { islandLibraries: ['vue', 'svelte', 'solid', 'angular', 'html'], mcp: true },
   cloudflare: { observability: true },
   prerender: {
-    routes: [
+    routes: () => [
       '/',
       '/apply',
       '/blog',
@@ -39,6 +39,7 @@ export default defineConfig({
       '/ui/introduction',
       '/ui/themes',
       '/ui/theming',
+      ...docsCodePaths(),
     ],
     crawl: false,
   },

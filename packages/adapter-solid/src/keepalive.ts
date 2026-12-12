@@ -12,7 +12,7 @@ import type {
 } from "solid-js"
 import type { JSX, dynamic } from "@solidjs/web"
 import type { KeptUnit } from "hamur/adapter"
-import type { Activation, activation, detach, setHidden } from "./activation.ts"
+import type { Activation, activation, detach, setHidden } from "hamur/adapter"
 import type { AppState, Props, routeValue } from "./context.ts"
 
 /** What the outlet takes from the adapter's base: this module imports nothing at run time, so loading it splits no chunk of the base. */

@@ -38,6 +38,7 @@ import {
   resolveRelative,
   routeDataOf,
   warnRemovedLinkProps,
+  requireApp,
 } from "hamur/adapter"
 import type {
   BlockerStore,
@@ -75,7 +76,7 @@ export const contextOf = (served: Context | undefined): Context | undefined => s
 
 export function appOf(name: string): HamurQwikStore {
   const app = useContext(HAMUR_QWIK, null)
-  if (!app) throw new DiagnosticError("HAMUR_E4707", `${name}() must be called inside a Hamur app`)
+  if (!app) requireApp(name, "HAMUR_E4707")
   return app
 }
 

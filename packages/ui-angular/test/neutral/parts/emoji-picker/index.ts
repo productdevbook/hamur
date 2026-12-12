@@ -26,8 +26,12 @@ import { tokenOf } from '../../../../src/internals/primitive'
 import { converter, currentHostInjector } from '../../adapter'
 import type { HostDef, PartDef } from '../../renderer'
 
-const part = (directive: PartDef['directive'], tag: string, outputs: PartDef['outputs'] = {}) =>
-  ({ kind: 'part', directive, tag, outputs }) satisfies PartDef
+const part = (
+  directive: PartDef['directive'],
+  tag: string,
+  outputs: PartDef['outputs'] = {},
+  inputsFirst = false,
+) => ({ kind: 'part', directive, tag, outputs, inputsFirst }) satisfies PartDef
 
 /** Reads the signal once the first render is over: reading it earlier creates the primitive's instance before the Root has its inputs. */
 function useLateSignal<T>(signal: Signal<T>, injector: Injector): T | undefined {
@@ -65,7 +69,8 @@ const List: HostDef = {
         ),
       [injector],
     )
-    const current = useLateSignal(view, injector)?.value
+    const late = useLateSignal(view, injector)?.value
+    const current = (globalThis as { ngServerMode?: boolean }).ngServerMode ? view().value : late
     const { children, ...rest } = props
     const content =
       children ??
@@ -101,7 +106,7 @@ export const EmojiPicker = {
     onValueChange: ['valueChange', (event) => [event.value, event.details]],
     onSearchChange: ['searchChange', (event) => [event.value, event.details]],
     onSkinToneChange: ['skinToneChange', (event) => [event.value, event.details]],
-  }),
+  }, true),
   Search: part(EmojiPickerSearch, 'input'),
   SearchClear: part(EmojiPickerSearchClear, 'button'),
   Categories: part(EmojiPickerCategories, 'div'),

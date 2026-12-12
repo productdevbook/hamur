@@ -1,7 +1,7 @@
 import type { ComponentChildren, Context, VNode, createElement, Fragment } from "preact"
 import type { useContext, useLayoutEffect, useMemo } from "preact/hooks"
 import type { KeptUnit, RenderEntry, RenderTree, RouteValue } from "hamur/adapter"
-import type { Activation, activation, detach, setHidden } from "./activation.ts"
+import type { Activation, activation, detach, setHidden } from "hamur/adapter"
 import type { Source, routeValue } from "./context.ts"
 
 /** What the outlet takes from the adapter's base: this module imports nothing at run time, so loading it splits no chunk of the base. */

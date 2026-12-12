@@ -23,7 +23,7 @@ import {
 } from "hamur/adapter"
 import type { RenderEntry } from "hamur/adapter"
 import type { KeptOutlet } from "./keepalive.ts"
-import { activation, detach, setHidden, type Activation } from "./activation.ts"
+import { activation, detach, setHidden, type Activation } from "hamur/adapter"
 import { Guard, RouteBoundary, rethrown } from "./route-boundary.ts"
 import { routeStateOf, setServerHTML, emptyServerHTML, SLOT_ELEMENT } from "hamur/adapter"
 import { markdownPageOf, withBase } from "hamur/app"
