@@ -1,73 +1,56 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { Field } from '@hamur/ui-vue/field'
-import { Listbox } from '@hamur/ui-vue/listbox'
-import { Popover } from '@hamur/ui-vue/popover'
-import { TimeField } from '@hamur/ui-vue/time-field'
+import { TimePicker } from '@hamur/ui-vue/time-picker'
+import type { TimeString } from '@hamur/ui-core'
+import { play } from './_play'
 
-const pad = (number: number) => String(number).padStart(2, '0')
-const times = Array.from({ length: 96 }, (_, index) => {
-  const hour = Math.floor(index / 4)
-  const minute = (index % 4) * 15
-  return {
-    value: `${pad(hour)}:${pad(minute)}`,
-    label: `${hour % 12 || 12}:${pad(minute)} ${hour < 12 ? 'AM' : 'PM'}`,
-  }
-})
-
-const value = ref<string | null>('09:30')
-const open = ref(false)
-
-function pick(next: string) {
-  value.value = next
-  open.value = false
-}
+const value = ref<TimeString | null>('09:30')
 </script>
 
 <template>
-  <Field.Root class="field">
-    <Field.Label>Start time</Field.Label>
-    <Popover.Root :open="open" @open-change="(next: boolean) => (open = next)">
-      <TimeField.Root
-        class="date-field date-picker-control"
+  <div class="stack">
+    <Field.Root name="start" class="field">
+      <Field.Label>Start time</Field.Label>
+      <TimePicker.Root
         locale="en-US"
-        today="2026-11-07"
-        :hour-cycle="12"
+        min="07:00"
+        max="20:00"
         :value="value"
-        @value-change="(next: string | null) => (value = next)"
+        @value-change="(next: TimeString | null) => (value = next)"
+        v-bind="play('Root')"
       >
-        <TimeField.Input class="date-field-input" />
-        <Popover.Trigger class="date-picker-trigger" aria-label="Choose a time">
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM8 4.5V8l2.5 1.5" />
-          </svg>
-        </Popover.Trigger>
-      </TimeField.Root>
-      <Popover.Portal>
-        <Popover.Positioner :side-offset="8">
-          <Popover.Popup class="popover time-picker-popup" aria-label="Choose a time">
-            <Listbox.Root
-              class="listbox time-picker-list"
-              aria-label="Times"
-              :value="value"
-              @value-change="pick"
-              @keydown.enter="open = false"
-            >
-              <Listbox.Item
-                v-for="time in times"
-                :key="time.value"
-                :value="time.value"
-                class="listbox-item"
-                @click="open = false"
+        <TimePicker.Control class="date-field date-picker-control" v-bind="play('Control')">
+          <TimePicker.Input class="date-field-input" v-bind="play('Input')" />
+          <TimePicker.Clear class="date-field-clear" v-bind="play('Clear')">×</TimePicker.Clear>
+          <TimePicker.Trigger class="date-picker-trigger" v-bind="play('Trigger')">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM8 4.5V8l2.5 1.5" />
+            </svg>
+          </TimePicker.Trigger>
+        </TimePicker.Control>
+        <TimePicker.Portal v-bind="play('Portal')">
+          <TimePicker.Positioner :side-offset="8" v-bind="play('Positioner')">
+            <TimePicker.Popup class="popover time-picker-popup" v-bind="play('Popup')">
+              <TimePicker.List
+                class="time-picker-list"
+                :step="900"
+                v-bind="play('List')"
+                v-slot="{ options }"
               >
-                <Listbox.ItemIndicator class="listbox-item-indicator">✓</Listbox.ItemIndicator>
-                <Listbox.ItemText class="listbox-item-text">{{ time.label }}</Listbox.ItemText>
-              </Listbox.Item>
-            </Listbox.Root>
-          </Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
+                <TimePicker.Option
+                  v-for="option in options"
+                  :key="option.key"
+                  :option="option"
+                  class="time-picker-option"
+                  v-bind="play('Option')"
+                />
+              </TimePicker.List>
+            </TimePicker.Popup>
+          </TimePicker.Positioner>
+        </TimePicker.Portal>
+      </TimePicker.Root>
+    </Field.Root>
     <p class="muted">Value: {{ value ?? 'none' }}</p>
-  </Field.Root>
+  </div>
 </template>

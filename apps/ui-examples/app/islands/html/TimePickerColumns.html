@@ -1,0 +1,66 @@
+<div class="stack">
+  <label class="field">
+    Locale
+    <select class="input" id="locale">
+      <option value="en-GB">en-GB (24-hour)</option>
+      <option value="en-US">en-US (12-hour)</option>
+    </select>
+  </label>
+  <hamur-field name="reminder" class="field">
+    <hamur-field-label><label>Reminder</label></hamur-field-label>
+    <hamur-time-picker locale="en-GB" step="300">
+      <hamur-time-picker-control class="date-field date-picker-control">
+        <hamur-time-picker-input class="date-field-input"></hamur-time-picker-input>
+        <hamur-time-picker-trigger
+          ><button class="date-picker-trigger">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM8 4.5V8l2.5 1.5" />
+            </svg></button
+        ></hamur-time-picker-trigger>
+      </hamur-time-picker-control>
+      <hamur-time-picker-portal>
+        <hamur-time-picker-positioner side-offset="8">
+          <hamur-time-picker-popup class="popover time-picker-popup">
+            <hamur-time-picker-columns class="time-picker-columns">
+              <div class="time-picker-column-group">
+                <hamur-time-picker-column-label type="hour" class="time-picker-column-label"></hamur-time-picker-column-label>
+                <hamur-time-picker-column type="hour" class="time-picker-column"></hamur-time-picker-column>
+              </div>
+              <div class="time-picker-column-group">
+                <hamur-time-picker-column-label type="minute" class="time-picker-column-label"></hamur-time-picker-column-label>
+                <hamur-time-picker-column type="minute" class="time-picker-column"></hamur-time-picker-column>
+              </div>
+              <div class="time-picker-column-group">
+                <hamur-time-picker-column-label type="dayPeriod" class="time-picker-column-label"></hamur-time-picker-column-label>
+                <hamur-time-picker-column type="dayPeriod" class="time-picker-column"></hamur-time-picker-column>
+              </div>
+            </hamur-time-picker-columns>
+            <hamur-time-picker-close><button class="date-picker-preset date-picker-close">Done</button></hamur-time-picker-close>
+          </hamur-time-picker-popup>
+        </hamur-time-picker-positioner>
+      </hamur-time-picker-portal>
+    </hamur-time-picker>
+  </hamur-field>
+  <p class="muted">Value: <span id="readout">none</span></p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/time-picker'
+
+  const picker = document.querySelector('hamur-time-picker')
+  document.querySelector('#locale').addEventListener('change', (event) => {
+    picker.setAttribute('locale', event.target.value)
+  })
+  picker.addEventListener('valuechange', (event) => {
+    document.querySelector('#readout').textContent = event.detail.value ?? 'none'
+  })
+
+  // Each Column renders its own options inside the popup; the example's class goes on what it renders.
+  const style = () => {
+    for (const option of document.querySelectorAll('hamur-time-picker-option'))
+      option.classList.add('time-picker-option')
+  }
+  new MutationObserver(style).observe(document.body, { subtree: true, childList: true })
+  style()
+</script>

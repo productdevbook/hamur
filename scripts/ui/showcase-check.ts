@@ -310,6 +310,8 @@ const components = [
   'TimeField',
   'TimeField24hSeconds',
   'TimePicker',
+  'TimePickerColumns',
+  'TimeRangePicker',
   'DateTimeField',
   'DatePicker',
   'DatePickerLimits',
@@ -10414,96 +10416,153 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
   async TimePicker(page) {
     await fieldNamedBy(page, 'Start time')
     await readoutShows(page, 'Value: 09:30', 'on mount')
-    const trigger = page.locator('.host .date-picker-trigger')
+    const trigger = pickerTrigger(page)
     if ((await trigger.getAttribute('aria-haspopup')) !== 'dialog')
       throw new Error('the trigger has no aria-haspopup="dialog"')
+    await labelIs(trigger, 'Change time, 9:30 AM', 'the trigger with a value', page)
     const box = await trigger.boundingBox()
     if (!box || box.width < 24 || box.height < 24) throw new Error('the trigger is under 24x24px')
-    const dialog = page.locator('[role=dialog][aria-label="Choose a time"]')
+    const dialog = page.locator('[role=dialog][aria-label="Choose time"]')
     const options = page.locator('[role=listbox][aria-label="Times"] [role=option]')
-    const closed = async (what: string) =>
-      until(
-        page,
-        () => dialog.count(),
-        0,
-        () => `the list is still open after ${what}`,
-      )
     const focusedOptionIs = (text: string, what: string) =>
       until(
         page,
-        async () => (await page.locator('[role=option]:focus').textContent())?.replace(/\s/g, ''),
-        text.replace(/\s/g, ''),
-        () => `after ${what} the focused option is not ${text}`,
+        async () => (await page.locator('[role=option]:focus').textContent())?.trim(),
+        text,
+        (got) => `after ${what} the focused option is ${JSON.stringify(got)}, not ${text}`,
+      )
+    const triggerFocused = (what: string) =>
+      until(
+        page,
+        () => page.locator('.host .date-picker-trigger:focus').count(),
+        1,
+        () => `focus did not return to the trigger after ${what}`,
       )
     await trigger.focus()
     await page.keyboard.press('Enter')
     await dialog.waitFor({ timeout: 3000 })
-    if ((await options.count()) !== 96) throw new Error(`${await options.count()} options, not 96`)
-    // The field value is the selected option and holds the focus.
+    if ((await options.count()) !== 53)
+      throw new Error(`${await options.count()} options, not 53 (7:00 AM to 8:00 PM by 15 minutes)`)
     await until(
       page,
-      async () =>
-        (await page.locator('[role=option][aria-selected=true]').textContent())?.replace(/\s/g, ''),
-      '✓9:30AM',
-      (got) => `the selected option is ${JSON.stringify(got)}, not the 9:30 AM one`,
+      async () => (await page.locator('[role=option][aria-selected=true]').textContent())?.trim(),
+      '9:30 AM',
+      (got) => `the selected option is ${JSON.stringify(got)}, not 9:30 AM`,
     )
-    await focusedOptionIs('✓9:30 AM', 'opening')
+    await focusedOptionIs('9:30 AM', 'opening')
     await page.keyboard.press('ArrowDown')
     await focusedOptionIs('9:45 AM', 'ArrowDown')
     await readoutShows(page, 'Value: 09:30', 'ArrowDown moves without picking')
+    await page.keyboard.press('Home')
+    await focusedOptionIs('7:00 AM', 'Home')
+    await page.keyboard.press('End')
+    await focusedOptionIs('8:00 PM', 'End')
     await page.keyboard.press('Escape')
-    await closed('Escape')
+    await pickerClosed(page, 'Escape')
     await readoutShows(page, 'Value: 09:30', 'Escape')
-    await until(
-      page,
-      () => page.locator('.host .date-picker-trigger:focus').count(),
-      1,
-      () => 'focus did not return to the trigger after Escape',
-    )
-    // Enter picks the focused time, sets the field, closes and returns focus.
+    await triggerFocused('Escape')
     await page.keyboard.press('Enter')
     await dialog.waitFor({ timeout: 3000 })
+    await focusedOptionIs('9:30 AM', 'reopening')
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
-    await closed('Enter on 9:45 AM')
+    await pickerClosed(page, 'Enter on 9:45 AM')
     await readoutShows(page, 'Value: 09:45', 'Enter on 9:45 AM')
     await segmentValuesAre(page, ['9', '45', 'AM'], 'Enter on 9:45 AM')
-    await until(
-      page,
-      () => page.locator('.host .date-picker-trigger:focus').count(),
-      1,
-      () => 'focus did not return to the trigger after Enter',
-    )
-    // Enter on the option the field already holds closes too.
-    await page.keyboard.press('Enter')
-    await dialog.waitFor({ timeout: 3000 })
-    await page.keyboard.press('Enter')
-    await closed('Enter on the selected 9:45 AM')
-    await readoutShows(page, 'Value: 09:45', 'Enter on the selected option')
-    // A press picks 2:15 PM.
-    await trigger.click()
-    await dialog.waitFor({ timeout: 3000 })
-    await options.filter({ hasText: /^\s*(✓\s*)?2:15 PM\s*$/ }).click()
-    await closed('a press on 2:15 PM')
+    await triggerFocused('Enter')
+    await openPicker(page, 'a press on the trigger')
+    await options.filter({ hasText: /^\s*2:15 PM\s*$/ }).click()
+    await pickerClosed(page, 'a press on 2:15 PM')
     await readoutShows(page, 'Value: 14:15', 'a press on 2:15 PM')
     await segmentValuesAre(page, ['2', '15', 'PM'], 'a press on 2:15 PM')
-    // A typed time moves the highlight to its option; one off the step selects none.
     await fieldSegment(page, 'hour').click()
     await page.keyboard.type('0300p')
     await readoutShows(page, 'Value: 15:00', 'typing 0300p')
-    await trigger.click()
+    await fieldSegment(page, 'hour').focus()
+    await page.keyboard.press('Alt+ArrowDown')
     await dialog.waitFor({ timeout: 3000 })
-    await focusedOptionIs('✓3:00 PM', 'opening after typing 3:00 PM')
+    await focusedOptionIs('3:00 PM', 'Alt+ArrowDown after typing 3:00 PM')
     await page.keyboard.press('Escape')
-    await closed('Escape')
-    await fieldSegment(page, 'minute').click()
-    await page.keyboard.type('07')
-    await readoutShows(page, 'Value: 15:07', 'typing 07')
-    await trigger.click()
-    await dialog.waitFor({ timeout: 3000 })
-    if (await page.locator('[role=option][aria-selected=true]').count())
-      throw new Error('a time off the step marks an option as selected')
-    return 'named by Field.Label, trigger of 24x24px or more with aria-haspopup=dialog, 96 options at 15 minutes with the field value selected and focused, arrows move without picking, Escape and Enter return focus to the trigger, a press picks 2:15 PM, a typed time moves the selection and one off the step selects none'
+    await pickerClosed(page, 'Escape after Alt+ArrowDown')
+    return 'named by Field.Label, trigger of 24x24px or more named "Change time, 9:30 AM", 53 options from min to max by 15 minutes with the value selected and focused, arrows, Home and End move without picking, Escape and Enter return focus to the trigger, a press picks 2:15 PM, Alt+ArrowDown opens on a typed time'
+  },
+  async TimePickerColumns(page) {
+    await fieldNamedBy(page, 'Reminder')
+    const trigger = pickerTrigger(page)
+    await labelIs(trigger, 'Choose time', 'the empty trigger', page)
+    const columns = page.locator('[role=dialog] [role=listbox]')
+    const columnNames = () => columns.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))
+    const option = (column: string, text: string) =>
+      page.locator(`[role=dialog] [role=listbox][aria-label="${column}"] [role=option]`, {
+        hasText: new RegExp(`^\\s*${text}\\s*$`),
+      })
+    if ((await editableTypes(page)).join() !== 'hour,minute')
+      throw new Error(`en-GB segments are ${(await editableTypes(page)).join()}`)
+    await openPicker(page, 'the trigger')
+    await until(page, columnNames, ['Hours', 'Minutes'], (got) => `en-GB columns are ${got.join()}`)
+    await option('Hours', '14').click()
+    await page.waitForTimeout(100)
+    if (!(await pickerDialog(page).count())) throw new Error('the hour closed the popup')
+    await option('Minutes', '35').click()
+    await pickerClosed(page, 'the last column')
+    await readoutShows(page, 'Value: 14:35', 'picking 14 and 35')
+    await segmentValuesAre(page, ['14', '35'], 'picking 14 and 35')
+    await page.locator('.host select').selectOption('en-US')
+    await until(
+      page,
+      () => editableTypes(page),
+      ['hour', 'minute', 'dayPeriod'],
+      (got) => `en-US segments are ${got.join()}`,
+    )
+    await segmentValuesAre(page, ['2', '35', 'PM'], 'switching to en-US')
+    await openPicker(page, 'the trigger in en-US')
+    await until(
+      page,
+      columnNames,
+      ['Hours', 'Minutes', 'AM/PM'],
+      (got) => `en-US columns are ${got.join()}`,
+    )
+    await until(
+      page,
+      async () => (await page.locator('[role=option]:focus').textContent())?.trim(),
+      '2',
+      (got) => `opening focused ${JSON.stringify(got)}, not the hour 2`,
+    )
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('Enter')
+    await readoutShows(page, 'Value: 02:35', 'Enter on AM')
+    await pickerClosed(page, 'Enter in the last column')
+    await openPicker(page, 'reopening')
+    await page.locator('[role=dialog] .date-picker-close').click()
+    await pickerClosed(page, 'Done')
+    await readoutShows(page, 'Value: 02:35', 'Done')
+    return 'en-GB has Hours and Minutes columns and two segments; 14 then 35 commits 14:35 and closes; en-US adds the AM/PM column and segment, opens on the hour, Right moves between columns and Enter on AM in the last column sets 02:35 and closes; Done closes without a change'
+  },
+  async TimeRangePicker(page) {
+    await fieldNamedBy(page, 'Night shift')
+    await readoutShows(page, 'Shift: 22:00 to 06:00', 'on mount')
+    const trigger = pickerTrigger(page)
+    await labelIs(trigger, 'Change times, 10:00 PM to 6:00 AM', 'the trigger with a range', page)
+    const options = page.locator('[role=dialog] [role=listbox][aria-label="Times"] [role=option]')
+    const time = (text: string) => options.filter({ hasText: new RegExp(`^\\s*${text}\\s*$`) })
+    await openPicker(page, 'the trigger')
+    await time('11:00 PM').click()
+    await page.waitForTimeout(100)
+    if (!(await pickerDialog(page).count())) throw new Error('the start closed the popup')
+    await until(
+      page,
+      async () => (await options.allTextContents()).slice(0, 3).map((t) => t.trim()),
+      ['12:00 AM', '1:00 AM', '2:00 AM'],
+      (got) => `the end times start ${got.join(', ')}, not after the start through midnight`,
+    )
+    await time('7:00 AM').click()
+    await pickerClosed(page, 'the end')
+    await readoutShows(page, 'Shift: 23:00 to 07:00', 'picking 11:00 PM then 7:00 AM')
+    await page.locator('.host .date-field-clear').click()
+    await readoutShows(page, 'Shift: none', 'Clear')
+    return 'trigger "Change times, 10:00 PM to 6:00 AM"; the start keeps the popup open, the end times run from after it through midnight, 11:00 PM to 7:00 AM commits overnight and closes; Clear empties it'
   },
   async DateTimeField(page) {
     await fieldNamedBy(page, 'Meeting')

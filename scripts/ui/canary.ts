@@ -286,6 +286,9 @@ const TEST_FILES: Record<string, RegExp> = {
   'textarea-autosize': /^(TextareaAutosize|textarea-autosize\.)/,
   'week-calendar': /^(WeekCalendar|weekCalendar\.|week-calendar\.)/,
   'week-picker': /^(WeekPicker|weekPicker\.|week-picker\.)/,
+  'time-picker': /^(TimePicker|timePicker\.|time-picker\.|datePicker\.|date-picker\.|picker-idioms\.)/,
+  'time-range-picker':
+    /^(TimeRangePicker|time-range-picker\.|timePicker\.|time-picker\.|datePicker\.|date-picker\.)/,
   'sortable-list': /^(SortableList|sortable-list\.)/,
   'json-tree-view': /^(JsonTreeView|json-tree-view\.)/,
   'infinite-scroll': /^(InfiniteScroll|infinite-scroll\.)/,

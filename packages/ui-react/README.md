@@ -427,7 +427,11 @@ DateRangePicker's parts, their `Calendar` part the month or year calendar and th
 `yearsPerPage`, the view held by the Root and returned to `defaultView` after the popup closes.
 Their tests are the neutral suites in `src/month-field/`, `src/year-field/`, `src/month-picker/`,
 `src/month-range-picker/`, `src/year-picker/`, `src/year-range-picker/` and
-`src/date-picker-views/`. Nothing else here differs from upstream's exports.
+`src/date-picker-views/`. `time-picker` and `time-range-picker` are `createPickerRoot` over the
+`time` kind with DatePicker's and DateRangePicker's parts but `Calendar`, their `Control` or
+`Input`s a TimeField, and their own `List`, `Columns`, `Column`, `ColumnLabel` and `Option` on
+dom's `timePickerPrimitive` (`src/time-picker/`); their tests are the neutral suites in
+`src/time-picker/` and `src/time-range-picker/`. Nothing else here differs from upstream's exports.
 
 ## Generic renderer
 
