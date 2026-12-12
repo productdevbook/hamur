@@ -36,3 +36,10 @@ export const misspelledBuild: HamurConfig = { build: { minfy: false } }
 
 // @ts-expect-error not a value of build.clientBundle
 export const unknownBundle: HamurConfig = { build: { clientBundle: "double" } }
+
+// A duplicate declaration of an existing key merges only into an interface; a type alias fails as a duplicate identifier.
+declare module "./types.ts" {
+  interface BuildConfig {
+    minify?: boolean
+  }
+}

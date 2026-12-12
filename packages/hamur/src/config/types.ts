@@ -343,7 +343,7 @@ export interface SourcemapSides {
   serverSources?: boolean
 }
 
-export type BuildConfig = ConfigInput<typeof BUILD_CONFIG>
+export interface BuildConfig extends ConfigInput<typeof BUILD_CONFIG> {}
 
 export type SriAlgorithm = (typeof SRI_ALGORITHMS)[number]
 
