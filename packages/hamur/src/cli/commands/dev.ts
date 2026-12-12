@@ -7,7 +7,7 @@ import { openPathFlag } from "../open.ts"
 import { startDev } from "../../dev/index.ts"
 import { DEV_LOG, isLive, liveDevLock, portOpen, readDevLock, removeDevLock } from "../../dev/lock.ts"
 import type { DevInspector } from "../../dev/runner-protocol.ts"
-import { CliError, type Command } from "../types.ts"
+import { CliError, defineCommand, type OptionValues } from "../types.ts"
 import type { Output } from "../output.ts"
 
 const BIN = join(import.meta.dir, "../../../bin/hamur.ts")
@@ -34,7 +34,24 @@ const PASSED = [
   "log-level",
 ]
 
-type Values = Record<string, string | boolean | string[] | undefined>
+const devOptions = {
+  port: { type: "string" },
+  host: { type: "string" },
+  dotenv: { type: "string" },
+  mode: { type: "string" },
+  open: { type: "string" },
+  qr: { type: "boolean" },
+  https: { type: "boolean" },
+  "clear-screen": { type: "boolean" },
+  inspect: { type: "string" },
+  "inspect-brk": { type: "string" },
+  debug: { type: "boolean" },
+  background: { type: "boolean" },
+  follow: { type: "boolean", short: "f" },
+  lines: { type: "string", short: "n" },
+} as const
+
+type Values = OptionValues<typeof devOptions>
 
 async function buildDirOf(
   root: string,
@@ -44,8 +61,8 @@ async function buildDirOf(
   const loaded = await loadConfig({
     rootDir: root,
     dev: true,
-    dotenv: values.dotenv as string | undefined,
-    mode: values.mode as string | undefined,
+    dotenv: values.dotenv,
+    mode: values.mode,
     ...config,
   })
   return { rootDir: loaded.rootDir, buildDir: loaded.buildDir }
@@ -93,7 +110,7 @@ async function subcommand(
   const { rootDir, buildDir } = await buildDirOf(root, config, values)
   if (name === "logs") {
     if (values.follow === true) out.stream()
-    const lines = values.lines as string | undefined
+    const lines = values.lines
     if (lines !== undefined && (!/^\d+$/.test(lines) || Number(lines) < 1))
       throw new CliError("HAMUR_E0213", `-n must be a positive integer (got ${JSON.stringify(lines)})`)
     const file = join(buildDir, DEV_LOG)
@@ -230,9 +247,9 @@ async function background(root: string, config: ConfigFlags, values: Values, out
 }
 
 /** `--inspect[=<[host:]port>]` or `--inspect-brk[=<[host:]port>]`; the CLI turns a bare flag into `=127.0.0.1:9229`. */
-export function inspectFlag(values: Record<string, string | boolean | undefined>): DevInspector | undefined {
-  const plain = values.inspect as string | undefined
-  const brk = values["inspect-brk"] as string | undefined
+export function inspectFlag(values: Pick<Values, "inspect" | "inspect-brk">): DevInspector | undefined {
+  const plain = values.inspect
+  const brk = values["inspect-brk"]
   if (plain !== undefined && brk !== undefined)
     throw new CliError("HAMUR_E0187", "--inspect and --inspect-brk cannot be combined")
   const value = plain ?? brk
@@ -256,7 +273,7 @@ export function inspectFlag(values: Record<string, string | boolean | undefined>
   return { host: host || "127.0.0.1", port, brk: brk !== undefined }
 }
 
-export const dev: Command = {
+export const dev = defineCommand({
   name: "dev",
   summary: "Start the dev server with HMR",
   usage:
@@ -267,22 +284,7 @@ export const dev: Command = {
   rootOf: ([first, second]) => (first !== undefined && SUBCOMMANDS.has(first) ? second : first),
   loadsConfig: true,
   profiles: true,
-  options: {
-    port: { type: "string" },
-    host: { type: "string" },
-    dotenv: { type: "string" },
-    mode: { type: "string" },
-    open: { type: "string" },
-    qr: { type: "boolean" },
-    https: { type: "boolean" },
-    "clear-screen": { type: "boolean" },
-    inspect: { type: "string" },
-    "inspect-brk": { type: "string" },
-    debug: { type: "boolean" },
-    background: { type: "boolean" },
-    follow: { type: "boolean", short: "f" },
-    lines: { type: "string", short: "n" },
-  },
+  options: devOptions,
   async run({ root, positionals, values, debug, config, cpuProf, out }) {
     const [first, second] = positionals
     if (first !== undefined && SUBCOMMANDS.has(first)) return subcommand(first, second ?? ".", config, values, out)
@@ -300,9 +302,9 @@ export const dev: Command = {
       {
         rootDir: root,
         port,
-        host: values.host as string | undefined,
-        dotenv: values.dotenv as string | undefined,
-        mode: values.mode as string | undefined,
+        host: values.host,
+        dotenv: values.dotenv,
+        mode: values.mode,
         open,
         qr: values.qr === true,
         https: values.https === true,
@@ -324,4 +326,4 @@ export const dev: Command = {
         : undefined,
     )
   },
-}
+})

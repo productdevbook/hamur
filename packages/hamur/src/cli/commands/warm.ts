@@ -1,6 +1,6 @@
 import { join } from "node:path"
 import { loadConfig } from "../../config/load.ts"
-import { CliError, type Command } from "../types.ts"
+import { CliError, defineCommand } from "../types.ts"
 
 const TIMEOUT_MS = 30_000
 
@@ -49,7 +49,7 @@ async function routesFile(file: string): Promise<string[]> {
 }
 
 /** Requests every path of `hamur.json` `prerendered`, `isr` and `cached`, or the `--routes` file's lines, so caches fill after a deploy. */
-export const warm: Command = {
+export const warm = defineCommand({
   name: "warm",
   summary: "Request every prerendered, isr and cached path of a deployment",
   usage: "hamur warm <origin> [root] [--routes <file>] [--concurrency <n>] [--debug]",
@@ -107,4 +107,4 @@ export const warm: Command = {
     out.line(`Warmed ${paths.length} paths in ${((performance.now() - started) / 1000).toFixed(1)} s, ${failed} failed`)
     return failed > 0 ? 1 : 0
   },
-}
+})

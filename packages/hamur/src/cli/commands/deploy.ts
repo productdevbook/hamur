@@ -1,7 +1,7 @@
 import { join, relative } from "node:path"
 import { loadConfig } from "../../config/load.ts"
 import type { PresetDeploy } from "../../presets/index.ts"
-import { CliError, type Command } from "../types.ts"
+import { CliError, defineCommand } from "../types.ts"
 import { buildWith } from "./build.ts"
 import { builtPreset } from "./preview.ts"
 
@@ -21,7 +21,7 @@ export function deployArgs(deploy: PresetDeploy, preview: boolean, rootDir: stri
 export const bunxLine = (cli: string, args: string[]): string =>
   [BUNX_PACKAGE[cli] ? `bunx --package ${BUNX_PACKAGE[cli]} ${cli}` : `bunx ${cli}`, ...args.map(shellWord)].join(" ")
 
-export const deploy: Command = {
+export const deploy = defineCommand({
   name: "deploy",
   summary: "Deploy the build with the platform's own CLI",
   usage:
@@ -49,10 +49,10 @@ export const deploy: Command = {
     const config = await loadConfig({
       rootDir: root,
       dev: false,
-      dotenv: values.dotenv as string | undefined,
-      mode: values.mode as string | undefined,
+      dotenv: values.dotenv,
+      mode: values.mode,
       ...ctx.config,
-      ...(values.preset && !prebuilt ? { overrides: { preset: values.preset as string } } : {}),
+      ...(values.preset && !prebuilt ? { overrides: { preset: values.preset } } : {}),
     })
     const infoFile = join(config.outputDir, "hamur.json")
     const readInfo = prebuilt || !dryRun
@@ -101,4 +101,4 @@ export const deploy: Command = {
       process.off("SIGTERM", onTerm)
     }
   },
-}
+})

@@ -27,11 +27,32 @@ import { rebuilds } from "../rebuild.ts"
 import { configuresHttps, dockerRuntime, writeDockerFiles, type DockerRuntime } from "../docker.ts"
 import { flag } from "../../presets/listen.ts"
 import { report, typecheck } from "../typecheck.ts"
-import { CliError, type Command, type CommandContext } from "../types.ts"
+import { CliError, defineCommand, type CommandContext, type OptionValues } from "../types.ts"
+
+const buildOptions = {
+  preset: { type: "string" },
+  dotenv: { type: "string" },
+  mode: { type: "string" },
+  typecheck: { type: "boolean" },
+  analyze: { type: "string" },
+  insights: { type: "string" },
+  force: { type: "boolean" },
+  trace: { type: "boolean" },
+  watch: { type: "boolean" },
+  routes: { type: "string" },
+  docker: { type: "boolean" },
+  archive: { type: "boolean" },
+  "check-links": { type: "boolean" },
+  debug: { type: "boolean" },
+} as const
+
+const generateOnlyOptions = { "debug-prerender": { type: "boolean" } } as const
+
+type BuildOptions = typeof buildOptions & typeof generateOnlyOptions
 
 /** `hamur build` and `hamur generate`: one production build with the given config overrides. */
 export async function buildWith(
-  ctx: CommandContext,
+  ctx: CommandContext<BuildOptions>,
   overrides: HamurConfig = {},
   generate = false,
 ): Promise<number | void> {
@@ -43,7 +64,11 @@ export async function buildWith(
 
 const WATCH_ARM_MS = 2000
 
-async function watchBuild(ctx: CommandContext, overrides: HamurConfig, generate: boolean): Promise<number> {
+async function watchBuild(
+  ctx: CommandContext<BuildOptions>,
+  overrides: HamurConfig,
+  generate: boolean,
+): Promise<number> {
   if (ctx.values.docker) throw new CliError("HAMUR_E0076", "--docker cannot be combined with --watch")
   ctx.out.stream()
   let latest: HamurContext | undefined
@@ -62,12 +87,16 @@ async function watchBuild(ctx: CommandContext, overrides: HamurConfig, generate:
   const rerun = async () => {
     const started = performance.now()
     const args = [process.argv[1]!, generate ? "generate" : "build", ctx.root]
-    for (const name of ["preset", "dotenv", "mode", "routes"])
-      if (typeof ctx.values[name] === "string") args.push(`--${name}`, ctx.values[name] as string)
-    for (const name of ["typecheck", "force", "trace", "debug", "debug-prerender", "check-links"])
+    for (const name of ["preset", "dotenv", "mode", "routes"] as const) {
+      const value = ctx.values[name]
+      if (typeof value === "string") args.push(`--${name}`, value)
+    }
+    for (const name of ["typecheck", "force", "trace", "debug", "debug-prerender", "check-links"] as const)
       if (ctx.values[name] === true || (name === "debug" && ctx.debug)) args.push(`--${name}`)
-    for (const name of ["analyze", "insights"])
-      if (typeof ctx.values[name] === "string") args.push(`--${name}=${ctx.values[name] as string}`)
+    for (const name of ["analyze", "insights"] as const) {
+      const value = ctx.values[name]
+      if (typeof value === "string") args.push(`--${name}=${value}`)
+    }
     if (ctx.config.configFile !== undefined) args.push("--config", ctx.config.configFile)
     for (const entry of ctx.config.set ?? []) args.push("--set", entry)
     if (ctx.config.logLevel !== undefined) args.push("--log-level", ctx.config.logLevel)
@@ -103,9 +132,9 @@ async function watchBuild(ctx: CommandContext, overrides: HamurConfig, generate:
 
 type AnalyzeMode = "text" | "html" | "json"
 
-function analyzeOf(values: CommandContext["values"]): { mode?: AnalyzeMode; insights?: string } {
-  const mode = values.analyze as string | undefined
-  const insights = values.insights as string | undefined
+function analyzeOf(values: OptionValues<BuildOptions>): { mode?: AnalyzeMode; insights?: string } {
+  const mode = values.analyze
+  const insights = values.insights
   if (mode !== undefined && mode !== "text" && mode !== "html" && mode !== "json")
     throw new CliError("HAMUR_E0077", `--analyze takes html or json (got ${JSON.stringify(mode)})`)
   if (insights !== undefined && mode !== "html") throw new CliError("HAMUR_E0078", "--insights needs --analyze=html")
@@ -129,7 +158,7 @@ function routePatterns(value: string | boolean): string[] {
 }
 
 async function buildOnce(
-  { root, values, debug, config, out }: CommandContext,
+  { root, values, debug, config, out }: CommandContext<BuildOptions>,
   overrides: HamurConfig,
   generate: boolean,
   onContext?: (hamur: HamurContext) => void,
@@ -166,11 +195,11 @@ async function buildOnce(
     const hamur = await createContext({
       rootDir: root,
       dev: false,
-      dotenv: values.dotenv as string | undefined,
-      mode: values.mode as string | undefined,
+      dotenv: values.dotenv,
+      mode: values.mode,
       overrides: {
         ...overrides,
-        ...(values.preset ? { preset: values.preset as string } : {}),
+        ...(values.preset ? { preset: values.preset } : {}),
         ...(debugPrerender
           ? {
               build: { minify: false, sourcemap: "linked" as const },
@@ -270,7 +299,7 @@ async function writeTrace(
   }
 }
 
-export const build: Command = {
+export const build = defineCommand({
   name: "build",
   summary: "Build for production into .output/",
   usage:
@@ -278,29 +307,14 @@ export const build: Command = {
   positional: "root",
   loadsConfig: true,
   profiles: true,
-  options: {
-    preset: { type: "string" },
-    dotenv: { type: "string" },
-    mode: { type: "string" },
-    typecheck: { type: "boolean" },
-    analyze: { type: "string" },
-    insights: { type: "string" },
-    force: { type: "boolean" },
-    trace: { type: "boolean" },
-    watch: { type: "boolean" },
-    routes: { type: "string" },
-    docker: { type: "boolean" },
-    archive: { type: "boolean" },
-    "check-links": { type: "boolean" },
-    debug: { type: "boolean" },
-  },
+  options: buildOptions,
   run: (ctx) => buildWith(ctx),
-}
+})
 
-const { docker: _docker, ...buildOptions } = build.options
-const generateOptions = { ...buildOptions, "debug-prerender": { type: "boolean" } } as const
+const { docker: _docker, ...generateBaseOptions } = buildOptions
+const generateOptions = { ...generateBaseOptions, ...generateOnlyOptions } as const
 
-export const generate: Command = {
+export const generate = defineCommand({
   name: "generate",
   summary: "Build the static variant of the selected preset and prerender every route",
   usage:
@@ -310,4 +324,4 @@ export const generate: Command = {
   profiles: true,
   options: generateOptions,
   run: (ctx) => buildWith(ctx, {}, true),
-}
+})
