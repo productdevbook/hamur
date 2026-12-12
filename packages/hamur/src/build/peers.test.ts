@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { reportVersionWarnings, versionWarnings } from "./peers.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const roots: string[] = []
 afterEach(() => Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))))

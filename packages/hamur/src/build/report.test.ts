@@ -6,7 +6,7 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { analyzeChunks, chunkSizeWarning, formatSize, formatTable, listOutput, type OutputFile } from "./report.ts"
 import type { HamurContext } from "./context.ts"
 import type { TraceArgs } from "./trace.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { cliEnv } from "../../../../tests/utils/cli-env.ts"
 
 const apps: FakeApp[] = []

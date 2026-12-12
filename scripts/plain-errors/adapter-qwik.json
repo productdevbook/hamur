@@ -1,0 +1,40 @@
+{
+  "packages/adapter-qwik/src/app.tsx": [
+    {
+      "message": "@hamur/adapter-qwik: HamurQwikApp renders only through the adapter's render or mount",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-qwik/src/client-context.ts": [
+    {
+      "message": "@hamur/adapter-qwik: the app's client has not started on this page",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-qwik/src/library.ts": [
+    {
+      "message": "`@hamur/adapter-qwik: the lib compile of ${path} emitted ${output.modules.length} modules, not one`",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-qwik/src/optimize.ts": [
+    {
+      "message": "`@hamur/adapter-qwik: ${path} imports ${name} from itself and does not export it`",
+      "reason": "fault"
+    },
+    {
+      "message": "`@hamur/adapter-qwik: the optimizer emitted no module for ${path}`",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-qwik/src/segments.ts": [
+    {
+      "message": "missing.join(\"\\n\")",
+      "reason": "fault"
+    },
+    {
+      "message": "@hamur/adapter-qwik: the server build needs the symbol mapping of the client build, which has not run",
+      "reason": "fault"
+    }
+  ]
+}

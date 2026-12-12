@@ -1,0 +1,40 @@
+{
+  "packages/blob/src/client/index.ts": [
+    {
+      "message": "`useMultipartUpload partSize must be a whole number of bytes from 5 MiB to 5 GiB (got ${partSize})`",
+      "reason": "fault"
+    },
+    {
+      "message": "`useMultipartUpload concurrency must be a whole number from 1 (got ${concurrency})`",
+      "reason": "fault"
+    },
+    {
+      "message": "`Storage answered part ${partNumber} without a readable ETag; expose ETag in the bucket's CORS rules`",
+      "reason": "protocol"
+    },
+    {
+      "message": "`A file of ${file.size} bytes needs more than ${MAX_PARTS} parts of ${partSize} bytes; raise partSize`",
+      "reason": "fault"
+    }
+  ],
+  "packages/blob/src/drivers/cloudflare-r2.ts": [
+    {
+      "message": "`R2 put of \"${key}\" stored nothing`",
+      "reason": "protocol"
+    }
+  ],
+  "packages/blob/src/drivers/s3.ts": [
+    {
+      "message": "`S3 POST s3://${credentials().bucket}/${key} gave no UploadId`",
+      "reason": "protocol"
+    },
+    {
+      "message": "`S3 PUT s3://${credentials().bucket}/${key} succeeded but HEAD found no object`",
+      "reason": "protocol"
+    },
+    {
+      "message": "`S3 POST s3://${credentials().bucket}/${base}${pathname} completed but HEAD found no object`",
+      "reason": "protocol"
+    }
+  ]
+}

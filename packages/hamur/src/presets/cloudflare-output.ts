@@ -13,7 +13,7 @@ import { rateLimitInMemory } from "./access-rules.ts"
 import { sourceMapLimitWarning } from "./source-map-limit.ts"
 import { SOCKET_BINDING, SOCKET_CLASS, SOCKET_MIGRATION } from "./cloudflare.ts"
 import { isPlainObject } from "../shared/merge.ts"
-import { diagnostic, DiagnosticError } from "../shared/diagnostics.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { everyRouteRule, routeRuleKeys, ruleSegments } from "../shared/route-rules.ts"
 import { routeOfFile } from "../shared/static.ts"
 import { pagesRoutes } from "./pages-routes.ts"
@@ -429,7 +429,7 @@ export function workerFirstPatterns(pattern: string, baseURL: string, files?: "g
       if (one.endsWith("*")) continue
       if (files === "names") {
         const named = one ? ["", ".html"] : []
-        const below = rest ? [] : ["/index.html", "/_payload.json"]
+        const below = rest ? [] : ["/index.html", "/_payload.json", "/_search/*/_payload.json"]
         for (const name of [...named, ...below])
           for (const suffix of ["", ".br", ".gz", ".zst"]) if (name || suffix) patterns.add(`${one}${name}${suffix}`)
         if (!rest) patterns.add(`${one}/`).add(`${one}/index`)
@@ -439,7 +439,7 @@ export function workerFirstPatterns(pattern: string, baseURL: string, files?: "g
       if (rest) continue
       patterns.add(`${one}/`)
       patterns.add(`${one}/index${files ? "*" : ".html"}`)
-      if (files) patterns.add(`${one}/_payload.json*`)
+      if (files) patterns.add(`${one}/_payload.json*`).add(`${one}/_search/*/_payload.json*`)
     }
     if (rest) patterns.add(`${path}/*`)
   }
@@ -917,4 +917,20 @@ export async function finalizeCloudflarePages(hamur: HamurContext): Promise<void
     await Bun.write(join(hamur.options.outputDir, "wrangler.json"), `${JSON.stringify(config, null, 2)}\n`)
   }
   log.info("Deploy with: wrangler pages deploy .output/public")
+}
+
+export function cloudflareProblems(hamur: HamurContext): string[] {
+  if (hamur.options.server?.syncedState && hamur.options.cloudflare?.websocket === "worker") {
+    return [
+      `server.syncedState needs cloudflare.websocket: "durable": with "worker" each isolate would keep its own values`,
+    ]
+  }
+  return []
+}
+
+export function cloudflarePagesProblems(hamur: HamurContext): string[] {
+  if (!platformQueue(hamur)) return []
+  return [
+    'tasks.queue is not supported on the "cloudflare-pages" preset: a Pages Function cannot consume a queue; use the cloudflare preset',
+  ]
 }

@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { createFetch } from "../server/fetch.ts"
 import type { $Fetch, HamurFetchRoutes } from "../shared/fetch.ts"
 import { stripBase } from "../shared/url.ts"

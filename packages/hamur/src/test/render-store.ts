@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { resolve } from "node:path"
 

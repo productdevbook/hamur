@@ -8,7 +8,7 @@ import { run } from "../packages/hamur/src/cli/index.ts"
 import pkg from "../packages/hamur/package.json" with { type: "json" }
 import { linkPackages } from "./utils/app.ts"
 import { track } from "./utils/processes.ts"
-import type { DiagnosticCode } from "../packages/hamur/src/shared/diagnostics.ts"
+import type { DiagnosticCode } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { failureText } from "../packages/hamur/src/cli/output.ts"
 
 const bin = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")

@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import pkg from "../../package.json" with { type: "json" }
 import { buildLogger } from "../log/index.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { AGENT_BUDGET, createOutput, type Io } from "./output.ts"
 import { detectReader, type OutputFormat } from "./reader.ts"
 import { CliError } from "./types.ts"

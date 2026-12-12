@@ -3,6 +3,8 @@ import { pageOf } from '../../../lib/pages'
 import { uiItemData, uiItems, uiTools } from '../../../lib/ui-data'
 import { headlessOf } from '../../../lib/ui-plan'
 
+export const searchKeys = []
+
 /** Every item of the registry the site builds; Sonner and Typography are pages of their own. */
 export const entries = (() => uiItems().map(({ name }) => ({ name }))) satisfies Entries
 export const dynamicParams = false

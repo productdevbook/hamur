@@ -4,6 +4,8 @@ import { frameworks } from '../../../ui-showcase/src/site'
 import { loadHistory, type Fw } from '../lib/data'
 import { starsOf } from '../lib/stars'
 
+export const searchKeys = []
+
 export interface HomeData {
   stars: number | null
   /** The tests passing per framework at the latest run. */

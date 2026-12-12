@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { HamurEvent } from "../server/event.ts"

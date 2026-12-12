@@ -9,7 +9,7 @@ import {
 } from "../../../../tests/utils/synced-state.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const TIMEOUT = 60_000
 const NO_HOOK = "server.syncedState has no syncedState:access hook: every client may read and write every room"

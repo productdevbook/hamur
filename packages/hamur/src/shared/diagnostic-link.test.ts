@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test"
+import { readdirSync } from "node:fs"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import pkg from "../../package.json" with { type: "json" }
 import { DOCS_URL, DiagnosticError, diagnostic, diagnosticURL } from "./diagnostic-link.ts"
-import { DIAGNOSTICS, DiagnosticError as TableDiagnosticError } from "./diagnostics.ts"
+import { DIAGNOSTICS, DiagnosticError as TableDiagnosticError } from "./diagnostics/index.ts"
 
 test("DOCS_URL is hamur.docsURL of the core's package.json", () => {
   expect(DOCS_URL).toBe(pkg.hamur.docsURL)
@@ -20,10 +21,12 @@ test("a diagnostic reads <code> <text>; see <url>, the url the code's page", () 
 
 test("the client's formatter imports neither the table nor package.json at run time", async () => {
   const text = await Bun.file(new URL("./diagnostic-link.ts", import.meta.url)).text()
-  expect(text.match(/^import .*$/gm)).toEqual(['import type { DiagnosticCode } from "./diagnostics.ts"'])
+  expect(text.match(/^import .*$/gm)).toEqual(['import type { DiagnosticCode } from "./diagnostics/index.ts"'])
 })
 
-const TABLE_BYTES = Bun.file(new URL("./diagnostics.ts", import.meta.url)).size
+const TABLE_BYTES = readdirSync(new URL("./diagnostics/", import.meta.url))
+  .map((name) => Bun.file(new URL(`./diagnostics/${name}`, import.meta.url)).size)
+  .reduce((sum, size) => sum + size, 0)
 const ROWS: ReadonlyArray<{ title: string; cause: string }> = Object.values(DIAGNOSTICS)
 
 async function bundle(

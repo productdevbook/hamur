@@ -1,0 +1,14 @@
+{
+  "packages/adapter-vue/src/context.ts": [
+    {
+      "message": "A tree with kept pages was rendered before the keep-alive part of the Vue adapter was installed",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-vue/src/runtime/client.ts": [
+    {
+      "message": "update() called before hydrate() or mount()",
+      "reason": "fault"
+    }
+  ]
+}

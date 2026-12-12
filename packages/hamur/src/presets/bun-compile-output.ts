@@ -7,6 +7,9 @@ import type { PublicAssets } from "./public-assets.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { isPublicPath } from "../shared/static.ts"
 
+/** What `hamur build` writes below `.output/` besides a preset's own files. */
+const OUTPUT_ENTRIES = ["public", "server", "server-edge", "hamur.json", "wrangler.json"]
+
 const BATCH = 32
 const EMBEDDED = "embedded-public.mjs"
 const COMPILE_ENTRY = "compile-entry.mjs"
@@ -100,4 +103,17 @@ export async function finalizeBunCompile(hamur: HamurContext): Promise<void> {
     throw withBytecodeHint(error)
   }
   await rm(server, { recursive: true, force: true })
+}
+
+/** What an executable cannot take: an external package, a second bundle, a name Hamur writes itself. */
+export function bunCompileProblems(hamur: HamurContext): string[] {
+  const problems: string[] = []
+  for (const name of hamur.options.build?.external ?? [])
+    problems.push(`build.external ${JSON.stringify(name)} cannot run in a bun-compile executable: it is not embedded`)
+  if (Object.keys(hamur.options.build?.serverBundles ?? {}).length)
+    problems.push('build.serverBundles is not supported on the "bun-compile" preset: the executable is one file')
+  const file = executableName(hamur.options.bunCompile)
+  if (OUTPUT_ENTRIES.includes(file))
+    problems.push(`bunCompile.name ${JSON.stringify(file)} is a file Hamur writes into .output/; choose another name`)
+  return problems
 }

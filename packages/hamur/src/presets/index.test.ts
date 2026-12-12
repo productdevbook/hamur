@@ -20,7 +20,7 @@ import {
   selectPreset,
   STORAGE_PRESETS,
 } from "./index.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const apps: FakeApp[] = []
 const ENV_KEYS = ["HAMUR_PRESET", "VERCEL", "NETLIFY", "CF_PAGES", "WORKERS_CI"]
@@ -39,6 +39,15 @@ async function app(files: Record<string, string>, config = `export default { fra
   apps.push(created)
   return created
 }
+
+describe("BUILT_IN", () => {
+  test("every row states the same members, naming the preset that lacks one", () => {
+    const lacking = BUILT_IN.flatMap((row) =>
+      ["detect", "storage", "schedule", "checks"].filter((key) => !(key in row)).map((key) => `${row.name}: ${key}`),
+    )
+    expect(lacking).toEqual([])
+  })
+})
 
 describe("selectPreset", () => {
   test("HAMUR_PRESET, then the first DETECTION row that matches, else bun", () => {

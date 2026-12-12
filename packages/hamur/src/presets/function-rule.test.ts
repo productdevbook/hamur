@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { createApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const RULES = { "/api/export/**": { function: { maxDuration: 300 } } }
 

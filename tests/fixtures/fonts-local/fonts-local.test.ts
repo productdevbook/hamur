@@ -7,7 +7,7 @@ import { fontTables, sfnt } from "../../../packages/fonts/test/sfnt.ts"
 import { addBuildLogSink, type LogRecord } from "../../../packages/hamur/src/log/index.ts"
 import { buildFixture, type Fixture, type FixtureOptions } from "../../utils/app.ts"
 import { devFixture, outputText } from "../../utils/vite-compat.ts"
-import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics.ts"
+import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
 
 const flat = (css: string): string => css.replace(/\s+/g, "")
 

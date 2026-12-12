@@ -1,7 +1,7 @@
 import { readFileSync, realpathSync } from "node:fs"
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path"
 import type { HamurContext } from "./context.ts"
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { isPlainObject } from "../shared/merge.ts"
 import type { BuildTarget } from "./vfs.ts"
 

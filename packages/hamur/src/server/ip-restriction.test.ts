@@ -3,7 +3,7 @@ import { createLogger, type LogRecord } from "../log/index.ts"
 import { createEvent, type CreateEventOptions, type HamurEvent } from "./event.ts"
 import { getRequestFingerprint } from "./fingerprint.ts"
 import { ipRestriction, isIPInRange, type IPRestrictionOptions } from "./ip-restriction.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const eventFrom = (
   options: CreateEventOptions & { headers?: Record<string, string>; method?: string; path?: string } = {},

@@ -37,7 +37,7 @@ import {
   moduleRules,
   workerFirstPatterns,
 } from "./cloudflare-output.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { cloudflareKV, cloudflareR2 } from "../storage/index.ts"
 
 afterAll(() => setRequestScopedFlights(false))
@@ -685,6 +685,7 @@ describe("run_worker_first and the assets binding", () => {
         "/admin.*",
         "/admin/",
         "/admin/_payload.json*",
+        "/admin/_search/*/_payload.json*",
         "/admin/index*",
         "/api",
         "/api.html",
@@ -801,7 +802,13 @@ describe("run_worker_first and the assets binding", () => {
     const patterns = ["!/admin.css", "!/*.css", "!/admin/index.js"]
     await rebuild({ ...guarded, cloudflare: { runWorkerFirst: patterns } })
     expect((await output()).assets.run_worker_first).toEqual(expect.arrayContaining(patterns))
-    for (const pattern of ["!/admin.html", "!/admin/_payload.json", "!/admin/index", "!/*.html"])
+    for (const pattern of [
+      "!/admin.html",
+      "!/admin/_payload.json",
+      "!/admin/_search/lang~3Den/_payload.json",
+      "!/admin/index",
+      "!/*.html",
+    ])
       await expect(rebuild({ ...guarded, cloudflare: { runWorkerFirst: [pattern] } })).rejects.toThrow(
         `cloudflare.runWorkerFirst pattern "${pattern}" excludes paths that route rule "/admin" protects with basicAuth`,
       )

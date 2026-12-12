@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createContext } from "../../../packages/hamur/src/build/context.ts"
 import { buildFixture, linkPackages, type Fixture } from "../../utils/app.ts"
-import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics.ts"
+import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
 
 let fixture: Fixture
 beforeAll(async () => {

@@ -11,7 +11,7 @@ import type { StandardJSONSchemaV1, StandardSchemaV1 } from "./standard-schema.t
 import type { Handler } from "../app/server-function.ts"
 import { defineHandler, functionInternals } from "../runtime/function.ts"
 import { socket } from "../../../../tests/utils/route.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { setAuthz } from "./authz/define.ts"
 
 type Json = Record<string, unknown>

@@ -8,6 +8,7 @@ import {
   type AppRule,
   type RuleSegment,
 } from "../shared/route-rules.ts"
+import { payloadKey } from "../shared/payload-key.ts"
 import { rewriteQuery } from "../shared/rewrite-query.ts"
 import { stripBase } from "../shared/url.ts"
 import type { RouteTable } from "./routes.ts"
@@ -183,9 +184,11 @@ export function hasRedirectRule(path: string, paths: ClientPaths): boolean {
 
 /**
  * True when a navigation to the page at `path` (below `baseURL`, without a query) reads its payload file: the most specific
- * `prerender` pattern says so, or `listed`, the paths of `_payloads.json`, holds it.
+ * `prerender` pattern says so, or `listed`, the paths of `_payloads.json`, holds it. With the `query` of a payload key, only
+ * `listed` can hold its file, as `path?query`.
  */
-export function hasPayloadFile(path: string, paths: ClientPaths, listed?: ReadonlySet<string>): boolean {
+export function hasPayloadFile(path: string, paths: ClientPaths, listed?: ReadonlySet<string>, query = ""): boolean {
+  if (query) return listed?.has(payloadKey(listedPath(path), query)) ?? false
   if (listed?.has(listedPath(path))) return true
   const { prerender } = compile(paths)
   if (!prerender.length) return false
@@ -193,14 +196,14 @@ export function hasPayloadFile(path: string, paths: ClientPaths, listed?: Readon
   return prerender.findLast(({ segments }) => matchRule(segments, decoded, raw) !== undefined)?.reads === true
 }
 
-/** `path` as `_payloads.json` lists it: no trailing `/`, each segment decoded unless that adds a separator or a dot segment. */
+/** `path` as `_payloads.json` lists it: no trailing `/`, each segment decoded unless that adds a separator, a dot segment, or the `?` or `#` that would end the path of a key. */
 export function listedPath(path: string): string {
   const trimmed = path.replace(/(.)\/+$/, "$1")
   return trimmed
     .split("/")
     .map((segment) => {
       const text = decodeSegment(segment)
-      return /[/\\\0]/.test(text) || text === "." || text === ".." ? segment : text
+      return /[/\\\0?#]/.test(text) || text === "." || text === ".." ? segment : text
     })
     .join("/")
 }

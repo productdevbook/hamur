@@ -18,6 +18,7 @@ import {
   type RouteRule,
   type RouteRuleTable,
 } from "../shared/route-rules.ts"
+import { payloadKey } from "../shared/payload-key.ts"
 import { isPublicPath, routeOfFile } from "../shared/static.ts"
 
 /** A `public/` directory holding more than this many files (at any depth) and no page under it is one `/<dir>/**` entry. */
@@ -165,16 +166,22 @@ export function payloadPatterns(rules: RouteRuleTable): string[] {
 }
 
 /**
- * `_payloads.json`'s paths: the pages of `written` (the app paths the prerender wrote a payload file for) whose file a navigation
- * reads and that no pattern of `payloadPatterns` covers, as `listedPath` writes them, sorted.
+ * `_payloads.json`'s paths: the payload keys of `written` (the app paths the prerender wrote a payload file for, `path?query` for
+ * the file of a query) whose file a navigation reads and that no pattern of `payloadPatterns` covers, as `listedPath` writes their
+ * path, sorted. A pattern never covers a query.
  */
 export function payloadListPaths(rules: RouteRuleTable, written: Iterable<string>): string[] {
   const table = createRouteRules(rules)
   const access = accessRules(rules)
   const covered = { ...emptyClientPaths(), prerender: payloadPatterns(rules) }
   const out = new Set<string>()
-  for (const path of written)
-    if (!hasPayloadFile(path, covered) && readsFile(table.match(path).rule, access, path)) out.add(listedPath(path))
+  for (const key of written) {
+    const at = key.indexOf("?")
+    const path = at < 0 ? key : key.slice(0, at)
+    const query = at < 0 ? "" : key.slice(at + 1)
+    if ((query || !hasPayloadFile(path, covered)) && readsFile(table.match(path).rule, access, path))
+      out.add(payloadKey(listedPath(path), query))
+  }
   return [...out].sort()
 }
 

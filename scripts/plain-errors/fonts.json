@@ -1,0 +1,104 @@
+{
+  "packages/fonts/src/build/fallbacks.ts": [
+    {
+      "message": "a table runs past the end of the file",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "a UIntBase128 has a leading zero",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "a UIntBase128 overflows",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "a UIntBase128 is longer than 5 bytes",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "a WOFF2 collection is not read",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "the file is not a font",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "the file is not a font",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "no cmap",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "no cmap of format 4 or 12",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`no ${tag}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "no hmtx",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "hhea.numberOfHMetrics is 0",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/fonts/src/providers/css.ts": [
+    {
+      "message": "`${new URL(url).host} answered ${response.status}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/fonts/src/providers/fontsource.ts": [
+    {
+      "message": "api.fontsource.org answered something that is not JSON",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/fonts/src/scan.ts": [
+    {
+      "message": "`unterminated string on line ${lineOf(css, i)}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/fonts/src/server/data.ts": [
+    {
+      "message": "`fonts: \"${family}\" is not a resolved family (${Object.keys(table).join(\", \") || \"none\"})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/fonts/src/subset/glyf.ts": [
+    {
+      "message": "loca is shorter than maxp.numGlyphs",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`loca entry ${i} is out of order or past glyf`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`glyph ${glyph} is past maxp.numGlyphs`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/fonts/src/subset/sfnt.ts": [
+    {
+      "message": "`no ${tag}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`a transformed ${tag} is not read`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "hhea.numberOfHMetrics is 0",
+      "reason": "unreviewed"
+    }
+  ]
+}

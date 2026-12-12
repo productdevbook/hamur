@@ -1,0 +1,36 @@
+{
+  "packages/db/src/connectors/client-fakes.ts": [
+    {
+      "message": "Bind parameters must not contain undefined. To pass SQL NULL specify JS null",
+      "reason": "protocol"
+    }
+  ],
+  "packages/db/src/connectors/d1-fake.ts": [
+    {
+      "message": "`D1_TYPE_ERROR: Type '${typeof value}' not supported for value '${String(value)}'`",
+      "reason": "protocol"
+    },
+    {
+      "message": "`D1_EXEC_ERROR: Error in line ${index + 1}: ${line}: ${(error as Error).message}`",
+      "reason": "protocol"
+    }
+  ],
+  "packages/db/src/connectors/suite.ts": [
+    {
+      "message": "undo",
+      "reason": "fault"
+    }
+  ],
+  "packages/db/src/devtools.ts": [
+    {
+      "message": "body.error ?? `api/db/${path} answered ${response.status}`",
+      "reason": "protocol"
+    }
+  ],
+  "packages/db/src/storage/driver.ts": [
+    {
+      "message": "`db storage: the row of ${JSON.stringify(key)} was removed ${RETRIES} times while it was incremented`",
+      "reason": "fault"
+    }
+  ]
+}

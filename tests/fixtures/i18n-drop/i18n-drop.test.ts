@@ -2,7 +2,7 @@ import { afterAll, describe, expect, spyOn, test } from "bun:test"
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { buildFixture, type Fixture } from "../../utils/app.ts"
-import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics.ts"
+import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
 
 const open: Fixture[] = []
 afterAll(() => Promise.all(open.map((fixture) => fixture.close())))

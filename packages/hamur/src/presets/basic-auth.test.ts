@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { createApp, serveOutput, type ServedOutput, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const basic = (credentials: string) => `Basic ${Buffer.from(credentials).toString("base64")}`
 const CHALLENGE = 'Basic realm="Hamur", charset="UTF-8"'
@@ -17,6 +17,7 @@ const files = {
   "app/pages/exact.ts": `export default () => "<h1>exact rendered</h1>";`,
   "app/pages/lifted/open.ts": `export default () => "<h1>lifted open</h1>";`,
   "public/exact.html": "<p>exact file</p>",
+  "public/exact/_search/lang~3Den/_payload.json": `{"text":"exact file"}`,
   "public/admin/secret.txt": "secret file",
   "public/open.txt": "open file",
   "app/env.ts": `import { defineEnv } from "hamur";\nexport default defineEnv({ ADMIN_PASSWORD: { default: "" } });\n`,
@@ -100,6 +101,7 @@ for (const runtime of ["bun", "node"] as const) {
         "/exact/_payload.json",
         "/exact/%5Fpayload.json",
         "/exact/_payload%2Ejson",
+        "/exact/_search/lang~3Den/_payload.json",
       ]) {
         const answer = await fetch(`${served.origin}${path}`, { headers: { accept: "text/html" } })
         expect([path, answer.status, answer.headers.get("www-authenticate")]).toEqual([path, 401, CHALLENGE])

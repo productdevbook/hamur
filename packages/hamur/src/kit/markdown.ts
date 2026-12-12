@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { markdownHighlightHook } from "../build/markdown-pages.ts"
 import { buildLogger } from "../log/index.ts"
 import { tokenizerLanguage } from "../markdown/highlight/languages.ts"

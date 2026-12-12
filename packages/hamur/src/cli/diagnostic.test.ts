@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { DIAGNOSTICS, diagnostic, diagnosticURL } from "../shared/diagnostics.ts"
+import { DIAGNOSTICS, diagnostic, diagnosticURL } from "../shared/diagnostics/index.ts"
 import { parseDiagnosticMessage, recordDiagnostic, toDiagnostic } from "./diagnostic.ts"
 import { CliError } from "./types.ts"
 import { ConfigError } from "../config/errors.ts"

@@ -165,10 +165,14 @@ describe("fetch", () => {
     const worker = start()
     await worker.dispatch("install")
     await worker.request({ url: "/about/_payload.json?_b=aaa" })
+    await worker.request({ url: "/about/_search/lang~3Den/_payload.json?_b=aaa" })
     await worker.request({ url: "/_hamur/fn/abc?x=1" })
     worker.offline = true
     expect(await text(await worker.request({ url: "/about/_payload.json?_b=bbb" }))).toBe(
       "content of /about/_payload.json",
+    )
+    expect(await text(await worker.request({ url: "/about/_search/lang~3Den/_payload.json?_b=bbb" }))).toBe(
+      "content of /about/_search/lang~3Den/_payload.json",
     )
     expect(await text(await worker.request({ url: "/_hamur/fn/abc?x=1" }))).toBe("content of /_hamur/fn/abc")
     await expect(worker.request({ url: "/_hamur/fn/abc?x=2" })).rejects.toThrow("Failed to fetch")

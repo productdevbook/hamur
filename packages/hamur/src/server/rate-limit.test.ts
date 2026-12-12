@@ -5,7 +5,7 @@ import { rateLimit, type RateLimitOptions } from "./rate-limit.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"
 import { mountStorage, useStorage } from "./storage/index.ts"
 import { getRequestIP } from "./utils.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 let mount = 0
 afterEach(() => void setSystemTime())

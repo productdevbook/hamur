@@ -490,6 +490,7 @@ test("with traces on a client navigation is one trace report: navigate, chunk an
     await hooks.callHook("page:start", { name: "about" } as never, { startTime: 10 })
     await fetch("/_hamur/fn/abc123", { method: "POST", headers: { "x-a": "1" } })
     await fetch("http://x.dev/about/_payload.json")
+    await fetch("http://x.dev/about/_search/lang~3Den/_payload.json?_b=b1")
     await fetch("http://other.dev/_hamur/fn/zzz")
     clock = 150
     await hooks.callHook("page:finish", { name: "about" } as never, { startTime: 10, duration: 140 })
@@ -502,6 +503,7 @@ test("with traces on a client navigation is one trace report: navigate, chunk an
       ["navigate /about", trace, "b7ad6b7169203331"],
       ["handler abc123", trace, id],
       ["GET /about/_payload.json", trace, id],
+      ["GET /about/_search/lang~3Den/_payload.json", trace, id],
       ["chunk 0123456789abcdef.js", trace, id],
     ])
     expect(report!.spans[0]).toMatchObject({ start: 1_000_010, end: 1_000_150 })
@@ -509,6 +511,7 @@ test("with traces on a client navigation is one trace report: navigate, chunk an
     expect(sentHeaders.map((headers) => headers.get("traceparent"))).toEqual([
       `00-${trace}-${report!.spans[1]!.spanId}-01`,
       `00-${trace}-${report!.spans[2]!.spanId}-01`,
+      `00-${trace}-${report!.spans[3]!.spanId}-01`,
       null,
     ])
     expect(sentHeaders[0]!.get("x-a")).toBe("1")

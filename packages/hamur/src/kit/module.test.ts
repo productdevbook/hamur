@@ -8,7 +8,7 @@ import { existsSync } from "node:fs"
 import pkg from "../../package.json" with { type: "json" }
 import { build as buildCommand } from "../cli/commands/build.ts"
 import { info as infoCommand } from "../cli/commands/info.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const apps: FakeApp[] = []
 afterEach(async () => {

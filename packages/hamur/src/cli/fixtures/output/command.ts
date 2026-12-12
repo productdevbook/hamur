@@ -1,5 +1,5 @@
 import { buildLogger } from "../../../log/index.ts"
-import { diagnostic } from "../../../shared/diagnostics.ts"
+import { diagnostic } from "../../../shared/diagnostics/index.ts"
 import { createOutput, processIo } from "../../output.ts"
 import { detectReader, type OutputFormat } from "../../reader.ts"
 import { CliError } from "../../types.ts"

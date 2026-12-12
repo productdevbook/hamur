@@ -256,3 +256,34 @@ test("readPrerenderIndex answers undefined for a missing, corrupt or misshapen i
     pages: { "/": { cacheKey: "k", status: 200, files: ["index.html"], links: ["/a"] } },
   })
 })
+
+test("a page's query files are keyed by their own entries' cacheKey: a changed key, an added or a removed query renders the page again", async () => {
+  const keyed = globalThis as unknown as { __queryEntries: Array<{ lang?: string; cacheKey: string }> }
+  keyed.__queryEntries = [{ cacheKey: "1" }, { lang: "de", cacheKey: "1" }]
+  const { root } = await app(
+    {
+      "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+      "app/pages/blog/[slug].ts": `export default (params) => "<h1>post " + params.slug + "</h1>";`,
+      "app/pages/blog/[slug].load.ts": [
+        `export const searchKeys = ["lang"];`,
+        `export const entries = () => globalThis.__queryEntries.map(({ lang, cacheKey }) => ({ params: lang ? { slug: "a", lang } : { slug: "a" }, cacheKey }));`,
+        `export const load = ({ params, query }) => ({ slug: params.slug, lang: query.lang ?? null });`,
+      ].join("\n"),
+    },
+    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/"], cache: true, cacheKey: () => "v1" } };`,
+  )
+  const file = (lang: string) => Bun.file(join(root, `.output/public/blog/a/_search/lang~3D${lang}/_payload.json`))
+  expect((await generate(root)).count).toBe("Prerender: 2 rendered, 0 reused")
+  expect(await file("de").exists()).toBe(true)
+  expect((await generate(root)).count).toBe("Prerender: 0 rendered, 2 reused")
+  expect(await file("de").exists()).toBe(true)
+  keyed.__queryEntries = [{ cacheKey: "1" }, { lang: "de", cacheKey: "2" }]
+  expect((await generate(root)).count).toBe("Prerender: 1 rendered, 1 reused")
+  keyed.__queryEntries = [...keyed.__queryEntries, { lang: "fr", cacheKey: "1" }]
+  expect((await generate(root)).count).toBe("Prerender: 1 rendered, 1 reused")
+  expect(await file("fr").exists()).toBe(true)
+  keyed.__queryEntries = keyed.__queryEntries.slice(0, 2)
+  expect((await generate(root)).count).toBe("Prerender: 1 rendered, 1 reused")
+  expect(await file("fr").exists()).toBe(false)
+  expect(await file("de").exists()).toBe(true)
+})

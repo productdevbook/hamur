@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../../shared/diagnostics.ts"
+import { DiagnosticError } from "../../shared/diagnostics/index.ts"
 import { accessSync, constants, statSync } from "node:fs"
 import { delimiter, join } from "node:path"
 

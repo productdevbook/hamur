@@ -1,7 +1,9 @@
 import { notFound, type Entries, type Load } from 'hamur/app'
+import { frameworks } from '../../../../ui-showcase/src/site'
 import { frameworkOf } from '../../lib/code-blocks'
 import { loadPage, redirectOf, type PageData } from '../../lib/model'
 import { codeURL, extraEntries, pageOf, pages } from '../../lib/pages'
+import { hasWebExample, webFramework } from '../../lib/web'
 
 /** A showcase entry that is not a component of its own (`filterable-menu`) moves to its page. */
 export interface Redirect {
@@ -18,9 +20,23 @@ export type DocsPageData = PageData & {
   highlighted: Record<string, Record<string, string>>
 }
 
-/** Every component's page, and a page for each showcase entry that is not a component of its own, which moves to its example. */
-export const entries = (() =>
-  [...pages, ...extraEntries].map((page) => ({ component: page.id }))) satisfies Entries
+/** The page reads `?framework=` only, so a link with it reads the file the build wrote for that framework. */
+export const searchKeys = ['framework']
+
+/**
+ * Every component's page in each library it shows, Web where it has a web example, and a page for each
+ * showcase entry that is not a component of its own, which moves to its example.
+ */
+export const entries = (() => [
+  ...pages.flatMap((page) => [
+    { component: page.id },
+    ...[...frameworks, ...(hasWebExample(page.file) ? [webFramework] : [])].map(({ id }) => ({
+      component: page.id,
+      framework: id,
+    })),
+  ]),
+  ...extraEntries.map((page) => ({ component: page.id })),
+]) satisfies Entries
 export const dynamicParams = false
 
 export const load = (async ({ params, query, fetch }): Promise<DocsPageData | Redirect> => {

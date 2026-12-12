@@ -5,7 +5,7 @@ import { fakeRedis } from "../../../../tests/utils/fake-redis.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { buildServer } from "../build/server.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { redis as redisMount } from "../storage/index.ts"
 
 const LOAD_TIMEOUT = 60_000

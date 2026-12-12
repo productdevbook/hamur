@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { isActionFailure } from "../app/action.ts"
 import { createError, isHamurError, type HamurError } from "../app/error.ts"
 import { isRedirect } from "../app/redirect.ts"

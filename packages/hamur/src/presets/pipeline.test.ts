@@ -3,7 +3,7 @@ import { createApp, linkPackages, serveOutput, type ServedOutput, type FakeApp }
 import { COMPOSED_APP, DELEGATING_APP, pipelineConfig, ROUTE_RULES_WARNING } from "../../../../tests/utils/pipeline.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const LOAD_TIMEOUT = 120_000
 

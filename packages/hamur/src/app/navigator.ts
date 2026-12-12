@@ -1,3 +1,4 @@
+import { narrowSearch } from "../shared/payload-key.ts"
 import { layoutRenderKey, ROOT_RENDER_KEY } from "../shared/render-keys.ts"
 import type { AdapterClientEntry, Payload, RenderTree, ResolvedRoute } from "../adapter/types.ts"
 import { reloadsOnNavigate } from "./app-update.ts"
@@ -91,12 +92,8 @@ import { noteBlocked } from "./dev-warn.ts"
 import { timed, timedEnd } from "./timing.ts"
 import { createRouteContextValues, RouteContextUnavailableError, type RouteContextValues } from "./route-context.ts"
 import {
-  canAutoPrefetch,
   createDataCache,
   createHeldPayloads,
-  createPrefetchQueue,
-  prefetchDelayOf,
-  prefetchMode,
   VISIBLE_DATA_LIMIT,
   type PrefetchOptions,
   type PrefetchResult,
@@ -183,7 +180,6 @@ import {
   DEFAULT_APP_ID,
   historyField,
   nearestRoot,
-  nodePath,
   scopedApp,
 } from "../shared/app-id.ts"
 import type { RouterOptions } from "./router-options.ts"
@@ -227,6 +223,7 @@ import type { ShowIntercept } from "./navigator-intercept.ts"
 import type { ShowPending } from "./navigator-pending.ts"
 import { createScrollFocus } from "./navigator-scroll-focus.ts"
 import { createForms } from "./navigator-forms.ts"
+import { createPrefetch } from "./navigator-prefetch.ts"
 import type { KeepAlive } from "./keepalive.ts"
 import { KEEP_ALIVE_BASE, type KeepAliveOption } from "./keepalive-key.ts"
 import { cspNonce, linkTakesNonce, setAssetAttributes, type AssetAttributes } from "../shared/csp.ts"
@@ -788,16 +785,6 @@ function ownParams(record: LazyRoute): string[] {
 /** Layout records, whose loader sees every param of the page, not the params of a path of its own. */
 const everyParam = new WeakSet<LazyRoute>()
 
-/** `search` with only `keys`, sorted by key, each key's values in URL order. */
-function narrowSearch(search: string, keys: Iterable<string>): string {
-  const wanted = new Set(keys)
-  const query = new URLSearchParams(search)
-  for (const key of [...new Set(query.keys())]) if (!wanted.has(key)) query.delete(key)
-  query.sort()
-  const text = query.toString()
-  return text ? `?${text}` : ""
-}
-
 /**
  * What a route's data was loaded for, the values of the params and query keys its run read (`reads`) and the names of
  * all of them, since a run that only asked for a name (`in`, `Object.keys`) recorded nothing; without a record,
@@ -1098,12 +1085,78 @@ export function createNavigator({
       : undefined
   if (dom && paths.payloads) whenAppReady(app, () => void readPayloadList())
 
-  /** The payload file a server preset's page at `url` is read from instead of running its `load`; none for a URL with a query or in preview mode. A promise only while `_payloads.json` is on its way. */
-  function payloadSource(url: URL, path: string): string | undefined | Promise<string | undefined> {
-    if (isPrerenderedData() || url.search || isPreviewMode(app)) return undefined
-    if (hasPayloadFile(path, paths, listed)) return payloadURL(baseURL, path)
+  /**
+   * Whether route middleware applies to `chain`, which sees the whole query: a module's global middleware or a page's
+   * `meta.middleware`, as `narrowedSearch` reads it; `undefined` while a page's module is not loaded.
+   */
+  function middlewareApplies(chain: LazyRoute[]): boolean | undefined {
+    if (middleware.length) return true
+    const modules = chain.filter((record) => !isLayoutRecord(record)).map((record) => shownPages.get(record))
+    if (modules.some((mod) => mod === undefined)) return undefined
+    return modules.some((mod) => metaOf(mod!).middleware !== undefined)
+  }
+
+  /**
+   * The query of the payload key of the page at `search` whose chain is `chain`: the union of the `searchKeys` of every layout
+   * loader and every loader of the chain, narrowed from `search`, or the whole query sorted when route middleware applies
+   * (`whole`); `undefined` when one declares none and `search` is not empty.
+   */
+  function payloadQuery(search: string, chain: LazyRoute[], whole: boolean): string | undefined {
+    const loaders = [
+      ...layoutRecords.values(),
+      ...chain.filter((record) => record.hasLoader && !isLayoutRecord(record)),
+    ]
+    if (loaders.some((record) => !record.searchKeys)) return search ? undefined : ""
+    const keys = whole ? new URLSearchParams(search).keys() : loaders.flatMap((record) => [...record.searchKeys!])
+    return narrowSearch(search, keys).slice(1)
+  }
+
+  /** A file's `$async` entries are the build's answer for the URL only when it has no query key beyond its payload key's, since a handler may read any key. */
+  function primesAsync(url: URL, chain: LazyRoute[]): boolean {
+    const own = new URLSearchParams(payloadQuery(url.search, chain, middlewareApplies(chain) === true))
+    return [...new URLSearchParams(url.search).keys()].every((key) => own.has(key))
+  }
+
+  /**
+   * A navigation to `url` reads its payload file: another path, another key's query, or the same key while the data on screen is
+   * the build's; the same key over data loaded here keeps that data. Unknown middleware leaves it to `payloadSource`.
+   */
+  function otherFile(url: URL, chain: LazyRoute[]): boolean {
+    const at = rendered.indexOf("?")
+    if ((at < 0 ? rendered : rendered.slice(0, at)) !== url.pathname) return true
+    const whole = middlewareApplies(chain)
+    if (whole === undefined) return true
+    const query = payloadQuery(url.search, chain, whole)
+    if (query === undefined) return false
+    return fileRoutes.size > 0 || query !== payloadQuery(at < 0 ? "" : rendered.slice(at), chain, whole)
+  }
+
+  /**
+   * The payload file a server preset's page at `url` is read from instead of running its `load`; none without a payload key or in
+   * preview mode. A promise only while `_payloads.json` or, for a URL with a query, the page's module is on its way.
+   */
+  function payloadSource(
+    url: URL,
+    match: NonNullable<ReturnType<typeof matchPath>>,
+  ): string | undefined | Promise<string | undefined> {
+    if (isPrerenderedData() || isPreviewMode(app)) return undefined
+    const whole = middlewareApplies(match.chain)
+    if (whole === undefined && url.search)
+      return loadModules(
+        match.chain.filter((record) => !isLayoutRecord(record)),
+        false,
+      ).then(
+        () => (middlewareApplies(match.chain) === undefined ? undefined : payloadSource(url, match)),
+        () => undefined,
+      )
+    const query = payloadQuery(url.search, match.chain, whole === true)
+    if (query === undefined) return undefined
+    const { path } = match
+    if (hasPayloadFile(path, paths, listed, query)) return payloadURL(baseURL, path, query)
     const list = listed ? undefined : readPayloadList()
-    return list?.then((found) => (hasPayloadFile(path, paths, found) ? payloadURL(baseURL, path) : undefined))
+    return list?.then((found) =>
+      hasPayloadFile(path, paths, found, query) ? payloadURL(baseURL, path, query) : undefined,
+    )
   }
 
   /** `request`, waited out offline when `experimental.offlineRetry` is on. */
@@ -1177,52 +1230,6 @@ export function createNavigator({
     })
   }
   const sharedPrefetches = new Map<string, { page: string; held: Record<string, unknown>; run: AbortController }>()
-  /** The target of an anchor's `href`; under the hash history `#/about` is the app path `/about`. */
-  const anchorTarget = (href: string) => (hashed && href.startsWith("#/") ? withBase(href.slice(1), baseURL) : href)
-  const prefetchedMarks = new WeakMap<Element, { href: string; classes: string[] }>()
-  let hrefWatch: MutationObserver | undefined
-  function unmarkPrefetched(anchor: Element): void {
-    const mark = prefetchedMarks.get(anchor)
-    if (!mark) return
-    prefetchedMarks.delete(anchor)
-    anchor.classList.remove(...mark.classes)
-  }
-  /** Prefetches an anchor's target and adds its `data-hamur-prefetched-class` classes once it loaded, for as long as its `href` stays the same. */
-  async function prefetchAnchor(
-    anchor: Element,
-    href: string,
-    options: PrefetchOptions,
-    visible = false,
-  ): Promise<void> {
-    const result = await prefetch(anchorTarget(href), options, anchor.hasAttribute("data-hamur-reload"), visible)
-    const wanted = anchor.getAttribute("data-hamur-prefetched-class")?.split(/\s+/).filter(Boolean)
-    if (
-      !wanted?.length ||
-      (result.type !== "loaded" && result.type !== "chunks") ||
-      anchor.getAttribute("href") !== href
-    )
-      return
-    const added = wanted.filter((token) => !anchor.classList.contains(token))
-    anchor.classList.add(...added)
-    prefetchedMarks.set(anchor, { href, classes: [...(prefetchedMarks.get(anchor)?.classes ?? []), ...added] })
-    if (hrefWatch || !dom || typeof MutationObserver === "undefined" || !document.body) return
-    hrefWatch = new MutationObserver((records) => {
-      for (const { target } of records) {
-        const mark = prefetchedMarks.get(target as Element)
-        if (mark && (target as Element).getAttribute("href") !== mark.href) unmarkPrefetched(target as Element)
-      }
-    })
-    hrefWatch.observe(document.body, { attributes: true, attributeFilter: ["href"], subtree: true })
-    cleanups.push(() => hrefWatch?.disconnect())
-  }
-  let visibleStarted: (anchor: Element) => void = noop
-  const visibleQueue = createPrefetchQueue<Element>(async (anchor) => {
-    visibleStarted(anchor)
-    const href = anchor.getAttribute("href")
-    if (href) await prefetchAnchor(anchor, href, { data: false }, true)
-  })
-  const chunkGraphPrefetch = () =>
-    (globalThis as unknown as Record<string, (() => void) | undefined>)[appGlobal("_prefetch", appId)]
   /**
    * Preloads the render imports of the routes `chain` names and the app root, and of `layout` when the page on screen shows another.
    * Until a navigation has rendered, the layout on screen of a resumed page never ran in the browser, so it is preloaded too.
@@ -1241,23 +1248,6 @@ export function createNavigator({
       ])
     if (layout !== undefined && (!layoutRendered || layout !== shown)) render([layoutRenderKey(layout)])
   }
-  let chunkScan = false
-  const chunkQueue = createPrefetchQueue<true>(async () => {
-    chunkScan = false
-    chunkGraphPrefetch()?.()
-  })
-  /** Once the page on screen has mounted or navigated, adds the `prefetch` links of the dynamic imports of its chunks at idle time. */
-  function prefetchChunkGraph(): void {
-    if (!dom || chunkScan || destroyed || !chunkGraphPrefetch() || !autoPrefetch()) return
-    chunkScan = true
-    chunkQueue.add(true)
-  }
-  const hoverTimers = new Map<Element, ReturnType<typeof setTimeout>>()
-  function clearHoverTimers(): void {
-    for (const timer of hoverTimers.values()) clearTimeout(timer)
-    hoverTimers.clear()
-  }
-  let observeAgain: (anchors: Element[]) => void = () => {}
   let dropped: Element[] = []
   const cleanups: Array<() => void> = []
   const roots = scoped && dom ? appRoots() : undefined
@@ -1265,6 +1255,24 @@ export function createNavigator({
     roots.add(root)
     cleanups.push(() => roots.delete(root))
   }
+  const { visibleQueue, chunkQueue, hoverTimers, clearHoverTimers, prefetchChunkGraph, observeAgain, watchLinks } =
+    createPrefetch({
+      dom,
+      hashed,
+      baseURL,
+      root,
+      roots,
+      appId,
+      dataPrefetch,
+      cleanups,
+      prefetch,
+      listen,
+      anchorOf,
+      speculated,
+      get destroyed() {
+        return destroyed
+      },
+    })
 
   let state: NavigationState = { state: "idle", pending: false }
   /** `pending` was read through `get()`; never reset, as a page that read it once may show it again. */
@@ -3362,8 +3370,8 @@ export function createNavigator({
     }
     if (stale()) return
     let payloadPath =
-      reuse && !caught.failure && !options.refresh?.length && rendered.split("?", 1)[0] !== url.pathname
-        ? await payloadSource(url, match.path)
+      reuse && !caught.failure && !options.refresh?.length && otherFile(url, match.chain)
+        ? await payloadSource(url, match)
         : undefined
     if (stale()) return
     const times = cacheTimes(route.meta)
@@ -3724,8 +3732,10 @@ export function createNavigator({
     }
     if (file) {
       // State outlives the page, so the build's is left out and `useState` runs its `init` here.
-      hydratingFor = id
-      app.asyncData?.prime(data.async ?? {})
+      if (primesAsync(url, match.chain)) {
+        hydratingFor = id
+        app.asyncData?.prime(data.async ?? {})
+      }
     } else if (fromFile) {
       for (const [name, value] of Object.entries(data.state ?? {})) if (!app.state.has(name)) app.state.set(name, value)
       if (app.asyncData) {
@@ -4003,7 +4013,7 @@ export function createNavigator({
       ? undefined
       : isPrerenderedData()
         ? payloadURL(baseURL, match.path)
-        : payloadSource(url, match.path)
+        : payloadSource(url, match)
     let payloadPath = source instanceof Promise ? await source : source
     if (payloadPath !== undefined && visible && !heldPayloads.has(payloadPath)) {
       if (visibleFiles < VISIBLE_DATA_LIMIT) visibleFiles++
@@ -4680,7 +4690,7 @@ export function createNavigator({
     if (!loaders.some((record) => record.hasLoader)) return true
     if (pageOf(url.href) === rendered) return false
     if (isPrerenderedData()) return heldPayloads.ready(payloadURL(baseURL, match.path))
-    const file = rendered.split("?", 1)[0] !== url.pathname ? payloadSource(url, match.path) : undefined
+    const file = otherFile(url, match.chain) ? payloadSource(url, match) : undefined
     if (file instanceof Promise) return false
     if (loaders.some((record) => marks.has(record.name) || dirty.has(record.name))) return false
     if (file !== undefined && heldPayloads.ready(file)) return true
@@ -5029,120 +5039,7 @@ export function createNavigator({
     cleanups.push(() => removeEventListener("scroll", onScroll))
   }
 
-  const autoPrefetch = () =>
-    canAutoPrefetch(
-      (globalThis.navigator as { connection?: { saveData?: boolean; effectiveType?: string } } | undefined)?.connection,
-    )
-  let pressed: Element | undefined
-  let hoverPrefetched: Element | undefined
-  const onHover = (event: Event) => {
-    const anchor = anchorOf(event)
-    const href = anchor?.getAttribute("href")
-    const mode = anchor && linkOption(anchor, "data-hamur-prefetch")
-    if (
-      !href ||
-      mode == null ||
-      !prefetchMode(mode).hover ||
-      hoverTimers.has(anchor!) ||
-      speculated(anchor!) ||
-      !autoPrefetch()
-    )
-      return
-    const delay = prefetchDelayOf(linkOption(anchor!, "data-hamur-prefetch-delay"))
-    if (!delay) {
-      hoverPrefetched = anchor!
-      return void prefetchAnchor(anchor!, href, { data: dataPrefetch })
-    }
-    hoverTimers.set(
-      anchor!,
-      setTimeout(() => {
-        hoverTimers.delete(anchor!)
-        if (!anchor!.isConnected || anchor!.getAttribute("href") !== href) return
-        hoverPrefetched = anchor!
-        void prefetchAnchor(anchor!, href, { data: dataPrefetch })
-      }, delay),
-    )
-  }
-  const onLeave = (event: Event) => {
-    const anchor = anchorOf(event)
-    const timer = anchor && hoverTimers.get(anchor)
-    if (timer === undefined) return
-    const next = (event as MouseEvent).relatedTarget as Node | null
-    if (next && typeof anchor!.contains === "function" && anchor!.contains(next)) return
-    clearTimeout(timer)
-    hoverTimers.delete(anchor!)
-  }
-  listen("mouseover", onHover)
-  listen("focusin", (event) => void (anchorOf(event) === pressed || onHover(event)))
-  listen("mouseout", onLeave)
-  listen("focusout", onLeave)
-  // A press focuses the link it is over; the hover has prefetched it, and a second request can only repeat a refused answer before the click.
-  listen("mousedown", (event) => void (pressed = anchorOf(event)))
-  listen("mouseup", () => void (pressed = undefined))
-  cleanups.push(clearHoverTimers)
-  // tap predicts the click about 100 ms later and fetches what it would, so canAutoPrefetch does not hold it back; a link the hover prefetched is not asked again.
-  const onTap = (event: Event) => {
-    const anchor = anchorOf(event)
-    const href = anchor?.getAttribute("href")
-    const mode = anchor && linkOption(anchor, "data-hamur-prefetch")
-    if (href && mode != null && prefetchMode(mode).tap && anchor !== hoverPrefetched && !speculated(anchor!))
-      void prefetchAnchor(anchor!, href, { data: dataPrefetch })
-  }
-  listen(typeof PointerEvent === "function" ? "pointerdown" : "touchstart", onTap)
-
-  if (dom && dataPrefetch && typeof IntersectionObserver !== "undefined") {
-    const seen = new WeakSet<Element>()
-    const queue = (anchor: Element) => {
-      if (anchor.getAttribute("href") && !speculated(anchor) && autoPrefetch()) visibleQueue.add(anchor)
-    }
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        visibleQueue.remove(entry.target)
-        if (entry.isIntersecting) queue(entry.target)
-      }
-    })
-    visibleStarted = (anchor) => observer.unobserve(anchor)
-    const scan = (within: ParentNode) => {
-      for (const anchor of within.querySelectorAll<HTMLAnchorElement>(
-        "a[data-hamur-prefetch], [data-hamur-prefetch] a[href]",
-      )) {
-        if (seen.has(anchor) || (roots && nearestRoot(nodePath(anchor), roots) !== root)) continue
-        const mode = prefetchMode(linkOption(anchor, "data-hamur-prefetch"))
-        if (!mode.render && !mode.visible) continue
-        seen.add(anchor)
-        if (mode.render) queue(anchor)
-        else observer.observe(anchor)
-      }
-    }
-    const scope = roots ? root : document
-    scan(scope)
-    observeAgain = (anchors) => {
-      for (const anchor of anchors) {
-        if (!anchor.isConnected) continue
-        if (prefetchMode(linkOption(anchor, "data-hamur-prefetch")).render) queue(anchor)
-        else {
-          observer.unobserve(anchor)
-          observer.observe(anchor)
-        }
-      }
-    }
-    let scanning = false
-    let closed = false
-    const mutations = new MutationObserver(() => {
-      if (scanning) return
-      scanning = true
-      requestAnimationFrame(() => {
-        scanning = false
-        if (!closed) scan(scope)
-      })
-    })
-    mutations.observe(roots ? root : document.body, { childList: true, subtree: true })
-    cleanups.push(() => {
-      closed = true
-      observer.disconnect()
-      mutations.disconnect()
-    })
-  }
+  watchLinks()
 
   const errorStore: ErrorStore = {
     get: () => errorValue,

@@ -1,0 +1,18 @@
+{
+  "packages/adapter-angular/src/compile.ts": [
+    {
+      "message": "`${shown(setup.rootDir, file)}: cannot be read`",
+      "reason": "fault"
+    },
+    {
+      "message": "`${shown(ctx.rootDir, id)}: the Angular program emitted nothing for the generated module`",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-angular/src/runtime/client.ts": [
+    {
+      "message": "update() called before hydrate() or mount()",
+      "reason": "fault"
+    }
+  ]
+}

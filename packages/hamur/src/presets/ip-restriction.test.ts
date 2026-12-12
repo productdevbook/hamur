@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { createApp, serveOutput, type ServedOutput, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const files = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
@@ -65,6 +65,7 @@ for (const runtime of ["bun", "node"] as const) {
           "/admin/",
           "/admin/index.html",
           "/admin/_payload.json",
+          "/admin/_search/lang~3Den/_payload.json",
           "/admin/secret.txt",
           "/admin/api",
         ]) {

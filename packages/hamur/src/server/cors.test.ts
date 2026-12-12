@@ -2,7 +2,7 @@ import { describe, expect, spyOn, test } from "bun:test"
 import { handleCors, type CorsOptions } from "./cors.ts"
 import { createEvent } from "./event.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 function event(method: string, headers: Record<string, string> = {}) {
   return createEvent(new Request("https://api.example.com/x", { method, headers }))

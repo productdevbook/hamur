@@ -12,7 +12,7 @@ import type { StandardJSONSchemaV1, StandardSchemaV1 } from "../standard-schema.
 import type { McpPromptMessage } from "./protocol.ts"
 import { installMcp } from "./endpoint.ts"
 import { MCP_PROTOCOL_VERSIONS } from "./protocol.ts"
-import { diagnostic } from "../../shared/diagnostics.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 type Schema = StandardSchemaV1 & StandardJSONSchemaV1
 

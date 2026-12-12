@@ -8,7 +8,7 @@ import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
 import { buildServer } from "./server.ts"
 import { doorTable } from "./functions.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const LOAD_TIMEOUT = 60_000
 const apps: FakeApp[] = []
