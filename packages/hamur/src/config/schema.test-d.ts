@@ -10,7 +10,7 @@ export type DeclaredOnce = [
   Expect<Equal<keyof NonNullable<HamurConfig["app"]>, keyof typeof APP_CONFIG>>,
   Expect<Equal<keyof ResolvedConfig["app"], keyof typeof APP_CONFIG>>,
   Expect<Equal<Exclude<keyof HamurConfig, keyof HamurModuleOptions | `$${string}`>, (typeof CONFIG_KEYS)[number]>>,
-  Expect<Equal<NonNullable<HamurConfig["app"]>["trailingSlash"], TrailingSlash>>,
+  Expect<Equal<Pick<NonNullable<HamurConfig["app"]>, "trailingSlash">, { trailingSlash?: TrailingSlash }>>,
   Expect<Equal<ResolvedConfig["app"]["trailingSlash"], TrailingSlash>>,
   Expect<Equal<ResolvedConfig["app"]["origin"], string | undefined>>,
 ]
