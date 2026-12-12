@@ -62,7 +62,7 @@ async function buildExample(name: string, overrides: Record<string, unknown> = {
 afterAll(() => Promise.all(roots.map((root) => rm(root, { recursive: true, force: true }))))
 
 describe("<library>-basic", () => {
-  for (const library of ["react", "vue", "preact", "svelte", "solid", "html"]) {
+  for (const library of ["react", "vue", "preact", "svelte", "solid", "qwik", "html"]) {
     test(`${library}: builds, renders the pages and answers the API route`, async () => {
       const app = await buildExample(`${library}-basic`)
 
