@@ -507,12 +507,20 @@ export async function devPlayground(library: string, prepare?: (root: string) =>
 
 let chrome: Promise<Chrome> | undefined
 
-/** Stops Chrome and every server; the preload's `afterAll`. */
+/** Stops Chrome beside every server, so a slow server stop does not hold Chrome; the preload's `afterAll`. */
 export async function stopAll(): Promise<void> {
-  await Promise.all([...running].map((started) => started.stop()))
-  previews.clear()
-  if (chrome) await (await chrome.catch(() => undefined))?.close()
+  const browser = chrome
   chrome = undefined
+  const results = await Promise.allSettled([
+    browser?.then(
+      (started) => started.close(),
+      () => {},
+    ),
+    ...[...running].map((started) => started.stop()),
+  ])
+  previews.clear()
+  const failed = results.find((result) => result.status === "rejected")
+  if (failed) throw failed.reason
 }
 
 export interface ConsoleEntry {
