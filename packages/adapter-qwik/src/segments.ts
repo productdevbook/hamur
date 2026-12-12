@@ -19,6 +19,7 @@ import {
 } from "./build-state.ts"
 import type { QwikSymbolManifest } from "./manifest.ts"
 import { SEGMENT, segmentPath } from "./optimize.ts"
+import { renderEdges } from "./render-edges.ts"
 
 const NAMESPACE = "hamur-qwik"
 const DEV_MODULE = join(import.meta.dir, "dev.ts")
@@ -74,39 +75,13 @@ export function symbolMapping(
   return { manifestHash: manifestHashOf(mapping), mapping }
 }
 
-/** The `$` functions whose segments run while Qwik renders a component in the browser, before the paint. */
-export const RENDER_CONTEXTS: ReadonlySet<string> = new Set([
-  "component$",
-  "useTask$",
-  "useComputed$",
-  "createComputed$",
-  "useResource$",
-  "useSerializer$",
-  "useStyles$",
-  "useStylesScoped$",
-])
+export { RENDER_CONTEXTS } from "./render-edges.ts"
 
-/**
- * `Adapter.renderImports`: each render segment of the client graph under the module that holds its `qrl(() => import(…))`, the file
- * it was cut from or the segment it was cut from, by the metafile's `inputs` keys.
- */
+/** `Adapter.renderImports`: `renderEdges` of the production client build whose segments are in the metafile. */
 export function renderImports({ metafile, cwd }: RenderImportsInput): Record<string, string[]> {
-  const keyOf = new Map(Object.keys(metafile.inputs).map((key) => [resolve(cwd, key), key]))
-  const state = builtClients().find((candidate) => [...candidate.segments.keys()].some((path) => keyOf.has(path)))
-  if (!state) return {}
-  const pathOf = new Map([...state.segments].map(([path, segment]) => [segment.symbol, path]))
-  const found = new Map<string, Set<string>>()
-  for (const [path, segment] of state.segments) {
-    if (segment.ctxKind !== "function" || !RENDER_CONTEXTS.has(segment.ctxName)) continue
-    const key = keyOf.get(path)
-    const holder = segment.parent === null ? segment.file : pathOf.get(segment.parent)
-    const importer = holder === undefined ? undefined : keyOf.get(holder)
-    if (key === undefined || importer === undefined) continue
-    const targets = found.get(importer) ?? new Set<string>()
-    targets.add(key)
-    found.set(importer, targets)
-  }
-  return Object.fromEntries([...found].map(([importer, targets]) => [importer, [...targets].sort()]))
+  const inputs = new Set(Object.keys(metafile.inputs).map((key) => resolve(cwd, key)))
+  const state = builtClients().find((candidate) => [...candidate.segments.keys()].some((path) => inputs.has(path)))
+  return state ? renderEdges(state.segments, state.files, metafile, cwd) : {}
 }
 
 function manifestModule(ctx: AdapterBuildContext): string {

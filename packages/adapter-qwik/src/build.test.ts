@@ -114,7 +114,7 @@ test("a default-exported component$ gets the segment <file>_<folder>_component_<
   ).toBe(true)
 })
 
-test("renderImports maps the page to its render segment and the child's file to the child's, and lists no onClick$ segment", () => {
+test("renderImports maps the page to its render segment and that segment to the child it imports by name, and lists no onClick$ segment", () => {
   const imports = renderImports({ metafile: clientMeta, cwd: process.cwd() })
   const keyOf = (path: string) => Object.keys(clientMeta.inputs).find((key) => resolve(process.cwd(), key) === path)
   const all = [...(builtClient(buildDir)?.segments ?? [])]
@@ -124,7 +124,9 @@ test("renderImports maps the page to its render segment and the child's file to 
   const fileOf = (origin: string) => keyOf(all.find(([, segment]) => segment.origin === origin)![1].file)!
   expect(render("app/pages/index.tsx")).toHaveLength(1)
   expect(imports[fileOf("app/pages/index.tsx")]).toEqual(render("app/pages/index.tsx"))
-  expect(imports[fileOf("app/pages/_Editor.tsx")]).toEqual(render("app/pages/_Editor.tsx"))
+  expect(render("app/pages/_Editor.tsx")).toHaveLength(1)
+  expect(imports[render("app/pages/index.tsx")[0]!]).toContain(render("app/pages/_Editor.tsx")[0]!)
+  expect(imports[fileOf("app/pages/_Editor.tsx")]).toBeUndefined()
   const clicks = of("app/pages/index.tsx", (segment) => segment.ctxKind === "eventHandler")
   expect(clicks.length).toBeGreaterThan(0)
   const listed = Object.values(imports).flat()
