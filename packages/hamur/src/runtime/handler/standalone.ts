@@ -1,0 +1,295 @@
+import type { AdapterServerEntry, Payload, RenderContext, RenderResult, RenderTree } from "../../adapter/types.ts"
+import type { AppConfigs, AppContext } from "../../app/app.ts"
+import type { AppHooks } from "../../app/hooks.ts"
+import type { Manifest } from "../../build/context.ts"
+import type { Hooks } from "../../hooks/index.ts"
+import type { ErrorPhase, ErrorReporter } from "../../server/error-context.ts"
+import type { HamurEvent } from "../../server/event.ts"
+import type { ServerHooks } from "../../server/plugin.ts"
+import type { SiteConfig } from "../../shared/site.ts"
+import type { ErrorPageProps, HamurError } from "../../app/error.ts"
+import { createHead, withoutPrehydrate, type Head, type HeadRender } from "../../app/head.ts"
+import { sealResponse, unsealResponse } from "../../app/response.ts"
+import { errorRoute } from "../../app/routes.ts"
+import { requestNonce } from "../../server/csp.ts"
+import { isDraftRequest } from "../../server/draft.ts"
+import { taintCheck } from "../../server/taint.ts"
+import { isPrerender, type RedirectPageProps } from "../../shared/prerender.ts"
+import { chunkClosure } from "../chunk-closure.ts"
+import { withCspMeta } from "../csp.ts"
+import {
+  assetTags,
+  entryScript,
+  envScript,
+  stylePreloads,
+  withImportMap,
+  type RenderHtmlParts,
+  type Subresources,
+} from "../document.ts"
+import { placePrehydrate } from "../prehydrate.ts"
+import { recordingHead, type ServerComponentModule } from "../server-components.ts"
+
+export type DocumentPolicy = { header?: [string, string]; meta?: string; recorded?: ReadonlySet<string>; path: string }
+
+/**
+ * What a page of one component rendered outside the page tree reads: a server-only component or a server island, the
+ * error page and `app/redirect.<ext>`. It sets the payload of a `renderPage` request and marks the event sent.
+ */
+export interface StandaloneContext {
+  scripts: boolean
+  dev: boolean
+  appId: string
+  env: Record<string, unknown> | undefined
+  manifest: Manifest
+  redirectPage: unknown
+  importMap: string
+  subresources: Subresources
+  deploymentField: { deploymentId?: string }
+  baseField: { baseURL?: string }
+  hooks: Hooks<ServerHooks & AppHooks>
+  /** The requests of `renderPage`. */
+  pageAsks: WeakMap<HamurEvent, { payload?: Payload }>
+  apps: WeakMap<HamurEvent, AppContext>
+  sent: WeakSet<HamurEvent>
+  adapter: AdapterServerEntry
+  renderBase: string
+  href: RenderContext["href"]
+  configsOf: (event: HamurEvent) => { config: AppConfigs }
+  buildIdField: () => Promise<{ buildId?: string }>
+  routesField: (url: URL) => { routes?: unknown[] }
+  appPathField: (url: URL) => { path?: string }
+  originField: () => { origin?: string }
+  siteOf: (event: HamurEvent) => SiteConfig | undefined
+  createRequestHead: (site: SiteConfig | undefined, nonce?: string, error?: HamurError, url?: URL) => Head
+  setupApp: (event: HamurEvent, head?: Head) => Promise<AppContext>
+  report: (raw: unknown, event: HamurEvent, phase: ErrorPhase, options?: Parameters<ErrorReporter>[3]) => Promise<void>
+  documentMode: (event: HamurEvent, cached: boolean) => "nonce" | "hash" | undefined
+  documentPolicy: (
+    event: HamurEvent,
+    mode: "nonce" | "hash",
+    nonce: string | undefined,
+    head: HeadRender,
+    adapterHashes: readonly string[],
+    bare: boolean,
+    path: string,
+    assets: { entry: string; js: string[] },
+  ) => Promise<DocumentPolicy>
+  documentTags: (event: HamurEvent, head: string[], nonce: string | undefined, bare?: boolean) => string[]
+  withGraph: <T extends { js: string[] }>(assets: T) => T
+  minifyBody: (html: string) => string
+  payloadTag: (event: HamurEvent, url: URL, payload: unknown, nonce: string | undefined, app?: AppContext) => string
+  lateSignedCookie: (url: URL) => (name: string) => void
+  ignoredWrite: (url: URL) => (message: string) => void
+  writeDecisions: (app: AppContext, event: HamurEvent) => void
+  respond: (
+    result: RenderResult,
+    parts: RenderHtmlParts,
+    status: number,
+    extra?: Headers,
+    text?: string,
+    tail?: () => string,
+    policy?: DocumentPolicy,
+  ) => Promise<Response>
+}
+
+/** The HTML and head of a server-only component or a server island rendered alone. */
+export async function renderIsolated(
+  context: StandaloneContext,
+  event: HamurEvent,
+  id: string,
+  module: ServerComponentModule,
+  props: Record<string, unknown>,
+) {
+  const { apps, setupApp, adapter, configsOf, renderBase, href, ignoredWrite } = context
+  const url = new URL(event.request.url)
+  const route = errorRoute(url)
+  route.meta.scripts = false
+  const recorded = recordingHead(createHead())
+  const app = apps.get(event) ?? (await setupApp(event, createHead()))
+  app.head = recorded.head
+  unsealResponse(app)
+  const result = await adapter.render({
+    url,
+    route,
+    tree: { components: [{ id, component: module.default, props }] },
+    payload: { route: route.name, data: {}, state: {}, config: configsOf(event).config, serverRendered: true },
+    head: recorded.head,
+    app,
+    stream: false,
+    baseURL: renderBase,
+    href,
+  })
+  await app.cookies?.flush?.()
+  sealResponse(app, ignoredWrite(url))
+  const html = typeof result.body === "string" ? result.body : await new Response(result.body).text()
+  return { html, head: recorded.input() }
+}
+
+export interface StandalonePage {
+  tree: RenderTree
+  /** The error the page shows: its title and site head. */
+  error?: HamurError
+  /** `payload.error`. */
+  props?: ErrorPageProps
+  status: number
+  statusText?: string
+  /** No payload, no environment and no entry script: the page never hydrates. */
+  bare?: boolean
+}
+
+/** A page that is one component, no layout and no app root; the error page and `app/redirect.<ext>`. */
+export async function standaloneResponse(
+  context: StandaloneContext,
+  url: URL,
+  event: HamurEvent,
+  page: StandalonePage,
+): Promise<Response> {
+  const {
+    scripts,
+    dev,
+    appId,
+    env,
+    manifest,
+    importMap,
+    subresources,
+    deploymentField,
+    baseField,
+    hooks,
+    pageAsks,
+    apps,
+    sent,
+    adapter,
+    renderBase,
+    href,
+    configsOf,
+    buildIdField,
+    routesField,
+    appPathField,
+    originField,
+    siteOf,
+    createRequestHead,
+    setupApp,
+    report,
+    documentMode,
+    documentPolicy,
+    documentTags,
+    withGraph,
+    minifyBody,
+    payloadTag,
+    lateSignedCookie,
+    ignoredWrite,
+    writeDecisions,
+    respond,
+  } = context
+  const { error } = page
+  const scripted = scripts && !page.bare
+  const route = errorRoute(url)
+  if (!scripted) route.meta.scripts = false
+  const payload: Payload = {
+    route: route.name,
+    data: {},
+    state: {},
+    config: configsOf(event).config,
+    serverRendered: true,
+    ...(page.props ? { error: page.props } : {}),
+    ...(isPrerender(event.request) ? { prerendered: true } : {}),
+    ...(isDraftRequest(event) ? { draft: true } : {}),
+    ...(await buildIdField()),
+    ...deploymentField,
+    ...routesField(url),
+    ...appPathField(url),
+    ...baseField,
+    ...originField(),
+  }
+  const asked = pageAsks.get(event)
+  if (asked) asked.payload = payload
+  const mode = documentMode(event, false)
+  const nonce = requestNonce(event)
+  const scriptHashes: string[] | undefined = mode === "hash" ? [] : undefined
+  const requestHead = createRequestHead(siteOf(event), nonce, error, url)
+  const app = apps.get(event) ?? (await setupApp(event, requestHead))
+  app.head = requestHead
+  if (error)
+    await app.hooks
+      .callHook("page:error", error)
+      .catch((hookError) => report(hookError, event, "hook", { handled: false }))
+  unsealResponse(app)
+  const rendered = await adapter.render({
+    url,
+    route,
+    tree: page.tree,
+    payload,
+    head: requestHead,
+    app,
+    stream: false,
+    baseURL: renderBase,
+    href,
+    ...(nonce ? { nonce } : {}),
+    ...(scriptHashes ? { scriptHashes } : {}),
+  })
+  const result = scripted ? await placePrehydrate(rendered, app, nonce, scriptHashes) : rendered
+  sealResponse(app, ignoredWrite(url))
+  const signedCookies = app.cookies?.signedValues?.(lateSignedCookie(url)) ?? {}
+  if (Object.keys(signedCookies).length) payload.signedCookies = signedCookies
+  writeDecisions(app, event)
+  if (Object.keys(app.modulePayload).length) payload.modules = app.modulePayload
+  await app.hooks.callHook("app:rendered", {
+    ...(typeof result.body === "string" ? { html: result.body } : {}),
+    payload,
+    route,
+  })
+  const documentHead = scripted ? requestHead.render() : withoutPrehydrate(requestHead.render())
+  const assets = withGraph({
+    entry: manifest.entry,
+    js: chunkClosure(manifest, manifest.app?.js ?? []),
+    css: manifest.css,
+  })
+  const policy =
+    mode &&
+    (await documentPolicy(event, mode, nonce, documentHead, scriptHashes ?? [], !scripted, url.pathname, assets))
+  const head = [
+    ...withImportMap(
+      documentTags(event, documentHead.head, nonce, !scripted),
+      ...(scripted && importMap ? stylePreloads(assets, nonce, subresources) : []),
+    ),
+    ...(result.head ? [result.head] : []),
+    ...assetTags(assets, nonce, !scripted, subresources),
+  ]
+  const parts: RenderHtmlParts = {
+    htmlAttrs: documentHead.htmlAttrs,
+    head: policy && policy.meta ? withCspMeta(head, policy.meta) : head,
+    bodyAttrs: documentHead.bodyAttrs,
+    bodyPrepend: documentHead.bodyOpen,
+    body: typeof result.body === "string" ? minifyBody(result.body) : "",
+    bodyAppend: scripted
+      ? [
+          payloadTag(event, url, payload, nonce, app),
+          envScript(env, nonce, taintCheck(event, dev), appId),
+          entryScript(manifest.entry, nonce, subresources),
+          ...documentHead.bodyClose,
+        ]
+      : documentHead.bodyClose,
+    ...(nonce ? { nonce } : {}),
+  }
+  await hooks.callHook("render:html", parts)
+  sent.add(event)
+  const body =
+    typeof result.body === "string" || !scriptHashes
+      ? result
+      : { ...result, body: await new Response(result.body).text() }
+  return await respond(body, parts, page.status, event.response.headers, page.statusText, undefined, policy)
+}
+
+/** `app/redirect.<ext>` as the whole page of a redirect page, with `{ from, to, status }`. */
+export async function redirectPageResponse(
+  context: StandaloneContext,
+  url: URL,
+  event: HamurEvent,
+  props: RedirectPageProps,
+): Promise<Response> {
+  return standaloneResponse(context, url, event, {
+    tree: { components: [{ id: "redirect", component: context.redirectPage, props: { ...props } }] },
+    status: 200,
+    bare: true,
+  })
+}
