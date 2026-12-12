@@ -12,16 +12,12 @@ import {
 } from "vue"
 import { withoutBase, type RouteLocation } from "hamur/app"
 import {
-  LINK_DEFAULTS,
   createLinkSlot,
   linkAttributes,
   linkDefaultsOf,
-  linkExtraAttributes,
   linkPending,
   linkPrefetchProps,
   linkState,
-  prefetchAttribute,
-  viewTransitionAttribute,
   relativeTarget,
   resolveLinkTarget,
   searchTarget,
@@ -121,21 +117,26 @@ function marked() {
   const bound: Record<string, unknown> = Object.fromEntries(Object.entries(attrs).filter(([name]) => name in left))
   const classes = normalizeClass([attrs.class, active && linkClasses.value.active, exact && linkClasses.value.exact])
   if (classes) bound.class = classes
-  if (exact && bound["aria-current"] === undefined) bound["aria-current"] = props.ariaCurrentValue
-  return Object.assign(
-    bound,
-    linkExtraAttributes({
-      href: resolved.value,
-      external: props.external,
-      noRel: props.noRel,
-      rel: attrs.rel,
-      target: attrs.target,
-      prefetchedClass: linkClasses.value.prefetched,
-      scroll: props.scroll,
-      prefetchDelay: props.prefetchDelay ?? resolvedDefaults.value.prefetchDelay,
-      externalRelAttribute: resolvedDefaults.value.externalRelAttribute,
-    }),
-  )
+  const { rel, ...written } = linkAttributes({
+    href: resolved.value,
+    external: props.external,
+    ...linkPrefetchProps(props, resolvedDefaults.value),
+    replace: props.replace,
+    viewTransition: props.viewTransition,
+    pendingClass: linkClasses.value.pending,
+    trim: !!props.query,
+    mask: props.mask === undefined ? undefined : resolve(props.mask),
+    unmaskOnReload: props.unmaskOnReload,
+    ariaCurrent: exact && bound["aria-current"] === undefined ? props.ariaCurrentValue : undefined,
+    rel: attrs.rel,
+    target: attrs.target,
+    noRel: props.noRel,
+    prefetchedClass: linkClasses.value.prefetched,
+    scroll: props.scroll,
+    prefetchDelay: props.prefetchDelay ?? resolvedDefaults.value.prefetchDelay,
+    externalRelAttribute: resolvedDefaults.value.externalRelAttribute,
+  })
+  return Object.assign(bound, rel === undefined ? {} : { rel }, written)
 }
 
 const router = inject(RouterKey, null)
@@ -182,19 +183,7 @@ const linkSlot = computed(() =>
 
 <template>
   <slot v-if="custom" v-bind="linkSlot" />
-  <a
-    v-else
-    ref="anchor"
-    v-bind="marked()"
-    :href="resolved"
-    :data-hamur-prefetch="external ? 'false' : prefetchAttribute(linkPrefetchProps(props, resolvedDefaults))"
-    :data-hamur-replace="replace ? '' : undefined"
-    :data-hamur-view-transition="viewTransitionAttribute(viewTransition)"
-    :data-hamur-pending-class="linkClasses.pending === LINK_DEFAULTS.pendingClass ? undefined : linkClasses.pending"
-    :data-hamur-trim="query ? '' : undefined"
-    :data-hamur-mask="mask === undefined ? undefined : resolve(mask)"
-    :data-hamur-unmask="mask !== undefined && unmaskOnReload === false ? 'false' : undefined"
-  >
+  <a v-else ref="anchor" v-bind="marked()">
     <slot />
   </a>
 </template>

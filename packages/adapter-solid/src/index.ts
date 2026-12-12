@@ -95,13 +95,10 @@ import {
   seoMetaToHead,
   createLinkSlot,
   linkAttributes,
-  linkExtraAttributes,
   linkState,
   warnRemovedLinkProps,
   relativeTarget,
   resolveRelative,
-  prefetchAttribute,
-  viewTransitionAttribute,
   checkTransitionName,
   optimisticSource,
   navigationHook,
@@ -110,7 +107,6 @@ import {
   createBlocker,
   registerSnapshot,
   setLinkState,
-  LINK_DEFAULTS,
   linkDefaultsOf,
   linkPrefetchProps,
 } from "hamur/adapter"
@@ -444,19 +440,26 @@ function AnchorLink(own: { link: LinkProps; defaults: LinkDefaults }): JSX.Eleme
         .join(" ") || undefined
     )
   }
-  const extras = createMemo(() =>
-    linkExtraAttributes({
+  const written = () =>
+    linkAttributes({
       href: href(),
       external: props.external,
-      noRel: props.noRel,
+      ...linkPrefetchProps(props, d),
+      replace: props.replace,
+      viewTransition: props.viewTransition,
+      pendingClass: props.pendingClass ?? d.pendingClass,
+      trim: !!props.query,
+      mask: props.mask === undefined ? undefined : base ? base().href(props.mask) : detachedHref(props.mask),
+      unmaskOnReload: props.unmaskOnReload,
+      ariaCurrent: rest["aria-current"] === undefined && state().exact ? (props.ariaCurrentValue ?? "page") : undefined,
       rel: rest.rel,
       target: rest.target,
+      noRel: props.noRel,
       prefetchedClass: props.prefetchedClass ?? d.prefetchedClass,
       scroll: props.scroll,
       prefetchDelay: props.prefetchDelay ?? d.prefetchDelay,
       externalRelAttribute: d.externalRelAttribute,
-    }),
-  )
+    })
   let anchor: HTMLAnchorElement | undefined
   createEffect(
     () => [props.state, props.onBeforeNavigate] as const,
@@ -476,46 +479,6 @@ function AnchorLink(own: { link: LinkProps; defaults: LinkDefaults }): JSX.Eleme
           anchor = element
           if (typeof rest.ref === "function") (rest.ref as (element: HTMLAnchorElement) => void)(element)
         },
-        get "aria-current"() {
-          return rest["aria-current"] ?? (state().exact ? (props.ariaCurrentValue ?? "page") : undefined)
-        },
-        get href() {
-          return href()
-        },
-        get "data-hamur-prefetch"() {
-          return props.external ? "false" : prefetchAttribute(linkPrefetchProps(props, d))
-        },
-        get "data-hamur-replace"() {
-          return props.replace ? "" : undefined
-        },
-        get "data-hamur-view-transition"() {
-          return viewTransitionAttribute(props.viewTransition)
-        },
-        get "data-hamur-pending-class"() {
-          const pending = props.pendingClass ?? d.pendingClass
-          return pending === LINK_DEFAULTS.pendingClass ? undefined : pending
-        },
-        get "data-hamur-trim"() {
-          return props.query ? "" : undefined
-        },
-        get "data-hamur-mask"() {
-          return props.mask === undefined ? undefined : base ? base().href(props.mask) : detachedHref(props.mask)
-        },
-        get "data-hamur-unmask"() {
-          return props.mask !== undefined && props.unmaskOnReload === false ? "false" : undefined
-        },
-        get rel() {
-          return extras().rel ?? rest.rel
-        },
-        get "data-hamur-prefetched-class"() {
-          return extras()["data-hamur-prefetched-class"]
-        },
-        get "data-hamur-scroll"() {
-          return extras()["data-hamur-scroll"]
-        },
-        get "data-hamur-prefetch-delay"() {
-          return extras()["data-hamur-prefetch-delay"]
-        },
         get children() {
           return createComponent(LinkHrefContext, {
             value: href,
@@ -525,6 +488,7 @@ function AnchorLink(own: { link: LinkProps; defaults: LinkDefaults }): JSX.Eleme
           })
         },
       },
+      written,
       // Solid's server renderer writes `class=""` for any `class` key, so the key exists only when there is a class.
       isServer && !classes()
         ? {}
