@@ -3213,6 +3213,23 @@ export function createNavigator({
     const chunkStart = now()
     void readPayloadList()
     preloadRender(match.chain)
+    let readAhead: string | undefined
+    if (
+      !options.fresh &&
+      !options.refreshAll &&
+      !options.refresh?.length &&
+      (popstate || pageOf(url.href) !== rendered) &&
+      otherFile(url, match.chain)
+    ) {
+      const read = (path: string | undefined) => {
+        if (path === undefined || heldPayloads.has(path) || stale()) return
+        readAhead = path
+        readFile(path).catch(noop)
+      }
+      const source = payloadSource(url, match)
+      if (source instanceof Promise) source.then(read, noop)
+      else read(source)
+    }
     try {
       ;[modules] = await Promise.all([loadModules(match.chain), resumeShown(record)])
     } catch (error) {
@@ -3416,7 +3433,7 @@ export function createNavigator({
     let file: DataResult | undefined
     if (payloadPath !== undefined) {
       const fileStart = now()
-      const prefetched = heldPayloads.has(payloadPath)
+      const prefetched = heldPayloads.has(payloadPath) && payloadPath !== readAhead
       const answer = await readFile(payloadPath)
       record.dataMs += now() - fileStart
       if (stale()) return dropStyles(id, await cssLoad)

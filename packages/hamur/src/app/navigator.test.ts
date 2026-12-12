@@ -3717,6 +3717,32 @@ describe("the payload list", () => {
     expect(updates.at(-1)?.data).toEqual({ slow: { from: "file" } })
   })
 
+  test("a navigation reads a listed page's file while its chunks load, and reads it once", async () => {
+    let release!: () => void
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const { requests, updates, navigator } = listSetup(
+      ({ pathname }) =>
+        pathname === "/_payloads.json"
+          ? listAnswer(["/slow"])
+          : pathname === "/slow/_payload.json"
+            ? jsonResponse({ route: "slow", data: { slow: { from: "file" } }, state: {}, buildId: "b1" })
+            : undefined,
+      {
+        routes: [
+          page("index", "/"),
+          { ...page("slow", "/slow", true), component: async () => (await held, { default: "slow" }) },
+        ],
+      },
+    )
+    const going = navigator.navigate("/slow")
+    await until(() => requests.length === 2)
+    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/slow/_payload.json?_b=b1"])
+    release()
+    await going
+    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/slow/_payload.json?_b=b1"])
+    expect(updates.at(-1)?.data).toEqual({ slow: { from: "file" } })
+  })
+
   for (const [label, list] of [
     ["a list of another build", () => listAnswer(["/slow"], "b0")],
     ["a list that is a 404", notFoundAnswer],
