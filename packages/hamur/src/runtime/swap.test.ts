@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { stringify } from "../shared/serialize.ts"
+import { hydrateElement, islandContext, swappedIslandContext } from "./islands.ts"
 import {
   executesScript,
   fetchDocument,
@@ -221,4 +225,42 @@ test("a redirect, an error status, an answer that is not HTML or one from anothe
   const asked: RequestInit[] = []
   await fetchDocument(url, signal, async (_input, init) => (asked.push(init), answer({ status: 500 })()))
   expect(asked[0]).toMatchObject({ redirect: "manual", signal, headers: { accept: "text/html" } })
+})
+
+test("each swap replaces the island chunk table with the incoming page's, so its islands import the files it names and a left page's URL is not used", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "hamur-swap-table-"))
+  try {
+    const left = join(dir, "left.js")
+    const next = join(dir, "next.js")
+    await writeFile(left, `export default "left island";\n`)
+    await writeFile(next, `export default "next island";\n`)
+    const shared = islandContext(stringify({ islands: true }, "payload"), {})
+    const first = swappedIslandContext(
+      shared,
+      stringify({ islands: true, islandChunks: { "#hamur-chunk/islands/Left": left } }, "payload"),
+    )
+    const second = swappedIslandContext(
+      first,
+      stringify({ islands: true, islandChunks: { "#hamur-chunk/islands/Next": next } }, "payload"),
+    )
+    const hydrated: unknown[] = []
+    const island = (component: string) =>
+      ({
+        isConnected: true,
+        childNodes: [],
+        getAttribute: (name: string) => (name === "component" ? component : null),
+        querySelectorAll: () => [],
+      }) as unknown as Element
+    const entry = {
+      hydrateIsland: (_el: Element, component: unknown) => void hydrated.push(component),
+      mountIsland: () => {},
+      unmountIsland: () => {},
+    }
+    await hydrateElement(island("#hamur-chunk/islands/Next"), entry, second)
+    expect(hydrated).toEqual(["next island"])
+    await expect(hydrateElement(island("#hamur-chunk/islands/Left"), entry, second)).rejects.toThrow()
+    expect(hydrated).toEqual(["next island"])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })

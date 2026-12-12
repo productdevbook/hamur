@@ -90,7 +90,7 @@ const RULES: Rule[] = [
     tests: [
       "packages/hamur/src/build/source-scan.corpus.test.ts",
       "tests/examples.test.ts",
-      "tests/examples-types.test.ts",
+      "tests/examples-types.slow.test.ts",
     ],
   },
   {

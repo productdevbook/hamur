@@ -16,7 +16,7 @@ type Entries = Record<string, () => Promise<object>>
 type Assets = Record<string, string>
 
 const SCRIPT = /<script type="module">\n([\s\S]*?)<\/script>\s*$/
-const IMPORT = /^[ \t]*import\s+(?:\{([^}]*)\}\s*from\s*)?['"](@hamur\/ui-web\/[\w-]+)['"]\s*;?[ \t]*$/gm
+const IMPORT = /^[ \t]*import\s+(?:\{([^}]*)\}\s*from\s*)?['"](@hamur\/ui-web\/[\w-]+|\.\.\/\.\.\/assets\/[\w-]+)['"]\s*;?[ \t]*$/gm
 const DYNAMIC = /\bimport\(\s*(['"]@hamur\/ui-web\/[\w-]+['"])\s*\)/g
 const LOAD = '__load'
 

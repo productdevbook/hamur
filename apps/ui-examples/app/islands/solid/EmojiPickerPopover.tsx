@@ -1,7 +1,7 @@
 import { createSignal, For } from 'solid-js'
 import { EmojiPicker } from '@hamur/ui-solid/emoji-picker'
 import { Popover } from '@hamur/ui-solid/popover'
-import { emojiData } from '../../assets/emoji-picker-data'
+import { loadEmojiData } from '../../assets/emoji-data'
 import { play } from './_play'
 
 export default function EmojiPickerPopoverExample() {
@@ -17,7 +17,7 @@ export default function EmojiPickerPopoverExample() {
           <Popover.Popup class="popover emoji-picker-popup" aria-label="Reaction">
             <EmojiPicker.Root
               class="emoji-picker"
-              data={emojiData}
+              data={loadEmojiData}
               columns={6}
               onEmojiSelect={(emoji) => {
                 setChosen(emoji.emoji)

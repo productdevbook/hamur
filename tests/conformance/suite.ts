@@ -6,6 +6,7 @@ import { isAbsolute, join, relative, resolve } from "node:path"
 import { build } from "../../packages/hamur/src/build/build.ts"
 import { createContext } from "../../packages/hamur/src/build/context.ts"
 import { staticPreviewHandler } from "../../packages/hamur/src/cli/commands/preview.ts"
+import { linkAttributes } from "../../packages/hamur/src/adapter/index.ts"
 import { functionInputHash } from "../../packages/hamur/src/shared/function-hash.ts"
 import { parse, stringify } from "../../packages/hamur/src/shared/serialize.ts"
 import { buildFixture, linkPackages, type Fixture, type FixtureOptions } from "../utils/app.ts"
@@ -494,6 +495,35 @@ function pages(library: string) {
         const plain = await app.html("/")
         expect(anchor(plain, "Home")).toContain('aria-current="page"')
         expect(anchor(plain, "View a")).not.toMatch(/aria-current|router-link-exact-active/)
+      })
+
+      kTest("link-attributes · the default link carries what linkAttributes() writes for the same props", async () => {
+        const expected = linkAttributes({
+          href: "/about",
+          replace: true,
+          prefetchOn: "visibility",
+          viewTransition: true,
+          pendingClass: "busy",
+          prefetchedClass: "ready",
+          scroll: false,
+          prefetchDelay: 150,
+          mask: "/",
+          unmaskOnReload: false,
+        })
+        const written = new Map<string, string>()
+        for (const [, name, value = ""] of anchor(await app.html("/link-attributes"), "Attributes probe").matchAll(
+          /([\w:-]+)(?:="([^"]*)")?/g,
+        ))
+          written.set(name!, decodeText(value))
+        const names = new Set([...Object.keys(expected), ...written.keys()])
+        const differences = [...names]
+          .filter((name) => name === "href" || (name.startsWith("data-hamur-") && name !== "data-hamur-link"))
+          .filter((name) => written.get(name) !== expected[name])
+          .map(
+            (name) =>
+              `${library}: ${name} is ${JSON.stringify(written.get(name))}, linkAttributes() writes ${JSON.stringify(expected[name])}`,
+          )
+        expect(differences).toEqual([])
       })
 
       kTest("K3 · /blog/hello has the loader data in markup and payload", async () => {

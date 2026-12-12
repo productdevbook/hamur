@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
 import { join } from "node:path"
-import { browserDescribe, browserTest, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
+import { browserDescribe, browserTest, editFile, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
 /** Records every `securitypolicyviolation` of the page, from before its first script runs. */
 async function watchViolations(page: Page): Promise<() => Promise<string[]>> {
@@ -67,6 +67,64 @@ browserDescribe("app.cdnURL", () => {
         expect(page.requests.some((url) => url.startsWith(`${cdnOrigin}/_hamur/`))).toBe(true)
         expect(served.filter((path) => !path.startsWith("/_hamur/"))).toEqual([])
         expect(await violations()).toEqual([])
+        expect(page.problems()).toEqual([])
+      },
+    )
+  })
+
+  describe("tests/fixtures/islands-react · preview, its client output served by a second local server as the CDN", () => {
+    let root: string | undefined
+    let cdn: ReturnType<typeof Bun.serve> | undefined
+    let cdnOrigin = ""
+    let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+    const target = { label: "islands-cdn", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+    beforeAll(async () => {
+      cdn = Bun.serve({
+        port: 0,
+        hostname: "127.0.0.1",
+        async fetch(request) {
+          const { pathname } = new URL(request.url)
+          const file =
+            root && pathname.startsWith("/_hamur/") ? Bun.file(join(root, ".output/public", pathname)) : undefined
+          const headers = { "access-control-allow-origin": "*" }
+          if (!file || !(await file.exists())) return new Response("Not found", { status: 404, headers })
+          return new Response(file, { headers })
+        },
+      })
+      cdnOrigin = `http://127.0.0.1:${cdn.port}`
+      server = await previewFixture("islands-react", "islands-cdn", async (at) => {
+        root = at
+        await editFile(at, "hamur.config.ts", (source) =>
+          source.replace(
+            "export default {",
+            `export default {\n  app: { cdnURL: ${JSON.stringify(`${cdnOrigin}/`)} },`,
+          ),
+        )
+      })
+    }, SERVER_TIMEOUT)
+    afterAll(() => cdn?.stop(true))
+
+    browserTest(
+      "an island page's table names the CDN's URLs, and its islands hydrate from them",
+      target,
+      async (page) => {
+        await page.gotoScriptFree("/directives")
+        const table = await page.evaluate<Record<string, string>>(
+          `JSON.parse(document.getElementById("__hamur_payload").textContent).islandChunks`,
+        )
+        expect(Object.keys(table).length).toBeGreaterThan(0)
+        for (const url of Object.values(table)) expect(url).toStartWith(`${cdnOrigin}/_hamur/`)
+        await page.waitFor(
+          () =>
+            page.evaluate<string | null>(
+              `(() => { const button = document.getElementById("eager"); if (!button) return null; button.click(); return button.textContent; })()`,
+            ),
+          (text) => text !== null && !text.endsWith(" 0"),
+          "the eager island to hydrate",
+        )
+        expect(page.requests).toContain(table["#hamur-chunk/islands/Eager"]!)
+        expect(page.requests.filter((url) => url.startsWith(`${server!.origin}/_hamur/`))).toEqual([])
         expect(page.problems()).toEqual([])
       },
     )

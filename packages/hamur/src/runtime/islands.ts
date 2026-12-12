@@ -3,7 +3,7 @@ import { createAppContext, normalizeRuntimeApp, type AppConfigs, type AppContext
 import { anchorLike, decideIntercept } from "../app/intercept.ts"
 import { islandHost, islandRouteOf } from "../app/island-host.ts"
 import { navigateToHref } from "../app/redirect.ts"
-import { cssURL } from "./preload.ts"
+import { cssURL, importChunk } from "./preload.ts"
 import { mergeDecisions } from "../app/authz.ts"
 import { islandFailed, noteIslandCall, reportIslandError } from "../app/client-error.ts"
 import { logClient } from "../app/client-log.ts"
@@ -69,12 +69,16 @@ export interface SwapHost {
   updateIsland?(el: Element, props: Record<string, unknown>): void
 }
 
-/** The payload of an island page, `{ route, state, config, islands: true }`, with `modules.authz` when it has decisions. */
+/**
+ * The payload of an island page, `{ route, state, config, islands: true }`, with `modules.authz` when it has decisions and
+ * `islandChunks`, each chunk specifier of the page's islands, their libraries and directives and `swap`, and the URL of its file.
+ */
 interface IslandPayload {
   route?: Partial<ResolvedRoute>
   state?: Record<string, unknown>
   config?: AppConfigs
   modules?: { authz?: AuthzDecisions }
+  islandChunks?: Record<string, string>
 }
 
 export type SharedIslandContext = Omit<IslandContext, "idPrefix" | "slots">
@@ -129,6 +133,7 @@ export function swappedIslandContext(
   sent?: number,
 ): SharedIslandContext {
   const payload = (text ? parse(text) : {}) as IslandPayload
+  setIslandChunks(payload.islandChunks)
   if (payload.modules?.authz) mergeDecisions(payload.modules.authz, sent)
   for (const [key, value] of Object.entries(payload.state ?? {}))
     if (!shared.app.state.has(key)) shared.app.state.set(key, value)
@@ -163,6 +168,22 @@ export function releaseElement(el: Element, adapter: AdapterIslandEntry, release
 
 type LoadIsland = (specifier: string) => Promise<{ default?: unknown }>
 
+/** The island chunk table of the page shown, the first or the last a swap brought in: chunk specifier to the URL of its file. */
+const islandChunkURLs = new Map<string, string>()
+
+function setIslandChunks(table: Record<string, string> | undefined): void {
+  islandChunkURLs.clear()
+  for (const [specifier, url] of Object.entries(table ?? {})) islandChunkURLs.set(specifier, url)
+}
+
+/** Imports an island's chunk by the URL the island chunk table gives, else through `importChunk`. */
+const loadIslandChunk: LoadIsland = (specifier) => {
+  const url = islandChunkURLs.get(specifier)
+  return (url === undefined ? importChunk(specifier) : import(/* @hamur-ignore */ url)) as Promise<{
+    default?: unknown
+  }>
+}
+
 /**
  * What a directive module default-exports: it calls `load` when the island should hydrate. `options` is the text after the
  * name and `:` in `on` for a built-in directive, and what that text parses to for one a module adds.
@@ -179,7 +200,7 @@ export async function hydrateElement(
   el: Element,
   adapter: AdapterIslandEntry | (() => Promise<AdapterIslandEntry>),
   shared: SharedIslandContext | (() => SharedIslandContext),
-  load: LoadIsland = (specifier) => import(/* @hamur-ignore */ specifier),
+  load: LoadIsland = loadIslandChunk,
   {
     fresh = false,
     styles,
@@ -251,10 +272,12 @@ export function startIslands(
     serverIslands,
     viewTransition,
   }: IslandsOptions,
-  load: LoadIsland = (specifier) => import(/* @hamur-ignore */ specifier),
+  load: LoadIsland = loadIslandChunk,
 ): void {
   const text = document.getElementById(payloadId())?.textContent
-  const sent = text ? (parse(text) as { baseURL?: unknown }).baseURL : undefined
+  const payload = text ? (parse(text) as IslandPayload & { baseURL?: unknown }) : undefined
+  const sent = payload?.baseURL
+  setIslandChunks(payload?.islandChunks)
   const baseURL = typeof sent === "string" ? sent : builtBaseURL
   setFetchBaseURL(baseURL)
   setRouteBase(baseURL)
@@ -283,9 +306,11 @@ export function startIslands(
       let entry = entries.get(name)
       if (!entry) {
         const specifier = `${chunkPrefix()}${LIBRARY_CHUNKS}${name}`
-        entry = import(/* @hamur-ignore */ specifier).then(
-          (loaded: AdapterIslandEntry) => (loadedEntries.set(name, loaded), loaded),
-        )
+        entry = load(specifier).then((loaded) => {
+          const module = loaded as unknown as AdapterIslandEntry
+          loadedEntries.set(name, module)
+          return module
+        })
         entries.set(name, entry)
       }
       return entry
@@ -379,7 +404,7 @@ const SERVER_ATTRIBUTES = ["uid", "ssr", SLOT_UID] as const
  */
 export function defineIslands(
   { app, baseURL = "/", server = [] }: DefineIslandsOptions,
-  load: LoadIsland = (specifier) => import(/* @hamur-ignore */ specifier),
+  load: LoadIsland = loadIslandChunk,
 ): void {
   if (customElements.get(ISLAND_ELEMENT)) return
   const base = `${baseURL.replace(/\/+$/, "")}/`

@@ -5,25 +5,35 @@ import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import type { Manifest } from "../packages/hamur/src/build/context.ts"
+import { islandChunkEntries } from "../packages/hamur/src/build/islands.ts"
 import { linkPackages } from "./utils/app.ts"
 
 const FIXTURES = join(import.meta.dir, "fixtures")
 const LIBRARIES = ["react", "preact", "solid", "vue", "svelte", "html"]
 const HASHED_IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*["'`][^"'`]*\/_hamur\/[0-9a-f]{16}\.js/
+const ISLAND_SPECIFIER = /^#hamur-chunk\/(islands\/|island-directives\/|island-libraries\/|islands-runtime$|swap$)/
 
 interface Snapshot {
   files: Map<string, string>
   manifest: Manifest
+  chunkURLs: Record<string, string>
+  islandKeys: string[]
 }
 
 async function buildOnce(root: string, minChunkSize = 0): Promise<Snapshot> {
   const hamur = await createContext({ rootDir: root, dev: false, overrides: { build: { minChunkSize } } })
   await build(hamur)
   await hamur.hooks.callHook("close")
+  const islandKeys = islandChunkEntries(hamur).map(({ key }) => key)
   const dir = join(root, ".output/public/_hamur")
   const files = new Map<string, string>()
   for (const file of (await readdir(dir)).sort()) files.set(file, await readFile(join(dir, file), "utf8"))
-  return { files, manifest: JSON.parse(await readFile(join(root, ".output/server/manifest.json"), "utf8")) as Manifest }
+  return {
+    files,
+    manifest: JSON.parse(await readFile(join(root, ".output/server/manifest.json"), "utf8")) as Manifest,
+    chunkURLs: hamur.chunkURLs!,
+    islandKeys,
+  }
 }
 
 const js = (snapshot: Snapshot) => [...snapshot.files.keys()].filter((file) => file.endsWith(".js"))
@@ -55,6 +65,16 @@ describe.each([0, 16384])(
 
           for (const file of js(first))
             expect({ file, hashed: HASHED_IMPORT.test(first.files.get(file)!) }).toEqual({ file, hashed: false })
+
+          expect(first.islandKeys).toContain("swap")
+          expect(
+            Object.keys(first.manifest.importMap!).filter((specifier) => ISLAND_SPECIFIER.test(specifier)),
+          ).toEqual([])
+          for (const key of first.islandKeys) {
+            const specifier = `#hamur-chunk/${key}`
+            expect(ISLAND_SPECIFIER.test(specifier), key).toBe(true)
+            expect(first.manifest.islands!.chunks[key]!.js[0], key).toBe(first.chunkURLs[specifier]!)
+          }
 
           const page = join(root, "app/pages/about.md")
           const source = await readFile(page, "utf8")

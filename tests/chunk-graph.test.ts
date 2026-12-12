@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import type { Manifest } from "../packages/hamur/src/build/context.ts"
+import { islandChunkEntries } from "../packages/hamur/src/build/islands.ts"
 import type { ChunkGraph } from "../packages/hamur/src/runtime/preload.ts"
 import { linkPackages } from "./utils/app.ts"
 
@@ -56,4 +57,36 @@ test("the production client of basic-react maps its chunk graph's own file, whic
   expect(entry).not.toContain("__HAMUR_DYNAMIC_IMPORTS__")
   expect(entry).not.toContain('"imports":[[')
   for (const key of graph.keys) expect(entry).not.toContain(`"#hamur-chunk/${key}":[`)
+}, 180_000)
+
+test("the import map of islands-only names no island chunk, directive, library entry, islands-runtime or swap, and the chunk graph's files name each", async () => {
+  const root = await mkdtemp(join(tmpdir(), "hamur-chunk-graph-islands-"))
+  roots.push(root)
+  await cp(join(import.meta.dir, "fixtures/islands-only"), root, {
+    recursive: true,
+    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+  })
+  await linkPackages(root)
+  const hamur = await createContext({ rootDir: root, dev: false })
+  await build(hamur)
+  await hamur.hooks.callHook("close")
+  const manifest = JSON.parse(await readFile(join(root, ".output/server/manifest.json"), "utf8")) as Manifest
+  const url = manifest.importMap!["#hamur-chunk/graph"]!
+  const graph = ((await import(join(root, ".output/public", url))) as { default: ChunkGraph }).default
+
+  const keys = islandChunkEntries(hamur).map(({ key }) => key)
+  expect(keys).toContain("islands-runtime")
+  expect(keys).toContain("swap")
+  expect(keys.some((key) => key.startsWith("island-directives/"))).toBe(true)
+  expect(keys.some((key) => key.startsWith("island-libraries/"))).toBe(true)
+  expect(
+    Object.keys(manifest.importMap!).filter((specifier) =>
+      /^#hamur-chunk\/(islands\/|island-directives\/|island-libraries\/|islands-runtime$|swap$)/.test(specifier),
+    ),
+  ).toEqual([])
+  for (const key of keys) {
+    const at = graph.keys.indexOf(key)
+    expect(at, key).toBeGreaterThanOrEqual(0)
+    expect(`/_hamur/${graph.files[at]}.js`, key).toBe(manifest.islands!.chunks[key]!.js[0]!)
+  }
 }, 180_000)

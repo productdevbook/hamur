@@ -85,6 +85,7 @@ export const SECTIONS: Section[] = [
         pages: {
           "/server": "Server",
           "/handlers": "Handlers",
+          "/std": "Schemas with std",
           "/tasks": "Tasks",
           "/events": "App events",
           "/realtime": "Realtime",

@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { EmojiPicker } from '@hamur/ui-vue/emoji-picker'
 import { Popover } from '@hamur/ui-vue/popover'
-import { emojiData } from '../../assets/emoji-picker-data'
+import { loadEmojiData } from '../../assets/emoji-data'
 import { play } from './_play'
 
 const open = ref(false)
@@ -24,7 +24,7 @@ function select(emoji: { emoji: string }) {
         <Popover.Popup class="popover emoji-picker-popup" aria-label="Reaction">
           <EmojiPicker.Root
             class="emoji-picker"
-            :data="emojiData"
+            :data="loadEmojiData"
             :columns="6"
             @emoji-select="select"
           >

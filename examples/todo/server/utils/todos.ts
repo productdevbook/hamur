@@ -1,5 +1,5 @@
-import { createError, csrf, useSession, useStorage } from "hamur/server"
-import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
+import { createError, csrf, std, useSession, useStorage } from "hamur/server"
+import type { HamurEvent } from "hamur/server"
 
 const DEV_SESSION_SECRET = "todo-dev-only-session-secret-0123456789"
 const DEV_CSRF_SECRET = "todo-dev-only-csrf-secret-9876543210"
@@ -11,23 +11,8 @@ export function secrets() {
   }
 }
 
-function field<K extends string>(key: K, message: string): StandardSchemaV1<unknown, Record<K, string>> {
-  return {
-    "~standard": {
-      version: 1,
-      vendor: "todo",
-      validate: (value) => {
-        const found = (value as Record<string, unknown> | undefined)?.[key]
-        return typeof found === "string"
-          ? { value: { [key]: found } as Record<K, string> }
-          : { issues: [{ message, path: [key] }] }
-      },
-    },
-  }
-}
-
-export const titleInput = field("title", "A title is required")
-export const idInput = field("id", "A todo id is required")
+export const titleInput = std.object({ title: std.string({ min: 1, max: 200 }) })
+export const idInput = std.object({ id: std.string() })
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 

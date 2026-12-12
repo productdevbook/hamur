@@ -12853,13 +12853,25 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       (got) => `the grid has ${got} tab stops`,
     )
     await readoutShows(page, 'Last emoji: none', 'on mount')
+    await until(
+      page,
+      () => page.locator('.host .emoji-picker-category').count(),
+      10,
+      (got) => `the category bar lists ${got} groups`,
+    )
+    const viewport = page.locator('.host .emoji-picker-viewport')
+    await viewport.evaluate((el) => (el.scrollTop = el.scrollHeight))
+    await cell('party parrot').waitFor({ timeout: 3000 })
+    await grid.locator('[role=gridcell][aria-label^="flag:"]').first().waitFor({ timeout: 3000 })
+    await viewport.evaluate((el) => (el.scrollTop = 0))
+    await cell('grinning face').waitFor({ timeout: 3000 })
     await search.click()
-    await page.keyboard.type('pizza')
+    await page.keyboard.type('pepperoni')
     await until(
       page,
       () => grid.locator('[role=gridcell]').count(),
       1,
-      (got) => `the search "pizza" shows ${got} emoji`,
+      (got) => `the search "pepperoni" shows ${got} emoji`,
     )
     await until(
       page,
@@ -12878,13 +12890,14 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await readoutShows(page, 'Last emoji: pizza', 'Enter on pizza')
     await page.keyboard.press('x')
     await focusIsOn(search, 'a printable key in the grid')
-    return 'a grid of named emoji with one tab stop; typing filters and announces the count; Down enters the grid, Enter chooses, a printable key returns to the search'
+    return 'the full emoji set in ten groups, scrolled to its custom last emoji; a grid of named emoji with one tab stop; typing filters and announces the count; Down enters the grid, Enter chooses, a printable key returns to the search'
   },
   async EmojiPickerPopover(page) {
     const open = page.locator('.host button', { hasText: 'Add a reaction' })
     await open.click()
     const grid = page.locator('[role=grid]')
     await grid.waitFor({ timeout: 3000 })
+    await page.locator('input[type=search]').fill('pepperoni')
     await grid.locator('[role=gridcell][aria-label="pizza"]').click()
     await until(
       page,

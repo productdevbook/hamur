@@ -146,7 +146,7 @@ import {
 } from "../server/config.ts"
 import { configureAppKey, DEV_KEY_ENV } from "../server/crypto/app-key.ts"
 import { createPayloadSecretCheck } from "../shared/payload-secrets.ts"
-import { DEFAULT_APP_ID, graphSpecifier, scopedApp } from "../shared/app-id.ts"
+import { chunkPrefix, DEFAULT_APP_ID, graphSpecifier, scopedApp } from "../shared/app-id.ts"
 import { resolveRuntimeConfig, stringEnv } from "./config.ts"
 import { rereadEnv } from "./env.ts"
 import { siteHeadInput } from "../app/head-defaults.ts"
@@ -1106,6 +1106,21 @@ function islandAssets(manifest: Manifest, islands: NonNullable<Manifest["islands
     ),
     css: chunks.flatMap((chunk) => chunk.css),
   }
+}
+
+/** An island page's island chunk table: the specifier of each chunk of `keys` and of `swap`, and the URL of its file; `undefined` when none has one. */
+function islandChunkTable(
+  islands: NonNullable<Manifest["islands"]>,
+  keys: string[],
+  appId: string,
+): Record<string, string> | undefined {
+  const prefix = chunkPrefix(appId)
+  const table: Record<string, string> = {}
+  for (const key of [...keys, "swap"]) {
+    const url = islands.chunks[key]?.js[0]
+    if (url) table[`${prefix}${key}`] = url
+  }
+  return Object.keys(table).length ? table : undefined
 }
 
 /** The islands runtime of a fully hydrated page, `islands-runtime`, and the chunks of the foreign islands it rendered: preloads only, as the page's own entry runs. */
@@ -2505,6 +2520,8 @@ export function createAppHandler({
         islands && (islands.keys.length > 0 || usedServerIslands.length > 0) && manifest.islands
           ? islandAssets(manifest, manifest.islands, islands.keys, islands.lazy)
           : undefined
+      const islandChunks =
+        shipped && islands && manifest.islands ? islandChunkTable(manifest.islands, islands.keys, appId) : undefined
       const devIslands =
         dev && islands && islands.keys.length > 0 && !manifest.islands
           ? diagnostic(
@@ -2588,6 +2605,7 @@ export function createAppHandler({
                     state: payload.state,
                     config: payload.config,
                     islands: true,
+                    ...(islandChunks ? { islandChunks } : {}),
                     ...(app?.modulePayload.authz ? { modules: { authz: app.modulePayload.authz } } : {}),
                     ...baseField,
                     ...originField(),

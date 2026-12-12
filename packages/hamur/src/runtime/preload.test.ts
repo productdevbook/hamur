@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { isChunkError } from "../app/chunk.ts"
-import { cssURL, installPreload, type ChunkGraph } from "./preload.ts"
+import { cssURL, importChunk, installPreload, type ChunkGraph } from "./preload.ts"
 
 const saved = Object.getOwnPropertyDescriptor(globalThis, "document")
 
@@ -628,6 +631,117 @@ describe("__hamur_import and cssURL", () => {
       )
     expect(again).toEqual(["#hamur-chunk/graph", "#hamur-chunk/graph"])
     expect(isChunkError(await cssURL("app").catch((reason: unknown) => reason))).toBe(true)
+  })
+
+  describe("importChunk", () => {
+    /** A document whose import map names `imports` and whose head records every link added to it. */
+    const recording = (imports: Record<string, string>) => {
+      const added: unknown[] = []
+      Object.defineProperty(globalThis, "document", {
+        configurable: true,
+        value: {
+          querySelector: (selector: string) =>
+            selector === 'script[type="importmap"]' ? { textContent: JSON.stringify({ imports }) } : null,
+          querySelectorAll: () => [],
+          createElement: () => ({ rel: "", href: "", setAttribute() {} }),
+          head: { append: (link: unknown) => void added.push(link) },
+        },
+      })
+      return added
+    }
+
+    test("a specifier the map names is imported by it, without the graph and without a preload", async () => {
+      const added = recording({ "#hamur-chunk/graph": "/_hamur/g.js", "#hamur-chunk/shared": "/_hamur/s.js" })
+      const { calls, load } = modules()
+      installPreload("#hamur-chunk/graph", false, load)
+      expect(await importChunk("#hamur-chunk/shared")).toEqual({ from: "#hamur-chunk/shared" })
+      await settle()
+      expect(calls).toEqual(["#hamur-chunk/shared"])
+      expect(added).toEqual([])
+    })
+
+    test("any other is imported by the graph's URL, and its static imports are preloaded as it is imported, not after", async () => {
+      const added = recording({ "#hamur-chunk/graph": `${CDN}0000000000000000.js?dpl=dpl_1` })
+      const { calls, load } = modules()
+      installPreload("#hamur-chunk/graph", false, load)
+      expect(await importChunk("#hamur-chunk/page")).toEqual({ from: `${CDN}0123456789abcdef.js?dpl=dpl_1` })
+      await settle()
+      expect(calls).toEqual(["#hamur-chunk/graph", `${CDN}0123456789abcdef.js?dpl=dpl_1`])
+      expect(added).toMatchObject([{ rel: "modulepreload", href: `${CDN}fedcba9876543210.js?dpl=dpl_1` }])
+    })
+
+    test("the request order of a chunk the map lacks: the graph, then the chunk and every static import it reaches at once", async () => {
+      const requests: string[] = []
+      Object.defineProperty(globalThis, "document", {
+        configurable: true,
+        value: {
+          querySelector: (selector: string) =>
+            selector === 'script[type="importmap"]'
+              ? { textContent: JSON.stringify({ imports: { "#hamur-chunk/graph": GRAPH } }) }
+              : null,
+          querySelectorAll: () => [],
+          createElement: () => ({ rel: "", href: "", setAttribute() {} }),
+          head: { append: (link: { rel: string; href: string }) => void requests.push(`${link.rel} ${link.href}`) },
+        },
+      })
+      const graph = graphOf({ "islands/Next": ["island-libraries/vue", "shared"], "island-libraries/vue": ["vue"] })
+      let release!: () => void
+      const held = new Promise<void>((resolve) => (release = resolve))
+      installPreload("#hamur-chunk/graph", false, async (specifier) => {
+        requests.push(`import ${specifier}`)
+        if (specifier === "#hamur-chunk/graph") return { default: graph }
+        await held
+        return { from: specifier }
+      })
+      const imported = importChunk("#hamur-chunk/islands/Next")
+      await settle()
+      expect(requests).toEqual([
+        "import #hamur-chunk/graph",
+        "import /_hamur/islands/Next.js",
+        "modulepreload /_hamur/vue.js",
+        "modulepreload /_hamur/island-libraries/vue.js",
+        "modulepreload /_hamur/shared.js",
+      ])
+      release()
+      expect(await imported).toEqual({ from: "/_hamur/islands/Next.js" })
+      expect(requests).toHaveLength(5)
+    })
+
+    test("a key the graph does not list rejects with the chunk graph's error", async () => {
+      recording({ "#hamur-chunk/graph": "/_hamur/g.js" })
+      installPreload("#hamur-chunk/graph", false, modules().load)
+      const error = await importChunk("#hamur-chunk/islands/vue/Button").catch((reason: unknown) => reason)
+      expect((error as Error).message).toBe(
+        "[hamur] The chunk #hamur-chunk/islands/vue/Button is not in this build's chunk graph",
+      )
+    })
+
+    test("a graph that fails to load rejects with the browser's error, is imported twice per document, then rejects at once", async () => {
+      recording({ "#hamur-chunk/graph": "/_hamur/g.js" })
+      const calls: string[] = []
+      installPreload("#hamur-chunk/graph", false, async (specifier) => {
+        calls.push(specifier)
+        throw new TypeError("Failed to fetch dynamically imported module")
+      })
+      const reasons: unknown[] = []
+      for (let round = 0; round < 3; round++)
+        reasons.push(await importChunk("#hamur-chunk/page").catch((reason: unknown) => reason))
+      expect(calls).toEqual(["#hamur-chunk/graph", "#hamur-chunk/graph"])
+      for (const reason of reasons)
+        expect((reason as Error).message).toBe("Failed to fetch dynamically imported module")
+    })
+
+    test("without an installed graph a specifier is imported as it is", async () => {
+      const dir = await mkdtemp(join(tmpdir(), "hamur-import-chunk-"))
+      try {
+        const file = join(dir, "chunk.js")
+        await writeFile(file, `export const marker = "no graph";\n`)
+        const fresh: typeof import("./preload.ts") = await import(`./preload.ts?no-graph=${Date.now()}`)
+        expect(await fresh.importChunk(file)).toMatchObject({ marker: "no graph" })
+      } finally {
+        await rm(dir, { recursive: true, force: true })
+      }
+    })
   })
 
   test("without a document cssURL is undefined", async () => {
