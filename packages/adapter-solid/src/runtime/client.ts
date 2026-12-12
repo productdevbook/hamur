@@ -12,7 +12,7 @@ import {
   useContext,
 } from "solid-js"
 import type { Accessor, Component, Setter } from "solid-js"
-import { clientFallbackIds } from "../client-fallback.ts"
+import { clientFallbackIds } from "hamur/adapter"
 import { dynamic, hydrate as hydrateRoot, render as renderRoot } from "@solidjs/web"
 import type { JSX } from "@solidjs/web"
 import { setAdapterInstance } from "hamur/adapter"

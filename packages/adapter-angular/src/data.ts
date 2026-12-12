@@ -34,7 +34,7 @@ import type {
   PickFrom,
 } from "hamur/app"
 import { HAMUR_APP, HAMUR_PAYLOAD, dataOf, entryOf, onServer, required } from "./context.ts"
-import { defaultGetCachedData, fetchSlots, handlerSlots, keepCached, refreshCached, valueOf } from "./async-data.ts"
+import { defaultGetCachedData, fetchSlots, handlerSlots, keepCached, refreshCached, valueOf } from "hamur/adapter"
 
 /**
  * Angular's `Resource<T>` over an entry of the core's store, with `refresh()` and `clear()`. The core's `idle`,

@@ -10,12 +10,12 @@ import type {
   RouteValue,
   RouterApi,
 } from "hamur/adapter"
-import { DiagnosticError, createRouterApi, type RouterSource } from "hamur/adapter"
+import { DiagnosticError, createRouterApi, type RouterSource, requireApp } from "hamur/adapter"
 import { routeStateOf, setServerHTML, SLOT_ELEMENT } from "hamur/adapter"
 import { createSource, track } from "./store.ts"
 import type { Source } from "./store.ts"
 import Slotted from "./Slotted.svelte"
-import { activation, detach, setHidden } from "./activation.ts"
+import { activation, detach, setHidden } from "hamur/adapter"
 import type { KeepAliveBase } from "./keepalive.ts"
 import { withBase } from "hamur/app"
 import type { RouteLocation } from "hamur/app"
@@ -233,6 +233,6 @@ export function islandSource(
 
 export function useAppState(name: string): () => AppState {
   const source = getContext<Source<AppState> | undefined>(APP_KEY)
-  if (!source) throw new DiagnosticError("HAMUR_E4202", `${name}() must be called inside a Hamur app`)
+  if (!source) requireApp(name, "HAMUR_E4202")
   return track(source)
 }

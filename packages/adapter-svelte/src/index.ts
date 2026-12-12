@@ -1,7 +1,7 @@
 /// <reference path="./webmcp.d.ts" />
 import { getContext, onDestroy, onMount, untrack } from "svelte"
 import type { AppHooks, WebVitalMetric } from "hamur/app"
-import { DiagnosticError, whenAppReady } from "hamur/adapter"
+import { whenAppReady, requireApp } from "hamur/adapter"
 import { reportWebVitals, syncedState } from "hamur/app"
 import type { SyncedStateOptions } from "hamur/app"
 import { createSubscriber } from "svelte/reactivity"
@@ -123,7 +123,7 @@ import type {
   RouteValue,
   RouterApi,
 } from "hamur/adapter"
-import { defaultGetCachedData, fetchSlots, handlerSlots, keepCached, refreshCached, valueOf } from "./async-data.ts"
+import { defaultGetCachedData, fetchSlots, handlerSlots, keepCached, refreshCached, valueOf } from "hamur/adapter"
 import { watch, watchPre } from "./effect.svelte.ts"
 import {
   ACTIVATION_KEY,
@@ -141,8 +141,8 @@ import {
   peekNavigation,
   useAppState,
 } from "./context.ts"
-import { later, shown } from "./activation.ts"
-import type { Activation } from "./activation.ts"
+import { later, shown } from "hamur/adapter"
+import type { Activation } from "hamur/adapter"
 import type { AppState, Ids, Level } from "./context.ts"
 import { track, type Source } from "./store.ts"
 
@@ -847,7 +847,7 @@ export function useSyncedState<T>(key: string, initial: T, options: SyncedStateO
 
 export function useId(): string {
   const ids = getContext<Ids | undefined>(IDS_KEY)
-  if (!ids) throw new DiagnosticError("HAMUR_E4202", "useId() must be called inside a Hamur app")
+  if (!ids) requireApp("useId", "HAMUR_E4202")
   return nextId(ids)
 }
 
