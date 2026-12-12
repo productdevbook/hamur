@@ -2,7 +2,7 @@ import { readdir, realpath } from "node:fs/promises"
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { fromRealPath, realPath, shownPath } from "../build/paths.ts"
-import type { Diagnostic } from "./diagnostic.ts"
+import { codedDiagnostic, type Diagnostic } from "./diagnostic.ts"
 import type { Output } from "./output.ts"
 import { CliError } from "./types.ts"
 
@@ -47,6 +47,23 @@ function fromCheckerCwd(rootDir: string, file: string): string {
   return relative(rootDir, fromRealPath([rootDir])(resolve(realPath(rootDir), path)))
     .split(sep)
     .join("/")
+}
+
+const PLACE = /^\/\/ (.+:\d+:\d+)$/
+const QUERY_FILE = "queries.check.ts"
+
+/** The warnings of one failed call of `check` in the generated file of the query check: the place the comment above it names and a message for each line after it. */
+export function queryWarnings(text: string, line: number, rootDir: string): Diagnostic[] {
+  const lines = text.split("\n")
+  const above: string[] = []
+  for (let at = line - 2; at >= 0 && lines[at]!.startsWith("// ") && !lines[at]!.startsWith("// skipped "); at--)
+    above.unshift(lines[at]!)
+  const place = PLACE.exec(above[0] ?? "")?.[1]
+  if (place === undefined) return []
+  const messages = above.slice(1).map((entry) => entry.slice(3))
+  return (messages.length ? messages : ["the row the query returns differs from the type it names"]).map((message) =>
+    codedDiagnostic("HAMUR_W1360", message, place, rootDir),
+  )
 }
 
 /** One counted checker line as a diagnostic; a line without a file and position keeps its code and message, or the whole line. */
@@ -208,6 +225,12 @@ export async function typecheck(hamur: HamurContext): Promise<TypecheckResult> {
   const tsconfig = join(root, "tsconfig.json")
   const result: TypecheckResult = { errors: 0, code: 0, output: [], checkers: [], diagnostics: [] }
   const seen = new Set<string>()
+  const queryPath = relative(root, join(buildDir, "types", QUERY_FILE))
+    .split(sep)
+    .join("/")
+  const queryText = await Bun.file(join(buildDir, "types", QUERY_FILE))
+    .text()
+    .catch(() => "")
   let skipping = false
   let current: Diagnostic | undefined
   /** Whether the error line names a file under one of `dirs`; ngc prints a file relative to the folder of its project. */
@@ -227,6 +250,20 @@ export async function typecheck(hamur: HamurContext): Promise<TypecheckResult> {
     for (const line of output) {
       if (ERROR_LINE.test(line)) {
         found++
+        const queried = TSC_LINE.exec(line)?.groups
+        const warnings =
+          queried && fromCheckerCwd(root, queried.file!) === queryPath
+            ? queryWarnings(queryText, Number(queried.line), root)
+            : []
+        if (warnings.length > 0) {
+          left++
+          skipping = true
+          if (!seen.has(line)) {
+            seen.add(line)
+            result.diagnostics.push(...warnings)
+          }
+          continue
+        }
         const away = elsewhere.length > 0 && isIn(line, elsewhere)
         if (away) left++
         skipping = away || seen.has(line)
@@ -247,8 +284,7 @@ export async function typecheck(hamur: HamurContext): Promise<TypecheckResult> {
   }
   const tsLike = async (checker: Checker, runtime: string, args: string[]) => {
     const ran = await run(root, runtime, [await binPath(root, checker), ...args, "--pretty", "false"])
-    add(lines(ran.stdout + ran.stderr), checker)
-    result.code ||= ran.code
+    if (!add(lines(ran.stdout + ran.stderr), checker)) result.code ||= ran.code
   }
   const runtimeFor = async (checker: Checker) =>
     checker === TSC ? ((await realNode()) ?? process.execPath) : nodeFor(checker)

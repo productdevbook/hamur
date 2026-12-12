@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+No changes; released with the other hamur UI packages, which share one version.
+
 ## 0.2.0
 
 No changes; released with the other hamur UI packages, which share one version.

@@ -1,6 +1,7 @@
 // The augmentation alone does not load "hamur" under TS 7.
 import type {} from "hamur"
 import type { HamurEvent, Secret } from "hamur/server"
+import type { BlobDriverName } from "./table.ts"
 
 export type { Secret }
 
@@ -95,7 +96,7 @@ export interface BlobWrite {
 
 /** The backend of a `BlobStore`; keys are checked pathnames, the driver adds its `base`. */
 export interface BlobDriver {
-  readonly name: ResolvedBlobDriver["driver"]
+  readonly name: BlobDriverName
   put(pathname: string, body: Uint8Array | Blob | ReadableStream<Uint8Array>, write: BlobWrite): Promise<BlobObject>
   get(pathname: string): Promise<Blob | undefined>
   head(pathname: string): Promise<BlobObject | undefined>

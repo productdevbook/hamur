@@ -6,7 +6,7 @@ import { createApp, publicDotfiles, type FakeApp } from "../../../../tests/utils
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { parse } from "../shared/serialize.ts"
-import { ruleFiles, ruleFileWarnings } from "./output.ts"
+import { ruleFiles, ruleFileWarnings } from "./rule-files.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
 
 const routeRules = {

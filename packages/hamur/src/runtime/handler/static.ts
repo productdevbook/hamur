@@ -1,0 +1,127 @@
+import type { RouteRule } from "../../config/types.ts"
+import type { RouteTable } from "../../app/routes.ts"
+import { MalformedPathError } from "../../router/index.ts"
+import { runtimeInfo, type HamurEvent } from "../../server/event.ts"
+import { answerCors, corsHeaders, corsPlan } from "../../server/cors.ts"
+import { isDraftRequest } from "../../server/draft.ts"
+import { isPrerender } from "../../shared/prerender.ts"
+import { resolveStaticPath, servePublic, staticCandidates, type StaticOptions } from "../../shared/static.ts"
+import { stripBase } from "../../shared/url.ts"
+
+const PAYLOAD_FILE = /\/_payload\.json(?:\.(?:br|zst|gz))?$/
+
+/** What the static step reads; it sets nothing here, and only the CORS headers of a binding's answer on `event.response`. */
+export interface StaticContext {
+  table: RouteTable
+  baseURL: string
+  builtBaseURL: string
+  baseMoved: boolean
+  /** The built assets' prefix under the build's base, when the base moved at run time. */
+  builtAssets: string | undefined
+  files: Pick<StaticOptions, "read" | "assetsPath"> | undefined
+  assetsBinding: boolean
+  forTenant: (event: HamurEvent) => boolean
+}
+
+/** The file that answers the request: from `files`, under the run-time base and then the build's, or from the `ASSETS` binding. */
+export async function staticStep(
+  context: StaticContext,
+  request: Request,
+  event: HamurEvent,
+  url: URL,
+  rule: RouteRule,
+  pass: boolean,
+): Promise<Response | undefined> {
+  const { files, baseURL, builtBaseURL, builtAssets, assetsBinding } = context
+  return files
+    ? ((await staticAnswer(context, request, event, url, { ...files, baseURL })) ??
+        (builtAssets && url.pathname.startsWith(builtAssets)
+          ? await staticAnswer(context, request, event, url, { ...files, baseURL: builtBaseURL })
+          : undefined))
+    : assetsBinding
+      ? await bindingAnswer(context, request, event, url, rule, pass)
+      : undefined
+}
+
+/** Whether any page matches the path, a catch-all included. */
+function pageMatches({ table }: StaticContext, url: URL): boolean {
+  try {
+    return table.match(url.pathname) !== undefined
+  } catch (error) {
+    if (error instanceof MalformedPathError) return false
+    throw error
+  }
+}
+
+/**
+ * The static step. For a draft request an HTML file at a path a page matches is a prerendered page, which renders on demand
+ * instead; a probe without the conditional headers tells it apart, since a 304 carries no content type. Other files are served as they are.
+ */
+async function staticAnswer(
+  context: StaticContext,
+  request: Request,
+  event: HamurEvent,
+  url: URL,
+  options: StaticOptions,
+): Promise<Response | undefined> {
+  if (isPrerender(request)) options = withoutHtmlSibling(url, options)
+  const tenant = context.forTenant(event)
+  if (!isDraftRequest(event) && !context.baseMoved && !tenant) return servePublic(request, options)
+  if (PAYLOAD_FILE.test(url.pathname)) return undefined
+  const headers = new Headers(request.headers)
+  for (const name of ["if-none-match", "if-modified-since", "if-range", "range"]) headers.delete(name)
+  const probe = await servePublic(new Request(request.url, { method: "HEAD", headers }), options)
+  if (probe && /^text\/html/i.test(probe.headers.get("content-type") ?? "") && pageMatches(context, url))
+    return undefined
+  return probe ? servePublic(request, options) : undefined
+}
+
+/** A prerender never answers `<path>` with a public `<path>.html`; the page renders, and the keep rule decides its own file. */
+function withoutHtmlSibling(url: URL, options: StaticOptions): StaticOptions {
+  const below = stripBase(url.pathname, options.baseURL ?? "/")
+  const path = below === undefined || below === "/" ? undefined : resolveStaticPath(below.replace(/\/$/, ""))
+  if (path === undefined) return options
+  const sibling = `${path}.html`
+  return { ...options, read: (name) => (name === sibling ? Promise.resolve(undefined) : options.read(name)) }
+}
+
+/** The static step on a Worker whose `assets.run_worker_first` sent the request here: the binding's answer, a miss left to the next step, with the rule's CORS headers added. */
+async function bindingAnswer(
+  context: StaticContext,
+  request: Request,
+  event: HamurEvent,
+  url: URL,
+  rule: RouteRule,
+  pass: boolean,
+): Promise<Response | undefined> {
+  if (request.method !== "GET" && request.method !== "HEAD") return undefined
+  const below = stripBase(url.pathname, context.baseURL)
+  // 404.html is the platform's answer to a miss, not a page
+  if (below === undefined || /^\/404\/?$/.test(below) || !staticCandidates(below).length) return undefined
+  const binding = runtimeInfo(event).env?.ASSETS as { fetch(request: Request): Promise<Response> } | undefined
+  if (typeof binding?.fetch !== "function") return undefined
+  const draft = isDraftRequest(event) || context.forTenant(event)
+  if (draft && PAYLOAD_FILE.test(url.pathname)) return undefined
+  let asked = request
+  if (draft) {
+    const headers = new Headers(request.headers)
+    for (const name of ["if-none-match", "if-modified-since", "if-range", "range"]) headers.delete(name)
+    asked = new Request(request, { headers })
+  }
+  const answer = await binding.fetch(asked)
+  if (
+    answer.status === 404 ||
+    (draft && /^text\/html/i.test(answer.headers.get("content-type") ?? "") && pageMatches(context, url))
+  ) {
+    await answer.body?.cancel().catch(() => {})
+    return undefined
+  }
+  if (!rule.cors || pass) return answer
+  answerCors(event, corsPlan(rule.cors === true ? {} : rule.cors))
+  const headers = new Headers(answer.headers)
+  for (const [name, value] of corsHeaders(event.response.headers)) {
+    if (name === "vary") headers.append(name, value)
+    else headers.set(name, value)
+  }
+  return new Response(answer.body, { status: answer.status, statusText: answer.statusText, headers })
+}

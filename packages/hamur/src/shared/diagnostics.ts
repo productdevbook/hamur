@@ -4454,6 +4454,18 @@ export const DIAGNOSTICS = {
       "A route rule sets `stream: true` on a page that renders islands of another library; such a page is sent whole, since its islands' heads, stylesheets and chunks are known only when the render ends.",
     fix: "Remove `stream: true` from the rule, or narrow the rule's pattern so it does not match the page.",
   },
+  HAMUR_W1360: {
+    title: "A query returns a row other than the one it names",
+    messages: [
+      'the query does not select <columns>, which <type> names; name the row it returns: Pick<Row<"<table>">, "<columns>">',
+      "the query returns <column> as <type>, but <type> says <type>",
+      "the query selects <columns>, which the named row does not have",
+      "the row the query returns differs from the type it names",
+    ],
+    cause:
+      "The type argument of `sql<T>` or `first<T>` names a row that the query's select list contradicts: a column the query does not select, one it selects that the type lacks, or one of another type. Typegen reads the text of the query and the migrations, and `hamur typecheck` holds the named type to what it read.",
+    fix: 'Name the row the query returns, such as `Pick<Row<"todos">, "id" | "title">`, or change the query. A query typegen cannot read is skipped, and `.hamur/types/queries.check.ts` says why.',
+  },
   HAMUR_E2001: {
     title: "A preset breaks the preset contract",
     messages: ['Preset "<name>" <the problem found>'],

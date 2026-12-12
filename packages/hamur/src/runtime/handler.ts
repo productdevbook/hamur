@@ -250,8 +250,7 @@ import {
   type CacheSeed,
 } from "../server/cache.ts"
 import { cdnTagValue, implicitTags } from "../server/cache-tag.ts"
-import { answerCors, corsHeaders, corsPlan, isCorsPreflight } from "../server/cors.ts"
-import { requireBasicAuth } from "../server/crypto/basic-auth.ts"
+import { answerCors, corsHeaders, corsPlan } from "../server/cors.ts"
 import { createNonce, requestNonce } from "../server/csp.ts"
 import { cspHash, type CrossOrigin } from "../shared/csp.ts"
 import type { PubsubConfig, ResolvedCsp } from "../config/types.ts"
@@ -303,7 +302,6 @@ import { closeAfterTasks, endRequest, holdAfterWork, watchedBody } from "../serv
 import { createCronEndpoint, type CronEndpointOptions } from "../server/cron-endpoint.ts"
 import { createTaskEndpoint, type TaskEndpointOptions } from "../server/task-endpoint.ts"
 import { createRevalidateEndpoint, revalidateToken, type RevalidateOptions } from "../server/revalidate-endpoint.ts"
-import { restrictByRule } from "../server/ip-restriction.ts"
 import { limitByRule } from "../server/rate-limit.ts"
 import {
   armDeadline,
@@ -398,7 +396,9 @@ import { dumpHydration } from "../app/hydration.ts"
 import { formatPath, stringify, type DeferredWrite, type PayloadTypes } from "../shared/serialize.ts"
 import { deferredEntries, settledOf } from "../shared/deferred.ts"
 import { deferValues, settleWithin, type DeferredValues, type SettlingValues } from "./deferred.ts"
-import { resolveStaticPath, servePublic, staticCandidates, type StaticOptions } from "../shared/static.ts"
+import { servePublic, type StaticOptions } from "../shared/static.ts"
+import { staticStep, type StaticContext } from "./handler/static.ts"
+import { accessStep, type AccessContext } from "./handler/access.ts"
 import { rerouteInput } from "../shared/reroute.ts"
 import { redirectTarget, rewriteTarget, setLinkProtocols, slashForm, stripBase } from "../shared/url.ts"
 import { SECURITY_HEADERS } from "../config/defaults.ts"
@@ -898,7 +898,6 @@ const isValueResult = (value: unknown) =>
   !isStreamResult(value) &&
   !(value instanceof Blob)
 const EMPTY_MANIFEST: Manifest = { entry: "", css: [], routes: {} }
-const PAYLOAD_FILE = /\/_payload\.json(?:\.(?:br|zst|gz))?$/
 
 type CachedHandler = ReturnType<typeof cachedHandler>
 
@@ -1585,10 +1584,10 @@ export function createAppHandler({
     return found
   }
   const rules = createRouteRules(routeRules)
-  const ipRestrictionRules = createAccessRules(routeRules, "ipRestriction")
-  const basicAuthRules = createAccessRules(routeRules, "basicAuth")
-  const restricts = !ipRestrictionRules.empty
-  const guards = !basicAuthRules.empty
+  const accessContext: AccessContext = {
+    ipRestrictionRules: createAccessRules(routeRules, "ipRestriction"),
+    basicAuthRules: createAccessRules(routeRules, "basicAuth"),
+  }
   const serverRoutes = builtServerRoutes.map((route) => ({ ...route, handler: memoImport(route.handler) }))
   const serverRouter = createServerRouter(serverRoutes, baseURL)
   const configHead = fixedHead(withHeadBase(head, builtBaseURL, baseURL))
@@ -4294,84 +4293,15 @@ export function createAppHandler({
     return [...allowed].sort().join(", ")
   }
 
-  /** Whether any page matches the path, a catch-all included. */
-  function pageMatches(url: URL): boolean {
-    try {
-      return table.match(url.pathname) !== undefined
-    } catch (error) {
-      if (error instanceof MalformedPathError) return false
-      throw error
-    }
-  }
-
-  /**
-   * The static step. For a draft request an HTML file at a path a page matches is a prerendered page, which renders on demand
-   * instead; a probe without the conditional headers tells it apart, since a 304 carries no content type. Other files are served as they are.
-   */
-  async function staticAnswer(
-    request: Request,
-    event: HamurEvent,
-    url: URL,
-    options: StaticOptions,
-  ): Promise<Response | undefined> {
-    if (isPrerender(request)) options = withoutHtmlSibling(url, options)
-    const tenant = forTenant(event)
-    if (!isDraftRequest(event) && !baseMoved && !tenant) return servePublic(request, options)
-    if (PAYLOAD_FILE.test(url.pathname)) return undefined
-    const headers = new Headers(request.headers)
-    for (const name of ["if-none-match", "if-modified-since", "if-range", "range"]) headers.delete(name)
-    const probe = await servePublic(new Request(request.url, { method: "HEAD", headers }), options)
-    if (probe && /^text\/html/i.test(probe.headers.get("content-type") ?? "") && pageMatches(url)) return undefined
-    return probe ? servePublic(request, options) : undefined
-  }
-
-  /** A prerender never answers `<path>` with a public `<path>.html`; the page renders, and the keep rule decides its own file. */
-  function withoutHtmlSibling(url: URL, options: StaticOptions): StaticOptions {
-    const below = stripBase(url.pathname, options.baseURL ?? "/")
-    const path = below === undefined || below === "/" ? undefined : resolveStaticPath(below.replace(/\/$/, ""))
-    if (path === undefined) return options
-    const sibling = `${path}.html`
-    return { ...options, read: (name) => (name === sibling ? Promise.resolve(undefined) : options.read(name)) }
-  }
-
-  /** The static step on a Worker whose `assets.run_worker_first` sent the request here: the binding's answer, a miss left to the next step, with the rule's CORS headers added. */
-  async function bindingAnswer(
-    request: Request,
-    event: HamurEvent,
-    url: URL,
-    rule: RouteRule,
-    pass: boolean,
-  ): Promise<Response | undefined> {
-    if (request.method !== "GET" && request.method !== "HEAD") return undefined
-    const below = stripBase(url.pathname, baseURL)
-    // 404.html is the platform's answer to a miss, not a page
-    if (below === undefined || /^\/404\/?$/.test(below) || !staticCandidates(below).length) return undefined
-    const binding = runtimeInfo(event).env?.ASSETS as { fetch(request: Request): Promise<Response> } | undefined
-    if (typeof binding?.fetch !== "function") return undefined
-    const draft = isDraftRequest(event) || forTenant(event)
-    if (draft && PAYLOAD_FILE.test(url.pathname)) return undefined
-    let asked = request
-    if (draft) {
-      const headers = new Headers(request.headers)
-      for (const name of ["if-none-match", "if-modified-since", "if-range", "range"]) headers.delete(name)
-      asked = new Request(request, { headers })
-    }
-    const answer = await binding.fetch(asked)
-    if (
-      answer.status === 404 ||
-      (draft && /^text\/html/i.test(answer.headers.get("content-type") ?? "") && pageMatches(url))
-    ) {
-      await answer.body?.cancel().catch(() => {})
-      return undefined
-    }
-    if (!rule.cors || pass) return answer
-    answerCors(event, corsPlan(rule.cors === true ? {} : rule.cors))
-    const headers = new Headers(answer.headers)
-    for (const [name, value] of corsHeaders(event.response.headers)) {
-      if (name === "vary") headers.append(name, value)
-      else headers.set(name, value)
-    }
-    return new Response(answer.body, { status: answer.status, statusText: answer.statusText, headers })
+  const staticContext: StaticContext = {
+    table,
+    baseURL,
+    builtBaseURL,
+    baseMoved,
+    builtAssets,
+    files,
+    assetsBinding,
+    forTenant,
   }
 
   /** A catch-all page answers only a request that prefers HTML; `/favicon.ico` or `GET /api/nope` from a client gets the JSON 404. */
@@ -5576,24 +5506,9 @@ export function createAppHandler({
       if (!pass) await hooks.callHook("request", event)
       const below = stripBase(url.pathname, baseURL)
       const asked = ruleRequest(request, url, () => getRequestURL(event).hostname)
-      const restriction = below === undefined || !restricts ? undefined : ipRestrictionRules.match(below, asked)
-      const guard = below === undefined || !guards ? undefined : basicAuthRules.match(below, asked)
-      const checkAccess = async (served: boolean) => {
-        if (isPrerender(request)) return
-        const met = <T>(found: { files: T[]; route: T | false | undefined } | undefined): T[] =>
-          !found ? [] : served ? found.files : found.route ? [found.route] : []
-        for (const ip of met(restriction)) {
-          api = true
-          restrictByRule(event, ip)
-          api = false
-        }
-        if (rule.cors && isCorsPreflight(event)) return
-        for (const auth of met(guard)) {
-          api = true
-          await requireBasicAuth(event, auth)
-          api = false
-        }
-      }
+      const access = accessStep(accessContext, request, event, rule, below, asked, (value) => {
+        api = value
+      })
       let originChecked = false
       let revalidateTried = false
       const origin = () => {
@@ -5909,29 +5824,17 @@ export function createAppHandler({
           )
         },
       }
-      const lookUpFile = async () =>
-        files
-          ? ((await staticAnswer(request, event, url, { ...files, baseURL })) ??
-            (builtAssets && url.pathname.startsWith(builtAssets)
-              ? await staticAnswer(request, event, url, { ...files, baseURL: builtBaseURL })
-              : undefined))
-          : assetsBinding
-            ? await bindingAnswer(request, event, url, rule, pass !== undefined)
-            : undefined
-      // The access rules of a path apply whoever answers it; a file name stands for its route only when that file answers, so the rule is known once the file is looked up.
-      const decides = (found: { files: unknown[]; route: unknown } | undefined) =>
-        found !== undefined && JSON.stringify(found.files) !== JSON.stringify(found.route ? [found.route] : [])
-      const fileDecides = decides(restriction) || decides(guard)
+      const lookUpFile = () => staticStep(staticContext, request, event, url, rule, pass !== undefined)
       let lookedUp: { file: Response | undefined; taken: boolean } | undefined
-      if (fileDecides && runsStage("staticFiles", event)) {
+      if (access.fileDecides && runsStage("staticFiles", event)) {
         lookedUp = { file: await lookUpFile(), taken: false }
         try {
-          await checkAccess(lookedUp.file !== undefined)
+          await access.check(lookedUp.file !== undefined)
         } catch (error) {
           await lookedUp.file?.body?.cancel()
           throw error
         }
-      } else await checkAccess(false)
+      } else await access.check(false)
       // The default pipeline checks the origin at its place in routeRules(); any other fetch may answer first, so it is checked here.
       const run = pageAsks.has(event) ? PAGES_ALONE : appFetch
       if (run !== defaultPipeline && !SAFE_METHODS.has(request.method)) {

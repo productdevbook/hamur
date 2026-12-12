@@ -1,6 +1,6 @@
 {
   "name": "@hamur/ui-dom",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The DOM layer of hamur UI: the per-component DOM logic and popup positioning that the framework adapters share.",
   "keywords": [
     "accessibility",

@@ -89,6 +89,21 @@ const bytes = new Uint8Array(await Bun.file("public/hero.jpg").arrayBuffer())
 const { width, height, format } = readImageMeta(bytes, "jpg", "public/hero.jpg")
 ```
 
+### `mask`
+
+`mask(source, { jsx, keepStrings? })` gives `source` with every comment, string, template text, regular expression body and, with `jsx`, JSX text and attribute string replaced by spaces. Newlines and the quote characters stay, so an offset in the result is an offset in `source`, and a bracket or an identifier found in the result is code. `${…}` of a template and `{…}` of JSX stay code. `keepStrings: true` blanks the comments only. `jsx` says whether the file may hold JSX: `false` for `.ts`, `.mts` and `.cts`. It needs no module context and works anywhere.
+
+```ts
+function mask(source: string, options: { jsx: boolean; keepStrings?: boolean }): string
+```
+
+```ts
+import { mask } from "hamur/kit"
+
+const code = mask(await Bun.file("server/todos.ts").text(), { jsx: false })
+const calls = [...code.matchAll(/\.sql\s*</g)].length
+```
+
 ### `useHamur`, `tryUseHamur`, `HamurContext`
 
 Returns the build context of the module that is running `setup`: `options` is the resolved config and `hooks` the build hooks. It is also the second argument of `setup`.
