@@ -232,7 +232,7 @@ async function runCommand(command: Command, given: string[], out: CommandOutput)
     }
     const result = await command.run({
       root,
-      values: values as Record<string, string | boolean | undefined>,
+      values,
       positionals,
       debug,
       config,

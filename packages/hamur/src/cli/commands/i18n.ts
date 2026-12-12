@@ -1,5 +1,5 @@
 import { createContext } from "../../build/context.ts"
-import { CliError, type Command } from "../types.ts"
+import { CliError, defineCommand } from "../types.ts"
 
 const SUBCOMMANDS = ["extract"]
 const NEEDS = "hamur i18n needs @hamur/i18n (bun add @hamur/i18n, then add it to modules)"
@@ -10,7 +10,7 @@ type RunI18nCommand = (
 ) => Promise<number>
 
 /** The module's command; the core resolves the context and hands it to `runI18nCommand` of `@hamur/i18n/cli`. */
-export const i18n: Command = {
+export const i18n = defineCommand({
   name: "i18n",
   summary: "Extract the message keys of the source into the catalogs of @hamur/i18n",
   usage: "hamur i18n extract [root] [--check] [--prune] [--mode <name>] [--debug]",
@@ -27,7 +27,7 @@ export const i18n: Command = {
     const hamur = await createContext({
       rootDir: rest[0] ?? ".",
       dev: true,
-      mode: values.mode as string | undefined,
+      mode: values.mode,
       debug,
       ...config,
     })
@@ -47,4 +47,4 @@ export const i18n: Command = {
       await hamur.hooks.callHook("close")
     }
   },
-}
+})

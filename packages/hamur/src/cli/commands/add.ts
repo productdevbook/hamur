@@ -26,7 +26,7 @@ import {
   type Library,
 } from "../add-templates.ts"
 import { insertDoorLine } from "../door-line.ts"
-import { CliError, type Command } from "../types.ts"
+import { CliError, defineCommand, type OptionValues } from "../types.ts"
 
 const TEMPLATES = [
   "page",
@@ -57,9 +57,17 @@ function checkName(name: string): void {
   }
 }
 
-function checkFlags(template: string, values: Record<string, string | boolean | undefined>): void {
+const addOptions = {
+  force: { type: "boolean" },
+  route: { type: "string" },
+  method: { type: "string" },
+  loader: { type: "boolean" },
+  debug: { type: "boolean" },
+} as const
+
+function checkFlags(template: string, values: OptionValues<typeof addOptions>): void {
   if (template !== "handler") {
-    for (const flag of ["route", "method"])
+    for (const flag of ["route", "method"] as const)
       if (values[flag] !== undefined) throw new CliError("HAMUR_E0173", `--${flag} is for the handler template`)
   }
   if (template !== "page" && values.loader === true)
@@ -125,20 +133,14 @@ interface Plan {
   edits: Array<{ path: string; content: string }>
 }
 
-export const add: Command = {
+export const add = defineCommand({
   name: "add",
   summary: "Write a page, layout, handler or other file from a template",
   usage: `hamur add <${TEMPLATES.join("|")}> <name> [root] [--force] [--route <path>] [--method <name>] [--loader] [--debug]`,
   positional: "root",
   positionals: 3,
   rootOf: ([template = "", ...rest]) => rest[NO_NAME.includes(template) ? 0 : 1],
-  options: {
-    force: { type: "boolean" },
-    route: { type: "string" },
-    method: { type: "string" },
-    loader: { type: "boolean" },
-    debug: { type: "boolean" },
-  },
+  options: addOptions,
   async run({ positionals, values, out }) {
     const [template = "", ...rest] = positionals
     if (!TEMPLATES.includes(template)) {
@@ -225,11 +227,8 @@ export const add: Command = {
             "HAMUR_E0172",
             `Invalid name "${name}"; the last segment must make an export name that starts with a letter and is not a reserved word`,
           )
-        const method = values.method as string | undefined
-        file(
-          join(config.serverDir, `${name}.ts`),
-          handlerSource(exportName, values.route as string | undefined, method?.toUpperCase()),
-        )
+        const method = values.method
+        file(join(config.serverDir, `${name}.ts`), handlerSource(exportName, values.route, method?.toUpperCase()))
         doorLine = {
           path: join(config.serverDir, "index.ts"),
           exportName,
@@ -292,4 +291,4 @@ export const add: Command = {
     }
     if (hint) out.line(hint)
   },
-}
+})

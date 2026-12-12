@@ -1,7 +1,7 @@
 import { inspectModule } from "../../build/inspect.ts"
-import { CliError, type Command } from "../types.ts"
+import { CliError, defineCommand } from "../types.ts"
 
-export const inspect: Command = {
+export const inspect = defineCommand({
   name: "inspect",
   summary: "Print a module's final text after the transform chain of a build",
   usage: "hamur inspect <file> [root] [--target client|server] [--debug]",
@@ -20,4 +20,4 @@ export const inspect: Command = {
     if (text === undefined) throw new CliError("HAMUR_E0105", `hamur inspect: ${file} is not a module of this app`)
     out.line(text)
   },
-}
+})

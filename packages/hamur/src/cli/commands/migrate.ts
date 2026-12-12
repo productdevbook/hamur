@@ -18,7 +18,7 @@ import { nuxt } from "../migrate/nuxt.ts"
 import { qwikCity } from "../migrate/qwik-city.ts"
 import { sveltekit } from "../migrate/sveltekit.ts"
 import type { MigrationSource } from "../migrate/types.ts"
-import { CliError, type Command } from "../types.ts"
+import { CliError, defineCommand } from "../types.ts"
 
 const SOURCES: Record<string, MigrationSource> = { nuxt, next, sveltekit, astro, "qwik-city": qwikCity }
 
@@ -44,7 +44,7 @@ async function recognised(dir: string, source: MigrationSource): Promise<boolean
   return source.packages.some((name) => names.has(name))
 }
 
-export const migrate: Command = {
+export const migrate = defineCommand({
   name: "migrate",
   summary:
     "Report what an app of another framework uses and its Hamur equivalent, in hamur-migration.md, and rewrite it with --write",
@@ -115,4 +115,4 @@ export const migrate: Command = {
     out.line(`${writeLine(plan)} (${REPORT})`)
     return 0
   },
-}
+})

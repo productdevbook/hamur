@@ -11,7 +11,7 @@ import { logLine } from "../../log/wire.ts"
 import { TASKS_PATH } from "../../server/task-endpoint.ts"
 import { jsonHolds } from "../../server/task.ts"
 import { parse, stringify } from "../../shared/serialize.ts"
-import { CliError, type Command } from "../types.ts"
+import { CliError, defineCommand } from "../types.ts"
 import type { Output } from "../output.ts"
 
 const q = JSON.stringify
@@ -160,7 +160,7 @@ async function queueCommand(
   }
 }
 
-export const task: Command = {
+export const task = defineCommand({
   name: "task",
   summary: "List the server tasks, or run one and print its result",
   usage:
@@ -191,7 +191,7 @@ export const task: Command = {
       throw new CliError("HAMUR_E0229", "hamur task retry needs the id of a failed run (hamur task failed lists them)")
     if (rest.length > 1) throw new CliError("HAMUR_E0068", `Unexpected argument: ${rest[1]}`)
     const rootDir = rest[0] ?? "."
-    const mode = values.mode as string | undefined
+    const mode = values.mode
     const prod = values.prod === true
 
     if (command === "failed" || command === "retry")
@@ -220,7 +220,7 @@ export const task: Command = {
         await loadConfig({ rootDir, dev: true, mode, ...config }),
         name,
         payload,
-        values.port as string | undefined,
+        values.port,
       )
       if (answer) return printAnswer(name, answer, out.line, out.result)
     }
@@ -238,4 +238,4 @@ export const task: Command = {
       await hamur.hooks.callHook("close")
     }
   },
-}
+})
