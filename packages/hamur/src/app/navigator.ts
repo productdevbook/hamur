@@ -1256,19 +1256,15 @@ export function createNavigator({
       ])
     if (layout !== undefined && (!layoutRendered || layout !== shown)) render([layoutRenderKey(layout)])
   }
-  const preloadedIslands = new Set<string>()
-  /** Preloads the chunks of the islands a payload file names, each once per document, and prefetches their stylesheets. */
+  /** Preloads the chunks of the islands a payload file names and prefetches their stylesheets; `__<appId>_preload` links each chunk once per document. */
   function preloadIslands(result: DataResult): void {
     if (result.type !== "data" || !result.islandKeys) return
     const preload = (globalThis as unknown as Record<string, ((specifier: string) => void) | undefined>)[
       appGlobal("_preload", appId)
     ]
     if (!preload) return
-    const keys = [...new Set(result.islandKeys)].filter((key) => !preloadedIslands.has(key))
-    for (const key of keys) {
-      preloadedIslands.add(key)
-      preload(`${chunkPrefix(appId)}${key}`)
-    }
+    const keys = [...new Set(result.islandKeys)]
+    for (const key of keys) preload(`${chunkPrefix(appId)}${key}`)
     if (cssURL && keys.length)
       void Promise.all(keys.map((key) => cssURL(key))).then((urls) => prefetchStyles(cssList(urls)), noop)
   }
@@ -4001,7 +3997,7 @@ export function createNavigator({
     const match = matchPath(url.pathname)
     if (!match) return { type: "skipped" }
     if (hasRedirectRule(match.path, paths)) return prefetchDocument(url)
-    if (fixedParams) for (const record of match.chain) Promise.resolve(fixedParams(record)).catch(noop)
+    if (fixedParams && !visible) for (const record of match.chain) Promise.resolve(fixedParams(record)).catch(noop)
     if (!visible) preloadRender(match.chain)
     announcePrefetch(url)
     const shownLayout = shownChain.find(isLayoutRecord)

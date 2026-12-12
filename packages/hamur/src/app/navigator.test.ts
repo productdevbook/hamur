@@ -3985,7 +3985,7 @@ describe("the islands a payload file names", () => {
     return { ...made, files }
   }
 
-  test("a hover preloads both islands of the file; prefetch() and the click send no second request and preload nothing again", async () => {
+  test("a hover preloads both islands of the file; prefetch() and the click send no second request and ask the preload again, which links each chunk once", async () => {
     const { hover, files, cleanup } = islandSetup(["island-libraries/vue", "islands/demo"])
     try {
       hover()
@@ -3994,7 +3994,7 @@ describe("the islands a payload file names", () => {
       expect(await navigator!.prefetch("/blog/h")).toMatchObject({ type: "loaded" })
       await navigator!.navigate("/blog/h")
       expect(files).toEqual(["/blog/h/_payload.json"])
-      expect(preloaded).toEqual(BOTH)
+      expect(preloaded).toEqual([...BOTH, ...BOTH, ...BOTH])
     } finally {
       cleanup()
     }
@@ -4017,7 +4017,7 @@ describe("the islands a payload file names", () => {
     }
   })
 
-  test("a file with no field, or a key repeated, calls once per key; no _preload global does nothing", async () => {
+  test("a file with no field calls nothing, a key repeated in one file is one call, and no _preload global does nothing", async () => {
     const none = islandSetup()
     try {
       expect(await navigator!.prefetch("/blog/h")).toMatchObject({ type: "loaded" })
@@ -4028,7 +4028,6 @@ describe("the islands a payload file names", () => {
     const twice = islandSetup(["islands/demo", "islands/demo"])
     try {
       await navigator!.prefetch("/blog/h")
-      await navigator!.prefetch("/blog/p1")
       expect(preloaded).toEqual(["#hamur-chunk/islands/demo"])
     } finally {
       twice.cleanup()
@@ -4073,20 +4072,24 @@ describe("the islands a payload file names", () => {
     expect(dom.find("/demo.css").as).toBe("style")
   })
 
-  test("a visible prefetch of a dynamicParams = false route requests its params file once, and the click requests none", async () => {
+  test("a visible prefetch of a dynamicParams = false route requests no params file; a hover requests it once, and the click none", async () => {
     const realFetch = globalThis.fetch
     const asked: string[] = []
     globalThis.fetch = (async (input: string) => {
       asked.push(String(input))
       return Response.json({ names: ["slug"], sets: Array.from({ length: 100 }, (_, at) => [`p${at}`]) })
     }) as unknown as typeof fetch
-    const { showAll, runIdle, cleanup } = islandSetup(undefined, {
+    const { showAll, runIdle, hover, cleanup } = islandSetup(undefined, {
       routes: [page("index", "/"), { ...page("post", "/blog/:slug", true), fixedParams: true }],
       fixedParams: createFixedSource("/", "/_hamur/", "b1"),
     })
     try {
       showAll()
       await runIdle()
+      expect(asked).toEqual([])
+      hover()
+      await until(() => asked.length > 0)
+      await Bun.sleep(5)
       expect(asked).toEqual(["/_hamur/params/b1/post.json"])
       await navigator!.navigate("/blog/p3")
       expect(asked).toEqual(["/_hamur/params/b1/post.json"])
