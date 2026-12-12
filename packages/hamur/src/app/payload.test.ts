@@ -4,7 +4,7 @@ import { createHead } from "./head.ts"
 import { createState } from "./state.ts"
 import { definePayloadReducer, definePayloadReviver, payloadTypesOf, warnMissingReviver } from "./payload.ts"
 import { parse, setTransport, stringify } from "../shared/serialize.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const appContext = (): AppContext =>
   createAppContext({ state: createState(), config: { public: {} }, head: createHead() })

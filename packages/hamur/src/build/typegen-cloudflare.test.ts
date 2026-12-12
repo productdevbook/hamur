@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { createContext } from "./context.ts"
 import { cloudflareBindings, cloudflareDts, unknownKindWarning } from "./typegen-cloudflare.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const REPO = join(import.meta.dir, "../../../..")
 const SRC = join(REPO, "packages/hamur/src")

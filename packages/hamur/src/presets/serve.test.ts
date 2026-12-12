@@ -7,7 +7,7 @@ import { track } from "../../../../tests/utils/processes.ts"
 import { build } from "../build/build.ts"
 import { createContext, type Manifest } from "../build/context.ts"
 import { createFetch } from "../server/fetch.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { sharedClientFiles } from "./static-routes.ts"
 
 const files = {

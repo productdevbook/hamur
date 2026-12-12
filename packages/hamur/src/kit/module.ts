@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { realpathSync } from "node:fs"
 import { dirname, relative, resolve, sep } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"

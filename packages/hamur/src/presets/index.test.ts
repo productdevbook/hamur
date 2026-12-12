@@ -10,7 +10,7 @@ import type { HamurContext } from "../build/context.ts"
 import type { StorageMount } from "../config/types.ts"
 import { defineStorageDriver, fs, memory, nullDriver, overlay, redis, s3, sqlite } from "../storage/index.ts"
 import { checkPreset, DETECTION, getPreset, PRESETS, runtimeName, selectPreset } from "./index.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const apps: FakeApp[] = []
 const ENV_KEYS = ["HAMUR_PRESET", "VERCEL", "NETLIFY", "CF_PAGES", "WORKERS_CI"]

@@ -3,7 +3,7 @@ import { cp, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { linkPackages } from "./utils/app.ts"
-import { diagnostic } from "../packages/hamur/src/shared/diagnostics.ts"
+import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")

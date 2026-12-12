@@ -11,7 +11,7 @@ import { rootPlugins } from "../../../../tests/utils/route.ts"
 import { cspPolicy, headerOnlyPolicy, inlineScripts, reportingEndpoints, withCspMeta, withTrustedTypes } from "./csp.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
 import { prehydrate } from "../adapter/prehydrate.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const resolved = (config: Parameters<typeof resolveCsp>[0]) => resolveCsp(config) as ResolvedCsp
 const base = resolved({})

@@ -1,11 +1,11 @@
 import { dirname, join } from "node:path"
-import type { DiagnosticCode, DiagnosticRow } from "../../../packages/hamur/src/shared/diagnostics.ts"
+import type { DiagnosticCode, DiagnosticRow } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
 
 // The docs app is also built from a copy outside apps/web (versions.test.ts), where only the package specifier resolves.
 const hamurSrc = dirname(Bun.resolveSync("hamur", import.meta.dir))
 export const { DIAGNOSTICS } = (await import(
-  join(hamurSrc, "shared/diagnostics.ts")
-)) as typeof import("../../../packages/hamur/src/shared/diagnostics.ts")
+  join(hamurSrc, "shared/diagnostics/index.ts")
+)) as typeof import("../../../packages/hamur/src/shared/diagnostics/index.ts")
 export const { BLOCKS } = (await import(
   join(hamurSrc, "../../../scripts/check-diagnostics.ts")
 )) as typeof import("../../../scripts/check-diagnostics.ts")

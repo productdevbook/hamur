@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../../shared/diagnostics.ts"
+import { DiagnosticError } from "../../shared/diagnostics/index.ts"
 import { buildLogger } from "../../log/index.ts"
 import { DEFAULT_APP_ID, defaultRootId, historyField } from "../../shared/app-id.ts"
 import { activeApp, activeServed, underBase } from "../app.ts"

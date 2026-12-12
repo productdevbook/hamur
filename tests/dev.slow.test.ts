@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { OVERLAY_HOOK_SCRIPT } from "../packages/hamur/src/dev/overlay.ts"
 import { linkPackages } from "./utils/app.ts"
 import { clientBundle } from "./utils/dev.ts"
-import { diagnostic } from "../packages/hamur/src/shared/diagnostics.ts"
+import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 

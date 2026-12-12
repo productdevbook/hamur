@@ -9,7 +9,7 @@ import { createDevCertificate } from "../packages/hamur/src/dev/cert.ts"
 import pkg from "../packages/hamur/package.json" with { type: "json" }
 import { buildFixture, createApp, linkPackages, serveOutput, type Fixture, type FakeApp } from "./utils/app.ts"
 import { linkTooling } from "./utils/starter.ts"
-import { diagnostic } from "../packages/hamur/src/shared/diagnostics.ts"
+import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 

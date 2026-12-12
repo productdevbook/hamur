@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import type { DevAnalyzeReport } from "../dev/analyze.ts"
 import type { DevProcessInfo } from "../dev/processes.ts"
 import { treemapSVG } from "../build/analyze.ts"

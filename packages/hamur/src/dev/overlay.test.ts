@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url"
 import { createError } from "../app/error.ts"
 import { withChain, type ChainStep } from "../build/transform-chain.ts"
 import { overlayMarkup } from "../runtime/overlay.ts"
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { mergeMappings } from "../shared/sourcemap.ts"
 import {
   OVERLAY_HEADER,

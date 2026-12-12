@@ -2,7 +2,7 @@ import { readdir } from "node:fs/promises"
 import { basename, dirname, extname, join, relative } from "node:path"
 import type { ContentLoader } from "@hamur/content"
 import { parseMarkdown } from "hamur/markdown"
-import type { DiagnosticCode } from "../../../packages/hamur/src/shared/diagnostics.ts"
+import type { DiagnosticCode } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
 import { DIAGNOSTICS, errorPage } from "./error-pages.ts"
 import { withPresetTier } from "./preset-tiers.ts"
 

@@ -1,7 +1,7 @@
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { warnOnce } from "../shared/deprecate.ts"
-import type { DiagnosticCode } from "../shared/diagnostics.ts"
+import type { DiagnosticCode } from "../shared/diagnostics/index.ts"
 import type { Serialized } from "./serialized.ts"
 import type { Handler } from "./server-function.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"

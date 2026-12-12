@@ -1,0 +1,34 @@
+{
+  "packages/seo/src/runtime/schema-store.ts": [
+    {
+      "message": "useSchemaOrg() needs the \"@hamur/seo\" module in modules",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "useSchemaOrg() must be called inside a Hamur app",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/seo/src/schema/graph.ts": [
+    {
+      "message": "Converting circular structure to JSON",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/seo/src/share.ts": [
+    {
+      "message": "`shareLinks: url must be absolute (got ${JSON.stringify(input.url)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`shareLinks: mastodon must be a host name such as \"mastodon.social\" (got ${JSON.stringify(input.mastodon)})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/seo/src/sitemap/entries.ts": [
+    {
+      "message": "`sitemap source ${path} answered a value that is not an array of entries`",
+      "reason": "unreviewed"
+    }
+  ]
+}

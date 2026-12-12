@@ -14,7 +14,7 @@ import {
   serveDevHandler,
   type DevHandlerEntry,
 } from "./dev-handlers.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const apps: FakeApp[] = []
 afterEach(async () => {

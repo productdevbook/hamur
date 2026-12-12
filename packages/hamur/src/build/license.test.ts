@@ -6,7 +6,7 @@ import { buildFixture, type Fixture } from "../../../../tests/utils/app.ts"
 import { loadConfig } from "../config/load.ts"
 import type { HamurContext } from "./context.ts"
 import { collectLicenses, licenseFile, writeLicenses } from "./license.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const dirs: string[] = []
 let fixture: Fixture | undefined

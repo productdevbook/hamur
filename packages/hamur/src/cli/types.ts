@@ -2,7 +2,7 @@ import type { ParseArgsConfig } from "node:util"
 import type { CpuProf } from "./cpu-prof.ts"
 import type { ConfigFlags } from "../config/load.ts"
 import type { Output } from "./output.ts"
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 
 export interface CommandContext {
   root: string

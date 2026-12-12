@@ -1,0 +1,14 @@
+{
+  "packages/css/src/module.ts": [
+    {
+      "message": "`@hamur/css compiles scss, sass, less, styl and stylus style blocks (got lang \"${lang}\")`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/css/src/postcss.ts": [
+    {
+      "message": "frame(shownPath(rootDir, file), error.line, column, error.reason, lines(code)[error.line - 1])",
+      "reason": "unreviewed"
+    }
+  ]
+}

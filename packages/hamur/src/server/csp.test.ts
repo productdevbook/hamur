@@ -1,7 +1,7 @@
 import { expect, spyOn, test } from "bun:test"
 import { createNonce, requestNonce } from "./csp.ts"
 import { createEvent } from "./event.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 test("createNonce returns 16 random bytes as 24 base64 characters, a new value each call", () => {
   const values = Array.from({ length: 1000 }, createNonce)

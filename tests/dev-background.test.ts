@@ -4,7 +4,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { failureText } from "../packages/hamur/src/cli/output.ts"
-import type { DiagnosticCode } from "../packages/hamur/src/shared/diagnostics.ts"
+import type { DiagnosticCode } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { linkPackages } from "./utils/app.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")

@@ -1,0 +1,38 @@
+{
+  "packages/adapter-react/src/context.ts": [
+    {
+      "message": "A tree with kept pages was rendered before the keep-alive part of the React adapter was installed",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-react/src/runtime/client.ts": [
+    {
+      "message": "update() called before hydrate() or mount()",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-react/src/test/async-client.ts": [
+    {
+      "message": "`timed out waiting for ${what}`",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-react/src/test/head-client.ts": [
+    {
+      "message": "boom",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-react/src/test/island-error-client.ts": [
+    {
+      "message": "island broke",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-react/src/test/runtime-hook-client.ts": [
+    {
+      "message": "boom",
+      "reason": "fault"
+    }
+  ]
+}

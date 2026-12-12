@@ -73,7 +73,7 @@ import {
   type Storage,
   type StorageDriver,
 } from "./index.ts"
-import { diagnostic } from "../../shared/diagnostics.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const dirs: string[] = []
 afterAll(async () => {

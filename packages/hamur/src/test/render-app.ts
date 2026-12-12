@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import type { AppContext } from "../app/app.ts"
 import type { LoaderModule } from "../app/loader.ts"
 import type { AppPluginRecord } from "../app/plugin.ts"

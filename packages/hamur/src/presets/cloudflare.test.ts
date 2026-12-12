@@ -37,7 +37,7 @@ import {
   moduleRules,
   workerFirstPatterns,
 } from "./cloudflare-output.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { cloudflareKV, cloudflareR2 } from "../storage/index.ts"
 
 afterAll(() => setRequestScopedFlights(false))

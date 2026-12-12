@@ -7,7 +7,7 @@ import { createContext } from "../build/context.ts"
 import { addBuildLogSink, type LogRecord } from "../log/index.ts"
 import { toCookie, type AzureHttpRequest, type AzureHttpResponse } from "./azure.ts"
 import { DETECTION, getPreset, selectPreset } from "./index.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff])
 

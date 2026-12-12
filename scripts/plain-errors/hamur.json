@@ -1,0 +1,3166 @@
+{
+  "packages/hamur/src/adapter/devtools-hook.ts": [
+    {
+      "message": "The page hook has no app yet: the page has not started",
+      "reason": "fault"
+    },
+    {
+      "message": "`The page hook has no event \"${event as string}\"`",
+      "reason": "fault"
+    }
+  ],
+  "packages/hamur/src/app/data.ts": [
+    {
+      "message": "`${response.status} ${url}`",
+      "reason": "protocol"
+    }
+  ],
+  "packages/hamur/src/app/fixed-params.ts": [
+    {
+      "message": "`The params file ${url} is gone: the app was deployed again`",
+      "reason": "protocol"
+    },
+    {
+      "message": "`The params file ${url} answered ${response.status}`",
+      "reason": "protocol"
+    }
+  ],
+  "packages/hamur/src/app/route-manifest.ts": [
+    {
+      "message": "`The route manifest ${url} answered ${response.status}`",
+      "reason": "protocol"
+    },
+    {
+      "message": "`The route manifest ${url} is gone: the app was deployed again`",
+      "reason": "protocol"
+    }
+  ],
+  "packages/hamur/src/app/server-function.ts": [
+    {
+      "message": "The live stream was cut",
+      "reason": "protocol"
+    }
+  ],
+  "packages/hamur/src/app/server-side.ts": [
+    {
+      "message": "`${caller} ran on the server before the server runtime registered the server side of hamur/app`",
+      "reason": "fault"
+    }
+  ],
+  "packages/hamur/src/authz/evaluate.ts": [
+    {
+      "message": "`entity ${formatUid(entity.uid)} is given twice`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`unknown expression ${(expr as Expr).kind}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/authz/residual.ts": [
+    {
+      "message": "`the template has no value for ${target.name}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`the template has no value for ${scope.entity.name}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/authz/values.ts": [
+    {
+      "message": "`${String(value)} is not a Cedar value`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/analyze.ts": [
+    {
+      "message": "`--insights ${file} is not JSON`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`--insights ${file} must hold an array of client reports or { \"reports\": [...] }`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/assets.ts": [
+    {
+      "message": "clashMessage(shownPath(hamur.options.rootDir, file), types)",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}: Bun.Image could not decode the file${code ? ` (${code})` : \"\"}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${language} needs the @hamur/css module: install @hamur/css and ${library} and add \"@hamur/css\" to modules`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${importer ? `${shownPath(hamur.options.rootDir, importer)}: ` : \"\"}${JSON.stringify(path)} has no loader; add ${JSON.stringify(extension)} to build.assetsInclude for its URL, or import it with ?raw or ?url`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shownPath(hamur.options.rootDir, path)}:${use.line}:${use.column}: ${JSON.stringify(specifier)} cannot be imported with { type: \"sqlite\" } in code the client bundle reaches; the \"sqlite\" loader needs target \"bun\", so open the database in server code`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/build.ts": [
+    {
+      "message": "refused.join(\"\\n\")",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`link checker found ${findings.length} error${findings.length === 1 ? \"\" : \"s\"} (prerender.failOnError)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "ruleProblems.join(\"\\n\")",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "hidden",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/call-sites.ts": [
+    {
+      "message": "`${file}:${lineOf(source, match.index)}: defineMiddleware in client code is used without being called; ${MIDDLEWARE_RULE}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${file} exports ${hidden.join(\", \")} of \"hamur/app\" again, so the build cannot rewrite the calls in the modules that import it; import ${hidden.length > 1 ? \"them\" : \"it\"} from \"hamur/app\" where ${hidden.length > 1 ? \"they are\" : \"it is\"} called`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${file}:${lineOf(source, call.start)}: defineMiddleware in client code: ${part}; ${MIDDLEWARE_RULE}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${file}:${lineOf(source, check)}: a package module that client code imports and that defines function middleware may hold only imports and \\`export const <name> = defineMiddleware({ server, client })\\`; ${MIDDLEWARE_RULE}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/chunks.ts": [
+    {
+      "message": "`The client chunk ${file} did not minify:\\n${result.logs.map(String).join(\"\\n\")}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Two client chunks share the key ${key}: ${name(other)}, ${name(path)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "noVirtualOutput(output.metafile!, CLIENT_ENTRY_INPUT)",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The client chunk ${name(path)} holds the placeholder of a worker that was not built (${found[2]}).`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Two client chunks share the name ${file.renamed}: ${name(other)}, ${name(file.path)}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/client-bundle.ts": [
+    {
+      "message": "noVirtualOutput(metafile, CLIENT_ENTRY_INPUT)",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`build.clientBundle ${JSON.stringify(hamur.options.build.clientBundle)} cannot bundle the worker ${shown}: a worker URL loads a script file of its own; import it with ?worker&inline`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The client chunk ${name} holds the placeholder of a worker that was not built (${found[2]}).`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`build.clientBundle \"inline\" left files under ${hamur.options.app.buildAssetsDir} that no document inlines: ${shown.join(\", \")}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/client.ts": [
+    {
+      "message": "islandsBundleError(hamur)",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "MODULE_PRELOAD_ERROR",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "cssError",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/css-modules.ts": [
+    {
+      "message": "`${options.file}: composes is allowed only in a rule whose selector is one class, such as .a { composes: b }`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shownPath(rootDir, file)}: ${error.message}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shownPath(rootDir, file)}: composes ${local} from ${JSON.stringify(from)} needs a relative path such as \"./other.module.css\"`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/css-rules.ts": [
+    {
+      "message": "`${shownPath(rootDir, path)}:${code.slice(0, entry.start).split(\"\\n\").length}: remove the ~ from \"${specifier}\"`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/features.ts": [
+    {
+      "message": "`feature() takes one string literal, the name of a flag (got ${code.slice(call.start, call.close + 1)})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/fixed-params.ts": [
+    {
+      "message": "The server build lost the fixed params placeholder.",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/graphql.ts": [
+    {
+      "message": "report",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/icons.ts": [
+    {
+      "message": "public/favicon.ico and app/favicon.ico both exist; keep one",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/image-size.ts": [
+    {
+      "message": "`${shown}: not a PNG file (no IHDR chunk)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}: not a JPEG file (no SOF marker)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}: not an ICO file (no image directory)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}: not an SVG file (no <svg> element)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}: no size reader for .${extension}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}: not a PNG file (no IHDR chunk)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}: not a GIF file (no header)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}: not a JPEG file (no SOF marker)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}: no size reader for .${extension}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}: not a PNG file (no IHDR chunk)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}: not a JPEG file (no SOF marker)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}: not a GIF file (no header)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}: not a WebP file (no VP8, VP8L or VP8X chunk)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}: not an AVIF file (no ispe box)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}: not an SVG file (no <svg> element)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}: SVG has no size in pixels and no viewBox`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}: no size reader for .${extension}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/import-guard.ts": [
+    {
+      "message": "message",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "position ? formatPosition(rootDir, message, { file: found.importer, ...position }) : `${shownPath(rootDir, found.importer ?? \"\")}: ${message}`.replace(/^: /, \"\")",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "formatPosition(rootDir, message, { file: importer, ...position })",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "importer ? `${shownPath(rootDir, importer)}: ${message}` : message",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shownPath(rootDir, entry.file)} exports ${named.map((name) => JSON.stringify(name)).join(\", \")}; a client-only component exports only its default`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${SERVICE_WORKER_MODULE} can be imported only by the service worker (app/sw.ts and app/sw/); ${shownPath(rootDir, real)} imports it`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${path} is a server template; import it from server code only (${real ? shownPath(rootDir, real) : (importer ?? \"the build entry\")})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`#server needs ${door.shown}: create it and export the handlers the client may call`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${real ? `${shownPath(rootDir, real)}: ` : \"\"}${path} is not a door; import it by a relative path`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shownPath(rootDir, file)}:${line}: a function middleware file that client code imports may hold only imports and \\`export const <name> = defineMiddleware({ server, client })\\`; move server code into server/utils`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/imports.ts": [
+    {
+      "message": "`${from}: remove the ~ from \"${path}\"`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/library.ts": [
+    {
+      "message": "`${join(root, \"package.json\")} is missing or is not valid JSON`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`typescript in ${typescript} has no tsc binary`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Bun.build failed for src/module.ts:\\n${result.logs.map(String).join(\"\\n\")}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "src/lib does not exist; hamur package builds src/lib/**",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "src/lib has no files; hamur package builds src/lib/**",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`package.json needs \"${library}\" in peerDependencies; dist/ holds .${library} files`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/manifest.ts": [
+    {
+      "message": "noVirtualOutput(metafile, CLIENT_ENTRY_INPUT)",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "noVirtualOutput(metafile, APP_MODULES_INPUT)",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The client build produced no chunk for route \"${route.name}\" (${route.file}).`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The client build produced no chunk for the default of slot @${name} of \"${route.name}\" (${slot.default}).`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The client build produced no chunk for the ${kind} of \"${route.name}\" (${file}).`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The client build produced no chunk for the folder config of \"${route.name}\" (${file}).`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The client build produced no chunk for the root not-found component (${notFound}).`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The client build produced no chunk for layout \"${layout.name}\" (${layout.file}).`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The client build produced no chunk for the app root (${root}).`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The client build produced no chunk for the island ${island.key} (${island.file}).`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/markdown-pages.ts": [
+    {
+      "message": "`markdown.highlight.${key}[${index}] ${JSON.stringify(entry)} is not a tokenizer language (have: ${[...LANGUAGES, ...extra].map((language) => language.name).join(\", \")})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}${line === -1 ? \"\" : `:${line + 1}`}: image ${src} not found`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/mdx.ts": [
+    {
+      "message": "`${shown} is MDX; it needs ${MDX_PEER} in the app. Install it with: bun add -d ${MDX_PEER}@${MDX_RANGE}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}: MDX's output has no \"export default function ${CONTENT}\"`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/modules/reroute.ts": [
+    {
+      "message": "`${shown} exports load; it exports input and output only`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown} exports neither input nor output`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/prerender.ts": [
+    {
+      "message": "`entries of ${shown(route)} threw: ${answer.threw}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`entries of ${shown(route)} must return an array of params (got ${describe(given)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`entries of ${shown(route)} must return an array of params (got ${describe(entry)} in the array)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`entries of ${shown(route)} returned \"${name}\" next to params; an entry is { params, cacheKey }`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`entries of ${shown(route)} returned cacheKey: ${show(key)}; a cacheKey is a string`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`entries of ${shown(route)} returned an entry without \"${info.name}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`entries of ${shown(route)} returned \"${name}\", which ${route.path} does not have`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`entries of ${shown(route)} returned \"${info.name}\": ${JSON.stringify(value)}; a param is a string${info.array ? \" array\" : \"\"}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`entries of ${shown(route)} returned \"${info.name}\": ${JSON.stringify(item)}, which the matcher \"${route.matchers![info.name]}\" refuses`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`prerender.routes() threw: ${error instanceof Error ? error.message : String(error)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`prerender.routes() must return an array of paths starting with \"/\" (got ${show(result)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`prerender.routes() returned ${show(path)}; each path starts with \"/\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "problems.join(\"\\n\")",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "lines.join(\"\\n\")",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`cannot write ${name} because ${parent} is a file`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`cannot write ${name} because ${inner} is written below it`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`cannot write ${name} outside the output`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`the prerendered page has no ${payloadId(options.appId)} script`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`prerender.cacheKey must return a string or undefined (got ${show(key)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`inputs() answered ${listed.status}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "[message, ...problems].join(\"\\n\")",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "problems.join(\"\\n\")",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/query.ts": [
+    {
+      "message": "`${shown}: ${answer.error ?? (errors.trim() || `the ${script ? \"script\" : \"CSS\"} build exited with ${code}`)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shownPath(rootDir, importer)}:${typed.line}:${typed.column}: use either ?${name} or with { type }, not both`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${importer ? `${shownPath(rootDir, importer)}: ` : \"\"}${adapterLabelOf(hamur)} has no svgComponent; import ${JSON.stringify(specifier)} for its URL`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${importer ? `${shownPath(hamur.options.rootDir, importer)}: ` : \"\"}${JSON.stringify(path)}: unknown query ?${query} (${UNKNOWN_LIST})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/redirects.ts": [
+    {
+      "message": "problems.join(\"\\n\")",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/route-values.ts": [
+    {
+      "message": "`The client build produced no chunk for ${shownFile(rootDir, file)}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/server-bundles.ts": [
+    {
+      "message": "[...problems].join(\"\\n\")",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/server-only-pages.ts": [
+    {
+      "message": "`${relative(hamur.options.rootDir, route.file)}: its headings were not read before its browser module was written`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/service-worker.ts": [
+    {
+      "message": "serviceWorker.generate and app/sw.ts both define the service worker; keep one",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`public/sw.js and ${app ? \"app/sw.ts\" : \"serviceWorker.generate\"} both define the service worker; keep one`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`app/sw.ts may import only #hamur/service-worker, files in app/sw/ and shared/, and packages other than hamur and its adapters; ${shownPath(hamur.options.rootDir, importer)} imports \"${specifier}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`app/sw.ts: a service worker cannot load code with import(); ${shownPath(hamur.options.rootDir, path)} imports \"${specifier}\" dynamically`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/shells.ts": [
+    {
+      "message": "The server build lost the shells placeholder.",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/source-date.ts": [
+    {
+      "message": "`SOURCE_DATE_EPOCH must be a whole number of seconds since 1970, at most ${MAX_EPOCH} (got ${JSON.stringify(value)})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/storage-entry.ts": [
+    {
+      "message": "`Cannot find storage driver ${q(label)} for mount ${q(mount)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Storage driver ${q(label)} names both the built-in driver and the package ${q(label)}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/svg.ts": [
+    {
+      "message": "`${shown}: not an SVG file (no <svg> element)`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/transform-chain.ts": [
+    {
+      "message": "`hamur: chain check ${JSON.stringify(check.name)} returned a result; a check never changes code`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`transform ${JSON.stringify(step.name)} returned no code for ${ctx.id}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`transform ${JSON.stringify(step.name)} returned loader ${JSON.stringify(next.loader)}; use one of Bun's loaders (${LOADERS.join(\", \")})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/transforms.ts": [
+    {
+      "message": "`transform ${JSON.stringify(name)} failed on ${shownPath(rootDir, module)}: ${error instanceof Error ? error.message : String(error)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label} transforms(): ${JSON.stringify(name)} version must be a function (got ${version === null ? \"null\" : typeof version})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/transport.ts": [
+    {
+      "message": "`transport \"${key}\" is defined in ${owner} and ${shown}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/typegen-openapi.ts": [
+    {
+      "message": "`--openapi must be <name>=<source>@<baseURL> (got ${q(text)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`typescript.openapi name ${q(name)} must be lower-case letters, digits and \"-\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`typescript.openapi.${name}: ${shown} is not valid ${yaml ? \"YAML\" : \"JSON\"}: ${error instanceof Error ? error.message : String(error)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`typescript.openapi.${name}: GET ${source} failed: ${error instanceof Error ? error.message : String(error)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`typescript.openapi.${name}: GET ${source} answered ${response.status}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`typescript.openapi.${name}: ${entry.source} not found`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`typescript.openapi.${name}: openapi ${q(String(version))} is not supported; use an OpenAPI 3.0, 3.1 or 3.2 document`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`typescript.openapi.${name}: remote $ref ${q(node.$ref)} at ${pointer} is not supported; bundle the document first`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`typescript.openapi.${name}: the document is not an object`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/typegen.ts": [
+    {
+      "message": "`App plugin \"${pluginName(src)}\" provides \"${key}\", which the app context already has`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/version-file.ts": [
+    {
+      "message": "public/_version.json is the version file Hamur writes; rename it",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/vfs.ts": [
+    {
+      "message": "`Virtual module ids start with \"${PREFIX}\": got \"${id}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`A virtual module id has no empty, \".\" or \"..\" segment: got \"${id}\"`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/wasm.ts": [
+    {
+      "message": "`${shownPath(hamur.options.rootDir, file)}: ${(error as Error).message}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shownPath(rootDir, file)} imports ${q(specifier)}, which does not resolve from ${shownPath(rootDir, dirname(file))}/`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shownPath(rootDir, importer)}: ${q(path)} has no default export; import its exports by name, or use ?init or ?module`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shownPath(rootDir, file)}: the server build has no outdir to copy the WebAssembly file to`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/web-manifest.ts": [
+    {
+      "message": "public/manifest.webmanifest and app.manifest both define the manifest; keep one",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/build/workers.ts": [
+    {
+      "message": "formatPosition(rootDir, CLASSIC, { file: shown, ...position(code, classic.at) })",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown(file)} imports ${sheet ? shown(sheet) : \"CSS\"}; ${kind} has no document to style`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The worker build of ${shown(file)} wrote no output.`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The client build holds the placeholder of an unknown worker (${key}).`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Worker cycle: ${[...stack.slice(stack.indexOf(key)), key].map((step) => shown(keys.get(step)!)).join(\" → \")}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/dev/update-check.ts": [
+    {
+      "message": "the registry answered with a failure status",
+      "reason": "protocol"
+    },
+    {
+      "message": "the registry answer has no version",
+      "reason": "protocol"
+    }
+  ],
+  "packages/hamur/src/log/logger.ts": [
+    {
+      "message": "`Unknown log level ${JSON.stringify(level)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Unknown log level ${JSON.stringify(level)}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/markdown/highlight/blocks.ts": [
+    {
+      "message": "`${where}markdown:highlight failed: ${error instanceof Error ? error.message : String(error)}`",
+      "reason": "rethrow"
+    }
+  ],
+  "packages/hamur/src/markdown/plugins.ts": [
+    {
+      "message": "`${prefix}${error.message}`",
+      "reason": "rethrow"
+    },
+    {
+      "message": "`${prefix}${name} failed: ${reasonOf(error)}`",
+      "reason": "rethrow"
+    }
+  ],
+  "packages/hamur/src/pipeline/stages.ts": [
+    {
+      "message": "`${name}() of hamur/pipeline runs only in the fetch of defineServer, with the ctx the server passed it`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`pipeline() argument ${index} must be a stage, a function of (request, ctx, next) (got ${stage === null ? \"null\" : typeof stage})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/access-rules.ts": [
+    {
+      "message": "problems.join(\"\\n\")",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/aws-lambda.ts": [
+    {
+      "message": "Unsupported Lambda event: expected an API Gateway REST (v1), API Gateway HTTP API (v2) or Function URL event",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "awsLambda.streaming needs the awslambda global of Lambda's Node.js runtime, which is not present",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/azure-output.ts": [
+    {
+      "message": "`${join(dir, SWA_FILE)} is not valid JSON: ${(error as Error).message}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${join(dir, SWA_FILE)} must hold a JSON object`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${SWA_FILE} routes must be an array`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${SWA_FILE} ${key} must be an object`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${SWA_FILE} is ${size} bytes; Azure Static Web Apps allows at most ${SWA_LIMIT} (20 KB); drop route rules or routes of the app's own file`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/cloudflare-output.ts": [
+    {
+      "message": "`compatibility_date ${JSON.stringify(given)} in wrangler.json is not a YYYY-MM-DD date`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`tasks.queue.name is ${JSON.stringify(queue.name)}, but the app's wrangler config sends the ${binding} producer to queue ${JSON.stringify(declared.queue)}; set tasks.queue.name to the same queue, or remove that producer`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`tasks.queue.binding ${JSON.stringify(binding)} is already the ${taken} binding of the app's wrangler config; set tasks.queue.binding to another name`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`defineServer exports ${JSON.stringify(name)} needs the binding ${binding}, which the app's wrangler config uses for another binding; bind the class in durable_objects yourself`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`defineServer exports ${JSON.stringify(name)} is a Durable Object with no migration in the app's wrangler config; add { \"tag\": \"<tag>\", \"new_sqlite_classes\": [${JSON.stringify(name)}] } to migrations`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`the binding ${SOCKET_BINDING} of the ${SOCKET_CLASS} object is taken by the app's wrangler config; rename the app's binding`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`the ${SOCKET_CLASS} object has no migration in the app's wrangler config, which declares its own; add { \"tag\": \"${SOCKET_MIGRATION}\", \"new_sqlite_classes\": [\"${SOCKET_CLASS}\"] } to migrations in its deploy order`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${source} pattern ${JSON.stringify(path)} excludes paths that route rule ${JSON.stringify(pattern)} protects with ${open.join(\" and \")}, which Cloudflare would then serve without the worker; narrow the pattern, or set ${open[0]}: false on that path`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/cloudflare.ts": [
+    {
+      "message": "WebSocketPair is not defined: cloudflare WebSockets run in workerd only",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "WORKER_TOPICS_ERROR",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`WebSocket peer state of ${whole.route} is above Cloudflare's 2048-byte socket attachment; subscribe to fewer topics`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`queue ${JSON.stringify(batch.queue)} has no cloudflare:queue hook`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/host-fetch.ts": [
+    {
+      "message": "resolves to no address",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`resolves to ${blocked.address}, a private, loopback or link-local address`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/iis-output.ts": [
+    {
+      "message": "`${FILE} has <${root.name}> as its root element; expected <configuration>`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${FILE} has ${servers.length} <system.webServer> elements in <configuration>; merge them into one`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${FILE} cannot be merged: ${(error as Error).message}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/index.ts": [
+    {
+      "message": "`Unknown preset \"${name}\". Known: ${[...PRESETS.map((candidate) => candidate.name), ...Object.keys(ALIASES)].join(\", \")}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "problem",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "problems.join(\"\\n\")",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/lambda-edge.ts": [
+    {
+      "message": "Unsupported Lambda@Edge event: expected a CloudFront origin-request event with Records[0].cf.request",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/listen.ts": [
+    {
+      "message": "`server.https.${field}: cannot read ${value}: ${error instanceof Error ? error.message : String(error)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`server.https needs both a key and a cert (${key ? \"cert\" : \"key\"} is missing; set HAMUR_SSL_${key ? \"CERT\" : \"KEY\"} or server.https.${key ? \"cert\" : \"key\"})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${name} must be 1, true, 0 or false (got ${JSON.stringify(value)})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/netlify-output.ts": [
+    {
+      "message": "`${relative(hamur.options.rootDir, path)} is not a JSON object; fix or remove it so the build can add its images settings`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/netlify.ts": [
+    {
+      "message": "`scheduledTasks has no expression number ${index}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/node-cluster.ts": [
+    {
+      "message": "`HAMUR_CLUSTER_WORKERS must be a positive integer or \"auto\" (got ${JSON.stringify(value)})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/node-ws.ts": [
+    {
+      "message": "WebSocket close reason must be 123 bytes or fewer",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/pages-output.ts": [
+    {
+      "message": "gitlabPages.publicDir would overwrite the app's public/; set publicDir in hamur.config.ts to another folder",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`gitlabPages.publicDir would overwrite ${target}, which Hamur did not write; move or remove it`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/pages-routes.ts": [
+    {
+      "message": "`cloudflarePages.routes.${side} entry ${JSON.stringify(rule)} is ${rule.length} characters; Cloudflare allows ${ROUTE_LENGTH}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`cloudflarePages.routes.exclude entry ${JSON.stringify(rule)} excludes paths that route rules need the worker for; Pages would serve them without it; narrow the entry`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`cloudflarePages.routes.include does not cover ${JSON.stringify(pattern)}, which route rules need the worker for; Pages would serve it without the worker; add an entry that covers it`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`cloudflarePages.routes has ${include.length + exclude.length} rules; Cloudflare allows ${ROUTES_LIMIT} include and exclude rules together`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/rule-files.ts": [
+    {
+      "message": "`Route rule ${what} ${JSON.stringify(text)} cannot contain a line break`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Route rule pattern ${JSON.stringify(pattern)} cannot contain whitespace for _headers/_redirects`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Route rule ${redirect.status === 200 ? \"rewrite\" : \"redirect\"} ${JSON.stringify(redirect.to)} cannot contain whitespace for _redirects`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`redirects: ${JSON.stringify(text)} cannot contain whitespace for _redirects`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/vercel-isr.ts": [
+    {
+      "message": "`HAMUR_ISR_BYPASS_TOKEN must be at least 32 characters (got ${given.length})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/vercel-output.ts": [
+    {
+      "message": "kind === \"Redirect\" ? `Redirect target ${JSON.stringify(to)} starts with **, so the request would choose the target; put a path or host before **` : `Proxy target ${JSON.stringify(to)} starts with **, so the request would choose the upstream; put a host before **`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/vercel.ts": [
+    {
+      "message": "`Vercel Queues region ${JSON.stringify(value)} is not a Vercel region code`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "Vercel Queues needs the OIDC token Vercel sends with each function invocation as the x-vercel-oidc-token header; call enqueue while a request, a cron or a queue message is handled, not at module load",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Vercel Queues answered message ${target.messageId} without a receipt handle`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "ISR revalidation needs VERCEL_URL, which Vercel sets for every deployment",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Vercel answered ${response.status} to the ISR revalidation of ${url}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/runtime/early-import.ts": [
+    {
+      "message": "`[hamur] The chunk ${specifier} is not in this build's chunk graph`",
+      "reason": "protocol"
+    }
+  ],
+  "packages/hamur/src/runtime/preload.ts": [
+    {
+      "message": "`[hamur] The chunk ${specifier} is not in this build's chunk graph`",
+      "reason": "protocol"
+    }
+  ],
+  "packages/hamur/src/server/after.ts": [
+    {
+      "message": "after takes a function",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "onDispose takes a function",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/app-events.ts": [
+    {
+      "message": "`the schema of app event ${JSON.stringify(name)} must be a Standard Schema`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`defineListener has no ${JSON.stringify(key)}; it takes ${LISTENER_KEYS.join(\", \")}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "on must be an app event name",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "run must be a function",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label}: not an app event; declare it in server/events.ts`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label}: the payload is refused by its schema: ${issue.message}${where ? ` at ${where}` : \"\"}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/app-side.ts": [
+    {
+      "message": "prerenderRoutes() needs the request context; set server.asyncContext: true in hamur.config.ts",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/assets.ts": [
+    {
+      "message": "readAsset(url): a data: URL needs a comma",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "readAsset(url): url must be a string",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`readAsset(url): ${JSON.stringify(url)} is not an asset URL`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "readAsset needs VERCEL_URL, which Vercel sets for every deployment",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "readAsset needs DEPLOY_URL, which Netlify sets for every deployment",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/authz/authorize.ts": [
+    {
+      "message": "authorize must be an object literal; the build reads its action",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`authorize has no ${JSON.stringify(key)} (it takes: ${KEYS.join(\", \")})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "authorize.action must be a string literal",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "authorize.resource must be a function",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "authorize.context must be a function",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "authorize.denyStatus must be 403 or 404",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/authz/check.ts": [
+    {
+      "message": "`${JSON.stringify(action)} is not an action of the authorization schema`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${caller} a ${resourceType}; action ${JSON.stringify(action)} applies to ${types.join(\", \") || \"no resource\"}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${caller} context = ${shown(given)}; the schema declares ${show(type)} for action ${JSON.stringify(action)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${caller.resource} ${refText(resource)}, which is not { type, id }`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/authz/define.ts": [
+    {
+      "message": "`defineEntities has no ${JSON.stringify(key)}; it takes ${KEYS.join(\", \")}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "principal must be a function",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "links must be a function",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`the entity source ${JSON.stringify(type)} must be a function`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "authorization needs policies and server/policies/entities.ts with defineEntities({ principal, sources })",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "principal of defineEntities must return { type, id }, both strings, or null",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "principal of defineEntities asked for the principal (getPrincipal or an authorization check), which waits for it; read the data without a check",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/authz/entities.ts": [
+    {
+      "message": "`server/policies/entities.ts has no source for ${JSON.stringify(uid.type)}, an entity type of the schema with attributes or parents`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`authorization loaded more than ${MAX_ENTITIES} entities in one request`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`entity source ${type} returned ${shown(returned)}, which is not a list of entities`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`entity source ${type} returned a list of promises; await them with Promise.all`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`entity source ${type} returned an entity with id = ${shown(id)}; an id is a string`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`entity source ${type} returned ${formatUid({ type, id })} more than once`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${returned} ${what} ${JSON.stringify(name)} = ${shown(value)}; ${reason}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${returned} a class of its own; an entity is a plain object`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${returned} ${JSON.stringify(unknown)}; an entity has ${ENTITY_KEYS.join(\", \")}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${returned} attrs = ${shown(attrs)}, which is not a plain object`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${returned} parents = ${shown(listed)}, which is not an array`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${returned} tags = ${shown(tagged)}, which is not a plain object`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${returned} attribute ${JSON.stringify(name)}; the schema declares no such attribute`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${returned} tag ${JSON.stringify(name)}; the schema declares no tags`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${returned} parent ${isRef(parent) ? formatUid(parent) : shown(parent)}; ${type} is in [${[...declared.ancestors].join(\", \")}]`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`entity ${formatUid(walk.root)} has a parent chain deeper than ${MAX_DEPTH}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${PARTS[part]} ran an authorization check, which waits for it; read the data without a check`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/authz/links.ts": [
+    {
+      "message": "`${origin} ${shown(links)}, which is not a list of template links`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${origin} a list of promises; await them with Promise.all`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "a template link is a plain object with template, principal and resource",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`template link names ${shown(link.template)}, which is not a template`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${named} has ${JSON.stringify(unknown)}; a link has ${KEYS.join(\", \")}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${named} has no ${slot}, and the template has ?${slot}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${named} has a ${slot}, and the template has no ?${slot}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${named} has a ${slot} that is not { type, id }, both strings`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${named} has ${slot} ${formatUid(value)}; the schema declares no such entity`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/authz/table.ts": [
+    {
+      "message": "`${what} ${JSON.stringify(name)} is not an identifier`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/authz/where.ts": [
+    {
+      "message": "`the tableEntities source for ${resource.name} does not read attribute ${JSON.stringify(name)} as the schema declares it, ${show(type)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${call} needs a tableEntities source for ${resourceType}; a function source cannot become SQL`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "outcome",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/body.ts": [
+    {
+      "message": "`assertBodySize limit must be a positive integer of bytes (got ${limit})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "validate must be a Standard Schema or a function",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/cache-key.ts": [
+    {
+      "message": "`${owner} base must be a mount name or a non-empty array of distinct mount names (got ${shown(base)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${who} allowQuery must be true or an array of query names (got ${shown(allowQuery)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${who} allowCookies must be an array of cookie names (got ${shown(allowCookies)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "allowCookies and varies: [\"cookie\"] cannot be set together; allowCookies already keys on the named cookies",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${owner} ${name} must be a function (got ${shown(hook)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${owner} ${name} must return a boolean (got ${shown(answer)})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/cache-tag.ts": [
+    {
+      "message": "problem",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/cache.ts": [
+    {
+      "message": "`unknown cache profile ${JSON.stringify(name)} (known: ${Object.keys(cacheConfig.profiles).join(\", \")})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Cache option ${name} must be a ${positive ? \"positive\" : \"non-negative\"} number of seconds`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${owner} maxEntrySize must be a positive integer of bytes (got ${typeof value === \"string\" ? JSON.stringify(value) : String(value)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`maxResolveTime must be a number of seconds, 0 or Infinity (got ${typeof value === \"string\" ? JSON.stringify(value) : String(value)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "noStore() needs an event outside a request",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`cacheLife profile must be a profile name or { maxAge } (got ${String(profile)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`revalidateTag mode must be \"expire\" or \"stale\" (got ${typeof mode === \"string\" ? JSON.stringify(mode) : String(mode)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "revalidateTag takes a list of tags and a mode",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "expire takes a cache id, the key parts and a prefix flag",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "invalidateRouteCache takes an absolute URL",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${JSON.stringify(call)} is not a cache invalidation`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`revalidatePath takes an app path that starts with \"/\" (got ${describe(path)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`revalidatePath type must be \"page\" or \"layout\" (got ${describe(type)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`revalidatePath(${JSON.stringify(path)}, \"page\"): no page has that pattern`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "type === \"layout\" ? `revalidatePath(${JSON.stringify(path)}, \"layout\") takes a path prefix such as \"/blog\"` : `revalidatePath(${JSON.stringify(path)}) names a pattern; pass \"page\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${kind === \"handlers\" ? \"defineCachedHandler\" : \"defineCachedFunction\"} needs a function`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${owner} integrity must be a non-empty string (got ${shown(integrity)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${owner} integrity needs a named function: with integrity the name, not the source, tells caches apart, so it must be unique per integrity (got an anonymous function)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${kind === \"fetch\" ? owner : `${kind === \"handlers\" ? \"defineCachedHandler\" : \"defineCachedFunction\"}(${name})`} needs maxAge, a profile or server.cache.defaults.maxAge`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "Cache option tags must be an array of tags or a function that returns one",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "Cache option tags must give an array of tags",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${owner} validate must return a boolean (got ${shown(ok)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`defineCachedHandler sendCacheControl must be a boolean (got ${typeof send === \"string\" ? JSON.stringify(send) : String(send)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`defineCachedHandler streamFill must be a boolean (got ${shown(streamFill)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`defineCachedHandler shouldCache must return a boolean (got ${shown(answer)})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/chunked-cookie.ts": [
+    {
+      "message": "`setChunkedCookie cannot sign cookie \"${name}\": signed cookies cannot be chunked`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/config.ts": [
+    {
+      "message": "`useRuntimeConfig() needs the event before the first request on the ${server.preset ?? \"this\"} preset; pass the event, or read it in a server plugin`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/context.ts": [
+    {
+      "message": "`useEvent() was called in task ${JSON.stringify(store.task)}, which runs outside a request`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "reason ? MESSAGES[reason] : OUTSIDE",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/cors.ts": [
+    {
+      "message": "handleCors: credentials cannot be used with origin \"*\"; list the allowed origins",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`handleCors: ${problem}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`handleCors: ${JSON.stringify(entry)} is not an origin like \"https://example.com\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`handleCors: invalid ${what} ${JSON.stringify(value)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "handleCors: maxAge must be a non-negative integer of seconds",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "handleCors: preflight.status must be 200 or 204",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/crypto/app-key.ts": [
+    {
+      "message": "HAMUR_KEY must be 32 bytes of base64",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`HAMUR_KEY holds at most ${MAX_KEYS} keys`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "APP_KEY_NOT_SET",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/crypto/basic-auth.ts": [
+    {
+      "message": "`${name} realm ${problem}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${name} verify must be a function`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${name} takes { username, password } or { verify }, not both`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${name} needs { username, password } or { verify }; neither may be empty`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${name} username must not contain \":\"`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/crypto/bearer.ts": [
+    {
+      "message": "requireBearerToken verify must be a function",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "requireBearerToken takes { token } or { verify }, not both",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "requireBearerToken needs { token } or { verify }; a token list must not be empty",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "requireBearerToken token must not be empty",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/crypto/jwks.ts": [
+    {
+      "message": "jwksUri must be an https URL",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "cacheTtl must be a positive number of seconds",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/crypto/jws.ts": [
+    {
+      "message": "`${caller} does not support the algorithm ${JSON.stringify(value)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "JWT key: an oct JWK needs k in base64url",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "JWT key: an RSA JWK needs n in base64url",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`JWT key: a ${use === \"sign\" ? \"signJWT\" : \"verifyJWT\"} key needs the \"${use}\" usage`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "JWT key: a string key is an HMAC secret; give a public or private key as a JsonWebKey or CryptoKey",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "JWT key must be a CryptoKey, a JsonWebKey, or an HMAC secret string or bytes",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "signJWT needs a private key: the JWK has no d",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`JWT key: the ${jwk.kty} JWK could not be imported for ${alg}: ${(error as Error).message}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/crypto/jwt.ts": [
+    {
+      "message": "`${caller} ${name} must be a finite number of seconds`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "signJWT needs a payload object",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`signJWT got ${claim} in the payload and ${option}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`signJWT: the key does not fit ${alg}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "verifyJWT needs options.algorithms, a list of the algorithms to accept",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "verifyJWT clockTolerance must be a non-negative number of seconds",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "verifyJWT maxAge must be a non-negative number of seconds",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/crypto/seal.ts": [
+    {
+      "message": "seal purpose must be 1 to 128 visible ASCII characters",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`seal purpose \"${purpose}\" is reserved for Hamur`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${name} needs a purpose, a string starting with \"hamur-\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "seal purpose must be 1 to 128 visible ASCII characters",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${name} purpose \"${purpose}\" is not reserved for Hamur; app values use seal`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "seal ttl must be a positive integer of seconds",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`seal needs a password of at least ${MIN_PASSWORD} characters`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`seal takes at most ${MAX_PASSWORDS} passwords`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "seal value is too large: sealed it would be over 1 MiB, which unseal refuses",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/crypto/signed-cookie.ts": [
+    {
+      "message": "`signed cookie takes at most ${MAX_SECRETS} secrets`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`signed cookie needs a secret of at least ${MIN_SECRET} characters`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/csrf.ts": [
+    {
+      "message": "csrf needs a secret of at least 32 characters",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "csrf session must be the awaited result of useSession(event, …)",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/draft-mode.ts": [
+    {
+      "message": "`useDraftMode maxAge must be a positive whole number of seconds (got ${String(maxAge)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "DRAFT_KEY_MISSING",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "DRAFT_EVENT_MISSING",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/feed.ts": [
+    {
+      "message": "`feed: ${label} ${JSON.stringify(value instanceof Date ? \"Invalid Date\" : value)} is not a date`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`feed: ${what} \"${value}\" is relative and site.url is not set`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`feed: ${what} \"${value}\" is not a URL`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`feed: atom item \"${item.title}\" needs published or updated`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "feed: atom feed needs updated when it has no items",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "feed: atom feed needs link or site.url",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`feed: format \"${String(format)}\" must be \"rss\", \"atom\" or \"json\"`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/fetch-cache.ts": [
+    {
+      "message": "`${OWNER} ${field} must be an array of strings (got ${shown(value)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${OWNER} must be false or an object of cache options (got ${shown(options)})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/fetch.ts": [
+    {
+      "message": "createFetch binding needs the cloudflare preset",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`createFetch binding \"${name}\" is not in the env; declare it in services of the wrangler config`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/file-access.ts": [
+    {
+      "message": "`${name} needs a running app handler`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/graphql/execute.ts": [
+    {
+      "message": "`Enum \"${named.name}\" cannot represent value: ${JSON.stringify(value)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "typeof name === \"string\" ? `Runtime Object type \"${name}\" is not a possible type for \"${named.name}\" (field ${group.info.coordinate}).` : `Abstract type \"${named.name}\" must resolve to an Object type at runtime for field ${group.info.coordinate}; provide a __resolveType resolver or a string __typename on the value.`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Cannot complete a value of the input type \"${named.name}\".`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Expected Iterable, but did not find one for field ${group.info.coordinate}.`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The schema has no ${kind} root type.`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/graphql/printer.ts": [
+    {
+      "message": "`print: ${definition.kind} is not an executable definition`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/graphql/resolvers.ts": [
+    {
+      "message": "`Invalid GraphQL resolvers:\\n${problems.map((problem) => ` ${problem}`).join(\"\\n\")}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/graphql/schema.ts": [
+    {
+      "message": "`Unsupported compact GraphQL schema version ${String(compact.v)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Compact GraphQL schema root \"${name}\" is not an object type`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/graphql/subscribe.ts": [
+    {
+      "message": "A subscription operation selects no root field.",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The subscription field ${info.coordinate} has no subscribe resolver.`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/handler.ts": [
+    {
+      "message": "a handler needs a function or an object with a `handler` function",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The default export of ${file} is not a handler; give it a function of the event`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/identity.ts": [
+    {
+      "message": "an access token needs the request context: server.asyncContext: true in hamur.config.ts, and on cloudflare the nodejs_compat compatibility flag",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/ip-restriction.ts": [
+    {
+      "message": "`isIPInRange: ${JSON.stringify(cidr)} is not an IP range`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "NEEDS",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`ipRestriction ${key} must be an array of IP ranges`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`ipRestriction: ${JSON.stringify(entry)} is not an IP range`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "ipRestriction allow is empty; omit it to allow every address",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/lock.ts": [
+    {
+      "message": "withLock key must be a non-empty string",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "withLock ttl must be a positive integer of seconds",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "problem",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/maintenance.ts": [
+    {
+      "message": "problem",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/mcp/endpoint.ts": [
+    {
+      "message": "mcp needs a route",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "mcp cannot be used with handler, input, output, raw, status, events, cache, prerender, batch, live, jsonRpc or websocket: its tools answer",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "mcp needs method \"POST\"",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "metadataRouteError(route)",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "mcp must be an object of tools, resources, prompts, instructions and resourceMetadata",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "mcp.instructions must be a string",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "wrong",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "mcp.tools must be an object of handlers made with defineHandler",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "mcp.resources must be an object of { uri | uriTemplate, mimeType?, handler }",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "mcp.prompts must be an object of handlers made with defineHandler",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label} must be a handler made with defineHandler`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label} cannot have route, raw, websocket, batch, live, jsonRpc or mcp`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label} needs uri or uriTemplate, not both`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label}: ${key} must be a string`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label}: mimeType must be a string`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label}: ${parsed}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label}: ${key} ${JSON.stringify(written)} is already resource ${JSON.stringify(owner)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label}: its input schema has no ~standard.jsonSchema; use a library that implements Standard JSON Schema`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label}: input must be an object schema (MCP prompt arguments are an object)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label}: argument ${JSON.stringify(argument)} must be a string schema (MCP prompt arguments are strings)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`tool name ${JSON.stringify(name)} must be 1 to 128 characters of A-Z, a-z, 0-9, \"_\", \"-\", \".\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label} needs meta.description`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label}: its input schema has no ~standard.jsonSchema; use a library that implements Standard JSON Schema`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label}: input must be an object schema (MCP tool arguments are an object)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label}: its ${direction} schema's ~standard.jsonSchema.${direction} returned no object`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label}: annotations must be an object; it takes ${TOOL_ANNOTATION_KEYS.join(\", \")}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label}: annotations has no key ${JSON.stringify(key)}; it takes ${TOOL_ANNOTATION_KEYS.join(\", \")}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label}: x-mcp-header ${JSON.stringify(value)} at ${pointer || \"/\"} is invalid: ${reason}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`mcp resource ${JSON.stringify(entry.name)} returned a stream; a resource read answers one result`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/multipart.ts": [
+    {
+      "message": "onFile must return a File, a string or nothing",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/node-handler.ts": [
+    {
+      "message": "`fromNodeHandler needs a function (req, res, next) (got ${handler === null ? \"null\" : typeof handler})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "fromNodeHandler runs on the bun and node presets only: this server entry has no node:http",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/openapi.ts": [
+    {
+      "message": "`server.openapi.${key} must start with \"/\", hold no \"?\" or \"#\"; got ${JSON.stringify(path)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`server.openapi.ui must be false, \"scalar\", \"swagger\" or { provider, path } (got ${JSON.stringify(ui)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "server.openapi.ui.path must differ from server.openapi.path",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "server.openapi must be true, false or an object",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`server.openapi.${key} cannot be set; Hamur writes it`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`server.openapi.prerender must be a boolean (got ${JSON.stringify(config.prerender)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${route.file ?? route.path} is not defined with defineHandler`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/password/index.ts": [
+    {
+      "message": "NO_SERVER",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "hashPassword needs a non-empty password",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "hashPassword takes at most 4096 bytes",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "ARGON2_ELSEWHERE",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "ARGON2_ELSEWHERE",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/plugin.ts": [
+    {
+      "message": "definePlugin needs a function",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/pubsub.ts": [
+    {
+      "message": "server.pubsub needs url or REDIS_URL",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${config.url === undefined ? \"REDIS_URL\" : \"server.pubsub.url\"} must be a redis:// or rediss:// URL`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/rate-limit.ts": [
+    {
+      "message": "RATE_LIMIT_NEEDS",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`rateLimit ${field} ${problem}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "rateLimit key must be \"ip\", \"fingerprint\" or a function",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "rateLimit storage must be the name of a storage mount",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`rateLimit key must return a string (got ${given === null ? \"null\" : typeof given})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/revalidate-endpoint.ts": [
+    {
+      "message": "`server.revalidate needs ${REVALIDATE_TOKEN_ENV} or server.revalidate.token`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`server.revalidate token must be at least ${MIN_TOKEN_LENGTH} characters (got ${value.length})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/rewrite-html.ts": [
+    {
+      "message": "rewriteHTML needs HTMLRewriter, which this runtime does not have (bun or cloudflare preset)",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/route-rules.ts": [
+    {
+      "message": "getRouteRules({ path }) needs a running app handler; in a test, call matchRouteRules(routeRules, { path })",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/routes.ts": [
+    {
+      "message": "`${route.fn.name}: route ${JSON.stringify(route.path)} has parameter ${JSON.stringify(missing)}, which input does not declare`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/session.ts": [
+    {
+      "message": "`A session password must be at least ${MIN_PASSWORD} characters`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`session.${method} key must be a string`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "FLASH_UNDEFINED",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`useSession needs a password of at least ${MIN_PASSWORD} characters`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`useSession takes at most ${MAX_PASSWORDS} passwords`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`useSession needs a password of at least ${MIN_PASSWORD} characters`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "useSession maxAge must be at least 1 second",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "useSession idleTimeout must be at least 1 second",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "useSession header must be a header name",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`useSession header \"${header}\" is reserved; use a name of your own such as \"x-hamur-session\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "useSession with storage needs maxAge or idleTimeout; a stored session without one is never removed",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`useSession storage ${JSON.stringify(storage)} is not mounted${hint ? `; ${hint}` : \"\"}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`useSession was already called for the cookie \"${first}\" in this request with other options`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`useSession was already called for the cookie \"${name}\" in this request with other options`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "session.update takes an object",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "session.regenerate data must be an object",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "session.update takes an object",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "session.regenerate data must be an object",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/signed-url.ts": [
+    {
+      "message": "`signURL takes an app path that starts with \"/\" (got \"${String(path)}\")`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "signURL ttl must be a positive integer of seconds",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/sql-fragment.ts": [
+    {
+      "message": "a SqlFragment is made by Hamur only",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "a SqlFragment is made by Hamur only",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/cloudflare.ts": [
+    {
+      "message": "`The ${driver} storage driver runs only on Cloudflare Workers (cloudflare:workers is not available)`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/drivers/azure-blob.ts": [
+    {
+      "message": "The azure-blob storage driver needs \"accountName\" (or AZURE_STORAGE_ACCOUNT in the environment)",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "The azure-blob storage driver needs \"containerName\"",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "The azure-blob storage driver takes \"accountKey\" or \"sasToken\", not both",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "The azure-blob storage driver needs \"accountKey\" or \"sasToken\" (or AZURE_STORAGE_KEY / AZURE_STORAGE_SAS_TOKEN in the environment)",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "The azure-blob \"accountKey\" is not base64",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Azure blob name \"${blob}\" has a \".\" or \"..\" segment, which a URL cannot carry`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/drivers/cloudflare-cache.ts": [
+    {
+      "message": "The cloudflare-cache storage driver runs only on Cloudflare Workers (caches is not available)",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "'The cloudflare-cache storage driver\\'s \"name\" must be a non-empty string'",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/drivers/cloudflare-kv.ts": [
+    {
+      "message": "The cloudflare-kv storage driver needs a \"binding\"",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The cloudflare-kv storage driver found no KV binding \"${options.binding}\" in env`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/drivers/cloudflare-r2.ts": [
+    {
+      "message": "The cloudflare-r2 storage driver needs a \"binding\"",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The cloudflare-r2 storage driver found no R2 binding \"${options.binding}\" in env (the \"binding\" option; declare it in r2_buckets of the wrangler config)`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/drivers/fs.ts": [
+    {
+      "message": "The fs storage driver needs a \"base\" directory",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "'The fs storage driver\\'s \"ignore\" must be a list of glob patterns'",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Invalid storage key ${JSON.stringify(key)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Storage file ${file} is not in the fs driver format`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/drivers/github.ts": [
+    {
+      "message": "The github storage driver needs \"repo\" as \"owner/name\"",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "'The github storage driver\\'s \"ttl\" must be a number of seconds, 0 or more'",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "'The github storage driver\\'s \"branch\" must be a non-empty string'",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`github ${where} not found${token ? \"\" : ' (a private repository needs a \"token\")'}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`github tree of \"${repo}\" at \"${ref}\" is truncated by the API (over 100000 entries or 7 MB); set \"dir\" to a smaller directory${dir ? \"\" : \" of the repository\"}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/drivers/http.ts": [
+    {
+      "message": "`The http storage driver needs base, the absolute URL of a createStorageHandler route (got ${JSON.stringify(given)})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/drivers/memory.ts": [
+    {
+      "message": "The memory storage driver's max must be a positive integer",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "The memory storage driver's maxBytes must be a positive integer",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/drivers/netlify-blobs.ts": [
+    {
+      "message": "MISSING",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "BAD",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "BAD",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "BAD",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The netlify-blobs storage driver \"name\" must not contain forward slashes (got ${JSON.stringify(name)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The netlify-blobs storage driver \"name\" is ${bytes} bytes; Netlify Blobs allows at most ${NAME_LIMIT}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "netlify-blobs keys must not start with a forward slash",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`netlify-blobs key is ${bytes} bytes; Netlify Blobs allows at most ${KEY_LIMIT}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "The netlify-blobs storage driver needs a \"name\"",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "netlify-blobs deployScoped needs a deployID in NETLIFY_BLOBS_CONTEXT",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`netlify-blobs: ${JSON.stringify(ctx.deployID)} is not a valid Netlify deploy ID`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "netlify-blobs deployScoped needs a primaryRegion in NETLIFY_BLOBS_CONTEXT",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/drivers/overlay.ts": [
+    {
+      "message": "`${whose} needs \"layers\", a list of at least one mount config`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${at} needs a \"driver\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${at} uses the driver ${JSON.stringify(driver)}, which this build does not include`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/drivers/planetscale.ts": [
+    {
+      "message": "`planetscale storage cannot write ${value} as an integer`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "The planetscale storage driver needs a \"url\" (https://<username>:<password>@<host>)",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "'The planetscale storage driver\\'s \"url\" is not a URL (https://<username>:<password>@<host>)'",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The planetscale storage driver needs an https:// or mysql:// url (http:// only for localhost; got \"${url.protocol}\" for host \"${url.hostname}\")`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "'The planetscale storage driver\\'s \"url\" needs a username and a password (https://<username>:<password>@<host>)'",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Invalid planetscale storage table name ${JSON.stringify(table)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`planetscale storage key ${JSON.stringify(shown(key))} is too long: ${size} bytes with a trailing \"$\", the limit is ${MAX_KEY_BYTES}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`planetscale storage value of key ${JSON.stringify(shown(key))} is too large: ${value.length} bytes, the limit is ${MAX_VALUE_BYTES} (a statement is at most 64 MiB and a value is sent as hex, twice its size)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`planetscale storage: the row of ${JSON.stringify(key)} was removed while it was incremented`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/drivers/redis.ts": [
+    {
+      "message": "The redis storage driver found no cloudflare:sockets",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "The redis storage driver is closed (dispose was called)",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/drivers/s3.ts": [
+    {
+      "message": "`The s3 storage driver needs \"${option}\" (or S3_${name} / AWS_${name} in the environment)`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/drivers/sqlite.ts": [
+    {
+      "message": "The sqlite storage driver needs a \"path\"",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Invalid sqlite storage table name ${JSON.stringify(table)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "The sqlite storage driver is closed (dispose was called)",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/drivers/vercel-blob.ts": [
+    {
+      "message": "The vercel-blob storage driver needs BLOB_READ_WRITE_TOKEN in the environment (runs on Vercel)",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "BLOB_READ_WRITE_TOKEN is not a Vercel Blob read-write token (vercel_blob_rw_<store>_<secret>)",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "The vercel-blob storage driver has no \"access\" option: it stores private blobs only, since a public blob is served from a CDN cache that cannot be bypassed and a read could miss the last write. Use @hamur/blob for public files",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/drivers/vercel-runtime-cache.ts": [
+    {
+      "message": "vercel-runtime-cache runs only on Vercel Functions",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/envelope.ts": [
+    {
+      "message": "`Storage item ${where} is not in the storage format`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/handler.ts": [
+    {
+      "message": "createStorageHandler needs authorize",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/index.ts": [
+    {
+      "message": "ttl must be a positive number of seconds",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Storage key ${JSON.stringify(key)} ends in \"$\", which marks metadata`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "watch needs a function",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`getKeys maxDepth must be a non-negative integer (got ${kind(maxDepth)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Storage prefix ${JSON.stringify(prefix)} ends in \"$\", which marks metadata`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "setItemRaw takes a Uint8Array",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`setMeta takes an object (got ${kind(meta)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label}: setMeta of ${JSON.stringify(key)} needs an existing item`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`increment needs an integer (got ${kind(by)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`increment needs a safe integer (got ${by})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`storage ${JSON.stringify(name)} option ${path} reads env ${JSON.stringify(value[\"~env\"])}, which is not set`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`storage ${JSON.stringify(name)} encrypt must be env(\"NAME\"); a key in the config file ends up in the repository`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`storage ${JSON.stringify(name)} encrypt takes at most ${MAX_ENCRYPT_KEYS} keys in env ${key} (got ${list.length})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`storage ${JSON.stringify(name)} encrypt needs env ${key} (at least ${MIN_ENCRYPT_KEY} characters)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`storage ${JSON.stringify(name)} layer ${layer}: encrypt goes on the mount, not on a layer`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`storage ${JSON.stringify(name)} cannot encrypt the ${names.get(driver) ?? \"custom\"} driver: it reads files it did not write`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "implementStorageDriver needs a function",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`createStorageHandler: storage ${JSON.stringify(name)} has no driver to serve`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/keys.ts": [
+    {
+      "message": "A storage key must be a string",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Invalid storage key ${JSON.stringify(key)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "A storage key must not be empty",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/prefix.ts": [
+    {
+      "message": "`prefixStorage prefix ${JSON.stringify(base)} is empty after normalization`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`prefixStorage prefix ${JSON.stringify(base)} ends in \"$\", which marks metadata`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Storage key ${JSON.stringify(key)} ends in \"$\", which marks metadata`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Storage prefix ${JSON.stringify(sub)} ends in \"$\", which marks metadata`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/resp.ts": [
+    {
+      "message": "The redis storage driver url has a bad percent escape in its user or password",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "The redis storage driver needs a redis:// or rediss:// url (got an invalid URL)",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The redis storage driver needs a redis:// or rediss:// url (got \"${parsed.protocol}\")`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "The redis storage driver url has no host",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The redis storage driver url path is a database number (got \"/${path}\")`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`redis protocol error: a line passes ${MAX_LINE} bytes`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`redis protocol error: bad length \"${text.slice(0, 20)}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`redis protocol error: length ${text} is negative`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`redis protocol error: length ${text} passes the limit of ${max}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "redis protocol error: a bulk string does not end in CRLF",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`redis protocol error: a verbatim string of ${size} bytes has no format`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`redis protocol error: unexpected reply type byte 0x${type.toString(16).padStart(2, \"0\")}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "redis protocol error: a reply arrived for no command",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/secrets.ts": [
+    {
+      "message": "`${reads}, which is not set`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${reads}, which is ${typeOf(read)}, not a string`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${where} must be a string or env(\"NAME\")`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/sigv4.ts": [
+    {
+      "message": "`S3 key \"${key}\" has a \".\" or \"..\" segment, which a URL cannot carry`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`signS3Request needs a \"content-length\" header for a stream body (S3 refuses a chunked upload): ${request.method.toUpperCase()} ${request.key}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`presign expiresIn must be 1 to ${MAX_EXPIRES_IN} seconds (got ${expiresIn})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`presignS3 contentLength must be a whole number of bytes (got ${contentLength})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`presignS3 query cannot set \"${reserved}\": the X-Amz-* parameters are the signature's`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/storage/snapshot.ts": [
+    {
+      "message": "restoreSnapshot takes an object of keys to values",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/stream.ts": [
+    {
+      "message": "`The event stream ${name} must be a string without CR, LF or NUL`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The event stream retry must be a non-negative integer of milliseconds; got ${String(retry)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`heartbeat must be false, 0 or an integer from 1 to ${MAX_DELAY} milliseconds; got ${String(value)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "createEventStream source must yield objects with data",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "createStream type must be a content type string",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "createStream write takes a string or a Uint8Array",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/taint.ts": [
+    {
+      "message": "taint needs a string of at least 8 characters",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/task.ts": [
+    {
+      "message": "`defineTask has no ${JSON.stringify(key)}; it takes ${KEYS.join(\", \")}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "input must be a Standard Schema",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`enqueue payload is ${Math.ceil(size / 1024)} KB; Cloudflare Queues take 128 KB`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`enqueue needs the queue binding ${JSON.stringify(binding)} (tasks.queue.binding), which is not in the worker's env`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`enqueue delay must be a whole number of seconds from 0 to ${MAX_DELAY} (got ${typeof delay === \"number\" ? delay : JSON.stringify(delay)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "refusal",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "message",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/telemetry/metrics.ts": [
+    {
+      "message": "`metric \"${name}\": buckets must be finite numbers in increasing order`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`metric name must match ${NAME} (got ${JSON.stringify(name)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`metric \"${name}\" is a ${existing.type}, not a ${type}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/telemetry/otlp.ts": [
+    {
+      "message": "`OTLP export dropped ${count} ${signal.noun}: ${result.reason}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/telemetry/server-timing.ts": [
+    {
+      "message": "`setServerTiming: name must match ${NAME} (got ${JSON.stringify(name)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`setServerTiming: duration must be a finite number of ms (got ${String(duration)})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/turnstile.ts": [
+    {
+      "message": "`verifyTurnstile needs runtimeConfig.${DEFAULT_KEY}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`verifyTurnstile reads runtimeConfig.${DEFAULT_KEY}, which is a ${typeof read}, not a string`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "verifyTurnstile secret must not be empty",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`siteverify answered ${response.status}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "siteverify answered JSON that is not an object",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/utils.ts": [
+    {
+      "message": "`Invalid redirect status ${status}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "trustedHops must be an integer from 1 to 10",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/validators.ts": [
+    {
+      "message": "`handleCacheHeaders etag must be quoted, such as \"v1\" or W/\"v1\" (got ${etag})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`handleCacheHeaders modifiedTime must be a Date, a timestamp or a date string (got ${String(modifiedTime)})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/web-handler.ts": [
+    {
+      "message": "`fromWebHandler without base needs a catch-all route such as \"/api/hono/**:path\"; ${pathname} matched a route without one, so pass { base }`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`fromWebHandler needs a fetch function (request, env, ctx) => Response or an app with one (got ${kind(fetchFn)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`fromWebHandler base must be a path that starts with \"/\" (got ${typeof base === \"string\" ? JSON.stringify(base) : kind(base)})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/websocket.ts": [
+    {
+      "message": "`WebSocket topic must be a non-empty string of at most ${MAX_TOPIC_LENGTH} characters`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`topics starting \"${HAMUR_TOPICS}\" are Hamur's own`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`WebSocket option origin must be \"same\", \"any\", a list of origins or a function (got ${show(origin)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`WebSocket origin entry ${show(entry)} must be an origin such as \"https://app.example\" (scheme, host and port only)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "websocket must be an object of hooks",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`websocket key \"${key}\" is not a key; use ${SOCKET_KEYS.join(\", \")}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`websocket ping (${ping}) must be below idleTimeout (${idleTimeout}), or 0`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`websocket maxBackpressure must be a positive integer of bytes (got ${show(maxBackpressure)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`websocket compress must be true or false (got ${show(socket.compress)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`websocket durableName must be a function (got ${show(socket.durableName)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`websocket schema must be an object; use ${SCHEMA_KEYS.join(\", \")}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`websocket schema key \"${key}\" is not a key; use ${SCHEMA_KEYS.join(\", \")}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`websocket schema.${key} must be a Standard Schema`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "peer.send takes a string, ArrayBuffer or Uint8Array; set websocket.schema to send JSON values",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`websocket ${name} must be an integer from 0 to ${MAX_SECONDS} seconds (got ${show(value)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`WebSocket hook \"${name}\" must be a function`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/shared/cookie.ts": [
+    {
+      "message": "`cookie \"${name}\" needs secure, path \"/\" and no domain`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`cookie \"${name}\" needs secure`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Invalid cookie name \"${name}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Invalid cookie maxAge ${options.maxAge}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "Invalid cookie expires date",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Invalid cookie domain \"${options.domain}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Invalid cookie path \"${path}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Invalid cookie sameSite ${JSON.stringify(options.sameSite)}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/shared/fetch.ts": [
+    {
+      "message": "`$fetch.stream expected text/event-stream from ${url}, got ${type ? type.split(\";\")[0]!.trim() : \"no content type\"}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/shared/prehydrate.ts": [
+    {
+      "message": "`${subject} has no source to inline (a bound or native function); pass a function written in place`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${subject} reads ${JSON.stringify(name)} from its closure; it runs as a standalone script before hydration`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/shared/reroute.ts": [
+    {
+      "message": "`app/reroute.ts ${kind} returned ${url.href}, which is not on this origin`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`app/reroute.ts ${kind} returned ${url.href}, which is outside app.baseURL ${baseURL}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/shared/route-rules.ts": [
+    {
+      "message": "`routeRules key ${JSON.stringify(key)}: the method is upper case, one of ${RULE_METHODS.join(\", \")}, then one space`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "parsed",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "problem",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/shared/serialize.ts": [
+    {
+      "message": "`payload type name ${JSON.stringify(name)} must match /^[A-Za-z_$][\\\\w$]*$/`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`transport \"${name}\" is defined in ${files.get(name)} and ${file}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`transport \"${name}\" in ${file} needs encode and decode functions`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`payload type \"${value.name}\" could not revive its data: ${messageOf(error)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Cannot serialize ${what} at ${where()}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`payload type \"${name}\" could not reduce the value at ${where()}: ${messageOf(error)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`payload type \"${name}\" could not revive its data: ${messageOf(error)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Invalid deferred value id ${JSON.stringify(id) ?? String(id)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Pending deferred value ${id as number} outside a page payload`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Invalid deferred value state ${JSON.stringify(v[2]) ?? String(v[2])}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Invalid serializer reference ${JSON.stringify(id) ?? String(id)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Unknown typed array \"${String(v[1])}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Unknown serializer tag \"${tag}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Missing file part f${String(v[1])}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Unknown serializer tag \"${tag}\"`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/shared/site.ts": [
+    {
+      "message": "`HAMUR_SITE_URL ${JSON.stringify(rawUrl)} must be an origin such as \"https://example.com\"`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/shared/status.ts": [
+    {
+      "message": "`Invalid status code ${code}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "Status text must not contain CR, LF or NUL",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/shared/svg.ts": [
+    {
+      "message": "`${shown}: unterminated ${what} on line ${lineOf(at)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${shown}: nested too deep on line ${lineOf(lt)}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/shared/url.ts": [
+    {
+      "message": "`Redirect target ${JSON.stringify(to)} uses the scheme \"${scheme}\"; only http: and https: are allowed`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`rewrite target must be an app path; use a proxy rule for ${to}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${kind} target ${JSON.stringify(to)} has ** right after the host, so the request could extend the host; put a / before **`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/storage/index.ts": [
+    {
+      "message": "defineStorageDriver needs driver, a path or a package specifier",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`defineStorageDriver(${JSON.stringify(driver)}) needs presets, the presets the driver runs on`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/test/loader.ts": [
+    {
+      "message": "hamur/test: the test plugin is not registered yet",
+      "reason": "fault"
+    },
+    {
+      "message": "`hamur/test: no plugin of the build loads ${path} (namespace ${namespace})`",
+      "reason": "fault"
+    },
+    {
+      "message": "`hamur/test: the server entry has no ${ROUTES_IMPORT}`",
+      "reason": "fault"
+    }
+  ],
+  "packages/hamur/src/test/mount-server.ts": [
+    {
+      "message": "`hamur/test: the client entry has no ${ROUTES_IMPORT}`",
+      "reason": "fault"
+    },
+    {
+      "message": "`hamur/test: the client entry imports no ${RUNTIME_CLIENT}`",
+      "reason": "fault"
+    },
+    {
+      "message": "`hamur/test: the mount build of ${component} wrote no script`",
+      "reason": "fault"
+    }
+  ]
+}

@@ -10,7 +10,7 @@ import { eventHandler } from "../server/handler.ts"
 import { parse } from "../shared/serialize.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const route = (name: string, path: string): LazyRoute => ({
   name,

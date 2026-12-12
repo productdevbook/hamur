@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { TEST_BUILD_ENV } from "./build-env.ts"
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs"
 import { readFile, rm } from "node:fs/promises"

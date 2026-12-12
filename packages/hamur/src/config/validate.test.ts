@@ -17,7 +17,7 @@ import {
   unknownKeyWarnings,
   validateConfig,
 } from "./validate.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { env } from "../shared/env-ref.ts"
 import { memory, overlay, redis } from "../storage/index.ts"
 

@@ -4,7 +4,7 @@ import { assetsPath } from "../build/shared.ts"
 import { buildLogger } from "../log/index.ts"
 import { runtimeName } from "./index.ts"
 import { shownPath } from "../config/errors.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { redirectEntries, redirectsFile } from "../config/redirects.ts"
 import {
   everyRouteRule,

@@ -2,7 +2,7 @@ import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import type { RoutesManifest } from "../build/routes-manifest.ts"
 import { createRouter } from "../router/index.ts"
-import type { DiagnosticCode } from "../shared/diagnostics.ts"
+import type { DiagnosticCode } from "../shared/diagnostics/index.ts"
 
 export interface AuditFinding {
   rule: string

@@ -1,0 +1,44 @@
+{
+  "packages/adapter-svelte/src/context.ts": [
+    {
+      "message": "A tree with kept pages was rendered before the keep-alive part of the Svelte adapter was installed",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-svelte/src/index.ts": [
+    {
+      "message": "useState() needs the app state store",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-svelte/src/runtime/client.ts": [
+    {
+      "message": "update() called before hydrate() or mount()",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-svelte/src/test/FetchPending.svelte": [
+    {
+      "message": "no",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-svelte/src/test/HeadFail.svelte": [
+    {
+      "message": "boom",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-svelte/src/test/RuntimeHook.svelte": [
+    {
+      "message": "boom",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-svelte/src/test/Thrower.svelte": [
+    {
+      "message": "kaboom",
+      "reason": "fault"
+    }
+  ]
+}

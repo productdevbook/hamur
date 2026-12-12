@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { defineMiddleware } from "../app/server-function.ts"
 import { eventInternals, type HamurEvent } from "../server/event.ts"
 import { toResponse } from "../server/handler.ts"

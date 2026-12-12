@@ -7,7 +7,7 @@ import { assetUrlStep, rewriteAssetUrls } from "./asset-url.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import type { HamurContext } from "./context.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { importPath } from "./paths.ts"
 
 const RUNTIME = join(import.meta.dir, "../runtime/asset-base.ts")

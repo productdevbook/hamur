@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { resolve } from "node:path"
 import type { LoadContext } from "../app/client-loader.ts"
 import { createRouteTable, type LazyRoute, type PageModule } from "../app/routes.ts"
