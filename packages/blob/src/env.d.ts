@@ -7,7 +7,7 @@ declare module "#hamur/blob/config" {
   /** The request body limit of the run in bytes: `server.maxRequestBodySize`, or 100 MB on cloudflare (Free and Pro). */
   export const bodyLimit: number
   export const drivers: Partial<
-    Record<Resolved["driver"], () => Promise<{ default: import("./runtime/driver.ts").OpenDriver }>>
+    Record<import("./table.ts").BlobDriverName, () => Promise<{ default: import("./runtime/driver.ts").OpenDriver }>>
   >
 }
 

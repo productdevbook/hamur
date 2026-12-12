@@ -1,32 +1,14 @@
 import { DiagnosticError, isEnvRef } from "hamur/kit"
 import { asciiDomain, parseAddress } from "./address.ts"
+import { TRANSPORT_TABLE, TRANSPORTS, type MailTransportType, type TransportRow } from "./table.ts"
 import type { MailDkim, MailTransport, ParsedAddress } from "./types.ts"
 
-export const TRANSPORTS = ["smtp", "resend", "postmark", "sendgrid", "mailgun", "ses", "cloudflare", "outbox"] as const
+export { TRANSPORTS }
 
 const KEYS = ["from", "replyTo", "transport", "queue", "dkim"]
 const DKIM_KEYS = ["domain", "selector", "privateKey"]
 /** RFC 6376 §3.1: one label of a selector. */
 const SELECTOR_LABEL = /^(?!-)[A-Za-z0-9-]{1,63}(?<!-)$/
-const TRANSPORT_KEYS: Record<MailTransport["type"], string[]> = {
-  smtp: ["host", "port", "secure", "user", "password"],
-  resend: ["apiKey"],
-  postmark: ["serverToken", "messageStream"],
-  sendgrid: ["apiKey"],
-  mailgun: ["apiKey", "domain", "region"],
-  ses: ["region", "accessKeyId", "secretAccessKey"],
-  cloudflare: ["binding"],
-  outbox: ["dir"],
-}
-const SECRETS = ["password", "apiKey", "serverToken", "accessKeyId", "secretAccessKey"]
-const REQUIRED: Partial<Record<MailTransport["type"], string[]>> = {
-  resend: ["apiKey"],
-  postmark: ["serverToken"],
-  sendgrid: ["apiKey"],
-  mailgun: ["apiKey", "domain"],
-  ses: ["region", "accessKeyId", "secretAccessKey"],
-  cloudflare: ["binding"],
-}
 const BINDING = /^[A-Za-z_][A-Za-z0-9_]*$/
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"])
 
@@ -59,23 +41,28 @@ function address(key: string, value: unknown): ParsedAddress {
   return parsed
 }
 
+/** `"a", "b" or "c"`. */
+const oneOf = (names: readonly string[]): string =>
+  `${names
+    .slice(0, -1)
+    .map((name) => JSON.stringify(name))
+    .join(", ")} or ${JSON.stringify(names.at(-1))}`
+
 function resolveTransport(input: unknown): MailTransport {
   if (!isObject(input)) fail(`mail.transport must be an object (got ${shown(input)})`)
   const type = input.type
   if (typeof type !== "string" || !(TRANSPORTS as readonly string[]).includes(type))
-    fail(
-      `mail.transport.type must be "smtp", "resend", "postmark", "sendgrid", "mailgun", "ses", "cloudflare" or "outbox" (got ${shown(type)})`,
-    )
-  const keys = TRANSPORT_KEYS[type as MailTransport["type"]]
+    fail(`mail.transport.type must be ${oneOf(TRANSPORTS)} (got ${shown(type)})`)
+  const { keys, required, secret }: TransportRow = TRANSPORT_TABLE[type as MailTransportType]
   for (const key of Object.keys(input)) {
     if (key !== "type" && !keys.includes(key))
       fail(`mail.transport has no ${JSON.stringify(key)} on the "${type}" transport (it takes: ${keys.join(", ")})`)
   }
-  for (const key of SECRETS) {
+  for (const key of secret) {
     if (input[key] !== undefined && !isEnvRef(input[key]))
       fail(`mail.transport.${key} must be env("NAME"); a secret in the config file ends up in the repository`)
   }
-  for (const key of REQUIRED[type as MailTransport["type"]] ?? []) {
+  for (const key of required) {
     if (input[key] === undefined) fail(`mail.transport.${key} is required on the "${type}" transport`)
   }
   const text = (key: string) => {

@@ -1,34 +1,26 @@
+import type { Database as DbDatabase, Row, SqlFragment as DbSqlFragment } from "@hamur/db"
+import type { cursorQuery } from "@hamur/db/server"
 import type { CursorPage } from "hamur/server"
 import { createSqlFragment, fromBase64Url, DiagnosticError } from "hamur/server/internal"
+import { INSERT_COLUMNS, LIST_COLUMNS, type InsertColumn } from "../table.ts"
 import type { NotificationName, NotificationRow, Recipient } from "../types.ts"
 import { checkRecipient } from "./recipient.ts"
 
-/** `hamur/server`'s `SqlFragment`, named through the entry that holds its symbol so that it and `@hamur/db`'s resolve to one declaration. */
-type SqlFragment = ReturnType<typeof createSqlFragment>
+type SqlFragment = DbSqlFragment
 
-type Direction = "asc" | "desc"
+/** What is used of `@hamur/db`'s `Database`. */
+export type Database = Pick<DbDatabase, "sql" | "run">
 
-/** What is used of `@hamur/db`'s `Database`, declared here so that an app without that module still type checks. */
-export interface Database {
-  sql<T>(strings: TemplateStringsArray, ...values: Array<string | number | SqlFragment>): PromiseLike<T[]>
-  run(strings: TemplateStringsArray, ...values: Array<string | number | SqlFragment>): PromiseLike<{ changes: number }>
-}
-
-/** The shape of `cursorQuery` of `@hamur/db/server`. */
-export type CursorQuery = <R extends Record<string, unknown>>(
-  input: { cursor?: string; limit: number },
-  options: { orderBy: ReadonlyArray<readonly [column: string, direction: Direction]> },
-) => { where: SqlFragment; orderBy: SqlFragment; limit: number; page(rows: R[]): CursorPage<R> }
+/** `cursorQuery` of `@hamur/db/server`. */
+export type CursorQuery = typeof cursorQuery
 
 type Owner = Pick<Recipient, "type" | "id">
 
-type StoredRow = {
-  id: string
-  notification: string
-  data: string
-  read_at: string | null
-  created_at: string
-}
+/** The row of the app's table as the typegen of `@hamur/db` has it, with the columns this package writes. */
+type StoredRow = Pick<
+  Row<"notifications"> & Record<InsertColumn, string> & { read_at: string | null },
+  (typeof LIST_COLUMNS)[number]
+>
 
 export interface Inbox {
   /** Adds the row of one delivery; a second run of the delivery leaves the first row as it is. */
@@ -78,6 +70,12 @@ const among = (ids: string[]): SqlFragment =>
 
 const raw = (text: string): SqlFragment => createSqlFragment(() => ({ text, values: [] }))
 
+const insertValues = (row: Record<InsertColumn, string>): SqlFragment =>
+  createSqlFragment((dialect, first) => ({
+    text: INSERT_COLUMNS.map((_, at) => (dialect === "postgres" ? `$${first + at}` : "?")).join(", "),
+    values: INSERT_COLUMNS.map((column) => row[column]),
+  }))
+
 /** The rows of the app's `table`, which every statement but the insert narrows to one recipient. */
 export function createInbox(database: () => Database, keyset: CursorQuery, name: string): Inbox {
   const table = createSqlFragment((dialect) => ({
@@ -92,8 +90,16 @@ export function createInbox(database: () => Database, keyset: CursorQuery, name:
   return {
     async add({ id, name: notification, to, payload }) {
       checkRecipient(to)
-      await database().run`INSERT INTO ${table} (id, recipient_type, recipient_id, notification, data, created_at)
-        VALUES (${id}, ${to.type}, ${to.id}, ${notification}, ${JSON.stringify(payload)}, ${new Date().toISOString()})
+      const values = insertValues({
+        id,
+        recipient_type: to.type,
+        recipient_id: to.id,
+        notification,
+        data: JSON.stringify(payload),
+        created_at: new Date().toISOString(),
+      })
+      await database().run`INSERT INTO ${table} (${raw(INSERT_COLUMNS.join(", "))})
+        VALUES (${values})
         ${once}`
     },
 
@@ -107,7 +113,7 @@ export function createInbox(database: () => Database, keyset: CursorQuery, name:
       // an empty cursor gets the 400 of an unreadable one
       const from = cursor === undefined || isRowCursor(cursor) ? cursor : ""
       const query = keyset<StoredRow>({ cursor: from, limit }, { orderBy: ORDER })
-      const rows = await database().sql<StoredRow>`SELECT id, notification, data, read_at, created_at FROM ${table}
+      const rows = await database().sql<StoredRow>`SELECT ${raw(LIST_COLUMNS.join(", "))} FROM ${table}
         WHERE ${own} AND ${query.where}${raw(unread ? " AND read_at IS NULL" : "")}
         ORDER BY ${query.orderBy} LIMIT ${raw(String(query.limit))}`
       const { items, nextCursor } = query.page(rows)

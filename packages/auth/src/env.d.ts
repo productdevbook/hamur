@@ -48,26 +48,23 @@ declare module "#hamur/auth/email" {
   export const siteUrl: string | null
   /** The names of the `app/mail/` templates. */
   export const templates: readonly string[]
-  /** `@hamur/mail/server`, declared here since `@hamur/auth` does not depend on it; `undefined` when `@hamur/mail` is not in `modules`. */
+  /** `sendMail` of `@hamur/mail/server`, with the template a plain string; `undefined` when `@hamur/mail` is not in `modules`. */
   export const loadMail:
     | (() => Promise<{
-        sendMail(message: {
-          to: { address: string }
-          subject: string
-          html?: string
-          template?: string
-          props?: Record<string, unknown>
-        }): Promise<unknown>
+        sendMail(
+          message: Pick<import("@hamur/mail").MailMessage, "subject" | "html"> & {
+            to: { address: string }
+            template?: string
+            props?: Record<string, unknown>
+          },
+        ): Promise<unknown>
       }>)
     | undefined
 }
 
 declare module "#hamur/auth/access-tokens" {
-  interface TokenDatabase {
-    first<T>(strings: TemplateStringsArray, ...values: Array<string | null>): PromiseLike<T | undefined>
-    run(strings: TemplateStringsArray, ...values: Array<string | null>): PromiseLike<unknown>
-  }
-  /** `undefined` without `auth.accessTokens`; `loadDb` is `@hamur/db/server`, declared here since `@hamur/auth` does not depend on it. */
+  type TokenDatabase = Pick<import("@hamur/db").Database, "first" | "run">
+  /** `undefined` without `auth.accessTokens`; `loadDb` is `@hamur/db/server`. */
   export const accessTokens:
     | {
         loadDb(): Promise<{ useDatabase(): TokenDatabase }>
