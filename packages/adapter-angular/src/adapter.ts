@@ -6,6 +6,7 @@ import type { ClientComponentSource, ServerComponentSource } from "hamur/adapter
 import { DiagnosticError } from "hamur/kit"
 import { compileStep, hydrationStep, linkStep } from "./compile.ts"
 import { angularHooks } from "./hmr.ts"
+import { angularIslandUses } from "./island-only.ts"
 import { markdownComponent } from "./markdown-page.ts"
 import { svgComponent } from "./svg.ts"
 
@@ -101,6 +102,7 @@ export default defineAdapter({
     ...(ctx.dev && ctx.target === "client" ? [hydrationStep()] : []),
   ],
   hooks: angularHooks,
+  islandUses: angularIslandUses,
   peers: [...ANGULAR, "rxjs", "typescript"],
   stream: false,
   trustedTypesPolicies: ["angular", "angular#unsafe-bypass"],
