@@ -2,21 +2,56 @@ import type { BunPlugin } from "bun"
 import type { LinkDefaults } from "../app/link.ts"
 import type { PageTransition } from "../app/transition.ts"
 import { isViewTransitionType, type ViewTransitionOption } from "../app/view-transition-option.ts"
+import type { LogLevel } from "../log/logger.ts"
+import type { CacheProfile } from "../server/cache-profile.ts"
+import type { CacheDefaults } from "../server/cache.ts"
+import type { OpenAPIConfig } from "../server/openapi.ts"
+import type { Secret } from "../server/storage/secrets.ts"
 import { HTML_LIMITED_BOTS } from "../shared/bots.ts"
 import { BUN_LOADER_EXTENSIONS } from "../shared/bun-loaders.ts"
+import { isEnvRef } from "../shared/env-ref.ts"
 import type { WebAppManifest } from "../shared/manifest.ts"
 import { cdnURLError, cdnURLOf, originError } from "../shared/public-url.ts"
 import { routeRulePatternProblem } from "../shared/route-rules.ts"
 import { siteOrigin } from "../shared/site.ts"
 import { TRAILING_SLASH } from "../shared/url.ts"
-import { checkBoolean, isInteger, isObject, list, show } from "./checks.ts"
+import {
+  allowedHostsProblems,
+  checkBoolean,
+  checkPath,
+  HEADER_NAME,
+  isHttpUrl,
+  isInteger,
+  isObject,
+  isOrigin,
+  isRemovedSecret,
+  isSecretOption,
+  list,
+  originOf,
+  quoted,
+  show,
+  switchObject,
+  valueAt,
+} from "./checks.ts"
+import type { GraphQLConfig, ResolvedGraphQLConfig } from "./graphql.ts"
 import type {
+  CdnPurgeConfig,
+  ClientReportsConfig,
+  CompressCoding,
+  CompressOptions,
   ConfigHead,
   CssModulesConfig,
   CssModulesOptions,
   ImportProtectionConfig,
+  LogOtlpConfig,
+  MetricsConfig,
+  OtlpConfig,
+  PubsubConfig,
+  RequestLogConfig,
+  ResolvedCsp,
   SourcemapSides,
   SpeculationRules,
+  TracingConfig,
 } from "./types.ts"
 
 /** Called for a value that is not `undefined`; `path` is the key's full path, `config` the whole config being checked. */
@@ -591,7 +626,7 @@ const SOURCEMAP_KEYS = ["client", "server", "serverSources"]
 const SERVER_LOGGER_CALLS = ["console", "console.log", "console.warn", "console.error"]
 const PACKAGE_NAME = /^(?:@[a-z0-9~._-]+\/)?[a-z0-9~._-]+$/
 
-const isOneOf = (values: readonly string[], value: unknown): boolean => values.includes(value as string)
+const isOneOf = (values: readonly unknown[], value: unknown): boolean => values.includes(value)
 
 function count(fallback: number): ConfigKey<number, number, false> {
   return key<number>({
@@ -900,4 +935,744 @@ export const BUILD_CONFIG = {
   define: /* @__PURE__ */ key<Record<string, string>>({ default: {} }),
   plugins: /* @__PURE__ */ key<BunPlugin[]>({ default: [] }),
   external: /* @__PURE__ */ key<string[]>({ default: [] }),
+} as const
+
+/** The values of `server.logLevel` and of the top-level `logLevel`. */
+export const LOG_LEVELS: readonly string[] = ["trace", "debug", "info", "warn", "error", "fatal", "silent"]
+/** The values of `server.logFormat`. */
+const LOG_FORMATS = ["json", "pretty", false] as const
+/** The values of `server.passwordHash.algorithm`. */
+const PASSWORD_ALGORITHMS = ["pbkdf2-sha256", "argon2id"] as const
+/** The values of `server.csp.mode`. */
+export const CSP_MODES = ["auto", "nonce", "hash"] as const
+/** The keys of `server.pubsub`. */
+export const PUBSUB_KEYS = ["driver", "url", "channelPrefix"]
+const COOP_VALUES = ["same-origin", "same-origin-allow-popups", "noopener-allow-popups", "unsafe-none"] as const
+const COEP_VALUES = ["require-corp", "credentialless", "unsafe-none"] as const
+
+function positiveInteger(fallback: number): ConfigKey<number, number, false> {
+  return key<number>({
+    default: fallback,
+    check(value, path, problems) {
+      if (!(isInteger(value) && value > 0)) problems.push(`${path} must be a positive integer (got ${show(value)})`)
+    },
+  })
+}
+
+function optionalFlag(): ConfigKey<boolean, boolean, true> {
+  return key<boolean>({ optional: true, check: (value, path, problems) => checkBoolean(path, value, problems) })
+}
+
+function checkOtlpFields(path: string, otlp: Record<string, unknown>, problems: string[]): void {
+  if (otlp.endpoint !== undefined && !isHttpUrl(otlp.endpoint))
+    problems.push(`${path}.endpoint must be an http: or https: URL (got ${show(otlp.endpoint)})`)
+  const headers = otlp.headers
+  if (
+    headers !== undefined &&
+    !(isObject(headers) && Object.values(headers).every((value) => typeof value === "string"))
+  ) {
+    problems.push(`${path}.headers must be an object of strings (got ${show(headers)})`)
+  }
+  if (otlp.timeout !== undefined && !(isInteger(otlp.timeout) && otlp.timeout > 0))
+    problems.push(`${path}.timeout must be a positive integer in ms (got ${show(otlp.timeout)})`)
+}
+
+function checkOtlp(path: string, otlp: unknown, problems: string[]): void {
+  if (isObject(otlp)) {
+    for (const key of Object.keys(otlp))
+      if (!["endpoint", "headers", "timeout"].includes(key)) problems.push(`${path}.${key} is not an option`)
+    checkOtlpFields(path, otlp, problems)
+  } else if (otlp !== undefined && otlp !== false) {
+    problems.push(`${path} must be false or { endpoint?, headers?, timeout? } (got ${show(otlp)})`)
+  }
+}
+
+function checkRatio(path: string, value: unknown, problems: string[], orBoolean = false): void {
+  if (value === undefined || (orBoolean && typeof value === "boolean")) return
+  if (!(typeof value === "number" && value >= 0 && value <= 1))
+    problems.push(`${path} must be ${orBoolean ? "a boolean or " : ""}a number from 0 to 1 (got ${show(value)})`)
+}
+
+const HSTS_KEYS = ["maxAge", "includeSubDomains", "preload"]
+const HSTS_PRELOAD_MIN_AGE = 31536000
+const PERMISSIONS_FEATURE = /^[a-z][a-z0-9-]*$/
+
+/** `server.securityHeaders.hsts`. */
+function hstsProblems(hsts: unknown): string[] {
+  if (hsts === undefined || typeof hsts === "boolean") return []
+  if (!isObject(hsts))
+    return [
+      `server.securityHeaders.hsts must be a boolean or { maxAge?, includeSubDomains?, preload? } (got ${show(hsts)})`,
+    ]
+  const problems: string[] = []
+  for (const key of Object.keys(hsts))
+    if (!HSTS_KEYS.includes(key))
+      problems.push(`server.securityHeaders.hsts.${key} is not an option; use ${HSTS_KEYS.join(", ")}`)
+  const { maxAge, includeSubDomains, preload } = hsts
+  if (maxAge !== undefined && !(isInteger(maxAge) && maxAge >= 0))
+    problems.push(`server.securityHeaders.hsts.maxAge must be an integer of seconds, 0 or more (got ${show(maxAge)})`)
+  checkBoolean("server.securityHeaders.hsts.includeSubDomains", includeSubDomains, problems)
+  checkBoolean("server.securityHeaders.hsts.preload", preload, problems)
+  if (preload === true && (includeSubDomains !== true || (isInteger(maxAge) && maxAge < HSTS_PRELOAD_MIN_AGE))) {
+    problems.push(
+      `server.securityHeaders.hsts.preload needs maxAge of at least ${HSTS_PRELOAD_MIN_AGE} and includeSubDomains: true`,
+    )
+  }
+  return problems
+}
+
+/** `server.securityHeaders.permissionsPolicy`. */
+function permissionsPolicyProblems(policy: unknown): string[] {
+  if (policy === undefined) return []
+  if (!isObject(policy))
+    return [
+      `server.securityHeaders.permissionsPolicy must be an object of feature names such as { camera: [] } (got ${show(policy)})`,
+    ]
+  const problems: string[] = []
+  for (const [feature, allow] of Object.entries(policy)) {
+    const label = `server.securityHeaders.permissionsPolicy[${JSON.stringify(feature)}]`
+    if (!PERMISSIONS_FEATURE.test(feature))
+      problems.push(`${label} is not a feature name: use lower-case letters, digits and "-"`)
+    else if (!Array.isArray(allow))
+      problems.push(`${label} must be an array of "self", "*" or origins (got ${show(allow)})`)
+    else
+      for (const entry of allow)
+        if (entry !== "self" && entry !== "*" && !isOrigin(entry))
+          problems.push(
+            `${label} entry ${show(entry)} must be "self", "*" or an origin such as ${JSON.stringify(originOf(entry))}`,
+          )
+  }
+  return problems
+}
+
+const CSP_KEYS = ["mode", "directives", "strictDynamic", "reportOnly", "report", "trustedTypes"]
+const REPORT_DIRECTIVES = ["report-uri", "report-to"]
+/** Trusted Types `tt-policy-name`. */
+const TRUSTED_TYPES_DIRECTIVES = ["trusted-types", "require-trusted-types-for"]
+const TRUSTED_TYPES_POLICY = /^[A-Za-z0-9\-#=_/@.%]+$/
+export const CSP_DIRECTIVE_NAME = /^[a-z][a-z-]*$/
+/** CSP3 and the directives it keeps from CSP2; another name warns once at load. */
+export const CSP_DIRECTIVES = /* @__PURE__ */ new Set([
+  "base-uri",
+  "child-src",
+  "connect-src",
+  "default-src",
+  "fenced-frame-src",
+  "font-src",
+  "form-action",
+  "frame-ancestors",
+  "frame-src",
+  "img-src",
+  "manifest-src",
+  "media-src",
+  "object-src",
+  "report-to",
+  "report-uri",
+  "require-trusted-types-for",
+  "sandbox",
+  "script-src",
+  "script-src-attr",
+  "script-src-elem",
+  "style-src",
+  "style-src-attr",
+  "style-src-elem",
+  "trusted-types",
+  "upgrade-insecure-requests",
+  "webrtc",
+  "worker-src",
+])
+
+/** `server.csp` is `false` or an object of its keys; a directive name is lower case, an entry holds no `;`, `,` or control character. */
+function cspProblems(csp: unknown): string[] {
+  if (csp === undefined || csp === false) return []
+  if (!isObject(csp)) return [`server.csp must be false or an object such as { mode: "auto" } (got ${show(csp)})`]
+  const problems: string[] = []
+  for (const key of Object.keys(csp))
+    if (!CSP_KEYS.includes(key)) problems.push(`server.csp.${key} is not an option; use ${CSP_KEYS.join(", ")}`)
+  if (csp.mode !== undefined && !isOneOf(CSP_MODES, csp.mode))
+    problems.push(`server.csp.mode must be one of ${quoted(CSP_MODES)} (got ${show(csp.mode)})`)
+  checkBoolean("server.csp.strictDynamic", csp.strictDynamic, problems)
+  checkBoolean("server.csp.reportOnly", csp.reportOnly, problems)
+  checkBoolean("server.csp.report", csp.report, problems)
+  problems.push(...trustedTypesProblems(csp.trustedTypes))
+  const { directives } = csp
+  if (directives === undefined) return problems
+  if (!isObject(directives))
+    return [...problems, `server.csp.directives must be an object of directive names (got ${show(directives)})`]
+  for (const [name, list] of Object.entries(directives)) {
+    const label = `server.csp.directives[${JSON.stringify(name)}]`
+    if (!CSP_DIRECTIVE_NAME.test(name))
+      problems.push(`${label} is not a directive name: use lower-case letters and "-"`)
+    if (TRUSTED_TYPES_DIRECTIVES.includes(name) && csp.trustedTypes) {
+      problems.push(
+        `${label} cannot be set with server.csp.trustedTypes: Hamur writes it; list the app's own policies in server.csp.trustedTypes: { policies: [...] }`,
+      )
+      continue
+    }
+    if (REPORT_DIRECTIVES.includes(name) && csp.report) {
+      problems.push(`${label} cannot be set with server.csp.report: Hamur writes it, toward its reports endpoint`)
+      continue
+    }
+    if (name === "require-trusted-types-for" && list !== false) {
+      problems.push(
+        `${label} needs server.csp.trustedTypes: without it Hamur's client writes plain strings to the sinks it guards and the page does not render; set server.csp.trustedTypes: true`,
+      )
+      continue
+    }
+    if (name === "script-src" && (list === false || (Array.isArray(list) && !list.length))) {
+      problems.push(
+        `${label} cannot be ${list === false ? "false" : "empty"}: the nonce or the hashes of the document's own scripts go into it; list at least "'self'"`,
+      )
+      continue
+    }
+    if (list === false) continue
+    if (!Array.isArray(list)) {
+      problems.push(`${label} must be an array of sources or false (got ${show(list)})`)
+      continue
+    }
+    for (const entry of list) {
+      if (typeof entry !== "string") problems.push(`${label} entry ${show(entry)} must be a string`)
+      else {
+        const held = entry.match(/[;,]/)?.[0]
+        if (held) problems.push(`${label} entry ${JSON.stringify(entry)} holds ${JSON.stringify(held)}`)
+        else if (/[\x00-\x1f\x7f]/.test(entry))
+          problems.push(`${label} entry ${JSON.stringify(entry)} holds a control character`)
+        else if ((name === "script-src" || name === "script-src-elem") && entry.toLowerCase() === "'none'") {
+          problems.push(
+            `${label} cannot hold "'none'": the nonce or the hashes of the document's own scripts go into it, and any other source turns 'none' off; list at least "'self'"`,
+          )
+        }
+      }
+    }
+  }
+  return problems
+}
+
+/** `server.csp.trustedTypes` is a boolean or `{ policies }` of Trusted Types policy names. */
+function trustedTypesProblems(value: unknown): string[] {
+  if (value === undefined || typeof value === "boolean") return []
+  if (!isObject(value))
+    return [`server.csp.trustedTypes must be a boolean or { policies: string[] } (got ${show(value)})`]
+  const problems: string[] = []
+  for (const key of Object.keys(value))
+    if (key !== "policies") problems.push(`server.csp.trustedTypes.${key} is not an option; use policies`)
+  const { policies } = value
+  if (!Array.isArray(policies))
+    return [...problems, `server.csp.trustedTypes.policies must be an array of policy names (got ${show(policies)})`]
+  for (const name of policies) {
+    if (typeof name !== "string" || !TRUSTED_TYPES_POLICY.test(name))
+      problems.push(
+        `server.csp.trustedTypes.policies entry ${show(name)} is not a Trusted Types policy name: use letters, digits and - # = _ / @ . %`,
+      )
+  }
+  return problems
+}
+
+/** The token is read at start, so only its form is checked here. */
+function revalidateProblems(revalidate: unknown, problems: string[]): void {
+  if (revalidate === undefined || revalidate === false) return
+  if (!isObject(revalidate))
+    return void problems.push(`server.revalidate must be false or { token?, path? } (got ${show(revalidate)})`)
+  for (const key of Object.keys(revalidate))
+    if (key !== "token" && key !== "path") problems.push(`server.revalidate.${key} is not an option`)
+  const { token } = revalidate
+  if (token !== undefined && typeof token !== "string" && !isEnvRef(token) && !isRemovedSecret(token))
+    problems.push(`server.revalidate.token must be a string or env("NAME") (got ${show(token)})`)
+  checkPath("server.revalidate.path", revalidate.path, problems)
+}
+
+function pubsubProblems(pubsub: unknown, problems: string[]): void {
+  if (pubsub === undefined || pubsub === false) return
+  const shape = 'server.pubsub must be false or { driver: "redis", url?, channelPrefix? }'
+  if (!isObject(pubsub) || Object.keys(pubsub).some((key) => !PUBSUB_KEYS.includes(key)))
+    return void problems.push(shape)
+  if (pubsub.driver !== "redis") problems.push(`server.pubsub.driver must be "redis" (got ${show(pubsub.driver)})`)
+  if (pubsub.channelPrefix !== undefined && typeof pubsub.channelPrefix !== "string") problems.push(shape)
+}
+
+function syncedStateProblems(synced: unknown, problems: string[]): void {
+  if (synced === undefined || typeof synced === "boolean") return
+  if (!isObject(synced))
+    return void problems.push(
+      `server.syncedState must be true, false or { path?, maxKeys?, maxSubscriptions? } (got ${show(synced)})`,
+    )
+  for (const key of Object.keys(synced))
+    if (key !== "path" && key !== "maxKeys" && key !== "maxSubscriptions")
+      problems.push(`server.syncedState.${key} is not an option`)
+  const { path } = synced
+  if (path !== undefined && !(typeof path === "string" && path.startsWith("/")))
+    problems.push(`server.syncedState.path must start with "/"`)
+  for (const key of ["maxKeys", "maxSubscriptions"]) {
+    const value = synced[key]
+    if (value !== undefined && !(Number.isSafeInteger(value) && (value as number) > 0))
+      problems.push(`server.syncedState.${key} must be a positive integer`)
+  }
+}
+
+const CDN_PURGE_KEYS: Record<string, { required: string[]; optional: string[] }> = {
+  cloudflare: { required: ["zoneId", "token"], optional: [] },
+  netlify: { required: [], optional: ["siteId", "token"] },
+  vercel: { required: ["projectId", "token"], optional: ["teamId"] },
+}
+
+/** The credentials are read when a purge is sent, so only their form is checked here. */
+function cdnPurgeProblems(purge: unknown, problems: string[]): void {
+  if (purge === undefined) return
+  if (!isObject(purge)) return void problems.push(`server.cdnPurge must be an object (got ${show(purge)})`)
+  for (const [host, credentials] of Object.entries(purge)) {
+    const keys = Object.hasOwn(CDN_PURGE_KEYS, host) ? CDN_PURGE_KEYS[host]! : undefined
+    if (!keys) {
+      problems.push(`server.cdnPurge.${host} is not an option; use cloudflare, netlify or vercel`)
+      continue
+    }
+    if (credentials === undefined) continue
+    const at = `server.cdnPurge.${host}`
+    if (!isObject(credentials)) {
+      problems.push(
+        `${at} must be { ${[...keys.required, ...keys.optional.map((key) => `${key}?`)].join(", ")} } (got ${typeof credentials === "string" ? "a string" : show(credentials)})`,
+      )
+      continue
+    }
+    for (const key of Object.keys(credentials))
+      if (!keys.required.includes(key) && !keys.optional.includes(key)) problems.push(`${at}.${key} is not an option`)
+    for (const key of [...keys.required, ...keys.optional]) {
+      const value = credentials[key]
+      if (value === undefined) {
+        if (keys.required.includes(key)) problems.push(`${at}.${key} is required`)
+      } else if (key === "token") {
+        if (!isSecretOption(value)) problems.push(`${at}.token must be a string or env("NAME") (got ${show(value)})`)
+      } else if (typeof value !== "string" || value === "")
+        problems.push(`${at}.${key} must be a non-empty string (got ${show(value)})`)
+    }
+  }
+}
+
+/** The `server` section. */
+export const SERVER_CONFIG = {
+  trustProxy: /* @__PURE__ */ flag(false),
+  /** How `getRequestIP(event)` without options finds the client address; unset, the preset's address. `trustedHops` from 1 to 10. */
+  requestIP: /* @__PURE__ */ key<{ xForwardedFor?: boolean; trustedHops?: number }>({
+    optional: true,
+    check(value, path, problems) {
+      if (!isObject(value))
+        return void problems.push(
+          `${path} must be { xForwardedFor?: boolean, trustedHops?: number } (got ${show(value)})`,
+        )
+      for (const name of Object.keys(value))
+        if (name !== "xForwardedFor" && name !== "trustedHops")
+          problems.push(`${path}.${name} is not an option; use xForwardedFor or trustedHops`)
+      checkBoolean(`${path}.xForwardedFor`, value.xForwardedFor, problems)
+      const hops = value.trustedHops
+      if (hops !== undefined && !(typeof hops === "number" && Number.isInteger(hops) && hops >= 1 && hops <= 10))
+        problems.push(`${path}.trustedHops must be an integer from 1 to 10 (got ${show(hops)})`)
+    },
+  }),
+  /** The hosts whose `x-forwarded-host` `getRequestURL` takes under `trustProxy`; `true` takes any. */
+  allowedHosts: /* @__PURE__ */ key<string[] | true>({
+    default: true,
+    check: (value, path, problems) => allowedHostsProblems(path, value, problems),
+  }),
+  maxBodySize: /* @__PURE__ */ positiveInteger(1048576),
+  /** Bytes of a request body the bun and node presets accept before the handler runs. Default 134217728. */
+  maxRequestBodySize: /* @__PURE__ */ positiveInteger(134217728),
+  /** The most bytes of the shared client files (the client entry and what every page loads) the bun preset registers as `Bun.serve` `routes`; every other file is served by the handler, and `0` registers none. Default 52428800. */
+  staticRoutesMax: /* @__PURE__ */ key<number>({
+    default: 52428800,
+    check(value, path, problems) {
+      if (!(isInteger(value) && value >= 0))
+        problems.push(`${path} must be a non-negative integer of bytes (got ${show(value)})`)
+    },
+  }),
+  /** The bun and node presets serve HTTPS; each value is PEM text, or a path when it does not start with `-----BEGIN`. Env `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` win. */
+  https: /* @__PURE__ */ key<{ key: string; cert: string; ca?: string; passphrase?: string }>({
+    optional: true,
+    check(value, path, problems) {
+      if (!isObject(value))
+        return void problems.push(`${path} must be { key, cert, ca?, passphrase? } (got ${show(value)})`)
+      for (const name of Object.keys(value))
+        if (!["key", "cert", "ca", "passphrase"].includes(name))
+          problems.push(`${path}.${name} is not an option; use key, cert, ca or passphrase`)
+      for (const name of ["key", "cert"])
+        if (typeof value[name] !== "string" || value[name] === "")
+          problems.push(`${path}.${name} must be PEM text or a file path (got ${show(value[name])})`)
+      for (const name of ["ca", "passphrase"])
+        if (value[name] !== undefined && typeof value[name] !== "string")
+          problems.push(`${path}.${name} must be a string (got ${show(value[name])})`)
+    },
+  }),
+  /** The bun and node presets listen on this Unix socket instead of `PORT`. Env `HAMUR_UNIX_SOCKET` wins. */
+  unix: /* @__PURE__ */ key<string>({
+    optional: true,
+    check(value, path, problems) {
+      if (typeof value !== "string" || value === "")
+        problems.push(`${path} must be a non-empty string path (got ${show(value)})`)
+    },
+  }),
+  /** The `bun` preset also serves HTTP/2 on the port: over TLS by ALPN, without TLS by prior knowledge (h2c). Env `HAMUR_HTTP2` wins. Experimental in Bun. Default `false`. */
+  http2: /* @__PURE__ */ optionalFlag(),
+  /** The `bun` preset also listens for HTTP/3 (QUIC) on the same port number over UDP; needs TLS and no Unix socket. Env `HAMUR_HTTP3` wins. Experimental in Bun. Default `false`. */
+  http3: /* @__PURE__ */ key<boolean>({
+    optional: true,
+    check(value, path, problems, config) {
+      checkBoolean(path, value, problems)
+      const unix = valueAt(config, "server.unix")
+      if (value === true && typeof unix === "string" && unix !== "")
+        problems.push(
+          "server.http3 and server.unix cannot both be set: HTTP/3 listens on UDP and a Unix socket has no port",
+        )
+    },
+  }),
+  /** An absolute `http:` or `https:` URL; a request no public file, server route or page answers is proxied there instead of the 404. Unset by default. */
+  fallbackProxy: /* @__PURE__ */ key<string>({
+    optional: true,
+    check(value, path, problems) {
+      if (!isHttpUrl(value)) problems.push(`${path} must be an absolute http: or https: URL (got ${show(value)})`)
+    },
+  }),
+  openapi: /* @__PURE__ */ key<
+    boolean | OpenAPIConfig,
+    | false
+    | (OpenAPIConfig & {
+        path: string
+        ui: false | { provider: "scalar" | "swagger"; path: string }
+        prerender: boolean
+      })
+  >({ default: false }),
+  graphql: /* @__PURE__ */ key<boolean | GraphQLConfig, false | ResolvedGraphQLConfig>({ default: false }),
+  /** `false` sends none of the three security headers; an object is merged over them, `false` removing one. The resolved config holds the headers sent, names in lower case; `{}` for `false`. */
+  securityHeaders: /* @__PURE__ */ key<
+    | boolean
+    | {
+        /** `Strict-Transport-Security` on every answer except under `hamur dev`; `true` is `{ maxAge: 63072000 }`. Default off. */
+        hsts?: boolean | { maxAge?: number; includeSubDomains?: boolean; preload?: boolean }
+        /** Feature name to allowlist of `"self"`, `"*"` or origins; `{ camera: [] }` sends `camera=()`. */
+        permissionsPolicy?: Record<string, string[]>
+        crossOriginOpenerPolicy?: (typeof COOP_VALUES)[number] | false
+        crossOriginEmbedderPolicy?: (typeof COEP_VALUES)[number] | false
+        /** A header name: a string replaces or adds it and wins over a typed key for the same header; `false` removes it. */
+        [header: string]:
+          | string
+          | boolean
+          | { maxAge?: number; includeSubDomains?: boolean; preload?: boolean }
+          | Record<string, string[]>
+          | undefined
+      },
+    Record<string, string>
+  >({
+    default: true,
+    check(value, path, problems) {
+      if (typeof value === "boolean") return
+      if (!isObject(value))
+        return void problems.push(`${path} must be a boolean or an object of header names (got ${show(value)})`)
+      for (const [name, entry] of Object.entries(value)) {
+        const label = `${path}[${JSON.stringify(name)}]`
+        if (name === "hsts") problems.push(...hstsProblems(entry))
+        else if (name === "permissionsPolicy") problems.push(...permissionsPolicyProblems(entry))
+        else if (name === "crossOriginOpenerPolicy" || name === "crossOriginEmbedderPolicy") {
+          const values = name === "crossOriginOpenerPolicy" ? COOP_VALUES : COEP_VALUES
+          if (entry !== undefined && entry !== false && !isOneOf(values, entry))
+            problems.push(`${path}.${name} must be false or one of ${quoted(values)} (got ${show(entry)})`)
+        } else if (!HEADER_NAME.test(name)) problems.push(`${label} is not a header name`)
+        else if (entry !== false && typeof entry !== "string")
+          problems.push(`${label} must be a string or false (got ${show(entry)})`)
+        else if (typeof entry === "string" && /[\r\n]/.test(entry))
+          problems.push(`${label} cannot contain a line break`)
+      }
+    },
+  }),
+  /** `false` turns the origin check off; `allow` lists the origins whose cross-origin posts pass. */
+  originCheck: /* @__PURE__ */ key<boolean | { allow?: string[] }, false | { allow: string[] }>({
+    default: true,
+    check(value, path, problems) {
+      if (typeof value === "boolean") return
+      if (!isObject(value))
+        return void problems.push(`${path} must be a boolean or { allow?: string[] } (got ${show(value)})`)
+      for (const name of Object.keys(value))
+        if (name !== "allow") problems.push(`${path}.${name} is not an option; use allow`)
+      const allow = value.allow
+      if (allow !== undefined && !Array.isArray(allow))
+        problems.push(`${path}.allow must be an array of origins (got ${show(allow)})`)
+      else
+        for (const entry of allow ?? [])
+          if (!isOrigin(entry))
+            problems.push(
+              `${path}.allow entry ${show(entry)} must be an origin such as ${JSON.stringify(originOf(entry))}`,
+            )
+    },
+  }),
+  /** An ETag for a `GET` or `HEAD` `200` answer with a string, bytes or JSON body of at most 1 MiB; `true` is `"weak"`. Default `false`. */
+  etag: /* @__PURE__ */ key<boolean | "weak" | "strong", false | "weak" | "strong">({
+    default: false,
+    check(value, path, problems) {
+      if (typeof value !== "boolean" && value !== "weak" && value !== "strong")
+        problems.push(`${path} must be a boolean, "weak" or "strong" (got ${show(value)})`)
+    },
+  }),
+  /** A `103 Early Hints` on node and a `Link` header on every preset for a page's stylesheets and module preloads. Default `false`. */
+  earlyHints: /* @__PURE__ */ flag(false),
+  /** Compresses dynamic answers on the bun and node presets; `true` is `{ threshold: 1024, encodings: ["zstd", "br", "gzip"] }`. Other presets: the host compresses. */
+  compress: /* @__PURE__ */ key<
+    boolean | { threshold?: number; encodings?: CompressCoding[] },
+    false | CompressOptions
+  >({
+    default: true,
+    check(value, path, problems) {
+      if (typeof value === "boolean") return
+      if (!isObject(value))
+        return void problems.push(`${path} must be a boolean or { threshold?, encodings? } (got ${show(value)})`)
+      for (const name of Object.keys(value))
+        if (name !== "threshold" && name !== "encodings")
+          problems.push(`${path}.${name} is not an option; use threshold or encodings`)
+      const threshold = value.threshold
+      if (threshold !== undefined && (typeof threshold !== "number" || !Number.isInteger(threshold) || threshold < 0))
+        problems.push(`${path}.threshold must be a non-negative integer (got ${show(threshold)})`)
+      const encodings = value.encodings
+      if (encodings !== undefined && (!Array.isArray(encodings) || encodings.length === 0))
+        problems.push(
+          `${path}.encodings must be a non-empty array of "zstd", "br", "gzip" or "deflate" (got ${show(encodings)})`,
+        )
+      else
+        for (const entry of encodings ?? [])
+          if (entry !== "zstd" && entry !== "br" && entry !== "gzip" && entry !== "deflate")
+            problems.push(`${path}.encodings entry ${show(entry)} is not a coding; use zstd, br, gzip or deflate`)
+    },
+  }),
+  /** The Content-Security-Policy Hamur writes on every HTML document; `false` (default) writes none. The resolved config holds the base policy with `directives` merged over it, a removed directive left out. */
+  csp: /* @__PURE__ */ key<
+    | false
+    | {
+        /** `nonce` per request, `hash` of each inline script, `auto` (default) hash for prerendered and `swr`/`cache` pages, nonce for the rest. */
+        mode?: (typeof CSP_MODES)[number]
+        /** Merged over the base policy, a directive's list replaced; `false` removes a directive. */
+        directives?: Record<string, string[] | false>
+        /** `'strict-dynamic'` on nonce pages; default `true`. */
+        strictDynamic?: boolean
+        /** Sends `Content-Security-Policy-Report-Only`; `hamur dev` always does. */
+        reportOnly?: boolean
+        /** `report-uri` and `report-to hamur` toward the reports endpoint, and `Reporting-Endpoints`; mounts the endpoint even with `clientReports` off. */
+        report?: boolean
+        /** `require-trusted-types-for 'script'` and `trusted-types hamur`, the adapter's policies, then `policies`. */
+        trustedTypes?: boolean | { policies: string[] }
+      },
+    false | ResolvedCsp
+  >({
+    default: false,
+    check(value, path, problems, config) {
+      problems.push(...cspProblems(value))
+      if (!isObject(value) || value.report !== true) return
+      for (const name of ["app.baseURL", "server.clientReports.path"]) {
+        const held = valueAt(config, name)
+        const character = typeof held === "string" ? held.match(/[\s;,"\x00-\x1f\x7f]/)?.[0] : undefined
+        if (character)
+          problems.push(
+            `${name} ${JSON.stringify(held)} holds ${JSON.stringify(character)}, which cannot go into the report-uri of server.csp.report`,
+          )
+      }
+    },
+  }),
+  /** Run every request inside the request context, so `useEvent()` works; `false` leaves it to tracing alone. Default `true`. */
+  asyncContext: /* @__PURE__ */ flag(true),
+  /** Level of the server logger; env `HAMUR_LOG_LEVEL` overrides at run time. */
+  logLevel: /* @__PURE__ */ key<LogLevel | "silent">({
+    default: "info",
+    check(value, path, problems) {
+      if (!isOneOf(LOG_LEVELS, value))
+        problems.push(`${path} must be one of ${quoted(LOG_LEVELS)} (got ${show(value)})`)
+    },
+  }),
+  /** Format of the default log sink, `false` for none; env `HAMUR_LOG_FORMAT` overrides. */
+  logFormat: /* @__PURE__ */ key<(typeof LOG_FORMATS)[number]>({
+    default: "json",
+    devDefault: "pretty",
+    check(value, path, problems) {
+      if (!isOneOf(LOG_FORMATS, value))
+        problems.push(`${path} must be one of ${quoted(LOG_FORMATS)} (got ${show(value)})`)
+    },
+  }),
+  /** Key names added to the built-in redact list. */
+  logRedact: /* @__PURE__ */ key<string[]>({
+    default: [],
+    check(value, path, problems) {
+      if (!(Array.isArray(value) && value.every((name) => typeof name === "string" && name.length > 0)))
+        problems.push(`${path} must be an array of non-empty strings (got ${show(value)})`)
+    },
+  }),
+  /** A log sink posting OTLP logs; `true` is `{}`. */
+  logOtlp: /* @__PURE__ */ key<boolean | LogOtlpConfig, false | LogOtlpConfig>({
+    default: false,
+    check(value, path, problems) {
+      const logOtlp = switchObject(path, value, ["endpoint", "headers", "timeout", "batch"], problems)
+      if (!logOtlp) return
+      checkOtlpFields(path, logOtlp, problems)
+      if (logOtlp.batch !== undefined && !(isInteger(logOtlp.batch) && logOtlp.batch > 0))
+        problems.push(`${path}.batch must be a positive integer (got ${show(logOtlp.batch)})`)
+    },
+  }),
+  requestLog: /* @__PURE__ */ key<boolean | RequestLogConfig, false | Required<RequestLogConfig>>({
+    default: false,
+    devDefault: true,
+    check(value, path, problems) {
+      const requestLog = switchObject(path, value, ["query", "assets", "skip"], problems)
+      if (!requestLog) return
+      checkBoolean(`${path}.query`, requestLog.query, problems)
+      checkBoolean(`${path}.assets`, requestLog.assets, problems)
+      const skip = requestLog.skip
+      if (skip !== undefined && !(Array.isArray(skip) && skip.every((entry) => typeof entry === "string")))
+        problems.push(`${path}.skip must be an array of path patterns (got ${show(skip)})`)
+    },
+  }),
+  requestIdHeader: /* @__PURE__ */ key<string>({
+    default: "x-request-id",
+    check(value, path, problems) {
+      if (!(typeof value === "string" && HEADER_NAME.test(value)))
+        problems.push(`${path} must be a header name (got ${show(value)})`)
+    },
+  }),
+  tracing: /* @__PURE__ */ key<
+    boolean | TracingConfig,
+    false | (Required<Omit<TracingConfig, "serviceName">> & { serviceName?: string })
+  >({
+    default: false,
+    check(value, path, problems) {
+      const tracing = switchObject(
+        path,
+        value,
+        ["sample", "trustIncoming", "propagate", "serviceName", "otlp", "bodyTiming"],
+        problems,
+      )
+      if (!tracing) return
+      checkRatio(`${path}.sample`, tracing.sample, problems)
+      checkBoolean(`${path}.trustIncoming`, tracing.trustIncoming, problems)
+      checkBoolean(`${path}.bodyTiming`, tracing.bodyTiming, problems)
+      const propagate = tracing.propagate
+      if (Array.isArray(propagate)) {
+        for (const entry of propagate)
+          if (!isOrigin(entry))
+            problems.push(
+              `${path}.propagate entry ${show(entry)} must be an origin such as ${JSON.stringify(originOf(entry))}`,
+            )
+      } else if (propagate !== undefined && typeof propagate !== "boolean") {
+        problems.push(`${path}.propagate must be a boolean or an array of origins (got ${show(propagate)})`)
+      }
+      if (tracing.serviceName !== undefined && typeof tracing.serviceName !== "string")
+        problems.push(`${path}.serviceName must be a string (got ${show(tracing.serviceName)})`)
+      checkOtlp(`${path}.otlp`, tracing.otlp, problems)
+    },
+  }),
+  metrics: /* @__PURE__ */ key<
+    boolean | MetricsConfig,
+    | false
+    | { interval: number; prometheus: false | { path: string; token?: string | false }; otlp?: false | OtlpConfig }
+  >({
+    default: false,
+    check(value, path, problems) {
+      const metrics = switchObject(path, value, ["interval", "prometheus", "otlp"], problems)
+      if (!metrics) return
+      const interval = metrics.interval
+      if (interval !== undefined && !(isInteger(interval) && interval >= 1000))
+        problems.push(`${path}.interval must be an integer of at least 1000 (got ${show(interval)})`)
+      checkOtlp(`${path}.otlp`, metrics.otlp, problems)
+      const prometheus = switchObject(`${path}.prometheus`, metrics.prometheus, ["path", "token"], problems)
+      if (!prometheus) return
+      checkPath(`${path}.prometheus.path`, prometheus.path, problems)
+      const token = prometheus.token
+      if (token !== undefined && token !== false && !(typeof token === "string" && token.length > 0))
+        problems.push(`${path}.prometheus.token must be a non-empty string or false (got ${show(token)})`)
+    },
+  }),
+  serverTiming: /* @__PURE__ */ key<boolean>({
+    default: false,
+    devDefault: true,
+    check: (value, path, problems) => checkBoolean(path, value, problems),
+  }),
+  clientReports: /* @__PURE__ */ key<boolean | ClientReportsConfig, false | Required<ClientReportsConfig>>({
+    default: false,
+    check(value, path, problems) {
+      const reports = switchObject(
+        path,
+        value,
+        ["path", "errors", "vitals", "maxPerPage", "navigations", "chunks", "traces"],
+        problems,
+      )
+      if (!reports) return
+      checkPath(`${path}.path`, reports.path, problems)
+      checkBoolean(`${path}.errors`, reports.errors, problems)
+      checkBoolean(`${path}.navigations`, reports.navigations, problems)
+      checkBoolean(`${path}.chunks`, reports.chunks, problems)
+      checkBoolean(`${path}.traces`, reports.traces, problems)
+      checkRatio(`${path}.vitals`, reports.vitals, problems, true)
+      const max = reports.maxPerPage
+      if (max !== undefined && !(isInteger(max) && max > 0))
+        problems.push(`${path}.maxPerPage must be a positive integer (got ${show(max)})`)
+    },
+  }),
+  /** `true` is `{ path: "/_hamur/health" }`, below `app.baseURL`. */
+  health: /* @__PURE__ */ key<boolean | { path?: string }, false | { path: string }>({
+    default: false,
+    check(value, path, problems) {
+      const health = switchObject(path, value, ["path"], problems)
+      if (health) checkPath(`${path}.path`, health.path, problems)
+    },
+  }),
+  /** The server answers 503 while the key `hamur:maintenance` of the mount is set by `hamur down`; `true` is `{ storage: "data" }`. */
+  maintenance: /* @__PURE__ */ key<boolean | { storage?: string }, false | { storage: string }>({
+    default: false,
+    check(value, path, problems) {
+      const maintenance = switchObject(path, value, ["storage"], problems)
+      if (
+        maintenance &&
+        maintenance.storage !== undefined &&
+        !(typeof maintenance.storage === "string" && maintenance.storage !== "")
+      )
+        problems.push(`${path}.storage must be a storage mount name (got ${show(maintenance.storage)})`)
+    },
+  }),
+  /** What `hashPassword` writes; `iterations` (pbkdf2-sha256 only) from 600000 to 10000000; `argon2id` on the bun preset only. */
+  passwordHash: /* @__PURE__ */ key<
+    { algorithm?: (typeof PASSWORD_ALGORITHMS)[number]; iterations?: number },
+    { algorithm: (typeof PASSWORD_ALGORITHMS)[number]; iterations: number }
+  >({
+    default: { algorithm: "pbkdf2-sha256" },
+    check(value, path, problems) {
+      if (!isObject(value)) return void problems.push(`${path} must be an object (got ${show(value)})`)
+      const { algorithm, iterations } = value
+      if (algorithm !== undefined && !isOneOf(PASSWORD_ALGORITHMS, algorithm))
+        problems.push(`${path}.algorithm must be ${list(PASSWORD_ALGORITHMS)} (got ${show(algorithm)})`)
+      if (iterations === undefined) return
+      if (algorithm === "argon2id") problems.push(`${path}.iterations is read for pbkdf2-sha256 only`)
+      else if (!(isInteger(iterations) && iterations >= 600_000 && iterations <= 10_000_000))
+        problems.push(`${path}.iterations must be an integer from 600000 to 10000000 (got ${show(iterations)})`)
+    },
+  }),
+  /** `profiles` adds named lifetimes to the built-in ones, `defaults` is merged under every cached function, handler and rule, `statusHeader` sends the cache status as `x-hamur-cache` or the header it names; default on in `hamur dev`, off in a build. */
+  cache: /* @__PURE__ */ key<
+    { profiles?: Record<string, CacheProfile>; defaults?: CacheDefaults; statusHeader?: boolean | string },
+    { profiles: Record<string, CacheProfile>; defaults: CacheDefaults; statusHeader: boolean | string }
+  >({
+    default: { profiles: {}, defaults: {}, statusHeader: false },
+    devDefault: { profiles: {}, defaults: {}, statusHeader: true },
+  }),
+  /** `POST <baseURL>_hamur/revalidate` (or `path` under the base) with `Authorization: Bearer <token>`; the token defaults to `HAMUR_REVALIDATE_TOKEN`, at least 32 characters. Default `false`. */
+  revalidate: /* @__PURE__ */ key<false | { token?: Secret; path?: string }>({
+    default: false,
+    check: (value, _path, problems) => revalidateProblems(value, problems),
+  }),
+  /** Credentials with which `revalidateTag` and `revalidatePath` purge the host's CDN by tag; each is read by its own preset only. */
+  cdnPurge: /* @__PURE__ */ key<CdnPurgeConfig>({
+    default: {},
+    check: (value, _path, problems) => cdnPurgeProblems(value, problems),
+  }),
+  /** Carries `publish`, `peer.publish` and the cache invalidations between instances through Redis (`Bun.redis`, the bun preset only); `url` defaults to `REDIS_URL`, `channelPrefix` to `"hamur:"`. Default `false`. */
+  pubsub: /* @__PURE__ */ key<false | { driver: "redis"; url?: string; channelPrefix?: string }, false | PubsubConfig>({
+    default: false,
+    check: (value, _path, problems) => pubsubProblems(value, problems),
+  }),
+  /** A socket route at `<baseURL>_hamur/synced` (or `path` under the base) that keeps one JSON value per room and key, at most `maxKeys` (10000) of them and `maxSubscriptions` (1000) per socket; bun, node and cloudflare `"durable"`. Default `false`. The resolved config holds `true` as `{}`; the handler fills `path` and `maxKeys`. */
+  syncedState: /* @__PURE__ */ key<
+    boolean | { path?: string; maxKeys?: number; maxSubscriptions?: number },
+    false | { path?: string; maxKeys?: number; maxSubscriptions?: number }
+  >({
+    default: false,
+    check: (value, _path, problems) => syncedStateProblems(value, problems),
+  }),
 } as const

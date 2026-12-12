@@ -1037,8 +1037,8 @@ test("booleans, positive integers, prerender lists and redirect objects are chec
   ).toEqual([
     `ssr must be true, false or "data-only" (got "no")`,
     "build.minify must be a boolean (got 1)",
-    `prerender.crawl must be a boolean (got "yes")`,
     "server.maxBodySize must be a positive integer (got 0)",
+    `prerender.crawl must be a boolean (got "yes")`,
     "prerender.concurrency must be a positive integer (got 1.5)",
     `prerender.routes entries must be strings starting with "/" (got "about")`,
     "prerender.ignore entries must be strings, RegExps or functions (got 1)",

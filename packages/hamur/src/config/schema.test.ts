@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { HTML_LIMITED_BOTS } from "../shared/bots.ts"
-import { APP_CONFIG, BUILD_CONFIG, sectionDefaults, sectionProblems } from "./schema.ts"
+import { APP_CONFIG, BUILD_CONFIG, SERVER_CONFIG, sectionDefaults, sectionProblems } from "./schema.ts"
 
 test("each call gets its own copy of the defaults", () => {
   const first = sectionDefaults(APP_CONFIG)
@@ -51,5 +51,38 @@ test("the build checks name the key's full path", () => {
     'build.minify must be a boolean (got "yes")',
     'build.sourcemap.serverSources is true but build.sourcemap.server is "none"',
     'build.sri must be "sha256", "sha384", "sha512" or false (got "md5")',
+  ])
+})
+
+test("hamur dev takes the server dev defaults: pretty logs, the request log, Server-Timing and the cache status header", () => {
+  expect(sectionDefaults(SERVER_CONFIG)).toMatchObject({
+    logFormat: "json",
+    requestLog: false,
+    serverTiming: false,
+    cache: { profiles: {}, defaults: {}, statusHeader: false },
+  })
+  expect(sectionDefaults(SERVER_CONFIG, true)).toMatchObject({
+    logFormat: "pretty",
+    requestLog: true,
+    serverTiming: true,
+    cache: { profiles: {}, defaults: {}, statusHeader: true },
+  })
+})
+
+test("a server key with no default is left out of the defaults", () => {
+  const defaults = sectionDefaults(SERVER_CONFIG)
+  for (const name of ["requestIP", "https", "unix", "http2", "http3", "fallbackProxy"])
+    expect(name in defaults).toBe(false)
+})
+
+test("the server checks run in declaration order and read the keys they depend on from the whole config", () => {
+  const server = { logFormat: "text", trustProxy: "yes", csp: { report: true }, http3: true, unix: "/a.sock" }
+  const problems: string[] = []
+  sectionProblems("server", SERVER_CONFIG, server, { app: { baseURL: "/a;b/" }, server }, problems)
+  expect(problems).toEqual([
+    `server.trustProxy must be a boolean (got "yes")`,
+    "server.http3 and server.unix cannot both be set: HTTP/3 listens on UDP and a Unix socket has no port",
+    `app.baseURL "/a;b/" holds ";", which cannot go into the report-uri of server.csp.report`,
+    `server.logFormat must be one of "json", "pretty", false (got "text")`,
   ])
 })
