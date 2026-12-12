@@ -8,7 +8,7 @@
 </script>
 
 <main>
-  <h1>In the browser</h1>
+  <h1>Only</h1>
   <Island component={Only} props={{ start: 1 }} on="only">
     {#snippet fallback()}
       <p id="only-vue-fallback">Loading vue</p>

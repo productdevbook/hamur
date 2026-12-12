@@ -9,7 +9,7 @@ import Children from "#app/islands/svelte/Children"
 
 <template>
   <main>
-    <h1>With a child</h1>
+    <h1>Children</h1>
     <Island :component="Children" :props="{ start: 1 }" on="only"><p>child</p></Island>
   </main>
 </template>

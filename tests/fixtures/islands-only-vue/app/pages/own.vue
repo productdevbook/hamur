@@ -9,7 +9,7 @@ import Own from "../islands/Own.vue"
 
 <template>
   <main>
-    <h1>Mine</h1>
+    <h1>Own</h1>
     <Island :component="Own" :props="{ start: 1 }" :on="'only'">
       <template #fallback>
         <p id="own-fallback">Loading own</p>

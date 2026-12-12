@@ -1,7 +1,6 @@
 import { statSync } from "node:fs"
 import { isAbsolute, sep } from "node:path"
-import { islandUseReport, type KeptUse } from "../adapter/island-uses.ts"
-import type { Adapter } from "../adapter/types.ts"
+import type { Adapter, KeptUse } from "../adapter/types.ts"
 import { buildLogger } from "../log/index.ts"
 import type { IslandEntry } from "../scan/islands.ts"
 import { position } from "./asset-url.ts"
@@ -21,14 +20,6 @@ const GLOB = /import\.meta\.glob\b/
 const BOUND = /(?<![\w$.])(?<!\bexport\s+)const\s+([\w$]+)\s*(?::[^=;]*)?=\s*$/
 const BOUND_END = /^[ \t]*(?:;|\r?\n|$|as\s|satisfies\s)/
 const escape = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/-]/g, "\\$&")
-
-/** How the adapters of the first-party libraries write an `Island`, for the reason `--debug` gives. */
-const SYNTAX: Readonly<Record<string, "markup" | "call">> = {
-  react: "markup",
-  preact: "markup",
-  solid: "markup",
-  html: "call",
-}
 
 interface IslandOnlyState {
   /** The keys of the islands a file imports as their reference module. */
@@ -77,7 +68,7 @@ function note(state: IslandOnlyState, island: IslandEntry, path: string, reason:
 
 interface Answer {
   only: string[]
-  kept: KeptUse[]
+  kept: readonly KeptUse[]
 }
 
 // One build reads a file once; a process that builds again (`--watch`, the trim phase) finds the answer for unchanged code here.
@@ -207,15 +198,11 @@ export function islandOnlyStep(hamur: HamurContext, guard: ImportGuard): ChainSt
       const key = JSON.stringify([Bun.hash(written).toString(36), written.length, path, adapter.name, table])
       let answer = MEMO.get(key)
       if (!answer) {
-        const only = adapter.islandUses(written, path, names)
-        const kept = names.filter((name) => !only.has(name))
-        const syntax = SYNTAX[adapter.name]
+        const read = adapter.islandUses(written, path, names)
+        const only = "kept" in read ? read.only : read
         answer = {
           only: names.filter((name) => only.has(name)),
-          kept:
-            kept.length && syntax
-              ? islandUseReport(written, { adapter: `@hamur/adapter-${adapter.name}`, syntax, bindings: kept })
-              : [],
+          kept: "kept" in read ? read.kept.filter((use) => names.includes(use.binding) && !only.has(use.binding)) : [],
         }
         remember(key, answer)
       }

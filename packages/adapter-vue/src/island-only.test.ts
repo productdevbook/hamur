@@ -16,7 +16,15 @@ ${template}
 </template>
 `
 
-const uses = (source: string, ...bindings: string[]) => [...vueIslandUses(source, "app/pages/x.vue", bindings)].sort()
+const uses = (source: string, ...bindings: string[]) =>
+  [...vueIslandUses(source, "app/pages/x.vue", bindings).only].sort()
+
+const kinds = (source: string, ...bindings: string[]) =>
+  vueIslandUses(source, "app/pages/x.vue", bindings).kept.map(({ binding, kind, on }) => ({
+    binding,
+    kind,
+    ...(on === undefined ? {} : { on }),
+  }))
 
 describe("vueIslandUses", () => {
   test("an Island with on=only and the binding as its component is only", () => {
@@ -134,5 +142,39 @@ import X from "#app/islands/react/X"
   test("an Island that is not the adapter's, or a file that does not parse, keeps the island", () => {
     expect(uses("<template><Island :component=", "X")).toEqual([])
     expect(uses('<template><Island :component="X" on="only" /></template>', "X")).toEqual([])
+  })
+
+  test("the template's text and a static attribute's value are not uses", () => {
+    const only = '<Island :component="X" on="only" />'
+    expect(uses(sfc(`<h1>X</h1>\n${only}`), "X")).toEqual(["X"])
+    expect(uses(sfc(`<p title="X" class="X-card">X marks it</p>\n${only}`), "X")).toEqual(["X"])
+    expect(
+      uses(sfc(`<Island :component="X" on="only"><template #fallback>Loading X</template></Island>`), "X"),
+    ).toEqual(["X"])
+  })
+
+  test("an expression, an interpolation or a directive using the name still keeps the island", () => {
+    const only = '<Island :component="X" on="only" />'
+    for (const use of ['<p :title="X.name" />', "<p>{{ X }}</p>", '<p v-if="X" />', '<p @click="open(X)" />'])
+      expect(uses(sfc(`${only}\n${use}`), "X")).toEqual([])
+  })
+
+  test("kept tells why each binding keeps its island", () => {
+    const template = [
+      '<Island :component="A" on="visible" />',
+      '<Island :component="B" :on="mode" />',
+      '<Island :component="C" on="only" v-bind="extra" />',
+      '<Island :component="D" on="only" />',
+      '<Island :component="F" on="only"><p>kid</p></Island>',
+    ].join("\n")
+    expect(kinds(sfc(template, "const list = [D]", "A B C D E F"), "A", "B", "C", "D", "E", "F")).toEqual([
+      { binding: "A", kind: "renders" },
+      { binding: "B", kind: "on", on: ':on="mode"' },
+      { binding: "C", kind: "spread" },
+      { binding: "D", kind: "value" },
+      { binding: "E", kind: "unused" },
+      { binding: "F", kind: "renders" },
+    ])
+    expect(kinds(sfc('<Island :component="X" on="only" />'), "X")).toEqual([])
   })
 })

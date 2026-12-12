@@ -1,3 +1,4 @@
+import type { IslandUses, KeptUse } from "hamur/adapter/build"
 import { parse } from "svelte/compiler"
 
 const ADAPTER = "@hamur/adapter-svelte"
@@ -31,32 +32,48 @@ interface ProgramNode extends Range {
   >
 }
 
+type Kept = Omit<KeptUse, "binding" | "offset">
+
+interface Use {
+  component: Range | undefined
+  /** `undefined` when the `Island` renders in the browser alone. */
+  kept: Kept | undefined
+}
+
 const isFallback = (node: MarkupNode): boolean => node.type === "SnippetBlock" && node.expression?.name === "fallback"
 const insignificant = (node: MarkupNode): boolean =>
   node.type === "Comment" || (node.type === "Text" && (node.data ?? "").trim() === "") || isFallback(node)
 
-/** The literal text an attribute's value is: `"only"`, `{"only"}`, `{'only'}`. */
-function literalOf(attribute: MarkupNode): string | undefined {
+/** What an `on` attribute's value is: `"only"`, `{"only"}` and `{'only'}` are only, another literal is other. */
+function onOf(attribute: MarkupNode): "only" | "other" | "unread" {
   const { value } = attribute
-  if (Array.isArray(value)) return value.length === 1 && value[0]!.type === "Text" ? value[0]!.data : undefined
-  if (value && value !== true && value.type === "ExpressionTag" && value.expression?.type === "Literal") {
-    const literal = value.expression.value
-    return typeof literal === "string" ? literal : undefined
+  if (value === true) return "other"
+  if (Array.isArray(value)) {
+    if (value.every((part) => part.type === "Text"))
+      return value.length === 1 && value[0]!.data === "only" ? "only" : "other"
+    return "unread"
   }
-  return undefined
+  if (value?.type !== "ExpressionTag") return "unread"
+  const expression = value.expression
+  if (expression?.type === "Literal") return expression.value === "only" ? "only" : "other"
+  return expression?.type === "ObjectExpression" ? "other" : "unread"
 }
 
-/** What `element`, an `Island`, says: the range of its `component` expression when it is an island that renders only in the browser. */
-function onlyComponent(element: MarkupNode): Range | undefined {
+/** What `element`, an `Island`, says: its `component` expression, and why it keeps its island, if it does. */
+function islandUse(element: MarkupNode, source: string): Use {
   let component: Range | undefined
   let components = 0
   let ons = 0
-  let only = false
+  let on: { text: string; value: "only" | "other" | "unread" } | undefined
+  let spread = false
   for (const attribute of element.attributes ?? []) {
-    if (attribute.type !== "Attribute") return undefined
+    if (attribute.type !== "Attribute") {
+      spread = true
+      continue
+    }
     if (attribute.name === "on") {
       ons++
-      only = literalOf(attribute) === "only"
+      on = { text: source.slice(attribute.start, attribute.end), value: onOf(attribute) }
     } else if (attribute.name === "component") {
       components++
       const { value } = attribute
@@ -64,22 +81,26 @@ function onlyComponent(element: MarkupNode): Range | undefined {
         component = { start: value.start + 1, end: value.end - 1 }
     }
   }
-  if (!component || components !== 1 || ons !== 1 || !only) return undefined
-  return (element.fragment?.nodes ?? []).every(insignificant) ? component : undefined
+  if (components > 1 || ons > 1) spread = true
+  const children = !(element.fragment?.nodes ?? []).every(insignificant)
+  if (spread) return { component, kept: { kind: "spread" } }
+  if (!on || on.value === "other" || children) return { component, kept: { kind: "renders" } }
+  if (on.value === "unread") return { component, kept: { kind: "on", on: on.text } }
+  return { component, kept: undefined }
 }
 
 /**
  * The bindings of `bindings` that a Svelte file uses only as `component={…}` of an `Island` imported from this adapter, with
  * the literal `on="only"` and no children besides the `fallback` snippet, read from the markup `svelte/compiler`'s `parse`
- * gives. Any other occurrence of the name, in a script, another expression, a comment or a string, keeps it out.
+ * gives, and the occurrences that keep the others. A name counts where it is code: in a script, an expression or a tag; the
+ * markup's text and a static attribute's value do not count.
  */
-export function svelteIslandUses(source: string, file: string, bindings: readonly string[]): ReadonlySet<string> {
-  const none = new Set<string>()
+export function svelteIslandUses(source: string, file: string, bindings: readonly string[]): IslandUses {
   let root: { fragment: { nodes: MarkupNode[] }; instance: ScriptNode | null; module: ScriptNode | null }
   try {
     root = parse(source, { filename: file, modern: true }) as unknown as typeof root
   } catch {
-    return none
+    return { only: new Set(), kept: [] }
   }
   const islands = new Set<string>()
   const imports: Range[] = []
@@ -99,32 +120,34 @@ export function svelteIslandUses(source: string, file: string, bindings: readonl
       }
     }
   }
-  if (!islands.size) return none
-  const allowed: Range[] = []
+  const uses: Use[] = []
+  const text: Range[] = []
   const seen = new Set<object>()
   const visit = (node: unknown): void => {
     if (typeof node !== "object" || node === null || seen.has(node)) return
     seen.add(node)
     if (Array.isArray(node)) return node.forEach(visit)
     const element = node as MarkupNode
-    if (element.type === "Component" && element.name !== undefined && islands.has(element.name)) {
-      const range = onlyComponent(element)
-      if (range) allowed.push(range)
-    }
+    if (element.type === "Text") text.push(element)
+    if (element.type === "Component" && element.name !== undefined && islands.has(element.name))
+      uses.push(islandUse(element, source))
     for (const [key, value] of Object.entries(node)) if (key !== "metadata" && key !== "parent") visit(value)
   }
   visit(root.fragment)
-  const only = new Set<string>()
+  const skipped = [...imports, ...text]
+  const kept: KeptUse[] = []
   for (const binding of bindings) {
     let used = false
-    let kept = false
     for (const found of source.matchAll(new RegExp(`(?<![\\w$])${escape(binding)}(?![\\w$])`, "g"))) {
-      const at = found.index
-      if (imports.some(({ start, end }) => at >= start && at < end)) continue
-      if (allowed.some(({ start, end }) => at >= start && at < end)) used = true
-      else kept = true
+      const offset = found.index
+      if (skipped.some(({ start, end }) => offset >= start && offset < end)) continue
+      used = true
+      const holders = uses.filter(({ component }) => component && offset >= component.start && offset < component.end)
+      if (holders.some((use) => use.kept === undefined)) continue
+      kept.push({ binding, offset, ...(holders.at(-1)?.kept ?? { kind: "value" }) })
     }
-    if (used && !kept) only.add(binding)
+    if (!used) kept.push({ binding, offset: 0, kind: "unused" })
   }
-  return only
+  const held = new Set(kept.map(({ binding }) => binding))
+  return { only: new Set(bindings.filter((binding) => !held.has(binding))), kept }
 }

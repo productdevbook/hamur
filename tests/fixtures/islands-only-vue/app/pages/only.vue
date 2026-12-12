@@ -9,7 +9,7 @@ import Only from "#app/islands/svelte/Only"
 
 <template>
   <main>
-    <h1>In the browser</h1>
+    <h1>Only</h1>
     <Island :component="Only" :props="{ start: 1 }" on="only">
       <template #fallback>
         <p id="only-svelte-fallback">Loading svelte</p>

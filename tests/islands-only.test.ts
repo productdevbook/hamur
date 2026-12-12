@@ -168,9 +168,17 @@ for (const [framework, library] of [
   describe(`islands that render only in the browser · a ${framework} app with ${library} islands`, () => {
     let app: Fixture
     let files: Map<string, string>
+    const logs: string[] = []
 
     beforeAll(async () => {
-      app = await buildFixture(`islands-only-${framework}`)
+      const remove = addBuildLogSink({ write: (record) => void logs.push(record.msg) })
+      const level = setBuildLogLevel("debug")
+      try {
+        app = await buildFixture(`islands-only-${framework}`)
+      } finally {
+        setBuildLogLevel(level)
+        remove()
+      }
       files = await serverOutput(app.root)
     }, 240_000)
     afterAll(() => app?.close())
@@ -184,6 +192,17 @@ for (const [framework, library] of [
     test("a name used elsewhere, a spread, children and an on that is not a literal keep the island's code", () => {
       for (const kept of ["elsewhere", "spread", "children", "dynamic"])
         expect({ kept, held: holds(files, `marker-${kept}-${library}`) }).toEqual({ kept, held: true })
+    })
+
+    test("--debug names the islands kept for a use the build cannot read, and none that the server renders", () => {
+      const page = `app/pages/kept.${framework}`
+      const line = framework === "vue" ? 19 : 18
+      const on = framework === "vue" ? ':on="mode"' : "on={mode}"
+      expect(logs.filter((msg) => msg.startsWith("island ")).toSorted()).toEqual([
+        `island ${library}/Dynamic keeps its server code: ${page} uses it with ${on} at ${page}:${line + 2}`,
+        `island ${library}/Elsewhere keeps its server code: ${page} uses it also as a value at ${page}:13`,
+        `island ${library}/Spread keeps its server code: ${page} uses it in an Island with a spread at ${page}:${line + 1}`,
+      ])
     })
 
     test("an only island's element holds the page's fallback", async () => {

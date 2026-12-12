@@ -8,7 +8,7 @@
 </script>
 
 <main>
-  <h1>Mine</h1>
+  <h1>Own</h1>
   <Island component={Own} props={{ start: 1 }} on={"only"}>
     {#snippet fallback()}
       <p id="own-fallback">Loading own</p>

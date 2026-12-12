@@ -15,7 +15,14 @@ ${markup}
 `
 
 const uses = (source: string, ...bindings: string[]) =>
-  [...svelteIslandUses(source, "app/pages/x.svelte", bindings)].sort()
+  [...svelteIslandUses(source, "app/pages/x.svelte", bindings).only].sort()
+
+const kinds = (source: string, ...bindings: string[]) =>
+  svelteIslandUses(source, "app/pages/x.svelte", bindings).kept.map(({ binding, kind, on }) => ({
+    binding,
+    kind,
+    ...(on === undefined ? {} : { on }),
+  }))
 
 describe("svelteIslandUses", () => {
   test("an Island with on=only and the binding as its component is only", () => {
@@ -133,5 +140,44 @@ describe("svelteIslandUses", () => {
 
   test("a file that does not parse keeps the island", () => {
     expect(uses("<script>import X from 'x'</script><Island component={X", "X")).toEqual([])
+  })
+
+  test("the markup's text and a static attribute's value are not uses", () => {
+    const only = '<Island component={X} on="only" />'
+    expect(uses(page(`<h1>X</h1>\n${only}`), "X")).toEqual(["X"])
+    expect(uses(page(`<p title="X" class="X-card">X marks it</p>\n${only}`), "X")).toEqual(["X"])
+    expect(
+      uses(page('<Island component={X} on="only">{#snippet fallback()}Loading X{/snippet}</Island>'), "X"),
+    ).toEqual(["X"])
+  })
+
+  test("an expression, a tag or a directive using the name still keeps the island", () => {
+    const only = '<Island component={X} on="only" />'
+    for (const use of [
+      "<p title={X.name}></p>",
+      "<p>{X}</p>",
+      "{#if X}<p></p>{/if}",
+      "<button onclick={() => open(X)}></button>",
+    ])
+      expect(uses(page(`${only}\n${use}`), "X")).toEqual([])
+  })
+
+  test("kept tells why each binding keeps its island", () => {
+    const markup = [
+      '<Island component={A} on="visible" />',
+      "<Island component={B} on={mode} />",
+      '<Island component={C} on="only" {...extra} />',
+      '<Island component={D} on="only" />',
+      '<Island component={F} on="only"><p>kid</p></Island>',
+    ].join("\n")
+    expect(kinds(page(markup, "const list = [D]", "A B C D E F"), "A", "B", "C", "D", "E", "F")).toEqual([
+      { binding: "A", kind: "renders" },
+      { binding: "B", kind: "on", on: "on={mode}" },
+      { binding: "C", kind: "spread" },
+      { binding: "D", kind: "value" },
+      { binding: "E", kind: "unused" },
+      { binding: "F", kind: "renders" },
+    ])
+    expect(kinds(page('<Island component={X} on="only" />'), "X")).toEqual([])
   })
 })
