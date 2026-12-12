@@ -1,8 +1,15 @@
-import type { BunPlugin } from "bun"
 import type { HeadInput } from "../app/head.ts"
 import type { IslandLibraryName } from "../app/island.ts"
 import type { GraphQLConfig, ResolvedGraphQLConfig } from "./graphql.ts"
-import type { APP_CONFIG, ConfigInput, ConfigResolved } from "./schema.ts"
+import type {
+  APP_CONFIG,
+  BUILD_CONFIG,
+  ConfigInput,
+  ConfigResolved,
+  LOCALS_CONVENTIONS,
+  SOURCEMAP_MODES,
+  SRI_ALGORITHMS,
+} from "./schema.ts"
 import type { HamurContext, HamurHooks } from "../build/context.ts"
 import type { HamurModule } from "../kit/module.ts"
 import type { LogLevel } from "../log/logger.ts"
@@ -324,7 +331,7 @@ export interface PrerenderConfig {
 }
 
 /** `"linked"` and `"external"` write a `.map` file; only `"linked"` ends the bundle with the `sourceMappingURL` comment. */
-export type SourcemapMode = "none" | "linked" | "external"
+export type SourcemapMode = (typeof SOURCEMAP_MODES)[number]
 
 /** The source maps of the client bundle and of the server bundle, set apart. */
 export interface SourcemapSides {
@@ -336,77 +343,13 @@ export interface SourcemapSides {
   serverSources?: boolean
 }
 
-export interface BuildConfig {
-  minify?: boolean
-  /** A mode is the shorthand for both bundles, with sources (`"external"`: client `"external"`, server `"linked"`); the object sets each side. */
-  sourcemap?: SourcemapMode | SourcemapSides
-  /** Write `x_google_ignoreList` into each source map, listing the `node_modules` and Hamur runtime sources; default `true`. */
-  sourcemapIgnoreList?: boolean
-  /** Start the entry, app root, layout and page chunks and their static imports with `//# allFunctionsCalledOnLoad`; default `false`. */
-  compileHints?: boolean
-  /** Remove the whitespace between block tags in the parts Hamur writes and the html adapter's body; default `false`. */
-  minifyHtml?: boolean
-  /** Restore an unchanged client and server build from `<cacheDir>/build/` and run only the prerender; default `false`. */
-  cache?: boolean
-  /** Static preset only: move an inline `useAsyncData(key, () => …)` handler into a client chunk loaded when it runs; default `false`. */
-  extractAsyncDataHandlers?: boolean
-  define?: Record<string, string>
-  plugins?: BunPlugin[]
-  external?: string[]
-  /** Precompressed copies of public files (bun and node presets); `true` is all three codings. */
-  compressPublic?: boolean | { gzip?: boolean; brotli?: boolean; zstd?: boolean }
-  /** Bun bytecode in the `bun-compile` executable: unset is `true` there and `false` on every other preset; `true` on another preset fails, `false` builds without it. */
-  bytecode?: boolean
-  /** Globs, relative to `rootDir`, of extra files copied into `.output/server` beside the traced externals; node-target presets only. Default `[]`. */
-  traceInclude?: string[]
-  /** A CSS `url()` asset of at most this many bytes stays a `data:` URI; a larger one is a hashed file. `0` inlines none. */
-  assetsInlineLimit?: number
-  /** A stylesheet of a first render whose file is at most this many bytes is written into the document as `<style data-hamur-href>`; `0` is off. */
-  inlineStyles?: number
-  /** The keys of a `*.module.css` class map and the template of its class names. */
-  cssModules?: CssModulesOptions
-  /** A string mixed into the content hash of every client JS and CSS file; changing it renames them all and no asset. Default `""`. */
-  hashSalt?: string
-  /** A client JS chunk larger than this many KiB after minification is named in a warning after the output table; `0` is off. Default `500`. */
-  chunkSizeWarningLimit?: number
-  /** Bytes; Bun folds a shared client chunk smaller than this into its importers (`Bun.build` `minChunkSize`); `0` is off. Default `16384`. */
-  minChunkSize?: number
-  /** A third-party license file of the client build, and of the server build with `includeServer`; `true` writes `.output/.hamur-license.md`, `fileName` writes `.output/public/<fileName>` (`.json` is `[{ name, version, identifier, text }]`, any other extension Markdown). Default `false`. */
-  license?: boolean | { fileName?: string; includeServer?: boolean }
-  /** `"split"` chunks and an import map; `"single"` one client JS and one CSS file; `"inline"` (`ssr: false`, static preset) one `index.html` holding both. Default `"split"`. */
-  clientBundle?: "split" | "single" | "inline"
-  /** Extensions, lower case and without a dot, that a script import turns into an asset URL in both bundles, besides the built-in list. Default `[]`. */
-  assetsInclude?: string[]
-  /** Package `exports` conditions appended after Hamur's own; the client list also reaches worker builds and the dev client. Default `{}`. */
-  conditions?: { client?: string[]; server?: string[] }
-  /** Packages that resolve once, from the app root, in every build and both dev bundlers. Default `[]`. */
-  dedupe?: string[]
-  /** Flags that `feature("X")` of `bun:bundle` folds to `true`; every other flag is `false`. Default `[]`. */
-  features?: string[]
-  /** `"debugger"`, names or member paths (`"console"`, `"console.log"`) that Bun's `drop` removes from the production client and worker builds (`client`) or server build (`server`); `hamur dev` keeps every call. Default `{}`. */
-  drop?: { client?: string[]; server?: string[] }
-  /** Packages whose barrel files Bun parses lazily, joined with the built-in list, in every `Bun.build`; the dev client bundler has no such option. Default `[]`. */
-  optimizeImports?: string[]
-  /** Specifiers the client or the server build refuses; a string matches the whole specifier or a `<string>/…` subpath, a `RegExp` is tested against the specifier. */
-  importProtection?: ImportProtectionConfig
-  /** `plugins` join each worker build after the client plugins. */
-  worker?: { plugins?: BunPlugin[] }
-  /** Run `hamur typecheck` before bundling and stop the build on type errors; default `false`. */
-  typecheck?: boolean
-  /**
-   * Subresource Integrity on the entry script, `modulepreload` and stylesheet links and in the import map;
-   * default `false`, `"sha384"` under `server.csp` in `hash` or `auto` mode with `strictDynamic` on.
-   */
-  sri?: SriAlgorithm | false
-  /** Server bundle branches, branch id to the route-rule patterns of its pages; a page no pattern names stays in the main bundle. */
-  serverBundles?: Record<string, string[]>
-}
+export interface BuildConfig extends ConfigInput<typeof BUILD_CONFIG> {}
 
-export type SriAlgorithm = "sha256" | "sha384" | "sha512"
+export type SriAlgorithm = (typeof SRI_ALGORITHMS)[number]
 
 export interface CssModulesOptions {
   /** `"camelCase"` adds `myClass` beside `"my-class"`, `"camelCaseOnly"` keeps only `myClass`; default `"asIs"`. */
-  localsConvention?: "asIs" | "camelCase" | "camelCaseOnly"
+  localsConvention?: (typeof LOCALS_CONVENTIONS)[number]
   /** `[name]` (the file name before `.module.`), `[local]` (the class) and `[hash]` (8 hex of the SHA-256 of the root-relative path and the class); default `"[name]_[local]_[hash]"`. */
   generateScopedName?: string
 }
@@ -793,40 +736,7 @@ export interface ResolvedConfig {
     errorPages: boolean | number[]
     cache: boolean
   }
-  build: BuildConfig & {
-    minify: boolean
-    sourcemap: SourcemapMode | SourcemapSides
-    sourcemapIgnoreList: boolean
-    compileHints: boolean
-    minifyHtml: boolean
-    cache: boolean
-    extractAsyncDataHandlers: boolean
-    define: Record<string, string>
-    plugins: BunPlugin[]
-    external: string[]
-    compressPublic: boolean | { gzip?: boolean; brotli?: boolean; zstd?: boolean }
-    bytecode?: boolean
-    traceInclude: string[]
-    assetsInlineLimit: number
-    inlineStyles: number
-    cssModules: CssModulesConfig
-    hashSalt: string
-    chunkSizeWarningLimit: number
-    minChunkSize: number
-    clientBundle: "split" | "single" | "inline"
-    license: boolean | { fileName?: string; includeServer?: boolean }
-    assetsInclude: string[]
-    conditions: { client?: string[]; server?: string[] }
-    dedupe: string[]
-    features: string[]
-    drop: { client?: string[]; server?: string[] }
-    optimizeImports: string[]
-    importProtection: ImportProtectionConfig
-    worker: { plugins: BunPlugin[] }
-    typecheck: boolean
-    sri: SriAlgorithm | false
-    serverBundles: Record<string, string[]>
-  }
+  build: ConfigResolved<typeof BUILD_CONFIG>
   /** The entries of `extends`. */
   extends: string[]
   /** The layers of `extends`, highest priority first; derived, not a config key. */

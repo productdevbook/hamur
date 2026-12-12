@@ -1,13 +1,23 @@
+import type { BunPlugin } from "bun"
 import type { LinkDefaults } from "../app/link.ts"
 import type { PageTransition } from "../app/transition.ts"
 import { isViewTransitionType, type ViewTransitionOption } from "../app/view-transition-option.ts"
 import { HTML_LIMITED_BOTS } from "../shared/bots.ts"
+import { BUN_LOADER_EXTENSIONS } from "../shared/bun-loaders.ts"
 import type { WebAppManifest } from "../shared/manifest.ts"
 import { cdnURLError, cdnURLOf, originError } from "../shared/public-url.ts"
+import { routeRulePatternProblem } from "../shared/route-rules.ts"
 import { siteOrigin } from "../shared/site.ts"
 import { TRAILING_SLASH } from "../shared/url.ts"
 import { checkBoolean, isInteger, isObject, list, show } from "./checks.ts"
-import type { ConfigHead, SpeculationRules } from "./types.ts"
+import type {
+  ConfigHead,
+  CssModulesConfig,
+  CssModulesOptions,
+  ImportProtectionConfig,
+  SourcemapSides,
+  SpeculationRules,
+} from "./types.ts"
 
 /** Called for a value that is not `undefined`; `path` is the key's full path, `config` the whole config being checked. */
 type Check = (value: unknown, path: string, problems: string[], config: Readonly<Record<string, unknown>>) => void
@@ -15,6 +25,8 @@ type Check = (value: unknown, path: string, problems: string[], config: Readonly
 /** One config key: its default and its check; `In` is what the config file takes, `Out` what the resolved config holds. */
 export interface ConfigKey<In, Out = In, Optional extends boolean = boolean> {
   readonly default?: In
+  /** The default under `hamur dev`, where it differs. */
+  readonly devDefault?: In
   /** The resolved config may lack the key: it has no default and the loader sets none. */
   readonly optional?: Optional
   readonly check?: Check
@@ -39,6 +51,7 @@ export type ConfigResolved<S> = {
 
 interface KeySpec<In> {
   readonly default?: In
+  readonly devDefault?: In
   readonly check?: Check
 }
 
@@ -72,11 +85,13 @@ function clone<T>(value: T): T {
   return value
 }
 
-/** The defaults of a section, a fresh copy for each call. */
-export function sectionDefaults<S extends Section>(section: S): ConfigInput<S> {
+/** The defaults of a section, a fresh copy for each call; `dev` takes each key's `devDefault` where it has one. */
+export function sectionDefaults<S extends Section>(section: S, dev = false): ConfigInput<S> {
   const defaults: Record<string, unknown> = {}
-  for (const [name, entry] of Object.entries(section))
-    if (entry.default !== undefined) defaults[name] = clone(entry.default)
+  for (const [name, entry] of Object.entries(section)) {
+    const value = dev && entry.devDefault !== undefined ? entry.devDefault : entry.default
+    if (value !== undefined) defaults[name] = clone(value)
+  }
   return defaults as ConfigInput<S>
 }
 
@@ -558,4 +573,331 @@ export const APP_CONFIG = {
         problems.push(`${path} must be a positive integer of milliseconds (got ${show(value)})`)
     },
   }),
+} as const
+
+/** The values of `build.sourcemap` and of each of its sides. */
+export const SOURCEMAP_MODES = ["none", "linked", "external"] as const
+/** The values of `build.clientBundle`. */
+export const CLIENT_BUNDLES = ["split", "single", "inline"] as const
+/** The values of `build.sri` but `false`. */
+export const SRI_ALGORITHMS = ["sha256", "sha384", "sha512"] as const
+/** The values of `build.cssModules.localsConvention`. */
+export const LOCALS_CONVENTIONS = ["asIs", "camelCase", "camelCaseOnly"] as const
+/** A key of `build.serverBundles`. */
+const SERVER_BUNDLE_ID = /^[a-z][a-z0-9-]*$/
+
+const CODINGS = ["gzip", "brotli", "zstd"]
+const SOURCEMAP_KEYS = ["client", "server", "serverSources"]
+const SERVER_LOGGER_CALLS = ["console", "console.log", "console.warn", "console.error"]
+const PACKAGE_NAME = /^(?:@[a-z0-9~._-]+\/)?[a-z0-9~._-]+$/
+
+const isOneOf = (values: readonly string[], value: unknown): boolean => values.includes(value as string)
+
+function count(fallback: number): ConfigKey<number, number, false> {
+  return key<number>({
+    default: fallback,
+    check(value, path, problems) {
+      if (!(isInteger(value) && value >= 0))
+        problems.push(`${path} must be a non-negative integer (got ${show(value)})`)
+    },
+  })
+}
+
+function packageNames(): ConfigKey<string[], string[], false> {
+  return key<string[]>({
+    default: [],
+    check(value, path, problems) {
+      if (!Array.isArray(value))
+        return void problems.push(`${path} must be an array of package names (got ${show(value)})`)
+      for (const entry of value)
+        if (typeof entry !== "string" || !PACKAGE_NAME.test(entry))
+          problems.push(`${path} entries are package names (got ${show(entry)})`)
+    },
+  })
+}
+
+function sidesProblems(path: string, value: unknown, problems: string[]): void {
+  if (!isObject(value)) return void problems.push(`${path} must be an object (got ${show(value)})`)
+  for (const side of ["client", "server"]) {
+    const entries = value[side]
+    if (
+      entries !== undefined &&
+      !(Array.isArray(entries) && entries.every((entry) => typeof entry === "string" && entry !== ""))
+    )
+      problems.push(`${path}.${side} must be an array of strings (got ${show(entries)})`)
+  }
+}
+
+/** The `build` section. */
+export const BUILD_CONFIG = {
+  minify: /* @__PURE__ */ key<boolean>({
+    default: true,
+    devDefault: false,
+    check: (value, path, problems) => checkBoolean(path, value, problems),
+  }),
+  /** Bun bytecode in the `bun-compile` executable: unset is `true` there and `false` on every other preset; `true` on another preset fails, `false` builds without it. */
+  bytecode: /* @__PURE__ */ key<boolean>({
+    optional: true,
+    check: (value, path, problems) => checkBoolean(path, value, problems),
+  }),
+  /** Write `x_google_ignoreList` into each source map, listing the `node_modules` and Hamur runtime sources; default `true`. */
+  sourcemapIgnoreList: /* @__PURE__ */ flag(true),
+  /** Start the entry, app root, layout and page chunks and their static imports with `//# allFunctionsCalledOnLoad`; default `false`. */
+  compileHints: /* @__PURE__ */ flag(false),
+  /** Remove the whitespace between block tags in the parts Hamur writes and the html adapter's body; default `false`. */
+  minifyHtml: /* @__PURE__ */ flag(false),
+  /** Restore an unchanged client and server build from `<cacheDir>/build/` and run only the prerender; default `false`. */
+  cache: /* @__PURE__ */ flag(false),
+  /** Static preset only: move an inline `useAsyncData(key, () => …)` handler into a client chunk loaded when it runs; default `false`. */
+  extractAsyncDataHandlers: /* @__PURE__ */ flag(false),
+  /** Precompressed copies of public files (bun and node presets); `true` is all three codings. */
+  compressPublic: /* @__PURE__ */ key<boolean | { gzip?: boolean; brotli?: boolean; zstd?: boolean }>({
+    default: false,
+    check(value, path, problems) {
+      const shape = `${path} must be a boolean or { gzip?, brotli?, zstd? } (got ${show(value)})`
+      if (!isObject(value)) {
+        if (typeof value !== "boolean") problems.push(shape)
+        return
+      }
+      for (const name of Object.keys(value))
+        if (!CODINGS.includes(name)) problems.push(`${path}.${name} is not a coding; use gzip, brotli or zstd`)
+      if (Object.entries(value).some(([name, entry]) => CODINGS.includes(name) && typeof entry !== "boolean"))
+        problems.push(shape)
+    },
+  }),
+  /** Globs, relative to `rootDir`, of extra files copied into `.output/server` beside the traced externals; node-target presets only. Default `[]`. */
+  traceInclude: /* @__PURE__ */ key<string[]>({
+    default: [],
+    check(value, path, problems) {
+      if (!Array.isArray(value) || !value.every((glob) => typeof glob === "string" && glob !== ""))
+        return void problems.push(`${path} must be an array of globs (got ${show(value)})`)
+      for (const glob of value)
+        if (glob.startsWith("/") || /^[A-Za-z]:/.test(glob) || glob.split(/[\\/]/).includes(".."))
+          problems.push(`${path} ${show(glob)} must be relative to the project root and stay inside it`)
+    },
+  }),
+  /** A CSS `url()` asset of at most this many bytes stays a `data:` URI; a larger one is a hashed file. `0` inlines none. */
+  assetsInlineLimit: /* @__PURE__ */ count(4096),
+  /** A stylesheet of a first render whose file is at most this many bytes is written into the document as `<style data-hamur-href>`; `0` is off. */
+  inlineStyles: /* @__PURE__ */ count(0),
+  /** The keys of a `*.module.css` class map and the template of its class names. */
+  cssModules: /* @__PURE__ */ key<CssModulesOptions, CssModulesConfig>({
+    default: { localsConvention: "asIs", generateScopedName: "[name]_[local]_[hash]" },
+    check(value, path, problems) {
+      if (!isObject(value)) return void problems.push(`${path} must be an object (got ${show(value)})`)
+      for (const name of Object.keys(value))
+        if (name !== "localsConvention" && name !== "generateScopedName")
+          problems.push(`${path}.${name} is not an option; use localsConvention or generateScopedName`)
+      const { localsConvention, generateScopedName } = value
+      if (localsConvention !== undefined && !isOneOf(LOCALS_CONVENTIONS, localsConvention))
+        problems.push(`${path}.localsConvention must be ${list(LOCALS_CONVENTIONS)} (got ${show(localsConvention)})`)
+      if (
+        generateScopedName !== undefined &&
+        !(
+          typeof generateScopedName === "string" &&
+          /\[(local|hash)\]/.test(generateScopedName) &&
+          /^(?:[A-Za-z0-9_-]|\[(?:name|local|hash)\])+$/.test(generateScopedName)
+        )
+      ) {
+        problems.push(
+          `${path}.generateScopedName must be a template such as "[name]_[local]_[hash]": [name], [local] and [hash] with letters, digits, _ and -, holding [local] or [hash] (got ${show(generateScopedName)})`,
+        )
+      }
+    },
+  }),
+  /** A string mixed into the content hash of every client JS and CSS file; changing it renames them all and no asset. Default `""`. */
+  hashSalt: /* @__PURE__ */ key<string>({
+    default: "",
+    check(value, path, problems) {
+      if (typeof value !== "string") problems.push(`${path} must be a string (got ${show(value)})`)
+    },
+  }),
+  /** A client JS chunk larger than this many KiB after minification is named in a warning after the output table; `0` is off. Default `500`. */
+  chunkSizeWarningLimit: /* @__PURE__ */ count(500),
+  /** Bytes; Bun folds a shared client chunk smaller than this into its importers (`Bun.build` `minChunkSize`); `0` is off. Default `16384`. */
+  minChunkSize: /* @__PURE__ */ count(16384),
+  /** A third-party license file of the client build, and of the server build with `includeServer`; `true` writes `.output/.hamur-license.md`, `fileName` writes `.output/public/<fileName>` (`.json` is `[{ name, version, identifier, text }]`, any other extension Markdown). Default `false`. */
+  license: /* @__PURE__ */ key<boolean | { fileName?: string; includeServer?: boolean }>({
+    default: false,
+    check(value, path, problems) {
+      if (typeof value === "boolean") return
+      if (!isObject(value))
+        return void problems.push(`${path} must be a boolean or { fileName?, includeServer? } (got ${show(value)})`)
+      for (const name of Object.keys(value))
+        if (name !== "fileName" && name !== "includeServer")
+          problems.push(`${path}.${name} is not an option; use fileName or includeServer`)
+      const { fileName } = value
+      if (
+        fileName !== undefined &&
+        !(typeof fileName === "string" && /^[^/\\]+$/.test(fileName) && fileName !== "." && fileName !== "..")
+      )
+        problems.push(`${path}.fileName must be a file name such as "licenses.json" (got ${show(fileName)})`)
+      checkBoolean(`${path}.includeServer`, value.includeServer, problems)
+    },
+  }),
+  /** Extensions, lower case and without a dot, that a script import turns into an asset URL in both bundles, besides the built-in list. Default `[]`. */
+  assetsInclude: /* @__PURE__ */ key<string[]>({
+    default: [],
+    check(value, path, problems) {
+      if (!Array.isArray(value))
+        return void problems.push(`${path} must be an array of extensions (got ${show(value)})`)
+      for (const entry of value) {
+        if (typeof entry !== "string" || !/^[a-z0-9]+$/.test(entry))
+          problems.push(`${path} entries are extensions without a dot (got ${show(entry)})`)
+        else if (BUN_LOADER_EXTENSIONS.has(entry))
+          problems.push(
+            `${path} cannot list ${show(entry)}: Bun loads .${entry} files itself; import one with ?url for its URL`,
+          )
+      }
+    },
+  }),
+  /** Package `exports` conditions appended after Hamur's own; the client list also reaches worker builds and the dev client. Default `{}`. */
+  conditions: /* @__PURE__ */ key<{ client?: string[]; server?: string[] }>({
+    default: {},
+    check: (value, path, problems) => sidesProblems(path, value, problems),
+  }),
+  /** Packages that resolve once, from the app root, in every build and both dev bundlers. Default `[]`. */
+  dedupe: /* @__PURE__ */ packageNames(),
+  /** Flags that `feature("X")` of `bun:bundle` folds to `true`; every other flag is `false`. Default `[]`. */
+  features: /* @__PURE__ */ key<string[]>({
+    default: [],
+    check(value, path, problems) {
+      if (!Array.isArray(value)) return void problems.push(`${path} must be an array of strings (got ${show(value)})`)
+      for (const entry of value)
+        if (typeof entry !== "string" || !/^\S+$/.test(entry))
+          problems.push(`${path} entries are non-empty strings without spaces (got ${show(entry)})`)
+    },
+  }),
+  /** Packages whose barrel files Bun parses lazily, joined with the built-in list, in every `Bun.build`; the dev client bundler has no such option. Default `[]`. */
+  optimizeImports: /* @__PURE__ */ packageNames(),
+  /** `"debugger"`, names or member paths (`"console"`, `"console.log"`) that Bun's `drop` removes from the production client and worker builds (`client`) or server build (`server`); `hamur dev` keeps every call. Default `{}`. */
+  drop: /* @__PURE__ */ key<{ client?: string[]; server?: string[] }>({
+    default: {},
+    check(value, path, problems) {
+      if (!isObject(value)) return void problems.push(`${path} must be an object (got ${show(value)})`)
+      for (const side of ["client", "server"]) {
+        const entries = value[side]
+        if (entries === undefined) continue
+        if (!Array.isArray(entries)) {
+          problems.push(`${path}.${side} must be an array of strings (got ${show(entries)})`)
+          continue
+        }
+        for (const entry of entries) {
+          if (
+            typeof entry !== "string" ||
+            !(entry === "debugger" || /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/.test(entry))
+          )
+            problems.push(
+              `${path}.${side} entries are "debugger" or a name such as "console" or "console.log" (got ${show(entry)})`,
+            )
+          else if (side === "server" && SERVER_LOGGER_CALLS.includes(entry))
+            problems.push(
+              `${path}.server cannot drop ${show(entry)}: the server logger writes through console.log, console.warn and console.error; drop "console.debug" or set server.logLevel`,
+            )
+        }
+      }
+    },
+  }),
+  /** `plugins` join each worker build after the client plugins. */
+  worker: /* @__PURE__ */ key<{ plugins?: BunPlugin[] }, { plugins: BunPlugin[] }>({
+    default: { plugins: [] },
+    check(value, path, problems) {
+      if (!isObject(value)) return void problems.push(`${path} must be an object (got ${show(value)})`)
+      const { plugins } = value
+      if (
+        plugins !== undefined &&
+        !(
+          Array.isArray(plugins) &&
+          plugins.every(
+            (entry) => isObject(entry) && typeof entry.name === "string" && typeof entry.setup === "function",
+          )
+        )
+      )
+        problems.push(`${path}.plugins must be an array of Bun plugins (got ${show(plugins)})`)
+    },
+  }),
+  /** Specifiers the client or the server build refuses; a string matches the whole specifier or a `<string>/…` subpath, a `RegExp` is tested against the specifier. */
+  importProtection: /* @__PURE__ */ key<ImportProtectionConfig>({
+    default: {},
+    check(value, path, problems) {
+      if (!isObject(value)) return
+      for (const side of ["client", "server"]) {
+        const protection = value[side]
+        if (protection === undefined) continue
+        if (!isObject(protection)) problems.push(`${path}.${side} must be an object (got ${show(protection)})`)
+        else if (
+          protection.deny !== undefined &&
+          !(
+            Array.isArray(protection.deny) &&
+            protection.deny.every((entry) => typeof entry === "string" || entry instanceof RegExp)
+          )
+        ) {
+          problems.push(`${path}.${side}.deny must be an array of strings and RegExps (got ${show(protection.deny)})`)
+        }
+      }
+    },
+  }),
+  /** Run `hamur typecheck` before bundling and stop the build on type errors; default `false`. */
+  typecheck: /* @__PURE__ */ flag(false),
+  /** Server bundle branches, branch id to the route-rule patterns of its pages; a page no pattern names stays in the main bundle. */
+  serverBundles: /* @__PURE__ */ key<Record<string, string[]>>({
+    default: {},
+    check(value, path, problems) {
+      if (!isObject(value))
+        return void problems.push(`${path} must be an object of branch ids to page patterns (got ${show(value)})`)
+      for (const [id, patterns] of Object.entries(value)) {
+        if (!SERVER_BUNDLE_ID.test(id)) problems.push(`${path}.${id} must match ${SERVER_BUNDLE_ID}`)
+        if (!Array.isArray(patterns) || !patterns.every((pattern) => typeof pattern === "string"))
+          problems.push(`${path}.${id} must be an array of route patterns (got ${show(patterns)})`)
+        else
+          for (const pattern of patterns) {
+            const problem = routeRulePatternProblem(pattern)
+            if (problem) problems.push(`${path}.${id}: ${problem}`)
+          }
+      }
+    },
+  }),
+  /** A mode is the shorthand for both bundles, with sources (`"external"`: client `"external"`, server `"linked"`); the object sets each side. */
+  sourcemap: /* @__PURE__ */ key<(typeof SOURCEMAP_MODES)[number] | SourcemapSides>({
+    default: {},
+    devDefault: "linked",
+    check(value, path, problems) {
+      if (isOneOf(SOURCEMAP_MODES, value)) return
+      if (!isObject(value))
+        return void problems.push(
+          `${path} must be ${list(SOURCEMAP_MODES).replace(/ or ([^ ]*)$/, ", $1")} or an object { client?, server?, serverSources? } (got ${show(value)})`,
+        )
+      for (const name of Object.keys(value))
+        if (!SOURCEMAP_KEYS.includes(name))
+          problems.push(
+            `${path} has no key ${JSON.stringify(name)} (keys: ${SOURCEMAP_KEYS.map((entry) => JSON.stringify(entry)).join(", ")})`,
+          )
+      for (const side of ["client", "server"]) {
+        const mode = value[side]
+        if (mode !== undefined && !isOneOf(SOURCEMAP_MODES, mode))
+          problems.push(`${path}.${side} must be ${list(SOURCEMAP_MODES)} (got ${show(mode)})`)
+      }
+      if (value.serverSources !== undefined && typeof value.serverSources !== "boolean")
+        problems.push(`${path}.serverSources must be a boolean (got ${show(value.serverSources)})`)
+      else if (value.serverSources === true && value.server === "none")
+        problems.push(`${path}.serverSources is true but ${path}.server is "none"`)
+    },
+  }),
+  /** `"split"` chunks and an import map; `"single"` one client JS and one CSS file; `"inline"` (`ssr: false`, static preset) one `index.html` holding both. Default `"split"`. */
+  clientBundle: /* @__PURE__ */ oneOf(CLIENT_BUNDLES, "split"),
+  /**
+   * Subresource Integrity on the entry script, `modulepreload` and stylesheet links and in the import map;
+   * default `false`, `"sha384"` under `server.csp` in `hash` or `auto` mode with `strictDynamic` on.
+   */
+  sri: /* @__PURE__ */ key<(typeof SRI_ALGORITHMS)[number] | false>({
+    check(value, path, problems) {
+      if (value !== false && !isOneOf(SRI_ALGORITHMS, value))
+        problems.push(
+          `${path} must be ${SRI_ALGORITHMS.map((entry) => JSON.stringify(entry)).join(", ")} or false (got ${show(value)})`,
+        )
+    },
+  }),
+  define: /* @__PURE__ */ key<Record<string, string>>({ default: {} }),
+  plugins: /* @__PURE__ */ key<BunPlugin[]>({ default: [] }),
+  external: /* @__PURE__ */ key<string[]>({ default: [] }),
 } as const
