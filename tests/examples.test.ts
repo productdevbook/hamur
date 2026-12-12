@@ -69,7 +69,7 @@ describe("<library>-basic", () => {
       const home = await app.fetch("/")
       expect(home.status).toBe(200)
       const html = (await home.text()).replace(/<!--.*?-->/g, "")
-      expect(html).toContain(`<h1>${library}-basic</h1>`)
+      expect(html).toContain(`<h1${library === "qwik" ? " :" : ""}>${library}-basic</h1>`)
       expect(html).toContain("<title>Home</title>")
       expect(html).toContain('<html lang="en"')
       expect(html).toContain("Route: /")
