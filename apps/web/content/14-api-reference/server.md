@@ -211,6 +211,15 @@ interface HandlerMeta {
 
 The [Standard Schema](https://standardschema.dev) interfaces (spec 1.1.0), as types. Any validator whose schemas implement them works in `schema`: Hamur calls `~standard.validate` for validation and `~standard.jsonSchema` for the document. A schema without `jsonSchema` still validates and is documented as `{}`.
 
+### `std`
+
+The schema builder of [Schemas with std](/std): `std.object`, `std.string`, `std.number`, `std.integer`, `std.boolean`, `std.literal`, `std.enum`, `std.array`, `std.optional` and `std.nullable`. Each returns a Standard Schema that is also a Standard JSON Schema; `coerce: true` on `number`, `integer`, `boolean` and `array` accepts form and query strings.
+
+```ts
+const input = std.object({ title: std.string({ min: 1, max: 200 }), done: std.optional(std.boolean()) })
+// StandardSchemaV1.InferOutput<typeof input>: { title: string; done?: boolean | undefined }
+```
+
 ### `getOpenAPIDocument`, `GetOpenAPIDocumentOptions`, `OpenAPIDocument`, `OpenAPIConfig`
 
 Builds the OpenAPI 3.2 document of a list of server routes, as the server serves it when `server.openapi` is on. Each call builds a fresh document; route modules are loaded once.

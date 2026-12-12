@@ -1,4 +1,5 @@
 export { apiHealth } from "./api/health.ts"
+export { postApiNotes } from "./api/notes.post.ts"
 export { queryApiSearch } from "./api/search.query.ts"
 export { getApiTicks } from "./api/ticks.get.ts"
 export { getApiUsersId } from "./api/users/[id].get.ts"
