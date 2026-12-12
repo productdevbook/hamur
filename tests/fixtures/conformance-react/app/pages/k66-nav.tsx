@@ -8,7 +8,7 @@ export default function K66Nav() {
         <Link to="/slow">K66 go slow</Link>
       </p>
       <p>
-        <Link to="/k66-brief">K66 go brief</Link>
+        <Link to="/k66-brief" prefetch={false}>K66 go brief</Link>
       </p>
       <p>
         <Link to="/about">K66 go about</Link>
