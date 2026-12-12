@@ -18,7 +18,7 @@ import {
 import { doorTable, serverExports } from "../build/functions.ts"
 import type { ResolvedConfig, StorageMount } from "../config/types.ts"
 import { finalizeAzureFunctions, finalizeAzureSwa } from "./azure-output.ts"
-import { executableName, finalizeBunCompile } from "./bun-compile-output.ts"
+import { bunCompileProblems, finalizeBunCompile } from "./bun-compile-output.ts"
 import { finalizeEdgeOnePages } from "./edgeone-output.ts"
 import { finalizeStormkit } from "./stormkit-output.ts"
 import { finalizeZeabur, finalizeZeaburStatic } from "./zeabur-output.ts"
@@ -30,10 +30,24 @@ import { finalizeCloudRun } from "./cloud-run-output.ts"
 import { finalizeHost } from "./host-output.ts"
 import { finalizeFirebaseAppHosting } from "./firebase-output.ts"
 import { finalizeLambdaEdge } from "./lambda-edge-output.ts"
-import { finalizeCloudflare, finalizeCloudflarePages } from "./cloudflare-output.ts"
+import {
+  cloudflarePagesProblems,
+  cloudflareProblems,
+  finalizeCloudflare,
+  finalizeCloudflarePages,
+} from "./cloudflare-output.ts"
 import { finalizeNetlify } from "./netlify-output.ts"
 import { finalizeNetlifyEdge } from "./netlify-edge-output.ts"
-import { finalizeVercel, functionRules, ruleProxyTarget, ruleRedirectTarget } from "./vercel-output.ts"
+import {
+  finalizeVercel,
+  functionRules,
+  ruleProxyTarget,
+  ruleRedirectTarget,
+  vercelProblems,
+  vercelServerTarget,
+  vercelStorageTargets,
+} from "./vercel-output.ts"
+import { edgeFunctionProblems } from "./edge-checks.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
 import { finalizeStatic } from "./static.ts"
 import {
@@ -43,7 +57,7 @@ import {
   finalizeVercelStatic,
 } from "./static-output.ts"
 import { isrBypassToken } from "./vercel-isr.ts"
-import { hasIsrRule, type RouteRuleTable } from "../shared/route-rules.ts"
+import { type RouteRuleTable } from "../shared/route-rules.ts"
 import { basicAuthProblems, functionRuleIgnored, ipRestrictionProblems, rateLimitIgnored } from "./access-rules.ts"
 import { rewriteTarget } from "../shared/url.ts"
 import { nodeHandlerProblems } from "./node-handler-routes.ts"
@@ -54,9 +68,6 @@ import { moduleInstalled } from "../kit/module.ts"
 import { builtInName, driverLabel, isStorageMount, mountLayers } from "../storage/built-in.ts"
 
 const MIB = 1024 * 1024
-
-/** What `hamur build` writes below `.output/` besides a preset's own files. */
-const OUTPUT_ENTRIES = ["public", "server", "server-edge", "hamur.json", "wrangler.json"]
 
 /** Whether the preset runs a feature. */
 export type PresetFeatureLevel = "stable" | "experimental" | "unsupported"
@@ -249,6 +260,53 @@ interface StorageFact {
   also?: string[]
 }
 
+/** One name `checkPreset` runs the storage rule for, with the traits the rule reads. */
+export interface StorageTarget {
+  name: string
+  traits: StorageTraits
+}
+
+/** The build options a preset reads, which `checkPreset` warns about on a preset that does not. */
+interface PresetReads {
+  /** `tasks.queue`. */
+  queue?: true
+  /** `tasks.queue.binding`. */
+  queueBinding?: true
+  /** `server.https` and `server.unix`. */
+  tls?: true
+  /** `server.http2` and `server.http3`. */
+  protocols?: true
+  /** `node.cluster`. */
+  cluster?: true
+  /** The WebSocket route options `logIgnoredSocketOptions` names. */
+  ignoredSockets?: true
+}
+
+/** What `checkPreset`, the password entry and `hamur preview` ask of one preset; every member is optional. */
+export interface PresetChecks {
+  /** The names the storage rule runs for, where it is more than the preset itself (`vercel` with Edge Functions). */
+  storageTargets?: (hamur: HamurContext, preset: Preset) => StorageTarget[]
+  /** The target the server is built for where an option moves it (`vercel.runtime`). */
+  serverTarget?: (hamur: HamurContext) => Preset["serverTarget"]
+  /** Build errors of this preset, after those of the features. */
+  problems?: (hamur: HamurContext, preset: Preset) => string[]
+  /** The build error for `scheduledTasks` where the preset runs none, instead of the general one. */
+  scheduledTasks?: string
+  /** Build errors of this preset, after the one for `scheduledTasks`. */
+  lateProblems?: (hamur: HamurContext, preset: Preset) => string[]
+  /** The build error for `tasks.runOnStart`, instead of the general one. */
+  runOnStart?: string
+  /** True where `build.bytecode` runs. */
+  bytecode?: true
+  /** Build errors of this preset, after those of `build.external`. */
+  buildProblems?: (hamur: HamurContext, preset: Preset) => string[]
+  /** The password backend: `bun` is `Bun.password`, `none` where there is no server; unset follows the server target. */
+  password?: "bun" | "none"
+  /** How `hamur preview` runs the build in process: the default export of the server entry, its module, or the compiled executable; unset runs `server/index.mjs` as a process. */
+  previewRun?: "default" | "namespace" | "executable"
+  reads?: PresetReads
+}
+
 /** What a built-in preset states of itself beside its `Preset` fields. */
 interface PresetFacts {
   /** The markers that select the preset; none where only `preset` or `--preset` chooses it. */
@@ -257,12 +315,15 @@ interface PresetFacts {
   storage: StorageFact[]
   /** Whether the preset runs `scheduledTasks`. */
   schedule: boolean
+  checks: PresetChecks
 }
 
 export type BuiltInRow = PresetInput & PresetFacts
 
 /** The name a `vercel` build with Edge Functions goes by in the storage lists below; it is no preset. */
 export const VERCEL_EDGE = "vercel-edge"
+
+const NO_CHECKS: PresetChecks = {}
 
 const drivers = (...names: string[]): StorageFact[] => names.map((driver) => ({ driver }))
 
@@ -272,6 +333,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [],
     storage: drivers("fs", "redis", "sqlite"),
     schedule: true,
+    checks: { password: "bun", reads: { tls: true, protocols: true } },
     runtime: "bun",
     lifetime: "process",
     startup: "load",
@@ -289,6 +351,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [],
     storage: drivers("fs", "redis"),
     schedule: true,
+    checks: { reads: { tls: true, cluster: true } },
     runtime: "node",
     lifetime: "process",
     startup: "load",
@@ -306,6 +369,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [],
     storage: drivers("fs", "redis", "sqlite"),
     schedule: false,
+    checks: { password: "none" },
     runtime: "static",
     lifetime: "process",
     startup: "load",
@@ -324,6 +388,12 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [{ env: "VERCEL" }],
     storage: [...drivers("vercel-runtime-cache"), { driver: "vercel-blob", also: [VERCEL_EDGE] }],
     schedule: true,
+    checks: {
+      storageTargets: vercelStorageTargets,
+      serverTarget: vercelServerTarget,
+      problems: vercelProblems,
+      reads: { queue: true },
+    },
     runtime: "vercel",
     lifetime: "request",
     startup: "request",
@@ -350,6 +420,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [],
     storage: [],
     schedule: false,
+    checks: NO_CHECKS,
     runtime: "static",
     lifetime: "process",
     startup: "load",
@@ -370,6 +441,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [{ env: "NETLIFY" }],
     storage: drivers("netlify-blobs"),
     schedule: true,
+    checks: NO_CHECKS,
     runtime: "netlify",
     lifetime: "request",
     startup: "request",
@@ -392,6 +464,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [],
     storage: [],
     schedule: false,
+    checks: NO_CHECKS,
     runtime: "static",
     lifetime: "process",
     startup: "load",
@@ -412,6 +485,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [],
     storage: [],
     schedule: false,
+    checks: { problems: edgeFunctionProblems },
     runtime: "netlify-edge",
     lifetime: "request",
     startup: "request",
@@ -438,6 +512,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [{ env: "WORKERS_CI" }],
     storage: drivers("redis", "cloudflare-kv", "cloudflare-r2", "cloudflare-cache"),
     schedule: true,
+    checks: { problems: cloudflareProblems, reads: { queue: true, queueBinding: true, ignoredSockets: true } },
     runtime: "cloudflare",
     lifetime: "request",
     startup: "request",
@@ -464,6 +539,11 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [{ env: "CF_PAGES" }],
     storage: drivers("redis", "cloudflare-kv", "cloudflare-r2", "cloudflare-cache"),
     schedule: false,
+    checks: {
+      scheduledTasks:
+        'scheduledTasks is not supported on the "cloudflare-pages" preset: Pages has no cron triggers; use the cloudflare preset',
+      lateProblems: cloudflarePagesProblems,
+    },
     runtime: "cloudflare",
     lifetime: "request",
     startup: "request",
@@ -484,6 +564,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [],
     storage: [],
     schedule: false,
+    checks: NO_CHECKS,
     runtime: "static",
     lifetime: "process",
     startup: "load",
@@ -504,6 +585,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [],
     storage: [],
     schedule: false,
+    checks: NO_CHECKS,
     runtime: "static",
     lifetime: "process",
     startup: "load",
@@ -524,6 +606,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [],
     storage: [],
     schedule: false,
+    checks: { previewRun: "default" },
     runtime: "standard",
     lifetime: "process",
     startup: "request",
@@ -541,6 +624,11 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [],
     storage: [],
     schedule: false,
+    checks: {
+      previewRun: "namespace",
+      runOnStart:
+        'tasks.runOnStart is not supported on the "node-middleware" preset: the host starts the process; call the task from the host',
+    },
     runtime: "node-middleware",
     lifetime: "process",
     startup: "request",
@@ -558,6 +646,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [],
     storage: [],
     schedule: false,
+    checks: NO_CHECKS,
     runtime: "aws-lambda",
     lifetime: "request",
     startup: "request",
@@ -581,6 +670,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [],
     storage: [],
     schedule: false,
+    checks: { problems: edgeFunctionProblems },
     runtime: "lambda-edge",
     lifetime: "request",
     startup: "request",
@@ -604,6 +694,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [{ env: "AWS_APP_ID" }],
     storage: [],
     schedule: false,
+    checks: NO_CHECKS,
     runtime: "aws-amplify",
     lifetime: "process",
     startup: "load",
@@ -627,6 +718,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [{ env: "INPUT_AZURE_STATIC_WEB_APPS_API_TOKEN" }],
     storage: [],
     schedule: false,
+    checks: NO_CHECKS,
     runtime: "azure",
     lifetime: "request",
     startup: "request",
@@ -646,6 +738,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [],
     storage: [],
     schedule: false,
+    checks: NO_CHECKS,
     runtime: "azure",
     lifetime: "request",
     startup: "request",
@@ -664,6 +757,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [{ env: "EO_PAGES_CI" }],
     storage: [],
     schedule: false,
+    checks: NO_CHECKS,
     runtime: "edgeone-pages",
     lifetime: "request",
     startup: "request",
@@ -681,6 +775,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [{ env: "ZEABUR" }],
     storage: [],
     schedule: false,
+    checks: NO_CHECKS,
     runtime: "zeabur",
     lifetime: "request",
     startup: "request",
@@ -698,6 +793,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [],
     storage: [],
     schedule: false,
+    checks: NO_CHECKS,
     runtime: "static",
     lifetime: "process",
     startup: "load",
@@ -717,6 +813,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [{ env: "STORMKIT" }],
     storage: [],
     schedule: false,
+    checks: NO_CHECKS,
     runtime: "stormkit",
     lifetime: "request",
     startup: "request",
@@ -734,6 +831,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [{ env: "ZEPHYR_*" }],
     storage: [],
     schedule: false,
+    checks: NO_CHECKS,
     runtime: "zephyr",
     lifetime: "process",
     startup: "request",
@@ -750,6 +848,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [{ env: "FIREBASE_APP_HOSTING", before: "edgeone-pages" }],
     storage: [],
     schedule: false,
+    checks: NO_CHECKS,
     runtime: "node",
     lifetime: "process",
     startup: "load",
@@ -768,6 +867,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [],
     storage: [],
     schedule: false,
+    checks: NO_CHECKS,
     runtime: "node",
     lifetime: "process",
     startup: "load",
@@ -786,6 +886,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [],
     storage: [],
     schedule: false,
+    checks: NO_CHECKS,
     runtime: "node",
     lifetime: "process",
     startup: "load",
@@ -804,6 +905,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [{ env: "GITHUB_PAGES", also: "GITHUB_ACTIONS" }],
     storage: [],
     schedule: false,
+    checks: NO_CHECKS,
     runtime: "static",
     lifetime: "process",
     startup: "load",
@@ -822,6 +924,7 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [],
     storage: [],
     schedule: false,
+    checks: NO_CHECKS,
     runtime: "static",
     lifetime: "process",
     startup: "load",
@@ -840,6 +943,13 @@ export const BUILT_IN: BuiltInRow[] = [
     detect: [],
     storage: [],
     schedule: false,
+    checks: {
+      password: "bun",
+      reads: { tls: true, protocols: true },
+      bytecode: true,
+      buildProblems: bunCompileProblems,
+      previewRun: "executable",
+    },
     runtime: "bun",
     lifetime: "process",
     startup: "load",
@@ -856,7 +966,12 @@ export const BUILT_IN: BuiltInRow[] = [
 ]
 
 /** The built-in presets, each checked by `definePreset` as a third-party one is. */
-export const PRESETS: Preset[] = BUILT_IN.map(({ detect, storage, schedule, ...preset }) => definePreset(preset))
+/** What a built-in preset states for `checkPreset`, the password entry and `hamur preview`; empty for a name no row has. */
+export const checksOf = (name: string): PresetChecks => BUILT_IN.find((row) => row.name === name)?.checks ?? NO_CHECKS
+
+export const PRESETS: Preset[] = BUILT_IN.map(({ detect, storage, schedule, checks, ...preset }) =>
+  definePreset(preset),
+)
 
 /** A marker with the preset it selects. */
 interface DetectionRow extends DetectionMarker {
@@ -1011,7 +1126,7 @@ function featureHosts(feature: (typeof FEATURES)[number]): string {
     .join(", ")
 }
 
-const isBuiltIn = (name: string) => Object.hasOwn(ALIASES, name) || PRESETS.some((preset) => preset.name === name)
+const isBuiltIn = (name: string) => Object.hasOwn(ALIASES, name) || PRESETS.some((candidate) => candidate.name === name)
 const PACKAGE_NAME = /^(?:@[a-z0-9][\w.~-]*\/)?[a-z0-9][\w.~-]*(?:\/[\w.~/-]+)?$/i
 
 /**
@@ -1078,7 +1193,7 @@ export function selectPreset(env: Record<string, string | undefined>): string {
 
 /** What `hamur generate` builds for a selected preset: its `<name>-static` variant, else the preset itself when it prerenders, else `static`. */
 export function generatePreset(selected: string): string {
-  const variant = PRESETS.find((preset) => preset.name === `${selected}-static`)
+  const variant = PRESETS.find((candidate) => candidate.name === `${selected}-static`)
   if (variant) return variant.name
   return findPreset(selected)?.prerender ? selected : "static"
 }
@@ -1154,7 +1269,7 @@ const PASSWORD = join(DIR, "../server/password")
 
 /** The build error for `argon2id` on a preset other than bun. */
 export function passwordHashProblem(algorithm: string, preset: string): string | undefined {
-  if (algorithm !== "argon2id" || preset === "bun" || preset === "bun-compile") return undefined
+  if (algorithm !== "argon2id" || checksOf(preset).password === "bun") return undefined
   return `server.passwordHash.algorithm "argon2id" runs on the bun preset only (Bun.password); this build is for ${JSON.stringify(preset)}`
 }
 
@@ -1168,10 +1283,11 @@ export function passwordEntry(options: Pick<ResolvedConfig, "preset" | "server" 
   const problem = passwordHashProblem(algorithm, options.preset)
   if (problem) throw new Error(problem)
   const preset = getPreset(options.preset)
+  const { password } = checksOf(preset.name)
   const module =
-    preset.name === "static"
+    password === "none"
       ? undefined
-      : preset.name === "bun" || preset.name === "bun-compile"
+      : password === "bun"
         ? "bun.ts"
         : serverTargetOf(options) === "browser"
           ? "pbkdf2.ts"
@@ -1281,21 +1397,18 @@ function dbQueueProblems(hamur: HamurContext, preset: Preset): string[] {
 /** Every storage mount and WebSocket route the preset cannot run, and every refused redirect or proxy rule, as one build error naming them. */
 export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<void> {
   const problems: string[] = []
-  const vercelRuntime = preset.name === "vercel" ? hamur.options.vercel?.runtime : undefined
-  const edgeRules = preset.name === "vercel" && hasEdgeRule(hamur.routeRules)
-  const targets = vercelRuntime === "edge" ? [VERCEL_EDGE] : edgeRules ? [preset.name, VERCEL_EDGE] : [preset.name]
-  const traitsOf = (target: string): StorageTraits =>
-    target === VERCEL_EDGE
-      ? { lifetime: "request", serverTarget: "browser", runtime: "vercel" }
-      : {
-          lifetime: preset.lifetime,
-          runtime: preset.runtime,
-          serverTarget: vercelRuntime === "bun" ? "bun" : preset.serverTarget,
-        }
+  const checks = checksOf(preset.name)
+  const serverTarget = checks.serverTarget?.(hamur) ?? preset.serverTarget
+  const targets = checks.storageTargets?.(hamur, preset) ?? [
+    {
+      name: preset.name,
+      traits: { lifetime: preset.lifetime, runtime: preset.runtime, serverTarget: preset.serverTarget },
+    },
+  ]
   for (const [name, mount] of Object.entries(hamur.options.storage)) {
     for (const part of [{ ...mount, label: "" }, ...overlayLayers(mount)]) {
-      for (const target of targets) {
-        if (!storageRuns(part, traitsOf(target), target)) {
+      for (const { name: target, traits } of targets) {
+        if (!storageRuns(part, traits, target)) {
           problems.push(
             `Storage mount "${name}"${part.label ? ` ${part.label}` : ""} uses the "${driverLabel(part, hamur.options.rootDir)}" driver, which the "${target}" preset cannot run (it runs on: ${part.presets.join(", ")})`,
           )
@@ -1330,70 +1443,22 @@ export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<
   }
   problems.push(...ipRestrictionProblems(hamur, preset.name))
   problems.push(...basicAuthProblems(hamur, preset.name))
-  problems.push(
-    ...nodeHandlerProblems(
-      hamur,
-      preset.name,
-      preset.name === "vercel" && hamur.options.vercel?.runtime === "edge" ? "browser" : preset.serverTarget,
-    ),
-  )
+  problems.push(...nodeHandlerProblems(hamur, preset.name, serverTarget))
   const sockets = socketRoutes(hamur)
   const features = featureLines(hamur, preset, sockets)
   problems.push(...features.errors)
-  if (
-    hamur.options.server?.syncedState &&
-    preset.name === "cloudflare" &&
-    hamur.options.cloudflare?.websocket === "worker"
-  ) {
+  problems.push(...(checks.problems?.(hamur, preset) ?? []))
+  if (Object.keys(hamur.options.scheduledTasks).length && !runsOn(SCHEDULE_PRESETS, preset.name)) {
     problems.push(
-      `server.syncedState needs cloudflare.websocket: "durable": with "worker" each isolate would keep its own values`,
+      checks.scheduledTasks ??
+        `scheduledTasks is not supported on the "${preset.name}" preset (it runs on: ${SCHEDULE_PRESETS.join(", ")})`,
     )
   }
-  if (vercelRuntime === "edge" && platformQueue(hamur)) {
-    problems.push('tasks.queue is not supported with vercel.runtime "edge": the queue consumer is a Node function')
-  }
-  if (vercelRuntime === "edge" && hasIsrRule(hamur.routeRules ?? {})) {
-    problems.push(
-      'Route rules with isr are not supported with vercel.runtime "edge": an Edge Function has no prerender function; use swr or cache, or run the isr paths on "node"',
-    )
-  }
-  if (
-    (preset.name === "netlify-edge" || preset.name === "lambda-edge" || vercelRuntime === "edge" || edgeRules) &&
-    Object.keys(hamur.options.devStorage ?? {}).length
-  ) {
-    problems.push(
-      `devStorage is not supported with ${preset.name === "netlify-edge" || preset.name === "lambda-edge" ? `the "${preset.name}" preset` : "Edge Functions on vercel"}: the prerender loads its drivers with a top-level await, which an Edge Function bundle cannot hold`,
-    )
-  }
-  if (
-    (preset.name === "netlify-edge" || preset.name === "lambda-edge") &&
-    Object.keys(hamur.options.build?.serverBundles ?? {}).length
-  ) {
-    problems.push(`build.serverBundles is not supported on the "${preset.name}" preset: an Edge Function is one file`)
-  }
-  if (preset.name === "vercel" && hamur.options.vercel?.runtime === "bun" && platformQueue(hamur)) {
-    problems.push('tasks.queue is not supported with vercel.runtime "bun": the queue consumer is a Node function')
-  }
-  if (Object.keys(hamur.options.scheduledTasks).length && preset.name === "cloudflare-pages") {
-    problems.push(
-      'scheduledTasks is not supported on the "cloudflare-pages" preset: Pages has no cron triggers; use the cloudflare preset',
-    )
-  } else if (Object.keys(hamur.options.scheduledTasks).length && !runsOn(SCHEDULE_PRESETS, preset.name)) {
-    problems.push(
-      `scheduledTasks is not supported on the "${preset.name}" preset (it runs on: ${SCHEDULE_PRESETS.join(", ")})`,
-    )
-  }
-  if (platformQueue(hamur) && preset.name === "cloudflare-pages") {
-    problems.push(
-      'tasks.queue is not supported on the "cloudflare-pages" preset: a Pages Function cannot consume a queue; use the cloudflare preset',
-    )
-  }
+  problems.push(...(checks.lateProblems?.(hamur, preset) ?? []))
   // the same test as runOnStartLines, which writes the tasks into the server entry only for such a preset
   if (hamur.options.tasks.runOnStart.length && !(preset.lifetime === "process" && preset.startup === "load")) {
-    if (preset.name === "node-middleware") {
-      problems.push(
-        'tasks.runOnStart is not supported on the "node-middleware" preset: the host starts the process; call the task from the host',
-      )
+    if (checks.runOnStart) {
+      problems.push(checks.runOnStart)
     } else if (preset.runtime === "cloudflare") {
       problems.push(
         `tasks.runOnStart is not supported on the "${preset.name}" preset: a worker has no server start; after deploy, run the task through tasks.http (POST /_hamur/tasks/<name>)`,
@@ -1408,11 +1473,11 @@ export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<
       )
     }
   }
-  if (hamur.options.build?.bytecode && preset.name !== "bun-compile")
+  if (hamur.options.build?.bytecode && !checks.bytecode)
     problems.push(
       "build.bytecode needs the bun-compile preset: Bun writes ESM bytecode only into a compiled executable",
     )
-  if (preset.serverTarget === "browser" || (preset.name === "vercel" && hamur.options.vercel?.runtime === "edge")) {
+  if (serverTarget === "browser") {
     for (const name of hamur.options.build?.external ?? []) {
       if (!/^(node|cloudflare):/.test(name))
         problems.push(
@@ -1420,15 +1485,7 @@ export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<
         )
     }
   }
-  if (preset.name === "bun-compile") {
-    for (const name of hamur.options.build?.external ?? [])
-      problems.push(`build.external ${JSON.stringify(name)} cannot run in a bun-compile executable: it is not embedded`)
-    if (Object.keys(hamur.options.build?.serverBundles ?? {}).length)
-      problems.push('build.serverBundles is not supported on the "bun-compile" preset: the executable is one file')
-    const file = executableName(hamur.options.bunCompile)
-    if (OUTPUT_ENTRIES.includes(file))
-      problems.push(`bunCompile.name ${JSON.stringify(file)} is a file Hamur writes into .output/; choose another name`)
-  }
+  problems.push(...(checks.buildProblems?.(hamur, preset) ?? []))
   const maintenance = hamur.options.server?.maintenance
   if (maintenance && preset.runtime === "static")
     problems.push("server.maintenance needs a server; the static preset serves files only")
@@ -1448,11 +1505,11 @@ export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<
   rateLimitIgnored(hamur, preset.name)
   functionRuleIgnored(hamur, preset.name)
   const queue = platformQueue(hamur)
-  if (queue && preset.name !== "cloudflare" && preset.name !== "vercel")
+  if (queue && !checks.reads?.queue)
     buildLogger("hamur").warn(
       diagnostic("HAMUR_W2076", "tasks.queue is used on the cloudflare and vercel presets only"),
     )
-  if (queue?.binding !== undefined && preset.name === "vercel")
+  if (queue?.binding !== undefined && checks.reads?.queue && !checks.reads.queueBinding)
     buildLogger("hamur").warn(diagnostic("HAMUR_W2076", "tasks.queue.binding is read on the cloudflare preset only"))
   for (const [host, credentials] of Object.entries(hamur.options.server?.cdnPurge ?? {})) {
     if (credentials === undefined) continue
@@ -1469,20 +1526,15 @@ export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<
   }
   if (hamur.options.serverDir !== undefined) {
     logUnreadSockets(sockets)
-    if (preset.name === "cloudflare") logIgnoredSocketOptions(sockets)
+    if (checks.reads?.ignoredSockets) logIgnoredSocketOptions(sockets)
   }
   for (const warning of features.warnings) buildLogger("hamur").warn(diagnostic("HAMUR_W2079", warning))
   for (const key of ["https", "unix"] as const) {
-    if (
-      hamur.options.server?.[key] !== undefined &&
-      preset.name !== "bun" &&
-      preset.name !== "bun-compile" &&
-      preset.name !== "node"
-    )
+    if (hamur.options.server?.[key] !== undefined && !checks.reads?.tls)
       buildLogger("hamur").warn(diagnostic("HAMUR_W2080", `server.${key} is read by the bun and node presets only`))
   }
   const server = hamur.options.server
-  const readsProtocols = preset.name === "bun" || preset.name === "bun-compile"
+  const readsProtocols = checks.reads?.protocols === true
   for (const key of ["http2", "http3"] as const) {
     if (server?.[key] !== undefined && !readsProtocols)
       buildLogger("hamur").warn(diagnostic("HAMUR_W2080", `server.${key} is read by the bun preset only`))
@@ -1500,7 +1552,7 @@ export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<
       ),
     )
   if (hamur.options.node?.cluster !== undefined) {
-    if (preset.name === "node")
+    if (checks.reads?.cluster)
       buildLogger("hamur").info("node.cluster: memory storage and in-process caches are per worker")
     else buildLogger("hamur").warn(diagnostic("HAMUR_W2080", "node.cluster is read by the node preset only"))
   }
