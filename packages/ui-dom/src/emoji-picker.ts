@@ -1467,11 +1467,16 @@ export const emojiPickerPrimitive = /* @__PURE__ */ definePrimitive({
         'aria-labelledby': (_, __, props) => props['aria-labelledby'],
         'aria-disabled': (_, options) => ((options as any).disabled ? 'true' : undefined),
         style: (state, options) => {
-          const view = viewOf(state, options)
-          return pxStyle({
-            'padding-block-start': view.window.before,
-            'padding-block-end': view.window.after,
+          const { window } = viewOf(state, options)
+          const padding = pxStyle({
+            'padding-block-start': window.before,
+            'padding-block-end': window.after,
           })
+          // A renderer that patches the rows in steps lays out a shorter list in between, and the
+          // browser clamps a scrollTop set just before to that height.
+          return window.total
+            ? `box-sizing:border-box;min-height:${window.total}px${padding ? `;${padding}` : ''}`
+            : padding
         },
         'data-empty': (state, options) => flag(viewOf(state, options).empty),
       },

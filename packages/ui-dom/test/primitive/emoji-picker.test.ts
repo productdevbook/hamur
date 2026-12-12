@@ -513,6 +513,40 @@ describe('emojiPickerPrimitive in the DOM', () => {
     expect(rows.some((row) => row.getAttribute('aria-rowindex') === '200')).toBe(true)
   })
 
+  it('places the group a category jumps to at its offset while a cell groups away keeps focus', async () => {
+    const data = createLargeEmojiFixture(4, 400)
+    const { cells, viewport, view, instance } = await ready({ data })
+    const category = track(
+      mount(instance as never, 'category', {
+        tag: 'button',
+        props: { key: 'c3', value: 'group-3' },
+        container: () => document.body,
+      }),
+    )
+    Object.defineProperty(viewport, 'clientHeight', { value: 300, configurable: true })
+    Object.defineProperty(viewport, 'scrollTop', { value: 0, writable: true, configurable: true })
+    cells()[0]!.focus()
+    await flush()
+    category.element.click()
+    await flush()
+    const { window, rowHeight, labelHeight } = view()
+    expect(window.groups[0]!.rows[0]!.index).toBe(0)
+    let top = window.before
+    let target: number | null = null
+    for (const group of window.groups) {
+      top += labelHeight
+      for (const row of group.rows) {
+        top += row.before ?? 0
+        if (target === null && group.id === 'group-3') {
+          target = top
+        }
+        top += rowHeight + (row.after ?? 0)
+      }
+    }
+    expect(viewport.scrollTop).toBe(3 * (labelHeight + 50 * rowHeight))
+    expect(target).toBe(viewport.scrollTop + labelHeight)
+  })
+
   it('scrolls a category group to the top and marks the category in view', async () => {
     const data = createLargeEmojiFixture(4, 400)
     const { viewport, instance } = await ready({ data })
