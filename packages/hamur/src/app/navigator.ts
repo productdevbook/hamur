@@ -3213,25 +3213,6 @@ export function createNavigator({
     const chunkStart = now()
     void readPayloadList()
     preloadRender(match.chain)
-    let readAhead: { path: string; answer: Promise<DataResult> } | undefined
-    if (
-      !options.fresh &&
-      !options.refreshAll &&
-      !options.refresh?.length &&
-      (popstate || pageOf(url.href) !== rendered) &&
-      otherFile(url, match.chain)
-    ) {
-      const read = (path: string | undefined) => {
-        if (path === undefined || heldPayloads.has(path) || stale()) return
-        readAhead = { path, answer: readFile(path) }
-        readAhead.answer.catch(noop)
-      }
-      const source = payloadSource(url, match)
-      if (source instanceof Promise) source.then(read, noop)
-      else read(source)
-    }
-    loadBoundaries(match.chain, false).catch(noop)
-    loadTemplates(match.chain, false).catch(noop)
     try {
       ;[modules] = await Promise.all([loadModules(match.chain), resumeShown(record)])
     } catch (error) {
@@ -3435,9 +3416,8 @@ export function createNavigator({
     let file: DataResult | undefined
     if (payloadPath !== undefined) {
       const fileStart = now()
-      const ahead = readAhead?.path === payloadPath ? readAhead.answer : undefined
-      const prefetched = !ahead && heldPayloads.has(payloadPath)
-      const answer = await (ahead ?? readFile(payloadPath))
+      const prefetched = heldPayloads.has(payloadPath)
+      const answer = await readFile(payloadPath)
       record.dataMs += now() - fileStart
       if (stale()) return dropStyles(id, await cssLoad)
       preloadIslands(answer)

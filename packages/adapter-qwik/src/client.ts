@@ -77,7 +77,8 @@ const UPDATE_ATTRIBUTE = `q-d:${UPDATE_EVENT.replace(/-/g, "--")}`
 export function updateHandlerChunks(root: ParentNode, baseURI: string): string[] {
   const urls = new Set<string>()
   for (const element of Array.from(root.querySelectorAll(`[${UPDATE_ATTRIBUTE.replace(":", "\\:")}]`))) {
-    const base = new URL(element.closest("[q\\:container]")?.getAttribute("q:base") ?? "", baseURI)
+    const container = element.closest("[q\\:container]:not([q\\:container=html]):not([q\\:container=text])")
+    const base = new URL(container?.getAttribute("q:base") ?? "", baseURI)
     for (const qrl of element.getAttribute(UPDATE_ATTRIBUTE)!.split("|")) {
       const [chunk, , , more] = qrl.split("#")
       for (const file of [chunk, ...(more ? more.split(",") : [])]) if (file) urls.add(new URL(file, base).href)
@@ -86,19 +87,38 @@ export function updateHandlerChunks(root: ParentNode, baseURI: string): string[]
   return [...urls]
 }
 
-/** Every navigation waits for the root's `hamur-update` handler, which qwikloader would import only once the page's data is in: its chunks are linked at the start instead. */
-function preloadUpdateHandler(root: ParentNode): void {
-  const nonce = document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.nonce
-  const linked = new Set(
-    Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]'), (link) => link.href),
-  )
-  for (const url of updateHandlerChunks(root, document.baseURI)) {
+/** The `integrity` of each URL the document's import maps list. */
+function mappedIntegrity(doc: Document): Record<string, string> {
+  const integrity: Record<string, string> = {}
+  for (const map of Array.from(doc.querySelectorAll('script[type="importmap"]'))) {
+    try {
+      const listed = (JSON.parse(map.textContent ?? "{}") as { integrity?: Record<string, string> }).integrity
+      for (const url in listed) integrity[new URL(url, doc.baseURI).href] ??= listed[url]!
+    } catch {}
+  }
+  return integrity
+}
+
+/**
+ * Every navigation waits for the root's `hamur-update` handler, which qwikloader would import only once the page's data is in: its
+ * chunks are linked at the start instead, with the `crossorigin` of the document's `modulepreload` links, the import map's `integrity`
+ * and the `csp-nonce` meta's nonce.
+ */
+export function preloadUpdateHandler(root: ParentNode, doc: Document = document): void {
+  const links = Array.from(doc.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]'))
+  const linked = new Set(links.map((link) => link.href))
+  const crossOrigin = links.find((link) => link.hasAttribute("crossorigin"))?.getAttribute("crossorigin")
+  const integrity = mappedIntegrity(doc)
+  const nonce = doc.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.nonce
+  for (const url of updateHandlerChunks(root, doc.baseURI)) {
     if (linked.has(url)) continue
-    const link = document.createElement("link")
+    const link = doc.createElement("link")
     link.rel = "modulepreload"
     link.href = url
+    if (crossOrigin != null) link.setAttribute("crossorigin", crossOrigin)
+    if (integrity[url]) link.integrity = integrity[url]
     if (nonce) link.nonce = nonce
-    document.head.append(link)
+    doc.head.append(link)
   }
 }
 

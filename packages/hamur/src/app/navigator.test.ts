@@ -3717,52 +3717,73 @@ describe("the payload list", () => {
     expect(updates.at(-1)?.data).toEqual({ slow: { from: "file" } })
   })
 
-  test("a navigation reads a listed page's file while its chunks load, and reads it once", async () => {
-    let release!: () => void
-    const held = new Promise<void>((resolve) => (release = resolve))
-    const { requests, updates, navigator } = listSetup(
+  /** `/account` and `/login` are listed; `extra` adds a guard, a middleware or a meta to `/account`. */
+  function accountSetup(account: Partial<LazyRoute> = {}, extra: Partial<NavigatorOptions> = {}) {
+    const file = (route: string) =>
+      jsonResponse({ route, data: { [route]: { from: "file" } }, state: {}, buildId: "b1" })
+    return listSetup(
       ({ pathname }) =>
         pathname === "/_payloads.json"
-          ? listAnswer(["/slow"])
-          : pathname === "/slow/_payload.json"
-            ? jsonResponse({ route: "slow", data: { slow: { from: "file" } }, state: {}, buildId: "b1" })
-            : undefined,
+          ? listAnswer(["/account", "/login"])
+          : pathname === "/account/_payload.json"
+            ? file("account")
+            : pathname === "/login/_payload.json"
+              ? file("login")
+              : undefined,
       {
         routes: [
           page("index", "/"),
-          { ...page("slow", "/slow", true), component: async () => (await held, { default: "slow" }) },
+          { ...page("account", "/account", true), ...account },
+          page("login", "/login", true),
         ],
+        ...extra,
       },
     )
-    const going = navigator.navigate("/slow")
-    await until(() => requests.length === 2)
-    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/slow/_payload.json?_b=b1"])
-    release()
-    await going
-    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/slow/_payload.json?_b=b1"])
-    expect(updates.at(-1)?.data).toEqual({ slow: { from: "file" } })
+  }
+
+  test("a beforeEach guard that redirects reads only the target's file", async () => {
+    const { requests, navigator } = accountSetup()
+    navigator.beforeEach((to) => (to.path === "/account" ? "/login" : true))
+    await navigator.navigate("/account")
+    expect(location.href).toBe("http://localhost/login")
+    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/login/_payload.json?_b=b1"])
   })
 
-  test("a navigation loads the not-found component and the template of its chain while its page modules load", async () => {
-    let release!: () => void
-    const held = new Promise<void>((resolve) => (release = resolve))
-    const loaded: string[] = []
-    const { navigator } = listSetup(() => undefined, {
-      routes: [
-        page("index", "/"),
-        {
-          ...page("slow", "/slow", true),
-          component: async () => (await held, { default: "slow" }),
-          notFound: async () => (loaded.push("not-found"), { default: "SlowMissing" }),
-          template: async () => (loaded.push("template"), { default: "SlowTemplate" }),
-        },
-      ],
+  test("a middleware that rewrites reads only the rewrite's file", async () => {
+    const { requests, navigator } = accountSetup({
+      component: async () => ({ default: "account", meta: { middleware: [() => rewrite("/login")] } }),
     })
-    const going = navigator.navigate("/slow")
-    await until(() => loaded.length === 2)
-    expect(loaded.sort()).toEqual(["not-found", "template"])
-    release()
-    await going
+    await navigator.navigate("/account")
+    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/login/_payload.json?_b=b1"])
+  })
+
+  test("a blocked navigation reads no file", async () => {
+    const { requests, navigator } = accountSetup()
+    navigator.block(() => true)
+    await navigator.navigate("/account")
+    expect(location.href).toBe("http://localhost/")
+    expect(requests.some(({ url }) => url.includes("_payload.json"))).toBe(false)
+  })
+
+  test("a revisit within staleTime reads the file once", async () => {
+    const { requests, navigator } = accountSetup({}, { data: { staleTime: 60_000 } })
+    await navigator.navigate("/account")
+    await navigator.navigate("/login")
+    await navigator.navigate("/account")
+    expect(sentPaths(requests)).toEqual([
+      "/_payloads.json?_b=b1",
+      "/account/_payload.json?_b=b1",
+      "/login/_payload.json?_b=b1",
+    ])
+  })
+
+  test("a page with meta.scripts false is a document load and reads no file", async () => {
+    const { requests, navigator } = accountSetup({
+      component: async () => ({ default: "account", meta: { scripts: false } }),
+    })
+    await navigator.navigate("/account")
+    expect(assigned).toEqual(["http://localhost/account"])
+    expect(requests.some(({ url }) => url.includes("_payload.json"))).toBe(false)
   })
 
   for (const [label, list] of [
