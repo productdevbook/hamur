@@ -138,6 +138,7 @@ import {
   detachedHref,
   errorOf,
   nextId,
+  peekNavigation,
   useAppState,
 } from "./context.ts"
 import { later, shown } from "./activation.ts"
@@ -718,7 +719,7 @@ export function useLink<T extends string = string>(
       }),
       active: current.active,
       exact: current.exact,
-      pending: !!app && linkPending(href, app.navigation.get(), app.baseURL),
+      pending: !!app && linkPending(href, peekNavigation(app.navigation), app.baseURL),
       external: given.external,
       options: {
         replace: given.replace,
@@ -759,7 +760,7 @@ export function useLinkStatus(): { readonly pending: boolean } {
   return {
     get pending() {
       subscribe()
-      return !!href && !!navigation && linkPending(href(), navigation.get(), app?.baseURL ?? "/")
+      return !!href && !!navigation && linkPending(href(), peekNavigation(navigation), app?.baseURL ?? "/")
     },
   }
 }

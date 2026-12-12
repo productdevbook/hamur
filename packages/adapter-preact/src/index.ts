@@ -483,7 +483,7 @@ function useLinkSlot(props: LinkProps, d: ResolvedLinkDefaults): LinkSlot {
   } = props
   const baseURL = useContext(BaseURLContext)
   const router = useContext(RouterContext)
-  const navigation = useNavigation()
+  const navigation = useNavigationOf(true)
   const { to, route, hrefOf, href } = useLinkTarget(props, props)
   const state = route ? linkState(typeof to === "string" ? to : withoutBase(href, baseURL), route) : undefined
   return createLinkSlot({
@@ -1143,12 +1143,18 @@ export function useSiteConfig(): SiteConfig {
 const IDLE: NavigationState = { state: "idle", pending: false }
 
 export function useNavigation(): NavigationState {
+  return useNavigationOf(false)
+}
+
+/** `useNavigation()`, or with `peeked` the same state read without counting as a read of `pending`. */
+function useNavigationOf(peeked: boolean): NavigationState {
   const source = useContext(NavigationContext)
-  const [navigation, setNavigation] = useLocalState(source ? source.get() : IDLE)
+  const read = () => (source ? (peeked && source.peek?.()) || source.get() : IDLE)
+  const [navigation, setNavigation] = useLocalState(read)
   useEffect(() => {
     if (!source) return
-    setNavigation(source.get())
-    return source.subscribe(() => setNavigation(source.get()))
+    setNavigation(read)
+    return source.subscribe(() => setNavigation(read))
   }, [source])
   return navigation
 }
@@ -1159,7 +1165,7 @@ const NOT_PENDING = { pending: false }
 export function useLinkStatus(): { pending: boolean } {
   const href = useContext(LinkHrefContext)
   const baseURL = useContext(BaseURLContext)
-  const state = useNavigation()
+  const state = useNavigationOf(true)
   return href !== null && linkPending(href, state, baseURL) ? { pending: true } : NOT_PENDING
 }
 

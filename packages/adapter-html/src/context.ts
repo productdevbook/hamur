@@ -66,7 +66,7 @@ interface Current {
   entries?: HeadEntry[]
   completesNavigation?: boolean
   pending?: HeadPending[]
-  navigator?: { get?(): NavigationState } & Partial<RouterApi>
+  navigator?: { get?(): NavigationState; peek?(): NavigationState } & Partial<RouterApi>
   baseURL: string
   href: RenderContext["href"]
   app: AppContext

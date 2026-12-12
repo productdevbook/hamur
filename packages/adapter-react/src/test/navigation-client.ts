@@ -102,7 +102,8 @@ setNavigationHookTarget({
 
 const { Suspense, createElement, createRef, lazy, useState } = await import("react")
 const { createRoot } = await import("react-dom/client")
-const { ClientOnly, Link, useSnapshot } = await import("../index.ts")
+const { ClientOnly, Link, useLinkStatus, useNavigation, useSnapshot } = await import("../index.ts")
+const { NavigationContext } = await import("../context.ts")
 
 const restored: Record<string, unknown> = {}
 const Keeper = ({ name }: { name: string }) => {
@@ -155,4 +156,33 @@ const shown = {
   objectState: anchor ? (linkStateOf(anchor as never) ?? null) : null,
 }
 root.unmount()
-console.log(JSON.stringify({ ...shown, callbackRef: called }))
+
+const seen = { read: false }
+const loading = Object.defineProperty({ state: "loading", to: "/b" }, "pending", {
+  enumerable: true,
+  get() {
+    seen.read = true
+    return true
+  },
+})
+const source = { get: () => loading, subscribe: () => noop }
+const Label = () => createElement("span", null, String(useLinkStatus().pending))
+const Phase = () => createElement("p", null, useNavigation().state)
+const Pending = () => createElement("p", null, String(useNavigation().pending))
+const readBy = async (Probe: () => ReturnType<typeof createElement>) => {
+  seen.read = false
+  const probed = createRoot(node(1, "DIV") as never)
+  probed.render(
+    createElement(
+      NavigationContext.Provider,
+      { value: source as never },
+      createElement(Probe),
+      createElement(Link, { to: "/b" }, createElement(Label)),
+    ),
+  )
+  await settle()
+  probed.unmount()
+  return seen.read
+}
+const pendingRead = { state: await readBy(Phase), pending: await readBy(Pending) }
+console.log(JSON.stringify({ ...shown, callbackRef: called, pendingRead }))

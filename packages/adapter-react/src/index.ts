@@ -488,7 +488,7 @@ function useLinkSlot(props: LinkProps, d: ResolvedLinkDefaults): LinkSlot {
   } = props
   const baseURL = useContext(BaseURLContext)
   const router = useContext(RouterContext)
-  const navigation = useNavigation()
+  const navigation = usePeekedNavigation()
   const { to, route, hrefOf, href } = useLinkTarget(props, props)
   const state = route ? linkState(typeof to === "string" ? to : withoutBase(href, baseURL), route) : undefined
   return createLinkSlot({
@@ -1122,13 +1122,23 @@ export function useNavigation(): NavigationState {
   return useSyncExternalStore(source ? source.subscribe : noopSubscribe, source ? source.get : () => IDLE, () => IDLE)
 }
 
+/** `useNavigation()` for a reader that never shows `pending`, so it does not hold a pending navigation's commit. */
+function usePeekedNavigation(): NavigationState {
+  const source = useContext(NavigationContext)
+  return useSyncExternalStore(
+    source ? source.subscribe : noopSubscribe,
+    source ? (source.peek ?? source.get) : () => IDLE,
+    () => IDLE,
+  )
+}
+
 const NOT_PENDING = { pending: false }
 
 /** Inside a `Link`'s children, whether a navigation to that link is in flight; `{ pending: false }` anywhere else. */
 export function useLinkStatus(): { pending: boolean } {
   const href = useContext(LinkHrefContext)
   const baseURL = useContext(BaseURLContext)
-  const state = useNavigation()
+  const state = usePeekedNavigation()
   return href !== null && linkPending(href, state, baseURL) ? { pending: true } : NOT_PENDING
 }
 

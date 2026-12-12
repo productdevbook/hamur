@@ -127,7 +127,11 @@ const isUpdate = (to: unknown): to is SearchUpdate =>
 type NavigatorLike = Partial<Omit<RouterApi, "revalidation" | "currentRoute">> & {
   searchQueryAsync?(next: Record<string, unknown>): Promise<string>
   navigationId?(): number
-} & { get?(): { revalidation?: "idle" | "loading" }; readonly currentRoute?: ResolvedRoute }
+} & {
+  get?(): { revalidation?: "idle" | "loading" }
+  peek?(): { revalidation?: "idle" | "loading" }
+  readonly currentRoute?: ResolvedRoute
+}
 
 type Go = (to: string | RouteLocation, options?: NavigateOptions) => Promise<void>
 
@@ -272,7 +276,7 @@ export function createRouterApi({ navigator, baseURL = "/", href, route, url, un
       return (source.currentRoute ?? route)!
     },
     get revalidation() {
-      return source.get?.().revalidation ?? "idle"
+      return (source.peek?.() ?? source.get?.())?.revalidation ?? "idle"
     },
   }
 }

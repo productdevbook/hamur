@@ -9,6 +9,7 @@ export {
   postVoter,
   voteName,
 } from '#server/ui-examples'
+export { highlightPage } from './highlight.ts'
 export { blogRss } from './blog-rss.ts'
 export { llms } from './llms.ts'
 export { mcp } from './mcp.ts'

@@ -58,6 +58,7 @@ browserDescribe("islands whose server bundle holds their reference only", () => 
 for (const [framework, library] of [
   ["vue", "svelte"],
   ["svelte", "vue"],
+  ["angular", "vue"],
 ] as const)
   browserDescribe(`a ${framework} app's islands whose server bundle holds their reference only`, () => {
     const name = `islands-only-${framework}`
@@ -75,16 +76,28 @@ for (const [framework, library] of [
       await page.gotoScriptFree("/own")
       await counts(page, `own-${framework}`, `Own ${framework} 1`)
       expect(await page.evaluate<boolean>(`document.getElementById("own-fallback") === null`)).toBe(true)
+      if (framework === "angular") {
+        await page.gotoScriptFree("/url")
+        await counts(page, `url-${library}`, `Url ${library} 1`)
+        expect(await page.evaluate<boolean>(`document.getElementById("url-${library}-fallback") === null`)).toBe(true)
+      }
       expect(page.problems()).toEqual([])
     })
 
     browserTest(`the ${library} islands the build kept render as before`, target, async (page) => {
       await page.gotoScriptFree("/kept")
-      for (const [island, start] of [
-        ["elsewhere", 1],
-        ["spread", 2],
-        ["dynamic", 3],
-      ] as const) {
+      const islands: Array<[string, number]> =
+        framework === "angular"
+          ? [
+              ["elsewhere", 1],
+              ["dynamic", 3],
+            ]
+          : [
+              ["elsewhere", 1],
+              ["spread", 2],
+              ["dynamic", 3],
+            ]
+      for (const [island, start] of islands) {
         const label = `${island[0]!.toUpperCase()}${island.slice(1)}`
         await counts(page, `${island}-${library}`, `${label} ${library} ${start}`)
       }

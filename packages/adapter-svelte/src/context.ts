@@ -22,6 +22,8 @@ import type { RouteLocation } from "hamur/app"
 
 export interface NavigationSource {
   get(): NavigationState
+  /** The same state without counting as a read of `pending`; a test double may leave it out. */
+  peek?(): NavigationState
   subscribe(listener: () => void): () => void
 }
 
@@ -87,6 +89,11 @@ export function routerOf(
 }
 
 const idle = { state: "idle", pending: false } as const
+
+/** The navigation state without counting as a read of `pending`, for a reader that never shows it. */
+export function peekNavigation(source: NavigationSource): NavigationState {
+  return source.peek?.() ?? source.get()
+}
 
 export function navigationOf(navigator: unknown): NavigationSource {
   const source = navigator as Partial<NavigationSource> | undefined

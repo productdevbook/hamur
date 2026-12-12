@@ -541,7 +541,7 @@ function linkSlotOf(props: LinkProps, defaults: LinkDefaults): Accessor<LinkSlot
   const { base, target, href, state } = linkParts(props)
   const d = linkDefaultsOf(base ? untrack(base).app : undefined, defaults)
   const router = base ? useRouter() : null
-  const navigation = base ? useNavigation() : undefined
+  const navigation = base ? navigationSignal(true) : undefined
   return createMemo(() => {
     const { active, exact } = state()
     return createLinkSlot({
@@ -1479,11 +1479,17 @@ export const useSnapshot = <T>(key: string, options: SnapshotOptions<T>): void =
   onSettled(() => registerSnapshot(key, options))
 
 export function useNavigation(): Accessor<NavigationState> {
+  return navigationSignal(false)
+}
+
+/** `useNavigation()`, or with `peeked` the same state read without counting as a read of `pending`. */
+function navigationSignal(peeked: boolean): Accessor<NavigationState> {
   const navigation = untrack(useAppState("useNavigation")).navigation
-  const [value, setValue] = createSignal(navigation.get())
+  const read = () => (peeked && navigation.peek?.()) || navigation.get()
+  const [value, setValue] = createSignal(read())
   onSettled(() => {
-    setValue(() => navigation.get())
-    return navigation.subscribe(() => setValue(() => navigation.get()))
+    setValue(read)
+    return navigation.subscribe(() => setValue(read))
   })
   return value
 }
@@ -1492,7 +1498,7 @@ export function useNavigation(): Accessor<NavigationState> {
 export function useLinkStatus(): { pending: Accessor<boolean> } {
   const href = useContext(LinkHrefContext)
   const base = useContext(AppStateContext)
-  const navigation = base ? useNavigation() : undefined
+  const navigation = base ? navigationSignal(true) : undefined
   return { pending: () => !!href && !!navigation && linkPending(href(), navigation(), base?.().baseURL) }
 }
 

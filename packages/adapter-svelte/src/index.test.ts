@@ -67,6 +67,7 @@ const { default: TransitionLinks } = await import("./test/TransitionLinks.svelte
 const { default: FormCase } = await import("./test/FormCase.svelte")
 const { default: Revalidation } = await import("./test/Revalidation.svelte")
 const { default: Pending } = await import("./test/Pending.svelte")
+const { default: NavigationPhase } = await import("./test/NavigationPhase.svelte")
 const { default: ActionCase } = await import("./test/ActionCase.svelte")
 const { default: ActionResultCase } = await import("./test/ActionResultCase.svelte")
 const { default: HandlerForm } = await import("./test/HandlerForm.svelte")
@@ -624,6 +625,22 @@ describe("useNavigation pending", () => {
       await html([{ id: "p", component: Pending }], { navigator: navigator(false) } as Partial<RenderContext>),
     ).toBe("<p>loading false</p>")
     expect(await html([{ id: "p", component: Pending }])).toBe("<p>idle false</p>")
+  })
+
+  test("reading pending counts as a read on the navigator's state; reading state alone does not", async () => {
+    const seen = { read: false }
+    const state = Object.defineProperty({ state: "loading" } as NavigationState, "pending", {
+      enumerable: true,
+      get() {
+        seen.read = true
+        return true
+      },
+    })
+    const at = { navigator: { get: () => state, subscribe: () => () => {} } } as Partial<RenderContext>
+    expect(await html([{ id: "p", component: NavigationPhase }], at)).toBe("<p>loading</p>")
+    expect(seen.read).toBe(false)
+    expect(await html([{ id: "p", component: Pending }], at)).toBe("<p>loading true</p>")
+    expect(seen.read).toBe(true)
   })
 })
 

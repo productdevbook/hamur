@@ -11,6 +11,7 @@ import {
   editFile,
   preview,
   previewChanged,
+  previewFixture,
   SERVER_TIMEOUT,
   type Page,
 } from "./runner.ts"
@@ -1002,6 +1003,78 @@ browserDescribe("K66 · loading indicator, pending state and the pending link", 
       },
     )
   })
+})
+
+const unheldFiles: Record<string, string> = {
+  "hamur.config.ts": `export default { framework: "react", app: { navigation: { pendingMs: 300, pendingMinMs: 3000 } } }
+`,
+  "app/pages/unheld.jsx": `import { Link } from "@hamur/adapter-react"
+
+export default function Unheld() {
+  return (
+    <main>
+      <h1>Unheld</h1>
+      <Link to="/late" prefetch={false}>
+        Go late
+      </Link>
+    </main>
+  )
+}
+`,
+  "app/pages/late.jsx": `export default function Late() {
+  return (
+    <main>
+      <h1>Late</h1>
+    </main>
+  )
+}
+`,
+  "app/pages/late.load.ts": `export const load = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  if (typeof window !== "undefined") (window as { __lateLoaded?: number }).__lateLoaded = performance.now()
+  return {}
+}
+`,
+  "app/plugins/rendered.client.ts": `import { definePlugin } from "hamur/app"
+
+export default definePlugin((app) => {
+  app.hooks.hook("page:rendered", (route) => {
+    if (route.path === "/late") (window as { __lateRendered?: number }).__lateRendered = performance.now()
+  })
+})
+`,
+}
+
+browserDescribe("a pending navigation that nothing shows commits when its load ends", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("basic-react", "unheld", async (root) => {
+      for (const [path, text] of Object.entries(unheldFiles)) await Bun.write(join(root, path), text)
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "unheld-react", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  browserTest(
+    "basic-react · /unheld → /late · with no pending component and no read of pending, page:rendered follows the 600 ms load by less than 1500 ms though pendingMinMs is 3000",
+    target,
+    async (page) => {
+      await page.goto("/unheld")
+      await page.waitForPage("Unheld", "/unheld")
+      await page.click("Go late")
+      await page.waitForPage("Late", "/late", 10_000)
+      const gap = await page.waitFor(
+        () =>
+          page.evaluate<number | null>(
+            `window.__lateLoaded !== undefined && window.__lateRendered !== undefined ? window.__lateRendered - window.__lateLoaded : null`,
+          ),
+        (value) => value !== null,
+        "window.__lateLoaded and window.__lateRendered",
+      )
+      expect(gap, "ms from the end of the /late load to page:rendered (the hold would make it 2700)").toBeLessThan(1500)
+      expect(page.problems()).toEqual([])
+    },
+  )
 })
 
 const urlReadsFiles: Record<string, string> = {

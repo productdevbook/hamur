@@ -90,6 +90,8 @@ function isRethrown(error: unknown): boolean {
 
 export interface NavigationSource {
   get(): NavigationState
+  /** The same state without counting as a read of `pending`; a test double may leave it out. */
+  peek?(): NavigationState
   subscribe(listener: () => void): () => void
 }
 

@@ -371,7 +371,9 @@ function slotOf(
     }),
     active: !!state?.active,
     exact: !!state?.exact,
-    pending: !!current?.navigator?.get && linkPending(href, current.navigator.get(), current.baseURL),
+    pending:
+      !!current?.navigator?.get &&
+      linkPending(href, current.navigator.peek?.() ?? current.navigator.get(), current.baseURL),
     external,
     options: {
       replace,

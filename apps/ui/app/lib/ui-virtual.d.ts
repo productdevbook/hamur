@@ -1,4 +1,8 @@
-/** The modules `ui-vite.ts` makes from `packages/ui`: the data of the `/ui` pages, computed at build time. */
+/** The modules made at build time: `ui-vite.ts`'s data of the `/ui` pages, from `packages/ui`, and `docs-vite.ts`'s map of the docs pages. */
+declare module 'virtual:docs/hosts' {
+  export const hosts: Record<string, string | null>
+}
+
 declare module 'virtual:ui/index' {
   export const items: import('./ui-code').UiItem[]
   export const tools: import('./ui-code').ProofTools

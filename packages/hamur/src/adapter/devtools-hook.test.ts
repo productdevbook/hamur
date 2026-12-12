@@ -34,7 +34,7 @@ function context() {
         { name: "blog-slug", path: "/blog/:slug", meta: {} },
       ],
     },
-    get: () => ({ state, pending: false }),
+    peek: () => ({ state, pending: false }),
     navigate: async (href: string) => void calls.navigate.push(href),
     refresh: async (key: string) => void calls.refresh.push(key),
   }
