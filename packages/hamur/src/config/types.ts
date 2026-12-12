@@ -326,9 +326,23 @@ export interface PrerenderConfig {
   cacheKey?: (route: { path: string; params: Record<string, string | string[] | undefined> }) => string | undefined
 }
 
+/** `"linked"` and `"external"` write a `.map` file; only `"linked"` ends the bundle with the `sourceMappingURL` comment. */
+export type SourcemapMode = "none" | "linked" | "external"
+
+/** The source maps of the client bundle and of the server bundle, set apart. */
+export interface SourcemapSides {
+  /** The client bundle's maps, which carry their sources; default `"none"`. */
+  client?: SourcemapMode
+  /** The server bundle's maps; default per preset: `"linked"` on `bun` and `cloudflare`, `"none"` elsewhere. */
+  server?: SourcemapMode
+  /** Keep the server maps' `sourcesContent`; default `false`, which writes every entry as `null`. */
+  serverSources?: boolean
+}
+
 export interface BuildConfig {
   minify?: boolean
-  sourcemap?: "none" | "linked" | "external"
+  /** A mode is the shorthand for both bundles, with sources (`"external"`: client `"external"`, server `"linked"`); the object sets each side. */
+  sourcemap?: SourcemapMode | SourcemapSides
   /** Write `x_google_ignoreList` into each source map, listing the `node_modules` and Hamur runtime sources; default `true`. */
   sourcemapIgnoreList?: boolean
   /** Start the entry, app root, layout and page chunks and their static imports with `//# allFunctionsCalledOnLoad`; default `false`. */
@@ -939,7 +953,7 @@ export interface ResolvedConfig {
   }
   build: BuildConfig & {
     minify: boolean
-    sourcemap: "none" | "linked" | "external"
+    sourcemap: SourcemapMode | SourcemapSides
     sourcemapIgnoreList: boolean
     compileHints: boolean
     minifyHtml: boolean

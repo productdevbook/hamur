@@ -238,7 +238,7 @@ test("no config file is valid and every default applies", async () => {
   expect([c.build.conditions, c.build.dedupe, c.build.features]).toEqual([{}, [], []])
   expect(c.build.importProtection).toEqual({})
   expect(c.build.minify).toBe(true)
-  expect(c.build.sourcemap).toBe("none")
+  expect(c.build.sourcemap).toEqual({})
   expect(c.build).not.toHaveProperty("target")
   expect(c.build.define).toEqual({})
   expect(c.build.plugins).toEqual([])
@@ -1012,7 +1012,7 @@ test("every type and enum problem is thrown together, one line each", async () =
   expect((error as ConfigError).text.split("\n")).toEqual([
     "Invalid config (hamur.config.ts):",
     `  devServer.port must be an integer from 0 to 65535 (got "3000")`,
-    `  build.sourcemap must be "none", "linked" or "external" (got "inline")`,
+    `  build.sourcemap must be "none", "linked", "external" or an object { client?, server?, serverSources? } (got "inline")`,
     `  app.trailingSlash must be "ignore", "redirect", "always" or "strict" (got "yes")`,
     `  app.notFoundMode must be "root" or "fuzzy" (got "deep")`,
     `  routeRules["/a"].redirect must be a string or { to: string, status?: 301 | 302 | 303 | 307 | 308 } (got 5)`,

@@ -1,8 +1,8 @@
 import { readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { importHook, withImportHooks } from "./import-hooks.ts"
+import { buildLogger } from "../log/index.ts"
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { getPreset, runtimeName, serverTargetOf } from "../presets/index.ts"
-import { wasSet } from "../config/explicit.ts"
 import { removedAliasPlugin } from "./imports.ts"
 import { buildAssetPlugin, buildAssetUrl, loaderGuard, preprocessorGuard } from "./assets.ts"
 import { queryGuard, queryPlugin } from "./query.ts"
@@ -17,6 +17,7 @@ import { importScanOf } from "./import-guard.ts"
 import { resetIslandOnly } from "./island-only.ts"
 import { SOURCE_CONDITION } from "./source-condition.ts"
 import { externalPackages, nativePackages, traceExternals } from "./trace-externals.ts"
+import { resolveSourcemap, sourcemapWarning } from "./sourcemap.ts"
 import { virtualId } from "./vfs.ts"
 
 /** An app's Durable Object class imports `cloudflare:workers`, a module only workerd has. */
@@ -60,6 +61,8 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
   const branched = bundles?.branches.size ? bundles : undefined
   if (branched) await writeServerBundleEntries(branched)
 
+  const maps = resolveSourcemap(options)
+  if (!edge) warnSourcemap(hamur)
   const assetUrl = buildAssetUrl(hamur)
   const conditions = [
     ...(target === "browser" ? ["workerd", "worker"] : []),
@@ -88,7 +91,7 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
       asset: "assets/[name]-[hash].[ext]",
     },
     ...(!edge && options.preset === "bun" ? { banner: BUN_ONLY } : {}),
-    sourcemap: options.dev || !wasSet(options, "build.sourcemap") ? "linked" : options.build.sourcemap,
+    sourcemap: edge ? "none" : maps.server,
     define: defines(hamur, "server"),
     plugins: [
       queryPlugin(hamur, assetUrl, "server"),
@@ -143,10 +146,21 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
   }
   if (target === "browser") await relinkWasm(config.outdir!)
   if (!edge)
-    await hamur.trace.step(`${phase}/source-maps`, () => relinkServerMaps(serverOutDir(hamur), "#hamur/manifest"))
+    await hamur.trace.step(`${phase}/source-maps`, () =>
+      relinkServerMaps(serverOutDir(hamur), "#hamur/manifest", maps.serverSources),
+    )
   if (branched)
     await Bun.write(join(serverOutDir(hamur), "bundles.json"), `${JSON.stringify(branched.table, null, 2)}\n`)
   return output
+}
+
+const warned = new WeakSet<HamurContext>()
+
+function warnSourcemap(hamur: HamurContext): void {
+  const warning = sourcemapWarning(hamur.options)
+  if (!warning || warned.has(hamur)) return
+  warned.add(hamur)
+  buildLogger("hamur").warn(warning)
 }
 
 const NOT_A_PATH = /^[a-z][a-z0-9+.-]*:/i
@@ -163,8 +177,9 @@ interface ServerMap {
  * Rewrites the `sources` of each map below `outdir` (not under `node_modules`) so that each resolves against the map's own URL
  * (ECMA-426) to the file Bun meant, and writes `null` as the `sourcesContent` of the virtual module `contentless` (`#hamur/manifest`). Bun 1.4.5 writes the `sources` of
  * `chunks/<hash>.mjs.map` and of a branch's `<id>/index.mjs.map` relative to `outdir`; a source that is no path stays.
+ * Without `keepSources` every `sourcesContent` entry is `null`: Bun 1.4.5 refuses a map that lacks the key.
  */
-export async function relinkServerMaps(outdir: string, contentless: string): Promise<void> {
+export async function relinkServerMaps(outdir: string, contentless: string, keepSources = true): Promise<void> {
   const files = (await readdir(outdir, { recursive: true }).catch(() => []))
     .map(String)
     .filter((file) => file.endsWith(".map") && !file.split(/[\\/]/).includes("node_modules"))
@@ -187,6 +202,14 @@ export async function relinkServerMaps(outdir: string, contentless: string): Pro
         changed = true
         return relative(dir, file).split(sep).join("/")
       })
+      const content = map.sourcesContent
+      if (
+        !keepSources &&
+        (!content || content.length !== map.sources.length || content.some((entry) => entry !== null))
+      ) {
+        map.sourcesContent = map.sources.map(() => null)
+        changed = true
+      }
       if (changed) await writeFile(path, JSON.stringify(map))
     }
   }

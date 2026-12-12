@@ -12,6 +12,6 @@ Goal: stop on a line of server code, see why a page differs between server and b
 
 @include samples/recipes/debugging.sh
 
-The browser side is debugged with the browser's own tools: the client bundle carries source maps.
+The browser side is debugged with the browser's own tools: `hamur dev` serves the client bundle with source maps, and a production client bundle has none unless `build.sourcemap` sets `client` ([Build output](/build-output#buildsourcemap)).
 
 See also: [Debugging](/debugging), [Dev server](/dev-server), [Devtools](/devtools), [CLI](/cli).

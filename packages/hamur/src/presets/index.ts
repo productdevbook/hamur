@@ -12,6 +12,7 @@ import {
   isPresetError,
   PresetError,
   presetProblem,
+  serverSourcemapProblem,
   type PresetInput,
 } from "./define.ts"
 import { doorTable, serverExports } from "../build/functions.ts"
@@ -96,6 +97,12 @@ export interface PresetDeploy {
   preview: string[]
 }
 
+/** The server's source maps on a preset: what `build.sourcemap` writes for them when unset, and whether the deployed output can hold them. */
+export interface ServerSourcemap {
+  default: "none" | "linked"
+  ships: boolean
+}
+
 /** What the platform takes of the server output; the build warns above `serverBytes`. */
 export interface PresetLimits {
   /** The most the platform deploys, in bytes. */
@@ -130,6 +137,8 @@ export interface Preset {
   prerender?: { crawl: boolean }
   /** A function where an option moves a value (`vercel.runtime`, `awsLambda.streaming`), read through `resolveFeatures`. */
   features: FromConfig<PresetFeatures>
+  /** The server's source maps; unset is `{ default: "none", ships: true }`. A function where an option moves it (`vercel.runtime`), read through `resolveServerSourcemap`. */
+  serverSourcemap?: FromConfig<ServerSourcemap>
   /** The size the platform takes of `.output/server/` (and of `.output/public/` where `serveStatic` is true); unset where the platform documents none. */
   limits?: PresetLimits
   /** Writes platform files (config JSON, wrangler.json, …) after the build. */
@@ -220,6 +229,12 @@ const VERCEL = (options: ResolvedConfig) =>
   row(options.vercel?.runtime === "edge" ? "- - S - - E -" : "- - S - - S -", "vercel")
 const AWS_LAMBDA = (options: ResolvedConfig) => row(options.awsLambda?.streaming ? "- - S - - S -" : "- - - - - S -")
 
+/** What `build.sourcemap` writes for the server where it is unset: maps without sources where something reads them, none where nothing does. */
+const SERVER_MAPS_ON: ServerSourcemap = { default: "linked", ships: true }
+const SERVER_MAPS_OFF: ServerSourcemap = { default: "none", ships: true }
+/** A preset whose deployed output holds no server maps: the platform's copy leaves them out, or no server is deployed. */
+const SERVER_MAPS_NONE: ServerSourcemap = { default: "none", ships: false }
+
 const BUILT_IN: PresetInput[] = [
   {
     name: "bun",
@@ -232,6 +247,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: true,
     features: BUN,
+    serverSourcemap: SERVER_MAPS_ON,
     preview: "bun .output/server/index.mjs",
   },
   {
@@ -245,6 +261,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: true,
     features: NODE,
+    serverSourcemap: SERVER_MAPS_OFF,
     preview: "node .output/server/index.mjs",
   },
   {
@@ -259,6 +276,7 @@ const BUILT_IN: PresetInput[] = [
     serveStatic: false,
     prerender: { crawl: true },
     features: STATIC,
+    serverSourcemap: SERVER_MAPS_NONE,
     finalize: finalizeStatic,
   },
   {
@@ -272,6 +290,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: VERCEL,
+    serverSourcemap: SERVER_MAPS_NONE,
     cdnTagHeader: "vercel-cache-tag",
     limits: { serverBytes: 250 * MIB, measure: "raw", source: "https://vercel.com/docs/functions/limitations" },
     finalize: finalizeVercel,
@@ -290,6 +309,7 @@ const BUILT_IN: PresetInput[] = [
     serveStatic: false,
     prerender: { crawl: true },
     features: STATIC,
+    serverSourcemap: SERVER_MAPS_NONE,
     finalize: finalizeVercelStatic,
     deploy: VERCEL_DEPLOY,
     preview: "vercel deploy --prebuilt",
@@ -306,6 +326,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: row("- - S - - S -", "netlify"),
+    serverSourcemap: SERVER_MAPS_OFF,
     cdnCacheHeader: "netlify-cdn-cache-control",
     cdnTagHeader: "netlify-cache-tag",
     finalize: finalizeNetlify,
@@ -324,6 +345,7 @@ const BUILT_IN: PresetInput[] = [
     serveStatic: false,
     prerender: { crawl: true },
     features: STATIC,
+    serverSourcemap: SERVER_MAPS_NONE,
     finalize: finalizeNetlifyStatic,
     deploy: NETLIFY_DEPLOY,
     preview: "netlify dev --dir dist",
@@ -340,6 +362,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: row("- - S - - E -", "netlify"),
+    serverSourcemap: SERVER_MAPS_NONE,
     limits: { serverBytes: 20 * MIB, measure: "gzip", source: "https://docs.netlify.com/build/edge-functions/limits/" },
     finalize: finalizeNetlifyEdge,
     deploy: NETLIFY_DEPLOY,
@@ -357,6 +380,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: row("S - S - - S S"),
+    serverSourcemap: SERVER_MAPS_ON,
     limits: {
       serverBytes: 64 * MIB,
       measure: "raw",
@@ -378,6 +402,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: row("- - S - - S -"),
+    serverSourcemap: SERVER_MAPS_OFF,
     finalize: finalizeCloudflarePages,
     deploy: WRANGLER_PAGES,
     preview: "bunx wrangler pages dev .output/public",
@@ -394,6 +419,7 @@ const BUILT_IN: PresetInput[] = [
     serveStatic: false,
     prerender: { crawl: true },
     features: STATIC,
+    serverSourcemap: SERVER_MAPS_NONE,
     finalize: finalizeCloudflarePagesStatic,
     deploy: WRANGLER_PAGES,
     preview: "bunx wrangler pages dev .output/public",
@@ -410,6 +436,7 @@ const BUILT_IN: PresetInput[] = [
     serveStatic: false,
     prerender: { crawl: true },
     features: STATIC,
+    serverSourcemap: SERVER_MAPS_NONE,
     finalize: finalizeCloudflareStatic,
     deploy: WRANGLER_WORKER,
     preview: "bunx wrangler dev --config .output/wrangler.json",
@@ -425,6 +452,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: EMBEDDED,
+    serverSourcemap: SERVER_MAPS_OFF,
     preview: "hamur preview",
   },
   {
@@ -438,6 +466,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: EMBEDDED,
+    serverSourcemap: SERVER_MAPS_OFF,
     preview: "hamur preview",
   },
   {
@@ -451,6 +480,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: AWS_LAMBDA,
+    serverSourcemap: SERVER_MAPS_OFF,
     limits: {
       serverBytes: 250 * MIB,
       measure: "raw",
@@ -469,6 +499,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: row("- - - - - - -"),
+    serverSourcemap: SERVER_MAPS_OFF,
     limits: {
       serverBytes: 50 * MIB,
       measure: "gzip",
@@ -487,6 +518,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: true,
     features: AUTOSCALED,
+    serverSourcemap: SERVER_MAPS_OFF,
     limits: {
       serverBytes: 220 * MIB,
       measure: "raw",
@@ -505,6 +537,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: row("- - - - - S -"),
+    serverSourcemap: SERVER_MAPS_OFF,
     finalize: finalizeAzureSwa,
     deploy: SWA_DEPLOY,
     preview: "npx @azure/static-web-apps-cli start .output/public --api-location .output/server",
@@ -520,6 +553,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: row("- - E - - S -"),
+    serverSourcemap: SERVER_MAPS_OFF,
     finalize: finalizeAzureFunctions,
     preview: "cd .output/server && func start",
   },
@@ -534,6 +568,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: UNVERIFIED,
+    serverSourcemap: SERVER_MAPS_NONE,
     finalize: finalizeEdgeOnePages,
   },
   {
@@ -547,6 +582,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: UNVERIFIED,
+    serverSourcemap: SERVER_MAPS_NONE,
     finalize: finalizeZeabur,
   },
   {
@@ -561,6 +597,7 @@ const BUILT_IN: PresetInput[] = [
     serveStatic: false,
     prerender: { crawl: true },
     features: STATIC,
+    serverSourcemap: SERVER_MAPS_NONE,
     finalize: finalizeZeaburStatic,
     preview: "npx serve .zeabur/output/static",
   },
@@ -575,6 +612,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: UNVERIFIED,
+    serverSourcemap: SERVER_MAPS_NONE,
     finalize: finalizeStormkit,
   },
   {
@@ -588,6 +626,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: UNVERIFIED,
+    serverSourcemap: SERVER_MAPS_OFF,
   },
   {
     name: "firebase-app-hosting",
@@ -600,6 +639,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: true,
     features: AUTOSCALED,
+    serverSourcemap: SERVER_MAPS_OFF,
     finalize: finalizeFirebaseAppHosting,
     preview: "hamur preview",
   },
@@ -614,6 +654,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: true,
     features: NODE_HOST,
+    serverSourcemap: SERVER_MAPS_OFF,
     finalize: finalizeIisNode,
     preview: "hamur preview",
   },
@@ -628,6 +669,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: true,
     features: NODE_HOST,
+    serverSourcemap: SERVER_MAPS_OFF,
     finalize: finalizeIisHandler,
     preview: "hamur preview",
   },
@@ -643,6 +685,7 @@ const BUILT_IN: PresetInput[] = [
     serveStatic: false,
     prerender: { crawl: true },
     features: STATIC,
+    serverSourcemap: SERVER_MAPS_NONE,
     finalize: finalizeGithubPages,
   },
   {
@@ -657,6 +700,7 @@ const BUILT_IN: PresetInput[] = [
     serveStatic: false,
     prerender: { crawl: true },
     features: STATIC,
+    serverSourcemap: SERVER_MAPS_NONE,
     finalize: finalizeGitlabPages,
   },
   {
@@ -670,6 +714,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: true,
     features: BUN,
+    serverSourcemap: SERVER_MAPS_NONE,
     finalize: finalizeBunCompile,
     preview: ".output/app",
   },
@@ -816,6 +861,16 @@ export function resolveFeatures(preset: Preset, options: ResolvedConfig = NO_CON
   const problem = featuresProblem(features)
   if (problem) throw new PresetError("HAMUR_E2001", problem, preset.name)
   return features
+}
+
+/** `preset.serverSourcemap` evaluated for `options`. */
+export function resolveServerSourcemap(preset: Preset, options: ResolvedConfig = NO_CONFIG): ServerSourcemap {
+  const value = preset.serverSourcemap ?? SERVER_MAPS_OFF
+  if (typeof value !== "function") return value
+  const resolved = value(options)
+  const problem = serverSourcemapProblem(resolved)
+  if (problem) throw new PresetError("HAMUR_E2001", problem, preset.name)
+  return resolved
 }
 
 /** The built-in presets that run `feature`, without a variant whose `runtime` is another of them (`bun-compile` beside `bun`). */

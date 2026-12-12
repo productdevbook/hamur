@@ -368,7 +368,7 @@ export function createDefaults(dev: boolean): HamurConfig {
       drop: {},
       optimizeImports: [],
       minify: !dev,
-      sourcemap: dev ? "linked" : "none",
+      sourcemap: dev ? "linked" : {},
       sourcemapIgnoreList: true,
       compileHints: false,
       minifyHtml: false,
