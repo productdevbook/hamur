@@ -25,7 +25,9 @@ interface Measured {
 
 async function measureDir(dir: string, root: string, limits: PresetLimits): Promise<Measured[]> {
   const entries = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => [])
-  const files = entries.filter((entry) => entry.isFile() && (limits.mapsCounted !== false || !entry.name.endsWith(".map")))
+  const files = entries.filter(
+    (entry) => entry.isFile() && (limits.mapsCounted !== false || !entry.name.endsWith(".map")),
+  )
   return Promise.all(
     files.map(async (entry) => {
       const path = join(entry.parentPath, entry.name)

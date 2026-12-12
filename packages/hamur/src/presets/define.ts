@@ -112,7 +112,7 @@ export function presetProblem(value: unknown): string | undefined {
       typeof limits.source !== "string" ||
       !limits.source
     )
-      return 'limits must be { serverBytes, measure, mapsCounted, source }: a positive number of bytes, "raw" or "gzip", whether the platform counts source maps, and the platform page that states it'
+      return 'limits must be { serverBytes, measure, mapsCounted?, source }: a positive number of bytes, "raw" or "gzip", whether the platform counts source maps, and the platform page that states it'
   }
   if (preset.finalize !== undefined && typeof preset.finalize !== "function") return "finalize must be a function"
   if (preset.deploy !== undefined) {

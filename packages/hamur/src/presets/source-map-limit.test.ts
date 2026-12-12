@@ -39,6 +39,13 @@ describe("sourceMapLimitWarning", () => {
     )
   })
 
+  test("the string form of build.sourcemap is told to use the object form, not a key it does not have", async () => {
+    const dir = await server({ "index.mjs.map": new Uint8Array(61 * MIB) })
+    const warning = await sourceMapLimitWarning(dir, true, true)
+    expect(warning).toContain('use the object form, { server: "linked" }, to write them without')
+    expect(warning).not.toContain("build.sourcemap.serverSources")
+  })
+
   test("maps written without sources name server alone as the way to stop writing them", async () => {
     const dir = await server({ "index.mjs.map": new Uint8Array(61 * MIB) })
     expect(await sourceMapLimitWarning(dir, false)).toBe(

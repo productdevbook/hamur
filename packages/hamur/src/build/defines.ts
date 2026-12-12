@@ -5,7 +5,7 @@ import { resolveSourcemap } from "./sourcemap.ts"
 import type { BuildTarget } from "./vfs.ts"
 
 /** True where Node reads the server's linked maps once the entry asks it to: `"external"` leaves no comment for Node to follow. */
-function nodeReadsMaps(options: ResolvedConfig, target: BuildTarget): boolean {
+export function nodeReadsMaps(options: ResolvedConfig, target: BuildTarget): boolean {
   return target === "server" && serverTargetOf(options) === "node" && resolveSourcemap(options).server === "linked"
 }
 

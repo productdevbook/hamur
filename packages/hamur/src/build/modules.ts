@@ -1,3 +1,4 @@
+import { nodeReadsMaps } from "./defines.ts"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import {
@@ -186,6 +187,8 @@ const AWS_LAMBDA_EXPORTS = ["const { handler: __hamurLambda } = __hamurEntry;", 
 const TELEMETRY = join(import.meta.dir, "../presets/telemetry.ts")
 /** The `fromNodeHandler` bridge, imported by the entry of every preset whose server target is not `browser`. */
 const NODE_HANDLER = join(import.meta.dir, "../presets/node-handler.ts")
+/** Asks Node to read the server's linked maps; the first import of the entry, so a load-time error of any module is mapped. */
+const SOURCE_MAPS = join(import.meta.dir, "../presets/source-maps.ts")
 /** Fills `hamur/app`'s server side; imported first, so it is filled before any app module evaluates. */
 const APP_SIDE = join(import.meta.dir, "../server/app-side.ts")
 /** The preset entry modules that export `entryExports`, so the server entry exports `fetch`, `listen` and `renderPage`: bun, bun-compile, node and the presets that run node's entry. */
@@ -1809,7 +1812,7 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
     const socket = socketEntry(hamur, entryOf(view))
     const seeds = ISR_SEED_PRESETS.has(runtimeName(options.preset)) && hasIsrRule(hamur.routeRules)
     return [
-      ...(edge ? [] : ["if (import.meta.sourcemaps && !process.versions.bun) process.setSourceMapsEnabled(true);"]),
+      ...(!edge && nodeReadsMaps(options, "server") ? [`import ${q(SOURCE_MAPS)};`] : []),
       `import ${q(APP_SIDE)};`,
       ...mcpImport(hamur),
       ...(preset.runtimeEnv ? [`import ${q(preset.runtimeEnv)};`] : []),

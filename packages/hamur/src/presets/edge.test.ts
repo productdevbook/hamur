@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { createApp } from "../../../../tests/utils/app.ts"
+import { addBuildLogSink, type LogRecord } from "../log/index.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { fs, memory, redis, sqlite } from "../storage/index.ts"
@@ -207,10 +208,16 @@ describe("vercel edge", () => {
       const functions = join(app.root, ".vercel/output/functions")
       expect(await mapsOf(join(functions, "__hamur.func"))).toEqual(written)
       expect(await mapsOf(join(app.root, ".output/server-edge"))).toEqual([])
-      expect(await Bun.file(join(app.root, ".output/server/index.mjs")).text()).toContain("setSourceMapsEnabled")
-      expect(await Bun.file(join(app.root, ".output/server-edge/index.mjs")).text()).not.toContain(
-        "setSourceMapsEnabled",
-      )
+      const holds = async (dir: string) =>
+        (
+          await Promise.all(
+            (await readdir(dir, { recursive: true }))
+              .filter((file) => file.endsWith(".mjs"))
+              .map((file) => Bun.file(join(dir, file)).text()),
+          )
+        ).some((text) => text.includes("setSourceMapsEnabled"))
+      expect(await holds(join(app.root, ".output/server"))).toBe(true)
+      expect(await holds(join(app.root, ".output/server-edge"))).toBe(false)
       const second = (await readdir(functions)).find((name) => /^__hamur-[0-9a-f]{8}\.func$/.test(name))!
       expect(await mapsOf(join(functions, second))).toEqual([])
       for (const dir of [join(app.root, ".output/server"), join(app.root, ".output/server-edge"), functions])
@@ -219,6 +226,29 @@ describe("vercel edge", () => {
       await app.cleanup()
     }
   }, 60_000)
+
+  test("an edge rule on the default runtime warns once that its bundle writes no map, and says nothing without maps asked for", async () => {
+    const warnings = async (sourcemap: string, runtime = "node") => {
+      const records: LogRecord[] = []
+      const remove = addBuildLogSink({ write: (record) => void records.push(record) })
+      try {
+        const app = await built(
+          `preset: "vercel", vercel: { runtime: "${runtime}" }${sourcemap}, routeRules: { "/api/**": { function: { runtime: "edge" } } }`,
+        )
+        await app.cleanup()
+      } finally {
+        remove()
+      }
+      return records.map((record) => String(record.msg)).filter((msg) => msg.startsWith("HAMUR_W2124"))
+    }
+    const [one, ...rest] = await warnings(`, build: { sourcemap: { server: "linked" } }`)
+    expect(rest).toEqual([])
+    expect(one).toContain(
+      'the Edge Function of a routeRules function: { runtime: "edge" } rule deploys no server source maps',
+    )
+    expect(await warnings("")).toEqual([])
+    expect(await warnings(`, build: { sourcemap: { server: "linked" } }`, "edge")).toHaveLength(1)
+  }, 120_000)
 
   test("the bun runtime copies its maps, the edge runtime writes none, and an unset key writes none", async () => {
     for (const [config, copied] of [

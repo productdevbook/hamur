@@ -115,7 +115,7 @@ describe("outputLimitWarning", () => {
 })
 
 describe("limits on a preset", () => {
-  test("a limits that is not { serverBytes, measure, mapsCounted, source } breaks the preset contract", () => {
+  test("a limits that is not { serverBytes, measure, mapsCounted?, source } breaks the preset contract", () => {
     const base = PRESETS.find((preset) => preset.name === "bun")!
     for (const bad of [
       null,
@@ -127,7 +127,7 @@ describe("limits on a preset", () => {
       { ...limits(1), mapsCounted: "yes" },
     ])
       expect(presetProblem({ ...base, limits: bad })).toContain(
-        "limits must be { serverBytes, measure, mapsCounted, source }",
+        "limits must be { serverBytes, measure, mapsCounted?, source }",
       )
     expect(presetProblem({ ...base, limits: limits(1) })).toBeUndefined()
   })

@@ -33,8 +33,12 @@ async function gzipTotal(files: Array<{ path: string }>): Promise<number> {
   return sizes.reduce((sum, bytes) => sum + bytes, 0)
 }
 
-/** The warning for a server whose source maps are past what Cloudflare takes, or `undefined`; it names `serverSources` as the cause when the maps hold the sources, and the gzip size is read only when the files alone are under the limit. */
-export async function sourceMapLimitWarning(serverDir: string, serverSources: boolean): Promise<string | undefined> {
+/** The warning for a server whose source maps are past what Cloudflare takes, or `undefined`; it names `serverSources` (or, for the string form of `build.sourcemap`, the object form) as the cause when the maps hold the sources, and the gzip size is read only when the files alone are under the limit. */
+export async function sourceMapLimitWarning(
+  serverDir: string,
+  serverSources: boolean,
+  asString = false,
+): Promise<string | undefined> {
   const files = await mapFiles(serverDir)
   const total = files.reduce((sum, file) => sum + file.bytes, 0)
   const zipped = total > SOURCE_MAP_LIMITS.bytes || total === 0 ? undefined : await gzipTotal(files)
@@ -48,9 +52,11 @@ export async function sourceMapLimitWarning(serverDir: string, serverSources: bo
   return diagnostic(
     "HAMUR_W2123",
     `The server source maps are ${size} Cloudflare takes (${SOURCE_MAP_LIMITS.source}); wrangler.json sets upload_source_maps to false so the deploy is not refused. ${
-      serverSources
-        ? 'The maps hold the sources of your files: set build.sourcemap.serverSources to false (the default) to write them without, set build.sourcemap.server to "none" to stop writing them, or set upload_source_maps in your wrangler config to decide yourself'
-        : 'Set build.sourcemap.server to "none" to stop writing them, or set upload_source_maps in your wrangler config to decide yourself'
+      serverSources && asString
+        ? 'The maps hold the sources of your files, which the string form of build.sourcemap writes: use the object form, { server: "linked" }, to write them without, or { server: "none" } to stop writing them, or set upload_source_maps in your wrangler config to decide yourself'
+        : serverSources
+          ? 'The maps hold the sources of your files: set build.sourcemap.serverSources to false (the default) to write them without, set build.sourcemap.server to "none" to stop writing them, or set upload_source_maps in your wrangler config to decide yourself'
+          : 'Set build.sourcemap.server to "none" to stop writing them, or set upload_source_maps in your wrangler config to decide yourself'
     }`,
   )
 }

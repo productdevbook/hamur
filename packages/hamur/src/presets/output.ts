@@ -841,6 +841,7 @@ export async function finalizeCloudflare(hamur: HamurContext): Promise<void> {
       ? await sourceMapLimitWarning(
           join(hamur.options.outputDir, "server"),
           resolveSourcemap(hamur.options).serverSources,
+          typeof hamur.options.build.sourcemap === "string",
         )
       : undefined
   if (mapWarning) buildLogger("hamur").warn(mapWarning)
