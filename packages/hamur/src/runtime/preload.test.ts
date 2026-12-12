@@ -187,6 +187,18 @@ describe("loading the chunk graph", () => {
     expect(links()).toHaveLength(4)
   })
 
+  test("withRoot links the chunk itself after its closure, once, also when its closure was walked before", async () => {
+    const links = page(["x", "y", "z"])
+    installPreload(GRAPH, false, loader(graphOf({ page: ["x"], x: ["z"], other: ["y"] })).load)
+    globalThis.__hamur_preload!("#hamur-chunk/page", true)
+    await settle()
+    expect(links()).toEqual(["/_hamur/z.js", "/_hamur/x.js", "/_hamur/page.js"])
+    globalThis.__hamur_preload!("#hamur-chunk/other")
+    globalThis.__hamur_preload!("#hamur-chunk/other", true)
+    globalThis.__hamur_preload!("#hamur-chunk/page", true)
+    expect(links()).toEqual(["/_hamur/z.js", "/_hamur/x.js", "/_hamur/page.js", "/_hamur/y.js", "/_hamur/other.js"])
+  })
+
   test("every chunk the graph lists is linked by its file, a key the import map lacks too; a specifier the graph lacks is skipped", async () => {
     const links = page(["a", "c"])
     installPreload(GRAPH, false, loader(graphOf({ page: ["a", "b"], b: ["c"] })).load)

@@ -1205,6 +1205,7 @@ async function prerenderRoutes(
   async function writePayloadFile(
     path: string,
     html: string,
+    islandKeys: readonly string[],
     files: string[],
     htmlName?: string,
     query = "",
@@ -1239,6 +1240,7 @@ async function prerenderRoutes(
         if (REDIRECT_STATUS.has(answer.status)) return
         if (!isOk(answer)) return failStatus(asked, answer.status, asked)
         fullText = answerText(answer)
+        islandKeys = answer.islandKeys
       }
       const fullPayload = payloadText(fullText, options.appId)
       if (fullPayload === undefined) return
@@ -1265,6 +1267,7 @@ async function prerenderRoutes(
             ...(modules ? { modules } : {}),
             ...(status === undefined ? {} : { status }),
             ...(buildId === undefined ? {} : { buildId }),
+            ...(islandKeys.length ? { islandKeys } : {}),
           },
           "payload",
           undefined,
@@ -1289,8 +1292,8 @@ async function prerenderRoutes(
   async function renderQueries(
     path: string,
     ask: Omit<PrerenderAsk, "path">,
-  ): Promise<Array<{ query: string; text: string }>> {
-    const rendered: Array<{ query: string; text: string }> = []
+  ): Promise<Array<{ query: string; text: string; islandKeys: string[] }>> {
+    const rendered: Array<{ query: string; text: string; islandKeys: string[] }> = []
     for (const query of entered.queries.get(path) ?? []) {
       const asked = `${path}?${query}`
       const response = await withoutServerIslands({ ...ask, path: asked, fullPayload: true }, asked)
@@ -1301,7 +1304,7 @@ async function prerenderRoutes(
         continue
       }
       if (new Headers(response.headers).getSetCookie().length) cookiePages.add(asked)
-      rendered.push({ query, text: answerText(response) })
+      rendered.push({ query, text: answerText(response), islandKeys: response.islandKeys })
     }
     return rendered
   }
@@ -1502,9 +1505,10 @@ async function prerenderRoutes(
     // A page written as a file of its own name (`/v1.2`) has no directory for `_payload.json`, a shell's holes are filled by its own document, and an `isr` page changes after the build.
     if (writesPayload) {
       const files = stored.get(path)?.files ?? []
-      await writePayloadFile(path, html, files, htmlName)
+      await writePayloadFile(path, html, response.islandKeys, files, htmlName)
       if (payloadFiles.has(path))
-        for (const { query, text } of queryRenders) await writePayloadFile(path, text, files, undefined, query, text)
+        for (const { query, text, islandKeys } of queryRenders)
+          await writePayloadFile(path, text, islandKeys, files, undefined, query, text)
     }
     for (const handedPath of handed) await follow(handedPath, path)
     if (!crawl || !isHtml) return

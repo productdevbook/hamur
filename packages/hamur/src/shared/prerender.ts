@@ -220,6 +220,23 @@ export function addServerIslands(request: Request, names: readonly string[]): vo
   if (list) for (const name of names) if (!list.includes(name)) list.push(name)
 }
 
+const ISLAND_KEYS_KEY = Symbol.for("hamur.prerender.island-keys")
+
+type IslandKeysRegistry = { [ISLAND_KEYS_KEY]?: WeakMap<Request, string[]> }
+
+/** The chunk keys of the islands a fully hydrated page of `request` rendered; the crawl writes them into the page's payload file. */
+export function collectIslandKeys(request: Request): string[] {
+  const keys: string[] = []
+  ;((globalThis as IslandKeysRegistry)[ISLAND_KEYS_KEY] ??= new WeakMap()).set(request, keys)
+  return keys
+}
+
+/** Adds `keys` to the list `collectIslandKeys` made for `request`, each once. */
+export function addIslandKeys(request: Request, keys: readonly string[]): void {
+  const list = (globalThis as IslandKeysRegistry)[ISLAND_KEYS_KEY]?.get(request)
+  if (list) for (const key of keys) if (!list.includes(key)) list.push(key)
+}
+
 const SHELL_KEY = Symbol.for("hamur.prerender.shell")
 
 /** What the handler hands the prerender for a shell request: the shell, or why the page cannot be one. */
@@ -342,6 +359,8 @@ export function carryMarks(from: Request, to: Request): Request {
   if (routes) registry[ROUTES_KEY]!.set(to, routes)
   const islands = (globalThis as IslandsRegistry)[ISLANDS_KEY]?.get(from)
   if (islands) (globalThis as IslandsRegistry)[ISLANDS_KEY]!.set(to, islands)
+  const islandKeys = (globalThis as IslandKeysRegistry)[ISLAND_KEYS_KEY]?.get(from)
+  if (islandKeys) (globalThis as IslandKeysRegistry)[ISLAND_KEYS_KEY]!.set(to, islandKeys)
   const reads = (globalThis as StaticRegistry)[STATIC_KEY]?.get(from)
   if (reads) (globalThis as StaticRegistry)[STATIC_KEY]!.set(to, reads)
   const errors = (globalThis as ErrorRegistry)[ERRORS_KEY]?.get(from)

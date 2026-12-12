@@ -4,6 +4,7 @@ import { stringify } from "../shared/serialize.ts"
 import {
   createPartReader,
   fetchData,
+  fetchPayload,
   HELD_PARTS,
   hasLoaders,
   payloadFile,
@@ -162,6 +163,28 @@ test("a payload file is read as route data, $async and state; $deferred is not r
     expect(await fetchData("/nope/_payload.json", undefined, html)).toEqual({ type: "reload" })
   } finally {
     setPrerenderedData(false)
+  }
+})
+
+test("fetchPayload returns the island keys a payload file names and drops a malformed field or entry", async () => {
+  const file = (islandKeys: unknown) => answer({ route: "docs", data: { docs: 1 }, state: {}, islandKeys })
+  expect(await fetchPayload("/docs/_payload.json", undefined, file(["islands/a", "islands/b"]))).toEqual({
+    type: "data",
+    data: { docs: 1 },
+    async: {},
+    state: {},
+    islandKeys: ["islands/a", "islands/b"],
+  })
+  const mixed = await fetchPayload(
+    "/docs/_payload.json",
+    undefined,
+    file(["islands/a", 3, null, "island-libraries/vue"]),
+  )
+  expect(mixed.type === "data" && mixed.islandKeys).toEqual(["islands/a", "island-libraries/vue"])
+  for (const malformed of ["islands/a", { a: "islands/a" }, 3, [1, 2]]) {
+    const read = await fetchPayload("/docs/_payload.json", undefined, file(malformed))
+    expect(read.type).toBe("data")
+    expect(read.type === "data" && "islandKeys" in read).toBe(false)
   }
 })
 

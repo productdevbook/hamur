@@ -12,7 +12,13 @@ import { setRouteMatching, type PageModule } from "../app/routes.ts"
 import type { Loader, LoaderContext } from "../app/loader.ts"
 import type { Middleware } from "../app/middleware.ts"
 import { navigateTo, permanentRedirect, redirect } from "../app/redirect.ts"
-import { collectShell, collectStaticReads, markNotFound, markPrerender } from "../shared/prerender.ts"
+import {
+  collectIslandKeys,
+  collectShell,
+  collectStaticReads,
+  markNotFound,
+  markPrerender,
+} from "../shared/prerender.ts"
 import type { Shell, ShellTable } from "../shared/shells.ts"
 import { HTML_LIMITED_BOTS } from "../shared/bots.ts"
 import { injectBefore } from "../shared/inject-before.ts"
@@ -7493,6 +7499,29 @@ describe("the island chunk table of an island page's payload", () => {
     const pinned = await page("/post", { manifest: { ...tableManifest, deploymentId: "dpl_1" } })
     expect(payloadOf(pinned)!.islandChunks).toEqual(table("/_hamur/", "?dpl=dpl_1"))
     expect(preloads(pinned)).toContain("/_hamur/counter.js?dpl=dpl_1")
+  })
+
+  test("a prerender request of a fully hydrated page collects the keys of its foreign islands that start at once; an island page collects none", async () => {
+    const collected = async (path: string, options: Partial<Parameters<typeof createAppHandler>[0]> = {}) => {
+      const request = markPrerender(new Request(`http://localhost${path}`, { headers: { accept: "text/html" } }))
+      const keys = collectIslandKeys(request)
+      const text = await (await tableHandler(options).fetch(request)).text()
+      return { keys: [...keys].sort(), text }
+    }
+    const full = await collected("/full")
+    expect(full.keys).toEqual(["island-libraries/vue", "islands/vue/Shown"])
+    expect(full.text).not.toContain("islandKeys")
+    const waiting = await collected("/full", {
+      adapter: {
+        renderComponent: async () => ({ html: "<p>own</p>" }),
+        render: async (ctx: RenderContext) => {
+          renderIsland(ctx.app, ":r0:", Shown, { start: 3 }, "visible")
+          return { body: "<main>full</main>" }
+        },
+      },
+    })
+    expect(waiting.keys).toEqual(["island-directives/visible"])
+    for (const path of ["/post", "/bare", "/empty"]) expect((await collected(path)).keys, path).toEqual([])
   })
 
   test("a fully hydrated page with a foreign island, a script-free island page and an island page with no island write none", async () => {
