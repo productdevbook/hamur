@@ -1,9 +1,9 @@
 import { codedDiagnostic } from "../diagnostic.ts"
 import { auditSite, formatAudit } from "../seo-audit.ts"
-import { CliError, type Command } from "../types.ts"
+import { CliError, defineCommand } from "../types.ts"
 
 /** `hamur seo audit` reads the prerendered HTML only; no module, no network. */
-export const seo: Command = {
+export const seo = defineCommand({
   name: "seo",
   summary: "Audit the prerendered HTML of a built site (hamur seo audit)",
   usage: "hamur seo audit [root] [--strict] [--debug]",
@@ -26,4 +26,4 @@ export const seo: Command = {
     out.detail(formatAudit(report))
     return values.strict === true && report.findings.length > 0 ? 1 : 0
   },
-}
+})

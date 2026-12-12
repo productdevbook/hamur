@@ -7,7 +7,7 @@ import { moduleLabel } from "../../kit/module.ts"
 import { packageDir, versionWarnings } from "../../build/peers.ts"
 import { loadConfig } from "../../config/load.ts"
 import { layerName } from "../../config/layers.ts"
-import type { Command } from "../types.ts"
+import { defineCommand } from "../types.ts"
 
 async function adapterVersion(rootDir: string, framework: string): Promise<string | null> {
   try {
@@ -90,7 +90,7 @@ async function detectPackageManager(rootDir: string): Promise<{ name: string; lo
   }
 }
 
-export const info: Command = {
+export const info = defineCommand({
   name: "info",
   summary: "Print environment and resolved paths",
   usage: "hamur info [root] [--markdown] [--copy] [--debug]",
@@ -201,4 +201,4 @@ export const info: Command = {
       (await copyToClipboard(report)) ? "Copied to the clipboard" : "No clipboard command found; copy the block above",
     )
   },
-}
+})

@@ -6,7 +6,7 @@ import { addModule } from "../config-edit.ts"
 import { FIRST_PARTY_MODULES, findFirstPartyModule, moduleRange, type FirstPartyModule } from "../modules.ts"
 import { dependencySpans, registryJson, registryURL, unifiedDiff } from "../upgrade.ts"
 import { codedDiagnostic } from "../diagnostic.ts"
-import { CliError, type Command } from "../types.ts"
+import { CliError, defineCommand, type OptionValues } from "../types.ts"
 import type { Output } from "../output.ts"
 import { packageManager } from "./info.ts"
 
@@ -158,11 +158,13 @@ async function assertModules(root: string, targets: Target[], installedNow: bool
   }
 }
 
-async function add(
-  names: string[],
-  values: Record<string, string | boolean | undefined>,
-  out: Output,
-): Promise<number> {
+const moduleOptions = {
+  "dry-run": { type: "boolean" },
+  "no-install": { type: "boolean" },
+  debug: { type: "boolean" },
+} as const
+
+async function add(names: string[], values: OptionValues<typeof moduleOptions>, out: Output): Promise<number> {
   if (!names.length) throw new CliError("HAMUR_E0125", "hamur module add needs a module name")
   const targets: Target[] = []
   for (const name of names) {
@@ -310,7 +312,7 @@ async function search(query: string, out: Output): Promise<number> {
   return 0
 }
 
-export const moduleCommand: Command = {
+export const moduleCommand = defineCommand({
   name: "module",
   summary: "Add a module to the app or search for one",
   usage: "hamur module add <name...> [--dry-run] [--no-install] [--debug] | hamur module search [query] [--debug]",
@@ -318,11 +320,7 @@ export const moduleCommand: Command = {
   positionals: 1000,
   subcommands: ["add", "search"],
   rootOf: () => undefined,
-  options: {
-    "dry-run": { type: "boolean" },
-    "no-install": { type: "boolean" },
-    debug: { type: "boolean" },
-  },
+  options: moduleOptions,
   async run({ positionals, values, out }) {
     const [sub = "", ...rest] = positionals
     if (sub === "add") return add(rest, values, out)
@@ -334,4 +332,4 @@ export const moduleCommand: Command = {
     }
     throw new CliError("HAMUR_E0073", 'Unknown command "hamur module' + (sub ? " " + sub : "") + '"; use add or search')
   },
-}
+})

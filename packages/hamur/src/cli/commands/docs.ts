@@ -1,6 +1,6 @@
 import pkg from "../../../package.json" with { type: "json" }
 import { openUrl } from "../open.ts"
-import { CliError, type Command } from "../types.ts"
+import { CliError, defineCommand } from "../types.ts"
 
 const PLAIN_SEGMENT = /^[^\s:\\?#%\p{Cc}]+$/u
 
@@ -13,7 +13,7 @@ export function docsURL(topic?: string): string {
   return pkg.hamur.docsURL + "/" + segments.map(encodeURIComponent).join("/")
 }
 
-export const docs: Command = {
+export const docs = defineCommand({
   name: "docs",
   summary: "Print the URL of a docs page",
   usage: "hamur docs [topic] [--open]",
@@ -25,4 +25,4 @@ export const docs: Command = {
     out.line(url)
     if (values.open === true) openUrl(url)
   },
-}
+})
