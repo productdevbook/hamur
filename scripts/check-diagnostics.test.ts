@@ -53,6 +53,24 @@ test("a coded class thrown without a code literal fails", () => {
   ])
 })
 
+test("requireApp is read at its call site and its definition is not a call", () => {
+  const root = tree({
+    [TABLE]: TWO_ROWS,
+    "packages/hamur/src/config/a.ts": USES_BOTH,
+    "packages/hamur/src/adapter/require-app.ts": `export function requireApp(name: string, code: DiagnosticCode): never {\n  throw new DiagnosticError(code, name);\n}\n`,
+    "packages/adapter-x/src/a.ts": `requireApp("useA", "HAMUR_E0001");\nrequireApp(name, code);\nrequireApp(name, "HAMUR_W0001");\nrequireApp(name, "HAMUR_E0099");\n`,
+  })
+  const details = report(root)
+  expect(details).toContain(
+    "packages/adapter-x/src/a.ts:2 requireApp() needs a code literal as its second argument, so this check can read it",
+  )
+  expect(details).toContain(
+    'packages/adapter-x/src/a.ts:3 "HAMUR_W0001" is a warning code; an error takes a HAMUR_E code',
+  )
+  expect(details.some((d) => d.includes("HAMUR_E0099"))).toBe(true)
+  expect(details.some((d) => d.includes("require-app.ts"))).toBe(false)
+})
+
 test("two codes with one title fail, whatever the case", () => {
   const root = tree({
     [TABLE]: table([

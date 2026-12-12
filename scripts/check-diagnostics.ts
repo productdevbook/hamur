@@ -11,6 +11,8 @@ export interface Violation {
 
 const TABLE = "packages/hamur/src/shared/diagnostics.ts"
 const FORMATTER = "packages/hamur/src/shared/diagnostic-link.ts"
+/** Builds its error from a parameter; the code is read at each call of `requireApp` instead. */
+const REQUIRE_APP = "packages/hamur/src/adapter/require-app.ts"
 /** Pages that replace the one the docs site writes from a row at `/errors/<code>`. */
 export const PAGES = "apps/web/content/errors"
 
@@ -80,6 +82,8 @@ const CODED_CLASSES = [
 const FORM = /^HAMUR_[EW]\d{4}$/
 const LITERAL = /(["'`])(HAMUR_[EW]\d*)\1/g
 const NEW_CODED = new RegExp(`(?<![\\w$.])new\\s+(${CODED_CLASSES.join("|")})\\s*\\(`, "g")
+const REQUIRE_APP_CALL = /(?<![\w$.])(?<!function\s)requireApp\s*\(/g
+const REQUIRE_APP_CODE = /^\s*(?:(["'`])[^"'`]*\1|[\w$]+)\s*,\s*(["'`])(HAMUR_[^"'`\s]*)\2/
 const DIAGNOSTIC_CALL = /(?<![\w$.])diagnostic\s*\(/g
 const FIRST_LITERAL = /^\s*(["'`])(HAMUR_[^"'`\s]*)\1/
 const PLAIN_ERROR = /(?<![\w$.])throw\s+new\s+Error\s*\(/g
@@ -296,13 +300,21 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
         if (!FORM.test(code)) add(path, line, `"${code}" is not HAMUR_E or HAMUR_W and four digits`)
         else uses.push({ code, file: path, line, packageName })
       }
-      for (const match of masked.matchAll(NEW_CODED)) {
+      for (const match of path === REQUIRE_APP ? [] : masked.matchAll(NEW_CODED)) {
         const line = lineOf(masked, match.index!)
         const first = FIRST_LITERAL.exec(masked.slice(match.index! + match[0].length))
         if (!first)
           add(path, line, `new ${match[1]}() needs a code literal as its first argument, so this check can read it`)
         else if (first[2]!.startsWith("HAMUR_W"))
           add(path, line, `"${first[2]}" is a warning code; an error takes a HAMUR_E code`)
+      }
+      for (const match of masked.matchAll(REQUIRE_APP_CALL)) {
+        const line = lineOf(masked, match.index!)
+        const code = REQUIRE_APP_CODE.exec(masked.slice(match.index! + match[0].length))?.[3]
+        if (!code)
+          add(path, line, "requireApp() needs a code literal as its second argument, so this check can read it")
+        else if (code.startsWith("HAMUR_W"))
+          add(path, line, `"${code}" is a warning code; an error takes a HAMUR_E code`)
       }
       for (const match of masked.matchAll(DIAGNOSTIC_CALL)) {
         const line = lineOf(masked, match.index!)

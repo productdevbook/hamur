@@ -33,10 +33,11 @@ import {
   publicError,
   routeBoundary,
   type RouterSource,
+  requireApp,
 } from "hamur/adapter"
 import { routeStateOf, setServerHTML, SLOT_ELEMENT } from "hamur/adapter"
 import type { RouteLocation } from "hamur/app"
-import { activation, detach, setHidden, type Activation } from "./activation.ts"
+import { activation, detach, setHidden, type Activation } from "hamur/adapter"
 import type { TeleportSink } from "./runtime/portal.ts"
 
 const SlotElement = dynamic(() => SLOT_ELEMENT, { static: true }) as Component<Record<string, unknown>>
@@ -204,7 +205,7 @@ export function errorOf(state: AppState): ErrorPageProps | undefined {
 
 export function useAppState(name: string): Accessor<AppState> {
   const state = useContext(AppContext)
-  if (!state) throw new DiagnosticError("HAMUR_E4302", `${name}() must be called inside a Hamur app`)
+  if (!state) requireApp(name, "HAMUR_E4302")
   return state
 }
 

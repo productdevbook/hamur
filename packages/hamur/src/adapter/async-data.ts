@@ -1,6 +1,11 @@
-import type { AppContext, AsyncDataOptions, FetchOptions } from "hamur/app"
-import { isPreviewMode } from "hamur/adapter"
-import type { AsyncDataHandler, FetchRequest, GetCachedData, GetCachedDataCause, HandlerReference } from "hamur/adapter"
+import { asyncDataKey } from "../app/async-data.ts"
+import type { AsyncDataOptions, HandlerReference } from "../app/async-data.ts"
+import type { AppContext } from "../app/app.ts"
+import { $fetch } from "../app/fetch.ts"
+import { fetchKey } from "../app/fetch-key.ts"
+import { isPreviewMode } from "../app/preview.ts"
+import type { $Fetch, FetchOptions } from "../shared/fetch.ts"
+import type { AsyncDataHandler, FetchRequest, GetCachedData, GetCachedDataCause } from "./api.ts"
 
 export const valueOf = <T>(value: T | (() => T)): T => (typeof value === "function" ? (value as () => T)() : value)
 
@@ -12,6 +17,54 @@ export function requestOf({ query, body, ...rest }: FetchRequest): FetchOptions 
   if (resolvedQuery !== undefined) request.query = resolvedQuery
   if (resolvedBody !== undefined) request.body = resolvedBody
   return request
+}
+
+/** A getter fetch key; each key's handler fetches the url and request that key was made from. */
+export function fetchSlots<R>(
+  url: string | (() => string),
+  options: FetchRequest,
+  fetcher: $Fetch = $fetch,
+  fixedKey?: string,
+): { keyOf: () => string; handlerFor: (key: string) => AsyncDataHandler<R> } {
+  const requests = new Map<string, { url: string; request: FetchOptions }>()
+  return {
+    keyOf() {
+      const target = valueOf(url)
+      const request = requestOf(options)
+      const key = fixedKey ?? fetchKey(target, request)
+      requests.set(key, { url: target, request })
+      return key
+    },
+    handlerFor(key) {
+      const { url: target, request } = requests.get(key)!
+      return ({ signal }) => fetcher<R>(target, { ...request, signal: signalOf(request.signal, signal) })
+    },
+  }
+}
+
+/** The key of `useAsyncData(fn, input)` for the input as it reads now; each key's handler calls `fn` with the input that key was made from. */
+export function handlerSlots<R>(
+  app: AppContext,
+  fn: HandlerReference,
+  input: unknown,
+): { keyOf: () => string; handlerFor: (key: string) => AsyncDataHandler<R> } {
+  const inputs = new Map<string, unknown>()
+  return {
+    keyOf() {
+      const value = valueOf(input)
+      const key = asyncDataKey(fn, value)
+      inputs.set(key, value)
+      return key
+    },
+    handlerFor(key) {
+      const value = inputs.get(key)
+      return ({ signal }) =>
+        (fn as (input: unknown, init: { signal: AbortSignal; event: AppContext["event"] }) => Promise<R>)(value, {
+          signal,
+          event: app.event,
+        })
+    },
+  }
 }
 
 /** The restored payload entry's data while the app hydrates, else `undefined`. */
@@ -51,7 +104,7 @@ export function keepCached<T>(app: AppContext, key: string, getCachedData: GetCa
   app.asyncData.subscribe(key, () => {})
 }
 
-/** The run's signal, combined with a `signal` the caller gave to `useFetch`. */
+/** The run's signal, combined with a `signal` the caller gave to the fetch composable. */
 export const signalOf = (own: AbortSignal | undefined, run: AbortSignal): AbortSignal =>
   own ? AbortSignal.any([own, run]) : run
 

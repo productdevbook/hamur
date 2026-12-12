@@ -1464,7 +1464,7 @@ describe("keep-alive", () => {
   })
 
   test("onPageActivated and onPageDeactivated run after the commit, every deactivation before any activation", async () => {
-    const { activation, setHidden, shown } = await import("./activation.ts")
+    const { activation, setHidden, shown } = await import("hamur/adapter")
     const log: string[] = []
     const a = activation(undefined, false)
     const b = activation(undefined, true)

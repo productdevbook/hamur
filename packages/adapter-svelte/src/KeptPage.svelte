@@ -29,7 +29,7 @@
   import { getContext, onDestroy, setContext, untrack } from "svelte"
   import type { Snippet } from "svelte"
   import type { Source } from "./store.ts"
-  import type { Activation } from "./activation.ts"
+  import type { Activation } from "hamur/adapter"
   import type { KeepAliveBase } from "./keepalive.ts"
 
   let { name, unit, base, children }: { name: string; unit?: KeptUnit; base: KeepAliveBase; children: Snippet } =

@@ -1,8 +1,14 @@
 import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import { type AppContext } from "hamur/app"
-import { createAppContext, createAsyncData, createHead, createState } from "hamur/adapter"
-import { defaultGetCachedData, refreshCached } from "./async-data.ts"
+import {
+  createAppContext,
+  createAsyncData,
+  createHead,
+  createState,
+  defaultGetCachedData,
+  refreshCached,
+} from "hamur/adapter"
 import { useFetch } from "./index.ts"
 
 const appWith = (initial?: Record<string, { data?: unknown; error?: unknown }>): AppContext =>

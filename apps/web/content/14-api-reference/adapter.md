@@ -996,6 +996,85 @@ function asyncDataKey(fn: HandlerReference, input?: unknown): string
 function isHandlerReference(value: unknown): boolean
 ```
 
+### `requireApp`
+
+`requireApp(name, code)` is what an adapter's hook or component calls where its context lookup found no app: it throws a `DiagnosticError` with the adapter's own `code` and the message `<name>() must be called inside a Hamur app`.
+
+```ts
+function requireApp(name: string, code: DiagnosticCode): never
+```
+
+```ts
+const app = useContext(AppContext)
+if (!app) requireApp("useApp", "HAMUR_E4001")
+```
+
+### `valueOf`, `requestOf`, `signalOf`, `callHandler`, `fetchSlots`, `handlerSlots`
+
+The pieces every adapter's `useFetch` and `useAsyncData` are made of. `valueOf(value)` calls a getter and returns anything else. `requestOf(request)` reads a `FetchRequest`, whose `query` and `body` may be getters, into `FetchOptions`. `signalOf(own, run)` combines the caller's `signal` with the run's. `callHandler(app, fn, input)` is the `AsyncDataHandler` of `useAsyncData(fn, input)`: in process with the request's event on the server, through the stub in the browser. `fetchSlots(url, options, fetcher?, fixedKey?)` and `handlerSlots(app, fn, input)` return `{ keyOf, handlerFor }` for a getter key: `keyOf()` reads the key as the input stands now, and `handlerFor(key)` is the handler of the url and request, or the input, that key was made from.
+
+```ts
+function valueOf<T>(value: T | (() => T)): T
+function requestOf(request: FetchRequest): FetchOptions
+function signalOf(own: AbortSignal | undefined, run: AbortSignal): AbortSignal
+function callHandler<R>(app: AppContext, fn: HandlerReference, input: unknown): AsyncDataHandler<R>
+function fetchSlots<R>(
+  url: string | (() => string),
+  options: FetchRequest,
+  fetcher?: $Fetch,
+  fixedKey?: string,
+): { keyOf: () => string; handlerFor: (key: string) => AsyncDataHandler<R> }
+function handlerSlots<R>(
+  app: AppContext,
+  fn: HandlerReference,
+  input: unknown,
+): { keyOf: () => string; handlerFor: (key: string) => AsyncDataHandler<R> }
+```
+
+### `defaultGetCachedData`, `refreshCached`, `keepCached`
+
+The `getCachedData` rules of `useFetch` and `useAsyncData`. `defaultGetCachedData(key, app)` is the restored payload entry's data while the app hydrates, else `undefined`. `refreshCached(app, key, handler, options, getCachedData, cause)` serves `refresh()`, `execute()` and a `watch` change: it asks `getCachedData` with the cause and runs `handler` only when that has nothing. `keepCached(app, key, getCachedData)` keeps the entry of a caller that reads it back through its own `getCachedData` from being purged.
+
+```ts
+function defaultGetCachedData<T>(key: string, app: AppContext): T | undefined
+function refreshCached<T, R>(
+  app: AppContext,
+  key: string,
+  handler: AsyncDataHandler<R>,
+  options: AsyncDataOptions<T, R>,
+  getCachedData: GetCachedData<T>,
+  cause: GetCachedDataCause,
+): Promise<void>
+function keepCached<T>(app: AppContext, key: string, getCachedData: GetCachedData<T>): void
+```
+
+### `Activation`, `activation`, `detach`, `setHidden`, `shown`, `later`
+
+The shown state of keep-alive wrappers and the `onPageActivated` and `onPageDeactivated` functions under them. `activation(parent, hidden)` makes the state of one wrapper below `parent` and `detach(own)` removes it. `setHidden(own, hidden)` changes it and fires the `on` or `off` functions of every page whose visibility changed. `shown(own)` is `true` when no wrapper above a page is hidden. `later(isShown, fn)` runs `fn` once the commit is done; within one commit every deactivation runs before any activation.
+
+```ts
+interface Activation {
+  hidden: boolean
+  readonly parent: Activation | undefined
+  readonly children: Set<Activation>
+  readonly on: Set<() => void>
+  readonly off: Set<() => void>
+}
+function activation(parent: Activation | undefined, hidden: boolean): Activation
+function detach(own: Activation): void
+function setHidden(own: Activation, hidden: boolean): void
+function shown(own: Activation | undefined): boolean
+function later(isShown: boolean, fn: () => void): void
+```
+
+### `clientFallbackIds`
+
+On the client, the ids of the `ClientFallback` boundaries whose children the server could not render (`payload.clientFallback`); the adapter's `ClientFallback` renders them fresh once and removes its id.
+
+```ts
+const clientFallbackIds: Set<string>
+```
+
 ### `stateArguments`, `asyncDataArguments`
 
 Read and check the arguments of `useState` and of `useAsyncData` / `useLazyAsyncData`. Every adapter calls them first and passes its own `(...args)` through, so the forms are not read again in an adapter. `stateArguments` takes `(key, init?)` or `(stateKey)` and throws `useState() needs a key: useState("name", init) or useState(defineState("name", init))` for anything else. `asyncDataArguments(name, args, isKey?)` returns `[first, second, options]` as `(key | getter, handler, options)` or `(handler, input, options)`, and throws `<name>() needs a key when its first argument is not a handler: <name>("name", fn)` when the first argument is neither a handler (`isHandlerReference`), a string, a getter followed by a function, nor a key `isKey` names (`@hamur/adapter-vue` passes `isRef`).
