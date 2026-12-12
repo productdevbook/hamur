@@ -47,6 +47,10 @@ None. Name it with `--preset`, `preset` in the config or `HAMUR_PRESET`; no envi
 
 No `hamur deploy` command: it exits 1 for this preset. Run `node .output/server/index.mjs` on the host, or build an image with [`hamur build --docker`](/deploy/platforms/docker). The preview command of the preset, which `hamur preview` runs or prints, is `node .output/server/index.mjs`.
 
+### Source maps
+
+Unset, the preset writes no server maps: Node reads none it is not told to. `build.sourcemap: { server: "linked" }` writes them, without sources, and the entry then calls `process.setSourceMapsEnabled(true)` as its first statement, so a stack logged from your handlers names `server/<file>.ts:<line>` and not `chunks/<hash>.mjs`. The key alone is enough. Node reads a map when the first stack trace is formatted and only the maps of the modules on that stack; the start does not change, and the memory held after the first logged stack grows by 17.5 MB on a large app (`apps/ui`) to 35 MB on a small one whose entry holds react-dom (`react-basic`), measured on Node 24. `serverSources: true` adds the source text to the maps and makes them about four times larger. `"external"` writes the maps without a comment to follow, so it does not turn the call on. `NODE_OPTIONS=--enable-source-maps` keeps working for a host that does not start Hamur's entry, and maps nothing when no map was written. The same holds on the other presets that run on Node: `node-middleware`, `iis-node`, `iis-handler`, `azure-swa`, `azure-functions` and `firebase-app-hosting`.
+
 ### Limits
 
 - Runs: WebSockets and `server.syncedState`, streamed answers, `server.metrics`, private `app/env.ts` entries read at run time.

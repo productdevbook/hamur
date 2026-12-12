@@ -1809,6 +1809,7 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
     const socket = socketEntry(hamur, entryOf(view))
     const seeds = ISR_SEED_PRESETS.has(runtimeName(options.preset)) && hasIsrRule(hamur.routeRules)
     return [
+      ...(edge ? [] : ["if (import.meta.sourcemaps && !process.versions.bun) process.setSourceMapsEnabled(true);"]),
       `import ${q(APP_SIDE)};`,
       ...mcpImport(hamur),
       ...(preset.runtimeEnv ? [`import ${q(preset.runtimeEnv)};`] : []),

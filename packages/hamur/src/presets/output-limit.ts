@@ -23,14 +23,14 @@ interface Measured {
   bytes: number
 }
 
-async function measureDir(dir: string, root: string, measure: PresetLimits["measure"]): Promise<Measured[]> {
+async function measureDir(dir: string, root: string, limits: PresetLimits): Promise<Measured[]> {
   const entries = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => [])
-  const files = entries.filter((entry) => entry.isFile() && !entry.name.endsWith(".map"))
+  const files = entries.filter((entry) => entry.isFile() && (limits.mapsCounted || !entry.name.endsWith(".map")))
   return Promise.all(
     files.map(async (entry) => {
       const path = join(entry.parentPath, entry.name)
       const bytes =
-        measure === "raw"
+        limits.measure === "raw"
           ? (await stat(path)).size
           : gzipBytes((await Bun.file(path).bytes()) as Uint8Array<ArrayBuffer>).length
       return { file: relative(root, path).split(sep).join("/"), bytes }
@@ -38,7 +38,7 @@ async function measureDir(dir: string, root: string, measure: PresetLimits["meas
   )
 }
 
-/** The warning for a server output over the preset's limit, or `undefined`; the files are `server/` and, where the server answers them, `public/`, without source maps. */
+/** The warning for a server output over the preset's limit, or `undefined`; the files are `server/` and, where the server answers them, `public/`, with the source maps where `limits.mapsCounted` is true and without them where it is false. */
 export async function outputLimitWarning(
   preset: Pick<Preset, "name" | "limits" | "serveStatic">,
   outputDir: string,
@@ -46,9 +46,7 @@ export async function outputLimitWarning(
   const { limits } = preset
   if (!limits) return undefined
   const dirs = preset.serveStatic ? ["server", "public"] : ["server"]
-  const files = (
-    await Promise.all(dirs.map((dir) => measureDir(join(outputDir, dir), outputDir, limits.measure)))
-  ).flat()
+  const files = (await Promise.all(dirs.map((dir) => measureDir(join(outputDir, dir), outputDir, limits)))).flat()
   const total = files.reduce((sum, file) => sum + file.bytes, 0)
   if (total <= limits.serverBytes) return undefined
   const largest = files

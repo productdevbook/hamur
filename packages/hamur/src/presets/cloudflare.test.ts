@@ -2314,11 +2314,12 @@ describe("source maps over what Cloudflare takes", () => {
   const wrangler = async () =>
     (await Bun.file(join(app.root, ".output/wrangler.json")).json()) as Record<string, unknown>
 
-  async function rebuild(mapMiB: number): Promise<string[]> {
+  async function rebuild(mapMiB: number, build_?: HamurConfig["build"]): Promise<string[]> {
     const lines: string[] = []
     const warn = console.warn
     console.warn = (line: string) => void lines.push(line)
     const overrides: HamurConfig = {
+      ...(build_ ? { build: build_ } : {}),
       hooks: {
         "prerender:done": async () => {
           await Bun.write(join(app.root, ".output/server/index.mjs.map"), new Uint8Array(mapMiB * 1024 * 1024))
@@ -2350,6 +2351,29 @@ describe("source maps over what Cloudflare takes", () => {
     expect(rest).toEqual([])
     expect(warning).toContain("The server source maps are 61 MiB encoded, over the 60 MiB Cloudflare takes")
     expect((await wrangler()).upload_source_maps).toBe(false)
+  }, 120_000)
+
+  test("maps over the limit that hold the sources name serverSources, and the default's do not", async () => {
+    const [withSources] = await rebuild(61, { sourcemap: { serverSources: true } })
+    expect(withSources).toContain("The maps hold the sources of your files: set build.sourcemap.serverSources to false")
+    const [without] = await rebuild(61)
+    expect(without).toContain('Set build.sourcemap.server to "none" to stop writing them')
+    expect(without).not.toContain("serverSources")
+  }, 120_000)
+
+  test('build.sourcemap.server "none" writes no map and no upload_source_maps', async () => {
+    const lines: string[] = []
+    const warn = console.warn
+    console.warn = (line: string) => void lines.push(line)
+    try {
+      await build(await createContext({ rootDir: app.root, overrides: { build: { sourcemap: { server: "none" } } } }))
+    } finally {
+      console.warn = warn
+    }
+    expect(lines.filter((line) => line.includes("HAMUR_W2123"))).toEqual([])
+    expect(await wrangler()).not.toHaveProperty("upload_source_maps")
+    const files = (await readdir(join(app.root, ".output/server"), { recursive: true })).map(String)
+    expect(files.filter((file) => file.endsWith(".map"))).toEqual([])
   }, 120_000)
 
   test("maps under the limit leave upload_source_maps to wrangler", async () => {

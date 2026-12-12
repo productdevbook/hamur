@@ -33,7 +33,12 @@ async function output(files: Record<string, string | Uint8Array>): Promise<strin
   return dir
 }
 
-const limits = (serverBytes: number, measure: "raw" | "gzip" = "raw") => ({ serverBytes, measure, source: SOURCE })
+const limits = (serverBytes: number, measure: "raw" | "gzip" = "raw", mapsCounted = false) => ({
+  serverBytes,
+  measure,
+  mapsCounted,
+  source: SOURCE,
+})
 const noise = (length: number) => crypto.getRandomValues(new Uint8Array(length))
 
 describe("outputLimitWarning", () => {
@@ -54,13 +59,33 @@ describe("outputLimitWarning", () => {
     )
   })
 
-  test("an output at the limit, source maps and a preset without limits do not warn", async () => {
+  test("an output at the limit, source maps the preset leaves out and a preset without limits do not warn", async () => {
     const dir = await output({
       "server/index.mjs": new Uint8Array(MIB),
       "server/index.mjs.map": new Uint8Array(5 * MIB),
     })
     expect(await outputLimitWarning({ name: "small", limits: limits(MIB), serveStatic: false }, dir)).toBeUndefined()
     expect(await outputLimitWarning({ name: "small", serveStatic: false }, dir)).toBeUndefined()
+  })
+
+  test("a preset that counts source maps warns for a map the same output passes without", async () => {
+    const dir = await output({
+      "server/index.mjs": new Uint8Array(MIB),
+      "server/index.mjs.map": new Uint8Array(MIB),
+    })
+    const named = (name: string, mapsCounted: boolean) => ({
+      name,
+      limits: limits(MIB + 1024, "raw", mapsCounted),
+      serveStatic: false,
+    })
+    expect(await outputLimitWarning(named("aws-lambda", true), dir)).toContain("The server output is 2 MiB")
+    expect(await outputLimitWarning(named("cloudflare", false), dir)).toBeUndefined()
+    const lambda = PRESETS.find((preset) => preset.name === "aws-lambda")!
+    const cloudflare = PRESETS.find((preset) => preset.name === "cloudflare")!
+    expect(lambda.limits?.mapsCounted).toBe(true)
+    expect(cloudflare.limits?.mapsCounted).toBe(false)
+    for (const preset of PRESETS.filter((preset) => preset.limits && preset.name !== "cloudflare"))
+      expect(preset.limits?.mapsCounted, preset.name).toBe(true)
   })
 
   test("a gzip limit counts the compressed size of each file, not the raw size", async () => {
@@ -84,10 +109,20 @@ describe("outputLimitWarning", () => {
 })
 
 describe("limits on a preset", () => {
-  test("a limits that is not { serverBytes, measure, source } breaks the preset contract", () => {
+  test("a limits that is not { serverBytes, measure, mapsCounted, source } breaks the preset contract", () => {
     const base = PRESETS.find((preset) => preset.name === "bun")!
-    for (const bad of [null, {}, limits(0), limits(-1), { ...limits(1), measure: "zip" }, { ...limits(1), source: "" }])
-      expect(presetProblem({ ...base, limits: bad })).toContain("limits must be { serverBytes, measure, source }")
+    for (const bad of [
+      null,
+      {},
+      limits(0),
+      limits(-1),
+      { ...limits(1), measure: "zip" },
+      { ...limits(1), source: "" },
+      { ...limits(1), mapsCounted: undefined },
+    ])
+      expect(presetProblem({ ...base, limits: bad })).toContain(
+        "limits must be { serverBytes, measure, mapsCounted, source }",
+      )
     expect(presetProblem({ ...base, limits: limits(1) })).toBeUndefined()
   })
 
@@ -136,7 +171,7 @@ export default definePreset({
   ownsProcess: true,
   entry: fileURLToPath(new URL("../node_modules/hamur/src/presets/bun.ts", import.meta.url)),
   serveStatic: false,
-  limits: { serverBytes: ${serverBytes}, measure: "raw", source: ${JSON.stringify(SOURCE)} },
+  limits: { serverBytes: ${serverBytes}, measure: "raw", mapsCounted: true, source: ${JSON.stringify(SOURCE)} },
   features: { websockets: "unsupported", pubsub: "unsupported", streaming: "stable", metrics: "unsupported", imageTransforms: "unsupported", envSecrets: "stable", durableObjects: "unsupported" },
 });
 `
@@ -188,7 +223,12 @@ describe("the vercel runtime", () => {
   test("an Edge Function is measured against the Hobby plan's gzip limit, a Node function against its own", () => {
     expect(outputLimitOf({ preset: "vercel", vercel: { runtime: "edge" } } as never)).toEqual({
       name: "vercel (Edge Function, Hobby plan)",
-      limits: { serverBytes: MIB, measure: "gzip", source: "https://vercel.com/docs/functions/runtimes/edge" },
+      limits: {
+        serverBytes: MIB,
+        measure: "gzip",
+        mapsCounted: true,
+        source: "https://vercel.com/docs/functions/runtimes/edge",
+      },
     })
     for (const vercel of [{ runtime: "node" }, { runtime: "bun" }, undefined])
       expect(outputLimitOf({ preset: "vercel", vercel } as never)).toEqual({

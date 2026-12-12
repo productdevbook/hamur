@@ -181,24 +181,61 @@ describe("vercel edge", () => {
     }
   }, 60_000)
 
-  test('build.sourcemap "linked" writes no server map for either bundle on vercel: the function is copied without them', async () => {
+  const mapsOf = async (dir: string) =>
+    (await readdir(dir, { recursive: true }))
+      .map(String)
+      .filter((file) => file.endsWith(".map"))
+      .toSorted()
+
+  async function dangling(dir: string): Promise<string[]> {
+    const found: string[] = []
+    for (const file of (await readdir(dir, { recursive: true })).map(String).filter((name) => name.endsWith(".mjs"))) {
+      const text = await Bun.file(join(dir, file)).text()
+      for (const [, name] of text.matchAll(/\/\/# sourceMappingURL=(\S+)/g))
+        if (!(await Bun.file(join(dir, file, "..", name!)).exists())) found.push(`${file} -> ${name}`)
+    }
+    return found
+  }
+
+  test('build.sourcemap "linked" copies the node function with its maps and writes none for the edge bundle', async () => {
     const app = await built(
       `preset: "vercel", build: { sourcemap: "linked" }, routeRules: { "/api/**": { function: { runtime: "edge" } } }`,
     )
     try {
-      for (const dir of [".output/server", ".output/server-edge", ".vercel/output/functions"]) {
-        const files = (await readdir(join(app.root, dir), { recursive: true })).map(String)
-        expect(
-          files.filter((file) => file.endsWith(".map")),
-          dir,
-        ).toEqual([])
-        for (const file of files.filter((name) => name.endsWith(".mjs")))
-          expect(await Bun.file(join(app.root, dir, file)).text(), `${dir}/${file}`).not.toContain("sourceMappingURL=")
-      }
+      const written = await mapsOf(join(app.root, ".output/server"))
+      expect(written.length).toBeGreaterThan(0)
+      const functions = join(app.root, ".vercel/output/functions")
+      expect(await mapsOf(join(functions, "__hamur.func"))).toEqual(written)
+      expect(await mapsOf(join(app.root, ".output/server-edge"))).toEqual([])
+      expect(await Bun.file(join(app.root, ".output/server/index.mjs")).text()).toContain("setSourceMapsEnabled")
+      expect(await Bun.file(join(app.root, ".output/server-edge/index.mjs")).text()).not.toContain(
+        "setSourceMapsEnabled",
+      )
+      const second = (await readdir(functions)).find((name) => /^__hamur-[0-9a-f]{8}\.func$/.test(name))!
+      expect(await mapsOf(join(functions, second))).toEqual([])
+      for (const dir of [join(app.root, ".output/server"), join(app.root, ".output/server-edge"), functions])
+        expect(await dangling(dir), dir).toEqual([])
     } finally {
       await app.cleanup()
     }
   }, 60_000)
+
+  test("the bun runtime copies its maps, the edge runtime writes none, and an unset key writes none", async () => {
+    for (const [config, copied] of [
+      [`vercel: { runtime: "bun" }, build: { sourcemap: { server: "linked" } }`, true],
+      [`vercel: { runtime: "edge" }, build: { sourcemap: { server: "linked" } }`, false],
+      [`vercel: { runtime: "node" }`, false],
+    ] as const) {
+      const app = await built(`preset: "vercel", ${config}`)
+      try {
+        const func = join(app.root, ".vercel/output/functions/__hamur.func")
+        expect((await mapsOf(func)).length > 0, config).toBe(copied)
+        expect(await dangling(func), config).toEqual([])
+      } finally {
+        await app.cleanup()
+      }
+    }
+  }, 120_000)
 
   test("bun- and node-only storage drivers, queues and isr rules are refused with the edge runtime", async () => {
     const refused = async (config: string, message: string) => {

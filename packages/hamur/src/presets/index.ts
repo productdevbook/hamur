@@ -109,6 +109,8 @@ export interface PresetLimits {
   serverBytes: number
   /** "raw" sums the file sizes, "gzip" the gzip size of each file. */
   measure: "raw" | "gzip"
+  /** True counts the `.map` files in the size; false where the platform keeps them out of the limit (Cloudflare uploads them apart from the Worker). */
+  mapsCounted: boolean
   /** The platform's page that states the limit. */
   source: string
 }
@@ -234,6 +236,9 @@ const SERVER_MAPS_ON: ServerSourcemap = { default: "linked", ships: true }
 const SERVER_MAPS_OFF: ServerSourcemap = { default: "none", ships: true }
 /** A preset whose deployed output holds no server maps: the platform's copy leaves them out, or no server is deployed. */
 const SERVER_MAPS_NONE: ServerSourcemap = { default: "none", ships: false }
+/** The Edge Function bundle writes no map; the Node and Bun functions are copied with the maps the build wrote. */
+const VERCEL_MAPS = (options: ResolvedConfig): ServerSourcemap =>
+  options.vercel?.runtime === "edge" ? SERVER_MAPS_NONE : SERVER_MAPS_OFF
 
 const BUILT_IN: PresetInput[] = [
   {
@@ -290,9 +295,14 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: VERCEL,
-    serverSourcemap: SERVER_MAPS_NONE,
+    serverSourcemap: VERCEL_MAPS,
     cdnTagHeader: "vercel-cache-tag",
-    limits: { serverBytes: 250 * MIB, measure: "raw", source: "https://vercel.com/docs/functions/limitations" },
+    limits: {
+      serverBytes: 250 * MIB,
+      measure: "raw",
+      mapsCounted: true,
+      source: "https://vercel.com/docs/functions/limitations",
+    },
     finalize: finalizeVercel,
     deploy: VERCEL_DEPLOY,
     preview: "vercel deploy --prebuilt",
@@ -363,7 +373,12 @@ const BUILT_IN: PresetInput[] = [
     serveStatic: false,
     features: row("- - S - - E -", "netlify"),
     serverSourcemap: SERVER_MAPS_NONE,
-    limits: { serverBytes: 20 * MIB, measure: "gzip", source: "https://docs.netlify.com/build/edge-functions/limits/" },
+    limits: {
+      serverBytes: 20 * MIB,
+      measure: "gzip",
+      mapsCounted: true,
+      source: "https://docs.netlify.com/build/edge-functions/limits/",
+    },
     finalize: finalizeNetlifyEdge,
     deploy: NETLIFY_DEPLOY,
     preview: "netlify dev --dir dist",
@@ -384,6 +399,7 @@ const BUILT_IN: PresetInput[] = [
     limits: {
       serverBytes: 64 * MIB,
       measure: "raw",
+      mapsCounted: false,
       source: "https://developers.cloudflare.com/workers/platform/limits/",
     },
     finalize: finalizeCloudflare,
@@ -484,6 +500,7 @@ const BUILT_IN: PresetInput[] = [
     limits: {
       serverBytes: 250 * MIB,
       measure: "raw",
+      mapsCounted: true,
       source: "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
     },
     finalize: finalizeAwsLambda,
@@ -503,6 +520,7 @@ const BUILT_IN: PresetInput[] = [
     limits: {
       serverBytes: 50 * MIB,
       measure: "gzip",
+      mapsCounted: true,
       source: "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
     },
     finalize: finalizeLambdaEdge,
@@ -522,6 +540,7 @@ const BUILT_IN: PresetInput[] = [
     limits: {
       serverBytes: 220 * MIB,
       measure: "raw",
+      mapsCounted: true,
       source: "https://docs.aws.amazon.com/amplify/hosting/userguide/ssr-deployment-specification.html",
     },
     finalize: finalizeAwsAmplify,
@@ -795,7 +814,12 @@ export function serverTargetOf(options: Pick<ResolvedConfig, "preset" | "vercel"
 
 const VERCEL_EDGE_LIMITS = {
   name: "vercel (Edge Function, Hobby plan)",
-  limits: { serverBytes: 1 * MIB, measure: "gzip", source: "https://vercel.com/docs/functions/runtimes/edge" },
+  limits: {
+    serverBytes: 1 * MIB,
+    measure: "gzip",
+    mapsCounted: true,
+    source: "https://vercel.com/docs/functions/runtimes/edge",
+  },
 } as const satisfies Pick<Preset, "name" | "limits">
 
 /** The name and size limit the build measures the server output against; `vercel.runtime: "edge"` is an Edge Function, which takes far less than the Node and Bun function the preset states. */

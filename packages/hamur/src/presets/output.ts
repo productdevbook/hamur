@@ -11,6 +11,7 @@ import { scheduledTaskTable } from "../build/tasks.ts"
 import { parseCron } from "../server/cron.ts"
 import { hasCopiedServerAssets } from "../build/server-assets.ts"
 import { assetsPath } from "../build/shared.ts"
+import { resolveSourcemap } from "../build/sourcemap.ts"
 import { platformQueue, queueBinding } from "../build/tasks.ts"
 import { buildLogger } from "../log/index.ts"
 import { checkPlatformServed, rateLimitInMemory, warnPlatformLimits } from "./access-rules.ts"
@@ -837,7 +838,10 @@ export async function finalizeCloudflare(hamur: HamurContext): Promise<void> {
   for (const warning of warnings) buildLogger("hamur").warn(warning)
   const mapWarning =
     own.upload_source_maps === undefined
-      ? await sourceMapLimitWarning(join(hamur.options.outputDir, "server"))
+      ? await sourceMapLimitWarning(
+          join(hamur.options.outputDir, "server"),
+          resolveSourcemap(hamur.options).serverSources,
+        )
       : undefined
   if (mapWarning) buildLogger("hamur").warn(mapWarning)
   const config = {
@@ -1363,7 +1367,7 @@ export async function finalizeVercel(hamur: HamurContext): Promise<void> {
   const server = join(hamur.options.outputDir, "server")
   await cp(server, func, {
     recursive: true,
-    filter: (source) => !source.endsWith(".map") && relative(server, source) !== "isr",
+    filter: (source) => relative(server, source) !== "isr",
   })
   await Bun.write(join(func, "package.json"), `${JSON.stringify({ type: "module" }, null, 2)}\n`)
   const onEdge = hamur.options.vercel.runtime === "edge"
