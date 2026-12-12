@@ -11,7 +11,7 @@
 import { Button } from '@hamur/ui-react/button'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useData, useHead, useRouter } from '@hamur/adapter-react'
-import { highlightPage } from '#server'
+import { $fetch } from 'hamur/app'
 import { GITHUB_URL } from '../../../../ui-showcase/src/layout'
 import { forCopy, frameworks } from '../../../../ui-showcase/src/site'
 import { isWeb, type DocsFramework } from '../../lib/web'
@@ -40,7 +40,7 @@ import { pageMarkdown } from '../../lib/export'
 import { NAMED_SCOPE, anatomyCode, markupLang, named } from '../../lib/live'
 import { blocksOf, inline, listOf, plain } from '../../lib/md'
 import { ctxOf } from '../../lib/model'
-import { pageOf } from '../../lib/pages'
+import { codeURL, pageOf } from '../../lib/pages'
 import {
   a11yRows,
   exampleTabs,
@@ -101,7 +101,7 @@ function Moved({ to }: { to: Redirect }) {
 
 /**
  * The page's highlighted code in `framework`: what the load sent, or, after the framework tab
- * chose another, what the server answers; the plain code shows until then.
+ * chose another, its file (`codeURL`); the plain code shows until then.
  */
 function useHighlights(page: DocsPageData, framework: string) {
   const key = `${page.id}/${framework}`
@@ -110,7 +110,7 @@ function useHighlights(page: DocsPageData, framework: string) {
   useEffect(() => {
     if (sent) return
     let live = true
-    highlightPage({ id: page.id, framework })
+    $fetch<Record<string, string>>(codeURL(page.id, framework))
       .then((html) => live && setFetched({ key, html }))
       .catch(() => {})
     return () => {
