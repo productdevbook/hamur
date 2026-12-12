@@ -11,15 +11,13 @@ import {
   type HamurContext,
 } from "hamur/kit"
 import type { ResolvedNotificationsOptions } from "../options.ts"
+import { COLUMNS } from "../table.ts"
 import type { NotificationChannel } from "../types.ts"
 import { notificationTypes, readNotifications, scanNotifications, type NotificationRecord } from "./scan.ts"
 
 const SERVER = "@hamur/notifications/server"
 /** The presets that publish; `hamur dev` runs on Bun whatever the preset. */
 const PUBLISH = new Set(["bun", "node", "cloudflare"])
-
-/** The columns of the app's table. */
-const COLUMNS = ["id", "recipient_type", "recipient_id", "notification", "data", "read_at", "created_at"]
 
 type TableProblem = (
   hamur: HamurContext,

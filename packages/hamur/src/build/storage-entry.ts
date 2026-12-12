@@ -6,7 +6,7 @@ import type { StorageMount } from "../config/types.ts"
 import { driverLabel, builtInName, driverFile, mountLayers, isStorageMount } from "../storage/built-in.ts"
 import { isPlainObject } from "../shared/merge.ts"
 import { readsEnv } from "../server/storage/secrets.ts"
-import { declaresKvNamespace } from "../presets/output.ts"
+import { declaresKvNamespace } from "../presets/cloudflare-output.ts"
 import { TASK } from "./module-parts.ts"
 
 const q = JSON.stringify

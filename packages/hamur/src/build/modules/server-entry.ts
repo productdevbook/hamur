@@ -17,7 +17,7 @@ import {
 } from "../../presets/index.ts"
 import { sharedClientFiles } from "../../presets/static-routes.ts"
 import { assetsPath } from "../shared.ts"
-import { usesSocketObject, usesAssetsBinding } from "../../presets/output.ts"
+import { usesSocketObject, usesAssetsBinding } from "../../presets/cloudflare-output.ts"
 import { kitState } from "../../kit/context.ts"
 import { ENV_SOURCE, envEntryImports, envOption } from "../env.ts"
 import { SERVER_COMPONENTS_MODULE } from "../import-guard.ts"

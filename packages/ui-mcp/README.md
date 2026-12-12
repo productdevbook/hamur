@@ -34,7 +34,7 @@ cd packages/ui-mcp && bun run build              # dist/: bin.js (SDK bundled), 
 cd dist && npm pack                           # the tarball `npx` starts from
 ```
 
-Client config, from a packed tarball: `{ "command": "npx", "args": ["-y", "./hamur-ui-mcp-0.2.0.tgz"] }`
+Client config, from a packed tarball: `{ "command": "npx", "args": ["-y", "./hamur-ui-mcp-0.3.0.tgz"] }`
 (from npm, `npx @hamur/ui-mcp`). `HAMUR_MCP_DATA=<dir>` points at a folder with `docs/` and
 `content/` instead of the bundled data.
 

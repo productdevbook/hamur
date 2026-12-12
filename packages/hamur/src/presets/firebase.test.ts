@@ -8,7 +8,7 @@ import { loadConfig } from "../config/load.ts"
 import { validateConfig } from "../config/validate.ts"
 import { addBuildLogSink, type LogRecord } from "../log/index.ts"
 import { getPreset, runtimeName, selectPreset } from "./index.ts"
-import { yamlLines } from "./output.ts"
+import { yamlLines } from "./firebase-output.ts"
 import hamurPackage from "../../package.json" with { type: "json" }
 
 const FILES = {

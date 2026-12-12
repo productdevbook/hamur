@@ -4,7 +4,7 @@ import type { HamurContext } from "../build/context.ts"
 import { doorTable, serverRootOrder } from "../build/functions.ts"
 import { buildLogger } from "../log/index.ts"
 import { prerenderedPaths } from "./access-rules.ts"
-import { writeRuleFiles } from "./output.ts"
+import { writeRuleFiles } from "./rule-files.ts"
 import {
   createRouteRules,
   hasConstraint,

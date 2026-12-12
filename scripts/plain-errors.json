@@ -1653,6 +1653,40 @@
       "reason": "unreviewed"
     }
   ],
+  "packages/hamur/src/presets/cloudflare-output.ts": [
+    {
+      "message": "`compatibility_date ${JSON.stringify(given)} in wrangler.json is not a YYYY-MM-DD date`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`tasks.queue.name is ${JSON.stringify(queue.name)}, but the app's wrangler config sends the ${binding} producer to queue ${JSON.stringify(declared.queue)}; set tasks.queue.name to the same queue, or remove that producer`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`tasks.queue.binding ${JSON.stringify(binding)} is already the ${taken} binding of the app's wrangler config; set tasks.queue.binding to another name`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`defineServer exports ${JSON.stringify(name)} needs the binding ${binding}, which the app's wrangler config uses for another binding; bind the class in durable_objects yourself`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`defineServer exports ${JSON.stringify(name)} is a Durable Object with no migration in the app's wrangler config; add { \"tag\": \"<tag>\", \"new_sqlite_classes\": [${JSON.stringify(name)}] } to migrations`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`the binding ${SOCKET_BINDING} of the ${SOCKET_CLASS} object is taken by the app's wrangler config; rename the app's binding`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`the ${SOCKET_CLASS} object has no migration in the app's wrangler config, which declares its own; add { \"tag\": \"${SOCKET_MIGRATION}\", \"new_sqlite_classes\": [\"${SOCKET_CLASS}\"] } to migrations in its deploy order`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${source} pattern ${JSON.stringify(path)} excludes paths that route rule ${JSON.stringify(pattern)} protects with ${open.join(\" and \")}, which Cloudflare would then serve without the worker; narrow the pattern, or set ${open[0]}: false on that path`",
+      "reason": "unreviewed"
+    }
+  ],
   "packages/hamur/src/presets/cloudflare.ts": [
     {
       "message": "WebSocketPair is not defined: cloudflare WebSockets run in workerd only",
@@ -1729,6 +1763,12 @@
       "reason": "unreviewed"
     }
   ],
+  "packages/hamur/src/presets/netlify-output.ts": [
+    {
+      "message": "`${relative(hamur.options.rootDir, path)} is not a JSON object; fix or remove it so the build can add its images settings`",
+      "reason": "unreviewed"
+    }
+  ],
   "packages/hamur/src/presets/netlify.ts": [
     {
       "message": "`scheduledTasks has no expression number ${index}`",
@@ -1744,64 +1784,6 @@
   "packages/hamur/src/presets/node-ws.ts": [
     {
       "message": "WebSocket close reason must be 123 bytes or fewer",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/presets/output.ts": [
-    {
-      "message": "`compatibility_date ${JSON.stringify(given)} in wrangler.json is not a YYYY-MM-DD date`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`tasks.queue.name is ${JSON.stringify(queue.name)}, but the app's wrangler config sends the ${binding} producer to queue ${JSON.stringify(declared.queue)}; set tasks.queue.name to the same queue, or remove that producer`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`tasks.queue.binding ${JSON.stringify(binding)} is already the ${taken} binding of the app's wrangler config; set tasks.queue.binding to another name`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`defineServer exports ${JSON.stringify(name)} needs the binding ${binding}, which the app's wrangler config uses for another binding; bind the class in durable_objects yourself`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`defineServer exports ${JSON.stringify(name)} is a Durable Object with no migration in the app's wrangler config; add { \"tag\": \"<tag>\", \"new_sqlite_classes\": [${JSON.stringify(name)}] } to migrations`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`the binding ${SOCKET_BINDING} of the ${SOCKET_CLASS} object is taken by the app's wrangler config; rename the app's binding`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`the ${SOCKET_CLASS} object has no migration in the app's wrangler config, which declares its own; add { \"tag\": \"${SOCKET_MIGRATION}\", \"new_sqlite_classes\": [\"${SOCKET_CLASS}\"] } to migrations in its deploy order`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${source} pattern ${JSON.stringify(path)} excludes paths that route rule ${JSON.stringify(pattern)} protects with ${open.join(\" and \")}, which Cloudflare would then serve without the worker; narrow the pattern, or set ${open[0]}: false on that path`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "kind === \"Redirect\" ? `Redirect target ${JSON.stringify(to)} starts with **, so the request would choose the target; put a path or host before **` : `Proxy target ${JSON.stringify(to)} starts with **, so the request would choose the upstream; put a host before **`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Route rule ${what} ${JSON.stringify(text)} cannot contain a line break`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Route rule pattern ${JSON.stringify(pattern)} cannot contain whitespace for _headers/_redirects`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Route rule ${redirect.status === 200 ? \"rewrite\" : \"redirect\"} ${JSON.stringify(redirect.to)} cannot contain whitespace for _redirects`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`redirects: ${JSON.stringify(text)} cannot contain whitespace for _redirects`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${relative(hamur.options.rootDir, path)} is not a JSON object; fix or remove it so the build can add its images settings`",
       "reason": "unreviewed"
     }
   ],
@@ -1833,9 +1815,33 @@
       "reason": "unreviewed"
     }
   ],
+  "packages/hamur/src/presets/rule-files.ts": [
+    {
+      "message": "`Route rule ${what} ${JSON.stringify(text)} cannot contain a line break`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Route rule pattern ${JSON.stringify(pattern)} cannot contain whitespace for _headers/_redirects`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Route rule ${redirect.status === 200 ? \"rewrite\" : \"redirect\"} ${JSON.stringify(redirect.to)} cannot contain whitespace for _redirects`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`redirects: ${JSON.stringify(text)} cannot contain whitespace for _redirects`",
+      "reason": "unreviewed"
+    }
+  ],
   "packages/hamur/src/presets/vercel-isr.ts": [
     {
       "message": "`HAMUR_ISR_BYPASS_TOKEN must be at least 32 characters (got ${given.length})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/presets/vercel-output.ts": [
+    {
+      "message": "kind === \"Redirect\" ? `Redirect target ${JSON.stringify(to)} starts with **, so the request would choose the target; put a path or host before **` : `Proxy target ${JSON.stringify(to)} starts with **, so the request would choose the upstream; put a host before **`",
       "reason": "unreviewed"
     }
   ],
@@ -3983,7 +3989,7 @@
   ],
   "packages/i18n/src/runtime/catalog-server.ts": [
     {
-      "message": "the file of i18n.catalog must export default defineCatalog({ \u2026 })",
+      "message": "the file of i18n.catalog must export default defineCatalog({ … })",
       "reason": "unreviewed"
     }
   ],

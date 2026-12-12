@@ -80,7 +80,7 @@ Another agent that loads skills from a folder takes the same directory in its ow
 
 ## The dev MCP endpoint
 
-While `hamur dev` runs, it answers MCP at `POST <app.baseURL>_hamur/dev/mcp`, so an agent asks the running app what went wrong. Its seven tools, their inputs and the rule that guards the endpoint are in [Dev server](/dev-server#the-dev-mcp-endpoint-for-coding-agents): `get_errors`, `get_logs`, `get_routes`, `get_page`, `compile_route`, `get_config` and `get_handlers`. `devServer.mcp: false` turns it off.
+While `hamur dev` runs, it answers MCP at `POST <app.baseURL>_hamur/dev/mcp`, so an agent asks the running app what went wrong. Its tools, their inputs and the rule that guards the endpoint are in [Dev server](/dev-server#the-dev-mcp-endpoint-for-coding-agents). `devServer.mcp: false` turns it off.
 
 An agent starts the server, finds it and stops it with the dev commands. `--background` starts the server detached, waits until it serves and prints the `Local:` URL, the dev MCP URL and the log file `.hamur/dev.log`.
 
