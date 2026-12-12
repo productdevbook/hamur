@@ -1,6 +1,6 @@
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import type { AvatarApi } from '@hamur/ui-dom/avatar'
-import { SERVER } from '@hamur/ui-dom/server-dom'
+import { SERVER } from '@hamur/ui-dom/server-base'
 import type { PartHooks } from './primitive'
 
 interface Mounted {

@@ -34,7 +34,7 @@ import type {
 } from '@hamur/ui-core/primitive/index'
 import { bindPart, capabilitySlots, joinIds, register } from '@hamur/ui-dom/primitive/index'
 import { ELEMENT_PREFIX } from './prefix'
-import { HTMLBase, SERVER, adoptAttributes, defineServerElement } from '@hamur/ui-dom/server-dom'
+import { HTMLBase, SERVER, adoptAttributes, defineServerElement } from '@hamur/ui-dom/server-base'
 import { targetsOf, type Unbind } from '@hamur/ui-dom/primitive/index'
 import { isTextControl, writeAttributes } from '@hamur/ui-dom/primitive/attributes'
 import type { FormControl } from './form'

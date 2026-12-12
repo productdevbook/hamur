@@ -1,4 +1,4 @@
-import { AUTHOR_LABELS } from '@hamur/ui-dom/server-dom'
+import { AUTHOR_LABELS } from '@hamur/ui-dom/server-base'
 import { writtenOf } from './primitive'
 import type { PartHooks } from './primitive'
 
