@@ -146,7 +146,7 @@ import {
 import { deferredEntries } from "../shared/deferred.ts"
 import { restoreOnce } from "../app/once.ts"
 import { timed } from "../app/timing.ts"
-import { appTarget, isExternal, setLinkProtocols, stripBase } from "../shared/url.ts"
+import { appTarget, isExternal, setLinkProtocols, stripBase, type TrailingSlash } from "../shared/url.ts"
 import { markBrowserApp } from "../adapter/instance.ts"
 import { spaLoaderId } from "../shared/spa-loader.ts"
 import type { createRouteDiscovery } from "../app/route-manifest.ts"
@@ -185,7 +185,7 @@ export interface ClientOptions {
   routeAnnouncer?: AppConfigs["routeAnnouncer"]
   /** Config `app.link`. */
   link?: AppConfigs["link"]
-  trailingSlash?: "ignore" | "redirect" | "always" | "strict"
+  trailingSlash?: TrailingSlash
   /** Config `app.caseSensitive`. */
   caseSensitive?: boolean
   /** The hash history of `app.history: "hash"`; the browser's without it. */

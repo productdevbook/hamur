@@ -2,9 +2,7 @@ import { diagnostic } from "../shared/diagnostic-link.ts"
 import { suggest } from "../shared/suggest.ts"
 import { BUN_LOADER_EXTENSIONS } from "../shared/bun-loaders.ts"
 import { APP_ID_PATTERN } from "../shared/app-id.ts"
-import { cdnURLError, cdnURLOf, originError } from "../shared/public-url.ts"
 import { siteOrigin, tenantHost } from "../shared/site.ts"
-import { isViewTransitionType } from "../app/view-transition-option.ts"
 import type { HamurHooks } from "../build/context.ts"
 import type { HamurConfig, HamurFutureFlags, StorageMount } from "./types.ts"
 import { importName } from "./imports.ts"
@@ -34,6 +32,8 @@ import {
 import { isHydrationMismatchMode } from "../shared/hydration.ts"
 import { SERVER_BUNDLE_ID } from "../build/server-bundles.ts"
 import { THEME_NAMES } from "../markdown/highlight/themes.ts"
+import { checkBoolean, isInteger, isObject, list, show } from "./checks.ts"
+import { APP_CONFIG, sectionProblems } from "./schema.ts"
 
 /** The top-level keys of `HamurConfig`; a module's `configKey` is the only other key that does not warn. */
 export const CONFIG_KEYS = [
@@ -353,18 +353,8 @@ const CODINGS = ["gzip", "brotli", "zstd"]
 const PASSWORD_ALGORITHMS = ["pbkdf2-sha256", "argon2id"]
 const SOURCEMAPS = ["none", "linked", "external"]
 const SOURCEMAP_KEYS = ["client", "server", "serverSources"]
-const TRAILING_SLASH = ["ignore", "redirect", "always", "strict"]
-const HISTORIES = ["browser", "hash"]
 const CLIENT_BUNDLES = ["split", "single", "inline"]
-const NOT_FOUND_MODES = ["root", "fuzzy"]
-const ROUTE_DISCOVERIES = ["initial", "lazy"]
-const ANNOUNCER_POLITENESS = ["polite", "assertive", "off"]
-const NAVIGATION_FOCUS = ["heading", "root", "none"]
-const EAGERNESS = ["conservative", "moderate", "eager", "immediate"]
-const NAVIGATION_SCROLL_KEY = ["entry", "path"]
-const CHUNK_ERRORS = ["reload", "reload-immediate", "manual"]
 const SRI_ALGORITHMS = ["sha256", "sha384", "sha512"]
-const CROSS_ORIGIN = ["anonymous", "use-credentials"]
 const REDIRECT_STATUS = [301, 302, 303, 307, 308]
 
 function sourcemapProblems(value: unknown): string[] {
@@ -392,51 +382,6 @@ function sourcemapProblems(value: unknown): string[] {
   return problems
 }
 
-export function show(value: unknown): string {
-  if (value === undefined) return "undefined"
-  if (typeof value === "number") return String(value)
-  if (value === null || typeof value === "string" || typeof value === "boolean") return JSON.stringify(value)
-  if (typeof value === "function") return "a function"
-  return Array.isArray(value) ? "an array" : typeof value === "object" ? "an object" : String(value)
-}
-
-function list(values: readonly (string | number)[]): string {
-  const quoted = values.map((value) => JSON.stringify(value))
-  return quoted.length > 1 ? `${quoted.slice(0, -1).join(", ")} or ${quoted.at(-1)}` : quoted.join("")
-}
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === "object" && !Array.isArray(value)
-const isInteger = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value)
-
-const LINK_PROTOCOL = /^[a-z][a-z\d+.-]*$/
-const TAG_NAME = /^[a-z][a-z\d-]*$/
-const NOT_AN_APP_ROOT = new Set([
-  "area",
-  "base",
-  "br",
-  "col",
-  "embed",
-  "hr",
-  "img",
-  "input",
-  "link",
-  "meta",
-  "source",
-  "track",
-  "wbr",
-  "script",
-  "style",
-  "template",
-  "textarea",
-  "title",
-  "noscript",
-  "iframe",
-  "html",
-  "head",
-  "body",
-])
-const ATTRIBUTE_NAME = /^[a-zA-Z_:][-a-zA-Z\d_:.]*$/
 const HOST_NAME = /^\.?[a-z\d_-]+(?:\.[a-z\d_-]+)*$/i
 const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/
 
@@ -489,122 +434,6 @@ function switchObject(
 function checkPath(path: string, value: unknown, problems: string[]): void {
   if (value !== undefined && !(typeof value === "string" && value.startsWith("/")))
     problems.push(`${path} must be a path starting with "/" (got ${show(value)})`)
-}
-
-function transitionProblems(path: string, value: unknown, problems: string[]): void {
-  if (value === undefined || value === false) return
-  if (!isObject(value) || typeof value.name !== "string" || value.name === "")
-    return void problems.push(`${path} must be false or { name, mode?, appear?, duration? } (got ${show(value)})`)
-  if (value.mode !== undefined && value.mode !== "out-in" && value.mode !== "in-out" && value.mode !== "default")
-    problems.push(`${path}.mode must be "out-in", "in-out" or "default" (got ${show(value.mode)})`)
-  checkBoolean(`${path}.appear`, value.appear, problems)
-  const { duration } = value
-  const ms = (item: unknown) => typeof item === "number" && Number.isFinite(item) && item >= 0
-  if (duration !== undefined && !ms(duration) && !(isObject(duration) && ms(duration.enter) && ms(duration.leave)))
-    problems.push(`${path}.duration must be a number of milliseconds or { enter, leave } (got ${show(duration)})`)
-}
-
-function viewTransitionProblems(value: unknown, problems: string[]): void {
-  if (value === undefined || typeof value === "boolean" || value === "always") return
-  if (
-    isObject(value) &&
-    (value.enabled === undefined || typeof value.enabled === "boolean" || value.enabled === "always")
-  ) {
-    if (value.types !== undefined && !(Array.isArray(value.types) && value.types.every(isViewTransitionType)))
-      problems.push('app.viewTransition.types must be an array of non-empty strings without whitespace, not "false"')
-    return
-  }
-  problems.push(`app.viewTransition must be true, false, "always" or { enabled, types? } (got ${show(value)})`)
-}
-
-function keepaliveProblems(value: unknown, problems: string[]): void {
-  if (value === undefined || typeof value === "boolean") return
-  if (!isObject(value)) return void problems.push(`app.keepalive must be true, false or { max } (got ${show(value)})`)
-  if (value.max !== undefined && !(isInteger(value.max) && value.max > 0))
-    problems.push(`app.keepalive.max must be a positive integer (got ${show(value.max)})`)
-}
-
-/** `app.update.pollInterval` is a positive integer of ms or `false`, `reloadOnNavigate` a boolean. */
-function updateProblems(value: unknown, problems: string[]): void {
-  if (value === undefined) return
-  if (!isObject(value))
-    return void problems.push(`app.update must be an object such as { pollInterval: 3600000 } (got ${show(value)})`)
-  const interval = value.pollInterval
-  if (interval !== undefined && interval !== false && !(isInteger(interval) && interval > 0))
-    problems.push(`app.update.pollInterval must be a positive integer of milliseconds or false (got ${show(interval)})`)
-  const reload = value.reloadOnNavigate
-  if (reload !== undefined && typeof reload !== "boolean")
-    problems.push(`app.update.reloadOnNavigate must be a boolean (got ${show(reload)})`)
-}
-
-function navigationProblems(value: unknown, problems: string[]): void {
-  if (value === undefined) return
-  if (!isObject(value))
-    return void problems.push(`app.navigation must be an object such as { pendingMs: 1000 } (got ${show(value)})`)
-  for (const key of ["pendingMs", "pendingMinMs"] as const) {
-    const ms = value[key]
-    if (ms !== undefined && !(typeof ms === "number" && Number.isFinite(ms) && ms >= 0))
-      problems.push(`app.navigation.${key} must be a finite number of milliseconds, 0 or more (got ${show(ms)})`)
-  }
-  if (value.focus !== undefined && !NAVIGATION_FOCUS.includes(value.focus as string))
-    problems.push(`app.navigation.focus must be ${list(NAVIGATION_FOCUS)} (got ${show(value.focus)})`)
-  if (value.scrollKey !== undefined && !NAVIGATION_SCROLL_KEY.includes(value.scrollKey as string))
-    problems.push(`app.navigation.scrollKey must be ${list(NAVIGATION_SCROLL_KEY)} (got ${show(value.scrollKey)})`)
-  checkBoolean("app.navigation.repaint", value.repaint, problems)
-}
-
-function routeAnnouncerProblems(value: unknown, problems: string[]): void {
-  if (value === undefined || value === false) return
-  if (!isObject(value))
-    return void problems.push(
-      `app.routeAnnouncer must be false or an object such as { politeness: "polite" } (got ${show(value)})`,
-    )
-  if (value.politeness !== undefined && !ANNOUNCER_POLITENESS.includes(value.politeness as string))
-    problems.push(`app.routeAnnouncer.politeness must be ${list(ANNOUNCER_POLITENESS)} (got ${show(value.politeness)})`)
-}
-
-const PREFETCH_TRIGGERS = ["interaction", "visibility", "tap", "render"]
-
-function linkProblems(value: unknown, problems: string[]): void {
-  if (value === undefined) return
-  if (!isObject(value))
-    return void problems.push(`app.link must be an object such as { activeClass: "on" } (got ${show(value)})`)
-  for (const key of ["activeClass", "exactActiveClass", "pendingClass", "prefetchedClass"] as const)
-    if (value[key] !== undefined && typeof value[key] !== "string")
-      problems.push(`app.link.${key} must be a string (got ${show(value[key])})`)
-  const rel = value.externalRelAttribute
-  if (rel !== undefined && rel !== false && typeof rel !== "string")
-    problems.push(`app.link.externalRelAttribute must be a string or false (got ${show(rel)})`)
-  if (value.prefetch !== undefined && typeof value.prefetch !== "boolean")
-    problems.push(`app.link.prefetch must be true or false (got ${show(value.prefetch)})`)
-  const on = value.prefetchOn
-  const triggers =
-    isObject(on) && Object.keys(on).every((key) => PREFETCH_TRIGGERS.includes(key) && typeof on[key] === "boolean")
-  if (on !== undefined && !(typeof on === "string" && PREFETCH_TRIGGERS.includes(on)) && !triggers)
-    problems.push(
-      `app.link.prefetchOn must be ${PREFETCH_TRIGGERS.map((name) => JSON.stringify(name)).join(", ")} or an object of those keys (got ${show(on)})`,
-    )
-  const delay = value.prefetchDelay
-  if (delay !== undefined && !(typeof delay === "number" && Number.isFinite(delay) && delay >= 0))
-    problems.push(`app.link.prefetchDelay must be a finite number of milliseconds, 0 or more (got ${show(delay)})`)
-}
-
-function speculationRulesProblems(value: unknown, problems: string[]): void {
-  if (value === undefined || value === false) return
-  if (!isObject(value))
-    return void problems.push(
-      `app.speculationRules must be false or an object such as { prefetch: "moderate" } (got ${show(value)})`,
-    )
-  for (const key of Object.keys(value))
-    if (key !== "prefetch" && key !== "prerender")
-      problems.push(`app.speculationRules.${key} is not an option; use prefetch or prerender`)
-  for (const key of ["prefetch", "prerender"]) {
-    const eagerness = value[key]
-    if (eagerness !== undefined && eagerness !== false && !EAGERNESS.includes(eagerness as string))
-      problems.push(
-        `app.speculationRules.${key} must be ${EAGERNESS.map((name) => JSON.stringify(name)).join(", ")} or false (got ${show(eagerness)})`,
-      )
-  }
 }
 
 const ISLAND_LIBRARIES = ["react", "preact", "vue", "svelte", "solid", "angular", "html"]
@@ -794,10 +623,6 @@ function openApiProblems(openapi: unknown, problems: string[]): void {
       problems.push(`${path}.source must be a file path or an https: URL`)
     if (!isHttpUrl(baseURL)) problems.push(`${path}.baseURL must be an absolute http(s) URL`)
   }
-}
-
-function checkBoolean(path: string, value: unknown, problems: string[]): void {
-  if (value !== undefined && typeof value !== "boolean") problems.push(`${path} must be a boolean (got ${show(value)})`)
 }
 
 function checkOtlpFields(path: string, otlp: Record<string, unknown>, problems: string[]): void {
@@ -1085,9 +910,6 @@ export function validateConfig(config: HamurConfig): string[] {
   if (ssr !== undefined && typeof ssr !== "boolean" && ssr !== "data-only")
     problems.push(`ssr must be true, false or "data-only" (got ${show(ssr)})`)
   for (const path of [
-    "app.cookieStore",
-    "app.restoreState",
-    "app.caseSensitive",
     "build.minify",
     "build.bytecode",
     "build.sourcemapIgnoreList",
@@ -1238,101 +1060,6 @@ export function validateConfig(config: HamurConfig): string[] {
       for (const entry of allowedHosts)
         if (!HOST_NAME.test(entry))
           problems.push(`${path} entry ${show(entry)} must be a host name, such as "a.example.com" or ".example.com"`)
-    }
-  }
-  const linkProtocols = at("app.linkProtocols")
-  if (linkProtocols !== undefined) {
-    const bad = Array.isArray(linkProtocols)
-      ? linkProtocols.find((entry) => typeof entry !== "string" || !LINK_PROTOCOL.test(entry.toLowerCase()))
-      : linkProtocols
-    if (bad !== undefined)
-      problems.push(`app.linkProtocols must be an array of URL schemes without ":" (got ${show(bad)})`)
-  }
-  const teleportId = at("app.teleportId")
-  if (teleportId !== undefined && !(typeof teleportId === "string" && teleportId.length > 0))
-    problems.push(`app.teleportId must be a non-empty string (got ${show(teleportId)})`)
-  const teleportTag = at("app.teleportTag")
-  if (teleportTag !== undefined && !(typeof teleportTag === "string" && TAG_NAME.test(teleportTag)))
-    problems.push(`app.teleportTag must be an HTML tag name (got ${show(teleportTag)})`)
-  const teleportAttrs = at("app.teleportAttrs")
-  if (teleportAttrs !== undefined) {
-    if (!isObject(teleportAttrs))
-      problems.push(`app.teleportAttrs must be an object of strings (got ${show(teleportAttrs)})`)
-    else {
-      for (const [name, value] of Object.entries(teleportAttrs)) {
-        if (name === "id") problems.push("app.teleportAttrs.id is set by app.teleportId")
-        else if (!ATTRIBUTE_NAME.test(name))
-          problems.push(`app.teleportAttrs key ${show(name)} must be an attribute name`)
-        else if (typeof value !== "string")
-          problems.push(`app.teleportAttrs.${name} must be a string (got ${show(value)})`)
-      }
-    }
-  }
-  const rootTag = at("app.rootTag")
-  if (rootTag !== undefined) {
-    if (!(typeof rootTag === "string" && TAG_NAME.test(rootTag)))
-      problems.push(`app.rootTag must be an HTML tag name (got ${show(rootTag)})`)
-    else if (NOT_AN_APP_ROOT.has(rootTag)) problems.push(`app.rootTag ${show(rootTag)} cannot hold an app`)
-  }
-  const rootAttrs = at("app.rootAttrs")
-  if (rootAttrs !== undefined) {
-    if (!isObject(rootAttrs)) problems.push(`app.rootAttrs must be an object of strings (got ${show(rootAttrs)})`)
-    else {
-      for (const [name, value] of Object.entries(rootAttrs)) {
-        if (name === "id") problems.push("app.rootAttrs.id is set by app.rootId")
-        else if (!ATTRIBUTE_NAME.test(name)) problems.push(`app.rootAttrs key ${show(name)} must be an attribute name`)
-        else if (typeof value !== "string") problems.push(`app.rootAttrs.${name} must be a string (got ${show(value)})`)
-      }
-    }
-  }
-  const spaLoadingTemplate = at("app.spaLoadingTemplate")
-  if (
-    spaLoadingTemplate !== undefined &&
-    spaLoadingTemplate !== false &&
-    !(typeof spaLoadingTemplate === "string" && spaLoadingTemplate.length > 0)
-  )
-    problems.push(`app.spaLoadingTemplate must be a file path or false (got ${show(spaLoadingTemplate)})`)
-  const spaLoader = at("app.spaLoader")
-  if (spaLoader !== undefined) {
-    if (!isObject(spaLoader)) problems.push(`app.spaLoader must be an object (got ${show(spaLoader)})`)
-    else {
-      const { location, tag, attrs } = spaLoader
-      if (location !== undefined && location !== "body" && location !== "within")
-        problems.push(`app.spaLoader.location must be "body" or "within" (got ${show(location)})`)
-      if (tag !== undefined && !(typeof tag === "string" && TAG_NAME.test(tag) && !NOT_AN_APP_ROOT.has(tag)))
-        problems.push(
-          `app.spaLoader.tag must be a lower-case HTML element name that is not void or raw text (got ${show(tag)})`,
-        )
-      if (attrs !== undefined) {
-        if (!isObject(attrs)) problems.push(`app.spaLoader.attrs must be an object of strings (got ${show(attrs)})`)
-        else {
-          for (const [name, value] of Object.entries(attrs)) {
-            if (name === "id") problems.push("app.spaLoader.attrs.id is set by Hamur")
-            else if (!ATTRIBUTE_NAME.test(name))
-              problems.push(`app.spaLoader.attrs key ${show(name)} must be an attribute name`)
-            else if (typeof value !== "string")
-              problems.push(`app.spaLoader.attrs.${name} must be a string (got ${show(value)})`)
-          }
-        }
-      }
-    }
-  }
-  const importMap = at("app.importMap")
-  if (importMap !== undefined) {
-    if (!isObject(importMap)) problems.push(`app.importMap must be an object of strings (got ${show(importMap)})`)
-    else {
-      for (const [key, value] of Object.entries(importMap)) {
-        if (key === "") problems.push("app.importMap key must not be empty")
-        else if (key.startsWith("#hamur-") || (typeof config.appId === "string" && key.startsWith(`#${config.appId}-`)))
-          problems.push(`app.importMap key ${show(key)} is reserved for Hamur's chunks`)
-        if (!(
-          typeof value === "string" &&
-          (value.startsWith("/") && !value.startsWith("//") ? true : /^https:\/\/[^\s/]/.test(value))
-        ))
-          problems.push(
-            `app.importMap[${show(key)}] must be an absolute https: URL or a path starting with "/" (got ${show(value)})`,
-          )
-      }
     }
   }
   const passwordHash = at("server.passwordHash")
@@ -1704,97 +1431,17 @@ export function validateConfig(config: HamurConfig): string[] {
   }
 
   problems.push(...sourcemapProblems(at("build.sourcemap")))
-  for (const [path, allowed] of [
-    ["build.clientBundle", CLIENT_BUNDLES],
-    ["app.trailingSlash", TRAILING_SLASH],
-    ["app.history", HISTORIES],
-    ["app.notFoundMode", NOT_FOUND_MODES],
-    ["app.routeDiscovery", ROUTE_DISCOVERIES],
-  ] as const) {
-    const value = at(path)
-    if (value !== undefined && !allowed.includes(value as string))
-      problems.push(`${path} must be ${list(allowed)} (got ${show(value)})`)
-  }
+  const clientBundle = at("build.clientBundle")
+  if (clientBundle !== undefined && !CLIENT_BUNDLES.includes(clientBundle as string))
+    problems.push(`build.clientBundle must be ${list(CLIENT_BUNDLES)} (got ${show(clientBundle)})`)
+  sectionProblems("app", APP_CONFIG, config.app, config as Record<string, unknown>, problems)
   if (at("app.history") === "hash" && at("ssr") !== false) problems.push('app.history "hash" needs ssr: false')
 
-  for (const [path, allowed] of [
-    ["build.sri", SRI_ALGORITHMS],
-    ["app.crossOrigin", CROSS_ORIGIN],
-  ] as const) {
-    const value = at(path)
-    if (value !== undefined && value !== false && !allowed.includes(value as string))
-      problems.push(
-        `${path} must be ${allowed.map((entry) => JSON.stringify(entry)).join(", ")} or false (got ${show(value)})`,
-      )
-  }
-
-  checkBoolean("app.prefetchPreloadTags", at("app.prefetchPreloadTags"), problems)
-
-  const webManifest = at("app.manifest")
-  if (webManifest !== undefined && webManifest !== false && !isObject(webManifest))
-    problems.push(`app.manifest must be an object or false (got ${show(webManifest)})`)
-
-  const baseURL = at("app.baseURL")
-  if (baseURL !== undefined && (typeof baseURL !== "string" || /^[a-z][a-z\d+.-]*:|^\/\/|[?#]/i.test(baseURL))) {
-    problems.push(`app.baseURL must be a path such as "/docs/" (got ${show(baseURL)})`)
-  }
-  for (const path of ["app.data.staleTime", "app.data.gcTime"]) {
-    const value = at(path)
-    if (value !== undefined && !(typeof value === "number" && Number.isFinite(value) && value >= 0))
-      problems.push(`${path} must be a finite number of milliseconds, 0 or more (got ${show(value)})`)
-  }
-  const staleReload = at("app.data.staleReload")
-  if (staleReload !== undefined && staleReload !== "blocking" && staleReload !== "background")
-    problems.push(`app.data.staleReload must be "blocking" or "background" (got ${show(staleReload)})`)
-  const onFocus = at("app.data.refreshOnFocus")
-  if (
-    onFocus !== undefined &&
-    onFocus !== false &&
-    !(typeof onFocus === "number" && Number.isFinite(onFocus) && onFocus >= 0)
-  ) {
+  const sri = at("build.sri")
+  if (sri !== undefined && sri !== false && !SRI_ALGORITHMS.includes(sri as string))
     problems.push(
-      `app.data.refreshOnFocus must be false or a finite number of milliseconds, 0 or more (got ${show(onFocus)})`,
+      `build.sri must be ${SRI_ALGORITHMS.map((entry) => JSON.stringify(entry)).join(", ")} or false (got ${show(sri)})`,
     )
-  }
-  checkBoolean("app.data.refreshOnReconnect", at("app.data.refreshOnReconnect"), problems)
-  const scripts = at("app.scripts")
-  if (scripts !== undefined && typeof scripts !== "boolean")
-    problems.push(`app.scripts must be true or false (got ${show(scripts)})`)
-  const asyncData = at("app.asyncData")
-  if (asyncData !== undefined && !isObject(asyncData))
-    problems.push(`app.asyncData must be an object such as { pendingWhenIdle: true } (got ${show(asyncData)})`)
-  const pendingWhenIdle = at("app.asyncData.pendingWhenIdle")
-  if (pendingWhenIdle !== undefined && typeof pendingWhenIdle !== "boolean")
-    problems.push(`app.asyncData.pendingWhenIdle must be true or false (got ${show(pendingWhenIdle)})`)
-  for (const path of ["app.pageTransition", "app.layoutTransition"]) transitionProblems(path, at(path), problems)
-  viewTransitionProblems(at("app.viewTransition"), problems)
-  keepaliveProblems(at("app.keepalive"), problems)
-  navigationProblems(at("app.navigation"), problems)
-  updateProblems(at("app.update"), problems)
-  const chunkErrors = at("app.chunkErrors")
-  if (chunkErrors !== undefined && !CHUNK_ERRORS.includes(chunkErrors as string))
-    problems.push(`app.chunkErrors must be ${list(CHUNK_ERRORS)} (got ${show(chunkErrors)})`)
-  routeAnnouncerProblems(at("app.routeAnnouncer"), problems)
-  linkProblems(at("app.link"), problems)
-  speculationRulesProblems(at("app.speculationRules"), problems)
-  const bots = at("app.htmlLimitedBots")
-  if (bots !== undefined && bots !== false && !(bots instanceof RegExp))
-    problems.push(`app.htmlLimitedBots must be a RegExp or false (got ${show(bots)})`)
-  else if (bots instanceof RegExp && (bots.global || bots.sticky))
-    problems.push(
-      `app.htmlLimitedBots must not use the g or y flag, which makes each test start where the last one ended (got ${String(bots)})`,
-    )
-  const streamTimeout = at("app.streamTimeout")
-  if (streamTimeout !== undefined && !(Number.isSafeInteger(streamTimeout) && (streamTimeout as number) > 0))
-    problems.push(`app.streamTimeout must be a positive integer of milliseconds (got ${show(streamTimeout)})`)
-  const assetsDir = at("app.buildAssetsDir")
-  if (assetsDir !== undefined && typeof assetsDir !== "string")
-    problems.push(`app.buildAssetsDir must be a path such as "/_hamur/" (got ${show(assetsDir)})`)
-  const cdnURL = at("app.cdnURL")
-  if (cdnURL !== undefined && cdnURL !== "" && cdnURLOf(cdnURL) === undefined)
-    problems.push(cdnURLError("app.cdnURL", cdnURL))
-  const origin = at("app.origin")
-  if (origin !== undefined && siteOrigin(origin) === undefined) problems.push(originError("app.origin", origin))
 
   const routes = at("prerender.routes")
   if (routes !== undefined && typeof routes !== "function") {
