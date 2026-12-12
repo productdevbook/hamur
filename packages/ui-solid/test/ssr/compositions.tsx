@@ -55,6 +55,8 @@ import { MeterGroup } from '../../src/meter-group'
 import { MonthCalendar } from '../../src/month-calendar'
 import { MonthField } from '../../src/month-field'
 import { MonthPicker } from '../../src/month-picker'
+import { TimePicker } from '../../src/time-picker'
+import { TimeRangePicker } from '../../src/time-range-picker'
 import { MonthRangeCalendar } from '../../src/month-range-calendar'
 import { MonthRangePicker } from '../../src/month-range-picker'
 import { NavigationMenu } from '../../src/navigation-menu'
@@ -1923,6 +1925,61 @@ export const compositions: Record<string, Composition> = {
           </MonthRangePicker.Positioner>
         </MonthRangePicker.Portal>
       </MonthRangePicker.Root>
+    ),
+  },
+  TimePicker: {
+    covers: ['time-picker'],
+    render: (props) => (
+      <TimePicker.Root
+        defaultOpen={props.open}
+        name="start"
+        locale="en-US"
+        now="09:00"
+        defaultValue="09:30"
+      >
+        <TimePicker.Control aria-label="Start time">
+          <TimePicker.Input />
+          <TimePicker.Clear />
+          <TimePicker.Trigger>Open</TimePicker.Trigger>
+        </TimePicker.Control>
+        <TimePicker.Portal>
+          <TimePicker.Positioner>
+            <TimePicker.Popup>
+              <TimePicker.Preset value="12:00">Noon</TimePicker.Preset>
+              <TimePicker.List step={3600} />
+              <TimePicker.Close>Close</TimePicker.Close>
+            </TimePicker.Popup>
+          </TimePicker.Positioner>
+        </TimePicker.Portal>
+      </TimePicker.Root>
+    ),
+  },
+  TimeRangePicker: {
+    covers: ['time-range-picker'],
+    render: (props) => (
+      <TimeRangePicker.Root
+        defaultOpen={props.open}
+        name="shift"
+        locale="en-US"
+        now="09:00"
+        defaultValue={{ start: '09:00', end: '17:00' }}
+      >
+        <TimeRangePicker.Control aria-label="Shift">
+          <TimeRangePicker.Input type="start" />
+          <TimeRangePicker.Separator>–</TimeRangePicker.Separator>
+          <TimeRangePicker.Input type="end" />
+          <TimeRangePicker.Clear />
+          <TimeRangePicker.Trigger>Open</TimeRangePicker.Trigger>
+        </TimeRangePicker.Control>
+        <TimeRangePicker.Portal>
+          <TimeRangePicker.Positioner>
+            <TimeRangePicker.Popup>
+              <TimeRangePicker.List step={3600} />
+              <TimeRangePicker.Close>Close</TimeRangePicker.Close>
+            </TimeRangePicker.Popup>
+          </TimeRangePicker.Positioner>
+        </TimeRangePicker.Portal>
+      </TimeRangePicker.Root>
     ),
   },
   YearPicker: {

@@ -66,6 +66,8 @@ import { Tabs } from '@base-ui/react/tabs'
 import { TagGroup } from '@base-ui/react/tag-group'
 import { TagsInput } from '@base-ui/react/tags-input'
 import { TimeField } from '@base-ui/react/time-field'
+import { TimePicker } from '@base-ui/react/time-picker'
+import { TimeRangePicker } from '@base-ui/react/time-range-picker'
 import { Timer } from '@base-ui/react/timer'
 import { Toast } from '@base-ui/react/toast'
 import { Tour } from '@base-ui/react/tour'
@@ -433,6 +435,8 @@ const components: Record<string, unknown> = {
   YearRangePicker,
   WeekCalendar,
   WeekPicker,
+  TimePicker,
+  TimeRangePicker,
 }
 
 for (const [id, tree] of Object.entries(trees)) {

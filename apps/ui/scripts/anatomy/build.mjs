@@ -108,6 +108,8 @@ const anatomy = {
   'tags-input': [K.tagsInputCover, K.tagsInputDrawing],
   'textarea-autosize': [K.textareaAutosizeCover, K.textareaAutosizeDrawing],
   'time-field': [K.timeFieldCover, K.timeFieldDrawing],
+  'time-picker': [K.timePickerCover, K.timePickerDrawing],
+  'time-range-picker': [K.timeRangePickerCover, K.timeRangePickerDrawing],
   timer: [K.timerCover, K.timerDrawing],
   toast: [K.toastCover, K.toastDrawing],
   toggle: [K.toggleCover, K.toggleDrawing],

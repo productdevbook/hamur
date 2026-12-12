@@ -699,6 +699,8 @@ for (const id of [
   'year-picker',
   'year-range-picker',
   'week-picker',
+  'time-picker',
+  'time-range-picker',
 ]) {
   knownDivergences[id] = [...(knownDivergences[id] ?? []), ...popupLabelRefs()]
 }
@@ -1442,6 +1444,8 @@ for (const id of [
   'year-picker',
   'year-range-picker',
   'week-picker',
+  'time-picker',
+  'time-range-picker',
 ]) {
   knownDivergences[id] = [
     ...(knownDivergences[id] ?? []),
@@ -1475,6 +1479,21 @@ for (const id of [
     },
   ]
 }
+for (const id of ['time-picker', 'time-range-picker'])
+  expectedLogs[id].push(
+  {
+    match: /^([\w-]+: the upgrade wrote aria-label|button: the upgrade wrote disabled) again$/,
+    states: () => true,
+    reason:
+      "a web part reads the `aria-label` and `disabled` its server template carries as the author's and writes them back, with the same value: the Control's, the Clear's, the List's, the Columns' and each Column's and Option's name, and the Clear's `disabled`",
+  },
+  {
+    match: /^hamur-[a-z-]+-positioner: the upgrade wrote hidden again$/,
+    states: inPlace,
+    reason:
+      "in place (no Portal) the Positioner takes the server's `hidden` off when it binds and writes it again in the same render, as the closed Positioner carries `hidden`; it ends with the server's attribute",
+  },
+  )
 
 // Scheduler on web (BN-706): the server template cannot know the id prefix the Root generates
 // when it upgrades, so each Event's id and the handles' names that refer to it are written again.
@@ -2654,6 +2673,24 @@ export const residues: Record<string, Residue> = {
   // description, else the Trigger takes `aria-label`.
   'week-picker': {
     single: ['closeOnSelect', 'fixedWeeks'],
+    unrendered: [WEB_NO_FIELD],
+  },
+  // The Control (Input, Clear, Trigger) and the closed popup with the List, the Columns, a Preset
+  // and a Close; as DatePicker with the times in place of the Calendar.
+  'time-picker': {
+    single: ['closeOnSelect', 'forceLeadingZeros', 'autoAdvance', 'segmentRole', 'granularity'],
+    unrendered: [WEB_NO_FIELD],
+  },
+  // As TimePicker with the start and end Inputs around a Separator.
+  'time-range-picker': {
+    single: [
+      'closeOnSelect',
+      'forceLeadingZeros',
+      'autoAdvance',
+      'segmentRole',
+      'granularity',
+      'overnight',
+    ],
     unrendered: [WEB_NO_FIELD],
   },
   // A Spotlight: a Trigger and, in the portal, the Backdrop, the Popup with a Title, a labelled

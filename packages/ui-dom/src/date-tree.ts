@@ -337,3 +337,58 @@ export const segmentFieldTreeOf = (component: string, label: string): PartTree =
     handlers: { onValueChange: 'value?' },
     children: [{ part: 'Input' }, { part: 'Clear', when: 'clear' }],
   })
+
+/**
+ * The tree of a time picker: the Control (a range's start and end around a Separator), and the
+ * popup with the List, the Columns, a Preset and Close.
+ */
+export const timePickerTreeOf = (component: string, label: string, range: boolean): PartTree =>
+  wrap(component, label, 'Type or pick', {
+    part: 'Root',
+    options: true,
+    props: { locale: 'en-US', now: '09:00' },
+    handlers: { onValueChange: 'value?' },
+    bind: { value: { from: 'value', omit: true } },
+    children: [
+      {
+        part: 'Control',
+        bind: { 'aria-label': { when: '!field', value: label } },
+        children: [
+          ...(range
+            ? [
+                { part: 'Input', props: { type: 'start' } },
+                { part: 'Separator', children: ['–'] },
+                { part: 'Input', props: { type: 'end' } },
+              ]
+            : [{ part: 'Input' }]),
+          { part: 'Clear' },
+          { part: 'Trigger' },
+        ],
+      },
+      {
+        part: 'Portal',
+        when: '!inPlace',
+        children: [
+          {
+            part: 'Positioner',
+            keep: true,
+            children: [
+              {
+                part: 'Popup',
+                children: [
+                  { part: 'List' },
+                  { part: 'Columns' },
+                  {
+                    part: 'Preset',
+                    props: { value: range ? { start: '09:00', end: '17:00' } : '12:00' },
+                    children: ['Noon'],
+                  },
+                  { part: 'Close', children: ['Done'] },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  })

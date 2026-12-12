@@ -32,6 +32,8 @@ const noHiddenInput = [
   '<YearPicker /> > forms > requires a value through the hidden input',
   '<YearRangePicker /> > markup > renders hidden number inputs name-start and name-end',
   '<YearRangePicker /> > forms > requires a range through the validity input',
+  '<TimePicker /> > forms > submits the value through the hidden input',
+  '<TimeRangePicker /> > submits the two ends under name-start and name-end',
   '<WeekPicker /> > pick > keeps the week, calls nothing and closes when the selected row is chosen again',
   '<WeekPicker /> > form > renders the hidden input while closed with the name and the first day',
   '<WeekPicker /> > form > blocks an empty required submit',

@@ -21,7 +21,7 @@ import { pickerOf } from '../date-picker/pickerParts'
  */
 @Directive({
   selector:
-    '[hamurDateRangePickerInput], [hamurMonthRangePickerInput], [hamurYearRangePickerInput]',
+    '[hamurDateRangePickerInput], [hamurMonthRangePickerInput], [hamurYearRangePickerInput], [hamurTimeRangePickerInput]',
   exportAs: 'hamurDateRangePickerInput',
   providers: [...provideSegmentFieldOwner(() => DateRangePickerInput), ...provideMutedField(true)],
   host: { '[attr.data-type]': 'type()' },

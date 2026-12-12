@@ -4666,6 +4666,230 @@ export const yearPickerCover = () => pickerCover(false, 'year')
 export const yearRangePickerDrawing = () => pickerFrame(true, 'year')
 export const yearRangePickerCover = () => pickerCover(true, 'year')
 
+// ════ TimePicker, TimeRangePicker: the picker's Control with TimeField segments and a clock
+// Trigger, and a dialog Popup that holds a listbox of times by a step. The list opens on the chosen
+// time, else the next one from now; an unavailable time is skipped by the arrow keys.
+const CLOCK_ICON = (cx, cy, s, cls = 'ink') => [
+  circle(cx, cy, s / 2, cls),
+  path(`M${f(cx)} ${f(cy - s / 4)}V${f(cy)}L${f(cx + s / 5)} ${f(cy + s / 6)}`, cls),
+]
+const TIME_RUN = [
+  ['seg', '09', 28],
+  ['lit', ':', 10],
+  ['seg', '30', 28],
+  ['lit', '', 6],
+  ['seg', 'AM', 30],
+]
+const TIME_LIST = ['8:30', '8:45', '9:00', '9:15', '9:30', '9:45', '10:00', '10:15']
+function timeFrame(range) {
+  const px0 = 252,
+    px1 = 432,
+    oy = (i) => 108 + 22 * i
+  const body = [bar(64, 13, 46, 4, 'bar dk'), rect(56, 24, 376, 40, 8, 'part')]
+  if (range) {
+    body.push(rect(64, 34, 140, 24, 6, 'part'), rect(226, 34, 140, 24, 6, 'part'))
+    const [a] = segRun(70, TIME_RUN, 1)
+    const [b] = segRun(232, TIME_RUN, -1)
+    body.push(...a, ...b, text(215, 50, '–', 'dim', 11), dot(215, 28), vline(215, 28, 40, 'thin'))
+  } else {
+    body.push(rect(64, 34, 310, 24, 6, 'part'))
+    const [a] = segRun(72, TIME_RUN, 1)
+    body.push(...a)
+  }
+  body.push(
+    rect(388, 34, 28, 24, 6, 'part tintp'),
+    ...CLOCK_ICON(402, 46, 12),
+    rect(386, 32, 32, 28, 7, 'ring fwline'),
+    dot(120, 58),
+    path(`M120 58V72H${px0 + 30}V84`, 'ink dashed'),
+    ARROW(px0 + 30, 84, 'd'),
+    text(128, 69, 'Alt+Down', 'dim start', 6.5),
+    dot(402, 86),
+    path('M402 86V63', 'ink dashed'),
+    ARROW(402, 62, 'u'),
+    text(396, 77, 'focus returns', 'dim end', 6.5),
+    rect(px0 - 4, 80, px1 - px0 + 8, 220, 4, 'thin dashed'),
+    rect(px0, 86, px1 - px0, 210, 8, 'part'),
+    rect(px0 + 6, 94, px1 - px0 - 12, 194, 4, 'thin dashed'),
+  )
+  const chosen = range ? [2, 6] : [4]
+  TIME_LIST.forEach((label, i) => {
+    const y = oy(i)
+    if (i === 1) {
+      body.push(
+        cbox((px0 + px1) / 2, y, px1 - px0 - 24, 18, 5, 'thin dashed'),
+        text(px0 + 24, y + 3.5, label, 'dim start', 9),
+      )
+      return
+    }
+    if (chosen.includes(i))
+      body.push(
+        cbox((px0 + px1) / 2, y, px1 - px0 - 24, 18, 5, 'part fw'),
+        bar(px0 + 34, y, 26, 3.5, 'bar w'),
+      )
+    else body.push(text(px0 + 24, y + 3.5, label, 'val start', 9))
+  })
+  const last = chosen[chosen.length - 1]
+  body.push(cbox((px0 + px1) / 2, oy(last), px1 - px0 - 20, 22, 7, 'ring fwline'))
+  if (range)
+    body.push(
+      circle(px1 - 22, oy(2), 4.5, 'ink'),
+      text(px1 - 22, oy(2) + 2.2, '1', 'num', 6),
+      circle(px1 - 22, oy(6), 4.5, 'ink'),
+      text(px1 - 22, oy(6) + 2.2, '2', 'num', 6),
+    )
+  const notes = range
+    ? [
+        [
+          'Two picks · one commit',
+          [
+            '1  sets the start, popup stays',
+            '2  the end from the start on',
+            'overnight: an end before the',
+            'start is on the next day',
+          ],
+        ],
+        [
+          'ARIA',
+          [
+            'Inputs: groups Start / End time',
+            'Separator aria-hidden',
+            'List role="listbox", "Times"',
+          ],
+        ],
+      ]
+    : [
+        [
+          'Open · focus moves in',
+          ['Enter Space click on Trigger', 'Alt+Down on a Segment', 'to the chosen time, else now'],
+        ],
+        [
+          'List · min to max by step',
+          ['Up Down Home End move', 'unavailable times are skipped', 'Enter Space pick and close'],
+        ],
+        [
+          'ARIA',
+          ['Popup role="dialog", named', 'List role="listbox", "Times"', 'Option aria-selected'],
+        ],
+      ]
+  const nh = notes.reduce((a, [, l]) => a + 21 + 9.5 * l.length, 0)
+  body.push(rect(40, 86, 196, nh + 2, 4, 'thin'))
+  let y = 98
+  for (const [h, lines] of notes) {
+    body.push(text(48, y, h, 'th'))
+    y += 11
+    for (const s of lines) {
+      body.push(text(48, y, s, 'tn'))
+      y += 9.5
+    }
+    y += 10
+  }
+  const bals = range
+    ? [
+        [1, 215, 28, 40],
+        [2, 350, 46, 62],
+        [3, 416, 46, 84],
+        [4, 432, 54, 106],
+        [5, px1 + 4, 84, 128],
+        [6, px1, 100, 150],
+        [7, px1 - 12, 120, 172],
+        [8, px1 - 12, oy(6), 194],
+      ]
+    : [
+        [1, 374, 46, 40],
+        [2, 416, 46, 62],
+        [3, 432, 54, 84],
+        [4, px1 + 4, 84, 106],
+        [5, px1, 100, 128],
+        [6, px1 - 12, 120, 150],
+        [7, px1 - 12, oy(4), 172],
+      ]
+  return frame({
+    name: range ? 'TimeRangePicker' : 'TimePicker',
+    total: range ? 17 : 16,
+    scale: 1,
+    rowH: 20.5,
+    parts: range
+      ? [
+          ['Separator', 'span · aria-hidden'],
+          ['Input', 'start · end groups'],
+          ['Trigger', 'button · opens popup'],
+          ['Control', 'role group · anchor'],
+          ['Positioner', 'anchored to Control'],
+          ['Popup', 'role dialog'],
+          ['List', 'role listbox · step'],
+          ['Option', 'start, then end'],
+        ]
+      : [
+          ['Input', 'segments, as TimeField'],
+          ['Trigger', 'button · opens popup'],
+          ['Control', 'role group · anchor'],
+          ['Positioner', 'anchored to Control'],
+          ['Popup', 'role dialog'],
+          ['List', 'role listbox · step'],
+          ['Option', 'aria-selected'],
+        ],
+    body,
+    bals,
+  })
+}
+function timeCover(range) {
+  const x0 = 60,
+    x1 = 220,
+    body = [
+      `<g class="trace">${vline(x0, 4, 96, 'axis')}${vline(x1, 4, 96, 'axis')}</g>`,
+      bar(x0, 6, 28, 3, 'bar dk'),
+      rect(x0, 10, x1 - x0, 22, 6, 'part'),
+    ]
+  const small = [
+    ['seg', '09', 15],
+    ['lit', ':', 5],
+    ['seg', '30', 15],
+  ]
+  const run = (x, on) => {
+    let i = 0
+    for (const [t, s, w] of small) {
+      if (t === 'lit') body.push(text(x + w / 2, 25, s, 'dim', 8))
+      else {
+        body.push(
+          rect(x + 0.5, 15, w - 1, 12, 3, i === on ? 'part tintp' : 'part'),
+          text(x + w / 2, 24, s, 'val c', 8),
+        )
+        i++
+      }
+      x += w
+    }
+    return x
+  }
+  if (range) {
+    const e = run(x0 + 6, -1)
+    body.push(text(e + 5, 24, '–', 'dim', 9))
+    run(e + 10, -1)
+  } else run(x0 + 6, 1)
+  body.push(
+    rect(x1 - 24, 14, 18, 14, 4, 'part tintp'),
+    ...CLOCK_ICON(x1 - 15, 21, 8),
+    rect(x1 - 26, 12, 22, 18, 5, 'ring fwline'),
+  )
+  const px = 140,
+    pw = x1 - px,
+    oy = (i) => 46 + 10 * i
+  body.push(path(`M${x1 - 15} 38V32`, 'ink dashed'), ARROW(x1 - 15, 32, 'u'), rect(px, 38, pw, 58, 5, 'part'))
+  const chosen = range ? [1, 4] : [2]
+  for (let i = 0; i < 5; i++) {
+    if (chosen.includes(i))
+      body.push(cbox(px + pw / 2, oy(i), pw - 10, 8, 3, 'part fw'), bar(px + 16, oy(i), 12, 2, 'bar w'))
+    else body.push(bar(px + 16, oy(i), 12, 2, 'bar dk'))
+  }
+  const last = chosen[chosen.length - 1]
+  body.push(cbox(px + pw / 2, oy(last), pw - 6, 10, 4, 'ring fwline'))
+  return cover(range ? 'Time Range Picker' : 'Time Picker', body)
+}
+export const timePickerDrawing = () => timeFrame(false)
+export const timePickerCover = () => timeCover(false)
+export const timeRangePickerDrawing = () => timeFrame(true)
+export const timeRangePickerCover = () => timeCover(true)
+
 const WEEK_NUMBERS = ['45', '46', '47', '48', '49']
 const WEEK_OUT = (r, c) => r === 4 && c > 1
 const cbar = (cx, y, w, h, cls) => bar(cx - w / 2, y, w, h, cls)

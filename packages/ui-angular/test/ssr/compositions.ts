@@ -96,6 +96,8 @@ import { YearRangeCalendar } from '../../src/year-range-calendar'
 import { MonthField } from '../../src/month-field'
 import { YearField } from '../../src/year-field'
 import { MonthPicker } from '../../src/month-picker'
+import { TimePicker } from '../../src/time-picker'
+import { TimeRangePicker } from '../../src/time-range-picker'
 import { MonthRangePicker } from '../../src/month-range-picker'
 import { YearPicker } from '../../src/year-picker'
 import { YearRangePicker } from '../../src/year-range-picker'
@@ -1289,6 +1291,37 @@ export const compositions: Record<string, Type<unknown>> = {
           <div hamurMonthRangePickerInput type="end"><div hamurDateFieldInput></div></div>
           <button hamurMonthRangePickerClear></button>
           <button hamurMonthPickerTrigger>Open</button>
+        </div>
+      </ng-container>
+    </div>
+    <p>after</p>`,
+  ),
+  'time-picker': root(
+    [TimePicker, Field],
+    `
+    <div hamurFieldRoot>
+      <ng-container hamurTimePickerRoot name="start" locale="en-US" now="09:00" [defaultValue]="'09:30'">
+        <div hamurTimePickerControl aria-label="Start time">
+          <div hamurTimePickerInput></div>
+          <button hamurTimePickerClear></button>
+          <button hamurTimePickerTrigger>Open</button>
+        </div>
+      </ng-container>
+    </div>
+    <p>after</p>`,
+  ),
+  'time-range-picker': root(
+    [TimeRangePicker, Field],
+    `
+    <div hamurFieldRoot>
+      <ng-container hamurTimeRangePickerRoot name="shift" locale="en-US" now="09:00"
+        [defaultValue]="{ start: '09:00', end: '17:00' }">
+        <div hamurTimeRangePickerControl aria-label="Shift">
+          <div hamurTimeRangePickerInput type="start"><div hamurDateFieldInput></div></div>
+          <span hamurTimeRangePickerSeparator>–</span>
+          <div hamurTimeRangePickerInput type="end"><div hamurDateFieldInput></div></div>
+          <button hamurTimeRangePickerClear></button>
+          <button hamurTimePickerTrigger>Open</button>
         </div>
       </ng-container>
     </div>

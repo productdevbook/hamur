@@ -59,9 +59,8 @@ Group of spin buttons (APG date picker spin button example), one real input per 
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `hero`        | `hourCycle={12}` in `en-US`: hour, minute and the AM/PM segment, with the Input's children as a function of the segments and Clear. |
 | `24h-seconds` | `hourCycle={24}` and `granularity="second"`: hour, minute and second, and the value beneath reads `14:30:15`.                       |
-| `picker`      | A [Popover](popover) with a [Listbox](listbox) of times every 15 minutes, opened from a button in the field: the recipe below.      |
 
-**Time picker.** There is no TimePicker part: a time is a short list, so it is a composition of parts that already exist. The field keeps `value` and `onValueChange`; a Popover trigger sits inside the field next to the segments and opens a popup that holds a Listbox of the times at a step, here 15 minutes (96 options of `'00:00'` to `'23:45'`). The same value goes to the Listbox, so the option equal to the field's time is selected and holds the tab stop, which is where focus lands when the popup opens; a typed time off the step selects none. Picking an option (a press, or Enter on it) sets the field and closes the popup, and Escape closes it without a change. Both return focus to the trigger. The popup is a dialog named "Choose a time" holding a listbox named "Times", the shape of the APG date picker dialog; the field stays a group of spin buttons, so a time can still be typed. The note is in `docs/design/log/time-picker.md`.
+A time picked from a list or from columns in a popup is the [TimePicker](time-picker); a start and an end, the [TimeRangePicker](time-range-picker).
 
 ## Animation
 

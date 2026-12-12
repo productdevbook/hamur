@@ -95,9 +95,9 @@ export function pickerKindInputs(props: Record<string, any>): DateFieldKindInput
   return {
     min: props['min'],
     max: props['max'],
-    step: undefined,
-    hourCycle: undefined,
-    granularity: undefined,
+    step: props['step'],
+    hourCycle: props['hourCycle'],
+    granularity: props['granularity'],
     isDateUnavailable: props['isDateUnavailable'],
     autoComplete: props['autoComplete'],
   }
@@ -117,7 +117,8 @@ export function pickerFieldKindOf(owner: object): DateFieldKind {
  * `hamurDatePickerClear`, or the `hamurDateField*` ones).
  */
 @Directive({
-  selector: '[hamurDatePickerControl], [hamurMonthPickerControl], [hamurYearPickerControl]',
+  selector:
+    '[hamurDatePickerControl], [hamurMonthPickerControl], [hamurYearPickerControl], [hamurTimePickerControl]',
   exportAs: 'hamurDatePickerControl',
   providers: [...provideSegmentFieldOwner(() => DatePickerControl)],
   host: {
@@ -173,7 +174,8 @@ export class DatePickerControl extends DateFieldRootBase<PickerFieldValue> {
  * `button` inside the control.
  */
 @Directive({
-  selector: '[hamurDatePickerTrigger], [hamurMonthPickerTrigger], [hamurYearPickerTrigger]',
+  selector:
+    '[hamurDatePickerTrigger], [hamurMonthPickerTrigger], [hamurYearPickerTrigger], [hamurTimePickerTrigger]',
   exportAs: 'hamurDatePickerTrigger',
 })
 export class DatePickerTrigger extends PopoverTrigger {
@@ -215,7 +217,7 @@ export class DatePickerTrigger extends PopoverTrigger {
  */
 @Directive({
   selector:
-    'ng-template[hamurDatePickerPortal], ng-template[hamurMonthPickerPortal], ng-template[hamurYearPickerPortal]',
+    'ng-template[hamurDatePickerPortal], ng-template[hamurMonthPickerPortal], ng-template[hamurYearPickerPortal], ng-template[hamurTimePickerPortal]',
   exportAs: 'hamurDatePickerPortal',
   providers: [providePopupPortal(() => DatePickerPortal)],
 })
@@ -227,7 +229,7 @@ export class DatePickerPortal extends PopoverPortal {}
  */
 @Directive({
   selector:
-    '[hamurDatePickerPositioner], [hamurMonthPickerPositioner], [hamurYearPickerPositioner]',
+    '[hamurDatePickerPositioner], [hamurMonthPickerPositioner], [hamurYearPickerPositioner], [hamurTimePickerPositioner]',
   exportAs: 'hamurDatePickerPositioner',
   providers: [
     providePopupPositioner(() => DatePickerPositioner),
@@ -253,7 +255,8 @@ export class DatePickerPositioner extends PopoverPositioner {
  * positioner.
  */
 @Directive({
-  selector: '[hamurDatePickerPopup], [hamurMonthPickerPopup], [hamurYearPickerPopup]',
+  selector:
+    '[hamurDatePickerPopup], [hamurMonthPickerPopup], [hamurYearPickerPopup], [hamurTimePickerPopup]',
   exportAs: 'hamurDatePickerPopup',
 })
 export class DatePickerPopup extends PopoverPopup {
@@ -356,7 +359,8 @@ export class DatePickerCalendar extends CalendarRootBase {
 
 /** Closes the popup: `Popover.Close`. Apply it to a `button`. */
 @Directive({
-  selector: '[hamurDatePickerClose], [hamurMonthPickerClose], [hamurYearPickerClose]',
+  selector:
+    '[hamurDatePickerClose], [hamurMonthPickerClose], [hamurYearPickerClose], [hamurTimePickerClose]',
   exportAs: 'hamurDatePickerClose',
 })
 export class DatePickerClose extends PopoverClose {}

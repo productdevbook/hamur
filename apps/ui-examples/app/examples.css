@@ -9280,16 +9280,73 @@ textarea.editable-input[data-autoresize] {
   --json-count: #686870;
   --json-mark: #ffe58a;
 }
-/* Time Picker: the list of times in a popover. */
+/* Time Picker: a List of times, or a Column per segment, in a popover. */
 .time-picker-popup {
-  width: 184px;
-  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: max-content;
+  padding: 5px;
 }
 .time-picker-list {
-  width: 100%;
+  box-sizing: border-box;
+  width: 176px;
   max-height: 240px;
   overflow-y: auto;
-  border: 0;
+  outline: 0;
+}
+.time-picker-option {
+  padding: 7px 10px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: 0;
+}
+.time-picker-option:hover:not([data-unavailable], [data-selected]) {
+  background: var(--demo-hover);
+}
+.time-picker-option:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.time-picker-option[data-selected] {
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+}
+.time-picker-option[data-unavailable] {
+  color: var(--demo-muted);
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+.time-picker-columns {
+  display: flex;
+  gap: 4px;
+}
+.time-picker-column-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.time-picker-column-group:empty,
+.time-picker-column-group:has(> .time-picker-column[hidden]) {
+  display: none;
+}
+.time-picker-column-label {
+  padding-inline: 10px;
+  color: var(--demo-muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+}
+.time-picker-column {
+  box-sizing: border-box;
+  width: 56px;
+  max-height: 224px;
+  overflow-y: auto;
+  outline: 0;
+  text-align: center;
 }
 /*
  * Emoji Picker. The grid is one Tab stop; the focused emoji draws the ring. The viewport scrolls, so

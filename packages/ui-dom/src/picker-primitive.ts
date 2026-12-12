@@ -46,6 +46,7 @@ import {
   fieldControl,
   opt,
   pressable,
+  slot,
 } from '@hamur/ui-core/primitive/index'
 import type { AnyInstance, FieldState } from '@hamur/ui-core/primitive/index'
 import { contains } from '@hamur/ui-utils/shadowDom'
@@ -112,12 +113,48 @@ export function pickerPopoverOf(store: PickerPopoverStore): PickerPopover {
   return popover
 }
 
+/** The unit of a picker: a calendar's, or `time` (TimePicker and TimeRangePicker). */
+export type PickerUnit = CalendarUnit | 'time'
+
+/**
+ * What a time picker adds to the picker layer. It is the box's `time`, which only the time
+ * pickers set, so the date pickers' bundles carry none of it.
+ */
+export interface PickerTimeUnit {
+  readValue(kind: DatePickerKind, value: unknown): DatePickerValue
+  syncInputs(
+    inputs: DateRangeInputs,
+    value: DatePickerRange | null,
+    overnight: boolean,
+  ): DateRangeInputs
+  labels(labels: PickerOptions['labels']): DatePickerLabels
+  rangeError(inputs: DateRangeInputs, overnight: boolean): 'end-before-start' | null
+  now(): string
+  fieldProps(
+    instance: AnyInstance,
+    type: 'start' | 'end' | undefined,
+    state: PickerState,
+    options: PickerOptions,
+  ): Record<string, unknown>
+  triggerProps(
+    state: PickerState,
+    options: PickerOptions,
+    model: PickerModel,
+    disabled: boolean | undefined,
+  ): Record<string, unknown>
+  preset(value: unknown, now: string | null): DatePickerValue
+  isEqual(kind: DatePickerKind, a: DatePickerValue, b: DatePickerValue): boolean
+  initialFocus(popup: Element | null): HTMLElement | null
+}
+
 /** What an instance keeps across a rebuilt api. */
 export interface PickerBox {
-  readonly unit: CalendarUnit
+  readonly unit: PickerUnit
   readonly kind: DatePickerKind
   /** The public name the development warnings use. */
   readonly name: string
+  /** A time picker's unit; `undefined` in a date picker. */
+  readonly time?: PickerTimeUnit | undefined
   initial?: { value: DatePickerValue; page: DatePickerPage } | undefined
   today?: { zone: string | undefined; date: DateString } | undefined
   origin: DatePickerOrigin
@@ -195,6 +232,12 @@ export interface PickerOptions {
   readonly defaultVisibleYear?: string | undefined
   readonly onVisibleYearChange?: ((year: YearString, details: any) => void) | undefined
   readonly visibleYears?: number | undefined
+  readonly now?: string | undefined
+  readonly hourCycle?: 12 | 24 | undefined
+  readonly granularity?: 'hour' | 'minute' | 'second' | undefined
+  readonly step?: number | undefined
+  readonly isTimeUnavailable?: ((time: string) => boolean) | undefined
+  readonly overnight?: boolean | undefined
 }
 
 /** The api of an instance. */
@@ -205,8 +248,8 @@ export interface PickerApi {
   pick(value: DatePickerValue, details: any): void
   /** What a range's `type` input typed: the inputs, and the value once both form a range. */
   setInput(type: 'start' | 'end', value: string | null, details: any): void
-  /** The page follows the segments typed so far. */
-  followParts(parts: Pick<FieldParts, 'year' | 'month'>, event: Event): void
+  /** The page follows the segments typed so far; a time picker's columns show them. */
+  followParts(parts: FieldParts, event: Event | undefined, type?: 'start' | 'end' | undefined): void
   setVisibleMonth(month: MonthString, details: any): boolean
   setVisibleYear(year: YearString, details: any): boolean
   setView(view: CalendarView, details: any): boolean
@@ -245,7 +288,7 @@ const viewOf = (instance: AnyInstance) =>
 const apiOf = (instance: AnyInstance) => instance.api as unknown as PickerApi
 
 /** The value of `make()` while `key` holds, per name: the same object for the same inputs. */
-function remember<T>(box: PickerBox, name: string, key: unknown[], make: () => T): T {
+export function remember<T>(box: PickerBox, name: string, key: unknown[], make: () => T): T {
   const last = box.memo.get(name)
   if (last && last.key.length === key.length && last.key.every((v, i) => Object.is(v, key[i]))) {
     return last.value as T
@@ -262,11 +305,10 @@ export const isPickerDisabled = (state: unknown, options: unknown) =>
 /** The value in the picker's form (a month or year picker reads its unit), `null` for none. */
 export function pickerValueOf(state: unknown, _options: unknown): DatePickerValue {
   const { box, value } = state as PickerState
-  return remember(
-    box,
-    'value',
-    [value],
-    () => resolveDatePickerValueProp(box.kind, box.unit, value).value ?? null,
+  return remember(box, 'value', [value], () =>
+    box.time
+      ? box.time.readValue(box.kind, value)
+      : (resolveDatePickerValueProp(box.kind, box.unit as CalendarUnit, value).value ?? null),
   )
 }
 
@@ -275,12 +317,15 @@ function initialOf(state: PickerState, options: PickerOptions) {
   const { box } = state
   if (!box.initial) {
     const value =
-      resolveDatePickerValueProp(box.kind, box.unit, options.value ?? options.defaultValue).value ??
-      null
+      resolveDatePickerValueProp(
+        box.kind,
+        box.unit as CalendarUnit,
+        options.value ?? options.defaultValue,
+      ).value ?? null
     box.initial = {
       value,
       page: getDatePickerInitialPage({
-        unit: box.unit,
+        unit: box.unit as CalendarUnit,
         value,
         today: options.today,
         defaultVisibleYear: options.defaultVisibleYear,
@@ -307,8 +352,15 @@ function visibleYearOf(state: PickerState, options: PickerOptions): YearString |
   return state.pageYear !== undefined ? state.pageYear : initialOf(state, options).page.visibleYear
 }
 
-/** Today: the `today` option, else the clock's date once the client renders. */
-function todayOf(state: PickerState, options: PickerOptions) {
+/** Today: the `today` option, else the clock's date once the client renders. A time picker's now. */
+export function todayOf(state: PickerState, options: PickerOptions) {
+  const { time } = state.box
+  if (time) {
+    if (options.now != null) return options.now
+    if (!state.hydrated) return null
+    state.box.today ??= { zone: undefined, date: time.now() as DateString }
+    return state.box.today.date as string
+  }
   if (options.today != null) return options.today
   if (!state.hydrated) return null
   const { box } = state
@@ -318,13 +370,22 @@ function todayOf(state: PickerState, options: PickerOptions) {
   return box.today.date
 }
 
-const viewShown = (state: PickerState, options: PickerOptions) =>
-  state.view ?? options.defaultView ?? state.box.unit
+const viewShown = (state: PickerState, options: PickerOptions): CalendarView =>
+  state.view ?? options.defaultView ?? (state.box.unit as CalendarUnit)
 
 /** A range's typed inputs, kept in step with its value. */
-function inputsOf(state: PickerState, options: PickerOptions): DateRangeInputs {
+export function inputsOf(state: PickerState, options: PickerOptions): DateRangeInputs {
   const { box } = state
   const value = pickerValueOf(state, options) as DatePickerRange | null
+  const { time } = box
+  if (time) {
+    const overnight = Boolean(options.overnight)
+    return remember(box, 'inputs', [state.inputs, value, overnight], () =>
+      state.inputs === undefined
+        ? getDateRangeInputs(value)
+        : time.syncInputs(state.inputs, value, overnight),
+    )
+  }
   return remember(box, 'inputs', [state.inputs, value], () =>
     state.inputs === undefined
       ? getDateRangeInputs(value)
@@ -333,14 +394,14 @@ function inputsOf(state: PickerState, options: PickerOptions): DateRangeInputs {
 }
 
 /** The unit's unavailable and disabled predicates, which the field and the calendar take. */
-function predicatesOf(unit: CalendarUnit, options: PickerOptions) {
+function predicatesOf(unit: PickerUnit, options: PickerOptions) {
   if (unit === 'month') return [options.isMonthUnavailable, options.isMonthDisabled] as const
   if (unit === 'year') return [options.isYearUnavailable, options.isYearDisabled] as const
   return [options.isDateUnavailable, options.isDateDisabled] as const
 }
 
 const pageOptionsOf = (state: PickerState, options: PickerOptions) => ({
-  unit: state.box.unit,
+  unit: state.box.unit as CalendarUnit,
   visibleMonth: visibleMonthOf(state, options),
   visibleYear: visibleYearOf(state, options),
   min: options.min,
@@ -351,7 +412,7 @@ const pageOptionsOf = (state: PickerState, options: PickerOptions) => ({
 /** What the parts read of the picker. */
 export interface PickerModel {
   readonly kind: DatePickerKind
-  readonly unit: CalendarUnit
+  readonly unit: PickerUnit
   readonly value: DatePickerValue
   readonly open: boolean
   readonly disabled: boolean
@@ -373,10 +434,11 @@ export function pickerModel(state: unknown, options: unknown): PickerModel {
   const inputs = box.kind === 'range' ? inputsOf(view, opts) : null
   const disabled = isPickerDisabled(view, opts)
   const today = todayOf(view, opts)
+  const overnight = Boolean(opts.overnight)
   return remember(
     box,
     'model',
-    [value, inputs, opts.open, disabled, opts.readOnly, today, opts.labels],
+    [value, inputs, opts.open, disabled, opts.readOnly, today, opts.labels, overnight],
     () => ({
       kind: box.kind,
       unit: box.unit,
@@ -385,9 +447,15 @@ export function pickerModel(state: unknown, options: unknown): PickerModel {
       disabled,
       readOnly: opts.readOnly,
       today,
-      labels: getDatePickerLabels(opts.labels, box.unit),
+      labels: box.time
+        ? box.time.labels(opts.labels)
+        : getDatePickerLabels(opts.labels, box.unit as CalendarUnit),
       inputs,
-      error: inputs ? resolveDateRangeInputs(inputs).error : null,
+      error: !inputs
+        ? null
+        : box.time
+          ? box.time.rangeError(inputs, overnight)
+          : resolveDateRangeInputs(inputs).error,
     }),
   )
 }
@@ -415,9 +483,10 @@ export function getPickerFieldProps(
   const state = view[0] as PickerState
   const options = view[1] as PickerOptions
   const { box } = state
+  if (box.time) return box.time.fieldProps(instance, type, state, options)
   const model = pickerModel(state, options)
   const [unavailable] = predicatesOf(box.unit, options)
-  const fieldToday = getDatePickerFieldToday(box.unit, model.today)
+  const fieldToday = getDatePickerFieldToday(box.unit as CalendarUnit, model.today)
   const name = type ? (state.field.name ?? options.name) : options.name
   const invalid = type
     ? options.invalid || state.field.valid === false || (type === 'end' && model.error !== null)
@@ -550,9 +619,9 @@ export function getPickerCalendarProps(
         max: options.max,
         locale: options.locale,
         pageBehavior: options.pageBehavior,
-        ...(box.unit === 'day' ? {} : { unit: box.unit, componentName: box.name }),
+        ...(box.unit === 'day' ? {} : { unit: box.unit as CalendarUnit, componentName: box.name }),
         ...getDatePickerCalendarProps({
-          unit: box.unit,
+          unit: box.unit as CalendarUnit,
           isDateUnavailable: unavailable,
           isDateDisabled: disabled,
           firstDayOfWeek: options.firstDayOfWeek,
@@ -587,6 +656,7 @@ export function getPickerCalendarProps(
 export function getPickerTriggerProps(instance: AnyInstance, disabled: boolean | undefined) {
   const [state, options] = viewOf(instance)
   const model = pickerModel(state, options)
+  if (state.box.time) return state.box.time.triggerProps(state, options, model, disabled) as never
   return remember(state.box, 'trigger', [model, options.locale, disabled], () => ({
     ...getDatePickerTriggerProps({
       kind: model.kind,
@@ -594,7 +664,7 @@ export function getPickerTriggerProps(instance: AnyInstance, disabled: boolean |
       locale: options.locale,
       value: model.value,
       readOnly: model.readOnly,
-      unit: model.unit,
+      unit: model.unit as CalendarUnit,
     }),
     disabled: model.disabled || disabled,
   }))
@@ -631,7 +701,12 @@ export function getPickerPopupProps(
       })['aria-label'] as string | undefined,
       initialFocus:
         props.initialFocus === undefined
-          ? () => getDatePickerInitialFocus(viewOf(instance)[1].popover?.getPopup() ?? null) ?? true
+          ? () => {
+              const popup = viewOf(instance)[1].popover?.getPopup() ?? null
+              return (
+                (box.time ? box.time.initialFocus(popup) : getDatePickerInitialFocus(popup)) ?? true
+              )
+            }
           : props.initialFocus,
       finalFocus:
         props.finalFocus === undefined
@@ -643,13 +718,15 @@ export function getPickerPopupProps(
 
 /** A Preset's resolved value: its date, `today` in the picker's unit, `null` when it has none. */
 const presetOf = (state: PickerState, options: PickerOptions, props: { value?: unknown }) =>
-  resolveDatePickerPreset(
-    props.value as DatePickerPresetValue,
-    todayOf(state, options),
-    state.box.unit,
-  )
+  state.box.time
+    ? state.box.time.preset(props.value, todayOf(state, options))
+    : resolveDatePickerPreset(
+        props.value as DatePickerPresetValue,
+        todayOf(state, options),
+        state.box.unit as CalendarUnit,
+      )
 
-const isPresetDisabled = (state: PickerState, options: PickerOptions, props: PresetProps) =>
+export const isPresetDisabled = (state: PickerState, options: PickerOptions, props: PresetProps) =>
   Boolean(
     props.disabled ||
     isPickerDisabled(state, options) ||
@@ -659,13 +736,11 @@ const isPresetDisabled = (state: PickerState, options: PickerOptions, props: Pre
 
 const isPresetSelected = (state: PickerState, options: PickerOptions, props: PresetProps) => {
   const resolved = presetOf(state, options, props)
-  return (
-    resolved != null &&
-    isDatePickerValueEqual(state.box.kind, pickerValueOf(state, options), resolved)
-  )
+  const equal = state.box.time ? state.box.time.isEqual : isDatePickerValueEqual
+  return resolved != null && equal(state.box.kind, pickerValueOf(state, options), resolved)
 }
 
-interface PresetProps {
+export interface PresetProps {
   value?: unknown
   disabled?: boolean | undefined
   nativeButton?: boolean | undefined
@@ -753,7 +828,7 @@ export const rangePickerTags = {
 } as const
 
 /** Sets the custom validity of a range's validity input, and validates when it changes. */
-function syncValidity(instance: AnyInstance, state: PickerState, options: PickerOptions) {
+export function syncValidity(instance: AnyInstance, state: PickerState, options: PickerOptions) {
   const { box } = state
   const model = pickerModel(state, options)
   box.validity?.setCustomValidity(model.error ? model.labels.endBeforeStart : '')
@@ -762,6 +837,300 @@ function syncValidity(instance: AnyInstance, state: PickerState, options: Picker
     void field?.validation.commit(pickerValueOf(state, options))
   }
   box.error = model.error
+}
+
+/** The context of a picker's api, as `definePrimitive` hands it. */
+export interface PickerApiContext {
+  readonly instance: AnyInstance
+  readonly state: unknown
+  set(key: never, value: never): void
+}
+
+/**
+ * The api every picker has the same: the Control and the Trigger it is handed, a range's inputs,
+ * Alt+Down on a segment, Alt+Up in the popup, and whether focus is inside the popup.
+ * `initialFocus` finds the element the popup focuses (a calendar's tab stop, a list's option).
+ */
+export function pickerCommonApi(
+  context: PickerApiContext,
+  initialFocus: (popup: Element | null) => HTMLElement | null,
+): Pick<
+  PickerApi,
+  | 'setControl'
+  | 'setTrigger'
+  | 'registerInput'
+  | 'controlKeyDown'
+  | 'popupKeyDown'
+  | 'isFocusInside'
+  | 'setLabelledBy'
+> {
+  const { instance } = context
+  const box = (context.state as PickerState).box
+  const view = () => viewOf(instance)
+  const popup = () => view()[1].popover?.getPopup() ?? null
+  const setOpen = (open: boolean, details: object) => view()[1].popover?.setOpen(open, details)
+  return {
+    setControl(element) {
+      const [state, options] = view()
+      if (state.control === element) return
+      const inside = options.popover?.inside
+      if (state.control) inside?.delete(state.control)
+      if (element) inside?.add(element)
+      context.set('control' as never, element as never)
+    },
+    setTrigger(element) {
+      box.trigger = element
+    },
+    registerInput(type, controller) {
+      box.controllers[type] = controller
+      return () => {
+        if (box.controllers[type] === controller) box.controllers[type] = undefined
+      }
+    },
+    controlKeyDown(event) {
+      if (event.defaultPrevented || !isDatePickerOpenKey(event)) return
+      const [state, options] = view()
+      const origin = getDatePickerOrigin(event.target, box.trigger)
+      if (origin.from !== 'segment' || options.readOnly || isPickerDisabled(state, options)) {
+        return
+      }
+      event.preventDefault()
+      if (options.open) {
+        initialFocus(popup())?.focus()
+        return
+      }
+      box.origin = origin
+      setOpen(true, createChangeEventDetails(REASONS.keyboard, event))
+    },
+    popupKeyDown(event) {
+      if (!event.defaultPrevented && event.key === 'ArrowUp' && event.altKey) {
+        event.preventDefault()
+        setOpen(false, createChangeEventDetails(REASONS.keyboard, event))
+      }
+    },
+    isFocusInside(element) {
+      const container = popup()
+      return !!element && !!container && contains(container, element)
+    },
+    setLabelledBy(id) {
+      if (view()[0].labelledBy !== id) context.set('labelledBy' as never, id as never)
+    },
+  }
+}
+
+/**
+ * The slots every picker has: a Preset, a range's Control, validity input, Separator and Clear,
+ * and the references `fieldControl` names.
+ */
+export function pickerSlots() {
+  return {
+    preset: slot({
+      props: {
+        value: /* @__PURE__ */ opt.value<unknown>({
+          required: true,
+          doc: 'The value the preset chooses: a value, or a function of today that returns one.',
+        }),
+        disabled: /* @__PURE__ */ opt.boolean({
+          default: false,
+          doc: 'Whether the preset ignores presses.',
+        }),
+        nativeButton: /* @__PURE__ */ opt.boolean({
+          default: true,
+          doc: 'Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).',
+        }),
+      },
+      attrs: {
+        'data-selected': (state, options, props) =>
+          flag(
+            isPresetSelected(state as PickerState, options as PickerOptions, props as PresetProps),
+          ),
+        'data-disabled': (state, options, props) =>
+          flag(
+            isPresetDisabled(state as PickerState, options as PickerOptions, props as PresetProps),
+          ),
+      },
+      press(part, event) {
+        const state = part.state as PickerState
+        const options = part.options as PickerOptions
+        const props = part.props as PresetProps
+        if (isPresetDisabled(state, options, props)) return
+        const resolved = presetOf(state, options, props)
+        if (resolved != null) {
+          ;(part.api as PickerApi).pick(
+            resolved,
+            createChangeEventDetails(REASONS.itemPress, event),
+          )
+        }
+      },
+      state: (state, options, props) => ({
+        selected: isPresetSelected(
+          state as PickerState,
+          options as PickerOptions,
+          props as PresetProps,
+        ),
+        disabled: isPresetDisabled(
+          state as PickerState,
+          options as PickerOptions,
+          props as PresetProps,
+        ),
+      }),
+    }),
+    control: slot({
+      props: {
+        /** The author's `id`, which a Control named by its `aria-label` names itself by. */
+        id: /* @__PURE__ */ opt.string({ internal: true }),
+        /** The author's `aria-label`: a Control named by it names itself by its id. */
+        'aria-label': /* @__PURE__ */ opt.string({ internal: true }),
+      },
+      attrs: {
+        id: (state, _, props) =>
+          controlIdOf(state as unknown as PickerState, props as ControlProps),
+        role: 'group',
+        'aria-label': (_, __, props) => (props as { 'aria-label'?: string })['aria-label'],
+        'aria-labelledby': (state, _, props) => {
+          const view = state as unknown as PickerState
+          return (
+            view.labelledBy ??
+            ((props as ControlProps)['aria-label']
+              ? controlIdOf(view, props as ControlProps)
+              : undefined)
+          )
+        },
+        'aria-disabled': (state, options) =>
+          isPickerDisabled(state, options) ? 'true' : undefined,
+        'aria-invalid': () => undefined,
+        'data-popup-open': (_, options) => flag((options as PickerOptions).open),
+        'data-disabled': (state, options) => flag(isPickerDisabled(state, options)),
+        'data-readonly': (_, options) => flag((options as PickerOptions).readOnly),
+        'data-required': (_, options) => flag((options as PickerOptions).required),
+        'data-empty': (state, options) =>
+          flag(!rangeFilled(state as unknown as PickerState, options as PickerOptions)),
+        'data-incomplete': (state, options) =>
+          flag(rangeIncomplete(state as unknown as PickerState, options as PickerOptions)),
+        'data-filled': (state, options) =>
+          flag(rangeFilled(state as unknown as PickerState, options as PickerOptions)),
+        'data-valid': (state, options) =>
+          flag(rangeValid(state as unknown as PickerState, options as PickerOptions) === true),
+        'data-invalid': (state, options) =>
+          flag(rangeValid(state as unknown as PickerState, options as PickerOptions) === false),
+      },
+      on: {
+        keydown(event, { api }) {
+          ;(api as PickerApi).controlKeyDown(event as KeyboardEvent)
+        },
+        focusin(_, { api }) {
+          ;((api as PickerApi).fieldScope() as FieldLike | undefined)?.setFocused(true)
+        },
+        focusout(event, { el, api, state, options }) {
+          const related = (event as FocusEvent).relatedTarget as Element | null
+          if (contains(el, related) || (api as PickerApi).isFocusInside(related)) return
+          const field = (api as PickerApi).fieldScope() as FieldLike | undefined
+          field?.setTouched(true)
+          field?.setFocused(false)
+          if (field?.validationMode === 'onBlur') {
+            void field.validation.commit(pickerValueOf(state, options))
+          }
+        },
+      },
+      bind: (el, part) => {
+        const api = part.api as PickerApi
+        api.setControl(el as HTMLElement)
+        return () => {
+          if ((part.state as PickerState).control === el) api.setControl(null)
+        }
+      },
+      state: (state, options) => {
+        const view = state as unknown as PickerState
+        const opts = options as PickerOptions
+        const filled = rangeFilled(view, opts)
+        return {
+          disabled: isPickerDisabled(view, opts),
+          touched: view.field.touched,
+          dirty: view.field.dirty,
+          valid: rangeValid(view, opts),
+          filled,
+          focused: view.field.focused,
+          readOnly: opts.readOnly,
+          required: opts.required,
+          empty: !filled,
+          incomplete: rangeIncomplete(view, opts),
+        }
+      },
+    }),
+    hiddenInput: slot({
+      attrs: {
+        type: 'text',
+        value: (state, options) => {
+          const view = state as unknown as PickerState
+          const opts = options as PickerOptions
+          return rangeFilled(view, opts)
+            ? (getDatePickerFieldValue('range', pickerValueOf(view, opts)) as string)
+            : ''
+        },
+        required: (_, options) => flag((options as PickerOptions).required),
+        disabled: (state, options) => flag(isPickerDisabled(state, options)),
+        style: (state, options) =>
+          ((state as PickerState).field.name ?? (options as PickerOptions).name)
+            ? namedInputStyle
+            : pinnedInputStyle,
+        tabindex: '-1',
+        'aria-hidden': 'true',
+      },
+      on: {
+        focus(_, { state }) {
+          ;(state as PickerState).control?.querySelector<HTMLElement>('input[data-type]')?.focus()
+        },
+        invalid(_, { el }) {
+          ;(el as HTMLElement).style.width = '1px'
+          ;(el as HTMLElement).style.height = '1px'
+        },
+      },
+      bind: (el, part) => {
+        const { box } = part.state as PickerState
+        box.validity = el as HTMLInputElement
+        box.validity.setCustomValidity(
+          box.error ? pickerModel(part.state, part.options).labels.endBeforeStart : '',
+        )
+        return () => {
+          if (box.validity === el) box.validity = null
+        }
+      },
+    }),
+    separator: slot({ attrs: { 'aria-hidden': 'true' } }),
+    clear: slot({
+      attrs: {
+        type: 'button',
+        tabindex: '-1',
+        'aria-label': (_, options) =>
+          (options as PickerOptions).labels?.clear ?? DEFAULT_FIELD_LABELS.clear,
+        disabled: (state, options) => flag(isPickerDisabled(state, options)),
+        'data-disabled': (state, options) => flag(isPickerDisabled(state, options)),
+        'data-empty': (state, options) => {
+          const inputs = inputsOf(state as PickerState, options as PickerOptions)
+          return flag(inputs.start === null && inputs.end === null)
+        },
+      },
+      on: {
+        click(event, { state, options }) {
+          if ((options as PickerOptions).readOnly) return
+          const { controllers } = (state as PickerState).box
+          // Focus lands on the first segment of the start only.
+          controllers.end?.clear(event, { focus: false })
+          controllers.start?.clear(event)
+        },
+      },
+      state: (state, options) => {
+        const inputs = inputsOf(state as PickerState, options as PickerOptions)
+        return {
+          empty: inputs.start === null && inputs.end === null,
+          disabled: isPickerDisabled(state, options),
+        }
+      },
+    }),
+    // `fieldControl`'s references, named here so the parts' `ref` entries type-check (rule 13).
+    fieldLabel: slot({ present: () => false }),
+    fieldDescription: slot({ present: () => false }),
+  }
 }
 
 /**
@@ -1001,9 +1370,9 @@ export function definePicker(name: string, unit: CalendarUnit, range: boolean) {
           }),
         )
       }
-      const popup = () => view()[1].popover?.getPopup() ?? null
 
       return {
+        ...pickerCommonApi(context, getDatePickerInitialFocus),
         setValue,
         setVisibleMonth,
         setVisibleYear,
@@ -1050,23 +1419,6 @@ export function definePicker(name: string, unit: CalendarUnit, range: boolean) {
             event,
           )
         },
-        setControl(element) {
-          const [state, options] = view()
-          if (state.control === element) return
-          const inside = options.popover?.inside
-          if (state.control) inside?.delete(state.control)
-          if (element) inside?.add(element)
-          context.set('control' as never, element as never)
-        },
-        setTrigger(element) {
-          box.trigger = element
-        },
-        registerInput(type, controller) {
-          box.controllers[type] = controller
-          return () => {
-            if (box.controllers[type] === controller) box.controllers[type] = undefined
-          }
-        },
         openChange(open, details, notify) {
           const [state, options] = view()
           if (open && (options.readOnly || isPickerDisabled(state, options))) {
@@ -1101,251 +1453,8 @@ export function definePicker(name: string, unit: CalendarUnit, range: boolean) {
           }
           notify?.(open)
         },
-        controlKeyDown(event) {
-          if (event.defaultPrevented || !isDatePickerOpenKey(event)) return
-          const [state, options] = view()
-          const origin = getDatePickerOrigin(event.target, box.trigger)
-          if (origin.from !== 'segment' || options.readOnly || isPickerDisabled(state, options)) {
-            return
-          }
-          event.preventDefault()
-          if (options.open) {
-            getDatePickerInitialFocus(popup())?.focus()
-            return
-          }
-          box.origin = origin
-          setOpen(true, createChangeEventDetails(REASONS.keyboard, event))
-        },
-        popupKeyDown(event) {
-          if (!event.defaultPrevented && event.key === 'ArrowUp' && event.altKey) {
-            event.preventDefault()
-            setOpen(false, createChangeEventDetails(REASONS.keyboard, event))
-          }
-        },
-        isFocusInside(element) {
-          const container = popup()
-          return !!element && !!container && contains(container, element)
-        },
-        setLabelledBy(id) {
-          if (view()[0].labelledBy !== id) context.set('labelledBy' as never, id as never)
-        },
       }
     },
-    slots: (slot) => ({
-      preset: slot({
-        props: {
-          value: /* @__PURE__ */ opt.value<unknown>({
-            required: true,
-            doc: 'The value the preset chooses: a value, or a function of today that returns one.',
-          }),
-          disabled: /* @__PURE__ */ opt.boolean({
-            default: false,
-            doc: 'Whether the preset ignores presses.',
-          }),
-          nativeButton: /* @__PURE__ */ opt.boolean({
-            default: true,
-            doc: 'Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).',
-          }),
-        },
-        attrs: {
-          'data-selected': (state, options, props) =>
-            flag(
-              isPresetSelected(
-                state as PickerState,
-                options as PickerOptions,
-                props as PresetProps,
-              ),
-            ),
-          'data-disabled': (state, options, props) =>
-            flag(
-              isPresetDisabled(
-                state as PickerState,
-                options as PickerOptions,
-                props as PresetProps,
-              ),
-            ),
-        },
-        press(part, event) {
-          const state = part.state as PickerState
-          const options = part.options as PickerOptions
-          const props = part.props as PresetProps
-          if (isPresetDisabled(state, options, props)) return
-          const resolved = presetOf(state, options, props)
-          if (resolved != null) {
-            ;(part.api as PickerApi).pick(
-              resolved,
-              createChangeEventDetails(REASONS.itemPress, event),
-            )
-          }
-        },
-        state: (state, options, props) => ({
-          selected: isPresetSelected(
-            state as PickerState,
-            options as PickerOptions,
-            props as PresetProps,
-          ),
-          disabled: isPresetDisabled(
-            state as PickerState,
-            options as PickerOptions,
-            props as PresetProps,
-          ),
-        }),
-      }),
-      control: slot({
-        props: {
-          /** The author's `id`, which a Control named by its `aria-label` names itself by. */
-          id: /* @__PURE__ */ opt.string({ internal: true }),
-          /** The author's `aria-label`: a Control named by it names itself by its id. */
-          'aria-label': /* @__PURE__ */ opt.string({ internal: true }),
-        },
-        attrs: {
-          id: (state, _, props) =>
-            controlIdOf(state as unknown as PickerState, props as ControlProps),
-          role: 'group',
-          'aria-label': (_, __, props) => (props as { 'aria-label'?: string })['aria-label'],
-          'aria-labelledby': (state, _, props) => {
-            const view = state as unknown as PickerState
-            return (
-              view.labelledBy ??
-              ((props as ControlProps)['aria-label']
-                ? controlIdOf(view, props as ControlProps)
-                : undefined)
-            )
-          },
-          'aria-disabled': (state, options) =>
-            isPickerDisabled(state, options) ? 'true' : undefined,
-          'aria-invalid': () => undefined,
-          'data-popup-open': (_, options) => flag((options as PickerOptions).open),
-          'data-disabled': (state, options) => flag(isPickerDisabled(state, options)),
-          'data-readonly': (_, options) => flag((options as PickerOptions).readOnly),
-          'data-required': (_, options) => flag((options as PickerOptions).required),
-          'data-empty': (state, options) =>
-            flag(!rangeFilled(state as unknown as PickerState, options as PickerOptions)),
-          'data-incomplete': (state, options) =>
-            flag(rangeIncomplete(state as unknown as PickerState, options as PickerOptions)),
-          'data-filled': (state, options) =>
-            flag(rangeFilled(state as unknown as PickerState, options as PickerOptions)),
-          'data-valid': (state, options) =>
-            flag(rangeValid(state as unknown as PickerState, options as PickerOptions) === true),
-          'data-invalid': (state, options) =>
-            flag(rangeValid(state as unknown as PickerState, options as PickerOptions) === false),
-        },
-        on: {
-          keydown(event, { api }) {
-            ;(api as PickerApi).controlKeyDown(event as KeyboardEvent)
-          },
-          focusin(_, { api }) {
-            ;((api as PickerApi).fieldScope() as FieldLike | undefined)?.setFocused(true)
-          },
-          focusout(event, { el, api, state, options }) {
-            const related = (event as FocusEvent).relatedTarget as Element | null
-            if (contains(el, related) || (api as PickerApi).isFocusInside(related)) return
-            const field = (api as PickerApi).fieldScope() as FieldLike | undefined
-            field?.setTouched(true)
-            field?.setFocused(false)
-            if (field?.validationMode === 'onBlur') {
-              void field.validation.commit(pickerValueOf(state, options))
-            }
-          },
-        },
-        bind: (el, part) => {
-          const api = part.api as PickerApi
-          api.setControl(el as HTMLElement)
-          return () => {
-            if ((part.state as PickerState).control === el) api.setControl(null)
-          }
-        },
-        state: (state, options) => {
-          const view = state as unknown as PickerState
-          const opts = options as PickerOptions
-          const filled = rangeFilled(view, opts)
-          return {
-            disabled: isPickerDisabled(view, opts),
-            touched: view.field.touched,
-            dirty: view.field.dirty,
-            valid: rangeValid(view, opts),
-            filled,
-            focused: view.field.focused,
-            readOnly: opts.readOnly,
-            required: opts.required,
-            empty: !filled,
-            incomplete: rangeIncomplete(view, opts),
-          }
-        },
-      }),
-      hiddenInput: slot({
-        attrs: {
-          type: 'text',
-          value: (state, options) => {
-            const view = state as unknown as PickerState
-            const opts = options as PickerOptions
-            return rangeFilled(view, opts)
-              ? (getDatePickerFieldValue('range', pickerValueOf(view, opts)) as string)
-              : ''
-          },
-          required: (_, options) => flag((options as PickerOptions).required),
-          disabled: (state, options) => flag(isPickerDisabled(state, options)),
-          style: (state, options) =>
-            ((state as PickerState).field.name ?? (options as PickerOptions).name)
-              ? namedInputStyle
-              : pinnedInputStyle,
-          tabindex: '-1',
-          'aria-hidden': 'true',
-        },
-        on: {
-          focus(_, { state }) {
-            ;(state as PickerState).control?.querySelector<HTMLElement>('input[data-type]')?.focus()
-          },
-          invalid(_, { el }) {
-            ;(el as HTMLElement).style.width = '1px'
-            ;(el as HTMLElement).style.height = '1px'
-          },
-        },
-        bind: (el, part) => {
-          const { box } = part.state as PickerState
-          box.validity = el as HTMLInputElement
-          box.validity.setCustomValidity(
-            box.error ? pickerModel(part.state, part.options).labels.endBeforeStart : '',
-          )
-          return () => {
-            if (box.validity === el) box.validity = null
-          }
-        },
-      }),
-      separator: slot({ attrs: { 'aria-hidden': 'true' } }),
-      clear: slot({
-        attrs: {
-          type: 'button',
-          tabindex: '-1',
-          'aria-label': (_, options) =>
-            (options as PickerOptions).labels?.clear ?? DEFAULT_FIELD_LABELS.clear,
-          disabled: (state, options) => flag(isPickerDisabled(state, options)),
-          'data-disabled': (state, options) => flag(isPickerDisabled(state, options)),
-          'data-empty': (state, options) => {
-            const inputs = inputsOf(state as PickerState, options as PickerOptions)
-            return flag(inputs.start === null && inputs.end === null)
-          },
-        },
-        on: {
-          click(event, { state, options }) {
-            if ((options as PickerOptions).readOnly) return
-            const { controllers } = (state as PickerState).box
-            // Focus lands on the first segment of the start only.
-            controllers.end?.clear(event, { focus: false })
-            controllers.start?.clear(event)
-          },
-        },
-        state: (state, options) => {
-          const inputs = inputsOf(state as PickerState, options as PickerOptions)
-          return {
-            empty: inputs.start === null && inputs.end === null,
-            disabled: isPickerDisabled(state, options),
-          }
-        },
-      }),
-      // `fieldControl`'s references, named here so the parts' `ref` entries type-check (rule 13).
-      fieldLabel: slot({ present: () => false }),
-      fieldDescription: slot({ present: () => false }),
-    }),
+    slots: () => pickerSlots(),
   })
 }
