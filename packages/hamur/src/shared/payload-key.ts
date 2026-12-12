@@ -15,16 +15,19 @@ export function payloadKey(path: string, query: string): string {
 
 const encoder = new TextEncoder()
 
-/** `query` as the name of a folder: each character outside `A-Za-z0-9._-` as `~` and the uppercase hex digits of its UTF-8 bytes. */
+/**
+ * `query` as the name of a folder: each character outside `a-z0-9._-` as `~` and the uppercase hex digits of its UTF-8 bytes, so
+ * `Vue` and `vue` stay two names on a file system that ignores case.
+ */
 export function queryFolder(query: string): string {
-  return query.replace(/[^A-Za-z0-9._-]/gu, (char) =>
+  return query.replace(/[^a-z0-9._-]/gu, (char) =>
     [...encoder.encode(char)].map((byte) => `~${byte.toString(16).toUpperCase().padStart(2, "0")}`).join(""),
   )
 }
 
 /** The query `queryFolder` wrote `name` from; `undefined` for a name it cannot have written. */
 export function folderQuery(name: string): string | undefined {
-  if (!/^(?:[A-Za-z0-9._-]|~[0-9A-F]{2})+$/.test(name)) return undefined
+  if (!/^(?:[a-z0-9._-]|~[0-9A-F]{2})+$/.test(name)) return undefined
   try {
     return decodeURIComponent(name.replaceAll("~", "%"))
   } catch {

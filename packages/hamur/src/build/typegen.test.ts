@@ -786,6 +786,47 @@ test("Entries of a route with searchKeys types those keys beside the params, and
   expect((await tsc(app, "tsconfig.json")).code).toBeGreaterThan(0)
 }, 60_000)
 
+test("the searchKeys check of entries.ts reads an array of entries, and refuses in a nested child a param its parent's entries give", async () => {
+  const child = (entry: string) =>
+    [
+      `export const searchKeys = ["tab"];`,
+      `export const load = () => ({});`,
+      `export const entries = () => [${entry}];`,
+      "",
+    ].join("\n")
+  const app = await typegenApp(
+    {
+      "app/pages/shop/[shop].ts": PAGE,
+      "app/pages/shop/[shop].load.ts": `export const entries = () => [{ shop: "x" }];\n`,
+      "app/pages/shop/[shop]/[item].ts": PAGE,
+      "app/pages/shop/[shop]/[item].load.ts": child(`{ item: "a", tab: "info" }`),
+    },
+    "",
+  )
+  await mkdir(join(app.root, "node_modules/@types"), { recursive: true })
+  await symlink(join(REPO, "node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
+  expect(await tsc(app, "tsconfig.json")).toEqual({ code: 0, errors: [] })
+  await app.write("app/pages/shop/[shop]/[item].load.ts", child(`{ item: "a", shop: "x", tab: "info" }`))
+  await createContext({ rootDir: app.root })
+  const repeated = await tsc(app, "tsconfig.json")
+  expect(repeated.errors).toHaveLength(1)
+  expect(repeated.errors[0]).toStartWith(".hamur/types/entries.ts:")
+  await app.write(
+    "app/pages/shop/[shop]/[item].load.ts",
+    [
+      `export const searchKeys = ["tab"];`,
+      `export const load = () => ({});`,
+      `export const entries = [{ item: "a", tabb: "info" }];`,
+      "",
+    ].join("\n"),
+  )
+  await createContext({ rootDir: app.root })
+  const listed = await tsc(app, "tsconfig.json")
+  expect(listed.errors.filter((error) => error.startsWith(".hamur/types/entries.ts:"))).toHaveLength(2)
+  const text = await Bun.file(join(app.root, ".hamur/types/entries.ts")).text()
+  expect(text).toMatch(/entryKeys\d+: \[OtherKeys<typeof entries\d+, "item" \| "tab">\]/)
+}, 60_000)
+
 test("a .wasm file gets types/files/<path>/<name>.d.wasm.ts from its exports, reached through rootDirs; tsc types add as (a: number, b: number) => number and the ?init, ?module and ?url forms", async () => {
   const app = await createApp(
     {

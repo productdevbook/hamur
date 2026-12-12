@@ -1105,46 +1105,70 @@ export function createNavigator({
   if (dom && paths.payloads) whenAppReady(app, () => void readPayloadList())
 
   /**
-   * The query of the payload key of the page at `search` whose chain is `chain`: the union of the `searchKeys` of every layout
-   * loader and every loader of the chain, narrowed from `search`; `undefined` when one declares none and `search` is not empty.
+   * Whether route middleware applies to `chain`, which sees the whole query: a module's global middleware or a page's
+   * `meta.middleware`, as `narrowedSearch` reads it; `undefined` while a page's module is not loaded.
    */
-  function payloadQuery(search: string, chain: LazyRoute[]): string | undefined {
+  function middlewareApplies(chain: LazyRoute[]): boolean | undefined {
+    if (middleware.length) return true
+    const modules = chain.filter((record) => !isLayoutRecord(record)).map((record) => shownPages.get(record))
+    if (modules.some((mod) => mod === undefined)) return undefined
+    return modules.some((mod) => metaOf(mod!).middleware !== undefined)
+  }
+
+  /**
+   * The query of the payload key of the page at `search` whose chain is `chain`: the union of the `searchKeys` of every layout
+   * loader and every loader of the chain, narrowed from `search`, or the whole query sorted when route middleware applies
+   * (`whole`); `undefined` when one declares none and `search` is not empty.
+   */
+  function payloadQuery(search: string, chain: LazyRoute[], whole: boolean): string | undefined {
     const loaders = [
       ...layoutRecords.values(),
       ...chain.filter((record) => record.hasLoader && !isLayoutRecord(record)),
     ]
     if (loaders.some((record) => !record.searchKeys)) return search ? undefined : ""
-    return narrowSearch(
-      search,
-      loaders.flatMap((record) => [...record.searchKeys!]),
-    ).slice(1)
+    const keys = whole ? new URLSearchParams(search).keys() : loaders.flatMap((record) => [...record.searchKeys!])
+    return narrowSearch(search, keys).slice(1)
   }
 
   /** A file's `$async` entries are the build's answer for the URL only when it has no query key beyond its payload key's, since a handler may read any key. */
   function primesAsync(url: URL, chain: LazyRoute[]): boolean {
-    const own = new URLSearchParams(payloadQuery(url.search, chain))
+    const own = new URLSearchParams(payloadQuery(url.search, chain, middlewareApplies(chain) === true))
     return [...new URLSearchParams(url.search).keys()].every((key) => own.has(key))
   }
 
   /**
    * A navigation to `url` reads its payload file: another path, another key's query, or the same key while the data on screen is
-   * the build's; the same key over data loaded here keeps that data.
+   * the build's; the same key over data loaded here keeps that data. Unknown middleware leaves it to `payloadSource`.
    */
   function otherFile(url: URL, chain: LazyRoute[]): boolean {
     const at = rendered.indexOf("?")
     if ((at < 0 ? rendered : rendered.slice(0, at)) !== url.pathname) return true
-    const query = payloadQuery(url.search, chain)
+    const whole = middlewareApplies(chain)
+    if (whole === undefined) return true
+    const query = payloadQuery(url.search, chain, whole)
     if (query === undefined) return false
-    return fileRoutes.size > 0 || query !== payloadQuery(at < 0 ? "" : rendered.slice(at), chain)
+    return fileRoutes.size > 0 || query !== payloadQuery(at < 0 ? "" : rendered.slice(at), chain, whole)
   }
 
-  /** The payload file a server preset's page at `url` is read from instead of running its `load`; none without a payload key or in preview mode. A promise only while `_payloads.json` is on its way. */
+  /**
+   * The payload file a server preset's page at `url` is read from instead of running its `load`; none without a payload key or in
+   * preview mode. A promise only while `_payloads.json` or, for a URL with a query, the page's module is on its way.
+   */
   function payloadSource(
     url: URL,
     match: NonNullable<ReturnType<typeof matchPath>>,
   ): string | undefined | Promise<string | undefined> {
     if (isPrerenderedData() || isPreviewMode(app)) return undefined
-    const query = payloadQuery(url.search, match.chain)
+    const whole = middlewareApplies(match.chain)
+    if (whole === undefined && url.search)
+      return loadModules(
+        match.chain.filter((record) => !isLayoutRecord(record)),
+        false,
+      ).then(
+        () => (middlewareApplies(match.chain) === undefined ? undefined : payloadSource(url, match)),
+        () => undefined,
+      )
+    const query = payloadQuery(url.search, match.chain, whole === true)
     if (query === undefined) return undefined
     const { path } = match
     if (hasPayloadFile(path, paths, listed, query)) return payloadURL(baseURL, path, query)

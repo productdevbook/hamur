@@ -3878,6 +3878,32 @@ describe("a payload key with a query", () => {
     expect(updates.at(-1)?.data).toEqual({ docs: { from: "load" } })
   })
 
+  const withMiddleware: Array<[string, Partial<NavigatorOptions>]> = [
+    ["a module's middleware", { middleware: [{ name: "pass", load: async () => ({ default: () => undefined }) }] }],
+    [
+      "a page's meta.middleware",
+      {
+        routes: [
+          page("index", "/"),
+          {
+            ...docsPage(["framework"]),
+            component: async () => ({ default: "docs", meta: { middleware: [() => undefined] } }),
+          },
+        ],
+      },
+    ],
+  ]
+  for (const [label, extra] of withMiddleware)
+    test(`with ${label}, which sees the whole query, a key beside the declared ones runs load and the listed query reads its file`, async () => {
+      const { requests, updates, navigator } = keySetup(extra)
+      await navigator.navigate("/docs/dialog?utm_source=x&framework=vue")
+      expect(sentPaths(requests)).not.toContain(`${VUE}?_b=b1`)
+      expect(updates.at(-1)?.data).toEqual({ docs: { from: "load" } })
+      await navigator.navigate("/docs/dialog?framework=react")
+      expect(sentPaths(requests).at(-1)).toBe(`${REACT}?_b=b1`)
+      expect(updates.at(-1)?.data).toEqual({ docs: { from: "file", framework: "react" } })
+    })
+
   test("a page loader without searchKeys runs load for a URL with a query, and reads the file for one without", async () => {
     const { requests, navigator } = keySetup({}, null)
     await navigator.navigate("/docs/dialog?framework=vue")

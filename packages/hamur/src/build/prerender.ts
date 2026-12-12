@@ -654,6 +654,7 @@ async function entrySeeds(
           `Prerender path ${path} holds the segment _search, which names the folder of a page's query files`,
         )
     let listed = 0
+    const narrowedAt: string[] = sets.map(() => "")
     if (sets.some((entry) => entry.query)) {
       if (!reads) {
         if (runtimeName(options.preset) === "static")
@@ -674,6 +675,7 @@ async function entrySeeds(
           const known = queries.get(path) ?? new Set()
           if (!known.has(narrowed)) listed++
           queries.set(path, known.add(narrowed))
+          narrowedAt[index] = narrowed
         })
       }
     }
@@ -682,12 +684,33 @@ async function entrySeeds(
         `Prerender entries of ${route.path}: ${listed ? `${distinct.length} path${distinct.length === 1 ? "" : "s"}, ${listed} quer${listed === 1 ? "y" : "ies"}` : distinct.join(", ")}`,
       )
     if (route.fixedParams) fixed[route.name] = fixedParamsOf(route.path, distinctParams(sets))
+    const pathKeys = new Map<string, Array<[query: string, cacheKey: string | undefined]>>()
     sets.forEach(({ cacheKey }, index) => {
-      if (cacheKey !== undefined) keys.set(canonical(paths[index]!), cacheKey)
+      const path = canonical(paths[index]!)
+      pathKeys.set(path, [...(pathKeys.get(path) ?? []), [narrowedAt[index]!, cacheKey]])
     })
+    for (const [path, pairs] of pathKeys) {
+      const key = pathCacheKey(pairs)
+      if (key !== undefined) keys.set(path, key)
+    }
     seeds.push(...distinct)
   }
   return { seeds, fixed, keys, queries }
+}
+
+/**
+ * The stored key of a page from the `cacheKey` of each of its entries, with the query file each one writes: the last key given when
+ * none writes a query file, else every query with its own key, so a changed key, or a query added or removed, renders the page and
+ * its query files again; none when an entry of a query file has no key.
+ */
+function pathCacheKey(pairs: Array<[query: string, cacheKey: string | undefined]>): string | undefined {
+  if (pairs.every(([query]) => query === "")) return pairs.findLast(([, key]) => key !== undefined)?.[1]
+  if (pairs.some(([query, key]) => query !== "" && key === undefined)) return undefined
+  const own = pairs.findLast(([query, key]) => query === "" && key !== undefined)?.[1]
+  const each = [...new Map(pairs.filter(([query]) => query !== "")).entries()].sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  )
+  return JSON.stringify([own ?? null, each])
 }
 
 /** The param sets of `entries`, each once, whatever the number of queries listed beside one. */
@@ -1259,27 +1282,65 @@ async function prerenderRoutes(
   }
 
   /**
-   * Renders the page at `path` for each query `entries` listed for it, with every route's data; asked before the page's own
-   * document is written, since the server answers a path whose document is on disk with that file, whatever its query.
+   * Renders the page at `path` for each query `entries` listed for it, with every route's data, through the checks of the page's own
+   * render (`ask` holds its flags); asked before the page's document is written, since the server answers a path whose document is on
+   * disk with that file, whatever its query. A query those checks refuse, or that redirects, writes no file.
    */
-  async function renderQueries(path: string): Promise<Array<{ query: string; text: string }>> {
+  async function renderQueries(
+    path: string,
+    ask: Omit<PrerenderAsk, "path">,
+  ): Promise<Array<{ query: string; text: string }>> {
     const rendered: Array<{ query: string; text: string }> = []
     for (const query of entered.queries.get(path) ?? []) {
       const asked = `${path}?${query}`
-      const answer = await server.ask({
-        path: asked,
-        accept: "text/html",
-        fullPayload: true,
-        ...(fullRender.has(path) ? { fullRender: true } : {}),
-      })
-      if (REDIRECT_STATUS.has(answer.status)) continue
-      if (!isOk(answer)) {
-        failStatus(asked, answer.status, asked)
+      const response = await withoutServerIslands({ ...ask, path: asked, fullPayload: true }, asked)
+      if (!response || refusedData(asked, response) || refusedNonce(asked, response)) continue
+      if (response.middlewareRedirect || REDIRECT_STATUS.has(response.status)) continue
+      if (!isOk(response)) {
+        failStatus(asked, response.status, asked)
         continue
       }
-      rendered.push({ query, text: answerText(answer) })
+      if (new Headers(response.headers).getSetCookie().length) cookiePages.add(asked)
+      rendered.push({ query, text: answerText(response) })
     }
     return rendered
+  }
+
+  /** Whether `writePayloadFile` writes a file for a page whose document is `html`, read before anything else is asked for it. */
+  function writesPayloadFile(html: string): boolean {
+    const text = payloadText(html, options.appId)
+    if (text === undefined) return false
+    return everything || (parse(text, undefined, KEEP_PAYLOAD_TYPES) as PagePayload).serverRendered !== false
+  }
+
+  /** Refuses an answer whose data no stored file may hold: a call to a function with authorize, or a request read under ensureStatic. */
+  function refusedData(path: string, response: PrerenderAnswer): boolean {
+    // a shell's deferred loads run here too, and their data is each request's own
+    if (!checkOnly && !response.shell && response.checks.length) {
+      for (const name of response.checks) refuseCall(path, name)
+      return true
+    }
+    if (response.staticReads.length) {
+      for (const read of response.staticReads) failures.push(`${path}: ${read}`)
+      return true
+    }
+    return false
+  }
+
+  /** Refuses an answer that carries a CSP nonce, which is made per request. */
+  function refusedNonce(path: string, response: PrerenderAnswer): boolean {
+    if (!response.nonce) return false
+    if (options.server.csp && options.server.csp.mode === "nonce") {
+      skippable = true
+      failures.push(
+        `${path}: server.csp.mode "nonce" cannot be used with a prerendered page: a nonce is made per request; set server.csp.mode to "hash" or "auto"`,
+      )
+      return true
+    }
+    failures.push(
+      `${path}: the page carries a CSP nonce; a prerendered page cannot use one (allow the import map with its sha256 source)`,
+    )
+    return true
   }
 
   let htmlWritten = false
@@ -1355,17 +1416,9 @@ async function prerenderRoutes(
     )
     if (!response) return
     const building = response.shell
-    // a shell's deferred loads run here too, and their data is each request's own
-    if (!checkOnly && !building && response.checks.length) {
-      for (const name of response.checks) refuseCall(path, name)
-      return
-    }
+    if (refusedData(path, response)) return
     const seedTags = collectsTags ? response.cacheTags : undefined
     const handed = response.routes
-    if (response.staticReads.length) {
-      for (const read of response.staticReads) failures.push(`${path}: ${read}`)
-      return
-    }
     if (building?.refused) {
       failures.push(`${path}: ${building.refused}`)
       return
@@ -1376,19 +1429,7 @@ async function prerenderRoutes(
       middlewareRedirects.set(path, location ?? "")
       return
     }
-    if (response.nonce) {
-      if (options.server.csp && options.server.csp.mode === "nonce") {
-        skippable = true
-        failures.push(
-          `${path}: server.csp.mode "nonce" cannot be used with a prerendered page: a nonce is made per request; set server.csp.mode to "hash" or "auto"`,
-        )
-        return
-      }
-      failures.push(
-        `${path}: the page carries a CSP nonce; a prerendered page cannot use one (allow the import map with its sha256 source)`,
-      )
-      return
-    }
+    if (refusedNonce(path, response)) return
     if (REDIRECT_STATUS.has(response.status) && location) {
       redirects.set(path, { location, status: response.status })
       await follow(location, path)
@@ -1414,7 +1455,14 @@ async function prerenderRoutes(
       return
     }
     const writesPayload = !checkOnly && isHtml && file !== path && !building && !onDemand
-    const queryRenders = writesPayload ? await renderQueries(path) : []
+    const queryRenders =
+      writesPayload && entered.queries.has(path) && writesPayloadFile(html)
+        ? await renderQueries(path, {
+            accept: "text/html",
+            ...(fullRender.has(path) ? { fullRender: true } : {}),
+            ...(matchedRules.rule.ensureStatic === true ? { staticReads: true } : {}),
+          })
+        : []
     if (building?.shell && !everything) {
       shells[shellKey(path)] = building.shell
       htmlPaths.push(path)

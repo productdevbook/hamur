@@ -266,6 +266,14 @@ function loadersDts(hamur: HamurContext): string {
   ].join("\n")
 }
 
+/** The params of `path` an entry gives itself: none its parent route's `entries` already gave. */
+function ownParams(path: string, parent: string | undefined): string[] {
+  const inherited = new Set(parent === undefined ? [] : paramsOf(parent).map((info) => info.name))
+  return paramsOf(path)
+    .map((info) => info.name)
+    .filter((name) => !inherited.has(name))
+}
+
 /**
  * `.hamur/types/entries.ts`, one `satisfies Entries<"<route name>">` line per load file that exports `entries`, so `tsc` checks the sets against the route's params;
  * for a route with `searchKeys`, a second line fails on a key that is neither a param nor one of them, which an optional key alone would let through.
@@ -282,7 +290,7 @@ function entriesTs(hamur: HamurContext): string {
       ...(route.searchKeys
         ? [
             `export const entryKeys${index}: [OtherKeys<typeof entries${index}, ${
-              [...new Set([...paramsOf(route.path).map((info) => info.name), ...route.searchKeys])]
+              [...new Set([...ownParams(route.path, above?.path), ...route.searchKeys])]
                 .map((key) => q(key))
                 .join(" | ") || "never"
             }>] extends [never] ? true : never = true;`,
@@ -294,7 +302,8 @@ function entriesTs(hamur: HamurContext): string {
     `import type { Entries } from "hamur/app";`,
     ...(keyed
       ? [
-          "type OtherKeys<F, K> = F extends (...args: never[]) => infer R ? Awaited<R> extends readonly (infer E)[] ? E extends { params: infer P } ? Exclude<keyof P, K> : Exclude<keyof E, K> : never : never;",
+          "type EntryOf<F> = F extends (...args: never[]) => infer R ? EntryOf<Awaited<R>> : F extends readonly (infer E)[] ? E : never;",
+          "type OtherKeys<F, K> = EntryOf<F> extends infer E ? E extends { params: infer P } ? Exclude<keyof P, K> : Exclude<keyof E, K> : never;",
         ]
       : []),
     ...lines,

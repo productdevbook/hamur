@@ -1470,6 +1470,53 @@ test("a page the prerender writes no payload file for gets no query file", async
   ).toBe(false)
 })
 
+test("a query render goes through the page's checks: a request read under ensureStatic fails the build naming the query", async () => {
+  const { root } = await app(
+    queryPages(QUERY_ENTRIES, {
+      "app/pages/docs/[component].load.ts": `export const searchKeys = ["framework"];\nexport const load = ({ params, query, event }) => ({ component: params.component, cookie: query.framework ? event.request.headers.get("cookie") : null });\n${QUERY_ENTRIES}`,
+    }),
+    `export default { framework: "fake", preset: "bun", routeRules: { "/docs/**": { ensureStatic: true } } };`,
+  )
+  const error = await build(await createContext({ rootDir: root })).then(
+    () => "",
+    (thrown) => String(thrown),
+  )
+  expect(error).toContain("/docs/dialog?framework=vue: ")
+  expect(error).not.toContain("/docs/dialog: ")
+})
+
+test("a query render that sets a cookie is warned about by its path, as a page is", async () => {
+  const { root } = await app(
+    queryPages(QUERY_ENTRIES, {
+      "middleware cookie": `export default (event) => { if (new URL(event.request.url).searchParams.get("framework") === "react") event.response.headers.append("set-cookie", "t=v; Path=/"); };`,
+    }),
+    configFor("bun"),
+  )
+  const warnings = await quietBuild(root)
+  expect(warnings.filter((line) => line.includes("set a cookie while prerendering"))).toEqual([
+    "[hamur] " +
+      diagnostic(
+        "HAMUR_W1211",
+        "/docs/dialog?framework=react set a cookie while prerendering; a static page cannot set it, so a token rendered into it is the same for every visitor",
+      ),
+  ])
+})
+
+test("a page whose own payload file is not written renders none of its queries", async () => {
+  delete (globalThis as Record<string, unknown>).__queryLoads
+  const { root } = await app(
+    queryPages(QUERY_ENTRIES, {
+      "app/pages/docs/[component].load.ts": `export const searchKeys = ["framework"];\nexport const load = ({ params, query }) => { (globalThis.__queryLoads ??= []).push(query.framework ?? null); return { component: params.component }; };\n${QUERY_ENTRIES}`,
+    }),
+    `export default { framework: "fake", preset: "bun", prerender: { workers: 1 }, routeRules: { "/docs/**": { ssr: false } } };`,
+  )
+  await quietBuild(root)
+  expect(await outFile(root, "public/docs/dialog/_payload.json").exists()).toBe(false)
+  expect(await outFile(root, "public/docs/dialog/_search/framework~3Dvue/_payload.json").exists()).toBe(false)
+  expect(((globalThis as Record<string, unknown>).__queryLoads as unknown[] | undefined) ?? []).not.toContain("vue")
+  delete (globalThis as Record<string, unknown>).__queryLoads
+})
+
 test("the static preset warns about an entry's query and writes no query file", async () => {
   const { root } = await app(queryPages(QUERY_ENTRIES), configFor("static"))
   const lines = await buildLines(root)

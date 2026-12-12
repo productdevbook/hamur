@@ -19,15 +19,24 @@ test("the key of a page whose loaders declare framework keeps that key alone, so
   expect(narrowSearch("?b=2&a=1&b=1", ["a", "b"])).toBe("?a=1&b=2&b=1")
 })
 
-test("a folder name escapes every character outside A-Za-z0-9._- as ~ and two uppercase hex digits", () => {
+test("a folder name escapes every character outside a-z0-9._- as ~ and two uppercase hex digits", () => {
   expect(queryFolder("framework=vue")).toBe("framework~3Dvue")
   expect(queryFolder("a=1&b=2")).toBe("a~3D1~26b~3D2")
-  expect(queryFolder(narrowSearch("?a=x~y", ["a"]).slice(1))).toBe("a~3Dx~257Ey")
+  expect(queryFolder(narrowSearch("?a=x~y", ["a"]).slice(1))).toBe("a~3Dx~257~45y")
   expect(queryFolder(narrowSearch("?q=a+b", ["q"]).slice(1))).toBe("q~3Da~2Bb")
   expect(queryFolder(narrowSearch("?q=a b", ["q"]).slice(1))).toBe("q~3Da~2Bb")
-  expect(queryFolder(narrowSearch("?q=a%2Bb", ["q"]).slice(1))).toBe("q~3Da~252Bb")
+  expect(queryFolder(narrowSearch("?q=a%2Bb", ["q"]).slice(1))).toBe("q~3Da~252~42b")
   expect(queryFolder(narrowSearch("?tag=a&tag=b", ["tag"]).slice(1))).toBe("tag~3Da~26tag~3Db")
   expect(queryFolder("é")).toBe("~C3~A9")
+  expect(queryFolder("framework=Vue")).toBe("framework~3D~56ue")
+})
+
+test("two queries that differ in case only get names that differ beyond case", () => {
+  const upper = queryFolder("framework=Vue")
+  const lower = queryFolder("framework=vue")
+  expect(upper.toLowerCase()).not.toBe(lower.toLowerCase())
+  expect(folderQuery(upper)).toBe("framework=Vue")
+  expect(folderQuery("framework~3D~56ue".replace("~56", "V"))).toBeUndefined()
 })
 
 test("the root path keeps its key", () => {
@@ -42,11 +51,11 @@ test("two queries never share a folder name: every name decodes back to its quer
     const length = 1 + Math.floor(Math.random() * 12)
     const query = Array.from({ length }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("")
     const name = queryFolder(query)
-    expect(name).toMatch(/^[A-Za-z0-9._~-]+$/)
+    expect(name).toMatch(/^(?:[a-z0-9._-]|~[0-9A-F]{2})+$/)
     expect(folderQuery(name)).toBe(query)
-    const other = seen.get(name)
+    const other = seen.get(name.toLowerCase())
     if (other !== undefined) expect(other).toBe(query)
-    seen.set(name, query)
+    seen.set(name.toLowerCase(), query)
   }
   expect(folderQuery("a~3")).toBeUndefined()
   expect(folderQuery("a%3D")).toBeUndefined()
