@@ -23,6 +23,7 @@ function defineAdapter(adapter: Adapter): Adapter
 | `peers`                      | `string[]`                                                                              | peer packages the app must install                                                                                                                             |
 | `plugins`                    | `(ctx: AdapterBuildContext) => BunPlugin[]`                                             | compile plugins, optional                                                                                                                                      |
 | `transforms`                 | `(ctx: AdapterBuildContext) => AdapterTransform[]`                                      | source rewrites run in the transform chain, optional                                                                                                           |
+| `islandUses`                 | `(source: string, file: string, bindings: readonly string[]) => ReadonlySet<string>`    | the islands a file of the library renders only with `on="only"`, optional; see [`onlyIslandUses`](#onlyislanduses-islandusesoptions)                           |
 | `hooks`                      | `ModuleHooks`                                                                           | build hooks in the form of a module's `hooks`, registered after the modules' and before `modules:done`, optional; see below                                    |
 | `jsx`                        | `{ runtime: "automatic"; importSource: string; development?: boolean }`                 | optional                                                                                                                                                       |
 | `errorPage`                  | `string`                                                                                | the default error page, optional                                                                                                                               |
@@ -753,6 +754,14 @@ function islandAttributes(
 function connectIslands(app: AppContext): void
 ```
 
+### `referenceOnly`
+
+The default export of an island's reference module in the server bundle, which `hamur build` writes as `.hamur/islands/<name with / as __>-reference.js` for an island whose every use it read is `on="only"` ([What the server holds for an `on="only"` island](/islands-and-streaming)): `markIsland(referenceOnly(key), key, library)`, with no `library` for an island of the app's own library. It is a function with no code, which `markIsland` marks with the island's key and library. `renderIsland` renders it with `on="only"` as it renders the island's module, without calling the library's render; with another trigger it throws `Island vue/Chart has no code in the server bundle, because every use of it the build read has on="only"; it was rendered with on="visible". Render it with on="only", or import it in the file that renders it with another directive`, and a library that calls it as a component gets the same error with `as a component` in place of `with on="visible"`.
+
+```ts
+function referenceOnly(key: string): () => never
+```
+
 ### `SERVER_ISLAND_ELEMENT`, `renderServerIsland`, `serverIslandProps`, `ServerIslandRender`
 
 For an adapter's `ServerIsland` component (`experimental.islands`): a component of `app/server-islands/` that renders only on the server, in its own request after the page arrived. On the server, `renderServerIsland(app, id, name, props?)` takes the app context, the library's SSR-stable id of the `ServerIsland`, the island's name (the component name of its path: `app/server-islands/user/Menu.tsx` is `UserMenu`) and its props. It returns `uid` (`s0`, `s1`… in render order, the same for the same `id`) and `attributes`, a promise of the attributes of the `SERVER_ISLAND_ELEMENT` (`"hamur-server-island"`): `name`, `uid` and, when there are props, `p`, the props text sealed with the app key (`HAMUR_KEY`) for this island and this build. The adapter writes the element with those attributes around its `fallback`, rendered by the library. It throws `Unknown server island Cart` for a name the build has not, and `TypeError: Prop "onClick" of server island Cart cannot be serialized` for a prop the endpoint could not read (the same reader as `serverComponentProps`); without `HAMUR_KEY` in a build, the seal rejects `attributes` with the app key's error. An adapter whose renderer is synchronous waits for `attributes` as it waits for an island's `html`.
@@ -798,6 +807,33 @@ Import from `hamur/adapter/build`, a separate entry so that the dev client, whic
 
 ```ts
 function dropDevOnly(source: string, adapter: string, syntax: "markup" | "call"): string
+```
+
+### `onlyIslandUses`, `IslandUsesOptions`
+
+From `hamur/adapter/build`, for an adapter's `islandUses`. The server build calls `islandUses(source, file, bindings)` of the adapter of each file's library, before the file is compiled, with the names under which the file holds islands: a default import of an island outside the file's own library folder, and a `const`, not exported, bound to an `import.meta.glob(…)` whose matches are all islands. It returns those of `bindings` that the file uses only as the `component` of an `Island` with the literal `on="only"` and no children; the build gives each of them the island's reference module ([`referenceOnly`](#referenceonly)) in place of its code. It reads text and runs no code. Without it, every island a file of the library imports keeps its code.
+
+`onlyIslandUses(source, { adapter, syntax, bindings })` is that reading for the `Island` imported from `adapter` (`@hamur/adapter-react`). `"markup"` reads each `<Island … />` element (react, preact, solid): its `component={…}` expression holds the name, `on` is `"only"`, `{"only"}` or `{'only'}`, and it has no spread and no children. `"call"` reads each `island(X, props, options)` call (html), whose `options` is an object literal with `on: "only"` and no spread. Every other occurrence of a name keeps it out, in a comment or a string too: another `on`, one it cannot read (`on={mode}`), the name in an array, an argument or an `export`. The import statements and the `const` of a glob do not count.
+
+```ts
+interface IslandUsesOptions {
+  adapter: string
+  syntax: "markup" | "call"
+  bindings: readonly string[]
+}
+
+function onlyIslandUses(source: string, options: IslandUsesOptions): ReadonlySet<string>
+```
+
+```ts
+import { defineAdapter } from "hamur/adapter"
+import { onlyIslandUses } from "hamur/adapter/build"
+
+export default defineAdapter({
+  // …
+  islandUses: (source, _file, bindings) =>
+    onlyIslandUses(source, { adapter: "@hamur/adapter-react", syntax: "markup", bindings }),
+})
 ```
 
 ### `sourcePackages`, `SourcePackages`

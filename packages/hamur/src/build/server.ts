@@ -14,6 +14,7 @@ import { defines, plugins, runBuild } from "./shared.ts"
 import { chainPlugin } from "./transform-chain.ts"
 import { cssModulesPlugin } from "./css-modules.ts"
 import { importScanOf } from "./import-guard.ts"
+import { resetIslandOnly } from "./island-only.ts"
 import { SOURCE_CONDITION } from "./source-condition.ts"
 import { externalPackages, nativePackages, traceExternals } from "./trace-externals.ts"
 import { resolveSourcemap, sourcemapWarning } from "./sourcemap.ts"
@@ -54,6 +55,7 @@ export function edgeOutDir(hamur: HamurContext): string {
 /** With `edge`, the browser-target bundle of the `function: { runtime: "edge" }` rules of a vercel build: one file, no branches. */
 export async function buildServer(hamur: HamurContext, edge = false, metafile = false): Promise<Bun.BuildOutput> {
   const { options, adapter } = hamur
+  if (!edge) resetIslandOnly(hamur)
   const target = edge ? "browser" : serverTargetOf(options)
   const bundles = edge ? undefined : serverBundles(hamur)
   const branched = bundles?.branches.size ? bundles : undefined

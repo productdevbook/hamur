@@ -358,7 +358,7 @@ export interface BuildConfig {
   external?: string[]
   /** Precompressed copies of public files (bun and node presets); `true` is all three codings. */
   compressPublic?: boolean | { gzip?: boolean; brotli?: boolean; zstd?: boolean }
-  /** The `bun-compile` executable carries Bun bytecode of the server; any other preset fails. Default `false`. */
+  /** Bun bytecode in the `bun-compile` executable: unset is `true` there and `false` on every other preset; `true` on another preset fails, `false` builds without it. */
   bytecode?: boolean
   /** Globs, relative to `rootDir`, of extra files copied into `.output/server` beside the traced externals; node-target presets only. Default `[]`. */
   traceInclude?: string[]
@@ -963,7 +963,7 @@ export interface ResolvedConfig {
     plugins: BunPlugin[]
     external: string[]
     compressPublic: boolean | { gzip?: boolean; brotli?: boolean; zstd?: boolean }
-    bytecode: boolean
+    bytecode?: boolean
     traceInclude: string[]
     assetsInlineLimit: number
     inlineStyles: number

@@ -1,5 +1,5 @@
 import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
-import { serverComponentModule } from "hamur/adapter/build"
+import { onlyIslandUses, serverComponentModule } from "hamur/adapter/build"
 import { htmlHydrationPlugin, htmlPlugin, htmlProductionPlugin } from "./plugin.ts"
 import { svgComponent } from "./svg.ts"
 import { markdownComponent } from "./markdown-page.ts"
@@ -11,6 +11,8 @@ export default defineAdapter({
   clientEntry: "@hamur/adapter-html/runtime/client",
   serverEntry: "@hamur/adapter-html/runtime/server",
   islandEntry: "@hamur/adapter-html/runtime/island",
+  islandUses: (source, _file, bindings) =>
+    onlyIslandUses(source, { adapter: "@hamur/adapter-html", syntax: "call", bindings }),
   transforms: (ctx) =>
     ctx.dev
       ? ctx.target === "client"

@@ -352,7 +352,6 @@ export function createDefaults(dev: boolean): HamurConfig {
     },
     build: {
       compressPublic: false,
-      bytecode: false,
       traceInclude: [],
       assetsInlineLimit: 4096,
       inlineStyles: 0,

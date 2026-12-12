@@ -514,7 +514,9 @@ jq -r "$4" "${dir}/$file.json"
     )
     expect(needing).toContain("tests/workerd.test.ts")
     const { env, steps } = check.jobs.workerd!
-    const command = steps.flatMap(({ run }) => (run?.startsWith("bun test ") ? run.trim() : [])).join(" ")
+    const command = steps
+      .flatMap(({ run }) => (run?.startsWith("bun scripts/published.ts bun test ") ? run.trim() : []))
+      .join(" ")
     const files = command.split(/\s+/).filter((word) => word.startsWith("./"))
     expect(files.sort()).toEqual(needing.map((file) => `./${file}`).sort())
     expect(env!.HAMUR_TEST_WORKERD).toBe(1)

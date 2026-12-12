@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
-import { clientComponentModule, serverComponentModule } from "hamur/adapter/build"
+import { clientComponentModule, onlyIslandUses, serverComponentModule } from "hamur/adapter/build"
 import { DiagnosticError } from "hamur/kit"
 import { solidDevBuild, solidHydrationPlugin, solidPlugin } from "./plugin.ts"
 import { svgComponent } from "./svg.ts"
@@ -27,6 +27,8 @@ export default defineAdapter({
   serverEntry: "@hamur/adapter-solid/runtime/server",
   keepAliveOutlet: "@hamur/adapter-solid/runtime/keepalive",
   islandEntry: "@hamur/adapter-solid/runtime/island",
+  islandUses: (source, _file, bindings) =>
+    onlyIslandUses(source, { adapter: "@hamur/adapter-solid", syntax: "markup", bindings }),
   errorPage: "@hamur/adapter-solid/error-page",
   plugins: (ctx) => {
     assertSolid2(ctx.rootDir)

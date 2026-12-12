@@ -5904,6 +5904,16 @@ export const DIAGNOSTICS = {
       "The `inputSchema` of `defineTool` is a Standard Schema without `~standard.jsonSchema`, so Hamur cannot tell the browser the tool's input.",
     fix: "Use a schema library that implements Standard JSON Schema, or write the JSON Schema by hand.",
   },
+  HAMUR_E3075: {
+    title: 'An island the server bundle holds only for on="only" is rendered otherwise',
+    messages: [
+      'Island <name> has no code in the server bundle, because every use of it the build read has on="only"; it was rendered with on="<trigger>". Render it with on="only", or import it in the file that renders it with another directive',
+      'Island <name> has no code in the server bundle, because every use of it the build read has on="only"; it was rendered as a component. Render it with on="only", or import it in the file that renders it with another directive',
+    ],
+    cause:
+      'Every use of the island in the files that import it has the literal `on="only"`, so the server bundle holds its key and library, not its code. A value that reached `Island` another way, such as a wrapper that renders the component it is given, asked the server to render it.',
+    fix: 'Render the island with `on="only"`, or import it in the file that renders it with another directive, so the build keeps its code.',
+  },
   HAMUR_E4001: {
     title: "A React hook or component of Hamur is used outside a Hamur app",
     messages: [

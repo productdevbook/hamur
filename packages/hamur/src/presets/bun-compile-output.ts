@@ -4,6 +4,7 @@ import type { HamurContext } from "../build/context.ts"
 import { runBuild } from "../build/shared.ts"
 import { EMBEDDED_KEY } from "./embedded-key.ts"
 import type { PublicAssets } from "./public-assets.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { isPublicPath } from "../shared/static.ts"
 
 const BATCH = 32
@@ -39,7 +40,7 @@ async function embeddedModule(publicDir: string, table: PublicAssets["files"]): 
   )
 }
 
-/** The `Bun.build` options of the compile stage; `build.bytecode` adds `bytecode: true`, which Bun writes for ESM only into a compiled executable. */
+/** The `Bun.build` options of the compile stage; `bytecode: true` is added unless `build.bytecode` is `false`; Bun writes ESM bytecode only into a compiled executable. */
 export function compileBuildOptions(
   { outputDir, bunCompile, build }: HamurContext["options"],
   entry: string,
@@ -50,7 +51,7 @@ export function compileBuildOptions(
     format: "esm",
     minify: false,
     sourcemap: "none",
-    ...(build.bytecode ? { bytecode: true } : {}),
+    ...(build.bytecode === false ? {} : { bytecode: true }),
     compile: {
       ...(bunCompile.target ? { target: bunCompile.target } : {}),
       outfile: join(outputDir, executableName(bunCompile)),
@@ -59,6 +60,17 @@ export function compileBuildOptions(
       autoloadTsconfig: false,
     },
   }
+}
+
+const BYTECODE_HINT = "; set build.bytecode to false to build the executable without bytecode"
+
+function withBytecodeHint(error: unknown): unknown {
+  if (error instanceof DiagnosticError)
+    return error.code === "HAMUR_E1178"
+      ? new DiagnosticError("HAMUR_E1178", error.text + BYTECODE_HINT, { cause: error })
+      : error
+  if (error instanceof Error) return new Error(error.message + BYTECODE_HINT, { cause: error })
+  return new Error(String(error) + BYTECODE_HINT, { cause: error })
 }
 
 /**
@@ -81,6 +93,11 @@ export async function finalizeBunCompile(hamur: HamurContext): Promise<void> {
       "",
     ].join("\n"),
   )
-  await runBuild(compileBuildOptions(hamur.options, entry), "compile", hamur)
+  try {
+    await runBuild(compileBuildOptions(hamur.options, entry), "compile", hamur)
+  } catch (error) {
+    if (hamur.options.build.bytecode === false) throw error
+    throw withBytecodeHint(error)
+  }
   await rm(server, { recursive: true, force: true })
 }

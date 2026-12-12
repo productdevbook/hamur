@@ -488,9 +488,9 @@ Default: `{ name: "app" }`.
 
 ### `build.bytecode`
 
-Default: `false`.
+Default: `true` on the `bun-compile` preset, `false` on every other preset.
 
-- `boolean`: with the `bun-compile` preset, the executable carries Bun bytecode of the server, which Bun writes for ESM only into a compiled executable. Any other preset fails: `build.bytecode needs the bun-compile preset: Bun writes ESM bytecode only into a compiled executable`.
+- `boolean`: with the `bun-compile` preset, the executable carries Bun bytecode of the server, which Bun writes for ESM only into a compiled executable; `false` builds it without. `true` on any other preset fails: `build.bytecode needs the bun-compile preset: Bun writes ESM bytecode only into a compiled executable`; `false` is accepted. A failed build with bytecode on fails with Bun's message and `; set build.bytecode to false to build the executable without bytecode`.
 - See [Bun executable](/deploy/presets/bun-compile).
 
 ### `build.traceInclude`

@@ -183,6 +183,12 @@ export interface Adapter {
   plugins?(ctx: AdapterBuildContext): BunPlugin[]
   /** Source rewrites run in the chain, after `hamur:functions`; each adapter's see only the files of its library. */
   transforms?(ctx: AdapterBuildContext): AdapterTransform[]
+  /**
+   * The server build: the names of `bindings`, each an island `source` imports, that `source` renders only with `on="only"`, so
+   * the server bundle holds the island's reference instead of its code. It reads text and runs no code; `onlyIslandUses` of
+   * `hamur/adapter/build` reads the markup and the call forms. Without it every island such a file imports keeps its code.
+   */
+  islandUses?(source: string, file: string, bindings: readonly string[]): ReadonlySet<string>
   /** Build hooks in the form of a module's `hooks`, registered before `modules:done` and run in the Hamur context. */
   hooks?: ModuleHooks
   jsx?: { runtime: "automatic"; importSource: string; development?: boolean }

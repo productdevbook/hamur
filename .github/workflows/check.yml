@@ -323,7 +323,7 @@ jobs:
       - run: workerd --version
       - name: Run every test file that needs workerd
         run: >-
-          bun test --timeout 60000
+          bun scripts/published.ts bun test --timeout 60000
           ./packages/hamur/src/build/wasm.test.ts
           ./packages/hamur/src/presets/request-context.test.ts
           ./packages/hamur/src/server/password.test.ts
@@ -361,17 +361,17 @@ jobs:
           echo '{"private":true}' > package.json
           bun add "wrangler@${WRANGLER_VERSION}"
           echo "HAMUR_TEST_WRANGLER=$RUNNER_TEMP/wrangler/node_modules/wrangler" >> "$GITHUB_ENV"
-      - run: bun test tests/dev-cloudflare-bindings.test.ts
+      - run: bun scripts/published.ts bun test tests/dev-cloudflare-bindings.test.ts
       - name: wrangler pages dev smoke
-        run: bun test tests/pages-dev.test.ts
+        run: bun scripts/published.ts bun test tests/pages-dev.test.ts
       - name: wrangler dev html_handling of Workers assets
-        run: bun test tests/workers-assets-dev.test.ts
+        run: bun scripts/published.ts bun test tests/workers-assets-dev.test.ts
       - name: access rules on Workers and Pages
-        run: bun test tests/access-rules.test.ts -t cloudflare
+        run: bun scripts/published.ts bun test tests/access-rules.test.ts -t cloudflare
       - name: app.baseURL on Workers and Pages in Chrome
         env:
           CHROME_PATH: /usr/bin/google-chrome
-        run: bun test --preload ./tests/browser/setup.ts ./tests/browser/cloudflare-base-url.test.ts
+        run: bun scripts/published.ts bun test --preload ./tests/browser/setup.ts ./tests/browser/cloudflare-base-url.test.ts
 
   conformance:
     needs: gate
@@ -419,7 +419,7 @@ jobs:
           "$RUNNER_TEMP/bin/workerd" --version
       - run: bun scripts/published.ts bun test --parallel=4 --timeout 60000 --timings=tests/timings/check.json tests/conformance/conformance-
       - name: third-party adapter conformance
-        run: bun test tests/conformance/conformance-fixtures.test.ts
+        run: bun scripts/published.ts bun test tests/conformance/conformance-fixtures.test.ts
         env:
           HAMUR_CONFORMANCE_ADAPTER: tests/fixtures/adapter-third-party
 
@@ -492,7 +492,7 @@ jobs:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - name: Run the createPage webkit tests
-        run: bun test tests/browser/create-page-webkit.test.ts tests/browser/create-page-qwik-webkit.test.ts tests/browser/create-page-reopen.test.ts
+        run: bun scripts/published.ts bun test tests/browser/create-page-webkit.test.ts tests/browser/create-page-qwik-webkit.test.ts tests/browser/create-page-reopen.test.ts
 
   # New apps from the packages as a release packs them, outside the workspace, where everything resolves to the sources.
   packed:
