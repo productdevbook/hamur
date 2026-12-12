@@ -11,7 +11,7 @@ import { globState } from "./glob.ts"
 import type { ImportGuard } from "./import-guard.ts"
 import { islandOnlyStep, noteServerIsland, reportIslandOnly } from "./island-only.ts"
 import { islandReferenceServerFile } from "./islands.ts"
-import type { StepContext } from "./transform-chain.ts"
+import { scriptLoader, type StepContext } from "./transform-chain.ts"
 
 let root = ""
 let islands: IslandEntry[] = []
@@ -78,7 +78,15 @@ async function run(
   const hamur = context(framework, syntax)
   const path = join(root, file)
   const step = islandOnlyStep(hamur, guard())
-  const ctx = { path, id: path, namespace: "file", loader: "tsx", target: "server", dev: false, rootDir: root }
+  const ctx = {
+    path,
+    id: path,
+    namespace: "file",
+    loader: scriptLoader(path),
+    target: "server",
+    dev: false,
+    rootDir: root,
+  }
   const code = (await step.transform(source, ctx as StepContext)) as string | undefined
   for (const entry of islands)
     if (
@@ -436,5 +444,50 @@ describe("hamur:island-only · html calls", () => {
   test("an adapter without islandUses keeps the island", async () => {
     const { code } = await run("html", undefined, page('${island(Chart, {}, { on: "only" })}'), "app/pages/x.ts")
     expect(code).toBeUndefined()
+  })
+})
+
+describe("hamur:island-only · a single-file component", () => {
+  const written = `<script lang="ts">\n  import { Island } from "@hamur/adapter-svelte"\n  import Chart from "${CHART}"\n</script>\n\n<Island component={Chart} on="only" />\n`
+  const compiled = `import * as $ from "svelte/internal/server"\nimport { Island } from "@hamur/adapter-svelte"\nimport Chart from "${CHART}"\n\nexport default function X($$renderer) {\n  Island($$renderer, { component: Chart, on: "only" })\n}\n`
+  const sources: string[] = []
+  const svelte = {
+    name: "svelte",
+    islandUses: (source: string, _file: string, bindings: readonly string[]) => {
+      sources.push(source)
+      return new Set(source.includes('<Island component={Chart} on="only" />') ? bindings : [])
+    },
+  } as unknown as Adapter
+  const hamur = () => ({ ...context("svelte", undefined), adapter: svelte }) as HamurContext
+
+  test("is read when its library's plugin compiled it, never from disk as a script", () => {
+    const step = islandOnlyStep(hamur(), guard())
+    expect(step.sees(join(root, "app/pages/x.svelte"), "file", true)).toBe(true)
+    expect(step.sees(join(root, "app/pages/x.vue"), "file", true)).toBe(true)
+    expect(step.sees(join(root, "app/pages/x.svelte"), "file", false)).toBe(false)
+    expect(step.sees(join(root, "node_modules/kit/Page.svelte"), "file", true)).toBe(false)
+  })
+
+  test("the adapter reads the file as written, and the import of the compiled code names the reference module", async () => {
+    const file = join(root, "app/pages/x.svelte")
+    await writeFile(file, written)
+    sources.length = 0
+    const context = hamur()
+    const step = islandOnlyStep(context, guard())
+    const ctx = { path: file, id: file, namespace: "file", loader: "js", target: "server", dev: false, rootDir: root }
+    const code = (await step.transform(compiled, ctx as StepContext)) as string
+    expect(sources).toEqual([written])
+    expect(code).toBe(
+      compiled.replace(JSON.stringify(CHART), JSON.stringify(islandReferenceServerFile(context, islands[0]!))),
+    )
+    expect(code.split("\n").length).toBe(compiled.split("\n").length)
+  })
+
+  test("a use the adapter does not prove keeps the compiled import", async () => {
+    const file = join(root, "app/pages/y.svelte")
+    await writeFile(file, written.replace('on="only"', 'on="visible"'))
+    const step = islandOnlyStep(hamur(), guard())
+    const ctx = { path: file, id: file, namespace: "file", loader: "js", target: "server", dev: false, rootDir: root }
+    expect(await step.transform(compiled, ctx as StepContext)).toBeUndefined()
   })
 })
