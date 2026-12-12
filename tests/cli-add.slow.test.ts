@@ -73,7 +73,7 @@ describe("hamur add in a hamur init app", () => {
       expect(await read(dir, "server/todos.ts")).toContain('route: "/api/todos"')
       expect(await read(dir, "server/todos.ts")).toContain('method: "POST"')
       expect(await read(dir, "server/index.ts")).toBe(
-        'export { hello } from "./hello.ts"\nexport { todos } from "./todos.ts"\n',
+        'export { hello } from "./hello.ts"\nexport * from "./todos.ts"\n',
       )
 
       expect((await hamur(dir, "add", "layer", "shared")).stdout).toBe(
@@ -184,7 +184,7 @@ describe("hamur add in a hamur init app", () => {
     const dir = await starter("html", "twice-app")
     await hamur(dir, "add", "handler", "todos/list-all")
     expect(await read(dir, "server/index.ts")).toBe(
-      'export { hello } from "./hello.ts"\nexport { listAll } from "./todos/list-all.ts"\n',
+      'export { hello } from "./hello.ts"\nexport * from "./todos/list-all.ts"\n',
     )
     const again = await hamur(dir, "add", "handler", "todos/list-all")
     expect(again.code).toBe(1)
@@ -195,7 +195,7 @@ describe("hamur add in a hamur init app", () => {
     expect(forced.code).toBe(0)
     expect(forced.stdout).toBe("Wrote server/todos/list-all.ts\n")
     expect(await read(dir, "server/index.ts")).toBe(
-      'export { hello } from "./hello.ts"\nexport { listAll } from "./todos/list-all.ts"\n',
+      'export { hello } from "./hello.ts"\nexport * from "./todos/list-all.ts"\n',
     )
 
     await Bun.write(join(dir, "server/index.ts"), 'export { listAll } from "./other.ts";\n')
@@ -204,11 +204,40 @@ describe("hamur add in a hamur init app", () => {
     expect(taken.stderr).toBe(`${failureText("HAMUR_E0183", 'server/index.ts already exports "listAll"')}\n`)
   })
 
+  test("handlers added in any order give one door; a star line already exporting the name is refused", async () => {
+    const results: string[] = []
+    for (const [index, order] of [
+      ["b", "a", "c"],
+      ["c", "b", "a"],
+    ].entries()) {
+      const dir = await starter("html", `order-app-${index}`)
+      for (const name of order)
+        expect((await hamur(dir, "add", "handler", name)).stdout).toBe(
+          `Wrote server/${name}.ts\nUpdated server/index.ts\n`,
+        )
+      results.push(await read(dir, "server/index.ts"))
+    }
+    expect(results[0]).toBe(
+      'export { hello } from "./hello.ts"\nexport * from "./a.ts"\nexport * from "./b.ts"\nexport * from "./c.ts"\n',
+    )
+    expect(results[1]).toBe(results[0]!)
+
+    const dir = await starter("html", "star-app")
+    await hamur(dir, "add", "handler", "group/todos")
+    const taken = await hamur(dir, "add", "handler", "todos")
+    expect(taken.code).toBe(1)
+    expect(taken.stderr).toBe(`${failureText("HAMUR_E0183", 'server/index.ts already exports "todos"')}\n`)
+
+    await Bun.write(join(dir, "server/index.ts"), "// no exports yet\n")
+    expect((await hamur(dir, "add", "handler", "ping")).code).toBe(0)
+    expect(await read(dir, "server/index.ts")).toBe('// no exports yet\nexport * from "./ping.ts"\n')
+  })
+
   test("a handler makes server/index.ts when it is missing", async () => {
     const dir = await starter("html", "door-app")
     await rm(join(dir, "server/index.ts"))
     expect((await hamur(dir, "add", "handler", "ping")).code).toBe(0)
-    expect(await read(dir, "server/index.ts")).toBe('export { ping } from "./ping.ts"\n')
+    expect(await read(dir, "server/index.ts")).toBe('export * from "./ping.ts"\n')
   })
 
   test("the messages of the unknown template, a module name, flags and names", async () => {
