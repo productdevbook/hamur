@@ -158,7 +158,7 @@ for (const [preset, baseURL] of presets.flatMap((preset) => ["/", "/app/"].map((
       const passed: string[] = []
       const targets = [...guarded.values()].flatMap(addressesOf).flatMap((address) => [`${base}${address}`, address])
       const asked = [...new Set(targets)]
-      const together = preset.startsWith("cloudflare") ? 4 : 16
+      const together = 16
       while (asked.length)
         await Promise.all(
           asked.splice(0, together).map(async (target) => {
