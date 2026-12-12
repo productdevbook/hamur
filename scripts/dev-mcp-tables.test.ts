@@ -16,7 +16,7 @@ describe("the dev MCP tool tables", () => {
   test("a tag in a description is code, and a tool without input says none", () => {
     const table = devMcpTable()
     expect(table).toContain("Renders GET `<path>` on the dev server")
-    expect(table).toMatch(/\| \`get_routes\` \| none \|/)
+    expect(table).toContain("| `get_routes` | none |")
   })
 
   test("a formatted table equals the generated one", () => {
