@@ -253,9 +253,9 @@ function sizeJobs(): Job[] {
   )
 }
 
-async function measureJob({ column, component, file }: Job): Promise<Measured> {
+async function measureJob({ component, file }: Job, plugins: Plugin[]): Promise<Measured> {
   const chunks = await bundle(
-    column.plugins(),
+    plugins,
     { [component]: file },
     resolve(OUT, 'out'),
     EXTERNAL,
@@ -270,22 +270,51 @@ async function measureJob({ column, component, file }: Job): Promise<Measured> {
   }
 }
 
+let keptAngular: { plugins: Plugin[]; release: boolean } | undefined
+
+/**
+ * The Angular plugin compiles its whole program at the start of each build and drops it at the
+ * end, and every build of a process compiles the same files: the process keeps the first
+ * compilation for all its Angular builds, and its last build reports the diagnostics of every
+ * file emitted and releases it.
+ */
+function angularKept(release: boolean): Plugin[] {
+  if (!keptAngular) {
+    const plugins = columns.find((c) => c.id === 'angular')!.plugins().flat() as Plugin[]
+    const kept = { plugins, release: false }
+    for (const plugin of plugins) {
+      if (plugin.name !== '@analogjs/vite-plugin-angular') continue
+      const buildStart = plugin.buildStart as (...args: unknown[]) => unknown
+      const buildEnd = plugin.buildEnd as (...args: unknown[]) => unknown
+      let compiled: unknown
+      plugin.buildStart = function (this: unknown, ...args: unknown[]) {
+        compiled ??= buildStart.apply(this, args)
+        return compiled
+      } as Plugin['buildStart']
+      plugin.buildEnd = function (this: unknown, ...args: unknown[]) {
+        if (kept.release) return buildEnd.apply(this, args)
+      } as Plugin['buildEnd']
+    }
+    keptAngular = kept
+  }
+  keptAngular.release = release
+  return keptAngular.plugins
+}
+
 const PRELOAD = resolve(ROOT, 'scripts/ui/lib/typescript6.bun.ts')
 /**
- * A worker process reaches about 3 GB in an Angular build, and more with each one after unless it
- * collects its garbage: each one collects after every build, takes a short slice and exits, and
- * one runs per 4 GB of memory.
+ * A worker process holds about 3 GB with its Angular compilation and collects its garbage after
+ * every build: one runs per 4 GB of memory.
  */
-const SLICES = 24
 const WORKERS = Math.max(1, Math.min(availableParallelism(), Math.floor(totalmem() / 4e9)))
 
 /**
- * Slice `k` of `n` is every `n`-th subpath from the `k`-th, bundled by a process of its own. The
- * Angular plugin compiles its whole program again for each build, some seconds each, so one
- * process would spend most of the run on the Angular column.
+ * Slice `k` of `n` is every `n`-th subpath from the `k`-th, bundled by a process of its own, one
+ * slice per worker: each process compiles the Angular program once (`angularKept`), so more
+ * slices would only compile it more often.
  */
 async function measureInWorkers(jobs: Job[]): Promise<Measured[]> {
-  const n = Math.min(SLICES, jobs.length)
+  const n = Math.min(WORKERS, jobs.length)
   const running = new Set<ChildProcess>()
   const run = (k: number) =>
     new Promise<Measured[]>((done, fail) => {
@@ -385,15 +414,17 @@ export async function measureSizes() {
  * Separator targets of 2026-11-13 (React 2,349, Vue 2,138) having been accepted over by decision 84;
  * a rise that moves a floor past it is a decision to take, not a drift. A framework whose renderer
  * is not built yet has no entry. `kernel` (`floor/kernel.ts`) is the same primitive through the
- * kernel and `bindPart` alone.
+ * kernel and `bindPart` alone. Angular's and the web's ceilings were raised to 12,800 and 12,500 B
+ * when their elements began to take the nodes the server rendered (Angular's hydration keeps the
+ * elements a part adds, the web's parts adopt the server's attributes): +406 and +226 B on a floor.
  */
 const FLOORS: { column: string; file: string; ceiling: number }[] = [
   { column: 'next-react', file: 'react.tsx', ceiling: 10750 },
   { column: 'vue', file: 'vue.ts', ceiling: 11000 },
   { column: 'svelte', file: 'svelte.ts', ceiling: 11300 },
-  { column: 'angular', file: 'angular.ts', ceiling: 12500 },
+  { column: 'angular', file: 'angular.ts', ceiling: 12800 },
   { column: 'solid', file: 'solid.tsx', ceiling: 11050 },
-  { column: 'web', file: 'web.ts', ceiling: 12250 },
+  { column: 'web', file: 'web.ts', ceiling: 12500 },
 ]
 const KERNEL_FLOOR = { file: 'kernel.ts', target: 1500 }
 
@@ -537,8 +568,12 @@ const worker = process.argv.indexOf('--worker')
 if (import.meta.main && worker !== -1) {
   const [k, n] = process.argv[worker + 1].split('/').map(Number)
   const measured: Measured[] = []
-  for (const job of sizeJobs().filter((_, i) => i % n === k)) {
-    measured.push(await measureJob(job))
+  const jobs = sizeJobs().filter((_, i) => i % n === k)
+  const lastAngular = jobs.findLastIndex((job) => job.column.id === 'angular')
+  for (const [i, job] of jobs.entries()) {
+    const plugins =
+      job.column.id === 'angular' ? angularKept(i === lastAngular) : job.column.plugins()
+    measured.push(await measureJob(job, plugins))
     Bun.gc(true)
   }
   writeFileSync(resolve(OUT, `worker-${k}.json`), JSON.stringify(measured))

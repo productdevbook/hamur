@@ -5,7 +5,10 @@
     "app/angular.ts",
     "floor/angular.ts",
     "floor/angular/*.ts",
-    ".size/**/*.ts",
+    ".size/entries/angular/*.ts",
+    ".size/runtime/angular.ts",
+    ".size/page/angular/*.ts",
+    ".size/page-modules/angular/*.ts",
     "../../../packages/ui-angular/src"
   ]
 }

@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test"
+import { afterAll, afterEach, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join, relative } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
@@ -113,8 +113,10 @@ async function publicFiles(root: string, base: string): Promise<Map<string, stri
 
 const apps: FakeApp[] = []
 const stops: Array<() => Promise<void>> = []
+afterEach(async () => {
+  await Promise.all(stops.splice(0).map((stop) => stop()))
+}, 30_000)
 afterAll(async () => {
-  await Promise.all(stops.map((stop) => stop()))
   await Promise.all(apps.map((app) => app.cleanup()))
 })
 
