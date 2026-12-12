@@ -897,6 +897,14 @@ exit. The status region renders after the Root's element.
 `{ groups, count }`. The Root's hook is `useFormControl` (the hidden input only while `selectable`), and the status
 region renders after the Root's element.
 
+`time-picker` and `time-range-picker` are not in upstream. Their Roots are generated over dom's
+`timePickerPrimitive` and `timeRangePickerPrimitive` (`bun scripts/ui/gen-parts.ts time-picker|time-range-picker
+--framework svelte`) and wrapped in the pickers' `PickerRoot`, with DatePicker's and DateRangePicker's
+parts around them. `List`, `Columns`, `Column`, `ColumnLabel` and `Option` are hand-written: `List`
+and `Column` render an `Option` per time, or call their `children` snippet with `{ options, empty }`,
+an `Option` takes its model as `option`, and `Columns` renders a `Column` per segment of the field
+when it has no children.
+
 `data-table` is not in upstream; the spec is `docs/design/log/data-table.md` and the neutral suite
 `tests/ui/src/data-table/`. Its parts are generated over dom's `dataTablePrimitive`
 (`bun scripts/ui/gen-parts.ts data-table --framework svelte`) in `src/data-table/parts/`, one instance

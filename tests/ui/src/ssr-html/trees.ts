@@ -104,6 +104,8 @@ import { datePickerTree } from '../../../../packages/ui-dom/src/date-picker'
 import { dateRangePickerTree } from '../../../../packages/ui-dom/src/date-range-picker'
 import { monthPickerTree } from '../../../../packages/ui-dom/src/month-picker'
 import { monthRangePickerTree } from '../../../../packages/ui-dom/src/month-range-picker'
+import { timePickerTree } from '../../../../packages/ui-dom/src/time-picker'
+import { timeRangePickerTree } from '../../../../packages/ui-dom/src/time-range-picker'
 import { yearPickerTree } from '../../../../packages/ui-dom/src/year-picker'
 import { yearRangePickerTree } from '../../../../packages/ui-dom/src/year-range-picker'
 import { weekCalendarTree } from '../../../../packages/ui-dom/src/week-calendar'
@@ -207,6 +209,8 @@ export const trees: Record<string, PartTree> = {
   'visually-hidden': visuallyHiddenTree,
   'date-field': dateFieldTree,
   'time-field': timeFieldTree,
+  'time-picker': timePickerTree,
+  'time-range-picker': timeRangePickerTree,
   'date-time-field': dateTimeFieldTree,
   'month-field': monthFieldTree,
   'year-field': yearFieldTree,

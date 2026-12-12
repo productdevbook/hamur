@@ -36,7 +36,8 @@ import {
 } from "./navigator.ts"
 import { enhance } from "./forms.ts"
 import { serverFunctionStub } from "./server-function.ts"
-import type { AppContext } from "./app.ts"
+import { siteConfigOf, type AppContext } from "./app.ts"
+import { syncSiteHead } from "./head-defaults.ts"
 import { createState } from "./state.ts"
 import { asyncDataKey, createAsyncData } from "./async-data.ts"
 import { setDevWarnings, type NavigationWait } from "./dev-warn.ts"
@@ -3715,6 +3716,75 @@ describe("the payload list", () => {
     await going
     expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/slow/_payload.json?_b=b1"])
     expect(updates.at(-1)?.data).toEqual({ slow: { from: "file" } })
+  })
+
+  /** `/account` and `/login` are listed; `extra` adds a guard, a middleware or a meta to `/account`. */
+  function accountSetup(account: Partial<LazyRoute> = {}, extra: Partial<NavigatorOptions> = {}) {
+    const file = (route: string) =>
+      jsonResponse({ route, data: { [route]: { from: "file" } }, state: {}, buildId: "b1" })
+    return listSetup(
+      ({ pathname }) =>
+        pathname === "/_payloads.json"
+          ? listAnswer(["/account", "/login"])
+          : pathname === "/account/_payload.json"
+            ? file("account")
+            : pathname === "/login/_payload.json"
+              ? file("login")
+              : undefined,
+      {
+        routes: [
+          page("index", "/"),
+          { ...page("account", "/account", true), ...account },
+          page("login", "/login", true),
+        ],
+        ...extra,
+      },
+    )
+  }
+
+  test("a beforeEach guard that redirects reads only the target's file", async () => {
+    const { requests, navigator } = accountSetup()
+    navigator.beforeEach((to) => (to.path === "/account" ? "/login" : true))
+    await navigator.navigate("/account")
+    expect(location.href).toBe("http://localhost/login")
+    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/login/_payload.json?_b=b1"])
+  })
+
+  test("a middleware that rewrites reads only the rewrite's file", async () => {
+    const { requests, navigator } = accountSetup({
+      component: async () => ({ default: "account", meta: { middleware: [() => rewrite("/login")] } }),
+    })
+    await navigator.navigate("/account")
+    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/login/_payload.json?_b=b1"])
+  })
+
+  test("a blocked navigation reads no file", async () => {
+    const { requests, navigator } = accountSetup()
+    navigator.block(() => true)
+    await navigator.navigate("/account")
+    expect(location.href).toBe("http://localhost/")
+    expect(requests.some(({ url }) => url.includes("_payload.json"))).toBe(false)
+  })
+
+  test("a revisit within staleTime reads the file once", async () => {
+    const { requests, navigator } = accountSetup({}, { data: { staleTime: 60_000 } })
+    await navigator.navigate("/account")
+    await navigator.navigate("/login")
+    await navigator.navigate("/account")
+    expect(sentPaths(requests)).toEqual([
+      "/_payloads.json?_b=b1",
+      "/account/_payload.json?_b=b1",
+      "/login/_payload.json?_b=b1",
+    ])
+  })
+
+  test("a page with meta.scripts false is a document load and reads no file", async () => {
+    const { requests, navigator } = accountSetup({
+      component: async () => ({ default: "account", meta: { scripts: false } }),
+    })
+    await navigator.navigate("/account")
+    expect(assigned).toEqual(["http://localhost/account"])
+    expect(requests.some(({ url }) => url.includes("_payload.json"))).toBe(false)
   })
 
   for (const [label, list] of [
@@ -8725,7 +8795,7 @@ describe("more navigate() options", () => {
 
 describe("route boundaries", () => {
   const boundary = async () => ({ default: "DashError" })
-  function boundarySetup(child: Partial<LazyRoute>, answer: () => Response) {
+  function boundarySetup(child: Partial<LazyRoute>, answer: () => Response, app = testApp()) {
     const updates: Array<{
       route: string
       ids: string[]
@@ -8734,7 +8804,6 @@ describe("route boundaries", () => {
       boundary: unknown
       error: unknown
     }> = []
-    const app = testApp()
     const errors: unknown[] = []
     app.hooks!.hook("page:error", (error) => void errors.push(error))
     const dash: LazyRoute = {
@@ -8799,6 +8868,30 @@ describe("route boundaries", () => {
       await navigator.navigate("/")
       expect(updates.at(-1)!.ids).toEqual(["index"])
       expect(updates.at(-1)!.boundary).toBeUndefined()
+    }))
+
+  test("a boundary writes no canonical or og:url, and the next page writes them again", () =>
+    quiet(async () => {
+      const created = createHead()
+      const head: Head = { ...created, apply() {} }
+      const app = testApp({ head, config: { public: {}, site: { url: "https://example.com" } } })
+      syncSiteHead(head, siteConfigOf(app), { baseURL: "/", pathname: "/", search: "" }, true)
+      const { navigator } = boundarySetup(
+        {},
+        () =>
+          jsonResponse({
+            routes: { dash: { nav: "n" }, "dash-broken": { error: createError({ status: 500, message: "broken" }) } },
+          }),
+        app,
+      )
+      expect(head.render().head.join("")).toContain('rel="canonical"')
+      await navigator.navigate("/dash/broken")
+      const shown = head.render().head.join("")
+      expect(shown).not.toContain("canonical")
+      expect(shown).not.toContain("og:url")
+      expect(shown).toContain("og:type")
+      await navigator.navigate("/")
+      expect(head.render().head.join("")).toContain('<link rel="canonical" href="https://example.com/"')
     }))
 
   test("a route middleware's throw renders the boundary of its route; a redirect from the load is followed", () =>

@@ -21,6 +21,8 @@ import { monthPickerPrimitive } from '@hamur/ui-dom/month-picker'
 import { monthRangePickerPrimitive } from '@hamur/ui-dom/month-range-picker'
 import { yearPickerPrimitive } from '@hamur/ui-dom/year-picker'
 import { yearRangePickerPrimitive } from '@hamur/ui-dom/year-range-picker'
+import { timePickerPrimitive } from '@hamur/ui-dom/time-picker'
+import { timeRangePickerPrimitive } from '@hamur/ui-dom/time-range-picker'
 import { injectFieldContext } from '../internals/fieldContext'
 import { injectFormContext } from '../internals/formContext'
 import { injectModel } from '../internals/instanceModel'
@@ -44,7 +46,7 @@ export const providePickerRoot = (primitive: Primitive): Provider[] => [
   { provide: PICKER_ROOT, useFactory: () => inject(tokenOf(primitive)) },
 ]
 
-function injectPicker() {
+export function injectPicker() {
   const root = inject(PICKER_ROOT, { optional: true })
   if (!root) {
     throw new Error(
@@ -127,7 +129,7 @@ function create(): PickerHandle {
 export function pickerShapeOf(primitive: Primitive) {
   const [unit] = primitive.name.split('-')
   return {
-    unit: (unit === 'date' ? 'day' : unit) as 'day' | 'month' | 'year',
+    unit: (unit === 'date' ? 'day' : unit) as 'day' | 'month' | 'year' | 'time',
     range: primitive.name.includes('-range-'),
   }
 }
@@ -143,6 +145,7 @@ const PREDICATES = [
   'isMonthDisabled',
   'isYearUnavailable',
   'isYearDisabled',
+  'isTimeUnavailable',
 ] as const
 
 /**
@@ -219,6 +222,9 @@ export const injectMonthRangePickerRoot = (owner: Owner) =>
 export const injectYearPickerRoot = (owner: Owner) => injectPickerRoot(yearPickerPrimitive, owner)
 export const injectYearRangePickerRoot = (owner: Owner) =>
   injectPickerRoot(yearRangePickerPrimitive, owner)
+export const injectTimePickerRoot = (owner: Owner) => injectPickerRoot(timePickerPrimitive, owner)
+export const injectTimeRangePickerRoot = (owner: Owner) =>
+  injectPickerRoot(timeRangePickerPrimitive, owner)
 
 const none = computed(() => ({}))
 

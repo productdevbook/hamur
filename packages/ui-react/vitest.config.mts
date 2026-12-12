@@ -180,6 +180,8 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'month-range-picker',
   'year-picker',
   'year-range-picker',
+  'time-picker',
+  'time-range-picker',
   'week-calendar',
   'week-picker',
   'tree-select',
@@ -424,7 +426,9 @@ export default mergeConfig(
     cacheDir: process.env.BASE_UI_VITE_CACHE_DIR,
     plugins: [portalRemoved(), redirectToMirror],
     // The neutral layer's own tests sit outside `tests/ui-upstream/react`, which owns this import.
-    resolve: { alias: { '#test-utils': resolve(DIR, '../../tests/ui-upstream/react/test/index.ts') } },
+    resolve: {
+      alias: { '#test-utils': resolve(DIR, '../../tests/ui-upstream/react/test/index.ts') },
+    },
     define: { 'process.env.NODE_ENV': JSON.stringify('test') },
     test: {
       name: 'react-next-upstream',

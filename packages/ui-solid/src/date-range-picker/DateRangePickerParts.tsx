@@ -140,7 +140,10 @@ export function DateRangePickerInput(props: DateRangePickerInputProps) {
   )
 }
 
-function RangeInputField(host: { props: DateFieldRootImplProps; kind: 'date' | 'month' | 'year' }) {
+function RangeInputField(host: {
+  props: DateFieldRootImplProps
+  kind: 'date' | 'month' | 'year' | 'time'
+}) {
   return untrack(() => DateFieldRootImpl(host.props, host.kind))
 }
 

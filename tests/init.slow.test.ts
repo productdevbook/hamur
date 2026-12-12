@@ -85,6 +85,7 @@ describe("hamur init", () => {
       expect(manifest.dependencies[`@hamur/adapter-${library}`]).toBeDefined()
       expect(await Bun.file(join(dir, ".gitignore")).exists()).toBe(true)
       expect(await Bun.file(join(dir, "app/pages/blog/[slug].load.ts")).exists()).toBe(true)
+      expect(await Bun.file(join(dir, "app/icon.svg")).exists()).toBe(true)
 
       await linkPackages(dir)
       const context = await createContext({ rootDir: dir })
@@ -95,7 +96,13 @@ describe("hamur init", () => {
 
       const home = await get("/")
       expect(home.status).toBe(200)
-      expect(await home.text()).toMatch(new RegExp(`<h1[^>]*>${library}-app</h1>`))
+      const html = await home.text()
+      expect(html).toMatch(new RegExp(`<h1[^>]*>${library}-app</h1>`))
+      const icon = /<link[^>]*href="([^"]+\.svg)"/.exec(html)
+      expect(icon).not.toBeNull()
+      const iconResponse = await get(icon![1]!)
+      expect(iconResponse.status).toBe(200)
+      expect(iconResponse.headers.get("content-type")).toContain("image/svg+xml")
 
       const post = await get("/blog/hello")
       expect(post.status).toBe(200)
