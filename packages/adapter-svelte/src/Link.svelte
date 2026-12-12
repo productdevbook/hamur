@@ -25,7 +25,7 @@
     type PrefetchOn,
     warnRemovedLinkProps,
   } from "hamur/adapter"
-  import { APP_KEY, LEVEL_KEY, LINK_KEY, detachedHref, type AppState, type Level } from "./context.ts"
+  import { APP_KEY, LEVEL_KEY, LINK_KEY, detachedHref, peekNavigation, type AppState, type Level } from "./context.ts"
   import { track, type Source } from "./store.ts"
 
   interface Props extends Omit<HTMLAnchorAttributes, "href" | "children">, HamurLinkProps {
@@ -169,7 +169,7 @@
       }),
       active: current.active,
       exact: current.exact,
-      pending: !!app && linkPending(href, app.navigation.get(), app.baseURL),
+      pending: !!app && linkPending(href, peekNavigation(app.navigation), app.baseURL),
       external,
       options: {
         replace,

@@ -110,7 +110,7 @@ Renders `<form data-hamur-form>` around its content with no handler of its own, 
 
 ### `useNavigation`, `QwikNavigation`
 
-`useNavigation(): Readonly<QwikNavigation>`, a read-only store of the navigator's state: `state`, `pending`, `to`, `requested`, `revalidation` and `type`.
+`useNavigation(): Readonly<QwikNavigation>`, a read-only store of the navigator's state: `state`, `pending`, `to`, `requested`, `revalidation` and `type`. The store copies `pending` on every change, so a Qwik app always counts as showing the pending state: a navigation that turns pending holds its commit for `app.navigation.pendingMinMs`, whether a component reads `pending` or not.
 
 ### `useResolvedPath`
 

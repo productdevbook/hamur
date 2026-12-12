@@ -859,7 +859,8 @@ Default: `false`.
 Default: `1000`, `500`.
 
 - Milliseconds, `0` or more.
-- `useNavigation().pending` turns `true` `pendingMs` after a client navigation started, which is also when its pending component (`*.pending.*`) shows; once `true`, the navigation's commit (the history write and the update of the page) waits until `pendingMinMs` have passed since it turned `true`, so a spinner or pending component never flashes.
+- `useNavigation().pending` turns `true` `pendingMs` after a client navigation started, which is also when its pending component (`*.pending.*`) shows.
+- Once `true`, and while the pending state is shown, the navigation's commit (the history write and the update of the page) waits until `pendingMinMs` have passed since it turned `true`, so a spinner or pending component never flashes. It is shown when the pending component is on screen at the commit, or when `useNavigation().pending` was read since the document loaded; a Qwik app always counts, as its navigation store copies `pending` on every change. With neither, the commit follows the loaders at once and `pendingMinMs` has no effect.
 - A navigation that ends before `pendingMs` never sets it and is never held.
 - `meta.pendingMs` and `meta.pendingMinMs` of the target page override both, read once its chunks loaded; a `meta.pendingMs` that has already passed turns `pending` `true` at once.
 - A value that is not a finite number of 0 or more fails at load with `app.navigation.pendingMs must be a finite number of milliseconds, 0 or more (got -1)`.

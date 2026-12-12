@@ -33,6 +33,7 @@ export function fakeNetlifyBlobs() {
   const failures: Array<{ status: number; headers?: Record<string, string> }> = []
   const signed = new Map<string, { method: string; store: string; key: string; region?: string }>()
   let signatureRefusals = 0
+  let refused: { method?: string; key?: string } = {}
   let signatures = 0
 
   const failNext = (count: number, status: number, headers?: Record<string, string>) => {
@@ -125,7 +126,11 @@ export function fakeNetlifyBlobs() {
       const grant = signed.get(signedPath[1]!)
       if (request.headers.get("authorization")) return new Response("a signed URL takes no token", { status: 400 })
       if (!grant || grant.method !== request.method) return new Response("bad signature", { status: 403 })
-      if (signatureRefusals > 0) {
+      if (
+        signatureRefusals > 0 &&
+        (refused.method ?? grant.method) === grant.method &&
+        (refused.key ?? grant.key) === grant.key
+      ) {
         signatureRefusals--
         return new Response("expired", { status: 403 })
       }
@@ -201,7 +206,11 @@ export function fakeNetlifyBlobs() {
     failNext,
     failures,
     expireCache: () => cache.clear(),
-    refuseSignatures: (count: number) => void (signatureRefusals = count),
+    /** The next `count` signed URLs of the request `only` names (any request without it) answer 403, as an expired signature does. */
+    refuseSignatures: (count: number, only: { method?: string; key?: string } = {}) => {
+      signatureRefusals = count
+      refused = only
+    },
     stop: () => {
       cachedServer.stop(true)
       uncachedServer.stop(true)

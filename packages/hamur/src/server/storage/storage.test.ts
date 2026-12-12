@@ -2274,7 +2274,7 @@ describe("netlify-blobs driver requests", () => {
     )
     await kv.clear()
     expect(await kv.getKeys()).toEqual([])
-    blobs.refuseSignatures(1)
+    blobs.refuseSignatures(1, { method: "PUT", key: "again" })
     blobs.requests.length = 0
     await kv.setItem("again", 1)
     expect(blobs.requests.filter((request) => request.method === "PUT" && request.via === "api").length).toBe(2)

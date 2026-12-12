@@ -680,6 +680,24 @@ describe("the routing inject functions", () => {
     expect(state().state).toBe("loading")
   })
 
+  test("reading pending of injectNavigation() counts as a read on the navigator's state; reading state or a link's pending does not", () => {
+    const seen = { read: false }
+    const navigation = Object.defineProperty({ state: "loading", to: "/about" }, "pending", {
+      enumerable: true,
+      get() {
+        seen.read = true
+        return true
+      },
+    })
+    const { run } = setup({ path: "/about", fullPath: "/about" }, { get: () => navigation, subscribe: () => () => {} })
+    const state = run(() => routing.injectNavigation())
+    expect(state().state).toBe("loading")
+    expect(run(() => linking.injectLink("/about"))().pending).toBe(true)
+    expect(seen.read).toBe(false)
+    expect(state().pending).toBe(true)
+    expect(seen.read).toBe(true)
+  })
+
   test("injectLink gives a LinkSlot whose pending follows the navigation; injectLinkStatus is false outside a Link", () => {
     const navigator = {
       get: () => ({ state: "loading", pending: true, to: "/about" }),

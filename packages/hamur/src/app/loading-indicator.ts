@@ -29,6 +29,8 @@ export interface LoadingIndicatorFinish {
 /** The part of the navigator the store follows (`useNavigation()` of the library reads the same). */
 export interface LoadingIndicatorSource {
   get(): { state: string }
+  /** The same state without counting as a read of `pending`; preferred when present. */
+  peek?(): { state: string }
   subscribe(listener: () => void): () => void
 }
 
@@ -199,10 +201,11 @@ export function createLoadingIndicator(app: AppContext, options: LoadingIndicato
   function follow(source: LoadingIndicatorSource): () => void {
     if (server) return () => {}
     if (followers++ === 0) {
-      let busy = source.get().state !== "idle"
+      const read = () => source.peek?.() ?? source.get()
+      let busy = read().state !== "idle"
       if (busy) store.start()
       const stop = source.subscribe(() => {
-        const now = source.get().state !== "idle"
+        const now = read().state !== "idle"
         if (now === busy) return
         busy = now
         if (now) store.start()
