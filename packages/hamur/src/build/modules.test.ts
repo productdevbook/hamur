@@ -81,6 +81,25 @@ test("a resumable adapter's build entry passes resumes, exports started and take
   expect(await dev.vfs.source("#hamur/server-entry", "server")).not.toContain("startTrigger")
 })
 
+test("a build's server entry turns the render preload on for a resumable adapter that reports render imports; hamur dev and an adapter without them leave it off", async () => {
+  app = await createApp({ "app/pages/index.ts": "export default () => 'home';\n" })
+  await app.write(
+    "node_modules/@hamur/adapter-fake/adapter.js",
+    RESUMING_ADAPTER.replace("resumes: true", "resumes: true, renderImports: () => ({})"),
+  )
+  const server = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/server-entry", "server")
+  expect(server).toContain("  renderPreload: true,\n")
+  const dev = await (await createContext({ rootDir: app.root, dev: true })).vfs.source("#hamur/server-entry", "server")
+  expect(dev).not.toContain("renderPreload")
+  expect(dev).not.toContain("startTrigger")
+  await app.cleanup()
+  app = await createApp({ "app/pages/index.ts": "export default () => 'home';\n" })
+  await app.write("node_modules/@hamur/adapter-fake/adapter.js", RESUMING_ADAPTER)
+  const without = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/server-entry", "server")
+  expect(without).toContain("startTrigger")
+  expect(without).not.toContain("renderPreload")
+})
+
 test("with a client plugin a resumable adapter's entry starts on load, still resumed, and the server writes no trigger", async () => {
   app = await createApp({
     "app/pages/index.ts": "export default () => 'home';\n",
