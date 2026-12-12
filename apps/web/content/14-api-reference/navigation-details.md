@@ -207,6 +207,8 @@ A kept page is dropped when the entry above it leaves the screen, when the layou
 | `app.navigation.pendingMinMs`, or `meta.pendingMinMs` | `500`   | once pending, the new page waits at least this long, so nothing flashes           |
 
 - The wait applies only while the pending state is shown: the pending component is on screen at the commit, or `useNavigation().pending` was read since the document loaded. A Qwik app always counts, as its navigation store copies `pending` on every change. An app that shows neither commits when its loaders end.
+- Any read of `pending` counts, a spread or a log of the navigation state included, and it counts until the document unloads, whether or not the component that read it is still mounted.
+- The read is checked when the navigation's loaders end. A component that first reads `pending` after that, such as an island that hydrates lazily later, does not hold that navigation, only the next ones.
 - A navigation that ends before `pendingMs` is never held. The clock starts after the leave guards and blockers let it go on.
 - A navigation that replaces a pending one starts pending, so a redirect chain does not flash.
 - The link that started it is marked at once: `aria-busy="true"` and the pending class, `router-link-pending` by default and none for `""`. A redirect moves the mark to the links of the new target.

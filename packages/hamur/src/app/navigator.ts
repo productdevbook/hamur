@@ -3143,6 +3143,8 @@ export function createNavigator({
       return
     }
     let committing = false
+    /** The hold is decided: a pending tree that has not painted by then would only flash before the page. */
+    let holdDecided = false
 
     const stale = () => current.signal.aborted || id !== counter
     const fail = (error: unknown) => {
@@ -3366,7 +3368,7 @@ export function createNavigator({
             match,
             modules,
             route,
-            () => !stale() && !committing && !unloading && !run.ended.signal.aborted,
+            () => !stale() && !committing && !holdDecided && !unloading && !run.ended.signal.aborted,
           )
         redirect = await routeGuardSteps(record, match.chain, route, url.search, stale)
       }
@@ -3745,6 +3747,7 @@ export function createNavigator({
     }
     if (stale()) return
     const minimum = holdPending(route.meta.pendingMinMs, current.signal)
+    if (!minimum) holdDecided = true
     if (minimum) {
       await minimum
       if (stale()) return

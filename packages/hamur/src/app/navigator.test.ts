@@ -8746,6 +8746,11 @@ describe("pending components", () => {
           ...loading(1200, {}),
         },
         {
+          ...page("dash-race", "/dash/race"),
+          pending: () => new Promise((resolve) => setTimeout(resolve, 1020)).then(() => ({ default: "RacePending" })),
+          ...loading(1010, {}),
+        },
+        {
           ...page("dash-m0", "/dash/m0"),
           component: async () => ({ default: "dash-m0", meta: { pendingMinMs: 0 } }),
           ...loading(1200, {}),
@@ -9191,6 +9196,17 @@ describe("pending components", () => {
       await done
       await advance(500)
       expect(updates.map((update) => update.ids)).toEqual([["dash", "dash-late"]])
+    })
+
+    test("a pending chunk that resolves 10 ms after the loader ended paints nothing over the committed page", async () => {
+      const { updates, navigator } = await pendingSetup()
+      const done = navigator.navigate("/dash/race")
+      for (let passed = 0; passed < 1000; passed += 10) await advance(10)
+      expect(navigator.peek().pending).toBe(true)
+      for (let passed = 0; passed < 100; passed += 10) await advance(10)
+      await done
+      expect(here()).toBe("/dash/race")
+      expect(updates.map((update) => update.ids)).toEqual([["dash", "dash-race"]])
     })
 
     test("meta.pendingMinMs 0 never holds and 800 holds until 800 ms after the turn, once pending was read", async () => {

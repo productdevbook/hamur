@@ -1106,7 +1106,7 @@ function paintLoadingIndicator(element: HTMLElement, state: LoadingIndicatorStat
 
 ### `LoadingIndicatorStore`, `LoadingIndicatorState`, `LoadingIndicatorOptions`, `LoadingIndicatorFinish`, `LoadingIndicatorSource`, `LoadingIndicatorLook`, `LoadingIndicatorProps`, `LoadingIndicatorActions`
 
-The types of the section above. `LoadingIndicatorFinish` is `{ force?: boolean; error?: boolean }`, `LoadingIndicatorSource` is `{ get(): { state: string }; subscribe(listener: () => void): () => void }`, `LoadingIndicatorLook` is `{ color?: string; errorColor?: string; height?: number }`, `LoadingIndicatorProps` is the look plus `duration`, `throttle` and `estimatedProgress`, and `LoadingIndicatorActions` is the four methods `start`, `finish`, `set` and `clear`.
+The types of the section above. `LoadingIndicatorFinish` is `{ force?: boolean; error?: boolean }`, `LoadingIndicatorSource` is `{ get(): { state: string }; peek?(): { state: string }; subscribe(listener: () => void): () => void }` (`peek` is read when present, so following the navigator never counts as a read of `pending`), `LoadingIndicatorLook` is `{ color?: string; errorColor?: string; height?: number }`, `LoadingIndicatorProps` is the look plus `duration`, `throttle` and `estimatedProgress`, and `LoadingIndicatorActions` is the four methods `start`, `finish`, `set` and `clear`.
 
 ### `createRouteAnnouncer`, `createAnnouncer`, `announcerActions`, `announcerRole`, `hideAnnouncer`, `resetAnnouncerClaims`, `writeRouteAnnouncer`, `ROUTE_ANNOUNCER_ID`, `ANNOUNCER_POLITE_ID`, `ANNOUNCER_ASSERTIVE_ID`
 
