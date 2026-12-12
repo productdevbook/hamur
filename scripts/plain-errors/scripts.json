@@ -1,0 +1,128 @@
+{
+  "packages/scripts/src/adapters/html.ts": [
+    {
+      "message": "`scripts: ${name} trigger must be \"click\", \"visible\" or \"mouseover\" in html (got a Promise)`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/scripts/src/registry/npm.ts": [
+    {
+      "message": "scripts: npm needs version and file with registry \"cdnjs\"",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/scripts/src/runtime/consent.ts": [
+    {
+      "message": "`scripts: postConsentTrigger must be \"onIdle\" or a Promise (got ${shown(value)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "scripts: the consent object must be the one useScriptTriggerConsent returns",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/scripts/src/runtime/facades.ts": [
+    {
+      "message": "`scripts: ${name} ratio must be a positive number (got ${shown(ratio)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`scripts: ${name} title must be a string (got ${shown(title)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`scripts: YouTubePlayer videoId must be an 11-character YouTube video id (got ${shown(videoId)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`scripts: YouTubePlayer host ${hostProblem}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`scripts: VimeoPlayer videoId must be a numeric Vimeo video id (got ${shown(videoId)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`scripts: GoogleMaps ${name}.lat must be a number from -90 to 90 (got ${shown(lat)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`scripts: GoogleMaps ${name}.lng must be a number from -180 to 180 (got ${shown(lng)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`scripts: GoogleMaps apiKey must be a non-empty string (got ${shown(apiKey)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`scripts: GoogleMaps zoom must be an integer from 0 to 21 (got ${shown(zoom)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`scripts: GoogleMaps markers must be a list of { lat, lng } (got ${shown(markers)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "(error as Error).message.replace(`${component}.${key} `, `${component} ${prop} `)",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`scripts: ${component} trigger must be \"click\", \"visible\", \"mouseover\" or a Promise (got ${shown(trigger)})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/scripts/src/runtime/globals.ts": [
+    {
+      "message": "`scripts: globals.${name} must be { src } or false (got ${shown(value)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`scripts: globals.${name}.src must be a non-empty string (got ${shown(src)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`scripts: globals.${name}.src ${JSON.stringify(src)} must be an absolute http or https URL, or start with \"/\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`scripts: globals must be an object or false (got ${shown(globals)})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/scripts/src/runtime/input-schema.ts": [
+    {
+      "message": "`${label}: the schema of a registry entry must validate synchronously`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${label}${issue.path?.length ? \".\" : \" \"}${issue.message}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/scripts/src/runtime/registry.ts": [
+    {
+      "message": "`scripts: key ${JSON.stringify(script.key)} is used for ${JSON.stringify(found.src)} and ${JSON.stringify(script.src)}; a key names one script`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/scripts/src/runtime/script.ts": [
+    {
+      "message": "`scripts: src must be a non-empty string (got ${shown(src)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`scripts: ${JSON.stringify(src)} has integrity and crossorigin: false; a cross-origin script is checked only with CORS`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`scripts: trigger must be \"client\", \"server\", \"manual\" or a Promise (got ${shown(trigger)})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/scripts/src/runtime/warmup.ts": [
+    {
+      "message": "`scripts: warmupStrategy must be false, \"preload\", \"preconnect\" or \"dns-prefetch\" (got ${shown(strategy)})`",
+      "reason": "unreviewed"
+    }
+  ]
+}

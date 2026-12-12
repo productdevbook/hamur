@@ -10,7 +10,7 @@ import {
   scanMetadataImages,
   type MetadataImage,
 } from "./metadata-images.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const dirs: string[] = []
 afterEach(async () => {

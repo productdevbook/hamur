@@ -7,7 +7,7 @@ import { addBuildLogSink, type LogRecord } from "../log/index.ts"
 import { SHUTDOWN_TIMEOUT } from "./drain.ts"
 import { checkPreset, getPreset } from "./index.ts"
 import { clusterSize, RESPAWN_FIRST, RESPAWN_MAX, RESPAWN_RESET, respawnDelay } from "./node-cluster.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const FILES = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,

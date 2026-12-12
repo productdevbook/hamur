@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { chooseFormat, detectReader, isFalsy, type Detection } from "./reader.ts"
 
 function detect(env: Record<string, string | undefined>, stdout = false, stdin = false) {

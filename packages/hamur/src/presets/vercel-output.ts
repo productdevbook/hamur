@@ -7,7 +7,7 @@ import { assetsPath } from "../build/shared.ts"
 import { buildLogger } from "../log/index.ts"
 import { checkPlatformServed, rateLimitInMemory, warnPlatformLimits } from "./access-rules.ts"
 import { runtimeName } from "./index.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { redirectEntries } from "../config/redirects.ts"
 import {
   fillTarget,

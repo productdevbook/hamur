@@ -4,7 +4,7 @@ import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, type FakeApp } from "./utils/app.ts"
 import { track } from "./utils/processes.ts"
-import { diagnostic } from "../packages/hamur/src/shared/diagnostics.ts"
+import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 
 const TIMEOUT = 120_000
 

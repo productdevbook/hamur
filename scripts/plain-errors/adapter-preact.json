@@ -1,0 +1,32 @@
+{
+  "packages/adapter-preact/src/context.ts": [
+    {
+      "message": "A tree with kept pages was rendered before the keep-alive part of the Preact adapter was installed",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-preact/src/runtime/client.ts": [
+    {
+      "message": "update() called before hydrate() or mount()",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-preact/src/test/head-client.ts": [
+    {
+      "message": "boom",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-preact/src/test/island-error-client.ts": [
+    {
+      "message": "island broke",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-preact/src/test/runtime-hook-client.ts": [
+    {
+      "message": "boom",
+      "reason": "fault"
+    }
+  ]
+}

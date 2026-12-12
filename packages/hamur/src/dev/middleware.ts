@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { rm } from "node:fs/promises"
 import { join, relative, resolve, sep } from "node:path"
 import { loadedFromDotenv } from "../config/dotenv.ts"

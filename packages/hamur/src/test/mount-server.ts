@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { existsSync } from "node:fs"
 import { basename, join, resolve } from "node:path"
 import type { BunPlugin } from "bun"

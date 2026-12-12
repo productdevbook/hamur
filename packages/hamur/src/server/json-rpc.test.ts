@@ -22,7 +22,7 @@ import { getOpenAPIDocument } from "./openapi.ts"
 import type { LazyServerRoute } from "./routes.ts"
 import type { StandardSchemaV1 } from "./standard-schema.ts"
 import { MAX_QUEUED_MESSAGES, socketHandlers, type PlatformSocket } from "./websocket.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 const numbers: StandardSchemaV1<{ a: number; b: number }> = {

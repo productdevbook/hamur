@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { parse } from "../../../packages/hamur/src/shared/serialize.ts"
 import { refreshesTo } from "../../../packages/hamur/src/build/prerender.ts"
 import { generate } from "../../../packages/hamur/src/cli/commands/build.ts"
-import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics.ts"
+import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
 import { textOutput } from "../../utils/cli-output.ts"
 
 const REPO = join(import.meta.dir, "../../..")

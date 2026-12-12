@@ -1,0 +1,47 @@
+import type { DiagnosticRow } from "./row.ts"
+
+export const DIAGNOSTICS = {
+  HAMUR_E5901: {
+    title: "An icon option has an invalid value",
+    cause: "An `icon` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5902: {
+    title: "An icon:collections entry is not Iconify JSON",
+    messages: ['icon:collections: collections["<prefix>"] must be Iconify JSON, { prefix, icons }'],
+    cause: "An entry of the `icon:collections` hook is not Iconify JSON.",
+    fix: "Pass `{ prefix, icons }`.",
+  },
+  HAMUR_E5903: {
+    title: "appConfig.icon.customize is a function",
+    messages: [
+      "appConfig.icon.customize is a function, and the app config is sent to the browser as data; pass customize as a prop of Icon",
+    ],
+    cause: "`appConfig.icon.customize` is a function. The app config is sent to the browser as data.",
+    fix: "Pass `customize` as a prop of `Icon`.",
+    retired: true,
+  },
+  HAMUR_E5904: {
+    title: "The client icon bundle is over its size limit",
+    cause: "The icons bundled into the client are over the size limit.",
+    fix: "Bundle fewer icons, or raise the limit. The message says by how much.",
+  },
+  HAMUR_E5905: {
+    title: "A custom icon file is not an SVG",
+    messages: ["not an SVG file (no <svg> element)"],
+    cause: "A custom icon file has no `<svg>` element.",
+    fix: "Use an SVG file.",
+  },
+  HAMUR_E5906: {
+    title: "A custom icon name is not a valid name",
+    messages: ['icon name "<name>" must match <NAME_PATTERN>'],
+    cause: "A custom icon name does not match the allowed pattern.",
+    fix: "Rename the file.",
+  },
+  HAMUR_E5907: {
+    title: "Two custom icons have one name",
+    messages: ['icon name "<name>" is also the name of <origin>'],
+    cause: "Two custom icon files give one icon name.",
+    fix: "Rename one.",
+  },
+} as const satisfies Record<string, DiagnosticRow>

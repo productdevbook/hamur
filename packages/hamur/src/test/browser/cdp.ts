@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../../shared/diagnostics.ts"
+import { DiagnosticError } from "../../shared/diagnostics/index.ts"
 import { rmSync } from "node:fs"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"

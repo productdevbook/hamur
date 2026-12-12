@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import type { EnvEntry } from "../config/env.ts"
 import { stringify } from "../shared/serialize.ts"
 import { checkPublicEnv, EnvError, documentEnv, readEnv } from "./env.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const startsWithG = {
   "~standard": {

@@ -5,7 +5,9 @@ import { dirname, join } from "node:path"
 import { checkDiagnostics, checkPlainErrors, PAGES, plainCounts, plainThrows } from "./check-diagnostics.ts"
 
 const roots: string[] = []
-const TABLE = "packages/hamur/src/shared/diagnostics.ts"
+const DIR = "packages/hamur/src/shared/diagnostics"
+const TABLE = `${DIR}/config.ts`
+const BUILD = `${DIR}/build.ts`
 
 function table(rows: string[]): string {
   return `export const DIAGNOSTICS = {\n${rows.map((row) => `  ${row},`).join("\n")}\n} as const satisfies Record<string, DiagnosticRow>;\n`
@@ -89,13 +91,13 @@ test("a gap in a block fails, so a deleted row shows", () => {
     [TABLE]: table([
       'HAMUR_E0001: { title: "One", cause: "The cause.", fix: "The fix." }',
       'HAMUR_E0003: { title: "Three", cause: "The cause.", fix: "The fix." }',
-      'HAMUR_E1002: { title: "Scan", cause: "The cause.", fix: "The fix." }',
     ]),
+    [BUILD]: table(['HAMUR_E1002: { title: "Scan", cause: "The cause.", fix: "The fix." }']),
     "packages/hamur/src/config/a.ts": `new ConfigError("HAMUR_E0001", "a");\nnew ConfigError("HAMUR_E0003", "b");\nnew ScanError("HAMUR_E1002", "c");\n`,
   })
   expect(report(root)).toEqual([
+    `${BUILD}:2 "HAMUR_E1002" breaks the order of its block; its first code is HAMUR_E1001`,
     `${TABLE}:3 "HAMUR_E0003" breaks the order of its block; the next code after "HAMUR_E0001" is HAMUR_E0002`,
-    `${TABLE}:4 "HAMUR_E1002" breaks the order of its block; its first code is HAMUR_E1001`,
   ])
 })
 
@@ -137,8 +139,8 @@ test("a code outside the table, retired, of another package's block, of the wron
       'HAMUR_E0001: { title: "One", cause: "The cause.", fix: "The fix.", retired: true }',
       'HAMUR_W0002: { title: "Two", cause: "The cause.", fix: "The fix." }',
       'HAMUR_E0003: { title: "Three", cause: "The cause.", fix: "The fix." }',
-      'HAMUR_E5801: { title: "I18n", cause: "The cause.", fix: "The fix." }',
     ]),
+    [`${DIR}/i18n.ts`]: table(['HAMUR_E5801: { title: "I18n", cause: "The cause.", fix: "The fix." }']),
     "packages/hamur/src/build/a.ts": [
       `new ScanError("HAMUR_E0001", "a");`,
       `new ScanError("HAMUR_W0002", "b");`,
@@ -154,7 +156,7 @@ test("a code outside the table, retired, of another package's block, of the wron
     `packages/hamur/src/build/a.ts:2 "HAMUR_W0002" is a warning code; an error takes a HAMUR_E code`,
     `packages/hamur/src/build/a.ts:3 diagnostic("HAMUR_E0003", …) writes a warning; give it a HAMUR_W code, or throw a DiagnosticError`,
     `packages/hamur/src/build/a.ts:1 "HAMUR_E0001" is retired; give this message a new code`,
-    `packages/hamur/src/build/a.ts:4 "HAMUR_E0009" is not in ${TABLE}`,
+    `packages/hamur/src/build/a.ts:4 "HAMUR_E0009" is not in ${DIR}/`,
     `packages/hamur/src/build/a.ts:6 "HAMUR_E5801" is outside the numbers of hamur (0001 – 3999)`,
     `packages/i18n/src/b.ts:1 "HAMUR_E0003" is outside the numbers of i18n (5801 – 5900)`,
   ])
@@ -195,7 +197,7 @@ test("an override names a code of the table and has no heading of its own; a cod
   })
   expect(withPages(root)).toEqual([
     `${PAGES}/HAMUR_E0002.md:1 ${PAGES}/HAMUR_E0002.md starts with its own heading; the heading is generated from the title`,
-    `${PAGES}/HAMUR_E0009.md:1 ${PAGES}/HAMUR_E0009.md has no row in ${TABLE}`,
+    `${PAGES}/HAMUR_E0009.md:1 ${PAGES}/HAMUR_E0009.md has no row in ${DIR}/`,
   ])
 })
 
@@ -316,6 +318,26 @@ test("the counts group by package and reason", () => {
       "packages/db/src/a.ts": [{ message: "c", reason: "unreviewed" }],
     }),
   ).toEqual(["db: 1 (unreviewed 1)", "hamur: 2 (fault 1, unreviewed 1)"])
+})
+
+test("a code defined in two files fails, and so does a row outside the block of its file", () => {
+  const row = (code: string, title: string) => `${code}: { title: "${title}", cause: "The cause.", fix: "The fix." }`
+  const root = tree({
+    [TABLE]: table([row("HAMUR_E0001", "One"), row("HAMUR_E2001", "Two")]),
+    [BUILD]: table([row("HAMUR_E1001", "Three"), row("HAMUR_E2001", "Four")]),
+    [`${DIR}/server.ts`]: table([row("HAMUR_E2001", "Five")]),
+    [`${DIR}/notes.ts`]: table([row("HAMUR_E2002", "Six")]),
+    "packages/hamur/src/config/a.ts": 'new ConfigError("HAMUR_E0001", "a");',
+    "packages/hamur/src/build/a.ts": 'new ScanError("HAMUR_E1001", "a");',
+    "packages/hamur/src/server/a.ts": 'new DiagnosticError("HAMUR_E2001", "a");',
+  })
+  expect(report(root)).toEqual([
+    `${DIR}/notes.ts:1 is no block of BLOCKS; name the file after its block`,
+    `${TABLE}:3 HAMUR_E2001 is also defined in ${BUILD}:3`,
+    `${DIR}/server.ts:2 HAMUR_E2001 is also defined in ${BUILD}:3`,
+    `${BUILD}:3 HAMUR_E2001 is outside 1001 – 1999`,
+    `${TABLE}:3 HAMUR_E2001 is outside 0001 – 0999`,
+  ])
 })
 
 test("the plain-error list matches the tree", () => {

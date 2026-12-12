@@ -1,0 +1,8 @@
+{
+  "packages/vite-compat/src/context.ts": [
+    {
+      "message": "`vite plugin ${JSON.stringify(plugin)}: ${text(message)}`",
+      "reason": "unreviewed"
+    }
+  ]
+}

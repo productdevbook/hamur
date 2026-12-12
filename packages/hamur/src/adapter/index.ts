@@ -25,7 +25,7 @@ export { canonicalURL } from "../app/head-defaults.ts"
 export type { SiteHeadPage } from "../app/head-defaults.ts"
 export { sanitizeSvg } from "../shared/svg.ts"
 export { DiagnosticError, diagnosticURL } from "../shared/diagnostic-link.ts"
-export type { DiagnosticCode } from "../shared/diagnostics.ts"
+export type { DiagnosticCode } from "../shared/diagnostics/index.ts"
 export {
   emptyServerHTML,
   fetchServerComponent,

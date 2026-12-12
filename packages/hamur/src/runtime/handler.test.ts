@@ -60,7 +60,7 @@ import { defineHandler } from "./function.ts"
 import { createAppHandler, fetchDependency, type LazyRoute } from "./handler.ts"
 import type { RequestStore } from "../server/context.ts"
 import { rawRoutes, rootPlugins, socket } from "../../../../tests/utils/route.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { cspHash } from "../shared/csp.ts"
 
 const typedLoad = <T>(load: Loader<T>) => load

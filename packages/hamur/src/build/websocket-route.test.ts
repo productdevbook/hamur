@@ -6,7 +6,7 @@ import { build } from "./build.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
 import { doorFiles, functionTableModule } from "./functions.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const TIMEOUT = 60_000
 const ANSWER = "websocket cannot be used with input, output, events, raw or status: a socket has hooks, not an answer"

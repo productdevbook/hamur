@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { AsyncLocalStorage } from "node:async_hooks"
 import type { ImportHook } from "../build/import-hooks.ts"
 import type { HamurContext, HamurHooks, Layout, MiddlewareEntry, AppPlugin } from "../build/context.ts"

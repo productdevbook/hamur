@@ -8,7 +8,7 @@ import { InvalidPatternError, parsePattern, type Segment } from "../router/patte
 import { scanParams } from "./params.ts"
 import { isReservedName, NO_IGNORE, type Ignore } from "./ignore.ts"
 import { MARKDOWN_EXTENSION, MDX_EXTENSION, mdxExportNames } from "./markdown-pages.ts"
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { slashPath } from "../shared/slash-path.ts"
 
 const PARAM_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/

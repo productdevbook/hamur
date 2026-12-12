@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { buildFixture } from "./utils/app.ts"
 import { clientBundle } from "./utils/dev.ts"
 import { devFixture, linkFixtureDeps, outputText } from "./utils/vite-compat.ts"
-import { diagnostic } from "../packages/hamur/src/shared/diagnostics.ts"
+import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 
 const build = (name: string) => buildFixture(name, { preset: "bun", prepare: (root) => linkFixtureDeps(root, name) })
 const page = async (base: string, path = "/") =>

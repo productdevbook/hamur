@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { linkPackages } from "./utils/app.ts"
-import type { DiagnosticCode } from "../packages/hamur/src/shared/diagnostics.ts"
+import type { DiagnosticCode } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { failureText } from "../packages/hamur/src/cli/output.ts"
 
 const bin = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")

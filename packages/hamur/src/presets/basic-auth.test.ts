@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { createApp, serveOutput, type ServedOutput, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const basic = (credentials: string) => `Basic ${Buffer.from(credentials).toString("base64")}`
 const CHALLENGE = 'Basic realm="Hamur", charset="UTF-8"'

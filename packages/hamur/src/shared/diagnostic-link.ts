@@ -1,4 +1,4 @@
-import type { DiagnosticCode } from "./diagnostics.ts"
+import type { DiagnosticCode } from "./diagnostics/index.ts"
 
 declare global {
   interface ImportMeta {

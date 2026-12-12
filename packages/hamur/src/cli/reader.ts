@@ -1,4 +1,4 @@
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export type Reader = "terminal" | "agent" | "ci" | "pipe"
 

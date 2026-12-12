@@ -1,7 +1,7 @@
 import { layoutRenderKey, ROOT_RENDER_KEY } from "../shared/render-keys.ts"
 import { rm } from "node:fs/promises"
 import { restoreCssDirFiles } from "./css-dir.ts"
-import { diagnostic, DiagnosticError } from "../shared/diagnostics.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { isAbsolute, join, resolve, sep } from "node:path"
 import { metafilePath, realPath } from "./paths.ts"
 import { createRouteRules } from "../shared/route-rules.ts"

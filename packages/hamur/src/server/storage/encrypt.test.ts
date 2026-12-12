@@ -10,7 +10,7 @@ import { githubDriver } from "./drivers/github.ts"
 import { memoryDriver } from "./drivers/memory.ts"
 import { restoreSnapshot, snapshot } from "./snapshot.ts"
 import { mountConfigured, unmountStorage, useStorage, withMountDriver, type StorageDriver } from "./index.ts"
-import { diagnostic } from "../../shared/diagnostics.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const OLD = "o".repeat(32)
 const NEW = "n".repeat(32)

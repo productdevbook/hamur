@@ -8,7 +8,7 @@ import { createApp, linkPackages, serveOutput, type FakeApp } from "./utils/app.
 import { clientBundle } from "./utils/dev.ts"
 import { freePort } from "./utils/ports.ts"
 import { track } from "./utils/processes.ts"
-import { diagnostic } from "../packages/hamur/src/shared/diagnostics.ts"
+import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { stopProcess } from "./utils/processes.ts"
 
 const REPO = join(import.meta.dir, "..")

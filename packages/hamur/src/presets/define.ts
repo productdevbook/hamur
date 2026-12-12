@@ -1,6 +1,6 @@
 import { isAbsolute } from "node:path"
 import type { Preset } from "./index.ts"
-import { DiagnosticError, type DiagnosticCode } from "../shared/diagnostics.ts"
+import { DiagnosticError, type DiagnosticCode } from "../shared/diagnostics/index.ts"
 
 /** What `definePreset` takes; `publicDir` defaults to `"public"` and `serveStatic` to `false`. */
 export type PresetInput = Omit<Preset, "publicDir" | "serveStatic"> & Partial<Pick<Preset, "publicDir" | "serveStatic">>

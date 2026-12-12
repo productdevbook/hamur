@@ -28,7 +28,7 @@ import { createAppHandler } from "./handler.ts"
 import type { RequestStore } from "../server/context.ts"
 import { collectCacheTags, markPrerender } from "../shared/prerender.ts"
 import { rawRoutes, socket } from "../../../../tests/utils/route.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const typedLoad = <T>(load: Loader<T>) => load
 

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { addBuildLogSink, type LogRecord } from "../log/index.ts"
 import { logUnreadSockets, socketFraming, socketKeys } from "./socket-routes.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const define = (websocket: string, name = "chat") =>
   `import { defineHandler } from "hamur/server";\nexport const ${name} = defineHandler({ route: "/ws", websocket: ${websocket} });\n`

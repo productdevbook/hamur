@@ -5,7 +5,7 @@ import { addRouteRules, defineModule } from "../kit/index.ts"
 import { setBuildLogLevel } from "../log/index.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const apps: FakeApp[] = []
 afterEach(async () => {

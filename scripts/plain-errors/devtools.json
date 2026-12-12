@@ -1,0 +1,196 @@
+{
+  "packages/devtools/src/dev/config.ts": [
+    {
+      "message": "`Reveal takes the dot path of a private runtime config value (got ${JSON.stringify(path)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`No private runtime config value at ${JSON.stringify(path)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Only runtimeConfig.public values can be edited (got ${JSON.stringify(path)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The edit of ${JSON.stringify(path)} needs a value`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`runtimeConfig has no key ${JSON.stringify(path)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`runtimeConfig ${JSON.stringify(path)} is shown redacted or cut short, so it cannot be edited`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The value of ${JSON.stringify(path)} must be ${kind(hit.value)} like the current one (got ${kind(value)})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/dev/timeline.ts": [
+    {
+      "message": "The trace query parameter is missing",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "The trace query parameter must be a 32-character hex trace id",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/module.ts": [
+    {
+      "message": "The body of a devtools data route must be JSON",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "devtools:match needs { path: string }",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "NOT_SERVING",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/tabs/analyze.ts": [
+    {
+      "message": "body.error ?? `${url} answered ${response.status}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/tabs/assets.ts": [
+    {
+      "message": "(body as { error?: string }).error ?? `api/assets answered ${response.status}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/tabs/authz-model.ts": [
+    {
+      "message": "`The context must be JSON: ${error instanceof Error ? error.message : String(error)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "The context must be a JSON object",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/tabs/authz.ts": [
+    {
+      "message": "answer.error ?? `${url} answered ${response.status}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/tabs/config.ts": [
+    {
+      "message": "`The value of ${JSON.stringify(path)} must be JSON: ${error instanceof Error ? error.message : String(error)}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/tabs/inspect.ts": [
+    {
+      "message": "found.error ?? `api/virtual answered ${response.status}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/tabs/modules.ts": [
+    {
+      "message": "rows.error ?? `api/modules answered ${response.status}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/tabs/overview.ts": [
+    {
+      "message": "answer.error ?? `api/overview answered ${response.status}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/tabs/pages.ts": [
+    {
+      "message": "table.error ?? `api/routes answered ${response.status}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/tabs/payload.ts": [
+    {
+      "message": "`The value of ${JSON.stringify(key)} must be JSON: ${error instanceof Error ? error.message : String(error)}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/tabs/plugins.ts": [
+    {
+      "message": "found.error ?? `api/plugins answered ${response.status}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/tabs/storage.ts": [
+    {
+      "message": "Hex is two digits per byte, 0-9 and a-f",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "These bytes are not UTF-8 text; keep the Hex mode",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The value must be JSON: ${error instanceof Error ? error.message : String(error)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "body.error ?? `api/storage/${path} answered ${response.status}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/tabs/tasks-model.ts": [
+    {
+      "message": "`The payload must be JSON: ${error instanceof Error ? error.message : String(error)}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/tabs/tasks.ts": [
+    {
+      "message": "((await response.json().catch(() => ({}))) as { error?: string }).error ?? `api/tasks/cancel answered ${response.status}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "answer.error ?? `api/tasks/runs answered ${response.status}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/tabs/terminals.ts": [
+    {
+      "message": "((await response.json().catch(() => ({}))) as { error?: string }).error ?? `api/processes answered ${response.status}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "rows.error ?? `api/processes answered ${response.status}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/tabs/timeline.ts": [
+    {
+      "message": "body.error ?? `${url} answered ${response.status}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/tester.ts": [
+    {
+      "message": "`\"${typed}\" is not a URL`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Only paths of this server can be sent; \"${typed}\" points at ${url.origin}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`The body must be JSON: ${error instanceof Error ? error.message : String(error)}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/devtools/src/view-context.ts": [
+    {
+      "message": "answer.error ?? `devtools RPC ${name} answered ${response.status}`",
+      "reason": "unreviewed"
+    }
+  ]
+}

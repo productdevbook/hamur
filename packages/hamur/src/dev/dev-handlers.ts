@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { resolve } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { ConfigError, shownPath } from "../config/errors.ts"

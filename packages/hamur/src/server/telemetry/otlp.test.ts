@@ -4,7 +4,7 @@ import { createLogger, type LogRecord } from "../../log/index.ts"
 import { createOtlpExporter, encodeTraces, parsePairs, type OtlpEnv, type OtlpOptions } from "./otlp.ts"
 import { createBatchProcessor } from "./processor.ts"
 import { createResource, type ReadonlySpan, type SpanAttributes } from "./trace.ts"
-import { diagnostic } from "../../shared/diagnostics.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const FIXTURE = join(import.meta.dir, "../../../../../tests/fixtures/otlp/three-spans.json")
 const TRACE = "4bf92f3577b34da6a3ce929d0e0e4736"

@@ -1,0 +1,107 @@
+import type { DiagnosticRow } from "./row.ts"
+
+export const DIAGNOSTICS = {
+  HAMUR_E6801: {
+    title: "A notifications option has an invalid value",
+    cause: "A `notifications` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6802: {
+    title: "A notification file without defineNotification",
+    messages: ["<file> must default-export defineNotification({ ... })"],
+    cause: "A file of `server/notifications/` does not export a notification as its default export.",
+    fix: "Export `defineNotification({ ... })` as the default, or start the file's name with `_` if it is a helper.",
+  },
+  HAMUR_E6803: {
+    title: "A notification without a channel",
+    messages: ["<file> has no channel: give it mail, database, broadcast or webhook"],
+    cause: "The options of `defineNotification` hold none of the channels, so the notification would reach nobody.",
+    fix: "Add a channel function, such as `mail: (input) => ({ subject, template, props })`.",
+  },
+  HAMUR_E6804: {
+    title: "A mail channel without @hamur/mail",
+    messages: ["<file>: the mail channel needs @hamur/mail in modules"],
+    cause: "The notification has a `mail` channel and the app has no `@hamur/mail` to send it.",
+    fix: "Add `@hamur/mail` to `modules`, or remove the `mail` channel.",
+  },
+  HAMUR_E6805: {
+    title: "A database channel without its table",
+    messages: [
+      '<file>: the database channel needs @hamur/db and the table "notifications" in db "default"; add a migration that creates it',
+    ],
+    cause: "The notification has a `database` channel and the app has no table to keep it in.",
+    fix: "Add `@hamur/db` to `modules` and the table `notifications` to a migration, or remove the `database` channel.",
+  },
+  HAMUR_E6806: {
+    title: "A broadcast channel on a preset that does not publish",
+    messages: [
+      "<file>: the broadcast channel needs a preset that publishes (bun, node, cloudflare)",
+      '<file>: the broadcast channel needs cloudflare.websocket: "durable"',
+    ],
+    cause:
+      'The notification has a `broadcast` channel and the preset has no publish and subscribe, as `cloudflare` with `cloudflare.websocket: "worker"` has none.',
+    fix: 'Build for `bun`, `node` or `cloudflare` with `"durable"` sockets, or remove the `broadcast` channel.',
+  },
+  HAMUR_E6807: {
+    title: "A notification name with other characters",
+    messages: ['<file>: a notification name segment holds A-Z, a-z, 0-9, _ and - (got "<segment>")'],
+    cause:
+      "A notification is named by its path below `server/notifications/`, and a folder or file there has a character that a name cannot have.",
+    fix: "Rename the folder or file.",
+  },
+  HAMUR_E6808: {
+    title: "Notification options the build cannot read",
+    messages: ["<file>: the options of defineNotification are written out (the build reads them)"],
+    cause:
+      "The build reads a notification's channels from the keys of its options without running the file, and a spread or a computed key hides them.",
+    fix: "Write each channel as a key of the object.",
+  },
+  HAMUR_E6809: {
+    title: "The notifications table lacks a column",
+    messages: ['@hamur/notifications: table "notifications" has no column "<column>"'],
+    cause: "A notification has a `database` channel, and the migrations create its table without a column it needs.",
+    fix: "Add a migration that gives the table the column, as the `@hamur/notifications` reference lists it.",
+  },
+  HAMUR_E6810: {
+    title: "A function of @hamur/notifications got an invalid argument",
+    cause:
+      "`defineNotification`, `listNotifications` or a recipient got a value it does not accept. The message names the call and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E6811: {
+    title: "The input of a notification is refused by its schema",
+    cause: "`notify` got an input that the notification's `input` schema does not accept.",
+    fix: "Pass an input that fits the schema. The message names the first issue.",
+  },
+  HAMUR_E6812: {
+    title: "A notification channel gave nothing to send",
+    cause: "The function of a channel returned `undefined`.",
+    fix: "Return the message the channel sends.",
+  },
+  HAMUR_E6813: {
+    title: "A notification function needs the database channel",
+    cause:
+      "A call reads or writes the inbox of a notification, and no notification of the app has the `database` channel.",
+    fix: "Add the `database` channel to the notification that fills the inbox.",
+  },
+  HAMUR_E6814: {
+    title: "The app names a notification that does not exist",
+    cause: "A call names a notification that is no file of the `notifications` folder of `server/`.",
+    fix: "Use a name from the list in the message.",
+  },
+  HAMUR_E6815: {
+    title: "The webhook secret of a recipient is not whsec_ and base64",
+    cause: "A recipient's webhook secret does not start with `whsec_` or its key is not base64.",
+    fix: "Give `whsec_` followed by the base64 of the key.",
+  },
+  HAMUR_E6816: {
+    title: "The webhook URL of a recipient is refused",
+    cause: "The URL is not one a server may call: it is not https, or it points at a private address.",
+    fix: "Use a public https URL.",
+  },
+  HAMUR_E6817: {
+    title: "@hamur/notifications/test has no deliveries to read",
+    cause: "The test did not run `setup()` of `hamur/test`, so the deliveries' folder is unknown.",
+    fix: "Call `setup()` in the file, or run the tests with `hamur/test/preload`.",
+  },
+} as const satisfies Record<string, DiagnosticRow>

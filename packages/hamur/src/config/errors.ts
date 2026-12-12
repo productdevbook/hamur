@@ -1,5 +1,5 @@
 import { shownPath } from "../build/paths.ts"
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 
 /** A problem in the user's config or root directory; the CLI prints its message without a stack. */
 export class ConfigError extends DiagnosticError {
