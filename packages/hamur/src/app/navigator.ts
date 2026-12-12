@@ -1,3 +1,4 @@
+import { narrowSearch } from "../shared/payload-key.ts"
 import { layoutRenderKey, ROOT_RENDER_KEY } from "../shared/render-keys.ts"
 import type { AdapterClientEntry, Payload, RenderTree, ResolvedRoute } from "../adapter/types.ts"
 import { reloadsOnNavigate } from "./app-update.ts"
@@ -784,16 +785,6 @@ function ownParams(record: LazyRoute): string[] {
 /** Layout records, whose loader sees every param of the page, not the params of a path of its own. */
 const everyParam = new WeakSet<LazyRoute>()
 
-/** `search` with only `keys`, sorted by key, each key's values in URL order. */
-function narrowSearch(search: string, keys: Iterable<string>): string {
-  const wanted = new Set(keys)
-  const query = new URLSearchParams(search)
-  for (const key of [...new Set(query.keys())]) if (!wanted.has(key)) query.delete(key)
-  query.sort()
-  const text = query.toString()
-  return text ? `?${text}` : ""
-}
-
 /**
  * What a route's data was loaded for, the values of the params and query keys its run read (`reads`) and the names of
  * all of them, since a run that only asked for a name (`in`, `Object.keys`) recorded nothing; without a record,
@@ -1094,12 +1085,78 @@ export function createNavigator({
       : undefined
   if (dom && paths.payloads) whenAppReady(app, () => void readPayloadList())
 
-  /** The payload file a server preset's page at `url` is read from instead of running its `load`; none for a URL with a query or in preview mode. A promise only while `_payloads.json` is on its way. */
-  function payloadSource(url: URL, path: string): string | undefined | Promise<string | undefined> {
-    if (isPrerenderedData() || url.search || isPreviewMode(app)) return undefined
-    if (hasPayloadFile(path, paths, listed)) return payloadURL(baseURL, path)
+  /**
+   * Whether route middleware applies to `chain`, which sees the whole query: a module's global middleware or a page's
+   * `meta.middleware`, as `narrowedSearch` reads it; `undefined` while a page's module is not loaded.
+   */
+  function middlewareApplies(chain: LazyRoute[]): boolean | undefined {
+    if (middleware.length) return true
+    const modules = chain.filter((record) => !isLayoutRecord(record)).map((record) => shownPages.get(record))
+    if (modules.some((mod) => mod === undefined)) return undefined
+    return modules.some((mod) => metaOf(mod!).middleware !== undefined)
+  }
+
+  /**
+   * The query of the payload key of the page at `search` whose chain is `chain`: the union of the `searchKeys` of every layout
+   * loader and every loader of the chain, narrowed from `search`, or the whole query sorted when route middleware applies
+   * (`whole`); `undefined` when one declares none and `search` is not empty.
+   */
+  function payloadQuery(search: string, chain: LazyRoute[], whole: boolean): string | undefined {
+    const loaders = [
+      ...layoutRecords.values(),
+      ...chain.filter((record) => record.hasLoader && !isLayoutRecord(record)),
+    ]
+    if (loaders.some((record) => !record.searchKeys)) return search ? undefined : ""
+    const keys = whole ? new URLSearchParams(search).keys() : loaders.flatMap((record) => [...record.searchKeys!])
+    return narrowSearch(search, keys).slice(1)
+  }
+
+  /** A file's `$async` entries are the build's answer for the URL only when it has no query key beyond its payload key's, since a handler may read any key. */
+  function primesAsync(url: URL, chain: LazyRoute[]): boolean {
+    const own = new URLSearchParams(payloadQuery(url.search, chain, middlewareApplies(chain) === true))
+    return [...new URLSearchParams(url.search).keys()].every((key) => own.has(key))
+  }
+
+  /**
+   * A navigation to `url` reads its payload file: another path, another key's query, or the same key while the data on screen is
+   * the build's; the same key over data loaded here keeps that data. Unknown middleware leaves it to `payloadSource`.
+   */
+  function otherFile(url: URL, chain: LazyRoute[]): boolean {
+    const at = rendered.indexOf("?")
+    if ((at < 0 ? rendered : rendered.slice(0, at)) !== url.pathname) return true
+    const whole = middlewareApplies(chain)
+    if (whole === undefined) return true
+    const query = payloadQuery(url.search, chain, whole)
+    if (query === undefined) return false
+    return fileRoutes.size > 0 || query !== payloadQuery(at < 0 ? "" : rendered.slice(at), chain, whole)
+  }
+
+  /**
+   * The payload file a server preset's page at `url` is read from instead of running its `load`; none without a payload key or in
+   * preview mode. A promise only while `_payloads.json` or, for a URL with a query, the page's module is on its way.
+   */
+  function payloadSource(
+    url: URL,
+    match: NonNullable<ReturnType<typeof matchPath>>,
+  ): string | undefined | Promise<string | undefined> {
+    if (isPrerenderedData() || isPreviewMode(app)) return undefined
+    const whole = middlewareApplies(match.chain)
+    if (whole === undefined && url.search)
+      return loadModules(
+        match.chain.filter((record) => !isLayoutRecord(record)),
+        false,
+      ).then(
+        () => (middlewareApplies(match.chain) === undefined ? undefined : payloadSource(url, match)),
+        () => undefined,
+      )
+    const query = payloadQuery(url.search, match.chain, whole === true)
+    if (query === undefined) return undefined
+    const { path } = match
+    if (hasPayloadFile(path, paths, listed, query)) return payloadURL(baseURL, path, query)
     const list = listed ? undefined : readPayloadList()
-    return list?.then((found) => (hasPayloadFile(path, paths, found) ? payloadURL(baseURL, path) : undefined))
+    return list?.then((found) =>
+      hasPayloadFile(path, paths, found, query) ? payloadURL(baseURL, path, query) : undefined,
+    )
   }
 
   /** `request`, waited out offline when `experimental.offlineRetry` is on. */
@@ -3313,8 +3370,8 @@ export function createNavigator({
     }
     if (stale()) return
     let payloadPath =
-      reuse && !caught.failure && !options.refresh?.length && rendered.split("?", 1)[0] !== url.pathname
-        ? await payloadSource(url, match.path)
+      reuse && !caught.failure && !options.refresh?.length && otherFile(url, match.chain)
+        ? await payloadSource(url, match)
         : undefined
     if (stale()) return
     const times = cacheTimes(route.meta)
@@ -3675,8 +3732,10 @@ export function createNavigator({
     }
     if (file) {
       // State outlives the page, so the build's is left out and `useState` runs its `init` here.
-      hydratingFor = id
-      app.asyncData?.prime(data.async ?? {})
+      if (primesAsync(url, match.chain)) {
+        hydratingFor = id
+        app.asyncData?.prime(data.async ?? {})
+      }
     } else if (fromFile) {
       for (const [name, value] of Object.entries(data.state ?? {})) if (!app.state.has(name)) app.state.set(name, value)
       if (app.asyncData) {
@@ -3954,7 +4013,7 @@ export function createNavigator({
       ? undefined
       : isPrerenderedData()
         ? payloadURL(baseURL, match.path)
-        : payloadSource(url, match.path)
+        : payloadSource(url, match)
     let payloadPath = source instanceof Promise ? await source : source
     if (payloadPath !== undefined && visible && !heldPayloads.has(payloadPath)) {
       if (visibleFiles < VISIBLE_DATA_LIMIT) visibleFiles++
@@ -4631,7 +4690,7 @@ export function createNavigator({
     if (!loaders.some((record) => record.hasLoader)) return true
     if (pageOf(url.href) === rendered) return false
     if (isPrerenderedData()) return heldPayloads.ready(payloadURL(baseURL, match.path))
-    const file = rendered.split("?", 1)[0] !== url.pathname ? payloadSource(url, match.path) : undefined
+    const file = otherFile(url, match.chain) ? payloadSource(url, match) : undefined
     if (file instanceof Promise) return false
     if (loaders.some((record) => marks.has(record.name) || dirty.has(record.name))) return false
     if (file !== undefined && heldPayloads.ready(file)) return true

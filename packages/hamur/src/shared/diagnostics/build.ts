@@ -313,9 +313,10 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1048: {
     title: "A load file exports entries for a path without params",
-    messages: ["<rootDir> exports entries, but <page> has no params"],
-    cause: "A load file exports `entries`, but its page has no params.",
-    fix: "Remove `entries`, or add a param to the page's path.",
+    messages: ["<rootDir> exports entries, but <page> has no params and no searchKeys"],
+    cause:
+      "A load file exports `entries`, but its page has no params and the file declares no `searchKeys`, so there is nothing to list.",
+    fix: "Remove `entries`, add a param to the page's path, or export `searchKeys` and list query values in `entries`.",
   },
   HAMUR_E1049: {
     title: "meta.parents is not a literal boolean",
@@ -2614,5 +2615,12 @@ export const DIAGNOSTICS = {
     cause:
       "The type argument of `sql<T>` or `first<T>` names a row that the query's select list contradicts: a column the query does not select, one it selects that the type lacks, or one of another type. Typegen reads the text of the query and the migrations, and `hamur typecheck` holds the named type to what it read.",
     fix: 'Name the row the query returns, such as `Pick<Row<"todos">, "id" | "title">`, or change the query. A query typegen cannot read is skipped, and `.hamur/types/queries.check.ts` says why.',
+  },
+  HAMUR_E1361: {
+    title: "A searchKeys key is also a param of the page",
+    messages: ['<rootDir>: "<key>" is a param of <page> and a key of searchKeys; entries cannot list it as a query'],
+    cause:
+      "A load file exports `entries` and `searchKeys`, and a key of `searchKeys` has the name of a param of the page's path, so an entry that names it could be either.",
+    fix: "Rename the query key or the param.",
   },
 } as const satisfies Record<string, DiagnosticRow>

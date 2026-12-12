@@ -5,6 +5,8 @@ import { loadComponent } from '../../lib/data'
 import { hasExample } from '../../lib/examples'
 import { pages } from '../../lib/pages'
 
+export const searchKeys = []
+
 /** The comparable components whose examples are in `../ui-examples`. */
 export const entries = (async () => {
   const out: { component: string }[] = []

@@ -1381,6 +1381,211 @@ test("a nested child's entries is called once per parent set with { parent }, an
   delete (globalThis as Record<string, unknown>).__entryCalls
 })
 
+const queryPages = (entries: string, extra: Record<string, string> = {}) => ({
+  "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+  "app/layouts/default.ts": `export default ({ children }) => children;`,
+  "app/layouts/default.load.ts": `export const searchKeys = [];\nexport const load = () => ({ tree: "t".repeat(20000) });`,
+  "app/pages/docs/[component].ts": `export default (params) => "<h1>" + params.component + "</h1>";`,
+  "app/pages/docs/[component].load.ts": `export const searchKeys = ["framework"];\nexport const load = ({ params, query }) => ({ component: params.component, framework: query.framework ?? null });\n${entries}`,
+  ...extra,
+})
+const QUERY_ENTRIES = `export const entries = () => [
+  { component: "dialog" },
+  { component: "dialog", framework: "vue" },
+  { component: "dialog", framework: "react" },
+  { component: "dialog", framework: "vue" },
+  { component: "tabs", framework: ["vue", "react"] },
+];`
+const fileData = async (root: string, file: string) => {
+  const text = await outFile(root, `public/${file}`).text()
+  return parse(text) as { data: Record<string, unknown>; parts?: Record<string, string>; buildId: string }
+}
+
+test("entries with query keys write one payload file per query of each page, no HTML for it, and _payloads.json lists each key", async () => {
+  const { root } = await app(queryPages(QUERY_ENTRIES), configFor("bun"))
+  const lines = await buildLines(root)
+  expect(lines).toContain("Prerender entries of /docs/:component: 2 paths, 3 queries")
+  for (const [file, framework] of [
+    ["docs/dialog/_payload.json", null],
+    ["docs/dialog/_search/framework~3Dvue/_payload.json", "vue"],
+    ["docs/dialog/_search/framework~3Dreact/_payload.json", "react"],
+    ["docs/tabs/_search/framework~3Dvue~26framework~3Dreact/_payload.json", ["vue", "react"]],
+  ] as const) {
+    const { data } = await fileData(root, file)
+    expect([file, data["docs-component"]]).toEqual([file, { component: file.split("/")[1], framework }])
+  }
+  expect(await readdir(join(root, ".output/public/docs/dialog/_search/framework~3Dvue"))).toEqual(["_payload.json"])
+  expect(await outFile(root, "public/docs/dialog/index.html").text()).toContain("<h1>dialog</h1>")
+  expect((await outFile(root, "public/_payloads.json").json()).paths).toEqual([
+    "/docs/dialog",
+    "/docs/dialog?framework=react",
+    "/docs/dialog?framework=vue",
+    "/docs/tabs",
+    "/docs/tabs?framework=vue&framework=react",
+  ])
+})
+
+test("the files of a page's queries share the layout's data as one part with its page", async () => {
+  const { root } = await app(queryPages(QUERY_ENTRIES), configFor("bun"))
+  await quietBuild(root)
+  const names = await readdir(join(root, ".output/public/_hamur/payload"))
+  expect(names).toHaveLength(1)
+  const hash = names[0]!.slice(0, -".json".length)
+  for (const file of ["docs/dialog/_payload.json", "docs/dialog/_search/framework~3Dvue/_payload.json"]) {
+    const { data, parts } = await fileData(root, file)
+    expect([file, parts]).toEqual([file, { "layout:default": hash }])
+    expect(data).not.toHaveProperty("layout:default")
+  }
+})
+
+test("a param set listed with several queries is rendered once, and counted once by dynamicParams = false and a nested entries", async () => {
+  delete (globalThis as Record<string, unknown>).__queryCalls
+  const { root } = await app(
+    queryPages(`${QUERY_ENTRIES}\nexport const dynamicParams = false;`, {
+      "app/pages/docs/[component]/[part].ts": `export default (params) => "<h1>" + params.part + "</h1>";`,
+      "app/pages/docs/[component]/[part].load.ts": `export const entries = ({ parent }) => { (globalThis.__queryCalls ??= []).push(parent); return [{ part: "x" }]; };`,
+    }),
+    configFor("bun"),
+  )
+  await quietBuild(root)
+  expect((globalThis as Record<string, unknown>).__queryCalls).toEqual([{ component: "dialog" }, { component: "tabs" }])
+  const dir = join(root, ".output/public/_hamur/params")
+  const [id] = await readdir(dir)
+  expect(await Bun.file(join(dir, id!, "docs-component.json")).json()).toEqual({
+    names: ["component"],
+    sets: [["dialog"], ["tabs"]],
+  })
+  delete (globalThis as Record<string, unknown>).__queryCalls
+})
+
+test("a page the prerender writes no payload file for gets no query file", async () => {
+  const { root } = await app(
+    queryPages(QUERY_ENTRIES),
+    `export default { framework: "fake", preset: "bun", routeRules: { "/docs/tabs": { isr: 60 } } };`,
+  )
+  await quietBuild(root)
+  expect(await outFile(root, "public/docs/dialog/_search/framework~3Dvue/_payload.json").exists()).toBe(true)
+  expect(
+    await outFile(root, "public/docs/tabs/_search/framework~3Dvue~26framework~3Dreact/_payload.json").exists(),
+  ).toBe(false)
+})
+
+test("a query render goes through the page's checks: a request read under ensureStatic fails the build naming the query", async () => {
+  const { root } = await app(
+    queryPages(QUERY_ENTRIES, {
+      "app/pages/docs/[component].load.ts": `export const searchKeys = ["framework"];\nexport const load = ({ params, query, event }) => ({ component: params.component, cookie: query.framework ? event.request.headers.get("cookie") : null });\n${QUERY_ENTRIES}`,
+    }),
+    `export default { framework: "fake", preset: "bun", routeRules: { "/docs/**": { ensureStatic: true } } };`,
+  )
+  const error = await build(await createContext({ rootDir: root })).then(
+    () => "",
+    (thrown) => String(thrown),
+  )
+  expect(error).toContain("/docs/dialog?framework=vue: ")
+  expect(error).not.toContain("/docs/dialog: ")
+})
+
+test("a query render that sets a cookie is warned about by its path, as a page is", async () => {
+  const { root } = await app(
+    queryPages(QUERY_ENTRIES, {
+      "middleware cookie": `export default (event) => { if (new URL(event.request.url).searchParams.get("framework") === "react") event.response.headers.append("set-cookie", "t=v; Path=/"); };`,
+    }),
+    configFor("bun"),
+  )
+  const warnings = await quietBuild(root)
+  expect(warnings.filter((line) => line.includes("set a cookie while prerendering"))).toEqual([
+    "[hamur] " +
+      diagnostic(
+        "HAMUR_W1211",
+        "/docs/dialog?framework=react set a cookie while prerendering; a static page cannot set it, so a token rendered into it is the same for every visitor",
+      ),
+  ])
+})
+
+test("a page whose own payload file is not written renders none of its queries", async () => {
+  delete (globalThis as Record<string, unknown>).__queryLoads
+  const { root } = await app(
+    queryPages(QUERY_ENTRIES, {
+      "app/pages/docs/[component].load.ts": `export const searchKeys = ["framework"];\nexport const load = ({ params, query }) => { (globalThis.__queryLoads ??= []).push(query.framework ?? null); return { component: params.component }; };\n${QUERY_ENTRIES}`,
+    }),
+    `export default { framework: "fake", preset: "bun", prerender: { workers: 1 }, routeRules: { "/docs/**": { ssr: false } } };`,
+  )
+  await quietBuild(root)
+  expect(await outFile(root, "public/docs/dialog/_payload.json").exists()).toBe(false)
+  expect(await outFile(root, "public/docs/dialog/_search/framework~3Dvue/_payload.json").exists()).toBe(false)
+  expect(((globalThis as Record<string, unknown>).__queryLoads as unknown[] | undefined) ?? []).not.toContain("vue")
+  delete (globalThis as Record<string, unknown>).__queryLoads
+})
+
+test("the static preset warns about an entry's query and writes no query file", async () => {
+  const { root } = await app(queryPages(QUERY_ENTRIES), configFor("static"))
+  const lines = await buildLines(root)
+  expect(lines).toContain(
+    "entries of app/pages/docs/[component].load.ts lists a query, which the static preset does not read: it reads a page's file for every query",
+  )
+  expect(await outFile(root, "public/docs/dialog/_payload.json").exists()).toBe(true)
+  expect(await readdir(join(root, ".output/public/docs/dialog"))).not.toContain("_search")
+})
+
+test("an entry's query names and values, a loader without searchKeys, a long query and a _search value fail the build", async () => {
+  const docs = (entries: string, extra: Record<string, string> = {}) => failure(queryPages(entries, extra))
+  expect(await docs(`export const entries = () => [{ component: "dialog", frameworks: "vue" }];`)).toBe(
+    `entries of app/pages/docs/[component].load.ts returned "frameworks", which is neither a param of /docs/:component nor a key of its searchKeys (framework)`,
+  )
+  expect(await docs(`export const entries = () => [{ component: "dialog", framework: 3 }];`)).toBe(
+    `entries of app/pages/docs/[component].load.ts returned "framework": 3; a query value is a string or an array of strings`,
+  )
+  expect(
+    await docs(`export const entries = () => [{ component: "dialog", framework: "vue" }];`, {
+      "app/layouts/default.load.ts": `export const load = () => ({});`,
+    }),
+  ).toBe(
+    `entries of app/pages/docs/[component].load.ts lists a query, but app/layouts/default.load.ts declares no searchKeys, so a URL with a query still runs load; export searchKeys = [] there if it reads none`,
+  )
+  expect(await docs(`export const entries = () => [{ component: "dialog", framework: "v".repeat(230) }];`)).toBe(
+    `entries of app/pages/docs/[component].load.ts returned a query of 242 characters for /docs/dialog; a payload file's name is at most 200`,
+  )
+  expect(await docs(`export const entries = () => [{ component: "_search" }];`)).toBe(
+    `Prerender path /docs/_search holds the segment _search, which names the folder of a page's query files`,
+  )
+  expect(await docs(`export const entries = () => [{ component: "dialog" }];`)).toBe("")
+})
+
+test("a name that is a param and a searchKeys key, and a page with neither params nor searchKeys, fail the scan", async () => {
+  expect(
+    await failure({
+      "app/pages/items/[id].ts": PAGE_TEXT,
+      "app/pages/items/[id].load.ts": `export const searchKeys = ["id"];\nexport const load = () => ({});\nexport const entries = () => [];`,
+    }),
+  ).toBe(
+    diagnostic(
+      "HAMUR_E1361",
+      `app/pages/items/[id].load.ts: "id" is a param of /items/:id and a key of searchKeys; entries cannot list it as a query`,
+    ),
+  )
+  expect(
+    await failure({ "app/pages/about.ts": PAGE_TEXT, "app/pages/about.load.ts": `export const entries = () => [];` }),
+  ).toBe(
+    diagnostic("HAMUR_E1048", "app/pages/about.load.ts exports entries, but /about has no params and no searchKeys"),
+  )
+})
+
+test("a page without params lists queries alone, and its file is read for each", async () => {
+  const { root } = await app(
+    {
+      "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+      "app/pages/about.ts": PAGE_TEXT,
+      "app/pages/about.load.ts": `export const searchKeys = ["lang"];\nexport const load = ({ query }) => ({ lang: query.lang ?? null });\nexport const entries = () => [{ lang: "en" }, { lang: "de" }];`,
+    },
+    configFor("bun"),
+  )
+  await quietBuild(root)
+  expect((await fileData(root, "about/_search/lang~3Dde/_payload.json")).data.about).toEqual({ lang: "de" })
+  expect((await outFile(root, "public/_payloads.json").json()).paths).toEqual(
+    expect.arrayContaining(["/about", "/about?lang=de", "/about?lang=en"]),
+  )
+})
+
 async function summaryOf(root: string): Promise<string | undefined> {
   const hamur = await createContext({ rootDir: root })
   await build(hamur)

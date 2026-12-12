@@ -1215,10 +1215,18 @@ export async function scanPages({
       .flatMap((dir) => boundaries.meta.get(dir) ?? [])
       .map((rel) => join(pagesDir, rel))
     const fields: Awaited<ReturnType<typeof loadFields>> = page.loader ? await loadFields(page.loader, rootDir) : {}
-    if (fields.entries && !/[:*]/.test(page.path.replace(/\\[\s\S]/g, "")))
+    if (fields.entries && !fields.searchKeys && !/[:*]/.test(page.path.replace(/\\[\s\S]/g, "")))
       throw new ScanError(
         "HAMUR_E1048",
-        `${slashPath(rootDir ? relative(rootDir, page.loader!) : page.loader!)} exports entries, but ${page.path} has no params`,
+        `${slashPath(rootDir ? relative(rootDir, page.loader!) : page.loader!)} exports entries, but ${page.path} has no params and no searchKeys`,
+      )
+    const keyedParam = fields.entries
+      ? fields.searchKeys?.find((key) => paramsOfSegments(parsePattern(page.path)).includes(key))
+      : undefined
+    if (keyedParam !== undefined)
+      throw new ScanError(
+        "HAMUR_E1361",
+        `${slashPath(rootDir ? relative(rootDir, page.loader!) : page.loader!)}: "${keyedParam}" is a param of ${page.path} and a key of searchKeys; entries cannot list it as a query`,
       )
     const record: RouteRecord = {
       name,

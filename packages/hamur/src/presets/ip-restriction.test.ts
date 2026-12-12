@@ -65,6 +65,7 @@ for (const runtime of ["bun", "node"] as const) {
           "/admin/",
           "/admin/index.html",
           "/admin/_payload.json",
+          "/admin/_search/lang~3Den/_payload.json",
           "/admin/secret.txt",
           "/admin/api",
         ]) {

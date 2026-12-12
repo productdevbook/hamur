@@ -2,6 +2,8 @@ import { notFound, type Entries, type Load } from 'hamur/app'
 import { postImage, type Post, type Share } from '../../lib/blog'
 import { loadPost, loadPosts } from '../../lib/blog-posts'
 
+export const searchKeys = []
+
 export const entries = (async () =>
   (await loadPosts()).map((post) => ({ slug: post.slug }))) satisfies Entries
 export const dynamicParams = false

@@ -7,6 +7,7 @@ import {
   HELD_PARTS,
   hasLoaders,
   payloadFile,
+  payloadURL,
   setBuildId,
   setPrerenderedData,
 } from "./data.ts"
@@ -109,6 +110,23 @@ test("payloadFile names the payload file next to each page's index.html", () => 
   expect(payloadFile("/")).toBe("_payload.json")
   expect(payloadFile("/blog/a")).toBe("blog/a/_payload.json")
   expect(payloadFile("/blog/a/")).toBe("blog/a/_payload.json")
+})
+
+test("payloadFile names the file of a payload key's query below _search, and payloadURL adds the build id", () => {
+  expect(payloadFile("/docs/dialog")).toBe("docs/dialog/_payload.json")
+  expect(payloadFile("/docs/dialog", "")).toBe("docs/dialog/_payload.json")
+  expect(payloadFile("/docs/dialog", "framework=vue")).toBe("docs/dialog/_search/framework~3Dvue/_payload.json")
+  expect(payloadFile("/docs/dialog/", "a=1&b=2")).toBe("docs/dialog/_search/a~3D1~26b~3D2/_payload.json")
+  expect(payloadFile("/", "lang=en")).toBe("_search/lang~3Den/_payload.json")
+  setBuildId("b1")
+  try {
+    expect(payloadURL("/app", "/docs/dialog", "framework=vue")).toBe(
+      "/app/docs/dialog/_search/framework~3Dvue/_payload.json?_b=b1",
+    )
+    expect(payloadURL("/", "/docs/dialog")).toBe("/docs/dialog/_payload.json?_b=b1")
+  } finally {
+    setBuildId(undefined)
+  }
 })
 
 test("a payload file is read as route data, $async and state; $deferred is not route data", async () => {

@@ -108,16 +108,19 @@ export function resolveStaticPath(pathname: string): string | undefined {
 }
 
 const VARIANT_SUFFIX = /\.(?:br|zst|gz)$/
+/** `<page>/_payload.json` and the file of one of its queries, `<page>/_search/<name>/_payload.json`. */
+const PAYLOAD_FILE = /^(.*?)(?:\/_search\/[^/]+)?\/_payload\.json$/
 
 /**
  * The route a public file stands for when it is not the route itself: `/a/index.html`, `/a.html` and their
- * precompressed variants (`.br`, `.zst`, `.gz`) stand for `/a`, so does its `/a/_payload.json`, `/x.txt.gz` stands for `/x.txt`;
+ * precompressed variants (`.br`, `.zst`, `.gz`) stand for `/a`, so do its `/a/_payload.json` and `/a/_search/<name>/_payload.json`, `/x.txt.gz` stands for `/x.txt`;
  * `undefined` for any other path.
  */
 export function routeOfFile(pathname: string): string | undefined {
   const plain = pathname.replace(VARIANT_SUFFIX, "")
-  if (plain === "/index.html" || plain === "/_payload.json") return "/"
-  if (plain.endsWith("/_payload.json")) return plain.slice(0, -"/_payload.json".length)
+  const payload = PAYLOAD_FILE.exec(plain)
+  if (payload) return payload[1] || "/"
+  if (plain === "/index.html") return "/"
   if (plain.endsWith("/index.html")) return plain.slice(0, -"/index.html".length)
   if (plain.endsWith(".html")) return plain.slice(0, -".html".length)
   return plain === pathname ? undefined : plain

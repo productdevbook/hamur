@@ -4,6 +4,7 @@ import { rerouteOrigin, rerouteOutput } from "../shared/reroute.ts"
 import { logClient } from "./client-log.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import type { HamurSearchKeys } from "./registry.ts"
 
 /**
  * Route names and their params; `.hamur/types/routes.d.ts` (typegen) fills it in with
@@ -14,11 +15,16 @@ export interface HamurRoutes {}
 type Names = keyof HamurRoutes extends never ? string : keyof HamurRoutes & string
 type Params<N> = N extends keyof HamurRoutes ? HamurRoutes[N] : Record<string, string | string[]>
 
-type EntryParams<N extends string, Parent extends string> = [Parent] extends [never]
-  ? Params<N>
-  : Omit<Params<N>, keyof Params<Parent>>
+type EntryQuery<N> = N extends keyof HamurSearchKeys
+  ? { [K in HamurSearchKeys[N] & string]?: string | string[] }
+  : unknown
 
-/** An entry is its params, or `{ params, cacheKey }` when the prerender store (`prerender.cache`) should key the path. */
+type EntryParams<N extends string, Parent extends string> = ([Parent] extends [never]
+  ? Params<N>
+  : Omit<Params<N>, keyof Params<Parent>>) &
+  EntryQuery<N>
+
+/** An entry is its params and the query keys of its route's `searchKeys`, or `{ params, cacheKey }` when the prerender store (`prerender.cache`) should key the path. */
 type Entry<N extends string, Parent extends string> =
   EntryParams<N, Parent> | { params: EntryParams<N, Parent>; cacheKey?: string }
 

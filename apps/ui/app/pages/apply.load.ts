@@ -2,6 +2,8 @@ import type { Load } from 'hamur/app'
 import { loadTestsByComponent, suiteFramework } from '../lib/data'
 import { pages } from '../lib/pages'
 
+export const searchKeys = []
+
 export interface ApplyData {
   components: number
   dialogReact: number | null

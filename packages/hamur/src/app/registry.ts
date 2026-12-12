@@ -6,6 +6,9 @@ export interface HamurLoaders {}
 /** Filled in by `.hamur/types/search.d.ts` (typegen): route name → the output of its page's `search` schema, the string record when it has none. */
 export interface HamurSearch {}
 
+/** Filled in by `.hamur/types/search.d.ts` (typegen): route name → the keys of its load file's `searchKeys`, which its `entries` may list beside the params. */
+export interface HamurSearchKeys {}
+
 /** Filled in by `.hamur/types/errors.d.ts` (typegen): route name → the `Errors` type its page exports, for `useError<N>()`. */
 export interface HamurErrors {}
 

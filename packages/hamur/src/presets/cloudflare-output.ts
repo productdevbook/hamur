@@ -429,7 +429,7 @@ export function workerFirstPatterns(pattern: string, baseURL: string, files?: "g
       if (one.endsWith("*")) continue
       if (files === "names") {
         const named = one ? ["", ".html"] : []
-        const below = rest ? [] : ["/index.html", "/_payload.json"]
+        const below = rest ? [] : ["/index.html", "/_payload.json", "/_search/*/_payload.json"]
         for (const name of [...named, ...below])
           for (const suffix of ["", ".br", ".gz", ".zst"]) if (name || suffix) patterns.add(`${one}${name}${suffix}`)
         if (!rest) patterns.add(`${one}/`).add(`${one}/index`)
@@ -439,7 +439,7 @@ export function workerFirstPatterns(pattern: string, baseURL: string, files?: "g
       if (rest) continue
       patterns.add(`${one}/`)
       patterns.add(`${one}/index${files ? "*" : ".html"}`)
-      if (files) patterns.add(`${one}/_payload.json*`)
+      if (files) patterns.add(`${one}/_payload.json*`).add(`${one}/_search/*/_payload.json*`)
     }
     if (rest) patterns.add(`${path}/*`)
   }
