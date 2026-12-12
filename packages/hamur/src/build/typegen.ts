@@ -232,9 +232,7 @@ function searchDts(hamur: HamurContext): string {
     "  interface HamurSearch {",
     ...lines,
     "  }",
-    "  interface HamurSearchKeys {",
-    ...keys,
-    "  }",
+    ...(keys.length ? ["  interface HamurSearchKeys {", ...keys, "  }"] : []),
     "}",
     "",
   ].join("\n")
