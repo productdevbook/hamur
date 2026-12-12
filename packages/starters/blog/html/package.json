@@ -15,9 +15,9 @@
     "postinstall": "hamur typegen"
   },
   "dependencies": {
-    "@hamur/adapter-html": "^0.0.5",
-    "@hamur/content": "^0.0.5",
-    "hamur": "^0.0.5"
+    "@hamur/adapter-html": "^0.0.6",
+    "@hamur/content": "^0.0.6",
+    "hamur": "^0.0.6"
   },
   "devDependencies": {
     "@types/bun": "^1.4.4",
