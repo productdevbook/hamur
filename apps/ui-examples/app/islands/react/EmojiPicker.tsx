@@ -1,8 +1,41 @@
 import * as React from 'react'
 import { addRecent } from '@hamur/ui-core'
 import { EmojiPicker } from '@hamur/ui-react/emoji-picker'
-import { emojiCategories, loadEmojiData } from '../../assets/emoji-data'
 import { play } from './_play'
+
+const labels: Record<string, string> = {
+  'smileys-emotion': 'Smileys',
+  'people-body': 'People',
+  'animals-nature': 'Animals',
+  'food-drink': 'Food',
+  'travel-places': 'Travel',
+  activities: 'Activities',
+  objects: 'Objects',
+  symbols: 'Symbols',
+  flags: 'Flags',
+  custom: 'Custom',
+}
+
+const partyParrot = {
+  id: 'party-parrot',
+  name: 'party parrot',
+  tags: ['party', 'bird'],
+  group: 'custom',
+  version: 1,
+  src: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 22 22%22%3E%3Ccircle cx=%2211%22 cy=%2211%22 r=%2210%22 fill=%22%2322c55e%22/%3E%3C/svg%3E',
+}
+
+const loadEmoji = () =>
+  import('@hamur/emoji-data/en').then(({ default: data }) => ({
+    ...data,
+    groups: [
+      ...data.groups.map((group) => ({ ...group, label: labels[group.id] ?? group.label })),
+      { id: 'custom', label: 'Custom' },
+    ],
+    emojis: [...data.emojis, partyParrot],
+  }))
+
+const categories = Object.entries(labels)
 
 const tones = ['none', 'light', 'medium-light', 'medium', 'medium-dark', 'dark'] as const
 
@@ -13,7 +46,7 @@ export default function EmojiPickerExample() {
     <div className="stack">
       <EmojiPicker.Root
         className="emoji-picker"
-        data={loadEmojiData}
+        data={loadEmoji}
         recent={recent}
         {...play('Root', {
           onEmojiSelect: (emoji: { name: string; value: string }) => {
@@ -29,7 +62,7 @@ export default function EmojiPickerExample() {
           </EmojiPicker.SearchClear>
         </div>
         <EmojiPicker.Categories className="emoji-picker-categories" {...play('Categories')}>
-          {emojiCategories.map(([value, label]) => (
+          {categories.map(([value, label]) => (
             <EmojiPicker.Category
               key={value}
               value={value}

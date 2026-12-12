@@ -71,7 +71,38 @@
 <script type="module">
   import '@hamur/ui-web/emoji-picker'
   import '@hamur/ui-web/popover'
-  import { loadEmojiData } from '../../assets/emoji-data'
+
+  const labels = {
+    'smileys-emotion': 'Smileys',
+    'people-body': 'People',
+    'animals-nature': 'Animals',
+    'food-drink': 'Food',
+    'travel-places': 'Travel',
+    activities: 'Activities',
+    objects: 'Objects',
+    symbols: 'Symbols',
+    flags: 'Flags',
+    custom: 'Custom',
+  }
+
+  const partyParrot = {
+    id: 'party-parrot',
+    name: 'party parrot',
+    tags: ['party', 'bird'],
+    group: 'custom',
+    version: 1,
+    src: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 22 22%22%3E%3Ccircle cx=%2211%22 cy=%2211%22 r=%2210%22 fill=%22%2322c55e%22/%3E%3C/svg%3E',
+  }
+
+  const loadEmoji = () =>
+    import('@hamur/emoji-data/en').then(({ default: data }) => ({
+      ...data,
+      groups: [
+        ...data.groups.map((group) => ({ ...group, label: labels[group.id] ?? group.label })),
+        { id: 'custom', label: 'Custom' },
+      ],
+      emojis: [...data.emojis, partyParrot],
+    }))
 
   const popover = document.querySelector('#popover')
   const trigger = document.querySelector('#trigger')
@@ -82,7 +113,7 @@
     const picker = document.querySelector('#picker')
     if (!picker || prepared.has(picker)) return
     prepared.add(picker)
-    void loadEmojiData().then((data) => (picker.data = data))
+    void loadEmoji().then((data) => (picker.data = data))
     picker.addEventListener('emojiselect', (event) => {
       trigger.textContent = event.detail.emoji.emoji
       popover.open = false
