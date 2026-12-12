@@ -1,0 +1,9 @@
+{
+  "name": "db-queries",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hamur/db": "workspace:*",
+    "@hamur/adapter-html": "workspace:*"
+  }
+}

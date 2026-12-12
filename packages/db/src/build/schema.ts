@@ -1,6 +1,6 @@
 import type { Dialect } from "../types.ts"
 
-interface Token {
+export interface Token {
   kind: "word" | "ident" | "string" | "punct"
   text: string
   /** A word in lower case; empty for the others, so a quoted identifier never matches a keyword. */
