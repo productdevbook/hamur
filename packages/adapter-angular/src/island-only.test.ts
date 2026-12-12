@@ -1,8 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import ts from "typescript"
-import { angularIslandUses, carrySpecifiers } from "./island-only.ts"
+import { angularIslandUses } from "./island-only.ts"
 
 const dir = mkdtempSync(join(import.meta.dir, ".read-"))
 mkdirSync(join(dir, "app/pages"), { recursive: true })
@@ -264,30 +263,5 @@ export class Other {
     const [use] = angularIslandUses(source, file, ["X"]).kept
     expect(source.slice(use!.offset, use!.offset + 1)).toBe("x")
     expect(source.slice(use!.offset - 13, use!.offset)).toBe('[component]="')
-  })
-})
-
-describe("carrySpecifiers", () => {
-  const original = `import A from "#app/islands/a"\nimport type { T } from "#app/islands/a"\nimport B from "#app/islands/b"\nimport C from "#app/islands/c"\n`
-  const emitted = `import A from "#app/islands/a";\nimport B from "#app/islands/b";\nimport C from "#app/islands/c";\nconst x = import("#app/islands/b");\n`
-
-  test("a specifier the edit changed is changed in the emitted code, a dynamic import is left", () => {
-    const edited = original
-      .replace('"#app/islands/b"', '"/build/b-reference.js"')
-      .replace('"#app/islands/a"', '"/build/a-reference.js"')
-    expect(carrySpecifiers(ts, original, edited, emitted)).toBe(
-      `import A from "/build/a-reference.js";\nimport B from "/build/b-reference.js";\nimport C from "#app/islands/c";\nconst x = import("#app/islands/b");\n`,
-    )
-  })
-
-  test("a specifier changed in one import and kept in another stays", () => {
-    const twice = `import A from "#app/islands/a"\nimport { x } from "#app/islands/a"\n`
-    const edited = twice.replace('A from "#app/islands/a"', 'A from "/build/a-reference.js"')
-    expect(carrySpecifiers(ts, twice, edited, twice)).toBe(twice)
-  })
-
-  test("an unchanged file, or an edit that moved an import, leaves the emitted code as it is", () => {
-    expect(carrySpecifiers(ts, original, original, emitted)).toBe(emitted)
-    expect(carrySpecifiers(ts, original, `${original}import D from "d"\n`, emitted)).toBe(emitted)
   })
 })

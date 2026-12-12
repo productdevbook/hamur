@@ -140,7 +140,7 @@ export function islandOnlyStep(hamur: HamurContext, guard: ImportGuard): ChainSt
       (loaded ? COMPILED : SCRIPT).test(path) &&
       !path.split(sep).includes("node_modules") &&
       !path.startsWith(`${buildDir}${sep}`),
-    async transform(source, { path, loader }) {
+    async transform(source, { path, loader, source: disk }) {
       const state = stateOf(hamur)
       state.read.add(realPath(path))
       const shown = shownPath(rootDir, path)
@@ -191,12 +191,14 @@ export function islandOnlyStep(hamur: HamurContext, guard: ImportGuard): ChainSt
         for (const { islands } of bindings) for (const island of islands) note(state, island, path, reason)
         return undefined
       }
-      // a .vue or .svelte file reaches the step compiled: its imports are read there, its uses in the file as written
-      const written = SCRIPT.test(path)
-        ? source
-        : await Bun.file(path)
-            .text()
-            .catch(() => undefined)
+      // the step runs on the code the adapter compiled: its imports are read there, its uses in the file as written
+      const written =
+        disk ??
+        (SCRIPT.test(path)
+          ? source
+          : await Bun.file(path)
+              .text()
+              .catch(() => undefined))
       if (written === undefined) {
         const reason = `${shown} is not read: a plugin loads it and it is not on disk`
         for (const { islands } of bindings) for (const island of islands) note(state, island, path, reason)

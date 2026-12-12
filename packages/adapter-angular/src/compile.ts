@@ -8,7 +8,6 @@ import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
 import { sourcePackages } from "hamur/adapter/build"
 import { DiagnosticError } from "hamur/kit"
 import { readDefinition, selectorOf } from "./definition.ts"
-import { carrySpecifiers } from "./island-only.ts"
 
 const COMPILE_ID = /^(?!.*[\\/]node_modules[\\/]).*\.[cm]?ts$/
 /** Packages of the `@hamur` scope ship their partial-compiled components under the name of the source, `src/<name>.ts`. */
@@ -1140,31 +1139,10 @@ export function compileStep(ctx: AdapterBuildContext): AdapterTransform {
         if (ctx.target === "client") uncompiledDecorators(ctx, real(id), source)
         return undefined
       }
-      const carried = await carryIslandReferences(ctx, id, source, emitted.code)
-      const code = ctx.hmr ? rewriteHmrInitializer(carried, ctx.target, devBases.get(key) ?? "/") : carried
+      const code = ctx.hmr ? rewriteHmrInitializer(emitted.code, ctx.target, devBases.get(key) ?? "/") : emitted.code
       return { code, ...(emitted.map ? { map: emitted.map } : {}), loader: "js" }
     },
   }
-}
-
-/**
- * The program emits a file as it is on disk, so an edit an earlier step made to its imports is lost: an island the server
- * renders only in the browser would keep its code. The specifiers that step changed are changed again in `emitted`.
- */
-async function carryIslandReferences(
-  ctx: AdapterBuildContext,
-  id: string,
-  source: string,
-  emitted: string,
-): Promise<string> {
-  if (ctx.dev || ctx.target !== "server" || !source.includes("-reference.js")) return emitted
-  let original: string
-  try {
-    original = readFileSync(real(id), "utf8")
-  } catch {
-    return emitted
-  }
-  return carrySpecifiers((await loadAngular(ctx.rootDir)).ts, original, source, emitted)
 }
 
 const ANGULAR_CORE = /from\s*["']@angular\/core["']/

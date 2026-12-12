@@ -191,8 +191,8 @@ export function withTransforms(
   const steps = [
     guard.functions,
     mdxStep(hamur, target),
-    ...(target === "server" && !hamur.options.dev && hamur.islands?.length ? [islandOnlyStep(hamur, guard)] : []),
     ...adapterSteps(hamur, target),
+    ...(target === "server" && !hamur.options.dev && hamur.islands?.length ? [islandOnlyStep(hamur, guard)] : []),
     ...group("pre"),
     ...group(),
     ...(hamur.options.dev && client ? [featuresStep(hamur)] : []),
