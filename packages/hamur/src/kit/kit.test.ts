@@ -10,7 +10,7 @@ import type { RouteRule } from "../shared/route-rules.ts"
 import { info as infoCommand } from "../cli/commands/info.ts"
 import { adapterContext } from "../build/shared.ts"
 import { setBuildLogSink } from "../log/index.ts"
-import { adapterPackageOf, kitState } from "./context.ts"
+import { adapterPackageOf, kitState, withHamur } from "./context.ts"
 import * as kit from "./index.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
 import { memory } from "../storage/index.ts"
@@ -78,6 +78,23 @@ test("the context stays set across awaits in an async setup and is cleared after
     seen = kit.useHamur()
   })
   expect(seen).toBe(hamur)
+  expect(() => kit.useHamur()).toThrow()
+})
+
+test("two runs that overlap each keep their own context across awaits, whichever finishes first", async () => {
+  const first = { name: "first" } as unknown as HamurContext
+  const second = { name: "second" } as unknown as HamurContext
+  const seen: HamurContext[] = []
+  const run = (hamur: HamurContext, before: number, after: number) =>
+    withHamur(hamur, async () => {
+      await Bun.sleep(before)
+      seen.push(kit.useHamur())
+      await Bun.sleep(after)
+      seen.push(kit.useHamur())
+    })
+  await Promise.all([run(first, 1, 30), run(second, 5, 1)])
+  expect(seen.filter((hamur) => hamur === first)).toHaveLength(2)
+  expect(seen.filter((hamur) => hamur === second)).toHaveLength(2)
   expect(() => kit.useHamur()).toThrow()
 })
 
