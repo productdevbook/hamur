@@ -12,13 +12,11 @@ import {
   createRouteTable,
   setRouteMatching,
   errorRoute,
-  errorTree,
   failureId,
   layoutName,
   loadBoundaries,
   loadNotFound,
   loadTemplates,
-  matchedRouteName,
   metaHeads,
   appRootOf,
   loadAppRoot,
@@ -360,6 +358,7 @@ import { accessStep, type AccessContext } from "./handler/access.ts"
 import { inSettleOrder, shellStep, storedShell, type ShellContext } from "./handler/shell.ts"
 import { cdnCacheControl, keptFromCdn, withCdnTags, type CdnContext } from "./handler/cdn.ts"
 import { serverComponentRoute, serverIslandRoute, type ServerComponentContext } from "./handler/server-component.ts"
+import { errorResponse, type ErrorPageContext } from "./handler/error-page.ts"
 import {
   callFunction,
   directAnswer,
@@ -393,7 +392,6 @@ import {
   type TrailingSlash,
 } from "../shared/url.ts"
 import { SECURITY_HEADERS } from "../config/defaults.ts"
-import { errorDocument } from "./error-page.ts"
 import { clearMemo, requestMemo } from "../server/memo.ts"
 import {
   errorChain,
@@ -4317,7 +4315,10 @@ export function createAppHandler({
       const errorStatus = markedErrorPage(request)
       if (errorStatus !== undefined)
         return await rendered(event, async () =>
-          responseHooks(await errorResponse(url, createError({ status: errorStatus }), event, false), event),
+          responseHooks(
+            await errorResponse(errorPageContext, url, createError({ status: errorStatus }), event, false),
+            event,
+          ),
         )
       const redirecting = markedRedirectPage(request)
       if (redirecting && redirectPage !== undefined)
@@ -4759,7 +4760,7 @@ export function createAppHandler({
         corsHeaders(event.response.headers),
       )
     const page = async (raw: unknown) => {
-      const answer = () => errorResponse(url, raw, event, !isMarkedNotFound(request))
+      const answer = () => errorResponse(errorPageContext, url, raw, event, !isMarkedNotFound(request))
       if (!answersPage(request, url)) return answer()
       return rendered(event, async () => {
         const first = await answer()
@@ -5050,64 +5051,21 @@ export function createAppHandler({
     routeOf,
   }
 
-  /** Adapters read `tree.error` itself, so in production it must not carry the throw's stack. */
-  function withoutStack(error: HamurError): HamurError {
-    const copy = createError({
-      status: error.status,
-      statusText: error.statusText,
-      message: error.message,
-      data: error.data,
-      fatal: error.fatal,
-    })
-    delete copy.stack
-    return copy
-  }
-
-  let loadedErrorPage: Promise<unknown> | undefined
-  const errorPageOf = (): Promise<unknown> =>
-    loadErrorPage ? (loadedErrorPage ??= loadErrorPage().then((module) => module.default)) : Promise.resolve(errorPage)
-
-  async function errorResponse(url: URL, raw: unknown, event: HamurEvent, routed: boolean): Promise<Response> {
-    const asked = pageAsks.get(event)
-    if (asked) {
-      asked.payload = undefined
-      if (typeof raw !== "object" || raw === null || !unmatched.has(raw)) asked.error = { value: raw }
-    }
-    const error = normalizeError(raw)
-    const stack = dev ? (raw instanceof Error ? raw.stack : error.stack) : undefined
-    const matched = routed ? matchedRouteName(table, url.pathname) : undefined
-    const props: ErrorPageProps = {
-      ...error.toJSON(),
-      url: stripBase(url.pathname, baseURL) ?? url.pathname,
-      ...(matched === undefined ? {} : { route: matched }),
-      ...(stack ? { stack } : {}),
-    }
-    await hooks.callHook("page:error", error).catch((hookError) => report(hookError, event, "hook", { handled: false }))
-    if (errorPage !== undefined || loadErrorPage) {
-      try {
-        const page = await errorPageOf()
-        if (page !== undefined)
-          return await standaloneResponse(url, event, {
-            tree: errorTree(page, dev ? error : withoutStack(error), props, async () => {}),
-            error,
-            props,
-            status: error.status,
-            statusText: wireStatusText(error),
-          })
-      } catch (renderError) {
-        await report(renderError, event, "error-page", { masked: { status: error.status, message: error.message } })
-      }
-    }
-    const headers = new Headers(event.response.headers)
-    headers.set("content-type", HTML_HEADERS["content-type"])
-    if (cspHeader && !isPrerender(event.request) && !headers.has("content-security-policy") && !headers.has(cspHeader))
-      for (const [name, value] of [[cspHeader, cspPolicy(csp!, {})] as [string, string], ...reportingHeader])
-        headers.set(name, value)
-    return new Response(errorDocument(props, stack), {
-      status: error.status,
-      statusText: wireStatusText(error),
-      headers,
-    })
+  const errorPageContext: ErrorPageContext = {
+    table,
+    baseURL,
+    dev,
+    hooks,
+    errorPage,
+    loadErrorPage,
+    csp,
+    cspHeader,
+    reportingHeader,
+    unmatched,
+    pageAsks,
+    report,
+    normalizeError,
+    standaloneResponse,
   }
 
   interface StandalonePage {

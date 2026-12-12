@@ -1,0 +1,128 @@
+import type { Payload, RenderTree } from "../../adapter/types.ts"
+import type { AppHooks } from "../../app/hooks.ts"
+import type { ResolvedCsp } from "../../config/types.ts"
+import type { ServerHooks } from "../../server/plugin.ts"
+import type { ErrorPhase, ErrorReporter } from "../../server/error-context.ts"
+import type { HamurEvent } from "../../server/event.ts"
+import type { Hooks } from "../../hooks/index.ts"
+import { createError, type ErrorPageProps, type HamurError } from "../../app/error.ts"
+import { errorTree, matchedRouteName, type RouteTable } from "../../app/routes.ts"
+import { wireStatusText } from "../../server/handler.ts"
+import { isPrerender } from "../../shared/prerender.ts"
+import { stripBase } from "../../shared/url.ts"
+import { cspPolicy } from "../csp.ts"
+import { errorDocument } from "../error-page.ts"
+
+/**
+ * What the error page answer reads: the route table, the error page and its loader, the CSP of the built-in page and
+ * the error reporting; it sets the payload and error of a `renderPage` request and keeps the loaded error page in
+ * `loadedErrorPage`.
+ */
+export interface ErrorPageContext {
+  table: RouteTable
+  baseURL: string
+  dev: boolean
+  hooks: Hooks<ServerHooks & AppHooks>
+  errorPage: unknown
+  loadErrorPage: (() => Promise<{ default?: unknown }>) | undefined
+  loadedErrorPage?: Promise<unknown>
+  csp: ResolvedCsp | undefined
+  cspHeader: string | undefined
+  reportingHeader: Array<[string, string]>
+  /** The 404s the handler makes for a path no page matches, which give `renderPage` no `error`. */
+  unmatched: WeakSet<object>
+  /** The requests of `renderPage`. */
+  pageAsks: WeakMap<HamurEvent, { payload?: Payload; error?: { value: unknown } }>
+  report: (raw: unknown, event: HamurEvent, phase: ErrorPhase, options?: Parameters<ErrorReporter>[3]) => Promise<void>
+  normalizeError: (raw: unknown) => HamurError
+  standaloneResponse: (
+    url: URL,
+    event: HamurEvent,
+    page: { tree: RenderTree; error: HamurError; props: ErrorPageProps; status: number; statusText: string },
+  ) => Promise<Response>
+}
+
+/** Adapters read `tree.error` itself, so in production it must not carry the throw's stack. */
+function withoutStack(error: HamurError): HamurError {
+  const copy = createError({
+    status: error.status,
+    statusText: error.statusText,
+    message: error.message,
+    data: error.data,
+    fatal: error.fatal,
+  })
+  delete copy.stack
+  return copy
+}
+
+const errorPageOf = (context: ErrorPageContext): Promise<unknown> => {
+  const { errorPage, loadErrorPage } = context
+  return loadErrorPage
+    ? (context.loadedErrorPage ??= loadErrorPage().then((module) => module.default))
+    : Promise.resolve(errorPage)
+}
+
+export async function errorResponse(
+  context: ErrorPageContext,
+  url: URL,
+  raw: unknown,
+  event: HamurEvent,
+  routed: boolean,
+): Promise<Response> {
+  const {
+    table,
+    baseURL,
+    dev,
+    hooks,
+    errorPage,
+    loadErrorPage,
+    csp,
+    cspHeader,
+    reportingHeader,
+    unmatched,
+    pageAsks,
+    report,
+    normalizeError,
+    standaloneResponse,
+  } = context
+  const asked = pageAsks.get(event)
+  if (asked) {
+    asked.payload = undefined
+    if (typeof raw !== "object" || raw === null || !unmatched.has(raw)) asked.error = { value: raw }
+  }
+  const error = normalizeError(raw)
+  const stack = dev ? (raw instanceof Error ? raw.stack : error.stack) : undefined
+  const matched = routed ? matchedRouteName(table, url.pathname) : undefined
+  const props: ErrorPageProps = {
+    ...error.toJSON(),
+    url: stripBase(url.pathname, baseURL) ?? url.pathname,
+    ...(matched === undefined ? {} : { route: matched }),
+    ...(stack ? { stack } : {}),
+  }
+  await hooks.callHook("page:error", error).catch((hookError) => report(hookError, event, "hook", { handled: false }))
+  if (errorPage !== undefined || loadErrorPage) {
+    try {
+      const page = await errorPageOf(context)
+      if (page !== undefined)
+        return await standaloneResponse(url, event, {
+          tree: errorTree(page, dev ? error : withoutStack(error), props, async () => {}),
+          error,
+          props,
+          status: error.status,
+          statusText: wireStatusText(error),
+        })
+    } catch (renderError) {
+      await report(renderError, event, "error-page", { masked: { status: error.status, message: error.message } })
+    }
+  }
+  const headers = new Headers(event.response.headers)
+  headers.set("content-type", "text/html; charset=utf-8")
+  if (cspHeader && !isPrerender(event.request) && !headers.has("content-security-policy") && !headers.has(cspHeader))
+    for (const [name, value] of [[cspHeader, cspPolicy(csp!, {})] as [string, string], ...reportingHeader])
+      headers.set(name, value)
+  return new Response(errorDocument(props, stack), {
+    status: error.status,
+    statusText: wireStatusText(error),
+    headers,
+  })
+}

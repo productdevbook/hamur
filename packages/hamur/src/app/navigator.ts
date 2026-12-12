@@ -233,18 +233,17 @@ import { createForms } from "./navigator-forms.ts"
 import { createPrefetch } from "./navigator-prefetch.ts"
 import { createViewTransitions } from "./navigator-view-transition.ts"
 import { createRouteGuards } from "./navigator-route-guards.ts"
+import { createBlockers } from "./navigator-blockers.ts"
 import type { KeepAlive } from "./keepalive.ts"
 import { KEEP_ALIVE_BASE, type KeepAliveOption } from "./keepalive-key.ts"
 import { cspNonce, linkTakesNonce, setAssetAttributes, type AssetAttributes } from "../shared/csp.ts"
 import { setLayoutTarget } from "./page-layout.ts"
 import {
-  setBlockedNavigation,
   setNavigationHookTarget,
   setNavigationTiming,
   navigationHookTarget,
   type AfterNavigateHook,
   type BeforeNavigateHook,
-  type BlockerArgs,
   type Navigation,
   type NavigateHook,
   type NavigationBlocker,
@@ -472,7 +471,7 @@ const DEFAULT_PENDING_MS = 1000
 const DEFAULT_PENDING_MIN_MS = 500
 
 /** One navigation's `pending` timer; `turned` settles when `pending` is true. */
-interface PendingGate {
+export interface PendingGate {
   turned: Promise<void>
   /** The target's `meta.pendingMs`, known once its chunks loaded; a time already passed turns `pending` true at once. */
   setMs(value: unknown): void
@@ -624,7 +623,7 @@ function runRouteHooks(previous: HookChain | undefined, next: HookChain | undefi
 }
 
 /** Undoes a pop before a blocker's confirm UI, and repeats it once the blockers let it go. */
-interface PopControl {
+export interface PopControl {
   undo(): void
   /** Waits for the undo's popstate, then goes back to the popped entry and waits for that popstate. */
   replay(stale: () => boolean): Promise<void>
@@ -1348,7 +1347,6 @@ export function createNavigator({
   const beforeHooks: Array<Registered<BeforeNavigateHook>> = []
   const navigateHooks: Array<Registered<NavigateHook>> = []
   const afterNavigateHooks: Array<Registered<AfterNavigateHook>> = []
-  const blockers: Array<Registered<NavigationBlocker>> = []
   let attempt: Attempt | undefined
   let unloading = false
   /** The unload that runs is one the navigator let go, or a form submission's. */
@@ -1949,41 +1947,13 @@ export function createNavigator({
     }
   }
 
-  /** Asks each blocker in turn (none for a form's navigation); true when one blocked or the navigation went stale. A pop is undone before a blocker's promise is awaited and repeated once all let it go. */
-  async function blocked(
-    record: Attempt,
-    stale: () => boolean,
-    pop: PopControl | undefined,
-    gate?: PendingGate,
-  ): Promise<boolean> {
-    if (record.nav.type === "form" || record.parent || !blockers.length) return false
-    const args: BlockerArgs = { from: record.from, to: record.nav.to, type: record.nav.type }
-    setBlockedNavigation(args, record.nav.complete)
-    let waited = false
-    for (const { fn } of [...blockers]) {
-      let answer: boolean | Promise<boolean>
-      try {
-        answer = fn(args)
-      } catch (error) {
-        logClient("error", error)
-        continue
-      }
-      if (typeof answer !== "boolean") {
-        pop?.undo()
-        waited = true
-        const shown = state
-        if (shown.state === "loading") setState({ state: "idle" })
-        gate?.pause()
-        answer = await Promise.resolve(answer).catch((error) => (logClient("error", error), false))
-        if (stale()) return true
-        if (answer !== true && shown.state === "loading") setState(shown)
-        if (answer !== true) gate?.resume()
-      }
-      if (answer === true) return true
-    }
-    if (waited && pop) await pop.replay(stale)
-    return stale()
-  }
+  const { blocked, block } = createBlockers({
+    setState,
+    register,
+    get state() {
+      return state
+    },
+  })
 
   const { routeGuardSteps, routeGuard } = createRouteGuards({
     isLocation,
@@ -5121,7 +5091,7 @@ export function createNavigator({
     onBeforeNavigate: (fn) => register(beforeHooks, fn),
     onNavigate: (fn) => register(navigateHooks, fn),
     onAfterNavigate: (fn) => register(afterNavigateHooks, fn),
-    block: (fn) => register(blockers, fn),
+    block,
     unloadLetGo: () => unloadLetGo,
     routeGuard,
     disableScrollHandling: () => {
