@@ -209,3 +209,17 @@ test("hasPayloadFile also reads a path the payload list holds, in its decoded fo
   expect(hasPayloadFile("/live", { ...emptyClientPaths(), prerender: ["/live"] }, new Set())).toBe(true)
   expect(listedPath("/x%2Fy/%2E%2E/b/")).toBe("/x%2Fy/%2E%2E/b")
 })
+
+test("hasPayloadFile reads the file of a key with a query only when the list holds path?query; listedPath keeps ? and # encoded", () => {
+  const listed = new Set(["/docs/dialog", "/docs/dialog?framework=vue", "/a%3Fb?lang=en"])
+  const covered = { ...emptyClientPaths(), prerender: ["/docs/**"] }
+  expect(hasPayloadFile("/docs/dialog", emptyClientPaths(), listed, "framework=vue")).toBe(true)
+  expect(hasPayloadFile("/docs/dialog/", emptyClientPaths(), listed, "framework=vue")).toBe(true)
+  expect(hasPayloadFile("/docs/dialog", emptyClientPaths(), listed, "framework=cobol")).toBe(false)
+  expect(hasPayloadFile("/docs/dialog", covered, new Set(), "framework=vue")).toBe(false)
+  expect(hasPayloadFile("/docs/dialog", covered, undefined, "framework=vue")).toBe(false)
+  expect(hasPayloadFile("/docs/dialog", emptyClientPaths(), listed, "")).toBe(true)
+  expect(listedPath("/a%3Fb")).toBe("/a%3Fb")
+  expect(listedPath("/a%23b")).toBe("/a%23b")
+  expect(hasPayloadFile("/a%3Fb", emptyClientPaths(), listed, "lang=en")).toBe(true)
+})

@@ -1305,6 +1305,26 @@
       "reason": "unreviewed"
     },
     {
+      "message": "`entries of ${shown(route)} returned \"${name}\", which is neither a param of ${route.path} nor a key of its searchKeys (${route.searchKeys.join(\", \")})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`entries of ${shown(route)} returned \"${name}\": ${JSON.stringify(value)}; a query value is a string or an array of strings`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`entries of ${shown(route)} lists a query, but ${shownFile(missing.file)} declares no searchKeys, so a URL with a query still runs load; export searchKeys = [] there if it reads none`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Prerender path ${path} holds the segment _search, which names the folder of a page's query files`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`entries of ${shown(route)} returned a query of ${length} characters for ${paths[index]}; a payload file's name is at most ${QUERY_FOLDER_MAX}`",
+      "reason": "unreviewed"
+    },
+    {
       "message": "`prerender.routes() threw: ${error instanceof Error ? error.message : String(error)}`",
       "reason": "unreviewed"
     },

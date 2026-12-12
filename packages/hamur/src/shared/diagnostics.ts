@@ -2164,9 +2164,10 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1048: {
     title: "A load file exports entries for a path without params",
-    messages: ["<rootDir> exports entries, but <page> has no params"],
-    cause: "A load file exports `entries`, but its page has no params.",
-    fix: "Remove `entries`, or add a param to the page's path.",
+    messages: ["<rootDir> exports entries, but <page> has no params and no searchKeys"],
+    cause:
+      "A load file exports `entries`, but its page has no params and the file declares no `searchKeys`, so there is nothing to list.",
+    fix: "Remove `entries`, add a param to the page's path, or export `searchKeys` and list query values in `entries`.",
   },
   HAMUR_E1049: {
     title: "meta.parents is not a literal boolean",
@@ -4453,6 +4454,13 @@ export const DIAGNOSTICS = {
     cause:
       "A route rule sets `stream: true` on a page that renders islands of another library; such a page is sent whole, since its islands' heads, stylesheets and chunks are known only when the render ends.",
     fix: "Remove `stream: true` from the rule, or narrow the rule's pattern so it does not match the page.",
+  },
+  HAMUR_E1360: {
+    title: "A searchKeys key is also a param of the page",
+    messages: ['<rootDir>: "<key>" is a param of <page> and a key of searchKeys; entries cannot list it as a query'],
+    cause:
+      "A load file exports `entries` and `searchKeys`, and a key of `searchKeys` has the name of a param of the page's path, so an entry that names it could be either.",
+    fix: "Rename the query key or the param.",
   },
   HAMUR_E2001: {
     title: "A preset breaks the preset contract",

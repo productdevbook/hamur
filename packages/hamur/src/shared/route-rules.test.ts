@@ -331,6 +331,29 @@ test("the rule of a page covers its files in every percent-encoded spelling the 
   expect(access.match("/other/%5Fpayload.json").files).toEqual([])
 })
 
+test("the file of a page's query has the page's access rule, as its _payload.json has", () => {
+  const basicAuth = { username: "admin", password: "x" }
+  const ipRestriction = { deny: ["0.0.0.0/0"] }
+  for (const [key, rule] of [
+    ["basicAuth", basicAuth],
+    ["ipRestriction", ipRestriction],
+  ] as const) {
+    const access = createAccessRules({ "/docs/dialog": { [key]: rule } }, key)
+    for (const path of [
+      "/docs/dialog/_search/framework~3Dvue/_payload.json",
+      "/docs/dialog/_search/framework~3Dvue/_payload.json.gz",
+      "/docs/dialog/%5Fsearch/framework~3Dvue/_payload.json",
+    ])
+      expect([key, path, access.match(path).files]).toEqual([
+        key,
+        path,
+        access.match("/docs/dialog/_payload.json").files,
+      ])
+    expect(access.match("/docs/dialog/_payload.json").files).toEqual([rule])
+    expect(access.match("/docs/other/_search/framework~3Dvue/_payload.json").files).toEqual([])
+  }
+})
+
 test("a file has the rule of the route it stands for at every address; a rule on a path's children leaves the path itself", () => {
   const basicAuth = { username: "admin", password: "x" }
   const exact = createAccessRules({ "/admin": { basicAuth }, "/sheet.html": { basicAuth } }, "basicAuth")

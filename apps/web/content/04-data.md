@@ -86,6 +86,8 @@ The layout reads it with `useData()`, as a page does:
 
 A `load` runs again when the query of the URL changes. Export `searchKeys` to name the keys that matter. With `export const searchKeys = ["page"]`, a change of `?tab=` loads nothing.
 
+`searchKeys` is a promise the runtime keeps: the `load` sees only those keys. So when every `load` file of a page and of each layout declares them (`[]` for none), a prerendered page is read from a file for each query its `entries` lists, and a link with any other value runs `load`. See [Navigating to a prerendered page](/route-rules#navigating-to-a-prerendered-page).
+
 ### A chain of loads costs round trips
 
 All `load` files of a page start together. One that awaits `parent()`, the data of the page above it, has to wait for that page's request. When you need both, [return them from one handler](/api-reference/data-details#parent-loads).
@@ -122,7 +124,7 @@ A prerendered page is written once, at build time, and served as a file:
 
 @include samples/rules/app/pages/pricing.tsx
 
-A link to that page reads the data the build wrote, so its `load` does not run in the browser. `refresh()` and a URL with a query run `load`. See [Navigating to a prerendered page](/route-rules#navigating-to-a-prerendered-page).
+A link to that page reads the data the build wrote, so its `load` does not run in the browser. `refresh()` runs `load`, and so does a URL with a query, unless the page's loaders declare `searchKeys` and `entries` lists that query. See [Navigating to a prerendered page](/route-rules#navigating-to-a-prerendered-page).
 
 When two or more prerendered pages share a route's data byte for byte, and it is 1 KB or more, such as a layout's navigation tree, the build writes it once as a [shared part](/route-rules#navigating-to-a-prerendered-page), and every page gets the same object for it while the browser keeps that part, among the last 32 it read. A `useMemo` on that data then does not run again on the next page. Data under 1 KB, data of one page, data that holds a deferred value or an object another route's data also holds, a part the browser has dropped, and every route of a page with a deferred value on a direct visit (its document carries all its data) give a new object. Treat shared data as read-only: it is not frozen, and a change you make to it shows on every page that shares it. Copy it before you change it.
 
@@ -133,6 +135,10 @@ For a page such as `posts/[id].tsx`, the build has to know the ids. List them wi
 @include samples/rules/app/pages/posts/[id].load.ts
 
 `dynamicParams = false` answers every other id with a 404. Leave it out to render those on request. See [the rules for `entries`](/api-reference/data-details#entries).
+
+An entry may also carry the keys of the file's `searchKeys` beside the params. The page is still written once per set of params, and the build writes the data of each query as its own file, which a link with that query reads:
+
+@include samples/rules/app/pages/docs/[component].load.ts
 
 ## Which one to use
 

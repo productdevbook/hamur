@@ -921,7 +921,7 @@ export function createAccessRules<K extends "basicAuth" | "ipRestriction">(
       const served = staticCandidates(path).map((name) => encodedPath(name.split("/")))
       const found = [
         ...served.flatMap((file) => {
-          const page = /^(.*)\/_payload\.json(?:\.\w+)?$/.exec(file)?.[1]
+          const page = /^(.*?)(?:\/_search\/[^/]+)?\/_payload\.json(?:\.\w+)?$/.exec(file)?.[1]
           const names = page === undefined ? [file] : [file, `${page}/index.html`, ...(page ? [`${page}.html`] : [])]
           return names.map((name) => ruleOfFile(name, request))
         }),

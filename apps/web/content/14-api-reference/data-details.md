@@ -167,20 +167,28 @@ The build calls `entries` once and writes one page for each set of params. The t
 | `dynamicParams = false`                | a path that is not listed answers 404 `Page Not Found: /posts/c`, also in the browser, and the build does not follow links to it. On the `static` preset the host's `404.html` answers |
 | the browser's code                     | has neither export, nor the imports only they used                                                                                                                                     |
 | `prerender: false`, `prerender.ignore` | win over a set                                                                                                                                                                         |
+| a key of the file's `searchKeys`       | a query value beside the params, a string or a string array; the page is written once per set of params, and each query's data as `<path>/_search/<name>/_payload.json`                |
+| a page without params                  | may list queries alone when the file exports `searchKeys`                                                                                                                              |
 
-A file may export `entries` without a `load`. The build logs `Prerender entries of /posts/:id: /posts/hello, /posts/second`. A page that no set and no link reaches is reported by `prerender.onUnseenRoutes` ([Route rules](/route-rules)).
+A file may export `entries` without a `load`. The build logs `Prerender entries of /posts/:id: /posts/hello, /posts/second`, or `Prerender entries of /docs/:component: 70 paths, 490 queries` when the entries list queries. On the `static` preset an entry's query is a warning, `entries of app/pages/docs/[component].load.ts lists a query, which the static preset does not read: it reads a page's file for every query`, and writes no file. A page that no set and no link reaches is reported by `prerender.onUnseenRoutes` ([Route rules](/route-rules)).
 
-| Mistake                               | Build error                                                                                               |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| a missing param                       | `entries of app/pages/blog/[slug].load.ts returned an entry without "slug"`                               |
-| an unknown param                      | `entries of app/pages/blog/[slug].load.ts returned "slg", which /blog/:slug does not have`                |
-| a value of the wrong type             | `entries of app/pages/blog/[slug].load.ts returned "slug": 3; a param is a string`                        |
-| a matcher refuses a value             | `entries of app/pages/items/[id=integer].load.ts returned "id": "x", which the matcher "integer" refuses` |
-| not an array                          | `entries of app/pages/blog/[slug].load.ts must return an array of params (got object)`                    |
-| a page without params                 | [HAMUR_E1048](/errors/HAMUR_E1048)                                                                        |
-| the Next.js name                      | [HAMUR_E1072](/errors/HAMUR_E1072)                                                                        |
-| `dynamicParams` that is not a literal | [HAMUR_E1026](/errors/HAMUR_E1026)                                                                        |
-| `dynamicParams` without `entries`     | [HAMUR_E1073](/errors/HAMUR_E1073)                                                                        |
+| Mistake                                | Build error                                                                                                                                                                                                 |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a missing param                        | `entries of app/pages/blog/[slug].load.ts returned an entry without "slug"`                                                                                                                                 |
+| an unknown param                       | `entries of app/pages/blog/[slug].load.ts returned "slg", which /blog/:slug does not have`                                                                                                                  |
+| a value of the wrong type              | `entries of app/pages/blog/[slug].load.ts returned "slug": 3; a param is a string`                                                                                                                          |
+| a matcher refuses a value              | `entries of app/pages/items/[id=integer].load.ts returned "id": "x", which the matcher "integer" refuses`                                                                                                   |
+| not an array                           | `entries of app/pages/blog/[slug].load.ts must return an array of params (got object)`                                                                                                                      |
+| a page without params                  | [HAMUR_E1048](/errors/HAMUR_E1048)                                                                                                                                                                          |
+| a name that is neither                 | `entries of app/pages/docs/[component].load.ts returned "frameworks", which is neither a param of /docs/:component nor a key of its searchKeys (framework)`                                                 |
+| a query value of the wrong type        | `entries of app/pages/docs/[component].load.ts returned "framework": 3; a query value is a string or an array of strings`                                                                                   |
+| a query, a loader without `searchKeys` | `entries of app/pages/docs/[component].load.ts lists a query, but app/layouts/default.load.ts declares no searchKeys, so a URL with a query still runs load; export searchKeys = [] there if it reads none` |
+| a query name over 200 characters       | `entries of app/pages/docs/[component].load.ts returned a query of 241 characters for /docs/dialog; a payload file's name is at most 200`                                                                   |
+| a param value `_search`                | `Prerender path /docs/_search holds the segment _search, which names the folder of a page's query files`                                                                                                    |
+| a param that is a `searchKeys` key     | [HAMUR_E1360](/errors/HAMUR_E1360)                                                                                                                                                                          |
+| the Next.js name                       | [HAMUR_E1072](/errors/HAMUR_E1072)                                                                                                                                                                          |
+| `dynamicParams` that is not a literal  | [HAMUR_E1026](/errors/HAMUR_E1026)                                                                                                                                                                          |
+| `dynamicParams` without `entries`      | [HAMUR_E1073](/errors/HAMUR_E1073)                                                                                                                                                                          |
 
 ## Prerender a page without params
 

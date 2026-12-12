@@ -5,12 +5,13 @@ import { payloadFile } from "../app/data.ts"
 import { matchersOf, setParamMatchers } from "../app/params.ts"
 import { createRouteTable, hasIndexChild, type LazyRoute } from "../app/routes.ts"
 import { buildLogger } from "../log/index.ts"
-import type { Preset } from "../presets/index.ts"
+import { runtimeName, type Preset } from "../presets/index.ts"
 import { locationHref, type RouteLocation } from "../app/location.ts"
 import { createRouter } from "../router/index.ts"
 import type { ServerRouteRecord } from "../scan/server.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { inputTextHash } from "../shared/function-hash.ts"
+import { folderQuery, narrowSearch, payloadKey, queryFolder } from "../shared/payload-key.ts"
 import { PRERENDER_INPUTS_HEADER } from "../shared/prerender.ts"
 import { createRouteRules, isrSeconds, routeRuleKeys } from "../shared/route-rules.ts"
 import { sameShape } from "../server/routes.ts"
@@ -51,7 +52,7 @@ import {
   type StoredPage,
 } from "./prerender-cache.ts"
 import { mapStack } from "./stack.ts"
-import { payloadOpen, writePayloadParts } from "./payload-files.ts"
+import { payloadOpen, readsPayloadFiles, writePayloadParts } from "./payload-files.ts"
 import {
   answerText,
   inProcessServer,
@@ -477,10 +478,24 @@ function isFeedRoute({ path, method, fn }: ServerRouteRecord): boolean {
 
 const describe = (value: unknown) => (value === null ? "null" : Array.isArray(value) ? "array" : typeof value)
 
-/** An `entries` item after reading, with the `cacheKey` of the `{ params, cacheKey }` form. */
+/** An `entries` item after reading, with the `cacheKey` of the `{ params, cacheKey }` form and the query its `searchKeys` keys name. */
 interface Entry {
   params: EntryParams
   cacheKey?: string
+  query?: string
+}
+
+/** The longest name of a page's query folder, `<path>/_search/<name>/`. */
+const QUERY_FOLDER_MAX = 200
+
+/** The records from the root down to `target`, the ones a navigation to its path matches. */
+function chainOf(routes: RouteRecord[], target: RouteRecord): RouteRecord[] | undefined {
+  for (const route of routes) {
+    if (route === target) return [route]
+    const below = chainOf(route.children, target)
+    if (below) return [route, ...below]
+  }
+  return undefined
 }
 
 /** The paths of every page route's `entries`, asked of the built server in process; a nested child is asked once per parent set. */
@@ -488,11 +503,17 @@ async function entrySeeds(
   hamur: HamurContext,
   records: RouteRecord[],
   server: PrerenderServer,
-): Promise<{ seeds: string[]; fixed: FixedParamsTable; keys: Map<string, string> }> {
+): Promise<{
+  seeds: string[]
+  fixed: FixedParamsTable
+  keys: Map<string, string>
+  queries: Map<string, Set<string>>
+}> {
   const { options } = hamur
   const log = buildLogger("hamur")
   const parents = entryParents(hamur.routes, undefined)
-  const shown = (route: RouteRecord) => relative(options.rootDir, route.loader!).split(sep).join("/")
+  const shownFile = (file: string) => relative(options.rootDir, file).split(sep).join("/")
+  const shown = (route: RouteRecord) => shownFile(route.loader!)
   const resolved = new Map<RouteRecord, Entry[]>()
 
   async function ask(route: RouteRecord, parent: EntryParams | undefined, own: ParamInfo[]): Promise<Entry[]> {
@@ -530,7 +551,25 @@ async function entrySeeds(
           throw new Error(`entries of ${shown(route)} returned cacheKey: ${show(key)}; a cacheKey is a string`)
         cacheKey = key as string | undefined
       }
-      const set = (wrapped ? params : entry) as EntryParams
+      const given = (wrapped ? params : entry) as EntryParams
+      const set: EntryParams = {}
+      const query = new URLSearchParams()
+      for (const [name, value] of Object.entries(given)) {
+        if (own.some((info) => info.name === name) || !route.searchKeys) {
+          set[name] = value
+          continue
+        }
+        if (!route.searchKeys.includes(name))
+          throw new Error(
+            `entries of ${shown(route)} returned "${name}", which is neither a param of ${route.path} nor a key of its searchKeys (${route.searchKeys.join(", ")})`,
+          )
+        if (value === undefined) continue
+        if (!(typeof value === "string" || (Array.isArray(value) && value.every((item) => typeof item === "string"))))
+          throw new Error(
+            `entries of ${shown(route)} returned "${name}": ${JSON.stringify(value)}; a query value is a string or an array of strings`,
+          )
+        for (const item of [value].flat()) query.append(name, item)
+      }
       for (const info of own)
         if (
           !info.optional &&
@@ -558,8 +597,27 @@ async function entrySeeds(
             )
         }
       }
-      return cacheKey === undefined ? { params: set } : { params: set, cacheKey }
+      const text = query.toString()
+      return { params: set, ...(cacheKey === undefined ? {} : { cacheKey }), ...(text ? { query: text } : {}) }
     })
+  }
+
+  /** The union of the `searchKeys` of every layout loader and every loader of `route`'s chain; fails naming the first loader that declares none. */
+  function queryKeys(route: RouteRecord): string[] {
+    const loaders = [
+      ...hamur.layouts.flatMap((layout) =>
+        layout.loader === undefined ? [] : [{ file: layout.loader, keys: layout.searchKeys }],
+      ),
+      ...(chainOf(hamur.routes, route) ?? [route]).flatMap((record) =>
+        record.hasLoader ? [{ file: record.loader!, keys: record.searchKeys }] : [],
+      ),
+    ]
+    const missing = loaders.find((loader) => !loader.keys)
+    if (missing)
+      throw new Error(
+        `entries of ${shown(route)} lists a query, but ${shownFile(missing.file)} declares no searchKeys, so a URL with a query still runs load; export searchKeys = [] there if it reads none`,
+      )
+    return loaders.flatMap((loader) => loader.keys!)
   }
 
   async function setsOf(route: RouteRecord): Promise<Entry[]> {
@@ -570,9 +628,9 @@ async function entrySeeds(
     const own = paramsOf(route.path).filter((info) => !inherited.has(info.name))
     const sets: Entry[] = above ? [] : await ask(route, undefined, own)
     if (above) {
-      for (const parent of await setsOf(above)) {
-        for (const entry of await ask(route, parent.params, own))
-          sets.push({ ...entry, params: { ...parent.params, ...entry.params } })
+      for (const parent of distinctParams(await setsOf(above))) {
+        for (const entry of await ask(route, parent, own))
+          sets.push({ ...entry, params: { ...parent, ...entry.params } })
       }
     }
     resolved.set(route, sets)
@@ -582,23 +640,64 @@ async function entrySeeds(
   const seeds: string[] = []
   const fixed: FixedParamsTable = {}
   const keys = new Map<string, string>()
+  const queries = new Map<string, Set<string>>()
+  const reads = readsPayloadFiles(options)
   for (const route of records.filter((record) => record.entries)) {
     const sets = await setsOf(route)
     const paths = sets.map(({ params }) =>
       locationHref(hamur.routes, { name: route.name, params } as RouteLocation, "/"),
     )
-    if (paths.length) log.info(`Prerender entries of ${route.path}: ${paths.join(", ")}`)
-    if (route.fixedParams)
-      fixed[route.name] = fixedParamsOf(
-        route.path,
-        sets.map(({ params }) => params),
+    const distinct = [...new Set(paths)]
+    for (const path of distinct)
+      if (path.split("/").includes("_search"))
+        throw new Error(
+          `Prerender path ${path} holds the segment _search, which names the folder of a page's query files`,
+        )
+    let listed = 0
+    if (sets.some((entry) => entry.query)) {
+      if (!reads) {
+        if (runtimeName(options.preset) === "static")
+          log.warn(
+            `entries of ${shown(route)} lists a query, which the static preset does not read: it reads a page's file for every query`,
+          )
+      } else {
+        const union = queryKeys(route)
+        sets.forEach(({ query }, index) => {
+          const narrowed = query ? narrowSearch(query, union).slice(1) : ""
+          if (!narrowed) return
+          const path = canonical(paths[index]!)
+          const length = queryFolder(narrowed).length
+          if (length > QUERY_FOLDER_MAX)
+            throw new Error(
+              `entries of ${shown(route)} returned a query of ${length} characters for ${paths[index]}; a payload file's name is at most ${QUERY_FOLDER_MAX}`,
+            )
+          const known = queries.get(path) ?? new Set()
+          if (!known.has(narrowed)) listed++
+          queries.set(path, known.add(narrowed))
+        })
+      }
+    }
+    if (distinct.length)
+      log.info(
+        `Prerender entries of ${route.path}: ${listed ? `${distinct.length} path${distinct.length === 1 ? "" : "s"}, ${listed} quer${listed === 1 ? "y" : "ies"}` : distinct.join(", ")}`,
       )
+    if (route.fixedParams) fixed[route.name] = fixedParamsOf(route.path, distinctParams(sets))
     sets.forEach(({ cacheKey }, index) => {
       if (cacheKey !== undefined) keys.set(canonical(paths[index]!), cacheKey)
     })
-    seeds.push(...paths)
+    seeds.push(...distinct)
   }
-  return { seeds, fixed, keys }
+  return { seeds, fixed, keys, queries }
+}
+
+/** The param sets of `entries`, each once, whatever the number of queries listed beside one. */
+function distinctParams(entries: Entry[]): EntryParams[] {
+  const seen = new Map<string, EntryParams>()
+  for (const { params } of entries) {
+    const key = JSON.stringify(Object.entries(params).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+    if (!seen.has(key)) seen.set(key, params)
+  }
+  return [...seen.values()]
 }
 
 /**
@@ -827,11 +926,9 @@ async function prerenderRoutes(
   const named = await routeList(hamur, records)
   const listed = new Set<string>(named)
   const fullRender = options.ssr === false ? new Set(named.map(canonical)) : new Set<string>()
-  const entered: { seeds: string[]; fixed: FixedParamsTable; keys: Map<string, string> } = records.some(
-    (route) => route.entries,
-  )
+  const entered: Awaited<ReturnType<typeof entrySeeds>> = records.some((route) => route.entries)
     ? await entrySeeds(hamur, records, await loadServer())
-    : { seeds: [], fixed: {}, keys: new Map() }
+    : { seeds: [], fixed: {}, keys: new Map(), queries: new Map() }
   const entryPaths = entered.seeds
   if (!checkOnly) hamur.fixedParams = entered.fixed
   const seedSet = new Set<string>([
@@ -1082,7 +1179,15 @@ async function prerenderRoutes(
   const payloadDocuments = new Map<string, string>()
   let reused = 0
 
-  async function writePayloadFile(path: string, html: string, files: string[], htmlName?: string): Promise<void> {
+  async function writePayloadFile(
+    path: string,
+    html: string,
+    files: string[],
+    htmlName?: string,
+    query = "",
+    full?: string,
+  ): Promise<void> {
+    const asked = query ? `${path}?${query}` : path
     const text = payloadText(html, options.appId)
     if (text === undefined) {
       if (!everything || !html.includes('<script type="module"')) return
@@ -1105,12 +1210,16 @@ async function prerenderRoutes(
     const shell =
       serverRendered === false && (layoutLoaders || table.match(path)?.chain.some((entry) => entry.hasLoader))
     if (shell || omitted.length) {
-      const answer = await server.ask({ path, accept: "text/html", fullPayload: true })
-      if (REDIRECT_STATUS.has(answer.status)) return
-      if (!isOk(answer)) return failStatus(path, answer.status, path)
-      const full = payloadText(answerText(answer), options.appId)
-      if (full === undefined) return
-      const answered = parse(full, undefined, KEEP_PAYLOAD_TYPES) as PagePayload
+      let fullText = full
+      if (fullText === undefined) {
+        const answer = await server.ask({ path: asked, accept: "text/html", fullPayload: true })
+        if (REDIRECT_STATUS.has(answer.status)) return
+        if (!isOk(answer)) return failStatus(asked, answer.status, asked)
+        fullText = answerText(answer)
+      }
+      const fullPayload = payloadText(fullText, options.appId)
+      if (fullPayload === undefined) return
+      const answered = parse(fullPayload, undefined, KEEP_PAYLOAD_TYPES) as PagePayload
       const routes = answered.data ?? {}
       for (const name of shell ? Object.keys(routes) : omitted) {
         if (!(name in routes)) continue
@@ -1119,7 +1228,7 @@ async function prerenderRoutes(
       }
       Object.assign(deps, answered.deps)
     }
-    const name = payloadFile(path)
+    const name = payloadFile(path, query)
     if (
       await write(
         name,
@@ -1140,13 +1249,37 @@ async function prerenderRoutes(
           undefined,
           { ids: deferredIds(data) },
         ),
-        `the payload file of ${path} is not written`,
+        `the payload file of ${asked} is not written`,
       )
     ) {
       files.push(nameOf(name))
-      payloadFiles.set(path, nameOf(name))
+      payloadFiles.set(payloadKey(path, query), nameOf(name))
       if (htmlName !== undefined) payloadDocuments.set(nameOf(name), htmlName)
     }
+  }
+
+  /**
+   * Renders the page at `path` for each query `entries` listed for it, with every route's data; asked before the page's own
+   * document is written, since the server answers a path whose document is on disk with that file, whatever its query.
+   */
+  async function renderQueries(path: string): Promise<Array<{ query: string; text: string }>> {
+    const rendered: Array<{ query: string; text: string }> = []
+    for (const query of entered.queries.get(path) ?? []) {
+      const asked = `${path}?${query}`
+      const answer = await server.ask({
+        path: asked,
+        accept: "text/html",
+        fullPayload: true,
+        ...(fullRender.has(path) ? { fullRender: true } : {}),
+      })
+      if (REDIRECT_STATUS.has(answer.status)) continue
+      if (!isOk(answer)) {
+        failStatus(asked, answer.status, asked)
+        continue
+      }
+      rendered.push({ query, text: answerText(answer) })
+    }
+    return rendered
   }
 
   let htmlWritten = false
@@ -1280,6 +1413,8 @@ async function prerenderRoutes(
       )
       return
     }
+    const writesPayload = !checkOnly && isHtml && file !== path && !building && !onDemand
+    const queryRenders = writesPayload ? await renderQueries(path) : []
     if (building?.shell && !everything) {
       shells[shellKey(path)] = building.shell
       htmlPaths.push(path)
@@ -1317,8 +1452,12 @@ async function prerenderRoutes(
       }
     }
     // A page written as a file of its own name (`/v1.2`) has no directory for `_payload.json`, a shell's holes are filled by its own document, and an `isr` page changes after the build.
-    if (!checkOnly && isHtml && file !== path && !building && !onDemand)
-      await writePayloadFile(path, html, stored.get(path)?.files ?? [], htmlName)
+    if (writesPayload) {
+      const files = stored.get(path)?.files ?? []
+      await writePayloadFile(path, html, files, htmlName)
+      if (payloadFiles.has(path))
+        for (const { query, text } of queryRenders) await writePayloadFile(path, text, files, undefined, query, text)
+    }
     for (const handedPath of handed) await follow(handedPath, path)
     if (!crawl || !isHtml) return
     await followLinks(links, path)
@@ -1381,14 +1520,21 @@ async function prerenderRoutes(
       stored.set(path, page)
       reused++
     }
-    for (const [index, name] of rest.entries())
-      if (
-        (await write(name, read(index + 1), `the payload file of ${path} is not written`)) &&
-        name === nameOf(payloadFile(path))
-      ) {
+    const own = nameOf(payloadFile(path))
+    const queryDir = `${own.slice(0, -"_payload.json".length)}_search/`
+    for (const [index, name] of rest.entries()) {
+      if (!(await write(name, read(index + 1), `the payload file of ${path} is not written`))) continue
+      if (name === own) {
         payloadFiles.set(path, name)
         if (htmlName !== undefined) payloadDocuments.set(name, htmlName)
+        continue
       }
+      const query =
+        name.startsWith(queryDir) && name.endsWith("/_payload.json")
+          ? folderQuery(name.slice(queryDir.length, -"/_payload.json".length))
+          : undefined
+      if (query !== undefined) payloadFiles.set(payloadKey(path, query), name)
+    }
     await followLinks(page.links, path)
     return true
   }

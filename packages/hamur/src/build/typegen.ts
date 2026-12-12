@@ -28,7 +28,7 @@ import { realPath, typedFile } from "./paths.ts"
 import { envExample, envNamesDts, envVarsDts } from "./env.ts"
 import { readTransportFiles } from "./transport.ts"
 import { isEnvRef } from "../shared/env-ref.ts"
-import { entryParents } from "./entries.ts"
+import { entryParents, paramsOf } from "./entries.ts"
 import { layerName } from "../config/layers.ts"
 import { publicDirs } from "./layers.ts"
 import { paramsType, writePageTypes } from "./typegen-pages.ts"
@@ -219,11 +219,21 @@ function searchDts(hamur: HamurContext): string {
     const mod = `typeof import(${q(typeImportPath(dir, route.file))})`
     return `    ${q(route.name)}: ${mod} extends { search: infer S extends StandardSchemaV1 } ? StandardSchemaV1.InferOutput<S> : Record<string, string | string[]>;`
   })
+  const keys = withSlots(hamur.routes).flatMap((route) =>
+    route.hasLoader && route.searchKeys
+      ? [
+          `    ${q(route.name)}: ${route.searchKeys.length ? route.searchKeys.map((key) => q(key)).join(" | ") : "never"};`,
+        ]
+      : [],
+  )
   return [
     `import type { StandardSchemaV1 } from "hamur/server";`,
     `declare module "hamur/app" {`,
     "  interface HamurSearch {",
     ...lines,
+    "  }",
+    "  interface HamurSearchKeys {",
+    ...keys,
     "  }",
     "}",
     "",
@@ -256,7 +266,10 @@ function loadersDts(hamur: HamurContext): string {
   ].join("\n")
 }
 
-/** `.hamur/types/entries.ts`, one `satisfies Entries<"<route name>">` line per load file that exports `entries`, so `tsc` checks the sets against the route's params. */
+/**
+ * `.hamur/types/entries.ts`, one `satisfies Entries<"<route name>">` line per load file that exports `entries`, so `tsc` checks the sets against the route's params;
+ * for a route with `searchKeys`, a second line fails on a key that is neither a param nor one of them, which an optional key alone would let through.
+ */
 function entriesTs(hamur: HamurContext): string {
   const dir = join(hamur.options.buildDir, "types")
   const included = inAppProgram(hamur)
@@ -266,8 +279,28 @@ function entriesTs(hamur: HamurContext): string {
     .flatMap(([route, above], index) => [
       `import { entries as entries${index} } from ${q(typeImportPath(dir, route.loader!))};`,
       `entries${index} satisfies Entries<${q(route.name)}${above ? `, ${q(above.name)}` : ""}>;`,
+      ...(route.searchKeys
+        ? [
+            `export const entryKeys${index}: [OtherKeys<typeof entries${index}, ${
+              [...new Set([...paramsOf(route.path).map((info) => info.name), ...route.searchKeys])]
+                .map((key) => q(key))
+                .join(" | ") || "never"
+            }>] extends [never] ? true : never = true;`,
+          ]
+        : []),
     ])
-  return [`import type { Entries } from "hamur/app";`, ...lines, "export {};", ""].join("\n")
+  const keyed = lines.some((line) => line.startsWith("export const entryKeys"))
+  return [
+    `import type { Entries } from "hamur/app";`,
+    ...(keyed
+      ? [
+          "type OtherKeys<F, K> = F extends (...args: never[]) => infer R ? Awaited<R> extends readonly (infer E)[] ? E extends { params: infer P } ? Exclude<keyof P, K> : Exclude<keyof E, K> : never : never;",
+        ]
+      : []),
+    ...lines,
+    "export {};",
+    "",
+  ].join("\n")
 }
 
 interface UrlPattern {

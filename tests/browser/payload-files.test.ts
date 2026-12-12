@@ -17,7 +17,7 @@ export default function Layout({ children }) {
   const { data, refresh } = useAsyncData("user", async () => (typeof document === "undefined" ? "nobody" : "Ada"));
   const router = useRouter();
   return <><p id="user">{data}</p><button onClick={() => refresh()}>Sign in</button><button onClick={() => router.refresh()}>Refresh</button>
-    {["/plain", "/open", "/open?x=1", "/gone", "/live", "/admin", "/welcome", "/guide-a"].map((to) => <a key={to} href={to}>{"to " + to}</a>)}{children}</>;
+    {["/plain", "/open", "/open?x=1", "/gone", "/live", "/admin", "/welcome", "/guide-a", "/lang?lang=de"].map((to) => <a key={to} href={to}>{"to " + to}</a>)}{children}</>;
 }`,
   "app/pages/live.tsx": `import { ServerIsland, useAsyncData } from "@hamur/adapter-react";
 export default function Live() {
@@ -31,7 +31,12 @@ export default function Member({ children }) {
   const [state] = useState("member", from);
   return <><p id="member">{[useData<{ from: string }>().from, data, state].join(" ")}</p><a href="/dashboard">to /dashboard</a>{children}</>;
 }`,
-  "app/layouts/member.load.ts": load,
+  "app/layouts/member.load.ts": `${load}\nexport const searchKeys = [];`,
+  "app/pages/lang.tsx": `import { useData } from "@hamur/adapter-react";
+export default function Lang() { const data = useData<{ lang: string; from: string }>(); return <h1>{"lang " + data.lang + " " + data.from}</h1>; }`,
+  "app/pages/lang.load.ts": `export const searchKeys = ["lang"];
+export const load = ({ query }) => ({ lang: query.lang ?? "none", from: typeof document === "undefined" ? "build" : "browser" });
+export const entries = () => [{ lang: "en" }, { lang: "de" }];`,
   ...Object.fromEntries(
     ["welcome", "dashboard"].map((name) => [
       `app/pages/${name}.tsx`,
@@ -45,7 +50,7 @@ export default function Account({ children }) {
   return <><p id="account">{[useData<{ user: string }>().user, data?.user].join(" ")}</p>
     {["/start", "/plans", "/inbox"].map((to) => <a key={to} href={to}>{"to " + to}</a>)}{children}</>;
 }`,
-  "app/layouts/account.load.ts": `import { me } from "#server";\nexport const load = () => me();`,
+  "app/layouts/account.load.ts": `import { me } from "#server";\nexport const searchKeys = [];\nexport const load = () => me();`,
   ...Object.fromEntries(
     ["start", "plans", "inbox"].map((name) => [
       `app/pages/${name}.tsx`,
@@ -62,7 +67,7 @@ export default function Guide({ children }) {
   }, [data]);
   return <><p id="items">{items}</p><a href="/guide-a">to /guide-a</a><a href="/guide-b">to /guide-b</a>{children}</>;
 }`,
-  "app/layouts/guide.load.ts": `import { tree } from "#server";\nexport const load = () => tree();`,
+  "app/layouts/guide.load.ts": `import { tree } from "#server";\nexport const searchKeys = [];\nexport const load = () => tree();`,
   ...Object.fromEntries(
     ["guide-a", "guide-b"].map((name) => [
       `app/pages/${name}.tsx`,
@@ -266,6 +271,23 @@ browserDescribe("payload files on the cloudflare preset", () => {
       expect(await visit(page, "to /guide-b", "guide-b")).toEqual(["/guide-b/_payload.json?_b"])
       await text(page, "#items", "300")
       expect(parts()).toHaveLength(1)
+      expect(page.documents).toHaveLength(1)
+    },
+  )
+
+  browserTest(
+    "a page whose load reads ?lang and whose entries list lang navigates with one request, the file of that query, and no load",
+    target,
+    async (page) => {
+      await page.goto("/plain")
+      await page.waitFor(
+        async () => page.requests.some((url) => new URL(url).pathname === "/_payloads.json"),
+        (asked) => asked,
+        "the payload list",
+      )
+      expect(await visit(page, "to /lang?lang=de", "lang de build")).toEqual([
+        "/lang/_search/lang~3Dde/_payload.json?_b",
+      ])
       expect(page.documents).toHaveLength(1)
     },
   )

@@ -23,6 +23,7 @@ const FILES: Record<string, string> = {
   "area/index.html.br": "br bytes",
   "area.html.gz": "gz bytes",
   "area/_payload.json": "{}",
+  "area/_search/lang~3Den/_payload.json": "{}",
   "area/open/index.html": "<p>area open</p>",
   "admin/prerendered/index.html": "<p>prerendered admin</p>",
   "open.txt": "open file",
@@ -251,6 +252,7 @@ test("an exact-path rule also guards the files that serve that path", async () =
     "/area/index.html.br",
     "/area.html.gz",
     "/area/_payload.json",
+    "/area/_search/lang~3Den/_payload.json",
   ]
   for (const path of files) expect([path, (await get(path)).status]).toEqual([path, 401])
   for (const path of files.slice(2))

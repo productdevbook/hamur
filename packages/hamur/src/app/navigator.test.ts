@@ -3803,6 +3803,125 @@ describe("the payload list", () => {
   })
 })
 
+describe("a payload key with a query", () => {
+  afterEach(() => setBuildId(undefined))
+
+  const VUE = "/docs/dialog/_search/framework~3Dvue/_payload.json"
+  const REACT = "/docs/dialog/_search/framework~3Dreact/_payload.json"
+  const PLAIN = "/docs/dialog/_payload.json"
+  const docsPage = (searchKeys: string[] | null): LazyRoute => ({
+    ...page("docs", "/docs/:component", true),
+    ...(searchKeys ? { searchKeys } : {}),
+  })
+  const fileAnswer = (framework: string | null) =>
+    jsonResponse({
+      route: "docs",
+      data: { docs: { from: "file", framework }, $async: { k: { data: framework } } },
+      state: {},
+      buildId: "b1",
+    })
+
+  /** `/docs/:component` with `searchKeys`, on a build whose list holds the dialog page for no query, vue and react. */
+  function keySetup(extra: Partial<NavigatorOptions> = {}, searchKeys: string[] | null = ["framework"]) {
+    const app = testApp()
+    const primed: unknown[] = []
+    const prime = app.asyncData!.prime.bind(app.asyncData)
+    app.asyncData!.prime = (entries) => (primed.push(entries), prime(entries))
+    setBuildId("b1")
+    const made = setup(
+      async (input) => {
+        const { pathname } = new URL(input, "http://localhost")
+        if (pathname === "/_payloads.json")
+          return listAnswer(["/docs/dialog", "/docs/dialog?framework=react", "/docs/dialog?framework=vue"])
+        if (pathname === VUE) return fileAnswer("vue")
+        if (pathname === REACT) return fileAnswer("react")
+        if (pathname === PLAIN) return fileAnswer(null)
+        return routesAnswer({ docs: { from: "load" } })
+      },
+      {
+        app,
+        routes: [page("index", "/"), docsPage(searchKeys)],
+        paths: { ...emptyClientPaths(), payloads: true },
+        ...extra,
+      },
+    )
+    return { ...made, primed }
+  }
+
+  test("a link with a listed query reads the file of that query and runs no load, and its $async entries are primed", async () => {
+    const { requests, updates, primed, navigator } = keySetup()
+    await navigator.navigate("/docs/dialog?framework=vue")
+    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", `${VUE}?_b=b1`])
+    expect(updates.at(-1)?.data).toEqual({ docs: { from: "file", framework: "vue" } })
+    expect(primed).toEqual([{ k: { data: "vue" } }])
+  })
+
+  test("a query key beside the declared ones reads the same file, and its $async entries are not primed", async () => {
+    const { requests, updates, primed, navigator } = keySetup()
+    await navigator.navigate("/docs/dialog?utm_source=x&framework=vue")
+    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", `${VUE}?_b=b1`])
+    expect(updates.at(-1)?.data).toEqual({ docs: { from: "file", framework: "vue" } })
+    expect(primed).toEqual([])
+  })
+
+  test("a query with no declared key reads the file for no query", async () => {
+    const { requests, updates, navigator } = keySetup()
+    await navigator.navigate("/docs/dialog?utm_source=x")
+    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", `${PLAIN}?_b=b1`])
+    expect(updates.at(-1)?.data).toEqual({ docs: { from: "file", framework: null } })
+  })
+
+  test("a value the list does not hold runs load", async () => {
+    const { requests, updates, navigator } = keySetup()
+    await navigator.navigate("/docs/dialog?framework=cobol")
+    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/docs/dialog?framework=cobol"])
+    expect(updates.at(-1)?.data).toEqual({ docs: { from: "load" } })
+  })
+
+  test("a page loader without searchKeys runs load for a URL with a query, and reads the file for one without", async () => {
+    const { requests, navigator } = keySetup({}, null)
+    await navigator.navigate("/docs/dialog?framework=vue")
+    await navigator.navigate("/docs/dialog")
+    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/docs/dialog?framework=vue", `${PLAIN}?_b=b1`])
+  })
+
+  for (const [label, layoutSearchKeys, expected] of [
+    ["without searchKeys runs load", {}, "/docs/dialog?framework=vue"],
+    ["with searchKeys = [] reads the file", { default: [] }, `${VUE}?_b=b1`],
+  ] as const)
+    test(`a layout loader ${label}`, async () => {
+      const { requests, navigator } = keySetup({
+        layouts: { default: async () => ({ default: "default" }) },
+        layoutLoaders: ["default"],
+        layoutSharedLoaders: { default: async () => ({ load: () => "layout" }) },
+        layoutSearchKeys,
+      })
+      await navigator.navigate("/docs/dialog?framework=vue")
+      expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", expected])
+    })
+
+  test("a click from ?framework=vue to ?framework=react reads the other file, and back to vue reads none", async () => {
+    const { requests, updates, navigator } = keySetup()
+    await navigator.navigate("/docs/dialog?framework=vue")
+    await navigator.navigate("/docs/dialog?framework=react")
+    await navigator.navigate("/docs/dialog?framework=react&utm_source=x")
+    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", `${VUE}?_b=b1`, `${REACT}?_b=b1`])
+    expect(updates.map(({ data }) => (data as { docs: { framework: string } }).docs.framework)).toEqual([
+      "vue",
+      "react",
+      "react",
+    ])
+  })
+
+  test("a prefetch and the click that follows send one request for the file", async () => {
+    const { requests, updates, navigator } = keySetup()
+    await navigator.prefetch("/docs/dialog?framework=vue")
+    await navigator.navigate("/docs/dialog?framework=vue")
+    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", `${VUE}?_b=b1`])
+    expect(updates.at(-1)?.data).toEqual({ docs: { from: "file", framework: "vue" } })
+  })
+})
+
 describe("ahead of the click", () => {
   afterEach(() => setBuildId(undefined))
 

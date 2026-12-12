@@ -751,6 +751,41 @@ test("entries.ts types each entries export against its route's params, a nested 
   expect(wrong.errors[0]).toStartWith(".hamur/types/entries.ts:")
 }, 60_000)
 
+test("Entries of a route with searchKeys types those keys beside the params, and a misspelt key fails tsc", async () => {
+  const load = (entry: string) =>
+    [
+      `import type { Entries } from "hamur/app";`,
+      `export const searchKeys = ["framework"];`,
+      `export const load = () => ({});`,
+      `export const entries = (() => [${entry}]) satisfies Entries<"docs-component">;`,
+      "",
+    ].join("\n")
+  const app = await typegenApp(
+    {
+      "app/pages/docs/[component].ts": PAGE,
+      "app/pages/docs/[component].load.ts": load(
+        `{ component: "a", framework: "vue" }, { component: "b", framework: ["vue", "react"] }`,
+      ),
+    },
+    "",
+  )
+  await mkdir(join(app.root, "node_modules/@types"), { recursive: true })
+  await symlink(join(REPO, "node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
+  expect(await Bun.file(join(app.root, ".hamur/types/search.d.ts")).text()).toContain(
+    `interface HamurSearchKeys {\n    "docs-component": "framework";`,
+  )
+  expect(await tsc(app, "tsconfig.json")).toEqual({ code: 0, errors: [] })
+  await app.write("app/pages/docs/[component].load.ts", load(`{ component: "a", framewrk: "vue" }`))
+  await createContext({ rootDir: app.root })
+  const wrong = await tsc(app, "tsconfig.json")
+  expect(wrong.code).toBeGreaterThan(0)
+  expect(wrong.errors).toHaveLength(1)
+  expect(wrong.errors[0]).toStartWith(".hamur/types/entries.ts:")
+  await app.write("app/pages/docs/[component].load.ts", load(`{ component: "a", framework: 3 }`))
+  await createContext({ rootDir: app.root })
+  expect((await tsc(app, "tsconfig.json")).code).toBeGreaterThan(0)
+}, 60_000)
+
 test("a .wasm file gets types/files/<path>/<name>.d.wasm.ts from its exports, reached through rootDirs; tsc types add as (a: number, b: number) => number and the ?init, ?module and ?url forms", async () => {
   const app = await createApp(
     {

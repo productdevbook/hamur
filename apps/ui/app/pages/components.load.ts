@@ -1,6 +1,8 @@
 import type { Load } from 'hamur/app'
 import { loadIndex } from '../lib/data'
 
+export const searchKeys = []
+
 export interface ComponentsData {
   parts: Record<string, number>
 }

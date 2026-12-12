@@ -1,3 +1,4 @@
+import { queryFolder } from "../shared/payload-key.ts"
 import { parse } from "../shared/serialize.ts"
 import type { RedirectFlags } from "./redirect.ts"
 import type { LazyRoute } from "./routes.ts"
@@ -96,17 +97,21 @@ export function deploymentInit(): [RequestInit] | [] {
   return deploymentId === undefined ? [] : [{ headers: deploymentHeaders() }]
 }
 
-/** `/` → `_payload.json`, `/blog/a` and `/blog/a/` → `blog/a/_payload.json`. */
-export function payloadFile(path: string): string {
+/**
+ * `/` → `_payload.json`, `/blog/a` and `/blog/a/` → `blog/a/_payload.json`; with the query of a payload key,
+ * `/docs/dialog` and `framework=vue` → `docs/dialog/_search/framework~3Dvue/_payload.json`.
+ */
+export function payloadFile(path: string, query = ""): string {
   const trimmed = path.replace(/^\/+|\/+$/g, "")
-  return trimmed ? `${trimmed}/_payload.json` : "_payload.json"
+  const dir = trimmed ? `${trimmed}/` : ""
+  return query ? `${dir}_search/${queryFolder(query)}/_payload.json` : `${dir}_payload.json`
 }
 
 const buildQuery = () => (buildId ? `?_b=${encodeURIComponent(buildId)}` : "")
 
-/** The payload file of `path` with the build id. */
-export function payloadURL(baseURL: string, path: string): string {
-  return `${baseURL.replace(/\/*$/, "/")}${payloadFile(path)}${buildQuery()}`
+/** The payload file of `path`, and of `query` when the payload key has one, with the build id. */
+export function payloadURL(baseURL: string, path: string, query = ""): string {
+  return `${baseURL.replace(/\/*$/, "/")}${payloadFile(path, query)}${buildQuery()}`
 }
 
 /** `<baseURL>_payloads.json` with the build id. */

@@ -3,6 +3,8 @@ import { components } from '../../../../ui-showcase/src/site'
 import { isComparable } from '../../lib/comparable'
 import { loadComponent } from '../../lib/data'
 
+export const searchKeys = []
+
 export interface CompareIndexData {
   comparable: string[]
 }

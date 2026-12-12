@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { emptyClientPaths, hasPayloadFile, type ClientPaths } from "../app/client-paths.ts"
-import { MAX_DIR_FILES, clientPaths, payloadPatterns, scanPublicFiles } from "./client-paths.ts"
+import { MAX_DIR_FILES, clientPaths, payloadListPaths, payloadPatterns, scanPublicFiles } from "./client-paths.ts"
 import { createContext } from "./context.ts"
 import type { ServerRouteRecord } from "../scan/server.ts"
 
@@ -228,6 +228,28 @@ test("payloadPatterns lists the keys whose merged rule prerenders, and ends it f
   )
   expect(payloadPatterns({ "/": { prerender: true }, "/*": { basicAuth } })).toEqual([])
   expect(payloadPatterns({ "/a/**": { prerender: true, basicAuth }, "/a/b": { basicAuth: false } })).toEqual(["/a/b"])
+})
+
+test("payloadListPaths lists the file of a query as path?query even under a prerender pattern, and leaves it out under a guard or isr", () => {
+  const basicAuth = { username: "u", password: "hidden-pass" }
+  expect(
+    payloadListPaths(
+      {
+        "/docs/**": { prerender: true },
+        "/staff/**": { basicAuth },
+        "/fresh": { isr: 60 },
+      },
+      [
+        "/docs/dialog",
+        "/docs/dialog?framework=vue",
+        "/blog/%C3%A7al%C4%B1?lang=en",
+        "/a%3Fb?lang=en",
+        "/?lang=de",
+        "/staff/a?lang=en",
+        "/fresh?lang=en",
+      ],
+    ),
+  ).toEqual(["/?lang=de", "/a%3Fb?lang=en", "/blog/çalı?lang=en", "/docs/dialog?framework=vue"])
 })
 
 test("payloadPatterns leaves out a page whose file an access rule names", () => {

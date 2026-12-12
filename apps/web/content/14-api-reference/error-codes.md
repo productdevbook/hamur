@@ -628,6 +628,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1357](/errors/HAMUR_E1357) | A package's JSX file could belong to two libraries |  |
 | [HAMUR_W1358](/errors/HAMUR_W1358) | The root tsconfig.json does not reference an island library's project |  |
 | [HAMUR_W1359](/errors/HAMUR_W1359) | A stream rule matches a page that holds a foreign island |  |
+| [HAMUR_E1360](/errors/HAMUR_E1360) | A searchKeys key is also a param of the page |  |
 
 ## Server (2001 – 2999)
 
