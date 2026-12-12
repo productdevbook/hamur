@@ -1,16 +1,9 @@
 import * as React from 'react'
 import { addRecent } from '@hamur/ui-core'
 import { EmojiPicker } from '@hamur/ui-react/emoji-picker'
-import { emojiData } from '../../assets/emoji-picker-data'
+import { emojiCategories, loadEmojiData } from '../../assets/emoji-data'
 import { play } from './_play'
 
-const categories = [
-  ['smileys', 'Smileys'],
-  ['people', 'People'],
-  ['food', 'Food'],
-  ['flags', 'Flags'],
-  ['custom', 'Custom'],
-]
 const tones = ['none', 'light', 'medium-light', 'medium', 'medium-dark', 'dark'] as const
 
 export default function EmojiPickerExample() {
@@ -20,7 +13,7 @@ export default function EmojiPickerExample() {
     <div className="stack">
       <EmojiPicker.Root
         className="emoji-picker"
-        data={emojiData}
+        data={loadEmojiData}
         recent={recent}
         {...play('Root', {
           onEmojiSelect: (emoji: { name: string; value: string }) => {
@@ -36,7 +29,7 @@ export default function EmojiPickerExample() {
           </EmojiPicker.SearchClear>
         </div>
         <EmojiPicker.Categories className="emoji-picker-categories" {...play('Categories')}>
-          {categories.map(([value, label]) => (
+          {emojiCategories.map(([value, label]) => (
             <EmojiPicker.Category
               key={value}
               value={value}

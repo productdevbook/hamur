@@ -1,16 +1,9 @@
 <script lang="ts">
   import { addRecent } from '@hamur/ui-core'
   import { EmojiPicker } from '@hamur/ui-svelte/emoji-picker'
-  import { emojiData } from '../../assets/emoji-picker-data'
+  import { emojiCategories, loadEmojiData } from '../../assets/emoji-data'
   import { play } from './_play'
 
-  const categories = [
-    ['smileys', 'Smileys'],
-    ['people', 'People'],
-    ['food', 'Food'],
-    ['flags', 'Flags'],
-    ['custom', 'Custom'],
-  ]
   const tones = ['none', 'light', 'medium-light', 'medium', 'medium-dark', 'dark'] as const
 
   let recent = $state<string[]>([])
@@ -23,13 +16,13 @@
 </script>
 
 <div class="stack">
-  <EmojiPicker.Root class="emoji-picker" data={emojiData} {recent} onEmojiSelect={select} {...play('Root')}>
+  <EmojiPicker.Root class="emoji-picker" data={loadEmojiData} {recent} onEmojiSelect={select} {...play('Root')}>
     <div class="emoji-picker-bar">
       <EmojiPicker.Search class="emoji-picker-search" {...play('Search')} />
       <EmojiPicker.SearchClear class="emoji-picker-clear" {...play('SearchClear')}>Clear</EmojiPicker.SearchClear>
     </div>
     <EmojiPicker.Categories class="emoji-picker-categories" {...play('Categories')}>
-      {#each categories as [value, label] (value)}
+      {#each emojiCategories as [value, label] (value)}
         <EmojiPicker.Category {value} class="emoji-picker-category" {...play('Category')}>{label}</EmojiPicker.Category>
       {/each}
     </EmojiPicker.Categories>

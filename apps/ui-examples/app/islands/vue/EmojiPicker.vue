@@ -2,16 +2,9 @@
 import { ref } from 'vue'
 import { addRecent } from '@hamur/ui-core'
 import { EmojiPicker } from '@hamur/ui-vue/emoji-picker'
-import { emojiData } from '../../assets/emoji-picker-data'
+import { emojiCategories, loadEmojiData } from '../../assets/emoji-data'
 import { play } from './_play'
 
-const categories = [
-  ['smileys', 'Smileys'],
-  ['people', 'People'],
-  ['food', 'Food'],
-  ['flags', 'Flags'],
-  ['custom', 'Custom'],
-]
 const tones = ['none', 'light', 'medium-light', 'medium', 'medium-dark', 'dark'] as const
 const recent = ref<string[]>([])
 const last = ref('none')
@@ -26,7 +19,7 @@ function select(emoji: { name: string; value: string }) {
   <div class="stack">
     <EmojiPicker.Root
       class="emoji-picker"
-      :data="emojiData"
+      :data="loadEmojiData"
       :recent="recent"
       @emoji-select="select"
       v-bind="play('Root')"
@@ -39,7 +32,7 @@ function select(emoji: { name: string; value: string }) {
       </div>
       <EmojiPicker.Categories class="emoji-picker-categories" v-bind="play('Categories')">
         <EmojiPicker.Category
-          v-for="[value, label] in categories"
+          v-for="[value, label] in emojiCategories"
           :key="value"
           :value="value"
           class="emoji-picker-category"

@@ -249,6 +249,7 @@
         "@angular/common": "22.3.2",
         "@angular/core": "22.3.2",
         "@hamur/adapter-html": "workspace:*",
+        "@hamur/emoji-data": "workspace:*",
         "@hamur/ui-angular": "workspace:*",
         "@hamur/ui-core": "workspace:*",
         "@hamur/ui-react": "workspace:*",
