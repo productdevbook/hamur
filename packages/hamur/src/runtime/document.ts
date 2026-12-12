@@ -409,7 +409,8 @@ export function entryScript(entry: string, nonce?: string, subresources: Subreso
 
 /**
  * The start trigger's call: `source` is the minified `startTrigger` the build wrote, given its global, the entry's URL, the base, the
- * root's id for an app other than the default one (else `null`), the files to preload once the page is idle and `app.crossOrigin`.
+ * root's id for an app other than the default one (else `null`), the files to preload once the page is idle, `app.crossOrigin` and
+ * the chunk graph's URL, whose render walk it preloads too.
  */
 export function startTriggerText(
   source: string,
@@ -419,10 +420,12 @@ export function startTriggerText(
   rootId?: string,
   prefetch: PrefetchFile[] = [],
   crossOrigin?: CrossOrigin | false,
+  graph?: string,
 ): string {
   const root = scopedApp(appId) && rootId !== undefined ? jsonForScript(rootId) : "null"
-  const cross = crossOrigin ? `,${jsonForScript(crossOrigin)}` : ""
-  return `(${source})(${jsonForScript(appGlobal("_start", appId))},${jsonForScript(entry)},${jsonForScript(baseURL)},${root},${jsonForScript(prefetch)}${cross})`
+  const cross = crossOrigin ? `,${jsonForScript(crossOrigin)}` : graph ? ",null" : ""
+  const chunks = graph ? `,${jsonForScript(graph)}` : ""
+  return `(${source})(${jsonForScript(appGlobal("_start", appId))},${jsonForScript(entry)},${jsonForScript(baseURL)},${root},${jsonForScript(prefetch)}${cross}${chunks})`
 }
 
 /** The early importer's call: `source` is the minified `earlyImport` the build wrote, given its global, the chunk graph's URL and the chunk prefix. */
@@ -430,9 +433,10 @@ export function earlyImportText(source: string, graph: string, appId = DEFAULT_A
   return `(${source})(${jsonForScript(appGlobal("_import", appId))},${jsonForScript(graph)},${jsonForScript(chunkPrefix(appId))})`
 }
 
-/** An inline classic script of `text`: the start trigger's or the early importer's. */
-export function startTriggerScript(text: string, nonce?: string): string {
-  return `<script${nonceAttr(nonce)}>${text}</script>`
+/** An inline classic script of `text`: the start trigger's, with the render keys of the page on screen as `data-hamur-render`, or the early importer's. */
+export function startTriggerScript(text: string, nonce?: string, render?: string[]): string {
+  const keys = render?.length ? ` data-hamur-render="${escapeHtml(JSON.stringify(render))}"` : ""
+  return `<script${nonceAttr(nonce)}${keys}>${text}</script>`
 }
 
 export interface RootElement {

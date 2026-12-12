@@ -1,5 +1,5 @@
 /** The extensions Bun 1.4.4 has a built-in loader for (`docs/bundler/loaders.mdx:10`), without the dot. */
-export const BUN_LOADER_EXTENSIONS: ReadonlySet<string> = new Set([
+export const BUN_LOADER_EXTENSIONS: ReadonlySet<string> = /* @__PURE__ */ new Set([
   "js",
   "cjs",
   "mjs",

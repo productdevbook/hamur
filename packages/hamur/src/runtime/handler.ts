@@ -216,13 +216,11 @@ import {
   notModifiedResponse,
   withBypassStatus,
   validatorsMatch,
-  cachedHandler,
   invalidateCachedHandler,
   isCacheFork,
   setCacheConfig,
   setPageRouteResolver,
   setRouteCacheInvalidator,
-  sha256,
   type CacheConfig,
   type CacheSeed,
 } from "../server/cache.ts"
@@ -230,6 +228,7 @@ import { implicitTags } from "../server/cache-tag.ts"
 import { answerCors, corsHeaders, corsPlan } from "../server/cors.ts"
 import { createNonce, requestNonce } from "../server/csp.ts"
 import { cspHash, type CrossOrigin } from "../shared/csp.ts"
+import { renderKeys } from "../shared/render-keys.ts"
 import type { PubsubConfig, ResolvedCsp } from "../config/types.ts"
 import {
   cspHeaderName,
@@ -288,23 +287,13 @@ import {
 import { getRequestIP, getRequestURL } from "../server/utils.ts"
 import { staticReadMessage, watchRequest } from "../server/static-guard.ts"
 import {
-  queryProps,
   recordingHead,
-  serverComponentBody,
-  serverComponentInput,
   serverComponentNameOf,
   type ServerComponentModule,
   type ServerComponentTable,
 } from "./server-components.ts"
-import {
-  sealedPropsOpen,
-  sealServerIslandProps,
-  serverIslandCacheText,
-  serverIslandInput,
-  serverIslandNameOf,
-  type ServerIslandTable,
-} from "./server-islands.ts"
-import { fromOtherBuild, skewAnswer } from "./skew.ts"
+import { sealServerIslandProps, serverIslandNameOf, type ServerIslandTable } from "./server-islands.ts"
+import { skewAnswer } from "./skew.ts"
 import { beginServerIslands, renderedServerIslands, serverIslandHoles } from "../app/server-island.ts"
 import { CDN_CACHE_HEADERS, type ShellHole, type ShellTable } from "../shared/shells.ts"
 import { holdDeferred, limitSettled } from "./shells.ts"
@@ -370,6 +359,7 @@ import { staticStep, type StaticContext } from "./handler/static.ts"
 import { accessStep, type AccessContext } from "./handler/access.ts"
 import { inSettleOrder, shellStep, storedShell, type ShellContext } from "./handler/shell.ts"
 import { cdnCacheControl, keptFromCdn, withCdnTags, type CdnContext } from "./handler/cdn.ts"
+import { serverComponentRoute, serverIslandRoute, type ServerComponentContext } from "./handler/server-component.ts"
 import {
   callFunction,
   directAnswer,
@@ -384,13 +374,11 @@ import {
 import {
   answersPerCaller,
   askedPath,
-  cacheOptions,
   keptInFunction,
   noteBypass,
   pageCache,
   routeCache,
   routeName,
-  siteKey,
   withSeedTags,
   type CacheContext,
   type CachedHandler,
@@ -691,6 +679,8 @@ export interface AppHandlerOptions {
   startTrigger?: string
   /** The chunk specifiers of the files the client entry imports statically, and theirs, dependencies first; the start trigger preloads them with the entry and the chunk graph once the page is idle. */
   entryImports?: string[]
+  /** The adapter reports render imports (`Adapter.renderImports`): the start trigger also preloads the render closure of the page on screen once it is idle. */
+  renderPreload?: boolean
   /** The minified `earlyImport` of a resumed build: every document that runs scripts defines the chunk importer with it, after the import map, so a chunk that runs before the entry imports another. */
   earlyImport?: string
   /** The app's `package.json` name and version and Hamur's version, from the build. */
@@ -1206,6 +1196,7 @@ export function createAppHandler({
   resumes = false,
   startTrigger,
   entryImports = [],
+  renderPreload = false,
   earlyImport,
   resourceInfo = {},
   spanExporters = [],
@@ -1498,6 +1489,7 @@ export function createAppHandler({
       rootId,
       prefetchURLs.map((url) => (buildIntegrity?.[url] ? { url, integrity: buildIntegrity[url] } : { url })),
       crossOrigin,
+      renderPreload && prefetchURLs.length ? graphURL : undefined,
     )
   let triggerHash: Promise<string> | undefined
   const speculation = speculationRules
@@ -2592,7 +2584,15 @@ export function createAppHandler({
                   written,
                 ),
                 envScript(env, nonce, taintCheck(event, dev), appId),
-                triggered ? startTriggerScript(triggered, nonce) : entryScript(manifest.entry, nonce, subresources),
+                triggered
+                  ? startTriggerScript(
+                      triggered,
+                      nonce,
+                      renderPreload && prefetchURLs.length && !lost && !caught?.failure
+                        ? renderKeys(chain, layout)
+                        : undefined,
+                    )
+                  : entryScript(manifest.entry, nonce, subresources),
                 ...documentHead.bodyClose,
               ],
         ...(nonce ? { nonce } : {}),
@@ -3678,133 +3678,6 @@ export function createAppHandler({
   /** The `isr` page and `GET` route answers that run through no page cache because only the CDN keeps them. */
   const cdnAnswers = new WeakSet<HamurEvent>()
 
-  const componentCaches = new Map<string, CachedHandler>()
-
-  /**
-   * `/_hamur/components/<Name>`, public like a server route: route rules and server middleware have run; a name outside the
-   * build's table answers 404, or the 409 to a client of another build, and a `GET` under `swr`/`cache` is kept by its URL, so the props are part of the key.
-   */
-  async function serverComponentRoute(
-    event: HamurEvent,
-    request: Request,
-    name: string,
-    rule: RouteRule,
-  ): Promise<Response> {
-    if (request.method !== "GET" && request.method !== "HEAD" && request.method !== "POST") {
-      event.response.headers.set("allow", "GET, HEAD, POST")
-      throw createError({ status: 405 })
-    }
-    const load = serverComponents.get(name)
-    if (!load) {
-      if (fromOtherBuild(request, await buildId, dev)) return skewOf(event)
-      throw createError({ status: 404, message: `Unknown server-only component ${name}` })
-    }
-    const limit = eventInternals(event).maxBodySize
-    if (request.method !== "POST") queryProps(event, limit)
-    const answer = async (on: HamurEvent) => {
-      const module = await load()
-      return renderAlone(on, `component:${name}`, module, await serverComponentInput(on, name, module, dev, limit))
-    }
-    const options = request.method === "POST" || isPrerender(request) ? undefined : cacheOptions(rule, request)
-    if (!options) return await answer(event)
-    const id = JSON.stringify(options)
-    let cached = componentCaches.get(id)
-    if (!cached)
-      componentCaches.set(
-        id,
-        (cached = cachedHandler(
-          answer,
-          { ...options, getKey: async (fork) => `component:${await buildId}:${siteKey(fork)}` },
-          undefined,
-          undefined,
-          "cache:pages",
-        )),
-      )
-    return await runHandler(cached, event)
-  }
-
-  const islandCaches = new Map<string, CachedHandler>()
-
-  /**
-   * `/_hamur/islands/<Name>`, public like a server route: route rules and server middleware have run, page and route middleware
-   * do not. A name outside the build's table answers 404, and to a client of another build that name or sealed props that do
-   * not open answer 409. A `GET` under `swr`/`cache` is kept by its URL, so by its sealed props, and
-   * renders on the cache's fork without the request's cookies; any other answer without a `cache-control` of its own is `private, no-store`.
-   */
-  async function serverIslandRoute(
-    event: HamurEvent,
-    request: Request,
-    name: string,
-    rule: RouteRule,
-  ): Promise<Response> {
-    if (request.method !== "GET" && request.method !== "HEAD" && request.method !== "POST") {
-      event.response.headers.set("allow", "GET, HEAD, POST")
-      throw createError({ status: 405 })
-    }
-    const load = serverIslands.get(name)
-    if (!load) {
-      if (fromOtherBuild(request, await buildId, dev)) return skewOf(event)
-      throw createError({ status: 404, message: `Unknown server island ${name}` })
-    }
-    const limit = eventInternals(event).maxBodySize
-    if (request.method !== "POST") {
-      queryProps(event, limit, "p")
-      queryProps(event, limit)
-    }
-    if (fromOtherBuild(request, await buildId, dev) && !(await sealedPropsOpen(event, name, await buildId, limit)))
-      return skewOf(event)
-    const answer = async (on: HamurEvent) => {
-      const module = await load()
-      return renderAlone(
-        on,
-        `island:${name}`,
-        module,
-        await serverIslandInput(on, name, module, await buildId, dev, limit),
-      )
-    }
-    const options = request.method === "POST" || isPrerender(request) ? undefined : cacheOptions(rule, request)
-    if (!options) {
-      const response = await answer(event)
-      return response.headers.has("cache-control")
-        ? response
-        : withHeaders(response, [["cache-control", "private, no-store"]])
-    }
-    const id = JSON.stringify(options)
-    let cached = islandCaches.get(id)
-    if (!cached)
-      islandCaches.set(
-        id,
-        (cached = cachedHandler(
-          answer,
-          {
-            ...options,
-            getKey: async (fork) =>
-              `island:${await buildId}:${getRequestURL(fork).host}:${name}:${await sha256(await serverIslandCacheText(fork, name, await buildId))}`,
-          },
-          undefined,
-          undefined,
-          "cache:pages",
-        )),
-      )
-    return await runHandler(cached, event)
-  }
-
-  /** A server-only component or a server island alone, rendered by the adapter as a one-entry tree with no nonce, since its HTML goes into another document. */
-  async function renderAlone(
-    event: HamurEvent,
-    id: string,
-    module: ServerComponentModule,
-    props: Record<string, unknown>,
-  ): Promise<Response> {
-    const { html, head } = await renderIsolated(event, id, module, props)
-    const headers = new Headers(event.response.headers)
-    headers.set("content-type", "application/json; charset=utf-8")
-    return new Response(event.method === "HEAD" ? null : serverComponentBody(html, [], head), {
-      status: event.response.status,
-      headers,
-    })
-  }
-
   /** The HTML and head of a server-only component or a server island rendered alone. */
   async function renderIsolated(
     event: HamurEvent,
@@ -4671,9 +4544,10 @@ export function createAppHandler({
           at(event, "route")
           const trace = sampledTrace(event)
           const component = serverComponentNameOf(stripBase(url.pathname, baseURL))
-          if (component !== undefined) return await serverComponentRoute(event, request, component, rule)
+          if (component !== undefined)
+            return await serverComponentRoute(serverComponentContext, event, request, component, rule)
           const island = serverIslandNameOf(stripBase(url.pathname, baseURL))
-          if (island !== undefined) return await serverIslandRoute(event, request, island, rule)
+          if (island !== undefined) return await serverIslandRoute(serverComponentContext, event, request, island, rule)
           if (
             webManifest &&
             (request.method === "GET" || request.method === "HEAD") &&
@@ -5149,6 +5023,18 @@ export function createAppHandler({
     loaderChain,
     loadersOf,
     sharedContext,
+    renderIsolated,
+  }
+
+  const serverComponentContext: ServerComponentContext = {
+    serverComponents,
+    serverIslands,
+    dev,
+    buildId,
+    componentCaches: new Map(),
+    islandCaches: new Map(),
+    skewOf,
+    withHeaders,
     renderIsolated,
   }
 

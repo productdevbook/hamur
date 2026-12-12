@@ -114,7 +114,7 @@ test("a default-exported component$ gets the segment <file>_<folder>_component_<
   ).toBe(true)
 })
 
-test("renderImports maps the page to its render segment and the child's file to the child's, and lists no onClick$ segment", () => {
+test("renderImports maps the page to its render segment and that segment to the child it imports by name, and lists no onClick$ segment", () => {
   const imports = renderImports({ metafile: clientMeta, cwd: process.cwd() })
   const keyOf = (path: string) => Object.keys(clientMeta.inputs).find((key) => resolve(process.cwd(), key) === path)
   const all = [...(builtClient(buildDir)?.segments ?? [])]
@@ -124,13 +124,30 @@ test("renderImports maps the page to its render segment and the child's file to 
   const fileOf = (origin: string) => keyOf(all.find(([, segment]) => segment.origin === origin)![1].file)!
   expect(render("app/pages/index.tsx")).toHaveLength(1)
   expect(imports[fileOf("app/pages/index.tsx")]).toEqual(render("app/pages/index.tsx"))
-  expect(imports[fileOf("app/pages/_Editor.tsx")]).toEqual(render("app/pages/_Editor.tsx"))
+  expect(render("app/pages/_Editor.tsx")).toHaveLength(1)
+  expect(imports[render("app/pages/index.tsx")[0]!]).toContain(render("app/pages/_Editor.tsx")[0]!)
+  expect(imports[fileOf("app/pages/_Editor.tsx")]).toBeUndefined()
   const clicks = of("app/pages/index.tsx", (segment) => segment.ctxKind === "eventHandler")
   expect(clicks.length).toBeGreaterThan(0)
   const listed = Object.values(imports).flat()
   for (const click of clicks) expect(listed).not.toContain(click)
   for (const [path, segment] of all)
     if (listed.includes(keyOf(path)!)) expect(RENDER_CONTEXTS.has(segment.ctxName), segment.ctxName).toBe(true)
+})
+
+test("a page that imports one component from an export * barrel of three lists that one render segment; a page that imports all lists the three", () => {
+  const imports = renderImports({ metafile: clientMeta, cwd: process.cwd() })
+  const keyOf = (path: string) => Object.keys(clientMeta.inputs).find((key) => resolve(process.cwd(), key) === path)
+  const all = [...(builtClient(buildDir)?.segments ?? [])]
+  const renderOf = (origin: string) =>
+    all
+      .filter(([, segment]) => segment.origin === origin && segment.ctxName === "component$")
+      .map(([path]) => keyOf(path)!)
+  const shelf = ["One", "Two", "Three"].map((name) => renderOf(`app/components/shelf/${name}.tsx`)[0]!)
+  const listed = (page: string) =>
+    (imports[renderOf(`app/pages/${page}.tsx`)[0]!] ?? []).filter((key) => shelf.includes(key)).sort()
+  expect(listed("shelf-one")).toEqual([shelf[0]!])
+  expect(listed("shelf-all")).toEqual([...shelf].sort())
 })
 
 test("the chunk graph holds the render edges and the chunk of the index route", async () => {

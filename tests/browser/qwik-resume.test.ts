@@ -72,6 +72,41 @@ async function staticClosure(url: string, imports: Record<string, string>): Prom
   return out
 }
 
+/**
+ * The URLs the start trigger preloads for the levels of the page on screen: the chunks the names of its `data-hamur-render` reach
+ * through static and render imports, the entry's slot first, the entry itself left out.
+ */
+const renderPreloadOf = (page: Page) =>
+  page.evaluate<string[]>(`(async () => {
+    const names = JSON.parse(document.querySelector("script[data-hamur-render]")?.getAttribute("data-hamur-render") ?? "[]");
+    const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
+    const graph = (await import(map["#hamur-chunk/graph"])).default;
+    const seen = new Set();
+    const visit = (at) => {
+      if (seen.has(at)) return;
+      seen.add(at);
+      for (const to of [...graph.imports[at], ...(graph.render?.[String(at)] ?? [])]) visit(to);
+    };
+    if (graph.keys.at(-1) === "entry") visit(graph.keys.length - 1);
+    for (const name of names) if (graph.routes?.[name] !== undefined) visit(graph.routes[name]);
+    const base = new URL(map["#hamur-chunk/graph"], location.href);
+    return [...seen].filter((at) => graph.keys[at] !== "entry").map((at) => new URL(graph.files[at] + ".js" + base.search, base).href);
+  })()`)
+
+/** Waits until every URL of `urls` has been requested. */
+const requested = (page: Page, urls: string[], what: string) =>
+  page.waitFor(
+    async () => urls.filter((url) => !page.requests.includes(url)),
+    (missing) => missing.length === 0,
+    what,
+  )
+
+/** Whether nothing the idle preload fetched has run: the entry defines `__hamur_preload` and `__hamur_render`, and the client sets `hamurKey`. */
+const nothingRan = (page: Page) =>
+  page.evaluate<boolean>(
+    "globalThis.__hamur_preload === undefined && globalThis.__hamur_render === undefined && !history.state?.hamurKey",
+  )
+
 async function hover(page: Page, selector: string): Promise<void> {
   const { x, y } = await page.evaluate<{ x: number; y: number }>(`(() => {
     const rect = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
@@ -89,30 +124,35 @@ browserDescribe("qwik · resume", () => {
   }, 180_000)
 
   browserTest(
-    "/ before load downloads the document alone; the client entry, preloaded once idle and run on a hover on a link, adds no Qwik",
+    "/ before load downloads the document alone; once idle the client runtime, with no Qwik, and the render closure of the page's levels are fetched and none runs; a hover on a link starts the client",
     target,
     async (page) => {
       await page.gotoScriptFree("/")
       await page.waitForLines(["Home page", "Count: 0", "Layout count: 0"])
       expect((await beforeLoad(page)).filter((path) => !path.endsWith(".css") && path !== "/favicon.ico")).toEqual([])
 
+      const closure = await renderPreloadOf(page)
+      expect(closure.length).toBeGreaterThan(0)
+      await requested(page, closure, "the render closure of the page's levels")
+      expect(await nothingRan(page)).toBe(true)
       const segments = new Set((await namedChunks(page)).map((chunk) => chunk.replace(/^.*\//, "")))
-      await hover(page, 'a[href="/about"]')
-      await started(page)
-      const added = chunksOf(sameOrigin(page))
-      expect(added.length).toBeGreaterThan(0)
-      for (const path of added) {
+      const runtime = chunksOf(sameOrigin(page)).filter((path) => !closure.some((url) => pathOf(url) === path))
+      expect(runtime.length).toBeGreaterThan(0)
+      for (const path of runtime) {
         expect(segments.has(path.replace(/^.*\//, "")), `${path} is a segment chunk`).toBe(false)
         const text = await chunkText(path)
         expect(text.includes(QWIK_CORE_MARK), `${path} holds @qwik.dev/core`).toBe(false)
         for (const own of OWN_TEXT) expect(text.includes(own), `${path} holds "${own}"`).toBe(false)
       }
+
+      await hover(page, 'a[href="/about"]')
+      await started(page)
       expect(page.problems()).toEqual([])
     },
   )
 
   browserTest(
-    "the counter's first click loads only the chunks its q-e:click names and the core chunk",
+    "after the idle preload the counter's first click requests only chunks its q-e:click names",
     target,
     async (page) => {
       await page.gotoScriptFree("/")
@@ -120,15 +160,14 @@ browserDescribe("qwik · resume", () => {
       const named = (await namedChunks(page, "#count")).map((chunk) => pathOf(new URL(chunk, page.origin).href))
       expect(named.length).toBeGreaterThan(0)
       await idlePreloads(page)
+      await requested(page, await renderPreloadOf(page), "the render closure of the page's levels")
       const before = page.requests.length
       await page.click("Count: 0")
       await page.waitForLines(["Count: 1"])
       const added = [...new Set(chunksOf(page.requests.slice(before)))]
       const namedFiles = new Set(named.map((path) => path.replace(/^.*\//, "")))
       const others = added.filter((path) => !namedFiles.has(path.replace(/^.*\//, "")))
-      for (const path of named) expect(added.map((p) => p.replace(/^.*\//, ""))).toContain(path.replace(/^.*\//, ""))
-      expect(others.length, others.join(", ")).toBe(1)
-      expect((await chunkText(others[0]!)).includes(QWIK_CORE_MARK), `${others[0]} is the core chunk`).toBe(true)
+      expect(others, others.join(", ")).toEqual([])
       await page.click("Count: 1")
       await page.waitForLines(["Count: 2"])
       expect(page.documents.length).toBe(1)
@@ -188,7 +227,7 @@ browserDescribe("qwik · runtime prefetch", () => {
   }, 180_000)
 
   browserTest(
-    "no script is requested before load; once idle the entry, its static imports and the chunk graph are requested and none runs; the first click requests none of them again",
+    "no script is requested before load; once idle the entry, its static imports, the chunk graph and the render closure of the page's levels are requested and none runs; the first click requests none of them again",
     routingTarget,
     async (page) => {
       await page.gotoScriptFree("/")
@@ -199,15 +238,38 @@ browserDescribe("qwik · runtime prefetch", () => {
       const graph = imports["#hamur-chunk/graph"]!
       const closure = await staticClosure(entry, imports)
       expect(closure.length).toBeGreaterThan(0)
-      const files = [entry, ...closure, graph]
-      const preloaded = await idlePreloads(page)
-      expect(preloaded.toSorted()).toEqual([...new Set(files)].toSorted())
-      expect(await page.evaluate<boolean>("globalThis.__hamur_preload === undefined")).toBe(true)
-      expect(await page.evaluate<boolean>("Boolean(history.state?.hamurKey)")).toBe(false)
+      const render = await renderPreloadOf(page)
+      expect(render.length).toBeGreaterThan(0)
+      const files = [...new Set([entry, ...closure, graph, ...render])]
+      await requested(page, files, "the idle preloads")
+      const linked = await page.evaluate<string[]>(
+        `[...document.querySelectorAll('link[rel="modulepreload"]')].map((link) => link.href)`,
+      )
+      expect(linked.toSorted()).toEqual(files.toSorted())
+      expect(await nothingRan(page)).toBe(true)
       const before = page.requests.length
       await page.click("About")
       await page.waitForLines(["About page"], ["Home page"])
       expect(page.requests.slice(before).filter((url) => files.includes(url))).toEqual([])
+      expect(page.documents.length).toBe(1)
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest(
+    "with Save-Data on nothing is requested at idle, and the first click still navigates",
+    routingTarget,
+    async (page) => {
+      await page.session.send("Page.addScriptToEvaluateOnNewDocument", {
+        source: `Object.defineProperty(Navigator.prototype, "connection", { configurable: true, get: () => ({ saveData: true, effectiveType: "4g" }) });`,
+      })
+      await page.gotoScriptFree("/")
+      await page.waitForLines(["Home page"])
+      await Bun.sleep(1500)
+      expect(chunksOf(sameOrigin(page))).toEqual([])
+      expect(await page.evaluate<number>(`document.querySelectorAll('link[rel="modulepreload"]').length`)).toBe(0)
+      await page.click("About")
+      await page.waitForLines(["About page"], ["Home page"])
       expect(page.documents.length).toBe(1)
       expect(page.problems()).toEqual([])
     },

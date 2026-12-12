@@ -8,9 +8,6 @@ import { isFileOnly } from "./file-only.ts"
 import { pageComponentFile } from "./server-only-pages.ts"
 import { importPath } from "./paths.ts"
 
-/** A key of `build.serverBundles`. */
-export const SERVER_BUNDLE_ID = /^[a-z][a-z0-9-]*$/
-
 export interface ServerBranch {
   /** The generated file the server build bundles as `.output/server/<id>/index.mjs`. */
   entry: string

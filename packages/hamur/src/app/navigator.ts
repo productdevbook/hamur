@@ -232,6 +232,7 @@ import { createScrollFocus } from "./navigator-scroll-focus.ts"
 import { createForms } from "./navigator-forms.ts"
 import { createPrefetch } from "./navigator-prefetch.ts"
 import { createViewTransitions } from "./navigator-view-transition.ts"
+import { createRouteGuards } from "./navigator-route-guards.ts"
 import type { KeepAlive } from "./keepalive.ts"
 import { KEEP_ALIVE_BASE, type KeepAliveOption } from "./keepalive-key.ts"
 import { cspNonce, linkTakesNonce, setAssetAttributes, type AssetAttributes } from "../shared/csp.ts"
@@ -1348,7 +1349,6 @@ export function createNavigator({
   const navigateHooks: Array<Registered<NavigateHook>> = []
   const afterNavigateHooks: Array<Registered<AfterNavigateHook>> = []
   const blockers: Array<Registered<NavigationBlocker>> = []
-  const routeGuards: Array<{ fn: NavigationGuard; kind: RouteGuardKind; entry: string | undefined }> = []
   let attempt: Attempt | undefined
   let unloading = false
   /** The unload that runs is one the navigator let go, or a form submission's. */
@@ -1985,34 +1985,13 @@ export function createNavigator({
     return stale()
   }
 
-  /** The leave guards of the records on screen that `records` drops, innermost first, then the update guards of those it keeps with new own params or query, outermost first. */
-  async function routeGuardSteps(
-    record: Attempt,
-    records: LazyRoute[],
-    to: ResolvedRoute,
-    search: string,
-    stale: () => boolean,
-  ): Promise<HamurRedirect | false | undefined> {
-    const shown = guardChain
-    if (!shown || !routeGuards.length) return undefined
-    const leaving = shown.records.filter((entry) => !records.includes(entry)).reverse()
-    const staying = records.filter(
-      (entry) => shown.records.includes(entry) && stayChanged(entry, shown, { route: to, search }),
-    )
-    for (const [kind, list] of [
-      ["leave", leaving],
-      ["update", staying],
-    ] as const) {
-      for (const entry of list) {
-        for (const guard of routeGuards.filter((guard) => guard.kind === kind && guard.entry === entry.name)) {
-          const answer = await guard.fn(to, record.from)
-          if (stale() || answer === false) return false
-          if (typeof answer === "string" || isLocation(answer)) return redirectTo(answer)
-        }
-      }
-    }
-    return undefined
-  }
+  const { routeGuardSteps, routeGuard } = createRouteGuards({
+    isLocation,
+    stayChanged,
+    get guardChain() {
+      return guardChain
+    },
+  })
 
   /** Each `onNavigate`; a promise when one returned one. */
   function onNavigateHooks(nav: Navigation): Promise<unknown> | undefined {
@@ -5144,14 +5123,7 @@ export function createNavigator({
     onAfterNavigate: (fn) => register(afterNavigateHooks, fn),
     block: (fn) => register(blockers, fn),
     unloadLetGo: () => unloadLetGo,
-    routeGuard: (kind, entry, fn) => {
-      const guard = { fn, kind, entry: entry ?? guardChain?.records.at(-1)?.name }
-      routeGuards.push(guard)
-      return () => {
-        const at = routeGuards.indexOf(guard)
-        if (at !== -1) routeGuards.splice(at, 1)
-      }
-    },
+    routeGuard,
     disableScrollHandling: () => {
       if (!attempt || attempt.done) return false
       attempt.keepScroll = true

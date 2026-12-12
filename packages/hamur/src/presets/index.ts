@@ -15,46 +15,44 @@ import {
   type PresetInput,
 } from "./define.ts"
 import type { ResolvedConfig } from "../config/types.ts"
-import { finalizeAzureFunctions, finalizeAzureSwa } from "./azure-output.ts"
-import { bunCompileProblems, finalizeBunCompile } from "./bun-compile-output.ts"
-import { finalizeEdgeOnePages } from "./edgeone-output.ts"
-import { finalizeStormkit } from "./stormkit-output.ts"
-import { finalizeZeabur, finalizeZeaburStatic } from "./zeabur-output.ts"
-import { finalizeGithubPages, finalizeGitlabPages } from "./pages-output.ts"
-import { finalizeIisHandler, finalizeIisNode } from "./iis-output.ts"
-import { finalizeAwsAmplify } from "./aws-amplify-output.ts"
-import { finalizeAwsLambda } from "./aws-lambda-output.ts"
 import { finalizeCloudRun } from "./cloud-run-output.ts"
 import { finalizeHost } from "./host-output.ts"
-import { finalizeFirebaseAppHosting } from "./firebase-output.ts"
-import { finalizeLambdaEdge } from "./lambda-edge-output.ts"
-import {
-  cloudflarePagesProblems,
-  cloudflareProblems,
-  finalizeCloudflare,
-  finalizeCloudflarePages,
-} from "./cloudflare-output.ts"
-import { finalizeNetlify } from "./netlify-output.ts"
-import { finalizeNetlifyEdge } from "./netlify-edge-output.ts"
-import {
-  finalizeVercel,
-  functionRules,
-  vercelProblems,
-  vercelServerTarget,
-  vercelStorageTargets,
-} from "./vercel-output.ts"
-import { edgeFunctionProblems } from "./edge-checks.ts"
+import { functionRules } from "./vercel-output.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
-import { finalizeStatic } from "./static.ts"
-import {
-  finalizeCloudflarePagesStatic,
-  finalizeCloudflareStatic,
-  finalizeNetlifyStatic,
-  finalizeVercelStatic,
-} from "./static-output.ts"
 import { type RouteRuleTable } from "../shared/route-rules.ts"
+import { DIR, MIB, NO_CHECKS, row, SERVER_MAPS_OFF, VERCEL_EDGE } from "./facts.ts"
+import { bunRow } from "./bun-preset.ts"
+import { nodeRow } from "./node-preset.ts"
+import { staticRow } from "./static-preset.ts"
+import { vercelRow } from "./vercel-preset.ts"
+import { vercelStaticRow } from "./vercel-static-preset.ts"
+import { netlifyRow } from "./netlify-preset.ts"
+import { netlifyStaticRow } from "./netlify-static-preset.ts"
+import { netlifyEdgeRow } from "./netlify-edge-preset.ts"
+import { cloudflareRow } from "./cloudflare-preset.ts"
+import { cloudflarePagesRow } from "./cloudflare-pages-preset.ts"
+import { cloudflarePagesStaticRow } from "./cloudflare-pages-static-preset.ts"
+import { cloudflareStaticRow } from "./cloudflare-static-preset.ts"
+import { standardRow } from "./standard-preset.ts"
+import { nodeMiddlewareRow } from "./node-middleware-preset.ts"
+import { awsLambdaRow } from "./aws-lambda-preset.ts"
+import { lambdaEdgeRow } from "./lambda-edge-preset.ts"
+import { awsAmplifyRow } from "./aws-amplify-preset.ts"
+import { azureSwaRow } from "./azure-swa-preset.ts"
+import { azureFunctionsRow } from "./azure-functions-preset.ts"
+import { edgeonePagesRow } from "./edgeone-pages-preset.ts"
+import { zeaburRow } from "./zeabur-preset.ts"
+import { zeaburStaticRow } from "./zeabur-static-preset.ts"
+import { stormkitRow } from "./stormkit-preset.ts"
+import { zephyrRow } from "./zephyr-preset.ts"
+import { firebaseAppHostingRow } from "./firebase-app-hosting-preset.ts"
+import { iisNodeRow } from "./iis-node-preset.ts"
+import { iisHandlerRow } from "./iis-handler-preset.ts"
+import { githubPagesRow } from "./github-pages-preset.ts"
+import { gitlabPagesRow } from "./gitlab-pages-preset.ts"
+import { bunCompileRow } from "./bun-compile-preset.ts"
 
-const MIB = 1024 * 1024
+export { VERCEL_EDGE }
 
 /** Whether the preset runs a feature. */
 export type PresetFeatureLevel = "stable" | "experimental" | "unsupported"
@@ -166,72 +164,6 @@ export interface PresetFunction {
   patterns: string[]
 }
 
-const DIR = import.meta.dir
-/** `{ port, fetch }`: the static preset runs its server only in process, for prerender. */
-const FETCH_ENTRY = join(DIR, "fetch.ts")
-
-const WRANGLER_WORKER: PresetDeploy = {
-  cli: "wrangler",
-  production: ["deploy", "--config", ".output/wrangler.json"],
-  preview: ["versions", "upload", "--config", ".output/wrangler.json"],
-}
-const WRANGLER_PAGES: PresetDeploy = {
-  cli: "wrangler",
-  production: ["pages", "deploy", ".output/public"],
-  preview: ["pages", "deploy", ".output/public", "--branch", "preview"],
-}
-const VERCEL_DEPLOY: PresetDeploy = {
-  cli: "vercel",
-  production: ["deploy", "--prebuilt", "--prod"],
-  preview: ["deploy", "--prebuilt"],
-}
-const NETLIFY_DEPLOY: PresetDeploy = {
-  cli: "netlify",
-  production: ["deploy", "--no-build", "--dir", "dist", "--prod"],
-  preview: ["deploy", "--no-build", "--dir", "dist"],
-}
-const SWA_DEPLOY: PresetDeploy = {
-  cli: "swa",
-  production: ["deploy", ".output/public", "--api-location", ".output/server", "--env", "production"],
-  preview: ["deploy", ".output/public", "--api-location", ".output/server", "--env", "preview"],
-}
-
-const LEVEL = { S: "stable", E: "experimental", "-": "unsupported" } as const
-
-/** A row of the features matrix, one of S, E or - per feature in `FEATURES` order. */
-function row(cells: string, imageService?: PresetFeatures["imageService"]): PresetFeatures {
-  const levels = cells.split(" ") as Array<keyof typeof LEVEL>
-  return {
-    ...(Object.fromEntries(FEATURES.map((feature, index) => [feature, LEVEL[levels[index]!]])) as Omit<
-      PresetFeatures,
-      "imageService"
-    >),
-    ...(imageService ? { imageService } : {}),
-  }
-}
-
-const BUN = row("S S S S S S -")
-// node and cloudflare keep the WebSockets they ran before the matrix, which lists them "-"
-const NODE = row("S - S S - S -")
-const NODE_HOST = row("- - S S - S -")
-// one instance's /metrics counts only its own requests on an autoscaled host
-const AUTOSCALED = row("- - S - - S -")
-const EMBEDDED = row("- - S - - E -")
-const UNVERIFIED = row("- - E - - E -")
-const STATIC = row("- - - - - - -")
-const VERCEL = (options: ResolvedConfig) =>
-  row(options.vercel?.runtime === "edge" ? "- - S - - E -" : "- - S - - S -", "vercel")
-const AWS_LAMBDA = (options: ResolvedConfig) => row(options.awsLambda?.streaming ? "- - S - - S -" : "- - - - - S -")
-
-/** What `build.sourcemap` writes for the server where it is unset: maps without sources where something reads them, none where nothing does. */
-const SERVER_MAPS_ON: ServerSourcemap = { default: "linked", ships: true }
-const SERVER_MAPS_OFF: ServerSourcemap = { default: "none", ships: true }
-/** A preset whose deployed output holds no server maps: the platform's copy leaves them out, or no server is deployed. */
-const SERVER_MAPS_NONE: ServerSourcemap = { default: "none", ships: false }
-/** The Edge Function bundle writes no map; the Node and Bun functions are copied with the maps the build wrote. */
-const VERCEL_MAPS = (options: ResolvedConfig): ServerSourcemap =>
-  options.vercel?.runtime === "edge" ? SERVER_MAPS_NONE : SERVER_MAPS_OFF
-
 /** A marker of the build's environment that selects a preset; `env` ending in `*` is a prefix, `value` must equal the variable, `also` names a second variable that must be non-empty. */
 interface DetectionMarker {
   env: string
@@ -242,7 +174,7 @@ interface DetectionMarker {
 }
 
 /** A built-in driver of `hamur/storage` a preset runs, and the names besides the preset that share its row (`vercel-edge` runs where `vercel` does). */
-interface StorageFact {
+export interface StorageFact {
   driver: string
   also?: string[]
 }
@@ -307,652 +239,38 @@ interface PresetFacts {
 
 export type BuiltInRow = PresetInput & PresetFacts
 
-/** The name a `vercel` build with Edge Functions goes by in the storage lists below; it is no preset. */
-export const VERCEL_EDGE = "vercel-edge"
-
-const NO_CHECKS: PresetChecks = {}
-
-const drivers = (...names: string[]): StorageFact[] => names.map((driver) => ({ driver }))
-
 export const BUILT_IN: BuiltInRow[] = [
-  {
-    name: "bun",
-    detect: [],
-    storage: drivers("fs", "redis", "sqlite"),
-    schedule: true,
-    checks: { password: "bun", reads: { tls: true, protocols: true } },
-    runtime: "bun",
-    lifetime: "process",
-    startup: "load",
-    ownsProcess: true,
-    serverTarget: "bun",
-    entry: join(DIR, "bun.ts"),
-    publicDir: "public",
-    serveStatic: true,
-    features: BUN,
-    serverSourcemap: SERVER_MAPS_ON,
-    preview: "bun .output/server/index.mjs",
-  },
-  {
-    name: "node",
-    detect: [],
-    storage: drivers("fs", "redis"),
-    schedule: true,
-    checks: { reads: { tls: true, cluster: true } },
-    runtime: "node",
-    lifetime: "process",
-    startup: "load",
-    ownsProcess: true,
-    serverTarget: "node",
-    entry: join(DIR, "node.ts"),
-    publicDir: "public",
-    serveStatic: true,
-    features: NODE,
-    serverSourcemap: SERVER_MAPS_OFF,
-    preview: "node .output/server/index.mjs",
-  },
-  {
-    name: "static",
-    detect: [],
-    storage: drivers("fs", "redis", "sqlite"),
-    schedule: false,
-    checks: { password: "none" },
-    runtime: "static",
-    lifetime: "process",
-    startup: "load",
-    ownsProcess: false,
-    serverTarget: "bun",
-    entry: FETCH_ENTRY,
-    publicDir: "public",
-    serveStatic: false,
-    prerender: { crawl: true },
-    features: STATIC,
-    serverSourcemap: SERVER_MAPS_NONE,
-    finalize: finalizeStatic,
-  },
-  {
-    name: "vercel",
-    detect: [{ env: "VERCEL" }],
-    storage: [...drivers("vercel-runtime-cache"), { driver: "vercel-blob", also: [VERCEL_EDGE] }],
-    schedule: true,
-    checks: {
-      storageTargets: vercelStorageTargets,
-      serverTarget: vercelServerTarget,
-      problems: vercelProblems,
-      reads: { queue: true },
-    },
-    runtime: "vercel",
-    lifetime: "request",
-    startup: "request",
-    ownsProcess: true,
-    serverTarget: "node",
-    entry: join(DIR, "vercel.ts"),
-    publicDir: "public",
-    serveStatic: false,
-    features: VERCEL,
-    serverSourcemap: VERCEL_MAPS,
-    cdnTagHeader: "vercel-cache-tag",
-    limits: {
-      serverBytes: 250 * MIB,
-      measure: "raw",
-      mapsCounted: true,
-      source: "https://vercel.com/docs/functions/limitations",
-    },
-    finalize: finalizeVercel,
-    deploy: VERCEL_DEPLOY,
-    preview: "vercel deploy --prebuilt",
-  },
-  {
-    name: "vercel-static",
-    detect: [],
-    storage: [],
-    schedule: false,
-    checks: NO_CHECKS,
-    runtime: "static",
-    lifetime: "process",
-    startup: "load",
-    ownsProcess: false,
-    serverTarget: "bun",
-    entry: FETCH_ENTRY,
-    publicDir: "public",
-    serveStatic: false,
-    prerender: { crawl: true },
-    features: STATIC,
-    serverSourcemap: SERVER_MAPS_NONE,
-    finalize: finalizeVercelStatic,
-    deploy: VERCEL_DEPLOY,
-    preview: "vercel deploy --prebuilt",
-  },
-  {
-    name: "netlify",
-    detect: [{ env: "NETLIFY" }],
-    storage: drivers("netlify-blobs"),
-    schedule: true,
-    checks: NO_CHECKS,
-    runtime: "netlify",
-    lifetime: "request",
-    startup: "request",
-    ownsProcess: true,
-    serverTarget: "node",
-    entry: join(DIR, "netlify.ts"),
-    runtimeEnv: join(DIR, "netlify-env.ts"),
-    publicDir: "public",
-    serveStatic: false,
-    features: row("- - S - - S -", "netlify"),
-    serverSourcemap: SERVER_MAPS_OFF,
-    cdnCacheHeader: "netlify-cdn-cache-control",
-    cdnTagHeader: "netlify-cache-tag",
-    finalize: finalizeNetlify,
-    deploy: NETLIFY_DEPLOY,
-    preview: "netlify dev --dir dist",
-  },
-  {
-    name: "netlify-static",
-    detect: [],
-    storage: [],
-    schedule: false,
-    checks: NO_CHECKS,
-    runtime: "static",
-    lifetime: "process",
-    startup: "load",
-    ownsProcess: false,
-    serverTarget: "bun",
-    entry: FETCH_ENTRY,
-    publicDir: "public",
-    serveStatic: false,
-    prerender: { crawl: true },
-    features: STATIC,
-    serverSourcemap: SERVER_MAPS_NONE,
-    finalize: finalizeNetlifyStatic,
-    deploy: NETLIFY_DEPLOY,
-    preview: "netlify dev --dir dist",
-  },
-  {
-    name: "netlify-edge",
-    detect: [],
-    storage: [],
-    schedule: false,
-    checks: { problems: edgeFunctionProblems },
-    runtime: "netlify-edge",
-    lifetime: "request",
-    startup: "request",
-    ownsProcess: false,
-    serverTarget: "browser",
-    entry: join(DIR, "netlify-edge.ts"),
-    runtimeEnv: join(DIR, "netlify-env.ts"),
-    publicDir: "public",
-    serveStatic: false,
-    features: row("- - S - - E -", "netlify"),
-    serverSourcemap: SERVER_MAPS_NONE,
-    limits: {
-      serverBytes: 20 * MIB,
-      measure: "gzip",
-      mapsCounted: true,
-      source: "https://docs.netlify.com/build/edge-functions/limits/",
-    },
-    finalize: finalizeNetlifyEdge,
-    deploy: NETLIFY_DEPLOY,
-    preview: "netlify dev --dir dist",
-  },
-  {
-    name: "cloudflare",
-    detect: [{ env: "WORKERS_CI" }],
-    storage: drivers("redis", "cloudflare-kv", "cloudflare-r2", "cloudflare-cache"),
-    schedule: true,
-    checks: { problems: cloudflareProblems, reads: { queue: true, queueBinding: true, ignoredSockets: true } },
-    runtime: "cloudflare",
-    lifetime: "request",
-    startup: "request",
-    ownsProcess: false,
-    serverTarget: "browser",
-    entry: join(DIR, "cloudflare.ts"),
-    runtimeEnv: join(DIR, "cloudflare-env.ts"),
-    publicDir: "public",
-    serveStatic: false,
-    features: row("S - S - - S S"),
-    serverSourcemap: SERVER_MAPS_ON,
-    limits: {
-      serverBytes: 64 * MIB,
-      measure: "raw",
-      mapsCounted: false,
-      source: "https://developers.cloudflare.com/workers/platform/limits/",
-    },
-    finalize: finalizeCloudflare,
-    deploy: WRANGLER_WORKER,
-    preview: "bunx wrangler dev --config .output/wrangler.json",
-  },
-  {
-    name: "cloudflare-pages",
-    detect: [{ env: "CF_PAGES" }],
-    storage: drivers("redis", "cloudflare-kv", "cloudflare-r2", "cloudflare-cache"),
-    schedule: false,
-    checks: {
-      scheduledTasks:
-        'scheduledTasks is not supported on the "cloudflare-pages" preset: Pages has no cron triggers; use the cloudflare preset',
-      lateProblems: cloudflarePagesProblems,
-    },
-    runtime: "cloudflare",
-    lifetime: "request",
-    startup: "request",
-    ownsProcess: false,
-    serverTarget: "browser",
-    entry: join(DIR, "cloudflare-pages.ts"),
-    runtimeEnv: join(DIR, "cloudflare-env.ts"),
-    publicDir: "public",
-    serveStatic: false,
-    features: row("- - S - - S -"),
-    serverSourcemap: SERVER_MAPS_OFF,
-    finalize: finalizeCloudflarePages,
-    deploy: WRANGLER_PAGES,
-    preview: "bunx wrangler pages dev .output/public",
-  },
-  {
-    name: "cloudflare-pages-static",
-    detect: [],
-    storage: [],
-    schedule: false,
-    checks: NO_CHECKS,
-    runtime: "static",
-    lifetime: "process",
-    startup: "load",
-    ownsProcess: false,
-    serverTarget: "bun",
-    entry: FETCH_ENTRY,
-    publicDir: "public",
-    serveStatic: false,
-    prerender: { crawl: true },
-    features: STATIC,
-    serverSourcemap: SERVER_MAPS_NONE,
-    finalize: finalizeCloudflarePagesStatic,
-    deploy: WRANGLER_PAGES,
-    preview: "bunx wrangler pages dev .output/public",
-  },
-  {
-    name: "cloudflare-static",
-    detect: [],
-    storage: [],
-    schedule: false,
-    checks: NO_CHECKS,
-    runtime: "static",
-    lifetime: "process",
-    startup: "load",
-    ownsProcess: false,
-    serverTarget: "bun",
-    entry: FETCH_ENTRY,
-    publicDir: "public",
-    serveStatic: false,
-    prerender: { crawl: true },
-    features: STATIC,
-    serverSourcemap: SERVER_MAPS_NONE,
-    finalize: finalizeCloudflareStatic,
-    deploy: WRANGLER_WORKER,
-    preview: "bunx wrangler dev --config .output/wrangler.json",
-  },
-  {
-    name: "standard",
-    detect: [],
-    storage: [],
-    schedule: false,
-    checks: { previewRun: "default" },
-    runtime: "standard",
-    lifetime: "process",
-    startup: "request",
-    ownsProcess: false,
-    serverTarget: "browser",
-    entry: join(DIR, "standard.ts"),
-    publicDir: "public",
-    serveStatic: false,
-    features: EMBEDDED,
-    serverSourcemap: SERVER_MAPS_OFF,
-    preview: "hamur preview",
-  },
-  {
-    name: "node-middleware",
-    detect: [],
-    storage: [],
-    schedule: false,
-    checks: {
-      previewRun: "namespace",
-      runOnStart:
-        'tasks.runOnStart is not supported on the "node-middleware" preset: the host starts the process; call the task from the host',
-    },
-    runtime: "node-middleware",
-    lifetime: "process",
-    startup: "request",
-    ownsProcess: false,
-    serverTarget: "node",
-    entry: join(DIR, "node-middleware.ts"),
-    publicDir: "public",
-    serveStatic: false,
-    features: EMBEDDED,
-    serverSourcemap: SERVER_MAPS_OFF,
-    preview: "hamur preview",
-  },
-  {
-    name: "aws-lambda",
-    detect: [],
-    storage: [],
-    schedule: false,
-    checks: NO_CHECKS,
-    runtime: "aws-lambda",
-    lifetime: "request",
-    startup: "request",
-    ownsProcess: false,
-    serverTarget: "node",
-    entry: join(DIR, "aws-lambda.ts"),
-    publicDir: "public",
-    serveStatic: false,
-    features: AWS_LAMBDA,
-    serverSourcemap: SERVER_MAPS_OFF,
-    limits: {
-      serverBytes: 250 * MIB,
-      measure: "raw",
-      mapsCounted: true,
-      source: "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
-    },
-    finalize: finalizeAwsLambda,
-  },
-  {
-    name: "lambda-edge",
-    detect: [],
-    storage: [],
-    schedule: false,
-    checks: { problems: edgeFunctionProblems },
-    runtime: "lambda-edge",
-    lifetime: "request",
-    startup: "request",
-    ownsProcess: false,
-    serverTarget: "browser",
-    entry: join(DIR, "lambda-edge.ts"),
-    publicDir: "public",
-    serveStatic: false,
-    features: row("- - - - - - -"),
-    serverSourcemap: SERVER_MAPS_OFF,
-    limits: {
-      serverBytes: 50 * MIB,
-      measure: "gzip",
-      mapsCounted: true,
-      source: "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
-    },
-    finalize: finalizeLambdaEdge,
-  },
-  {
-    name: "aws-amplify",
-    detect: [{ env: "AWS_APP_ID" }],
-    storage: [],
-    schedule: false,
-    checks: NO_CHECKS,
-    runtime: "aws-amplify",
-    lifetime: "process",
-    startup: "load",
-    ownsProcess: true,
-    serverTarget: "node",
-    entry: join(DIR, "node.ts"),
-    publicDir: "public",
-    serveStatic: true,
-    features: AUTOSCALED,
-    serverSourcemap: SERVER_MAPS_OFF,
-    limits: {
-      serverBytes: 220 * MIB,
-      measure: "raw",
-      mapsCounted: true,
-      source: "https://docs.aws.amazon.com/amplify/hosting/userguide/ssr-deployment-specification.html",
-    },
-    finalize: finalizeAwsAmplify,
-  },
-  {
-    name: "azure-swa",
-    detect: [{ env: "INPUT_AZURE_STATIC_WEB_APPS_API_TOKEN" }],
-    storage: [],
-    schedule: false,
-    checks: NO_CHECKS,
-    runtime: "azure",
-    lifetime: "request",
-    startup: "request",
-    ownsProcess: false,
-    serverTarget: "node",
-    entry: join(DIR, "azure.ts"),
-    publicDir: "public",
-    serveStatic: false,
-    features: row("- - - - - S -"),
-    serverSourcemap: SERVER_MAPS_OFF,
-    finalize: finalizeAzureSwa,
-    deploy: SWA_DEPLOY,
-    preview: "npx @azure/static-web-apps-cli start .output/public --api-location .output/server",
-  },
-  {
-    name: "azure-functions",
-    detect: [],
-    storage: [],
-    schedule: false,
-    checks: NO_CHECKS,
-    runtime: "azure",
-    lifetime: "request",
-    startup: "request",
-    ownsProcess: false,
-    serverTarget: "node",
-    entry: join(DIR, "azure.ts"),
-    publicDir: "public",
-    serveStatic: false,
-    features: row("- - E - - S -"),
-    serverSourcemap: SERVER_MAPS_OFF,
-    finalize: finalizeAzureFunctions,
-    preview: "cd .output/server && func start",
-  },
-  {
-    name: "edgeone-pages",
-    detect: [{ env: "EO_PAGES_CI" }],
-    storage: [],
-    schedule: false,
-    checks: NO_CHECKS,
-    runtime: "edgeone-pages",
-    lifetime: "request",
-    startup: "request",
-    ownsProcess: false,
-    serverTarget: "node",
-    entry: join(DIR, "edgeone.ts"),
-    publicDir: "public",
-    serveStatic: false,
-    features: UNVERIFIED,
-    serverSourcemap: SERVER_MAPS_NONE,
-    finalize: finalizeEdgeOnePages,
-  },
-  {
-    name: "zeabur",
-    detect: [{ env: "ZEABUR" }],
-    storage: [],
-    schedule: false,
-    checks: NO_CHECKS,
-    runtime: "zeabur",
-    lifetime: "request",
-    startup: "request",
-    ownsProcess: false,
-    serverTarget: "node",
-    entry: join(DIR, "zeabur.ts"),
-    publicDir: "public",
-    serveStatic: false,
-    features: UNVERIFIED,
-    serverSourcemap: SERVER_MAPS_NONE,
-    finalize: finalizeZeabur,
-  },
-  {
-    name: "zeabur-static",
-    detect: [],
-    storage: [],
-    schedule: false,
-    checks: NO_CHECKS,
-    runtime: "static",
-    lifetime: "process",
-    startup: "load",
-    ownsProcess: false,
-    serverTarget: "bun",
-    entry: FETCH_ENTRY,
-    publicDir: "public",
-    serveStatic: false,
-    prerender: { crawl: true },
-    features: STATIC,
-    serverSourcemap: SERVER_MAPS_NONE,
-    finalize: finalizeZeaburStatic,
-    preview: "npx serve .zeabur/output/static",
-  },
-  {
-    name: "stormkit",
-    detect: [{ env: "STORMKIT" }],
-    storage: [],
-    schedule: false,
-    checks: NO_CHECKS,
-    runtime: "stormkit",
-    lifetime: "request",
-    startup: "request",
-    ownsProcess: false,
-    serverTarget: "node",
-    entry: join(DIR, "stormkit.ts"),
-    publicDir: "public",
-    serveStatic: false,
-    features: UNVERIFIED,
-    serverSourcemap: SERVER_MAPS_NONE,
-    finalize: finalizeStormkit,
-  },
-  {
-    name: "zephyr",
-    detect: [{ env: "ZEPHYR_*" }],
-    storage: [],
-    schedule: false,
-    checks: NO_CHECKS,
-    runtime: "zephyr",
-    lifetime: "process",
-    startup: "request",
-    ownsProcess: false,
-    serverTarget: "browser",
-    entry: join(DIR, "standard.ts"),
-    publicDir: "public",
-    serveStatic: false,
-    features: UNVERIFIED,
-    serverSourcemap: SERVER_MAPS_OFF,
-  },
-  {
-    name: "firebase-app-hosting",
-    detect: [{ env: "FIREBASE_APP_HOSTING", before: "edgeone-pages" }],
-    storage: [],
-    schedule: false,
-    checks: NO_CHECKS,
-    runtime: "node",
-    lifetime: "process",
-    startup: "load",
-    ownsProcess: true,
-    serverTarget: "node",
-    entry: join(DIR, "node.ts"),
-    publicDir: "public",
-    serveStatic: true,
-    features: AUTOSCALED,
-    serverSourcemap: SERVER_MAPS_OFF,
-    finalize: finalizeFirebaseAppHosting,
-    preview: "hamur preview",
-  },
-  {
-    name: "iis-node",
-    detect: [],
-    storage: [],
-    schedule: false,
-    checks: NO_CHECKS,
-    runtime: "node",
-    lifetime: "process",
-    startup: "load",
-    ownsProcess: true,
-    serverTarget: "node",
-    entry: join(DIR, "node.ts"),
-    publicDir: "public",
-    serveStatic: true,
-    features: NODE_HOST,
-    serverSourcemap: SERVER_MAPS_OFF,
-    finalize: finalizeIisNode,
-    preview: "hamur preview",
-  },
-  {
-    name: "iis-handler",
-    detect: [],
-    storage: [],
-    schedule: false,
-    checks: NO_CHECKS,
-    runtime: "node",
-    lifetime: "process",
-    startup: "load",
-    ownsProcess: true,
-    serverTarget: "node",
-    entry: join(DIR, "node.ts"),
-    publicDir: "public",
-    serveStatic: true,
-    features: NODE_HOST,
-    serverSourcemap: SERVER_MAPS_OFF,
-    finalize: finalizeIisHandler,
-    preview: "hamur preview",
-  },
-  {
-    name: "github-pages",
-    detect: [{ env: "GITHUB_PAGES", also: "GITHUB_ACTIONS" }],
-    storage: [],
-    schedule: false,
-    checks: NO_CHECKS,
-    runtime: "static",
-    lifetime: "process",
-    startup: "load",
-    ownsProcess: false,
-    serverTarget: "bun",
-    entry: FETCH_ENTRY,
-    publicDir: "public",
-    serveStatic: false,
-    prerender: { crawl: true },
-    features: STATIC,
-    serverSourcemap: SERVER_MAPS_NONE,
-    finalize: finalizeGithubPages,
-  },
-  {
-    name: "gitlab-pages",
-    detect: [],
-    storage: [],
-    schedule: false,
-    checks: NO_CHECKS,
-    runtime: "static",
-    lifetime: "process",
-    startup: "load",
-    ownsProcess: false,
-    serverTarget: "bun",
-    entry: FETCH_ENTRY,
-    publicDir: "public",
-    serveStatic: false,
-    prerender: { crawl: true },
-    features: STATIC,
-    serverSourcemap: SERVER_MAPS_NONE,
-    finalize: finalizeGitlabPages,
-  },
-  {
-    name: "bun-compile",
-    detect: [],
-    storage: [],
-    schedule: false,
-    checks: {
-      password: "bun",
-      reads: { tls: true, protocols: true },
-      bytecode: true,
-      buildProblems: bunCompileProblems,
-      previewRun: "executable",
-    },
-    runtime: "bun",
-    lifetime: "process",
-    startup: "load",
-    ownsProcess: true,
-    serverTarget: "bun",
-    entry: join(DIR, "bun-compile.ts"),
-    publicDir: "public",
-    serveStatic: true,
-    features: BUN,
-    serverSourcemap: SERVER_MAPS_NONE,
-    finalize: finalizeBunCompile,
-    preview: ".output/app",
-  },
+  bunRow,
+  nodeRow,
+  staticRow,
+  vercelRow,
+  vercelStaticRow,
+  netlifyRow,
+  netlifyStaticRow,
+  netlifyEdgeRow,
+  cloudflareRow,
+  cloudflarePagesRow,
+  cloudflarePagesStaticRow,
+  cloudflareStaticRow,
+  standardRow,
+  nodeMiddlewareRow,
+  awsLambdaRow,
+  lambdaEdgeRow,
+  awsAmplifyRow,
+  azureSwaRow,
+  azureFunctionsRow,
+  edgeonePagesRow,
+  zeaburRow,
+  zeaburStaticRow,
+  stormkitRow,
+  zephyrRow,
+  firebaseAppHostingRow,
+  iisNodeRow,
+  iisHandlerRow,
+  githubPagesRow,
+  gitlabPagesRow,
+  bunCompileRow,
 ]
-
-/** The built-in presets, each checked by `definePreset` as a third-party one is. */
 /** What a built-in preset states for `checkPreset`, the password entry and `hamur preview`; empty for a name no row has. */
 export const checksOf = (name: string): PresetChecks => BUILT_IN.find((row) => row.name === name)?.checks ?? NO_CHECKS
 

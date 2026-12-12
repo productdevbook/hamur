@@ -1,3 +1,5 @@
+import type { ChunkGraph } from "./preload.ts"
+
 /** A held click and the absolute URL of its link, as `HeldClicks.stop()` returns it. */
 interface Held {
   click: MouseEvent
@@ -22,7 +24,10 @@ export interface StartFunction {
  * (`decideIntercept` without the page probe), with `rootId` only inside that root. A click is decided at `window` in the
  * bubble phase, after the app's handlers on the document and on `window` ran. After `load`, once the browser is idle, it adds a
  * `modulepreload` for each of `prefetch` the document does not link yet, with `crossOrigin`, its `integrity` and the script's nonce,
- * unless the start began or the reader saves data (`canAutoPrefetch`'s rule). The build writes this function's text, minified, into the
+ * unless the start began or the reader saves data (`canAutoPrefetch`'s rule). With `graph`, the chunk graph's URL, it then imports the
+ * graph and adds one, in one task, for each chunk the names in the script's `data-hamur-render` (a JSON array) reach through static and
+ * render imports, in the order `__hamur_render` links them and with the `integrity` the import map lists: the levels of the page on
+ * screen, which its first navigation renders again. A failed import adds none. The build writes this function's text, minified, into the
  * document; it reads nothing outside itself.
  */
 export function startTrigger(
@@ -31,7 +36,8 @@ export function startTrigger(
   baseURL: string,
   rootId?: string | null,
   prefetch: PrefetchFile[] = [],
-  crossOrigin?: string,
+  crossOrigin?: string | null,
+  graph?: string | null,
 ): void {
   const types = ["pointerover", "focusin", "click"]
   const base = baseURL.replace(/\/+$/, "")
@@ -123,23 +129,74 @@ export function startTrigger(
     (typeof matchMedia === "function" && matchMedia("(prefers-reduced-data: reduce)").matches)
   )
     return
-  const nonce = document.currentScript?.nonce
+  const script = document.currentScript
+  const nonce = script?.nonce
+  let keys: string[] = []
+  try {
+    const listed: unknown = JSON.parse(script?.getAttribute?.("data-hamur-render") ?? "[]")
+    if (Array.isArray(listed)) keys = listed.filter((key): key is string => typeof key === "string")
+  } catch {}
   const preload = () => {
     if (started) return
     const linked = new Set(
       Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]'), (link) => link.href),
     )
-    for (const file of prefetch) {
+    const add = ({ url, integrity }: PrefetchFile) => {
       const link = document.createElement("link")
       link.rel = "modulepreload"
-      link.href = file.url
-      if (linked.has(link.href)) continue
+      link.href = url
+      if (linked.has(link.href)) return
       linked.add(link.href)
       if (crossOrigin) link.setAttribute("crossorigin", crossOrigin)
-      if (file.integrity) link.integrity = file.integrity
+      if (integrity) link.integrity = integrity
       if (nonce) link.nonce = nonce
       document.head.appendChild(link)
     }
+    for (const file of prefetch) add(file)
+    if (!graph || !keys.length) return
+    import(graph).then(
+      ({ default: chunks }: { default: ChunkGraph }) => {
+        const integrity: Record<string, string> = {}
+        for (const map of Array.from(document.querySelectorAll('script[type="importmap"]'))) {
+          try {
+            const listed = (JSON.parse(map.textContent ?? "{}") as { integrity?: Record<string, string> }).integrity
+            for (const url in listed) integrity[url] ??= listed[url]!
+          } catch {}
+        }
+        const { keys: chunkKeys, render = {}, routes = {} } = chunks
+        const mark = graph.indexOf("?")
+        const query = mark < 0 ? "" : graph.slice(mark)
+        const path = mark < 0 ? graph : graph.slice(0, mark)
+        const folder = path.slice(0, path.lastIndexOf("/") + 1)
+        const edgesOf = (at: number): number[] => [...(chunks.imports[at] ?? []), ...(render[String(at)] ?? [])]
+        const rendered = new Set<number>()
+        const entryAt = chunkKeys.at(-1) === "entry" ? [chunkKeys.length - 1] : []
+        for (const name of [...entryAt, ...keys]) {
+          const root = typeof name === "number" ? name : Object.hasOwn(routes, name) ? routes[name] : undefined
+          if (root === undefined || rendered.has(root)) continue
+          rendered.add(root)
+          const stack: Array<[number, number]> = [[root, 0]]
+          while (stack.length) {
+            const top = stack[stack.length - 1]!
+            const [at, next] = top
+            const edges = edgesOf(at)
+            if (next < edges.length) {
+              top[1]++
+              const to = edges[next]!
+              if (to === root || rendered.has(to)) continue
+              rendered.add(to)
+              stack.push([to, 0])
+            } else {
+              stack.pop()
+              if (chunkKeys[at] === "entry") continue
+              const url = `${folder}${chunks.files[at]}.js${query}`
+              add(integrity[url] ? { url, integrity: integrity[url] } : { url })
+            }
+          }
+        }
+      },
+      () => {},
+    )
   }
   const idle = () => {
     if (typeof requestIdleCallback === "function") requestIdleCallback(preload, { timeout: 3000 })

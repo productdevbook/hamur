@@ -25,6 +25,7 @@ let linked: FakeLink[] = []
 let appended: FakeLink[] = []
 let idles: Array<{ run: () => void; timeout?: number }> = []
 let doc: { readyState: string }
+let importMapText = ""
 
 interface FakeLink {
   rel: string
@@ -33,6 +34,7 @@ interface FakeLink {
   nonce: string
   attributes: Record<string, string>
   setAttribute(name: string, value: string): void
+  getAttribute(name: string): string | null
 }
 
 function fakeLink(href = ""): FakeLink {
@@ -50,6 +52,9 @@ function fakeLink(href = ""): FakeLink {
     attributes: {},
     setAttribute(name, value) {
       this.attributes[name] = value
+    },
+    getAttribute(name) {
+      return name === "href" ? resolved : (this.attributes[name] ?? null)
     },
   }
 }
@@ -73,6 +78,7 @@ beforeEach(() => {
   linked = []
   appended = []
   idles = []
+  importMapText = ""
   dir = mkdtempSync(join(tmpdir(), "hamur-start-trigger-"))
   const fakes: Record<string, unknown> = {
     location: {
@@ -85,10 +91,19 @@ beforeEach(() => {
       ...eventTarget("document"),
       readyState: "loading",
       currentScript: { nonce: "n0nce" },
-      head: { appendChild: (link: FakeLink) => void appended.push(link) },
+      head: {
+        appendChild: (link: FakeLink) => void appended.push(link),
+        append: (link: FakeLink) => void appended.push(link),
+      },
       createElement: () => fakeLink(),
+      querySelector: (selector: string) =>
+        selector === 'script[type="importmap"]' && importMapText ? { textContent: importMapText } : null,
       querySelectorAll: (selector: string) =>
-        selector === 'link[rel="modulepreload"]' ? [...linked, ...appended] : [],
+        selector === 'link[rel="modulepreload"]'
+          ? [...linked, ...appended]
+          : selector === 'script[type="importmap"]' && importMapText
+            ? [{ textContent: importMapText }]
+            : [],
     } as { readyState: string }),
     window: eventTarget("window"),
     navigator: {},
@@ -111,6 +126,8 @@ afterEach(() => {
   delete holder[NAME]
   delete holder.__startTriggerLoads
   delete holder.__startTriggerSettle
+  delete holder.__renderProbe
+  for (const name of ["_preload", "_import", "_prefetch", "_render"]) delete holder[`__hamur${name}`]
   rmSync(dir, { recursive: true, force: true })
 })
 
@@ -412,7 +429,9 @@ test("nothing is preloaded once a hover began the start", async () => {
   await finish(settle, startOf())
 })
 
-test("nothing is preloaded under saveData, a 2g effectiveType, prefers-reduced-data: reduce or with an empty list", () => {
+test("nothing is preloaded under saveData, a 2g effectiveType, prefers-reduced-data: reduce or with an empty list, the render closure neither", () => {
+  const graph = graphFile()
+  render(["guide"])
   const cases: Array<() => void> = [
     () => (holder.navigator = { connection: { saveData: true } }),
     () => (holder.navigator = { connection: { effectiveType: "slow-2g" } }),
@@ -423,12 +442,122 @@ test("nothing is preloaded under saveData, a 2g effectiveType, prefers-reduced-d
     holder.navigator = {}
     holder.matchMedia = undefined
     set()
-    startTrigger(NAME, entry().url, "/docs/", null, FILES)
+    startTrigger(NAME, entry().url, "/docs/", null, [...FILES, { url: graph }], null, graph)
   }
   holder.navigator = { connection: { effectiveType: "4g", saveData: false } }
   holder.matchMedia = () => ({ matches: false })
-  startTrigger(NAME, entry().url, "/docs/", null, [])
+  startTrigger(NAME, entry().url, "/docs/", null, [], null, graph)
   load()
   expect(idles).toEqual([])
   expect(appended).toEqual([])
+})
+
+/** A chunk graph module and its chunks, each of which sets a probe when evaluated: `a` imports `b` statically and renders `c`, `c` imports
+ * `b`, the route `guide` is `a`, `layout:docs` is `d`, `x` is a route of another page, and the entry, last, renders `e`. */
+function graphFile(): string {
+  const graph = {
+    keys: ["a", "b", "c", "d", "e", "x", "entry"],
+    imports: [[1], [], [1], [], [], [], []],
+    dynamic: {},
+    render: { "0": [2], "6": [4] },
+    routes: { guide: 0, "layout:docs": 3, other: 5 },
+    files: ["fa", "fb", "fc", "fd", "fe", "fx", "fentry"],
+    styles: [],
+    css: {},
+  }
+  for (const file of graph.files) writeFileSync(join(dir, `${file}.js`), "globalThis.__renderProbe = 1;\n")
+  writeFileSync(join(dir, "graph.js"), `export default ${JSON.stringify(graph)};\n`)
+  return pathToFileURL(join(dir, "graph.js")).href
+}
+
+/** The trigger's tag carries `value` as its `data-hamur-render`, or no attribute. */
+const render = (value?: unknown) => {
+  ;(doc as unknown as { currentScript: unknown }).currentScript = {
+    nonce: "n0nce",
+    getAttribute: (name: string) =>
+      name === "data-hamur-render" && value !== undefined ? JSON.stringify(value) : null,
+  }
+}
+
+/** Runs the idle callback and waits for the graph's import and walk to settle. */
+async function idleWalk(): Promise<void> {
+  load()
+  for (const idle of idles) idle.run()
+  await Bun.sleep(30)
+}
+
+test("at idle the graph is imported and its chunks are linked in __hamur_render's order, with the import map's integrity, the nonce and crossorigin; none is evaluated", async () => {
+  const graph = graphFile()
+  const folder = graph.slice(0, graph.lastIndexOf("/") + 1)
+  importMapText = JSON.stringify({ imports: {}, integrity: { [`${folder}fc.js`]: "sha384-Yw==" } })
+  const names = ["guide", "app:root", "layout:docs", "missing"]
+  render(names)
+  startTrigger(NAME, entry().url, "/docs/", null, [{ url: graph }], "anonymous", graph)
+  await idleWalk()
+  const trigger = appended.map((link) => link.href)
+  expect(trigger[0]).toBe(graph)
+  const walked = appended.slice(1)
+  expect(walked.map((link) => link.href.slice(folder.length))).toEqual(["fe.js", "fb.js", "fc.js", "fa.js", "fd.js"])
+  for (const link of walked) {
+    expect(link.rel).toBe("modulepreload")
+    expect(link.nonce).toBe("n0nce")
+    expect(link.attributes.crossorigin).toBe("anonymous")
+    expect(link.integrity).toBe(link.href.endsWith("fc.js") ? "sha384-Yw==" : "")
+  }
+  expect(holder.__renderProbe).toBeUndefined()
+
+  appended = []
+  const { installPreload } = await import("./preload.ts")
+  installPreload(graph, "anonymous", (specifier) => import(specifier), true)
+  ;(holder.__hamur_render as (names: string[]) => void)(names)
+  while (appended.length < walked.length) await Bun.sleep(1)
+  expect(appended.map((link) => link.href)).toEqual(trigger.slice(1))
+})
+
+test("the render walk links nothing without the attribute or with a null graph, and a name the graph lacks adds nothing to the entry's slot", async () => {
+  const graph = graphFile()
+  const folder = graph.slice(0, graph.lastIndexOf("/") + 1)
+  startTrigger(NAME, entry().url, "/docs/", null, [{ url: graph }], null, graph)
+  render(["guide"])
+  startTrigger(NAME, entry().url, "/docs/", null, [{ url: graph }], null, null)
+  await idleWalk()
+  expect(new Set(appended.map((link) => link.href))).toEqual(new Set([graph]))
+  appended = []
+  idles = []
+  render(["missing"])
+  startTrigger(NAME, entry().url, "/docs/", null, [{ url: graph }], null, graph)
+  await idleWalk()
+  expect(appended.map((link) => link.href)).toEqual([graph, `${folder}fe.js`])
+})
+
+test("a failing graph import links nothing more and throws nothing", async () => {
+  render(["guide"])
+  const missing = pathToFileURL(join(dir, "missing-graph.js")).href
+  startTrigger(NAME, entry().url, "/docs/", null, [{ url: missing }], null, missing)
+  await idleWalk()
+  expect(appended.map((link) => link.href)).toEqual([missing])
+})
+
+test("a hover before the idle callback links neither the runtime nor the closure", async () => {
+  const graph = graphFile()
+  render(["guide"])
+  const { url, settle } = entry()
+  startTrigger(NAME, url, "/docs/", null, [{ url: graph }], null, graph)
+  fire("pointerover", anchor("/docs/guide"))
+  await idleWalk()
+  expect(appended).toEqual([])
+  await finish(settle, startOf())
+})
+
+test("a walk that began finishes when a hover starts the app while the graph loads", async () => {
+  const graph = graphFile()
+  render(["guide"])
+  const { url, settle } = entry()
+  startTrigger(NAME, url, "/docs/", null, [{ url: graph }], null, graph)
+  load()
+  for (const idle of idles) idle.run()
+  fire("pointerover", anchor("/docs/guide"))
+  await finish(settle, startOf())
+  await Bun.sleep(30)
+  expect(appended.length).toBe(5)
 })

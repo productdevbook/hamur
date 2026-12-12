@@ -524,6 +524,7 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
       ...(resumes(hamur) ? ["resumes: true"] : []),
       ...(startsOnEvent(hamur) ? [`startTrigger: ${q(startTriggerSource())}`] : []),
       ...(startsOnEvent(hamur) && hamur.entryImports?.length ? [`entryImports: ${q(hamur.entryImports)}`] : []),
+      ...(startsOnEvent(hamur) && adapter.renderImports ? ["renderPreload: true"] : []),
       ...(resumes(hamur) ? [`earlyImport: ${q(earlyImportSource())}`] : []),
       `resourceInfo: ${q(resourceInfo(options.rootDir))}`,
     ])});`,
