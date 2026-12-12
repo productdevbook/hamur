@@ -5242,6 +5242,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'emoji-picker',
   'agent-avatar',
   'spotlight',
   'popconfirm',
@@ -5251,7 +5252,6 @@ export const newComponents = new Set([
   'skip-nav-link',
   'visually-hidden',
   'overflow-list',
-  'infinite-scroll',
 ])
 
 /** `0` -> `01` */
