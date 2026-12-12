@@ -488,9 +488,9 @@ Default: `{ name: "app" }`.
 
 ### `build.bytecode`
 
-Default: `false`.
+Default: `true` on the `bun-compile` preset, `false` on every other preset.
 
-- `boolean`: with the `bun-compile` preset, the executable carries Bun bytecode of the server, which Bun writes for ESM only into a compiled executable. Any other preset fails: `build.bytecode needs the bun-compile preset: Bun writes ESM bytecode only into a compiled executable`.
+- `boolean`: with the `bun-compile` preset, the executable carries Bun bytecode of the server, which Bun writes for ESM only into a compiled executable; `false` builds it without. `true` on any other preset fails: `build.bytecode needs the bun-compile preset: Bun writes ESM bytecode only into a compiled executable`; `false` is accepted. A failed build with bytecode on fails with Bun's message and `; set build.bytecode to false to build the executable without bytecode`.
 - See [Bun executable](/deploy/presets/bun-compile).
 
 ### `build.traceInclude`
@@ -568,6 +568,14 @@ Drops whitespace that cannot show from the document shell and from an html app's
 Default: `false`.
 
 `//# allFunctionsCalledOnLoad` on the entry, layout and page chunks. See [Build output](/build-output#buildcompilehints).
+
+### `build.sourcemap`
+
+Default: unset (`"linked"` in `hamur dev`).
+
+- `"none"`, `"linked"` or `"external"` covers the client and the server bundle with their sources; `{ client?, server?, serverSources? }` sets each side.
+- `client` defaults to `"none"`. `server` defaults to `"linked"` on `bun` and `cloudflare` and `"none"` on the other presets. `serverSources` defaults to `false`, which writes every `sourcesContent` entry of a server map as `null`.
+- A server map asked for on a preset that deploys none is not written, with `HAMUR_W2124`. See [Build output](/build-output#buildsourcemap).
 
 ### `build.sourcemapIgnoreList`
 

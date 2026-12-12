@@ -2,18 +2,11 @@ import type { ResolvedConfig, HamurConfig } from "./types.ts"
 
 /** The keys whose default depends on something other than the config (the preset, the CLI), so a reader asks if the user set them. */
 export type ExplicitKey =
-  | "prerender.crawl"
-  | "prerender.errorPages"
-  | "build.sourcemap"
-  | "devServer.port"
-  | "server.tracing"
-  | "site.env"
-  | "site.indexable"
+  "prerender.crawl" | "prerender.errorPages" | "devServer.port" | "server.tracing" | "site.env" | "site.indexable"
 
 const KEYS: readonly ExplicitKey[] = [
   "prerender.crawl",
   "prerender.errorPages",
-  "build.sourcemap",
   "devServer.port",
   "server.tracing",
   "site.env",

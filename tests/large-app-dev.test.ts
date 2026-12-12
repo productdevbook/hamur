@@ -10,6 +10,7 @@ import { cliEnv } from "./utils/cli-env.ts"
 import { clientBundle } from "./utils/dev.ts"
 import { freePort } from "./utils/ports.ts"
 import { track } from "./utils/processes.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CHECK_SIZE = 600
 const REPO = join(import.meta.dir, "..")
@@ -73,8 +74,7 @@ for (const framework of ["react", "vue"] as const) {
     }, TIMEOUT)
 
     afterAll(async () => {
-      child?.kill("SIGTERM")
-      await child?.exited
+      if (child) await stopProcess(child)
       await rm(root, { recursive: true, force: true })
     })
 

@@ -5354,6 +5354,13 @@ export const DIAGNOSTICS = {
       "Wrangler uploads the source maps of the Worker beside it, and Cloudflare refuses a version whose maps are over 60 MiB encoded or 15 MiB gzipped. The server build wrote maps past that, so the cloudflare preset writes `upload_source_maps: false` into `.output/wrangler.json`; the Worker deploys and its stack traces name the bundle instead of the source.",
     fix: 'Make the server bundle smaller, set `build.sourcemap` to `"none"`, or set `upload_source_maps` in your own wrangler config, which the build keeps as written.',
   },
+  HAMUR_W2124: {
+    title: "Server source maps are asked for on a preset that deploys none",
+    messages: ["<setting> is <value>, but the <preset> preset deploys no server source maps; none are written"],
+    cause:
+      "`build.sourcemap.server` (or `serverSources`, or a `build.sourcemap` string) asks for server source maps, and the preset's deployed output cannot hold them: its copy of the server leaves them out, or it deploys no server. The build writes none.",
+    fix: 'Remove `build.sourcemap.server` for this preset, or set it to `"none"`. To publish the client maps alone, set `build.sourcemap` to `{ client: "linked" }`.',
+  },
   HAMUR_W3001: {
     title: "A page's transition meta is not a value Hamur reads",
     messages: [
@@ -5896,6 +5903,16 @@ export const DIAGNOSTICS = {
     cause:
       "The `inputSchema` of `defineTool` is a Standard Schema without `~standard.jsonSchema`, so Hamur cannot tell the browser the tool's input.",
     fix: "Use a schema library that implements Standard JSON Schema, or write the JSON Schema by hand.",
+  },
+  HAMUR_E3075: {
+    title: 'An island the server bundle holds only for on="only" is rendered otherwise',
+    messages: [
+      'Island <name> has no code in the server bundle, because every use of it the build read has on="only"; it was rendered with on="<trigger>". Render it with on="only", or import it in the file that renders it with another directive',
+      'Island <name> has no code in the server bundle, because every use of it the build read has on="only"; it was rendered as a component. Render it with on="only", or import it in the file that renders it with another directive',
+    ],
+    cause:
+      'Every use of the island in the files that import it has the literal `on="only"`, so the server bundle holds its key and library, not its code. A value that reached `Island` another way, such as a wrapper that renders the component it is given, asked the server to render it.',
+    fix: 'Render the island with `on="only"`, or import it in the file that renders it with another directive, so the build keeps its code.',
   },
   HAMUR_E4001: {
     title: "A React hook or component of Hamur is used outside a Hamur app",

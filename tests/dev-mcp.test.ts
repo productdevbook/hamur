@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { createDevServer } from "../packages/hamur/src/kit/index.ts"
 import type { HamurServer } from "../packages/hamur/src/kit/programmatic.ts"
 import { linkPackages } from "./utils/app.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const roots: string[] = []
@@ -12,8 +13,7 @@ const procs: Bun.Subprocess[] = []
 
 afterEach(async () => {
   for (const proc of procs.splice(0)) {
-    proc.kill("SIGTERM")
-    await proc.exited
+    await stopProcess(proc)
   }
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
 })

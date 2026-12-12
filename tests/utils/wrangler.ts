@@ -1,7 +1,7 @@
 import { join } from "node:path"
 import type { ServedOutput } from "./app.ts"
 import { freePort } from "./ports.ts"
-import { track } from "./processes.ts"
+import { stopProcess, track } from "./processes.ts"
 
 /** The directory of an installed `wrangler`; CI installs one outside the repository. */
 export const WRANGLER = process.env.HAMUR_TEST_WRANGLER
@@ -22,10 +22,12 @@ export async function serveWrangler(
     Bun.spawn(["node", script, ...command, "--port", String(port), "--ip", "127.0.0.1"], {
       cwd: root,
       stdin: "ignore",
+      detached: true,
       stdout: "pipe",
       stderr: "pipe",
       env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" },
     }),
+    true,
   )
   let log = ""
   for (const stream of [child.stdout, child.stderr])
@@ -33,10 +35,7 @@ export async function serveWrangler(
       const decoder = new TextDecoder()
       for await (const chunk of stream) log += decoder.decode(chunk)
     })()
-  const stop = async () => {
-    child.kill()
-    await child.exited
-  }
+  const stop = () => stopProcess(child)
   const origin = `http://127.0.0.1:${port}`
   for (const deadline = Date.now() + 90_000; Date.now() < deadline; await Bun.sleep(250))
     if (

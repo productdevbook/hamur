@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test"
 import { copyFile, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -18,7 +18,7 @@ const FILES = {
 }
 
 const config = (extra = "") => `export default { framework: "fake", preset: "bun-compile"${extra} };`
-const COMPRESSED = `, build: { compressPublic: true }`
+const COMPRESSED = `, build: { compressPublic: true, bytecode: false }`
 const make = (files: Record<string, string>, extra = "") => createApp(files, config(extra))
 
 interface Answer {
@@ -150,35 +150,65 @@ describe("the bun-compile preset", () => {
 describe("build.bytecode", () => {
   const app = { "app/pages/index.ts": `export default () => "x";` }
 
-  test("the compile build carries bytecode: true and an ESM format only when it is on", async () => {
-    const on = await make(app, `, build: { bytecode: true }`)
-    const off = await make(app)
-    const withBytecode = compileBuildOptions((await createContext({ rootDir: on.root })).options, "entry.mjs")
-    const without = compileBuildOptions((await createContext({ rootDir: off.root })).options, "entry.mjs")
-    expect(withBytecode).toMatchObject({ bytecode: true, format: "esm", target: "bun" })
-    expect(withBytecode.compile).toBeTruthy()
-    expect(without).not.toHaveProperty("bytecode")
+  test("the compile build carries bytecode: true unless the key is false, with an ESM format", async () => {
+    const options = async (extra = "") =>
+      compileBuildOptions((await createContext({ rootDir: (await make(app, extra)).root })).options, "entry.mjs")
+    for (const extra of ["", `, build: { bytecode: true }`]) {
+      const withBytecode = await options(extra)
+      expect(withBytecode).toMatchObject({ bytecode: true, format: "esm", target: "bun" })
+      expect(withBytecode.compile).toBeTruthy()
+    }
+    expect(await options(`, build: { bytecode: false }`)).not.toHaveProperty("bytecode")
   })
 
-  test("any other preset fails with the preset named", async () => {
+  test("only an explicit true fails on another preset, and false is accepted", async () => {
     for (const preset of ["bun", "node"]) {
-      const created = await createApp(
+      const failing = await createApp(
         app,
         `export default { framework: "fake", preset: "${preset}", build: { bytecode: true } };`,
       )
-      await expect(build(await createContext({ rootDir: created.root }))).rejects.toThrow(
+      await expect(build(await createContext({ rootDir: failing.root }))).rejects.toThrow(
         "build.bytecode needs the bun-compile preset: Bun writes ESM bytecode only into a compiled executable",
       )
+      for (const extra of ["", ", build: { bytecode: false }"]) {
+        const ok = await createApp(app, `export default { framework: "fake", preset: "${preset}"${extra} };`)
+        await build(await createContext({ rootDir: ok.root }))
+      }
     }
-  })
+  }, 120_000)
+
+  test("a failed compile build with bytecode on fails with Bun's message and the hint, without a retry", async () => {
+    const real = Bun.build.bind(Bun)
+    const compiles: Bun.BuildConfig[] = []
+    const spy = spyOn(Bun, "build").mockImplementation((config: Bun.BuildConfig) => {
+      if (!config.compile) return real(config)
+      compiles.push(config)
+      return Promise.reject(new Error("bytecode refused"))
+    })
+    try {
+      for (const extra of ["", `, build: { bytecode: true }`]) {
+        compiles.length = 0
+        const created = await make(app, extra)
+        await expect(build(await createContext({ rootDir: created.root }))).rejects.toThrow(
+          "bytecode refused; set build.bytecode to false to build the executable without bytecode",
+        )
+        expect(compiles).toHaveLength(1)
+      }
+      const off = await make(app, `, build: { bytecode: false }`)
+      const failure = await build(await createContext({ rootDir: off.root })).catch((error: Error) => error)
+      expect((failure as Error).message).toBe("bytecode refused")
+    } finally {
+      spy.mockRestore()
+    }
+  }, 120_000)
 
   test("a value that is not a boolean fails at load", async () => {
     const bad = await make(app, `, build: { bytecode: "yes" }`)
     await expect(createContext({ rootDir: bad.root })).rejects.toThrow('build.bytecode must be a boolean (got "yes")')
   })
 
-  test("the executable built with bytecode answers /", async () => {
-    const created = await make(FILES, `, build: { bytecode: true }`)
+  test("the executable built with the default bytecode answers /", async () => {
+    const created = await make(FILES)
     await build(await createContext({ rootDir: created.root }))
     const port = freePort()
     const started = performance.now()
@@ -217,6 +247,71 @@ describe("build.bytecode", () => {
       await created.cleanup()
     }
   }, 180_000)
+})
+
+describe("the default bytecode build", () => {
+  const home = `export default () => "<h1>home</h1>";`
+  const variants: Record<string, { files: Record<string, string>; extra: string }> = {
+    "a tasks entry": {
+      files: {
+        "app/pages/index.ts": home,
+        "server/tasks/ping.ts": `import { defineTask } from "hamur/server";\nexport default defineTask({ run: () => 1 });\n`,
+      },
+      extra: "",
+    },
+    "an import() of a route module": {
+      files: {
+        "app/pages/index.ts": home,
+        "app/pages/about.ts": `export default () => "about";`,
+        "/api/lazy": `export default async () => new Response((await import("../../app/pages/about.ts")).default())`,
+      },
+      extra: "",
+    },
+  }
+
+  for (const [name, { files, extra }] of Object.entries(variants)) {
+    test(`${name}: the executable copied alone answers /`, async () => {
+      const created = await make(files, extra)
+      const alone = await mkdtemp(join(tmpdir(), "hamur-bytecode-"))
+      await build(await createContext({ rootDir: created.root }))
+      await copyFile(join(created.root, ".output/app"), join(alone, "app"))
+      const port = freePort()
+      const child = track(
+        Bun.spawn([join(alone, "app")], {
+          cwd: alone,
+          env: { ...process.env, PORT: String(port), HOST: "127.0.0.1" },
+          stdout: "pipe",
+          stderr: "pipe",
+        }),
+      )
+      try {
+        const deadline = performance.now() + 30_000
+        for (;;) {
+          if (child.exitCode !== null)
+            throw new Error(`the executable exited with ${child.exitCode}:\n${await new Response(child.stderr).text()}`)
+          if (
+            await fetch(`http://127.0.0.1:${port}/`).then(
+              () => true,
+              () => false,
+            )
+          )
+            break
+          if (performance.now() > deadline) throw new Error("the executable did not answer within 30 s")
+          await Bun.sleep(10)
+        }
+        const response = await fetch(`http://127.0.0.1:${port}/`)
+        expect(response.status).toBe(200)
+        expect(await response.text()).toContain("<h1>home</h1>")
+        if (name.includes("import()"))
+          expect(await (await fetch(`http://127.0.0.1:${port}/api/lazy`)).text()).toBe("about")
+      } finally {
+        child.kill()
+        await child.exited
+        await rm(alone, { recursive: true, force: true })
+        await created.cleanup()
+      }
+    }, 180_000)
+  }
 })
 
 describe("bunCompile", () => {

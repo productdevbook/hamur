@@ -2539,3 +2539,35 @@ test("skewProtection.keep above 0 needs an app.buildAssetsDir below the root", (
     `skewProtection.keep needs an app.buildAssetsDir below the root, such as "/_hamur/" (got "")`,
   ])
 })
+
+test("build.sourcemap takes a mode or an object of the two sides and the server's sources", () => {
+  for (const sourcemap of [
+    "none",
+    "linked",
+    "external",
+    {},
+    { client: "linked", server: "none" },
+    { serverSources: true },
+  ])
+    expect(validateConfig({ build: { sourcemap } } as never)).toEqual([])
+})
+
+test("build.sourcemap names what it was given in each of its five problems", () => {
+  const problems = (sourcemap: unknown) => validateConfig({ build: { sourcemap } } as never)
+  expect(problems("inline")).toEqual([
+    'build.sourcemap must be "none", "linked", "external" or an object { client?, server?, serverSources? } (got "inline")',
+  ])
+  expect(problems({ client: "yes" })).toEqual([
+    'build.sourcemap.client must be "none", "linked" or "external" (got "yes")',
+  ])
+  expect(problems({ server: true })).toEqual([
+    'build.sourcemap.server must be "none", "linked" or "external" (got true)',
+  ])
+  expect(problems({ serverSources: "yes" })).toEqual(['build.sourcemap.serverSources must be a boolean (got "yes")'])
+  expect(problems({ serverr: "linked" })).toEqual([
+    'build.sourcemap has no key "serverr" (keys: "client", "server", "serverSources")',
+  ])
+  expect(problems({ server: "none", serverSources: true })).toEqual([
+    'build.sourcemap.serverSources is true but build.sourcemap.server is "none"',
+  ])
+})

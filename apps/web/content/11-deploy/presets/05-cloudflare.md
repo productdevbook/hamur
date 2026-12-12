@@ -84,11 +84,12 @@ A prerendered `about/index.html` is then answered at the form the app links to, 
 
 ## Source maps
 
-The server build writes `server/index.mjs.map` beside the Worker and links it from the module, and Wrangler 4.150.0 and later uploads the maps it finds, so stack traces in Workers Logs name your source. Cloudflare refuses a Worker version whose maps are over 60 MiB encoded or 15 MiB gzipped (`total sourcemap size is too large`, code 10021), however small the Worker is. A server that bundles large packages, grammars or many `?raw` sources can reach that.
+The server build writes `server/index.mjs.map` beside the Worker, without sources (every `sourcesContent` entry is `null`), and links it from the module, and Wrangler 4.150.0 and later uploads the maps it finds, so stack traces in Workers Logs name your source. Cloudflare refuses a Worker version whose maps are over 60 MiB encoded or 15 MiB gzipped (`total sourcemap size is too large`, code 10021), however small the Worker is. A server that bundles large packages, grammars or many `?raw` sources can reach that.
 
 The build adds up the `.map` files of `.output/server/` and, past either limit, writes `upload_source_maps: false` into `.output/wrangler.json` and warns with the size and the limit (`HAMUR_W2123`). The Worker deploys with no maps uploaded, and the files stay in `.output/server/`. To change that:
 
-- `build.sourcemap: "none"` stops the server build from writing maps at all.
+- `build.sourcemap: "none"` or `{ server: "none" }` stops the server build from writing maps at all.
+- `serverSources: true`, or the string `"linked"`, writes the source text into the maps, which makes them several times larger.
 - `upload_source_maps` in your own wrangler config is kept as written and the build does not measure: `true` uploads the maps and fails the deploy when they are over a limit, `false` never uploads them.
 
 The size Cloudflare counts is of the encoded map, a few percent smaller than the file, so a map just over 60 MiB on disk can be one Cloudflare would take; set `upload_source_maps: true` to try it. The limit on the Worker itself is separate: 64 MiB uncompressed, with no compressed limit.

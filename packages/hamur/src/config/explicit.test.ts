@@ -22,11 +22,7 @@ const react = { "package.json": JSON.stringify({ dependencies: { "@hamur/adapter
 
 test("wasSet is false for every tracked key of a config that sets none", async () => {
   const config = await loadConfig({ rootDir: await app(react) })
-  expect([
-    wasSet(config, "prerender.crawl"),
-    wasSet(config, "build.sourcemap"),
-    wasSet(config, "devServer.port"),
-  ]).toEqual([false, false, false])
+  expect([wasSet(config, "prerender.crawl"), wasSet(config, "devServer.port")]).toEqual([false, false])
 })
 
 test("wasSet is true for a key a config file or an override set, false values included, and only for that key", async () => {
@@ -37,16 +33,11 @@ test("wasSet is true for a key a config file or an override set, false values in
   const config = await loadConfig({ rootDir: off })
   expect(wasSet(config, "prerender.crawl")).toBe(true)
   expect(wasSet(config, "devServer.port")).toBe(false)
-  expect(wasSet(config, "build.sourcemap")).toBe(false)
   const overridden = await loadConfig({
     rootDir: await app(react),
-    overrides: { build: { sourcemap: "none" }, devServer: { port: 4000 } },
+    overrides: { devServer: { port: 4000 } },
   })
-  expect([
-    wasSet(overridden, "build.sourcemap"),
-    wasSet(overridden, "devServer.port"),
-    wasSet(overridden, "prerender.crawl"),
-  ]).toEqual([true, true, false])
+  expect([wasSet(overridden, "devServer.port"), wasSet(overridden, "prerender.crawl")]).toEqual([true, false])
 })
 
 test("wasSet sees a key set by a layer", async () => {

@@ -14,6 +14,7 @@ import { createApp, linkPackages, writeDoorFiles } from "./utils/app.ts"
 import { freePort, startOnFreePort } from "./utils/ports.ts"
 import { LOCATOR_ICON, TAB_ICONS } from "../packages/devtools/src/icons.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const roots: string[] = []
@@ -22,8 +23,7 @@ const servers: Bun.Server<undefined>[] = []
 
 afterEach(async () => {
   for (const proc of procs.splice(0)) {
-    proc.kill("SIGTERM")
-    await proc.exited
+    await stopProcess(proc)
   }
   for (const server of servers.splice(0)) await server.stop(true)
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
@@ -300,8 +300,7 @@ test("hamur dev --https serves a dev certificate that a restart keeps", async ()
   // real clock: the 30-day lifetime of the certificate is the behaviour under test; the window is hours wide
   expect(days).toBeGreaterThan(29.9)
   expect(days).toBeLessThanOrEqual(30)
-  first.proc.kill("SIGTERM")
-  await first.proc.exited
+  await stopProcess(first.proc)
 
   await writeFile(
     join(first.root, "hamur.config.ts"),
@@ -1321,8 +1320,7 @@ test("--format jsonl writes start, log records and end on stdout", async () => {
     dev.output,
     30_000,
   )
-  dev.proc.kill("SIGTERM")
-  await dev.proc.exited
+  await stopProcess(dev.proc)
   await dev.drained
   const lines = dev
     .output()

@@ -13,6 +13,7 @@ import {
   type ServedOutput,
 } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const FIXTURE = join(import.meta.dir, "fixtures/graphql")
@@ -182,8 +183,7 @@ test("hamur dev answers GET /api/graphql", async () => {
     )
     expect(await response.json()).toEqual({ data: { posts: [{ title: "Hello" }] } })
   } finally {
-    proc.kill("SIGTERM")
-    await proc.exited
+    await stopProcess(proc)
   }
 }, 60_000)
 
@@ -219,8 +219,7 @@ test("hamur dev answers an introspection query by default", async () => {
     const response = await post(`http://localhost:${port}`, "/api/graphql", INTROSPECTION)
     expect(await response.json()).toEqual({ data: { __schema: { queryType: { name: "Query" } } } })
   } finally {
-    proc.kill("SIGTERM")
-    await proc.exited
+    await stopProcess(proc)
   }
 }, 60_000)
 

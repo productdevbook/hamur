@@ -1,5 +1,5 @@
 import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
-import { clientComponentModule, serverComponentModule } from "hamur/adapter/build"
+import { clientComponentModule, onlyIslandUses, serverComponentModule } from "hamur/adapter/build"
 import {
   preactDebugPlugin,
   preactHydrationPlugin,
@@ -19,6 +19,8 @@ export default defineAdapter({
   serverEntry: "@hamur/adapter-preact/runtime/server",
   keepAliveOutlet: "@hamur/adapter-preact/runtime/keepalive",
   islandEntry: "@hamur/adapter-preact/runtime/island",
+  islandUses: (source, _file, bindings) =>
+    onlyIslandUses(source, { adapter: "@hamur/adapter-preact", syntax: "markup", bindings }),
   transforms: (ctx) =>
     ctx.dev
       ? [

@@ -11,6 +11,7 @@ import { buildFixture, createApp, linkPackages, serveOutput, type Fixture, type 
 import { linkTooling } from "./utils/starter.ts"
 import { diagnostic } from "../packages/hamur/src/shared/diagnostics.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const bin = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let fixture: Fixture
@@ -146,8 +147,7 @@ test("hamur preview serves the built output and /_hamur assets", async () => {
     const entry = html.match(/src="(\/_hamur\/[0-9a-f]{16}\.js)"/)![1]!
     expect((await fetch(new URL(entry, url))).status).toBe(200)
   } finally {
-    proc.kill()
-    await proc.exited
+    await stopProcess(proc)
   }
 })
 
@@ -227,8 +227,7 @@ for (const preset of ["static", "bun"] as const) {
       expect((await fetch(`http://127.0.0.1:${port}/`)).status).toBe(200)
       for (const address of addresses) expect(output).toContain(`➜ Network: http://${address!.address}:${port}/`)
     } finally {
-      proc.kill()
-      await proc.exited
+      await stopProcess(proc)
       await rm(root, { recursive: true, force: true })
     }
   })
@@ -472,12 +471,10 @@ describe("hamur preview --from", () => {
       expect(response.status).toBe(200)
       expect(await response.text()).toContain("from archive")
       expect((await readdir(tmp)).filter((name) => name.startsWith("hamur-preview-"))).toHaveLength(1)
-      proc.kill("SIGTERM")
-      await proc.exited
+      await stopProcess(proc)
       expect(await readdir(tmp)).toEqual([])
     } finally {
-      proc.kill()
-      await proc.exited
+      await stopProcess(proc)
     }
   })
 
@@ -702,7 +699,7 @@ test("an invalid config prints one line per problem and no stack", async () => {
   const result = await hamur(["build", app.root], { cwd: app.root })
   expect(result.code).toBe(1)
   expect(result.stderr).toBe(
-    `${failureText("HAMUR_E0018", `Invalid config (hamur.config.ts):\n  devServer.port must be an integer from 0 to 65535 (got "3000")\n  build.sourcemap must be "none", "linked" or "external" (got "inline")`)}\n`,
+    `${failureText("HAMUR_E0018", `Invalid config (hamur.config.ts):\n  devServer.port must be an integer from 0 to 65535 (got "3000")\n  build.sourcemap must be "none", "linked", "external" or an object { client?, server?, serverSources? } (got "inline")`)}\n`,
   )
 })
 
@@ -1111,8 +1108,7 @@ describe("hamur task", () => {
     return {
       output: () => output,
       stop: async () => {
-        proc.kill("SIGTERM")
-        await proc.exited
+        await stopProcess(proc)
       },
     }
   }

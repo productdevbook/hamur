@@ -1,5 +1,5 @@
 import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
-import { clientComponentModule, serverComponentModule } from "hamur/adapter/build"
+import { clientComponentModule, onlyIslandUses, serverComponentModule } from "hamur/adapter/build"
 import { reactCompilerPlugin, reactHydrationPlugin, reactLocatorPlugin, reactPlugin } from "./plugin.ts"
 import { svgComponent } from "./svg.ts"
 import { markdownComponent } from "./markdown-page.ts"
@@ -14,6 +14,8 @@ export default defineAdapter({
   keepAliveOutlet: "@hamur/adapter-react/runtime/keepalive",
   islandEntry: "@hamur/adapter-react/runtime/island",
   shells: true,
+  islandUses: (source, _file, bindings) =>
+    onlyIslandUses(source, { adapter: "@hamur/adapter-react", syntax: "markup", bindings }),
   plugins: (ctx) => (ctx.reactCompiler && !ctx.dev ? [reactCompilerPlugin(ctx)] : []),
   transforms: (ctx) =>
     ctx.dev

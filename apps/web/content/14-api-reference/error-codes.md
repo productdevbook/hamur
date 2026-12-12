@@ -756,6 +756,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2121](/errors/HAMUR_E2121) | HAMUR_APP_CDN_URL is not an absolute URL |  |
 | [HAMUR_E2122](/errors/HAMUR_E2122) | A prerendered page's file is missing beside a server bundle that left the page out |  |
 | [HAMUR_W2123](/errors/HAMUR_W2123) | The server's source maps are larger than Cloudflare takes |  |
+| [HAMUR_W2124](/errors/HAMUR_W2124) | Server source maps are asked for on a preset that deploys none |  |
 
 ## Client and shared app code (3001 – 3999)
 
@@ -835,6 +836,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E3072](/errors/HAMUR_E3072) | Time is given a relativeInterval it cannot use |  |
 | [HAMUR_E3073](/errors/HAMUR_E3073) | transitionName() is given something that is not a CSS identifier |  |
 | [HAMUR_E3074](/errors/HAMUR_E3074) | A WebMCP tool's inputSchema has no JSON Schema |  |
+| [HAMUR_E3075](/errors/HAMUR_E3075) | An island the server bundle holds only for on="only" is rendered otherwise |  |
 
 ## @hamur/adapter-react (4001 – 4100)
 

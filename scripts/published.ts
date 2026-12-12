@@ -13,7 +13,6 @@ import {
 import { availableParallelism } from "node:os"
 import { basename, join } from "node:path"
 import { packageDirs, readPackageJson } from "./lib/source.ts"
-import { angularPartial, copySources, declarations, isScript, writeAngularFiles } from "./release.ts"
 
 const ROOT = join(import.meta.dir, "..")
 const CACHE = join(ROOT, "node_modules/.cache/hamur-published")
@@ -47,7 +46,11 @@ export function inputHash(root = ROOT): string {
 }
 
 /** `pkg.exports` as published: a script entry gets its declaration as `types` and keeps its source as the runtime target. */
-function publishedExports(exports: Record<string, unknown>, out: string): Record<string, unknown> {
+function publishedExports(
+  exports: Record<string, unknown>,
+  out: string,
+  isScript: (path: string) => boolean,
+): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(exports).map(([key, value]) => {
       if (typeof value !== "string" || !isScript(value)) return [key, value]
@@ -78,6 +81,7 @@ async function publishPackage(root: string, dir: string, out: string): Promise<v
     return
   }
   mkdirSync(out, { recursive: true })
+  const { angularPartial, copySources, declarations, isScript, writeAngularFiles } = await import("./release.ts")
   const isCore = pkg.name === "hamur"
   const angular = await angularPartial(dir, pkg)
   if (angular) copySources(dir, out, isCore)
@@ -88,7 +92,7 @@ async function publishPackage(root: string, dir: string, out: string): Promise<v
   linkDependencies(dir, out)
   writeFileSync(
     join(out, "package.json"),
-    `${JSON.stringify({ ...pkg, exports: publishedExports(pkg.exports, out) }, null, 2)}\n`,
+    `${JSON.stringify({ ...pkg, exports: publishedExports(pkg.exports, out, isScript) }, null, 2)}\n`,
   )
 }
 
@@ -149,15 +153,26 @@ let built: Promise<string> | undefined
  */
 export function publishedModules(): Promise<string> {
   const pinned = process.env.HAMUR_PUBLISHED_MODULES
-  return (built ??= pinned ? Promise.resolve(pinned) : ensure(ROOT))
+  return (built ??= pinned ? Promise.resolve(pinned) : buildApart())
+}
+
+/** Builds in a process of its own, so the caller, a test run or the launcher waiting on one, never holds the compilers' memory. */
+async function buildApart(): Promise<string> {
+  const child = Bun.spawn([process.execPath, import.meta.path], { stdout: "pipe", stderr: "inherit" })
+  const [out, code] = await Promise.all([new Response(child.stdout).text(), child.exited])
+  if (code !== 0) throw new Error(`bun scripts/published.ts exited with ${code}`)
+  return out.trim()
 }
 
 if (import.meta.main) {
-  const start = performance.now()
-  const modules = await ensure(ROOT)
-  console.error(`published packages in ${modules} (${((performance.now() - start) / 1000).toFixed(1)} s)`)
   const command = process.argv.slice(2)
-  if (command.length) {
+  if (!command.length) {
+    const start = performance.now()
+    const modules = await ensure(ROOT)
+    console.error(`published packages in ${modules} (${((performance.now() - start) / 1000).toFixed(1)} s)`)
+    console.log(modules)
+  } else {
+    const modules = await publishedModules()
     const child = Bun.spawn(command, {
       stdio: ["inherit", "inherit", "inherit"],
       env: { ...process.env, HAMUR_PUBLISHED_MODULES: modules },

@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { join } from "node:path"
 import { cliEnv } from "./utils/cli-env.ts"
 import { createApp, type FakeApp } from "./utils/app.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 
@@ -28,8 +29,7 @@ async function startDev(root: string): Promise<string> {
     })()
   }
   stops.push(async () => {
-    child.kill()
-    await child.exited
+    await stopProcess(child)
   })
   const deadline = Date.now() + 30_000
   while (Date.now() < deadline) {

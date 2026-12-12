@@ -1,4 +1,4 @@
-import { applyEdits, dropUnusedImports, findCalls, identifiers, mask, type Edit } from "../build/source-scan.ts"
+import { applyEdits, bodyOf, dropUnusedImports, findCalls, identifiers, mask, type Edit } from "../build/source-scan.ts"
 
 const escape = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/-]/g, "\\$&")
 const lines = (text: string) => text.replace(/[^\n]/g, "")
@@ -17,37 +17,6 @@ function localNames(source: string, adapter: string): string[] {
     }
   }
   return names
-}
-
-/** The end of the opening tag that starts at `from` (after its name) and whether it closes itself, or `undefined` when it never ends. */
-function openingTag(source: string, from: number): { end: number; selfClosing: boolean } | undefined {
-  let depth = 0
-  let quote = ""
-  for (let i = from; i < source.length; i++) {
-    const char = source[i]!
-    if (quote) {
-      if (char === "\\" && depth > 0) i++
-      else if (char === quote) quote = ""
-    } else if (char === '"' || char === "'" || (char === "`" && depth > 0)) quote = char
-    else if (char === "{") depth++
-    else if (char === "}") depth--
-    else if (char === ">" && depth === 0) return { end: i + 1, selfClosing: source[i - 1] === "/" }
-  }
-  return undefined
-}
-
-/** The text between `<Name …>` and its closing tag, as offsets, or `undefined` for a self-closing or unbalanced element. */
-function bodyOf(source: string, name: string, from: number): { start: number; end: number } | undefined {
-  const open = openingTag(source, from + name.length + 1)
-  if (!open || open.selfClosing) return undefined
-  const tags = new RegExp(`<(/?)${escape(name)}(?![\\w$.:-])`, "g")
-  tags.lastIndex = open.end
-  for (let depth = 1, found = tags.exec(source); found; found = tags.exec(source)) {
-    if (found[1]) {
-      if (--depth === 0) return { start: open.end, end: found.index }
-    } else if (!openingTag(source, found.index + found[0].length)?.selfClosing) depth++
-  }
-  return undefined
 }
 
 const IMPORT = /^import\s+(?!type\b)([^"';]*?)\s+from\s+(["'][^"']+["']);?[ \t]*$/gm

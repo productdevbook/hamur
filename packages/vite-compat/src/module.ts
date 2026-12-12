@@ -115,8 +115,10 @@ function withHook<T>(
     .map(({ bucket: _bucket, ...entry }) => entry)
 }
 
-function sourcemap(value: string): boolean | "hidden" {
-  return value === "none" ? false : value === "external" ? "hidden" : true
+/** The client's mode: `hamur dev` always writes maps, a string covers both bundles and an object sets `client`, `"none"` by default. */
+function sourcemap(value: HamurContext["options"]["build"]["sourcemap"], dev: boolean): boolean | "hidden" {
+  const client = dev ? "linked" : typeof value === "string" ? value : (value.client ?? "none")
+  return client === "none" ? false : client === "external" ? "hidden" : true
 }
 
 function configView(hamur: HamurContext): ViteConfigView {
@@ -130,7 +132,7 @@ function configView(hamur: HamurContext): ViteConfigView {
     build: {
       outDir: outputDir,
       assetsDir: app.buildAssetsDir.replace(/^\/+|\/+$/g, ""),
-      sourcemap: sourcemap(build.sourcemap),
+      sourcemap: sourcemap(build.sourcemap, dev),
     },
     define: { ...build.define },
     resolve: { alias: {} },

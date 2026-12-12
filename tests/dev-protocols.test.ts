@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "./utils/app.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const NOTICE =
@@ -39,8 +40,7 @@ function run(args: string[], root: string) {
     })()
   }
   stops.push(async () => {
-    child.kill()
-    await child.exited
+    await stopProcess(child)
   })
   return { child, log: () => log }
 }

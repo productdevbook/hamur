@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { doorFiles, linkPackages, writeDoorFiles } from "./utils/app.ts"
 import { clientBundle } from "./utils/dev.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let dir: string
@@ -71,8 +72,7 @@ beforeAll(async () => {
 }, 30_000)
 
 afterAll(async () => {
-  proc?.kill("SIGTERM")
-  await proc?.exited
+  if (proc) await stopProcess(proc)
   await rm(dir, { recursive: true, force: true })
 })
 
