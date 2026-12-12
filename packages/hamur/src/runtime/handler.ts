@@ -1475,6 +1475,7 @@ export function createAppHandler({
           ...new Set([
             manifest.entry,
             ...entryImports.flatMap((specifier) => manifest.importMap?.[specifier] ?? []),
+            ...chunkClosure(manifest, [...(manifest.app?.js ?? []), ...(manifest.plugins?.js ?? [])]),
             ...(graphURL ? [graphURL] : []),
           ]),
         ]

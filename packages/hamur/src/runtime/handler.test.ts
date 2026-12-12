@@ -6913,6 +6913,24 @@ describe("a resumable adapter's document", () => {
       test("are none with app.link.prefetch false", async () => {
         expect(await triggerArgs({ link: { prefetch: false } })).toBe('"__hamur_start","/_hamur/e.js","/",null,[]')
       })
+
+      test("hold the app modules chunk and the client plugins the entry imports when it starts, with their static imports", async () => {
+        expect(
+          await triggerArgs({
+            manifest: {
+              ...preloadManifest,
+              app: { js: ["/_hamur/app.js"], css: [] },
+              plugins: { js: ["/_hamur/plugin.js"], css: [] },
+              chunks: {
+                urls: ["/_hamur/a.js", "/_hamur/app.js", "/_hamur/plugin.js", "/_hamur/shared.js"],
+                imports: [[], [3], [0], []],
+              },
+            },
+          }),
+        ).toBe(
+          '"__hamur_start","/_hamur/e.js","/",null,[{"url":"/_hamur/e.js"},{"url":"/_hamur/b.js"},{"url":"/_hamur/a.js"},{"url":"/_hamur/shared.js"},{"url":"/_hamur/app.js"},{"url":"/_hamur/plugin.js"},{"url":"/_hamur/g.js"}]',
+        )
+      })
     })
 
     describe("with render imports", () => {
