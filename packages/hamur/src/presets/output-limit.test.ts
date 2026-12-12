@@ -80,6 +80,12 @@ describe("outputLimitWarning", () => {
     })
     expect(await outputLimitWarning(named("aws-lambda", true), dir)).toContain("The server output is 2 MiB")
     expect(await outputLimitWarning(named("cloudflare", false), dir)).toBeUndefined()
+    const unset = {
+      name: "custom",
+      limits: { serverBytes: MIB + 1024, measure: "raw" as const, source: SOURCE },
+      serveStatic: false,
+    }
+    expect(await outputLimitWarning(unset, dir)).toContain("The server output is 2 MiB")
     const lambda = PRESETS.find((preset) => preset.name === "aws-lambda")!
     const cloudflare = PRESETS.find((preset) => preset.name === "cloudflare")!
     expect(lambda.limits?.mapsCounted).toBe(true)
@@ -118,7 +124,7 @@ describe("limits on a preset", () => {
       limits(-1),
       { ...limits(1), measure: "zip" },
       { ...limits(1), source: "" },
-      { ...limits(1), mapsCounted: undefined },
+      { ...limits(1), mapsCounted: "yes" },
     ])
       expect(presetProblem({ ...base, limits: bad })).toContain(
         "limits must be { serverBytes, measure, mapsCounted, source }",

@@ -109,8 +109,8 @@ export interface PresetLimits {
   serverBytes: number
   /** "raw" sums the file sizes, "gzip" the gzip size of each file. */
   measure: "raw" | "gzip"
-  /** True counts the `.map` files in the size; false where the platform keeps them out of the limit (Cloudflare uploads them apart from the Worker). */
-  mapsCounted: boolean
+  /** `true` (the default) counts the `.map` files in the size; `false` where the platform keeps them out of the limit (Cloudflare uploads them apart from the Worker). */
+  mapsCounted?: boolean
   /** The platform's page that states the limit. */
   source: string
 }

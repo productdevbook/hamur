@@ -25,7 +25,7 @@ interface Measured {
 
 async function measureDir(dir: string, root: string, limits: PresetLimits): Promise<Measured[]> {
   const entries = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => [])
-  const files = entries.filter((entry) => entry.isFile() && (limits.mapsCounted || !entry.name.endsWith(".map")))
+  const files = entries.filter((entry) => entry.isFile() && (limits.mapsCounted !== false || !entry.name.endsWith(".map")))
   return Promise.all(
     files.map(async (entry) => {
       const path = join(entry.parentPath, entry.name)
@@ -38,7 +38,7 @@ async function measureDir(dir: string, root: string, limits: PresetLimits): Prom
   )
 }
 
-/** The warning for a server output over the preset's limit, or `undefined`; the files are `server/` and, where the server answers them, `public/`, with the source maps where `limits.mapsCounted` is true and without them where it is false. */
+/** The warning for a server output over the preset's limit, or `undefined`; the files are `server/` and, where the server answers them, `public/`, with the source maps unless `limits.mapsCounted` is false. */
 export async function outputLimitWarning(
   preset: Pick<Preset, "name" | "limits" | "serveStatic">,
   outputDir: string,

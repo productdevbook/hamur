@@ -108,7 +108,7 @@ export function presetProblem(value: unknown): string | undefined {
       typeof limits.serverBytes !== "number" ||
       !(limits.serverBytes > 0) ||
       (limits.measure !== "raw" && limits.measure !== "gzip") ||
-      typeof limits.mapsCounted !== "boolean" ||
+      (limits.mapsCounted !== undefined && typeof limits.mapsCounted !== "boolean") ||
       typeof limits.source !== "string" ||
       !limits.source
     )
