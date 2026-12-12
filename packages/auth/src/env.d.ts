@@ -63,8 +63,11 @@ declare module "#hamur/auth/email" {
 }
 
 declare module "#hamur/auth/access-tokens" {
-  type TokenDatabase = Pick<import("@hamur/db").Database, "first" | "run">
-  /** `undefined` without `auth.accessTokens`; `loadDb` is `@hamur/db/server`. */
+  interface TokenDatabase {
+    first<T>(strings: TemplateStringsArray, ...values: Array<string | null>): PromiseLike<T | undefined>
+    run(strings: TemplateStringsArray, ...values: Array<string | null>): PromiseLike<unknown>
+  }
+  /** `undefined` without `auth.accessTokens`; `loadDb` is `@hamur/db/server`, declared here since `@hamur/auth` does not depend on it. */
   export const accessTokens:
     | {
         loadDb(): Promise<{ useDatabase(): TokenDatabase }>
