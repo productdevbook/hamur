@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { buildFixture, freePort, linkPackages } from "../../utils/app.ts"
 import { cliEnv } from "../../utils/cli-env.ts"
+import { stopProcess } from "../../utils/processes.ts"
 
 const REPO = join(import.meta.dir, "../../..")
 const CLI = join(REPO, "packages/hamur/bin/hamur.ts")
@@ -12,8 +13,7 @@ let proc: Bun.Subprocess<"ignore", "pipe", "pipe"> | undefined
 let output = ""
 
 afterAll(async () => {
-  proc?.kill("SIGTERM")
-  await proc?.exited
+  if (proc) await stopProcess(proc)
   await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })))
 })
 

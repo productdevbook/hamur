@@ -6,6 +6,7 @@ import { join } from "node:path"
 import type { DevProcessInfo } from "../packages/hamur/src/kit/index.ts"
 import { filterLogs, LOG_LEVELS, parseLogEvent, type LogEntry } from "../packages/devtools/src/tabs/terminals-model.ts"
 import { doorFiles, linkPackages, writeDoorFiles } from "./utils/app.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const cleanup: Array<() => Promise<void>> = []
@@ -130,8 +131,7 @@ const procs: Bun.Subprocess[] = []
 
 afterEach(async () => {
   for (const proc of procs.splice(0)) {
-    proc.kill("SIGTERM")
-    await proc.exited
+    await stopProcess(proc)
   }
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
 })
@@ -267,8 +267,7 @@ test("startDevProcess runs with hamur dev, keeps its last 1000 lines, restarts a
   await Bun.sleep(500)
   expect((await readPids()).filter(alive)).toEqual([fourth])
 
-  proc.kill("SIGTERM")
-  await proc.exited
+  await stopProcess(proc)
   expect(alive(fourth)).toBe(false)
 }, 120_000)
 

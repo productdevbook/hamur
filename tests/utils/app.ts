@@ -8,7 +8,7 @@ import { createContext } from "../../packages/hamur/src/build/context.ts"
 import { staticPreviewHandler } from "../../packages/hamur/src/cli/commands/preview.ts"
 import type { HamurConfig } from "../../packages/hamur/src/config/types.ts"
 import { getPreset } from "../../packages/hamur/src/presets/index.ts"
-import { track } from "./processes.ts"
+import { stopProcess, track, trackDirectory } from "./processes.ts"
 import { freePort, startOnFreePort } from "./ports.ts"
 import { invokeLambda } from "./lambda.ts"
 import { serveWorkerd } from "./workerd.ts"
@@ -113,7 +113,7 @@ export async function createApp(
   config = `export default { framework: "fake" };`,
 ): Promise<FakeApp> {
   const files = doorFiles(given)
-  const root = await mkdtemp(join(tmpdir(), "hamur-app-"))
+  const root = trackDirectory(await mkdtemp(join(tmpdir(), "hamur-app-")))
   const write = async (file: string, content: string) => {
     const path = join(root, file)
     await mkdir(dirname(path), { recursive: true })
@@ -248,10 +248,7 @@ async function serveOutputOn(
     }),
   )
   const origin = `http://127.0.0.1:${port}`
-  const stop = async () => {
-    child.kill()
-    await child.exited
-  }
+  const stop = () => stopProcess(child)
   const deadline = performance.now() + 30_000
   while (performance.now() < deadline) {
     if (child.exitCode !== null) {
@@ -272,7 +269,7 @@ async function serveOutputOn(
 
 /** Copies `tests/fixtures/<name>` to a temp dir, builds it there and serves the built handler in process; a preset that builds files only (`static`) is served from `.output/public/` like `hamur preview` does. */
 export async function buildFixture(name: string, options: FixtureOptions = {}): Promise<Fixture> {
-  const root = await mkdtemp(join(tmpdir(), `hamur-fixture-${name}-`))
+  const root = trackDirectory(await mkdtemp(join(tmpdir(), `hamur-fixture-${name}-`)))
   try {
     await cp(join(FIXTURES, name), root, {
       recursive: true,

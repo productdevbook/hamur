@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { linkPackages } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let root: string
@@ -60,8 +61,7 @@ export const apiBuilt = defineHandler({
 }, 30_000)
 
 afterAll(async () => {
-  proc?.kill("SIGTERM")
-  await proc?.exited
+  if (proc) await stopProcess(proc)
   await rm(root, { recursive: true, force: true })
 })
 

@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { freePort, linkPackages } from "./utils/app.ts"
 import { clientBundle } from "./utils/dev.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const SAVE_EVERY_MS = 200
@@ -16,8 +17,7 @@ let saving = false
 
 afterAll(async () => {
   saving = false
-  proc?.kill("SIGTERM")
-  await proc?.exited
+  if (proc) await stopProcess(proc)
   if (root) await rm(root, { recursive: true, force: true })
 })
 

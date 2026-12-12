@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { linkPackages } from "../../utils/app.ts"
 import { cliEnv } from "../../utils/cli-env.ts"
+import { stopProcess } from "../../utils/processes.ts"
 
 const REPO = join(import.meta.dir, "../../..")
 const CLI = join(REPO, "packages/hamur/bin/hamur.ts")
@@ -128,7 +129,6 @@ test("hamur dev writes graphql.d.ts again when a .graphql file changes, and buil
     })
     expect(await response.json()).toEqual({ data: { posts: [{ title: "Hello" }] } })
   } finally {
-    proc.kill("SIGTERM")
-    await proc.exited
+    await stopProcess(proc)
   }
 }, 90_000)

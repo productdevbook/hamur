@@ -5,6 +5,7 @@ import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, type FakeApp } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const FILES = {
@@ -65,8 +66,7 @@ const apps: FakeApp[] = []
 const procs: Bun.Subprocess[] = []
 afterEach(async () => {
   for (const proc of procs.splice(0)) {
-    proc.kill("SIGTERM")
-    await proc.exited
+    await stopProcess(proc)
   }
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
 })

@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { clientBundle } from "./utils/dev.ts"
 import { buildFixture, freePort, linkPackages, type Fixture, type FixtureOptions } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const REPO = join(import.meta.dir, "..")
 const CLI = join(REPO, "packages/hamur/bin/hamur.ts")
@@ -38,8 +39,7 @@ const procs: Bun.Subprocess<"ignore", "pipe", "pipe">[] = []
 afterEach(async () => {
   for (const fixture of fixtures.splice(0)) await fixture.close()
   for (const proc of procs.splice(0)) {
-    proc.kill("SIGTERM")
-    await proc.exited
+    await stopProcess(proc)
   }
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true })
 })

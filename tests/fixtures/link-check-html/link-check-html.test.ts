@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { linkPackages, buildFixture } from "../../utils/app.ts"
 import { freePort } from "../../utils/ports.ts"
 import { cliEnv } from "../../utils/cli-env.ts"
+import { stopProcess } from "../../utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../../../packages/hamur/bin/hamur.ts")
 const MESSAGE = "matches no page or server route"
@@ -49,8 +50,7 @@ beforeAll(async () => {
 }, 60_000)
 
 afterAll(async () => {
-  proc?.kill("SIGTERM")
-  await proc?.exited
+  if (proc) await stopProcess(proc)
   await rm(root, { recursive: true, force: true })
 })
 

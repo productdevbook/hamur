@@ -1,7 +1,7 @@
 import { readdir } from "node:fs/promises"
 import { join, sep } from "node:path"
 import type { ServedOutput } from "./app.ts"
-import { track } from "./processes.ts"
+import { stopProcess, track } from "./processes.ts"
 import { startOnFreePort } from "./ports.ts"
 
 /** The `workerd` binary on `PATH`, if any. With `HAMUR_TEST_WORKERD=1` a missing one is an error, so no test is skipped for it. */
@@ -213,13 +213,7 @@ async function serveWorkerdOn(
     })()
   }
   const origin = `http://127.0.0.1:${port}`
-  const stop = async () => {
-    child.kill()
-    const exitedInTime = await Promise.race([child.exited.then(() => true), Bun.sleep(2000).then(() => false)])
-    if (exitedInTime) return
-    child.kill("SIGKILL")
-    await child.exited
-  }
+  const stop = () => stopProcess(child, 2000)
   const deadline = performance.now() + 30_000
   while (performance.now() < deadline) {
     if (child.exitCode !== null) throw new Error(`workerd serve exited with ${child.exitCode}:\n${text}`)
