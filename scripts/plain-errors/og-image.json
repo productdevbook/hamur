@@ -1,0 +1,74 @@
+{
+  "packages/og-image/src/build/prerender.ts": [
+    {
+      "message": "`og-image: ${page.path}: the ${OG_HEADER} header is not an image job`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/og-image/src/raster/cloudflare.ts": [
+    {
+      "message": "`og-image: ${job.page}: Browser Rendering answered ${response.status}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`og-image: ${job.page}: Browser Rendering answered ${type ?? \"no content-type\"}, not a PNG`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/og-image/src/runtime/call.ts": [
+    {
+      "message": "defineOgImage() must be called inside a Hamur app",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/og-image/src/runtime/input.ts": [
+    {
+      "message": "`og-image: no template ${show(template)} in app/og/ (have: ${defaults.names.join(\", \")})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`og-image: props of ${show(template)} must be an object of JSON values (got ${show(props)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`og-image: props of ${show(template)} must be JSON values (got ${found[0]} at ${found[1]})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`og-image: ${key} must be an integer from 1 to ${MAX_SIDE} (got ${show(value)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`og-image: alt must be a string (got ${show(input.alt)})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/og-image/src/server/render.ts": [
+    {
+      "message": "`og-image: the adapter's server entry exports no renderComponent, which the component template \"${name}\" needs`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/og-image/src/server/route.ts": [
+    {
+      "message": "`og-image: ${page}: template ${JSON.stringify(name)} threw: ${error instanceof Error ? error.message : String(error)}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/og-image/src/server/sign.ts": [
+    {
+      "message": "`og-image: set ${SECRET_NAME} to render images at run time`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`og-image: ${SECRET_NAME} must be at least ${MIN_LENGTH} characters`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/og-image/src/template.ts": [
+    {
+      "message": "defineOgTemplate needs a function of the props that returns HTML",
+      "reason": "unreviewed"
+    }
+  ]
+}

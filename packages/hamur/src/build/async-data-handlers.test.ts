@@ -7,7 +7,7 @@ import {
   type HandlerScope,
 } from "./async-data-handlers.ts"
 import { mask } from "./source-scan.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const read = (text: string, imports: string[] = [], scope: Partial<HandlerScope> = {}) =>
   analyzeHandler(text, { imports: new Set(imports), ts: true, jsx: false, ...scope })

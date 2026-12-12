@@ -19,7 +19,7 @@ import {
 } from "./prerender.ts"
 import { inlineScripts } from "../runtime/csp.ts"
 import { cspHash } from "../shared/csp.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { cliEnv } from "../../../../tests/utils/cli-env.ts"
 
 const apps: FakeApp[] = []

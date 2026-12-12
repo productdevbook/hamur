@@ -16,7 +16,7 @@ import {
   STORAGE_PRESETS,
 } from "./index.ts"
 import { COMPATIBILITY_DATE } from "./output.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const MARKERS = ["VERCEL", "NETLIFY", "CF_PAGES", "WORKERS_CI", "HAMUR_PRESET", "GITHUB_PAGES", "GITHUB_ACTIONS"]
 

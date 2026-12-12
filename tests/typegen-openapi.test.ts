@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fetchOpenApi, openApiTypes } from "../packages/hamur/src/build/typegen-openapi.ts"
 import { linkPackages } from "./utils/app.ts"
-import { diagnostic } from "../packages/hamur/src/shared/diagnostics.ts"
+import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 
 const REPO = join(import.meta.dir, "..")
 const CLI = join(REPO, "packages/hamur/bin/hamur.ts")

@@ -15,7 +15,7 @@ import { listOutput } from "./report.ts"
 import { buildClient } from "./client.ts"
 import type { BuildReport } from "./route-report.ts"
 import { createContext } from "./context.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 let app: FakeApp | undefined
 afterEach(() => app?.cleanup())

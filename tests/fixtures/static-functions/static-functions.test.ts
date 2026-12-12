@@ -5,7 +5,7 @@ import { serverFunctionStub } from "../../../packages/hamur/src/app/server-funct
 import { functionInputHash } from "../../../packages/hamur/src/shared/function-hash.ts"
 import { parse, stringify } from "../../../packages/hamur/src/shared/serialize.ts"
 import { buildFixture, type Fixture } from "../../utils/app.ts"
-import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics.ts"
+import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
 
 let site: Fixture
 let server: Fixture

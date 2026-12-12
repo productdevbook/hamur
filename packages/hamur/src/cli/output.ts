@@ -12,7 +12,7 @@ import {
   type LogSink,
 } from "../log/index.ts"
 import { recordDiagnostic, rowOf, sameDiagnostic, toDiagnostic, type Diagnostic } from "./diagnostic.ts"
-import { DIAGNOSTICS, diagnosticURL, type DiagnosticCode } from "../shared/diagnostics.ts"
+import { DIAGNOSTICS, diagnosticURL, type DiagnosticCode } from "../shared/diagnostics/index.ts"
 import type { PromptIO } from "./prompt.ts"
 import type { Detection, OutputFormat } from "./reader.ts"
 import { drainAndExit } from "./exit.ts"

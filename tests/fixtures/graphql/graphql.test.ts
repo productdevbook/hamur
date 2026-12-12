@@ -8,7 +8,7 @@ import type { HamurConfig } from "../../../packages/hamur/src/config/types.ts"
 import { addServerGraphQL, defineModule } from "../../../packages/hamur/src/kit/index.ts"
 import { scanGraphQL } from "../../../packages/hamur/src/scan/graphql.ts"
 import { linkPackages } from "../../utils/app.ts"
-import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics.ts"
+import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
 
 const FIXTURE = import.meta.dir
 const roots: string[] = []

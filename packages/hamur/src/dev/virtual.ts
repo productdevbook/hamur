@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import type { BunPlugin } from "bun"
 import { mkdirSync, realpathSync } from "node:fs"
 import { dirname, join } from "node:path"

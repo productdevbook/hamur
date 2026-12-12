@@ -1,0 +1,24 @@
+{
+  "packages/test-utils/src/mount.ts": [
+    {
+      "message": "`@hamur/test-utils: mountSuspended props must be JSON values; ${problem}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`@hamur/test-utils: mountSuspended needs module paths in createRouteStub; ${JSON.stringify(value)} has a component value`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "VALUE",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`@hamur/test-utils: mountSuspended cannot send the factory of mockComponent(${JSON.stringify(label)}) to the browser; pass a module path: mockComponent(${JSON.stringify(label)}, \"test/mocks/${mockName(label)}${extensions[library]}\")`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`@hamur/test-utils: mountSuspended(${stub ? \"a route stub\" : JSON.stringify(component)}) did not mount: ${message(error)}${problems.length ? `\\n${problems.join(\"\\n\")}` : \"\"}`",
+      "reason": "unreviewed"
+    }
+  ]
+}

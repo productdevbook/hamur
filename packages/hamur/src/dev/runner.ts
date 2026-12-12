@@ -65,7 +65,7 @@ import {
 } from "../log/index.ts"
 import { metaLiteralsChanged } from "../scan/page-meta.ts"
 import { unusedLayouts } from "../scan/layouts.ts"
-import { diagnostic, DiagnosticError } from "../shared/diagnostics.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { servePublic, type StaticFile } from "../shared/static.ts"
 import { startUpdateCheck } from "./update-check.ts"

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
-import { DIAGNOSTICS, type DiagnosticCode } from "../../packages/hamur/src/shared/diagnostics.ts"
+import { DIAGNOSTICS, type DiagnosticCode } from "../../packages/hamur/src/shared/diagnostics/index.ts"
 import { diagnosticURL } from "../../packages/hamur/src/shared/diagnostic-link.ts"
 import { errorPage, markdownTitle } from "./build/error-pages.ts"
 import { docsEntries, siteEntries } from "./build/docs-loader.ts"

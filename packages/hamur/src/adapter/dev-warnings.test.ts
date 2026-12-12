@@ -2,7 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test"
 import { noteBlocked, setDevWarnings, watchSlow } from "../app/dev-warn.ts"
 import { installDevWarnings } from "./dev-warnings.ts"
 import type { AdapterClientEntry, ClientContext } from "./types.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 afterEach(() => setDevWarnings(undefined))
 

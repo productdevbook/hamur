@@ -1,0 +1,74 @@
+{
+  "packages/image/src/adapters/test/support.ts": [
+    {
+      "message": "`expected one <link>, got ${links.length}: ${links.join(\"\")}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/image/src/providers/hamur-url.ts": [
+    {
+      "message": "`image: ${key} must be an integer from 1 to ${max} (got ${value})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`image: the local source \"/${path}\" starts with a reserved segment`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`image: the hamur provider does not make ${m.format}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`image: the hamur provider resizes by width; ${m.fit === undefined ? \"height\" : `fit \"${m.fit}\"`} needs width`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`image: rotate must be 90, 180 or 270 (got ${m.rotate})`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/image/src/providers/shared.ts": [
+    {
+      "message": "`image.providers.${provider}.options.${key} is required`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/image/src/runtime/image.ts": [
+    {
+      "message": "`image: ${JSON.stringify(src)} leaves its alias target`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`image: no preset named \"${call.preset}\" (configured: ${list(Object.keys(options.presets))})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`image: no provider named \"${name}\" (configured: ${list(Object.keys(providers))})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`image provider \"${name}\"${config?.file === undefined ? \"\" : ` (${config.file})`} has no getImage`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`image provider \"${r.name}\" does not support ${key}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/image/src/runtime/img.ts": [
+    {
+      "message": "image: <Img> needs a src, a string or an ImageMeta",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`image: ${label} ${name} ${JSON.stringify(value)} must be a number of pixels`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/image/src/runtime/sizes.ts": [
+    {
+      "message": "`image: sizes ${JSON.stringify(sizes)}${message}`",
+      "reason": "unreviewed"
+    }
+  ]
+}

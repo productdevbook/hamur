@@ -1,4 +1,4 @@
-import { DiagnosticError } from "./diagnostics.ts"
+import { DiagnosticError } from "./diagnostics/index.ts"
 
 export const MIN_BUN = "1.4.4"
 export const MIN_NODE = "24.0.0"

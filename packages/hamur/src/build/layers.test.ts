@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { createContext } from "./context.ts"
 
 const apps: FakeApp[] = []

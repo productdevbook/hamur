@@ -1,0 +1,100 @@
+{
+  "packages/content/src/adapters/page.ts": [
+    {
+      "message": "`useContentPage(${JSON.stringify(collection)}): a data collection has no paths`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/content/src/adapters/prose.ts": [
+    {
+      "message": "ContentRenderer: value is required",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/content/src/adapters/search.ts": [
+    {
+      "message": "`useSearchCollection(${JSON.stringify(name)}): add ${JSON.stringify(name)} to content.search.collections`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/content/src/adapters/test/support.ts": [
+    {
+      "message": "no query in a unit test",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/content/src/render.ts": [
+    {
+      "message": "`renderEntry needs a page collection entry (got data collection \"${String(entry.collection)}\")`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/content/src/runtime/live.ts": [
+    {
+      "message": "`the filter must be plain JSON (${path} refers to itself)`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`the filter must be plain JSON (got ${kindOf(value)} at ${path})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${call}: ${JSON.stringify(name)} is not a live collection of content.config.ts`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "refreshContent: collections must be an array of collection names",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`refreshContent: ${JSON.stringify(name)} is not a collection of content.config.ts`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/content/src/runtime/page-source.ts": [
+    {
+      "message": "useContentPage: add @hamur/content to modules",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/content/src/runtime/refresh-body.ts": [
+    {
+      "message": "POST /_hamur/content/refresh: the body must be JSON { collections?: string[] }",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "POST /_hamur/content/refresh: the body must be JSON { collections?: string[] }",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/content/src/runtime/search-store.ts": [
+    {
+      "message": "`search: the query is a string (got ${JSON.stringify(query)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "search: limit must be a non-negative integer",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/content/src/server-config.ts": [
+    {
+      "message": "`fromComponent: ${path} is read only through content.config.ts at build`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/content/src/server/search.ts": [
+    {
+      "message": "`searchCollection(${JSON.stringify(name)}): add ${JSON.stringify(name)} to content.search.collections`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`search: the query is a string (got ${JSON.stringify(query)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "search: limit must be a non-negative integer",
+      "reason": "unreviewed"
+    }
+  ]
+}

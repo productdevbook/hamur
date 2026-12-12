@@ -13,7 +13,7 @@ import {
   STORAGE_PRESETS,
   type PresetFeatures,
 } from "./index.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { driverFile } from "../storage/built-in.ts"
 
 /** The feature matrix as built (S stable, E experimental, - unsupported), in `FEATURES` order; node and cloudflare keep their WebSockets. */

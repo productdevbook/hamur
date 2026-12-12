@@ -5164,25 +5164,42 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     return 'eight avatars, each an image with its own data-state'
   },
   async AgentAvatarCustom(page) {
-    const root = page.locator('.host .agent-avatar')
-    await root.waitFor({ timeout: 3000 })
-    const picture = root.locator('svg')
-    await attributeIs(root, 'role', 'img', 'on mount')
-    await attributeIs(root, 'aria-label', 'Researcher is thinking', 'on mount')
-    await attributeIs(root, 'data-state', 'thinking', 'on mount')
-    await attributeIs(picture, 'aria-hidden', 'true', 'on mount')
-    if ((await root.locator('canvas').count()) !== 0)
+    const roots = page.locator('.host .agent-avatar')
+    await roots.first().waitFor({ timeout: 3000 })
+    const names = ['Cat', 'Lamp', 'Voice']
+    const count = await roots.count()
+    if (count !== names.length) throw new Error(`${count} avatars, expected ${names.length}`)
+    if ((await page.locator('.host .agent-avatar canvas').count()) !== 0)
       throw new Error('a canvas is drawn, expected no Face')
+    const labelsAre = async (text: string, when: string) => {
+      for (let i = 0; i < names.length; i++)
+        await attributeIs(roots.nth(i), 'aria-label', `${names[i]} ${text}`, when)
+    }
+    const shown = (selector: string) =>
+      page.locator(`.host ${selector}`).evaluate((el) => getComputedStyle(el).display !== 'none')
+    for (let i = 0; i < names.length; i++) {
+      await attributeIs(roots.nth(i), 'role', 'img', 'on mount')
+      await attributeIs(roots.nth(i), 'data-state', 'thinking', 'on mount')
+      await attributeIs(roots.nth(i).locator('svg'), 'aria-hidden', 'true', 'on mount')
+    }
+    await labelsAre('is thinking', 'on mount')
+    if (!(await shown('.agent-avatar-custom-voice-dot')))
+      throw new Error('the voice shows no travelling dot while it thinks')
     await page.locator('.host button', { hasText: 'done' }).click()
-    await attributeIs(root, 'data-state', 'done', 'the done button')
-    await attributeIs(root, 'aria-label', 'Researcher is done', 'the done button')
-    const smile = root.locator('.agent-avatar-custom-smile')
-    const shown = await smile.evaluate((el) => getComputedStyle(el).display)
-    if (shown !== 'block') throw new Error(`the smile is ${shown} in done, expected block`)
+    await labelsAre('is done', 'the done button')
+    if (!(await shown('.agent-avatar-custom-cat-happy')))
+      throw new Error('the cat is not happy in done')
+    if (!(await shown('.agent-avatar-custom-lamp-rays')))
+      throw new Error('the lamp shows no rays in done')
+    if (!(await shown('.agent-avatar-custom-voice-check')))
+      throw new Error('the voice shows no check in done')
     await page.locator('.host button', { hasText: 'error' }).click()
-    await attributeIs(root, 'data-state', 'error', 'the error button')
-    await attributeIs(root, 'aria-label', 'Researcher had an error', 'the error button')
-    return 'a Root with no Face holds an aria-hidden SVG; the buttons change data-state and the name, and the CSS swaps the mouth'
+    await labelsAre('had an error', 'the error button')
+    if (!(await shown('.agent-avatar-custom-voice-cross')))
+      throw new Error('the voice shows no x in error')
+    if (await shown('.agent-avatar-custom-voice-check'))
+      throw new Error('the voice still shows the check in error')
+    return 'three Roots with no Face, Cat, Lamp and Voice, each an aria-hidden SVG; the buttons change every data-state and name, and the CSS swaps each picture'
   },
   async Timer(page) {
     const value = await timerValueIs(page, 'Focus session')

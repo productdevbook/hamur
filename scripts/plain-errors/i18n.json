@@ -1,0 +1,154 @@
+{
+  "packages/i18n/src/adapters/bind.ts": [
+    {
+      "message": "useI18n() needs the \"@hamur/i18n\" module: app.i18n is missing",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/i18n/src/build/routes.ts": [
+    {
+      "message": "not a string",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/i18n/src/load.ts": [
+    {
+      "message": "useTranslation(ctx) needs the \"@hamur/i18n\" module: its app plugin has not run",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/i18n/src/runtime/catalog-client.ts": [
+    {
+      "message": "String(response.status)",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/i18n/src/runtime/catalog-server.ts": [
+    {
+      "message": "the file of i18n.catalog must export default defineCatalog({ … })",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/i18n/src/runtime/catalog.ts": [
+    {
+      "message": "defineCatalog needs load(code, event)",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "\"defineCatalog: ttl must be a positive number of seconds (got \" + String(ttl) + \")\"",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "\"load must return an object of message strings (got \" + kindOf(source) + \")\"",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/i18n/src/runtime/link.ts": [
+    {
+      "message": "`i18n: \"${code}\" is not in i18n.locales`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/i18n/src/runtime/locale.ts": [
+    {
+      "message": "i18n: not an I18nRuntime of @hamur/i18n",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`i18n: \"${code}\" is not in i18n.locales`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "i18n: setLocale needs the app's i18n (useApp().i18n)",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`i18n: no route named \"${location.name}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "i18n: absoluteLocalePath needs the app's i18n (useApp().i18n)",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "i18n: allLocalePaths needs the app's i18n (useApp().i18n)",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "i18n: not an I18nRuntime of @hamur/i18n",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "\"i18n: \" + name + \" needs site.url or locales[].domain\"",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`i18n: \"${code}\" is not in i18n.locales`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "i18n: setLocale needs the app plugin's navigator",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/i18n/src/runtime/match.ts": [
+    {
+      "message": "`bad catch-all name in \"${text}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`trailing \"\\\\\" in \"${text}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`missing param name in \"${text}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`params in \"${text}\" need text between them`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`unexpected \"?\" in \"${text}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`an optional param in \"${text}\" cannot share the segment with another param`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "must start with \"/\"",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "empty segment",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`duplicate param \"${name}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`\"${segment.kind}\" segment must be last`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`i18n: no route named \"${name}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`i18n: route \"${name}\" has no path in \"${code}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`i18n: route \"${name}\" needs the param \"${param}\"`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/i18n/src/runtime/translate.ts": [
+    {
+      "message": "`i18n: locale \"${locale.code}\" is not loaded`",
+      "reason": "unreviewed"
+    }
+  ]
+}

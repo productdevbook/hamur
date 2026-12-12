@@ -1,0 +1,28 @@
+{
+  "packages/icon/src/adapters/test/support.ts": [
+    {
+      "message": "fetch is not allowed in this test",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/icon/src/runtime/remote.ts": [
+    {
+      "message": "`status ${response.status}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "not an icon set",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/icon/src/testing.ts": [
+    {
+      "message": "`loadIconCollections: \"${prefix}\" is not a collection prefix`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`loadIconCollections: collection \"${prefix}\" is not installed; looked for ${looked} from ${rootDir} up. Add @iconify-json/${prefix} to the app's devDependencies`",
+      "reason": "unreviewed"
+    }
+  ]
+}

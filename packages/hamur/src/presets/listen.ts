@@ -1,6 +1,6 @@
 import { lstatSync, readFileSync, unlinkSync } from "node:fs"
 import { connect } from "node:net"
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import type { RenderedPage, RenderPageOptions } from "../runtime/handler.ts"
 
 /** `server.https`: each of `key`, `cert` and `ca` is PEM text, or a path when it does not start with `-----BEGIN`. */

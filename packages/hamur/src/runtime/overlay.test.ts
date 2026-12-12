@@ -2,7 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test"
 import { OVERLAY_HOOK_SCRIPT } from "../dev/overlay.ts"
 import { DEV_TICK_FILE, devTickKey } from "./hot-updates.ts"
 import { WORKER_HOOK } from "../dev/web-workers.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import {
   OVERLAY_ENDPOINT,
   OVERLAY_HOOK,

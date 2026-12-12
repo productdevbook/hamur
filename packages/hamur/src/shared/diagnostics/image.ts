@@ -1,0 +1,60 @@
+import type { DiagnosticRow } from "./row.ts"
+
+export const DIAGNOSTICS = {
+  HAMUR_E6001: {
+    title: "An image option has an invalid value",
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6002: {
+    title: "image.sources.blob is set without @hamur/blob",
+    messages: ['image.sources.blob needs "@hamur/blob" in modules'],
+    cause: "`image.sources.blob` is set and `@hamur/blob` is not in `modules`.",
+    fix: "Install `@hamur/blob` and add it to `modules`.",
+  },
+  HAMUR_E6003: {
+    title: "An image.prerender source is not found",
+    messages: ['image: image.prerender "<entry>": source "<entry>" not found'],
+    cause: "A source listed in `image.prerender` is not found.",
+    fix: "Fix the source, or add the file.",
+  },
+  HAMUR_E6004: {
+    title: "A prerendered image variant fails to build",
+    cause: "A prerendered image variant failed to build. The message gives the failure.",
+    fix: "Fix the source image or the option the message names.",
+  },
+  HAMUR_W6005: {
+    title: "image.sources.blob is set on a preset that transforms at build",
+    messages: [
+      "image.sources.blob needs run-time transforms; the <hamur> preset transforms at build, so blob sources are served untransformed",
+    ],
+    cause:
+      "`image.sources.blob` is set on a preset that transforms images at build, so blob sources are served untransformed.",
+    fix: "Use a preset that transforms at run time, or remove the source.",
+  },
+  HAMUR_W6006: {
+    title: 'image.format "avif" is set with the hamur provider',
+    messages: ['the hamur provider makes no AVIF; image.format "avif" is used by the other providers only'],
+    cause: '`image.format: "avif"` is set with the `hamur` provider, which makes no AVIF.',
+    fix: "Use another provider, or another format.",
+  },
+  HAMUR_W6007: {
+    title: "A file in an image source directory is not an image source",
+    messages: [
+      '<key> is not an image source: a path with ":" cannot be a storage key',
+      "<key> is not an image source: <replace>",
+    ],
+    cause: "A file in an image source folder cannot be used as an image source.",
+    fix: "Rename it, as the message says, or move it out of the folder.",
+  },
+  HAMUR_E6008: {
+    title: "An image under an access rule would be public once optimized",
+    messages: [
+      'Route rule "<found>" <key> does not protect the variants of <source> (in <url>), which are public files; use the "none" provider for this image',
+      'Route rule "<found>" <key> does not protect <path>, which the <service> image service reads itself; move the image out of public/ or set image.provider to "none"',
+    ],
+    cause:
+      "An image has a `basicAuth` or `ipRestriction` route rule, and this preset serves its optimized form where the rule does not run.",
+    fix: "Use the `none` provider for the image, or a preset that transforms at run time.",
+  },
+} as const satisfies Record<string, DiagnosticRow>

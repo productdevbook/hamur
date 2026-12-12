@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import type { WireLogRecord } from "../log/wire.ts"
 import { hydrationMessage } from "../shared/hydration.ts"
 import { createHydrationPrinter } from "./hydration.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 test("hydrationMessage accepts the HydrationMismatch shape and drops anything else", () => {
   expect(

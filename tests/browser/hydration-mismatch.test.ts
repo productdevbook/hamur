@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect } from "bun:test"
 import { join } from "node:path"
 import { browserDescribe, browserTest, dev, LIBRARIES, SERVER_TIMEOUT, type Page } from "./runner.ts"
-import { diagnostic } from "../../packages/hamur/src/shared/diagnostics.ts"
+import { diagnostic } from "../../packages/hamur/src/shared/diagnostics/index.ts"
 
 const JSX_CLOCK = `export const meta = { layout: false };
 

@@ -1,5 +1,5 @@
 import { useColor } from "../log/index.ts"
-import type { DiagnosticCode } from "../shared/diagnostics.ts"
+import type { DiagnosticCode } from "../shared/diagnostics/index.ts"
 import type { Output } from "./output.ts"
 import { CliError } from "./types.ts"
 

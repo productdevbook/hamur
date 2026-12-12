@@ -4,7 +4,7 @@ import { readdir, readFile } from "node:fs/promises"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { adapterLabelOf } from "../kit/context.ts"
 import type { Adapter, RenderImportsInput } from "../adapter/types.ts"
 
