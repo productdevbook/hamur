@@ -7,7 +7,7 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { parse } from "../shared/serialize.ts"
 import { ruleFiles, ruleFileWarnings } from "./rule-files.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const routeRules = {
   "/about": { prerender: true },

@@ -20,7 +20,7 @@ import {
   markdownPagePlugin,
 } from "./markdown-pages.ts"
 import { queryPlugin } from "./query.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const dirs: string[] = []
 afterEach(async () => {

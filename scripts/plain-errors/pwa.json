@@ -1,0 +1,34 @@
+{
+  "packages/pwa/src/adapters/bind.ts": [
+    {
+      "message": "NO_MODULE",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/pwa/src/build/icons.ts": [
+    {
+      "message": "not a file",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/pwa/src/client/push.ts": [
+    {
+      "message": "NO_WORKER",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/pwa/src/server/push.ts": [
+    {
+      "message": "`sendPush: ${message}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`sendPush: the payload is ${plaintext.length} bytes; a push message holds at most ${MAX_PAYLOAD}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`sendPush: the push service did not answer within ${timeout} ms`",
+      "reason": "unreviewed"
+    }
+  ]
+}

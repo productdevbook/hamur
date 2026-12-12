@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { statSync } from "node:fs"
 import { copyFile, mkdir, readdir } from "node:fs/promises"
 import { dirname, extname, join, relative, resolve, sep } from "node:path"

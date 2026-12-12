@@ -18,7 +18,7 @@ import {
   type SeoMetaInput,
 } from "./head.ts"
 import type { SiteConfig } from "../shared/site.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 /** The `csp-nonce` meta a fake head answers with, counting its reads. */
 interface NonceMeta {

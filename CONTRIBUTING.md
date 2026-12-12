@@ -49,7 +49,7 @@ each package. Add a module by its URL too: `hamur module add` looks for it on np
 - **Docs move with the code.** A changed public interface changes its docs page and its samples in `apps/web/` in the same pull request.
 - **Errors carry a code.** An error that the app's config, files or command line can cause is a coded class. A plain `Error` stays
   only for a fault in Hamur itself, for the error of a protocol with its own form, and for an error rethrown from the app's code.
-  `bun run check:diagnostics` fails a plain throw that is not listed in `scripts/plain-errors.json`; `bun scripts/check-diagnostics.ts --plain`
+  `bun run check:diagnostics` fails a plain throw that is not listed in `scripts/plain-errors/<package>.json`; `bun scripts/check-diagnostics.ts --plain`
   prints the list's counts.
 - **English only** in code, messages and docs.
 - **Name only what a reader can open:** code, a docs page, a published standard with its section, or an issue as `owner/repo#N`.

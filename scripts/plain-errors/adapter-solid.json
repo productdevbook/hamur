@@ -1,0 +1,66 @@
+{
+  "packages/adapter-solid/src/context.ts": [
+    {
+      "message": "A tree with kept pages was rendered before the keep-alive part of the Solid adapter was installed",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-solid/src/index.ts": [
+    {
+      "message": "useState() needs the app state store",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-solid/src/mdx-tags.ts": [
+    {
+      "message": "`Babel produced no output for ${path}`",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-solid/src/plugin.ts": [
+    {
+      "message": "`Babel produced no output for ${path}`",
+      "reason": "fault"
+    },
+    {
+      "message": "`${name} has no development build for ${specifier}`",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-solid/src/runtime/client.ts": [
+    {
+      "message": "update() called before hydrate() or mount()",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-solid/src/test/Boundaries.tsx": [
+    {
+      "message": "kaboom",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-solid/src/test/FetchCases.tsx": [
+    {
+      "message": "no",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-solid/src/test/head-client.ts": [
+    {
+      "message": "boom",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-solid/src/test/island-error-client.ts": [
+    {
+      "message": "island broke",
+      "reason": "fault"
+    }
+  ],
+  "packages/adapter-solid/src/test/runtime-hook-client.ts": [
+    {
+      "message": "boom",
+      "reason": "fault"
+    }
+  ]
+}

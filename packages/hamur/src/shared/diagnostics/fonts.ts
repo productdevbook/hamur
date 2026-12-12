@@ -1,0 +1,25 @@
+import type { DiagnosticRow } from "./row.ts"
+
+export const DIAGNOSTICS = {
+  HAMUR_E5701: {
+    title: "A fonts option has an invalid value",
+    cause: "A `fonts` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5702: {
+    title: "A font provider cannot be reached and no cached copy exists",
+    messages: ['[fonts] cannot reach <host> and no cached copy of "<written>" exists'],
+    cause: "A font provider cannot be reached and the font is not in the cache.",
+    fix: "Check the network, or build once with the network so the font is cached.",
+  },
+  HAMUR_E5703: {
+    title: "A font problem is an error under fonts.throwOnError",
+    cause: "`fonts.throwOnError` is on and a font problem occurred. The message gives the problem.",
+    fix: "Fix the problem, or turn `fonts.throwOnError` off.",
+  },
+  HAMUR_W5704: {
+    title: "A font problem is a warning",
+    cause: "A font problem occurred and `fonts.throwOnError` is off. The message gives the problem.",
+    fix: "Fix the problem the message names.",
+  },
+} as const satisfies Record<string, DiagnosticRow>

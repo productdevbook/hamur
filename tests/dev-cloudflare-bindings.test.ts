@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "./utils/app.ts"
-import { diagnostic } from "../packages/hamur/src/shared/diagnostics.ts"
+import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 

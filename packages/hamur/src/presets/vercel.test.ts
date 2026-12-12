@@ -15,7 +15,7 @@ import { setAppRouteRules } from "../server/route-rules.ts"
 import { createRouteRules } from "../shared/route-rules.ts"
 import { resolveCsp, SECURITY_HEADERS } from "../config/defaults.ts"
 import type { HamurContext } from "../build/context.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const routeRules = {
   "/about": { prerender: true },

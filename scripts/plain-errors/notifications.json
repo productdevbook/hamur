@@ -1,0 +1,44 @@
+{
+  "packages/notifications/src/server/deliver.ts": [
+    {
+      "message": "the recipient has no webhook",
+      "reason": "protocol"
+    }
+  ],
+  "packages/notifications/src/server/notify.ts": [
+    {
+      "message": "`${label}: ${shownDelivery(delivery)}: ${textOf(error)}`",
+      "reason": "rethrow"
+    },
+    {
+      "message": "`${label}: ${failures.length} of ${list.length} deliveries failed: ${texts.join(\"; \")}`",
+      "reason": "rethrow"
+    },
+    {
+      "message": "`${label}: ${textOf(error)}`",
+      "reason": "rethrow"
+    }
+  ],
+  "packages/notifications/src/server/queue.ts": [
+    {
+      "message": "the recipient's webhook was queued under another HAMUR_KEY",
+      "reason": "protocol"
+    }
+  ],
+  "packages/notifications/src/server/task.ts": [
+    {
+      "message": "notifications:deliver takes a delivery that notify queued",
+      "reason": "protocol"
+    }
+  ],
+  "packages/notifications/src/server/webhook.ts": [
+    {
+      "message": "reasonOf(error)",
+      "reason": "protocol"
+    },
+    {
+      "message": "`${response.status} ${reasonPhrase(response.status)}`.trim()",
+      "reason": "protocol"
+    }
+  ]
+}

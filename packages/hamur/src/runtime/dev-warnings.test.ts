@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { noteOutlet } from "../adapter/outlet.ts"
 import { setDevWarnings } from "../app/dev-warn.ts"
 import { createAppHandler, type AppHandlerOptions, type LazyRoute } from "./handler.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const slowPage: LazyRoute = {
   name: "slow",

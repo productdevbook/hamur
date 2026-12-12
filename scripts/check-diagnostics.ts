@@ -9,7 +9,9 @@ export interface Violation {
   detail: string
 }
 
-const TABLE = "packages/hamur/src/shared/diagnostics.ts"
+export const TABLE_DIR = "packages/hamur/src/shared/diagnostics"
+/** Files of the table's folder that hold no rows: the joins and the row type. */
+const JOINS = new Set(["index", "row", "core", "adapters", "modules"])
 const FORMATTER = "packages/hamur/src/shared/diagnostic-link.ts"
 /** Builds its error from a parameter; the code is read at each call of `requireApp` instead. */
 const REQUIRE_APP = "packages/hamur/src/adapter/require-app.ts"
@@ -21,15 +23,17 @@ export const PENDING: string[] = []
 
 interface Block {
   package: string
+  /** The file of the block in the table's folder, without its extension. */
+  file: string
   from: number
   to: number
 }
 
-const CORE_AREAS: Array<[number, number]> = [
-  [1, 999],
-  [1001, 1999],
-  [2001, 2999],
-  [3001, 3999],
+const CORE_AREAS: Array<[string, number, number]> = [
+  ["config", 1, 999],
+  ["build", 1001, 1999],
+  ["server", 2001, 2999],
+  ["client", 3001, 3999],
 ]
 const HUNDREDS: Array<[string, number]> = [
   ["adapter-react", 4001],
@@ -65,8 +69,8 @@ const HUNDREDS: Array<[string, number]> = [
 
 /** A block's numbers run from `from` with no gap. */
 export const BLOCKS: Block[] = [
-  ...CORE_AREAS.map(([from, to]) => ({ package: "hamur", from, to })),
-  ...HUNDREDS.map(([name, from]) => ({ package: name, from, to: from + 99 })),
+  ...CORE_AREAS.map(([file, from, to]) => ({ package: "hamur", file, from, to })),
+  ...HUNDREDS.map(([name, from]) => ({ package: name, file: name, from, to: from + 99 })),
 ]
 
 const CODED_CLASSES = [
@@ -92,8 +96,9 @@ const PLAIN_THROW = /(?<![\w$.])throw\s+new\s+(Error|TypeError|RangeError)\s*\(/
 const COMPONENT_OR_SOURCE = /\.(?:[cm]?[jt]s|[jt]sx|svelte|vue)$/
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$/
 
-interface Row {
+export interface Row {
   code: string
+  file: string
   line: number
   title?: string
   cause?: string
@@ -120,8 +125,29 @@ const bare = (text: string): string =>
     .replace(/\s+/g, " ")
     .trim()
 const numberOf = (code: string) => Number(code.slice("HAMUR_E".length))
-const blockOf = (number: number) => BLOCKS.find((block) => number >= block.from && number <= block.to)
+export const blockOf = (number: number) => BLOCKS.find((block) => number >= block.from && number <= block.to)
 const shownCode = (letter: string, number: number) => `HAMUR_${letter}${String(number).padStart(4, "0")}`
+export const digits = (number: number) => String(number).padStart(4, "0")
+
+/** The rows of every block file of the table's folder, in the order of the files, and the files that are no block. */
+export function readRows(root: string): { rows: Row[]; strays: string[] } {
+  const dir = join(root, TABLE_DIR)
+  const names = existsSync(dir)
+    ? readdirSync(dir)
+        .filter((name) => name.endsWith(".ts"))
+        .map((name) => name.slice(0, -3))
+        .sort()
+    : []
+  const rows: Row[] = []
+  const strays: string[] = []
+  for (const name of names) {
+    if (JOINS.has(name)) continue
+    const file = `${TABLE_DIR}/${name}.ts`
+    if (!BLOCKS.some((block) => block.file === name)) strays.push(file)
+    else rows.push(...readTable(readFileSync(join(dir, `${name}.ts`), "utf8"), file))
+  }
+  return { rows, strays }
+}
 
 /** A string field of a row, read where `blank` (strings blanked) shows it, so a word inside another field's text never matches. */
 function field(kept: string, blank: string, name: string): string | undefined {
@@ -140,7 +166,7 @@ function field(kept: string, blank: string, name: string): string | undefined {
     : undefined
 }
 
-function readTable(text: string): Row[] {
+function readTable(text: string, file: string): Row[] {
   const kept = mask(text, { jsx: false, keepStrings: true })
   const blank = mask(text, { jsx: false })
   const open = /\bDIAGNOSTICS\s*=\s*\{/.exec(blank)
@@ -161,6 +187,7 @@ function readTable(text: string): Row[] {
       const fields = [kept.slice(body, at), blank.slice(body, at)] as const
       rows.push({
         code: key[2]!,
+        file,
         line: lineOf(kept, entry + key[0].indexOf(key[2]!)),
         title: field(...fields, "title"),
         cause: field(...fields, "cause"),
@@ -174,6 +201,7 @@ function readTable(text: string): Row[] {
 }
 
 export const PLAIN_LIST = "scripts/plain-errors.json"
+const PLAIN_DIR = "scripts/plain-errors"
 export const REASONS = ["fault", "protocol", "rethrow", "unreviewed"] as const
 export type PlainReason = (typeof REASONS)[number]
 export type PlainList = Record<string, Array<{ message: string; reason: PlainReason }>>
@@ -228,8 +256,12 @@ export function plainThrows(root: string): PlainThrow[] {
 }
 
 export function readPlainList(root: string): PlainList {
-  const path = join(root, PLAIN_LIST)
-  return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as PlainList) : {}
+  const dir = join(root, PLAIN_DIR)
+  const list: PlainList = {}
+  if (!existsSync(dir)) return list
+  for (const name of readdirSync(dir).sort())
+    if (name.endsWith(".json")) Object.assign(list, JSON.parse(readFileSync(join(dir, name), "utf8")) as PlainList)
+  return list
 }
 
 export function checkPlainErrors(root: string, list: PlainList = readPlainList(root)): Violation[] {
@@ -282,9 +314,14 @@ export function plainCounts(list: PlainList): string[] {
 export function checkDiagnostics(root: string, pending: readonly string[] = PENDING, pages = true): Violation[] {
   const violations: Violation[] = []
   const add = (file: string, line: number, detail: string) => violations.push({ file, line, detail })
-  const tablePath = join(root, TABLE)
-  const rows = existsSync(tablePath) ? readTable(readFileSync(tablePath, "utf8")) : []
-  const byCode = new Map(rows.map((row) => [row.code, row]))
+  const { rows, strays } = readRows(root)
+  for (const stray of strays) add(stray, 1, "is no block of BLOCKS; name the file after its block")
+  const byCode = new Map<string, Row>()
+  for (const row of rows) {
+    const first = byCode.get(row.code)
+    if (first) add(row.file, row.line, `${row.code} is also defined in ${first.file}:${first.line}`)
+    else byCode.set(row.code, row)
+  }
   const uses: Use[] = []
   const seenPending = new Set<string>()
 
@@ -292,7 +329,7 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
     const packageName = basename(dir)
     for (const file of sourceFiles(join(dir, "src"))) {
       const path = relative(root, file).split("\\").join("/")
-      if (TEST_FILE.test(path) || path === TABLE || path === FORMATTER) continue
+      if (TEST_FILE.test(path) || path.startsWith(`${TABLE_DIR}/`) || path === FORMATTER) continue
       const masked = mask(readFileSync(file, "utf8"), { jsx: jsxOf(file), keepStrings: true })
       for (const match of masked.matchAll(LITERAL)) {
         const code = match[2]!
@@ -348,7 +385,7 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
   for (const use of uses) {
     const row = byCode.get(use.code)
     if (!row) {
-      add(use.file, use.line, `"${use.code}" is not in ${TABLE}`)
+      add(use.file, use.line, `"${use.code}" is not in ${TABLE_DIR}/`)
       continue
     }
     if (row.retired) add(use.file, use.line, `"${use.code}" is retired; give this message a new code`)
@@ -365,9 +402,12 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
   const titles = new Map<string, Row>()
   const lastInBlock = new Map<Block, Row>()
   let previousNumber = 0
+  let previousFile = ""
   for (const row of rows) {
+    if (row.file !== previousFile) previousNumber = 0
+    previousFile = row.file
     if (!FORM.test(row.code)) {
-      add(TABLE, row.line, `"${row.code}" is not HAMUR_E or HAMUR_W and four digits`)
+      add(row.file, row.line, `"${row.code}" is not HAMUR_E or HAMUR_W and four digits`)
       continue
     }
     if (row.title !== undefined) {
@@ -375,36 +415,45 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
       const other = titles.get(key)
       if (other)
         add(
-          TABLE,
+          row.file,
           row.line,
           `"${row.code}" has the same title as "${other.code}" (line ${other.line}); one problem has one code`,
         )
       else titles.set(key, row)
     }
     if (row.usage && row.code.startsWith("HAMUR_W"))
-      add(TABLE, row.line, `"${row.code}" is a warning; usage is for errors`)
-    if (!isLine(row.cause)) add(TABLE, row.line, `"${row.code}" has no cause`)
-    if (!isLine(row.fix)) add(TABLE, row.line, `"${row.code}" has no fix`)
+      add(row.file, row.line, `"${row.code}" is a warning; usage is for errors`)
+    if (!isLine(row.cause)) add(row.file, row.line, `"${row.code}" has no cause`)
+    if (!isLine(row.fix)) add(row.file, row.line, `"${row.code}" has no fix`)
     if (row.fix !== undefined && row.cause !== undefined && bare(row.fix) === bare(row.cause))
-      add(TABLE, row.line, `"${row.code}" has a fix that repeats its cause`)
+      add(row.file, row.line, `"${row.code}" has a fix that repeats its cause`)
     if (row.cause !== undefined && row.title !== undefined && bare(row.cause) === bare(row.title))
-      add(TABLE, row.line, `"${row.code}" has a cause that repeats its title`)
+      add(row.file, row.line, `"${row.code}" has a cause that repeats its title`)
     const number = numberOf(row.code)
     const block = blockOf(number)
     if (!block) {
-      add(TABLE, row.line, `"${row.code}" is in no block of BLOCKS`)
+      add(row.file, row.line, `"${row.code}" is in no block of BLOCKS`)
+      continue
+    }
+    if (!row.file.endsWith(`/${block.file}.ts`)) {
+      const own = BLOCKS.find((entry) => row.file.endsWith(`/${entry.file}.ts`))!
+      add(row.file, row.line, `${row.code} is outside ${digits(own.from)} – ${digits(own.to)}`)
       continue
     }
     const previous = lastInBlock.get(block)
     const expected = previous ? numberOf(previous.code) + 1 : block.from
     if (number !== expected || number < previousNumber) {
       const after = previous ? `the next code after "${previous.code}" is` : "its first code is"
-      add(TABLE, row.line, `"${row.code}" breaks the order of its block; ${after} ${shownCode(row.code[6]!, expected)}`)
+      add(
+        row.file,
+        row.line,
+        `"${row.code}" breaks the order of its block; ${after} ${shownCode(row.code[6]!, expected)}`,
+      )
     }
     lastInBlock.set(block, row)
     previousNumber = Math.max(previousNumber, number)
     if (!row.retired && !uses.some((use) => use.code === row.code))
-      add(TABLE, row.line, `"${row.code}" is used nowhere; set retired: true`)
+      add(row.file, row.line, `"${row.code}" is used nowhere; set retired: true`)
   }
 
   if (pages) {
@@ -418,7 +467,7 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
     )
     for (const name of [...written].sort()) {
       const page = `${PAGES}/${name}.md`
-      if (!byCode.has(name)) add(page, 1, `${page} has no row in ${TABLE}`)
+      if (!byCode.has(name)) add(page, 1, `${page} has no row in ${TABLE_DIR}/`)
       if (readFileSync(join(pageDir, `${name}.md`), "utf8").startsWith("# "))
         add(page, 1, `${page} starts with its own heading; the heading is generated from the title`)
     }

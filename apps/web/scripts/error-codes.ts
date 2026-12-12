@@ -1,5 +1,5 @@
 import { join } from "node:path"
-import { DIAGNOSTICS } from "../../../packages/hamur/src/shared/diagnostics.ts"
+import { DIAGNOSTICS } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
 import { BLOCKS } from "../../../scripts/check-diagnostics.ts"
 import { CORE_AREAS, digits, markdownTitle } from "../build/error-pages.ts"
 

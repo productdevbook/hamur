@@ -8,7 +8,7 @@ import { fromVite } from "../packages/vite-compat/src/index.ts"
 import type { VitePluginOption } from "../packages/vite-compat/src/types.ts"
 import { clientBundle } from "./utils/dev.ts"
 import { freePort, linkPackages } from "./utils/app.ts"
-import { diagnostic } from "../packages/hamur/src/shared/diagnostics.ts"
+import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 

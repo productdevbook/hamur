@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { createPageProbe, type ClientPaths } from "./client-paths.ts"
 import { createLinkCheck } from "./link-check.ts"
 import { createRouteTable, type LazyRoute } from "./routes.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const page = (name: string, path: string): LazyRoute => ({
   name,

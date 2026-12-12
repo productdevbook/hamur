@@ -20,7 +20,7 @@ import {
   selectPreset,
   STORAGE_PRESETS,
 } from "./index.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const apps: FakeApp[] = []
 const ENV_KEYS = ["HAMUR_PRESET", "VERCEL", "NETLIFY", "CF_PAGES", "WORKERS_CI"]

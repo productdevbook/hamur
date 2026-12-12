@@ -6,7 +6,7 @@ import {
   diagnosticURL,
   type DiagnosticCode,
   type DiagnosticRow,
-} from "../shared/diagnostics.ts"
+} from "../shared/diagnostics/index.ts"
 import type { LogRecord } from "../log/index.ts"
 
 export interface Diagnostic {

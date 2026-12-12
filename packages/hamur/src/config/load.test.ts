@@ -10,7 +10,7 @@ import { loadConfig } from "./load.ts"
 import type { ConfigError } from "./errors.ts"
 import type { ResolvedConfig, HamurConfig } from "./types.ts"
 import { unknownKeyWarnings } from "./validate.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { defineStorageDriver, fs, memory, redis } from "../storage/index.ts"
 
 const dirs: string[] = []

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { run } from "./index.ts"
 import { agentsBlock, BEGIN, END, hasAgentsBlock, writeAgents } from "./agents.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { failureText } from "./output.ts"
 
 let parent: string

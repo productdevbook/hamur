@@ -12,7 +12,7 @@ import { adapterContext, runBuild } from "../build/shared.ts"
 import { setBuildLogSink } from "../log/index.ts"
 import { activeHamur, adapterPackageOf, kitState, withHamur } from "./context.ts"
 import * as kit from "./index.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { memory } from "../storage/index.ts"
 import devtools from "../../../devtools/src/index.ts"
 

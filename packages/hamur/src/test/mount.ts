@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { testRoot } from "./render-store.ts"
 import type { RouteStub } from "./route-stub.ts"
 

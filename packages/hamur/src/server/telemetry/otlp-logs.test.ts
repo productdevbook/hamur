@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { createLogger, type LogRecord, type RootLogger } from "../../log/index.ts"
 import { createOtlpLogSink, encodeLogs, LOG_FLUSH_DELAY } from "./otlp-logs.ts"
 import type { SpanAttributes } from "./trace.ts"
-import { diagnostic } from "../../shared/diagnostics.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const FIXTURE = join(import.meta.dir, "../../../../../tests/fixtures/otlp/logs.json")
 const RESOURCE: SpanAttributes = {

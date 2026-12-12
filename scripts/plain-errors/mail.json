@@ -1,0 +1,130 @@
+{
+  "packages/mail/src/build/devtools.ts": [
+    {
+      "message": "`No message ${JSON.stringify(name)} in the outbox`",
+      "reason": "protocol"
+    },
+    {
+      "message": "The dev server is not serving yet",
+      "reason": "fault"
+    },
+    {
+      "message": "answer.error ?? `The template preview answered ${response.status}`",
+      "reason": "protocol"
+    }
+  ],
+  "packages/mail/src/server/runtime.ts": [
+    {
+      "message": "`the ${transport.type} transport is not part of this version of @hamur/mail`",
+      "reason": "fault"
+    }
+  ],
+  "packages/mail/src/server/send.ts": [
+    {
+      "message": "`Mail ${template === undefined ? \"html\" : JSON.stringify(template)} failed on ${deps.transport}`",
+      "reason": "rethrow"
+    }
+  ],
+  "packages/mail/src/server/task.ts": [
+    {
+      "message": "mail:send takes a message that sendMail queued",
+      "reason": "protocol"
+    }
+  ],
+  "packages/mail/src/smtp/client.ts": [
+    {
+      "message": "`${options.host}:${options.port} did not offer STARTTLS; refusing to send credentials in clear text`",
+      "reason": "protocol"
+    },
+    {
+      "message": "bytes arrived while the connection was idle",
+      "reason": "protocol"
+    },
+    {
+      "message": "`the server does not offer SMTPUTF8, needed for ${JSON.stringify(international.address)}`",
+      "reason": "protocol"
+    },
+    {
+      "message": "the server offers neither AUTH PLAIN nor AUTH LOGIN",
+      "reason": "protocol"
+    },
+    {
+      "message": "`the ${verb} command holds a line break`",
+      "reason": "fault"
+    },
+    {
+      "message": "`${reply.code} ${this.#shown(reply.lines.join(\" \"))}`.trim()",
+      "reason": "protocol"
+    },
+    {
+      "message": "the server sent something that is not an SMTP reply",
+      "reason": "protocol"
+    },
+    {
+      "message": "the server sent something that is not an SMTP reply",
+      "reason": "protocol"
+    },
+    {
+      "message": "the server closed the connection",
+      "reason": "protocol"
+    }
+  ],
+  "packages/mail/src/transports/cloudflare.ts": [
+    {
+      "message": "text || \"the send_email binding refused the message\"",
+      "reason": "protocol"
+    },
+    {
+      "message": "`the cloudflare transport cannot open a ${config.type} transport`",
+      "reason": "fault"
+    }
+  ],
+  "packages/mail/src/transports/http.ts": [
+    {
+      "message": "`cannot connect to the provider (${code})`",
+      "reason": "protocol"
+    }
+  ],
+  "packages/mail/src/transports/mailgun.ts": [
+    {
+      "message": "`the mailgun transport cannot open a ${config.type} transport`",
+      "reason": "fault"
+    }
+  ],
+  "packages/mail/src/transports/outbox.ts": [
+    {
+      "message": "`the outbox transport cannot open a ${config.type} transport`",
+      "reason": "fault"
+    }
+  ],
+  "packages/mail/src/transports/postmark.ts": [
+    {
+      "message": "`the postmark transport cannot open a ${config.type} transport`",
+      "reason": "fault"
+    }
+  ],
+  "packages/mail/src/transports/resend.ts": [
+    {
+      "message": "`the resend transport cannot open a ${config.type} transport`",
+      "reason": "fault"
+    }
+  ],
+  "packages/mail/src/transports/sendgrid.ts": [
+    {
+      "message": "`the sendgrid transport cannot open a ${config.type} transport`",
+      "reason": "fault"
+    }
+  ],
+  "packages/mail/src/transports/ses.ts": [
+    {
+      "message": "`the ses transport cannot open a ${config.type} transport`",
+      "reason": "fault"
+    }
+  ],
+  "packages/mail/src/transports/smtp.ts": [
+    {
+      "message": "`the smtp transport cannot open a ${config.type} transport`",
+      "reason": "fault"
+    }
+  ]
+}

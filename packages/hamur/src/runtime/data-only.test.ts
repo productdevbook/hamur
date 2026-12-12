@@ -4,7 +4,7 @@ import type { RenderEntry } from "../adapter/types.ts"
 import { parse } from "../shared/serialize.ts"
 import type { PageModule } from "../app/routes.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 type Entry = Pick<RenderEntry, "id" | "component" | "pending">
 

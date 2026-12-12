@@ -8,7 +8,7 @@ import { createContext } from "./context.ts"
 import { chainSignatures, doorFiles, doorTable, unexportedRoutes, unreachedWarning } from "./functions.ts"
 import { buildServer } from "./server.ts"
 import { typegen } from "./typegen.ts"
-import { diagnostic } from "../shared/diagnostics.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const LOAD_TIMEOUT = 30_000
 const REPO = join(import.meta.dir, "../../../..")
