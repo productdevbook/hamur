@@ -12,8 +12,7 @@ export interface Redirect {
 
 /**
  * A page, and where the /ui section is built, the styled item for it (`dialog`), or null; and its
- * code as highlighted HTML (`codeKey` to HTML), by framework: React's, which hydration shows, and
- * the framework of the address.
+ * code as highlighted HTML (`codeKey` to HTML), for the framework of the address.
  */
 export type DocsPageData = PageData & {
   ui?: string | null
@@ -31,7 +30,7 @@ export const load = (async ({ params, query }): Promise<DocsPageData | Redirect>
   if (to) return { redirect: to, hash: `#ex-${id}` }
   const file = pageOf(id)?.file ?? null
   const asked = typeof query.framework === 'string' ? query.framework : ''
-  const wanted = [...new Set(['react', frameworkOf(asked, file).id])]
+  const wanted = [frameworkOf(asked, file).id]
   const [page, ...html] = await Promise.all([
     loadPage(id),
     ...wanted.map((framework) => highlightPage({ id, framework }).catch(() => undefined)),
