@@ -103,7 +103,7 @@ import { runAppPlugins, type AppPluginRecord } from "../app/plugin.ts"
 import { setDevWarnings } from "../app/dev-warn.ts"
 import { missingOutlets } from "../adapter/outlet.ts"
 import { createSlowWatch, outletMessage } from "../shared/dev-warnings.ts"
-import { sealResponse, unsealResponse } from "../app/response.ts"
+import { sealResponse } from "../app/response.ts"
 import { createAsyncData } from "../app/async-data.ts"
 import { createState } from "../app/state.ts"
 import { startPreviewMode } from "../app/preview.ts"
@@ -284,12 +284,7 @@ import {
 } from "../server/deadline.ts"
 import { getRequestIP, getRequestURL } from "../server/utils.ts"
 import { staticReadMessage, watchRequest } from "../server/static-guard.ts"
-import {
-  recordingHead,
-  serverComponentNameOf,
-  type ServerComponentModule,
-  type ServerComponentTable,
-} from "./server-components.ts"
+import { serverComponentNameOf, type ServerComponentTable } from "./server-components.ts"
 import { sealServerIslandProps, serverIslandNameOf, type ServerIslandTable } from "./server-islands.ts"
 import { skewAnswer } from "./skew.ts"
 import { beginServerIslands, renderedServerIslands, serverIslandHoles } from "../app/server-island.ts"
@@ -345,7 +340,6 @@ import {
   markNonce,
   sharedPrerenderRun,
   type EntriesAsk,
-  type RedirectPageProps,
 } from "../shared/prerender.ts"
 import { payloadTypesOf } from "../app/payload.ts"
 import { dumpHydration } from "../app/hydration.ts"
@@ -359,6 +353,13 @@ import { inSettleOrder, shellStep, storedShell, type ShellContext } from "./hand
 import { cdnCacheControl, keptFromCdn, withCdnTags, type CdnContext } from "./handler/cdn.ts"
 import { serverComponentRoute, serverIslandRoute, type ServerComponentContext } from "./handler/server-component.ts"
 import { errorResponse, type ErrorPageContext } from "./handler/error-page.ts"
+import {
+  redirectPageResponse,
+  renderIsolated,
+  standaloneResponse,
+  type DocumentPolicy,
+  type StandaloneContext,
+} from "./handler/standalone.ts"
 import {
   callFunction,
   directAnswer,
@@ -3184,8 +3185,6 @@ export function createAppHandler({
       : withImportMap(tags, importMap, earlyTag, speculationTag)
   }
 
-  type DocumentPolicy = { header?: [string, string]; meta?: string; recorded?: ReadonlySet<string>; path: string }
-
   /** How a document's inline scripts are allowed under `server.csp`; a nonce the app set wins, and `nonce` makes one when there is none. */
   function documentMode(event: HamurEvent, cached: boolean): "nonce" | "hash" | undefined {
     if (!csp) return undefined
@@ -3675,37 +3674,6 @@ export function createAppHandler({
 
   /** The `isr` page and `GET` route answers that run through no page cache because only the CDN keeps them. */
   const cdnAnswers = new WeakSet<HamurEvent>()
-
-  /** The HTML and head of a server-only component or a server island rendered alone. */
-  async function renderIsolated(
-    event: HamurEvent,
-    id: string,
-    module: ServerComponentModule,
-    props: Record<string, unknown>,
-  ) {
-    const url = new URL(event.request.url)
-    const route = errorRoute(url)
-    route.meta.scripts = false
-    const recorded = recordingHead(createHead())
-    const app = apps.get(event) ?? (await setupApp(event, createHead()))
-    app.head = recorded.head
-    unsealResponse(app)
-    const result = await adapter.render({
-      url,
-      route,
-      tree: { components: [{ id, component: module.default, props }] },
-      payload: { route: route.name, data: {}, state: {}, config: configsOf(event).config, serverRendered: true },
-      head: recorded.head,
-      app,
-      stream: false,
-      baseURL: renderBase,
-      href,
-    })
-    await app.cookies?.flush?.()
-    sealResponse(app, ignoredWrite(url))
-    const html = typeof result.body === "string" ? result.body : await new Response(result.body).text()
-    return { html, head: recorded.input() }
-  }
 
   /** An answer that carries a session header is personal (`private, no-store`), and one that read a header session varies on that header. */
   function withSessionHeaderUse(response: Response, event: HamurEvent): Response {
@@ -4323,7 +4291,7 @@ export function createAppHandler({
       const redirecting = markedRedirectPage(request)
       if (redirecting && redirectPage !== undefined)
         return await rendered(event, async () =>
-          responseHooks(await redirectPageResponse(url, event, redirecting), event),
+          responseHooks(await redirectPageResponse(standaloneContext, url, event, redirecting), event),
         )
       // `hamur task run` reaches the dev endpoints, so no app middleware, hook or origin rule may refuse them.
       const devTask = devTasks && !pass ? taskEndpoint(event, stripBase(url.pathname, baseURL) ?? "") : undefined
@@ -5008,6 +4976,45 @@ export function createAppHandler({
     skewOf,
   }
 
+  const standaloneContext: StandaloneContext = {
+    scripts,
+    dev,
+    appId,
+    env,
+    manifest,
+    redirectPage,
+    importMap,
+    subresources,
+    deploymentField,
+    baseField,
+    hooks,
+    pageAsks,
+    apps,
+    sent,
+    adapter,
+    renderBase,
+    href,
+    configsOf,
+    buildIdField,
+    routesField,
+    appPathField,
+    originField,
+    siteOf,
+    createRequestHead,
+    setupApp,
+    report,
+    documentMode,
+    documentPolicy,
+    documentTags,
+    withGraph,
+    minifyBody,
+    payloadTag,
+    lateSignedCookie,
+    ignoredWrite,
+    writeDecisions,
+    respond,
+  }
+
   const shellContext: ShellContext = {
     shells,
     baseURL,
@@ -5024,7 +5031,7 @@ export function createAppHandler({
     loaderChain,
     loadersOf,
     sharedContext,
-    renderIsolated,
+    renderIsolated: (event, id, module, props) => renderIsolated(standaloneContext, event, id, module, props),
   }
 
   const serverComponentContext: ServerComponentContext = {
@@ -5036,7 +5043,7 @@ export function createAppHandler({
     islandCaches: new Map(),
     skewOf,
     withHeaders,
-    renderIsolated,
+    renderIsolated: (event, id, module, props) => renderIsolated(standaloneContext, event, id, module, props),
   }
 
   const cdnContext: CdnContext = {
@@ -5065,129 +5072,7 @@ export function createAppHandler({
     pageAsks,
     report,
     normalizeError,
-    standaloneResponse,
-  }
-
-  interface StandalonePage {
-    tree: RenderTree
-    /** The error the page shows: its title and site head. */
-    error?: HamurError
-    /** `payload.error`. */
-    props?: ErrorPageProps
-    status: number
-    statusText?: string
-    /** No payload, no environment and no entry script: the page never hydrates. */
-    bare?: boolean
-  }
-
-  /** A page that is one component, no layout and no app root; the error page and `app/redirect.<ext>`. */
-  async function standaloneResponse(url: URL, event: HamurEvent, page: StandalonePage): Promise<Response> {
-    const { error } = page
-    const scripted = scripts && !page.bare
-    const route = errorRoute(url)
-    if (!scripted) route.meta.scripts = false
-    const payload: Payload = {
-      route: route.name,
-      data: {},
-      state: {},
-      config: configsOf(event).config,
-      serverRendered: true,
-      ...(page.props ? { error: page.props } : {}),
-      ...(isPrerender(event.request) ? { prerendered: true } : {}),
-      ...(isDraftRequest(event) ? { draft: true } : {}),
-      ...(await buildIdField()),
-      ...deploymentField,
-      ...routesField(url),
-      ...appPathField(url),
-      ...baseField,
-      ...originField(),
-    }
-    const asked = pageAsks.get(event)
-    if (asked) asked.payload = payload
-    const mode = documentMode(event, false)
-    const nonce = requestNonce(event)
-    const scriptHashes: string[] | undefined = mode === "hash" ? [] : undefined
-    const requestHead = createRequestHead(siteOf(event), nonce, error, url)
-    const app = apps.get(event) ?? (await setupApp(event, requestHead))
-    app.head = requestHead
-    if (error)
-      await app.hooks
-        .callHook("page:error", error)
-        .catch((hookError) => report(hookError, event, "hook", { handled: false }))
-    unsealResponse(app)
-    const rendered = await adapter.render({
-      url,
-      route,
-      tree: page.tree,
-      payload,
-      head: requestHead,
-      app,
-      stream: false,
-      baseURL: renderBase,
-      href,
-      ...(nonce ? { nonce } : {}),
-      ...(scriptHashes ? { scriptHashes } : {}),
-    })
-    const result = scripted ? await placePrehydrate(rendered, app, nonce, scriptHashes) : rendered
-    sealResponse(app, ignoredWrite(url))
-    const signedCookies = app.cookies?.signedValues?.(lateSignedCookie(url)) ?? {}
-    if (Object.keys(signedCookies).length) payload.signedCookies = signedCookies
-    writeDecisions(app, event)
-    if (Object.keys(app.modulePayload).length) payload.modules = app.modulePayload
-    await app.hooks.callHook("app:rendered", {
-      ...(typeof result.body === "string" ? { html: result.body } : {}),
-      payload,
-      route,
-    })
-    const documentHead = scripted ? requestHead.render() : withoutPrehydrate(requestHead.render())
-    const assets = withGraph({
-      entry: manifest.entry,
-      js: chunkClosure(manifest, manifest.app?.js ?? []),
-      css: manifest.css,
-    })
-    const policy =
-      mode &&
-      (await documentPolicy(event, mode, nonce, documentHead, scriptHashes ?? [], !scripted, url.pathname, assets))
-    const head = [
-      ...withImportMap(
-        documentTags(event, documentHead.head, nonce, !scripted),
-        ...(scripted && importMap ? stylePreloads(assets, nonce, subresources) : []),
-      ),
-      ...(result.head ? [result.head] : []),
-      ...assetTags(assets, nonce, !scripted, subresources),
-    ]
-    const parts: RenderHtmlParts = {
-      htmlAttrs: documentHead.htmlAttrs,
-      head: policy && policy.meta ? withCspMeta(head, policy.meta) : head,
-      bodyAttrs: documentHead.bodyAttrs,
-      bodyPrepend: documentHead.bodyOpen,
-      body: typeof result.body === "string" ? minifyBody(result.body) : "",
-      bodyAppend: scripted
-        ? [
-            payloadTag(event, url, payload, nonce, app),
-            envScript(env, nonce, taintCheck(event, dev), appId),
-            entryScript(manifest.entry, nonce, subresources),
-            ...documentHead.bodyClose,
-          ]
-        : documentHead.bodyClose,
-      ...(nonce ? { nonce } : {}),
-    }
-    await hooks.callHook("render:html", parts)
-    sent.add(event)
-    const body =
-      typeof result.body === "string" || !scriptHashes
-        ? result
-        : { ...result, body: await new Response(result.body).text() }
-    return await respond(body, parts, page.status, event.response.headers, page.statusText, undefined, policy)
-  }
-
-  /** `app/redirect.<ext>` as the whole page of a redirect page, with `{ from, to, status }`. */
-  async function redirectPageResponse(url: URL, event: HamurEvent, props: RedirectPageProps): Promise<Response> {
-    return standaloneResponse(url, event, {
-      tree: { components: [{ id: "redirect", component: redirectPage, props: { ...props } }] },
-      status: 200,
-      bare: true,
-    })
+    standaloneResponse: (url, event, page) => standaloneResponse(standaloneContext, url, event, page),
   }
 
   /** The drain runs the `close` hook, then flushes every log sink. */
