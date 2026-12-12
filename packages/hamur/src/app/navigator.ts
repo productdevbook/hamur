@@ -234,6 +234,7 @@ import { createPrefetch } from "./navigator-prefetch.ts"
 import { createViewTransitions } from "./navigator-view-transition.ts"
 import { createRouteGuards } from "./navigator-route-guards.ts"
 import { createBlockers } from "./navigator-blockers.ts"
+import { createUnload } from "./navigator-unload.ts"
 import type { KeepAlive } from "./keepalive.ts"
 import { KEEP_ALIVE_BASE, type KeepAliveOption } from "./keepalive-key.ts"
 import { cspNonce, linkTakesNonce, setAssetAttributes, type AssetAttributes } from "../shared/csp.ts"
@@ -1349,8 +1350,6 @@ export function createNavigator({
   const afterNavigateHooks: Array<Registered<AfterNavigateHook>> = []
   let attempt: Attempt | undefined
   let unloading = false
-  /** The unload that runs is one the navigator let go, or a form submission's. */
-  let unloadLetGo = false
   let markReady: () => void = () => {}
   const ready = new Promise<void>((resolve) => (markReady = resolve))
   let entered = false
@@ -4937,22 +4936,20 @@ export function createNavigator({
     cleanups.push(() => removeEventListener("hashchange", onHashChange))
   }
 
-  // Not pagehide: Chrome drops a replaceState made there on reload.
-  const onBeforeUnload = (event: Event) => {
-    entries.replace(entries.location, { ...(entries.state as object), hamurScroll: scrollSnapshot() })
-    const submits = submitUnload()
-    unloadLetGo = unloading || submits
-    if (unloading) return void (unloading = false)
-    const record = openAttempt("leave", undefined, undefined)
-    record.nav = {
-      ...record.nav,
-      from: currentRoute ?? null,
-      willUnload: true,
-      complete: new Promise<void>(noop),
-      cancel: () => record.cancellable && event.preventDefault(),
-    }
-    beforeNavigate(record)
-  }
+  const { onBeforeUnload, unloadLetGo } = createUnload({
+    entries,
+    scrollSnapshot,
+    submitUnload,
+    openAttempt,
+    beforeNavigate,
+    get unloading() {
+      return unloading
+    },
+    setUnloading: (value) => void (unloading = value),
+    get currentRoute() {
+      return currentRoute
+    },
+  })
   if (dom) {
     addEventListener("beforeunload", onBeforeUnload)
     cleanups.push(() => removeEventListener("beforeunload", onBeforeUnload))
@@ -5092,7 +5089,7 @@ export function createNavigator({
     onNavigate: (fn) => register(navigateHooks, fn),
     onAfterNavigate: (fn) => register(afterNavigateHooks, fn),
     block,
-    unloadLetGo: () => unloadLetGo,
+    unloadLetGo,
     routeGuard,
     disableScrollHandling: () => {
       if (!attempt || attempt.done) return false
