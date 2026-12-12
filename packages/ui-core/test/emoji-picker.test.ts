@@ -12,6 +12,7 @@ import {
   getEmojiPickerLabels,
   getEmojiPickerModel,
   getEmojiPickerRowAriaProps,
+  getEmojiPickerRowOffset,
   getEmojiPickerStatusText,
   getEmojiPickerTarget,
   getEmojiPickerWindow,
@@ -311,6 +312,26 @@ describe('getEmojiPickerWindow', () => {
   it('keeps a row alive that is far from the window', () => {
     const window = getEmojiPickerWindow({ model, offset: 0, viewport: 300, ...heights, keepRow: 120 })
     expect(window.groups.flatMap((group) => group.rows).some((row) => row.index === 120)).toBe(true)
+  })
+
+  it('places the rows of the window where they are when a kept row is groups away', () => {
+    const offset = getEmojiPickerRowOffset(model, 160, heights.rowHeight, heights.labelHeight)
+    const window = getEmojiPickerWindow({ model, offset, viewport: 300, ...heights, keepRow: 0 })
+    let top = window.before
+    const placed: [number, number][] = []
+    for (const group of window.groups) {
+      top += heights.labelHeight
+      for (const row of group.rows) {
+        top += row.before ?? 0
+        placed.push([row.index, top])
+        top += heights.rowHeight + (row.after ?? 0)
+      }
+    }
+    expect(placed.map(([index]) => index)).toContain(160)
+    for (const [index, at] of placed) {
+      expect(at).toBe(getEmojiPickerRowOffset(model, index, heights.rowHeight, heights.labelHeight))
+    }
+    expect(top + window.after).toBe(window.total)
   })
 })
 

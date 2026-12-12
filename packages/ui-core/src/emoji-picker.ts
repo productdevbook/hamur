@@ -829,7 +829,7 @@ export function getEmojiPickerWindow(options: {
   }
   const result: EmojiPickerGroup[] = []
   let before = 0
-  let after = 0
+  let gap = 0
   model.groups.forEach((group, groupIndex) => {
     const own: number[] = []
     entries.forEach((entry, index) => {
@@ -842,9 +842,14 @@ export function getEmojiPickerWindow(options: {
       if (result.length === 0) {
         before += groupHeight
       } else {
-        after += groupHeight
+        gap += groupHeight
       }
       return
+    }
+    if (gap > 0) {
+      const rows = result[result.length - 1]!.rows
+      rows[rows.length - 1]!.after! += gap
+      gap = 0
     }
     const first = Math.min(...own)
     const last = Math.max(...own)
@@ -853,7 +858,7 @@ export function getEmojiPickerWindow(options: {
     rows[rows.length - 1]!.after = (group.rows.length - 1 - last) * rowHeight
     result.push({ ...group, rows })
   })
-  return { groups: result, before, after, total }
+  return { groups: result, before, after: gap, total }
 }
 
 // ---------------------------------------------------------------------------------------------
