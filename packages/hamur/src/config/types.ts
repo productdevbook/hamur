@@ -6,17 +6,16 @@ import type {
   BUILD_CONFIG,
   ConfigInput,
   ConfigResolved,
+  CSP_MODES,
   LOCALS_CONVENTIONS,
   SOURCEMAP_MODES,
+  SERVER_CONFIG,
   SRI_ALGORITHMS,
 } from "./schema.ts"
 import type { HamurContext, HamurHooks } from "../build/context.ts"
 import type { HamurModule } from "../kit/module.ts"
 import type { LogLevel } from "../log/logger.ts"
 import type { MarkdownOptions } from "../markdown/options.ts"
-import type { CacheProfile } from "../server/cache-profile.ts"
-import type { CacheDefaults } from "../server/cache.ts"
-import type { OpenAPIConfig } from "../server/openapi.ts"
 import type { Secret } from "../server/storage/secrets.ts"
 import type { EnvRef } from "../shared/env-ref.ts"
 import type { TaskName } from "../server/task.ts"
@@ -448,106 +447,7 @@ export interface HamurConfig extends ModuleOptionsConfig {
   storage?: Record<string, StorageMount>
   /** Mounts that replace the named `storage` mounts under `hamur dev` and in the prerender. */
   devStorage?: Record<string, StorageMount>
-  server?: {
-    trustProxy?: boolean
-    /** How `getRequestIP(event)` without options finds the client address; unset, the preset's address. `trustedHops` from 1 to 10. */
-    requestIP?: { xForwardedFor?: boolean; trustedHops?: number }
-    /** The hosts whose `x-forwarded-host` `getRequestURL` takes under `trustProxy`; `true` takes any. */
-    allowedHosts?: string[] | true
-    maxBodySize?: number
-    /** Bytes of a request body the bun and node presets accept before the handler runs. Default 134217728. */
-    maxRequestBodySize?: number
-    /** The most bytes of the shared client files (the client entry and what every page loads) the bun preset registers as `Bun.serve` `routes`; every other file is served by the handler, and `0` registers none. Default 52428800. */
-    staticRoutesMax?: number
-    /** The bun and node presets serve HTTPS; each value is PEM text, or a path when it does not start with `-----BEGIN`. Env `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` win. */
-    https?: { key: string; cert: string; ca?: string; passphrase?: string }
-    /** The bun and node presets listen on this Unix socket instead of `PORT`. Env `HAMUR_UNIX_SOCKET` wins. */
-    unix?: string
-    /** The `bun` preset also serves HTTP/2 on the port: over TLS by ALPN, without TLS by prior knowledge (h2c). Env `HAMUR_HTTP2` wins. Experimental in Bun. Default `false`. */
-    http2?: boolean
-    /** The `bun` preset also listens for HTTP/3 (QUIC) on the same port number over UDP; needs TLS and no Unix socket. Env `HAMUR_HTTP3` wins. Experimental in Bun. Default `false`. */
-    http3?: boolean
-    /** An absolute `http:` or `https:` URL; a request no public file, server route or page answers is proxied there instead of the 404. Unset by default. */
-    fallbackProxy?: string
-    openapi?: boolean | OpenAPIConfig
-    graphql?: boolean | GraphQLConfig
-    /** `false` sends none of the three security headers; an object is merged over them, `false` removing one.  */
-    securityHeaders?:
-      | boolean
-      | {
-          /** `Strict-Transport-Security` on every answer except under `hamur dev`; `true` is `{ maxAge: 63072000 }`. Default off. */
-          hsts?: boolean | { maxAge?: number; includeSubDomains?: boolean; preload?: boolean }
-          /** Feature name to allowlist of `"self"`, `"*"` or origins; `{ camera: [] }` sends `camera=()`. */
-          permissionsPolicy?: Record<string, string[]>
-          crossOriginOpenerPolicy?:
-            "same-origin" | "same-origin-allow-popups" | "noopener-allow-popups" | "unsafe-none" | false
-          crossOriginEmbedderPolicy?: "require-corp" | "credentialless" | "unsafe-none" | false
-          /** A header name: a string replaces or adds it and wins over a typed key for the same header; `false` removes it. */
-          [header: string]:
-            | string
-            | boolean
-            | { maxAge?: number; includeSubDomains?: boolean; preload?: boolean }
-            | Record<string, string[]>
-            | undefined
-        }
-    /** `false` turns the origin check off; `allow` lists the origins whose cross-origin posts pass. */
-    originCheck?: boolean | { allow?: string[] }
-    /** An ETag for a `GET` or `HEAD` `200` answer with a string, bytes or JSON body of at most 1 MiB; `true` is `"weak"`. Default `false`. */
-    etag?: boolean | "weak" | "strong"
-    /** A `103 Early Hints` on node and a `Link` header on every preset for a page's stylesheets and module preloads. Default `false`. */
-    earlyHints?: boolean
-    /** Compresses dynamic answers on the bun and node presets; `true` is `{ threshold: 1024, encodings: ["zstd", "br", "gzip"] }`. Other presets: the host compresses. */
-    compress?: boolean | { threshold?: number; encodings?: CompressCoding[] }
-    /** The Content-Security-Policy Hamur writes on every HTML document; `false` (default) writes none. */
-    csp?:
-      | false
-      | {
-          /** `nonce` per request, `hash` of each inline script, `auto` (default) hash for prerendered and `swr`/`cache` pages, nonce for the rest. */
-          mode?: "auto" | "nonce" | "hash"
-          /** Merged over the base policy, a directive's list replaced; `false` removes a directive. */
-          directives?: Record<string, string[] | false>
-          /** `'strict-dynamic'` on nonce pages; default `true`. */
-          strictDynamic?: boolean
-          /** Sends `Content-Security-Policy-Report-Only`; `hamur dev` always does. */
-          reportOnly?: boolean
-          /** `report-uri` and `report-to hamur` toward the reports endpoint, and `Reporting-Endpoints`; mounts the endpoint even with `clientReports` off. */
-          report?: boolean
-          /** `require-trusted-types-for 'script'` and `trusted-types hamur`, the adapter's policies, then `policies`. */
-          trustedTypes?: boolean | { policies: string[] }
-        }
-    /** Run every request inside the request context, so `useEvent()` works; `false` leaves it to tracing alone. Default `true`. */
-    asyncContext?: boolean
-    /** Level of the server logger; env `HAMUR_LOG_LEVEL` overrides at run time. */
-    logLevel?: LogLevel | "silent"
-    /** Format of the default log sink, `false` for none; env `HAMUR_LOG_FORMAT` overrides. */
-    logFormat?: "json" | "pretty" | false
-    /** Key names added to the built-in redact list. */
-    logRedact?: string[]
-    /** A log sink posting OTLP logs; `true` is `{}`. */
-    logOtlp?: boolean | LogOtlpConfig
-    requestLog?: boolean | RequestLogConfig
-    requestIdHeader?: string
-    tracing?: boolean | TracingConfig
-    metrics?: boolean | MetricsConfig
-    serverTiming?: boolean
-    clientReports?: boolean | ClientReportsConfig
-    /** `true` is `{ path: "/_hamur/health" }`, below `app.baseURL`. */
-    health?: boolean | { path?: string }
-    /** The server answers 503 while the key `hamur:maintenance` of the mount is set by `hamur down`; `true` is `{ storage: "data" }`. */
-    maintenance?: boolean | { storage?: string }
-    /** What `hashPassword` writes; `iterations` (pbkdf2-sha256 only) from 600000 to 10000000; `argon2id` on the bun preset only. */
-    passwordHash?: { algorithm?: "pbkdf2-sha256" | "argon2id"; iterations?: number }
-    /** `profiles` adds named lifetimes to the built-in ones, `defaults` is merged under every cached function, handler and rule, `statusHeader` sends the cache status as `x-hamur-cache` or the header it names; default on in `hamur dev`, off in a build. */
-    cache?: { profiles?: Record<string, CacheProfile>; defaults?: CacheDefaults; statusHeader?: boolean | string }
-    /** `POST <baseURL>_hamur/revalidate` (or `path` under the base) with `Authorization: Bearer <token>`; the token defaults to `HAMUR_REVALIDATE_TOKEN`, at least 32 characters. Default `false`. */
-    revalidate?: false | { token?: Secret; path?: string }
-    /** Credentials with which `revalidateTag` and `revalidatePath` purge the host's CDN by tag; each is read by its own preset only. */
-    cdnPurge?: CdnPurgeConfig
-    /** Carries `publish`, `peer.publish` and the cache invalidations between instances through Redis (`Bun.redis`, the bun preset only); `url` defaults to `REDIS_URL`, `channelPrefix` to `"hamur:"`. Default `false`. */
-    pubsub?: false | { driver: "redis"; url?: string; channelPrefix?: string }
-    /** A socket route at `<baseURL>_hamur/synced` (or `path` under the base) that keeps one JSON value per room and key, at most `maxKeys` (10000) of them and `maxSubscriptions` (1000) per socket; bun, node and cloudflare `"durable"`. Default `false`. */
-    syncedState?: boolean | { path?: string; maxKeys?: number; maxSubscriptions?: number }
-  }
+  server?: ConfigInput<typeof SERVER_CONFIG>
   prerender?: PrerenderConfig
   build?: BuildConfig
   /** Layer folders, relative to this config, or installed packages; a layer from git or a tarball is a dependency named here by its package name. */
@@ -631,7 +531,7 @@ export interface HamurConfig extends ModuleOptionsConfig {
 
 /** `server.csp` as the resolved config holds it. */
 export interface ResolvedCsp {
-  mode: "auto" | "nonce" | "hash"
+  mode: (typeof CSP_MODES)[number]
   directives: Record<string, string[]>
   strictDynamic: boolean
   reportOnly: boolean
@@ -670,57 +570,7 @@ export interface ResolvedConfig {
   css: string[]
   storage: Record<string, StorageMount>
   devStorage: Record<string, StorageMount>
-  server: {
-    trustProxy: boolean
-    requestIP?: { xForwardedFor?: boolean; trustedHops?: number }
-    allowedHosts: string[] | true
-    maxBodySize: number
-    maxRequestBodySize: number
-    staticRoutesMax: number
-    https?: { key: string; cert: string; ca?: string; passphrase?: string }
-    unix?: string
-    http2?: boolean
-    http3?: boolean
-    fallbackProxy?: string
-    openapi:
-      | false
-      | (OpenAPIConfig & {
-          path: string
-          ui: false | { provider: "scalar" | "swagger"; path: string }
-          prerender: boolean
-        })
-    graphql: false | ResolvedGraphQLConfig
-    /** The headers sent by default, names in lower case; `{}` for `false`. */
-    securityHeaders: Record<string, string>
-    originCheck: false | { allow: string[] }
-    etag: false | "weak" | "strong"
-    earlyHints: boolean
-    compress: false | CompressOptions
-    /** The base policy with `directives` merged over it, a removed directive left out. */
-    csp: false | ResolvedCsp
-    asyncContext: boolean
-    logLevel: LogLevel | "silent"
-    logFormat: "json" | "pretty" | false
-    logRedact: string[]
-    logOtlp: false | LogOtlpConfig
-    requestLog: false | Required<RequestLogConfig>
-    requestIdHeader: string
-    tracing: false | (Required<Omit<TracingConfig, "serviceName">> & { serviceName?: string })
-    metrics:
-      | false
-      | { interval: number; prometheus: false | { path: string; token?: string | false }; otlp?: false | OtlpConfig }
-    serverTiming: boolean
-    clientReports: false | Required<ClientReportsConfig>
-    health: false | { path: string }
-    maintenance: false | { storage: string }
-    passwordHash: { algorithm: "pbkdf2-sha256" | "argon2id"; iterations: number }
-    cache: { profiles: Record<string, CacheProfile>; defaults: CacheDefaults; statusHeader: boolean | string }
-    revalidate: false | { token?: Secret; path?: string }
-    cdnPurge: CdnPurgeConfig
-    pubsub: false | PubsubConfig
-    /** `true` is `{}`; the handler fills `path` and `maxKeys`. */
-    syncedState: false | { path?: string; maxKeys?: number; maxSubscriptions?: number }
-  }
+  server: ConfigResolved<typeof SERVER_CONFIG>
   prerender: PrerenderConfig & {
     crawl: boolean
     ignore: NonNullable<PrerenderConfig["ignore"]>

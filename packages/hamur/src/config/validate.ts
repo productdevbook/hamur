@@ -29,8 +29,32 @@ import {
 } from "../shared/route-rules.ts"
 import { isHydrationMismatchMode } from "../shared/hydration.ts"
 import { THEME_NAMES } from "../markdown/highlight/themes.ts"
-import { checkBoolean, isInteger, isObject, list, show } from "./checks.ts"
-import { APP_CONFIG, BUILD_CONFIG, sectionProblems } from "./schema.ts"
+import {
+  allowedHostsProblems,
+  checkBoolean,
+  HEADER_NAME,
+  isHttpUrl,
+  isInteger,
+  isObject,
+  isOrigin,
+  isRemovedSecret,
+  isSecretOption,
+  list,
+  originOf,
+  quoted,
+  show,
+  switchObject,
+} from "./checks.ts"
+import {
+  APP_CONFIG,
+  BUILD_CONFIG,
+  CSP_DIRECTIVE_NAME,
+  CSP_DIRECTIVES,
+  LOG_LEVELS,
+  PUBSUB_KEYS,
+  SERVER_CONFIG,
+  sectionProblems,
+} from "./schema.ts"
 
 /** The top-level keys of `HamurConfig`; a module's `configKey` is the only other key that does not warn. */
 export const CONFIG_KEYS = [
@@ -163,10 +187,6 @@ const REMOVED_ENV_KEYS = [
   },
 ]
 
-/** The form an option took before `env("NAME")`: an object whose one key is `runtimeConfig`, holding a string. */
-const isRemovedSecret = (value: unknown): boolean =>
-  isObject(value) && Object.keys(value).length === 1 && typeof value.runtimeConfig === "string"
-
 /** Each `{ runtimeConfig: "<key>" }` option of the config, by its path; `runtimeConfig` holds the app's own values. */
 function removedSecretProblems(config: HamurConfig): string[] {
   const problems: string[] = []
@@ -230,10 +250,6 @@ export function mountShapeProblems(config: { storage?: unknown; devStorage?: unk
     )
   })
 }
-
-/** A secret option: the text, or `env("NAME")`; the removed `{ runtimeConfig }` form is reported once by `removedSecretProblems`. */
-const isSecretOption = (value: unknown): boolean =>
-  isEnvRef(value) || isRemovedSecret(value) || (typeof value === "string" && value !== "")
 
 /** Keys that were once config and now only log: `path` is the dotted key, `message` the line after `[hamur] `. */
 const REMOVED_KEYS = [{ path: "build.target", message: "build.target was removed: Bun.build has no language level" }]
@@ -346,24 +362,8 @@ function siteProblems(config: HamurConfig): string[] {
 /** `Bun.Build.CompileTarget` of bun-types 1.4.4 (`bun.d.ts` 3170): SIMD, then libc (linux only); windows has the SIMD forms for x64 only. */
 const COMPILE_TARGET =
   /^bun-(?:(?:darwin|linux)-(?:x64|arm64|aarch64)(?:-(?:baseline|modern))?|linux-(?:x64|arm64|aarch64)(?:-(?:baseline|modern))?-(?:glibc|musl)|windows-(?:x64|arm64|aarch64)|windows-x64-(?:baseline|modern))$/
-const PASSWORD_ALGORITHMS = ["pbkdf2-sha256", "argon2id"]
 const REDIRECT_STATUS = [301, 302, 303, 307, 308]
 
-const HOST_NAME = /^\.?[a-z\d_-]+(?:\.[a-z\d_-]+)*$/i
-const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/
-
-function originOf(value: unknown): string {
-  try {
-    const { origin } = new URL(String(value))
-    if (origin !== "null") return origin
-  } catch {}
-  return "https://admin.example.com"
-}
-
-const isOrigin = (value: unknown): boolean => typeof value === "string" && originOf(value) === value
-
-const LOG_LEVELS = ["trace", "debug", "info", "warn", "error", "fatal", "silent"]
-const LOG_FORMATS = ["json", "pretty", false]
 const DEBUG_KEYS = ["hooks", "templates", "modules"]
 
 const PRERENDER_FORMATS: readonly string[] = ["directory", "file", "preserve"]
@@ -371,36 +371,6 @@ const PRERENDER_CONFLICTS: readonly string[] = ["error", "warn", "ignore"]
 const PRERENDER_REPORTS: readonly string[] = ["fail", "warn", "ignore"]
 const QUEUE_NAME = /^[a-z0-9][a-z0-9_-]*$/
 const BINDING_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
-const oneOf = (values: readonly unknown[]): string => values.map((value) => JSON.stringify(value)).join(", ")
-const isHttpUrl = (value: unknown): boolean => {
-  if (typeof value !== "string") return false
-  try {
-    return ["http:", "https:"].includes(new URL(value).protocol)
-  } catch {
-    return false
-  }
-}
-
-/** A boolean or an object with only `keys`; the object is returned for its own checks. */
-function switchObject(
-  path: string,
-  value: unknown,
-  keys: readonly string[],
-  problems: string[],
-): Record<string, unknown> | undefined {
-  if (value === undefined || typeof value === "boolean") return undefined
-  if (!isObject(value)) {
-    problems.push(`${path} must be a boolean or { ${keys.map((key) => `${key}?`).join(", ")} } (got ${show(value)})`)
-    return undefined
-  }
-  for (const key of Object.keys(value)) if (!keys.includes(key)) problems.push(`${path}.${key} is not an option`)
-  return value
-}
-
-function checkPath(path: string, value: unknown, problems: string[]): void {
-  if (value !== undefined && !(typeof value === "string" && value.startsWith("/")))
-    problems.push(`${path} must be a path starting with "/" (got ${show(value)})`)
-}
 
 const ISLAND_LIBRARIES = ["react", "preact", "vue", "svelte", "solid", "angular", "html"]
 
@@ -591,36 +561,6 @@ function openApiProblems(openapi: unknown, problems: string[]): void {
   }
 }
 
-function checkOtlpFields(path: string, otlp: Record<string, unknown>, problems: string[]): void {
-  if (otlp.endpoint !== undefined && !isHttpUrl(otlp.endpoint))
-    problems.push(`${path}.endpoint must be an http: or https: URL (got ${show(otlp.endpoint)})`)
-  const headers = otlp.headers
-  if (
-    headers !== undefined &&
-    !(isObject(headers) && Object.values(headers).every((value) => typeof value === "string"))
-  ) {
-    problems.push(`${path}.headers must be an object of strings (got ${show(headers)})`)
-  }
-  if (otlp.timeout !== undefined && !(isInteger(otlp.timeout) && otlp.timeout > 0))
-    problems.push(`${path}.timeout must be a positive integer in ms (got ${show(otlp.timeout)})`)
-}
-
-function checkOtlp(path: string, otlp: unknown, problems: string[]): void {
-  if (isObject(otlp)) {
-    for (const key of Object.keys(otlp))
-      if (!["endpoint", "headers", "timeout"].includes(key)) problems.push(`${path}.${key} is not an option`)
-    checkOtlpFields(path, otlp, problems)
-  } else if (otlp !== undefined && otlp !== false) {
-    problems.push(`${path} must be false or { endpoint?, headers?, timeout? } (got ${show(otlp)})`)
-  }
-}
-
-function checkRatio(path: string, value: unknown, problems: string[], orBoolean = false): void {
-  if (value === undefined || (orBoolean && typeof value === "boolean")) return
-  if (!(typeof value === "number" && value >= 0 && value <= 1))
-    problems.push(`${path} must be ${orBoolean ? "a boolean or " : ""}a number from 0 to 1 (got ${show(value)})`)
-}
-
 function validateDevHandlers(handlers: unknown, problems: string[]): void {
   if (handlers === undefined) return
   if (!Array.isArray(handlers)) {
@@ -696,115 +636,6 @@ function validateTasks(at: (path: string) => unknown, problems: string[]): void 
   }
 }
 
-/** The observability keys. */
-function validateObservability(at: (path: string) => unknown, problems: string[]): void {
-  const level = at("server.logLevel")
-  if (level !== undefined && !LOG_LEVELS.includes(level as string))
-    problems.push(`server.logLevel must be one of ${oneOf(LOG_LEVELS)} (got ${show(level)})`)
-  const format = at("server.logFormat")
-  if (format !== undefined && !LOG_FORMATS.includes(format as string))
-    problems.push(`server.logFormat must be one of ${oneOf(LOG_FORMATS)} (got ${show(format)})`)
-  const redact = at("server.logRedact")
-  if (
-    redact !== undefined &&
-    !(Array.isArray(redact) && redact.every((name) => typeof name === "string" && name.length > 0))
-  ) {
-    problems.push(`server.logRedact must be an array of non-empty strings (got ${show(redact)})`)
-  }
-  const logOtlp = switchObject(
-    "server.logOtlp",
-    at("server.logOtlp"),
-    ["endpoint", "headers", "timeout", "batch"],
-    problems,
-  )
-  if (logOtlp) {
-    checkOtlpFields("server.logOtlp", logOtlp, problems)
-    if (logOtlp.batch !== undefined && !(isInteger(logOtlp.batch) && logOtlp.batch > 0))
-      problems.push(`server.logOtlp.batch must be a positive integer (got ${show(logOtlp.batch)})`)
-  }
-  const header = at("server.requestIdHeader")
-  if (header !== undefined && !(typeof header === "string" && HEADER_NAME.test(header)))
-    problems.push(`server.requestIdHeader must be a header name (got ${show(header)})`)
-
-  const requestLog = switchObject("server.requestLog", at("server.requestLog"), ["query", "assets", "skip"], problems)
-  if (requestLog) {
-    checkBoolean("server.requestLog.query", requestLog.query, problems)
-    checkBoolean("server.requestLog.assets", requestLog.assets, problems)
-    const skip = requestLog.skip
-    if (skip !== undefined && !(Array.isArray(skip) && skip.every((entry) => typeof entry === "string")))
-      problems.push(`server.requestLog.skip must be an array of path patterns (got ${show(skip)})`)
-  }
-
-  const tracing = switchObject(
-    "server.tracing",
-    at("server.tracing"),
-    ["sample", "trustIncoming", "propagate", "serviceName", "otlp", "bodyTiming"],
-    problems,
-  )
-  if (tracing) {
-    checkRatio("server.tracing.sample", tracing.sample, problems)
-    checkBoolean("server.tracing.trustIncoming", tracing.trustIncoming, problems)
-    checkBoolean("server.tracing.bodyTiming", tracing.bodyTiming, problems)
-    const propagate = tracing.propagate
-    if (Array.isArray(propagate)) {
-      for (const entry of propagate)
-        if (!isOrigin(entry))
-          problems.push(
-            `server.tracing.propagate entry ${show(entry)} must be an origin such as ${JSON.stringify(originOf(entry))}`,
-          )
-    } else if (propagate !== undefined && typeof propagate !== "boolean") {
-      problems.push(`server.tracing.propagate must be a boolean or an array of origins (got ${show(propagate)})`)
-    }
-    if (tracing.serviceName !== undefined && typeof tracing.serviceName !== "string")
-      problems.push(`server.tracing.serviceName must be a string (got ${show(tracing.serviceName)})`)
-    checkOtlp("server.tracing.otlp", tracing.otlp, problems)
-  }
-
-  const metrics = switchObject("server.metrics", at("server.metrics"), ["interval", "prometheus", "otlp"], problems)
-  if (metrics) {
-    const interval = metrics.interval
-    if (interval !== undefined && !(isInteger(interval) && interval >= 1000))
-      problems.push(`server.metrics.interval must be an integer of at least 1000 (got ${show(interval)})`)
-    checkOtlp("server.metrics.otlp", metrics.otlp, problems)
-    const prometheus = switchObject("server.metrics.prometheus", metrics.prometheus, ["path", "token"], problems)
-    if (prometheus) {
-      checkPath("server.metrics.prometheus.path", prometheus.path, problems)
-      const token = prometheus.token
-      if (token !== undefined && token !== false && !(typeof token === "string" && token.length > 0))
-        problems.push(`server.metrics.prometheus.token must be a non-empty string or false (got ${show(token)})`)
-    }
-  }
-
-  const health = switchObject("server.health", at("server.health"), ["path"], problems)
-  if (health) checkPath("server.health.path", health.path, problems)
-
-  const maintenance = switchObject("server.maintenance", at("server.maintenance"), ["storage"], problems)
-  if (
-    maintenance &&
-    maintenance.storage !== undefined &&
-    !(typeof maintenance.storage === "string" && maintenance.storage !== "")
-  )
-    problems.push(`server.maintenance.storage must be a storage mount name (got ${show(maintenance.storage)})`)
-
-  const reports = switchObject(
-    "server.clientReports",
-    at("server.clientReports"),
-    ["path", "errors", "vitals", "maxPerPage", "navigations", "chunks", "traces"],
-    problems,
-  )
-  if (reports) {
-    checkPath("server.clientReports.path", reports.path, problems)
-    checkBoolean("server.clientReports.errors", reports.errors, problems)
-    checkBoolean("server.clientReports.navigations", reports.navigations, problems)
-    checkBoolean("server.clientReports.chunks", reports.chunks, problems)
-    checkBoolean("server.clientReports.traces", reports.traces, problems)
-    checkRatio("server.clientReports.vitals", reports.vitals, problems, true)
-    const max = reports.maxPerPage
-    if (max !== undefined && !(isInteger(max) && max > 0))
-      problems.push(`server.clientReports.maxPerPage must be a positive integer (got ${show(max)})`)
-  }
-}
-
 /** `dir`, folder names relative to `srcDir`. */
 function dirProblems(dir: unknown, problems: string[]): void {
   if (dir === undefined) return
@@ -876,10 +707,17 @@ export function validateConfig(config: HamurConfig): string[] {
   if (ssr !== undefined && typeof ssr !== "boolean" && ssr !== "data-only")
     problems.push(`ssr must be true, false or "data-only" (got ${show(ssr)})`)
   sectionProblems("build", BUILD_CONFIG, config.build, config as Record<string, unknown>, problems)
+  sectionProblems("server", SERVER_CONFIG, config.server, config as Record<string, unknown>, problems)
+  // the schema reaches the client entry, so the Redis URL parser is kept out of it
+  const pubsub = at("server.pubsub")
+  if (
+    isObject(pubsub) &&
+    Object.keys(pubsub).every((key) => PUBSUB_KEYS.includes(key)) &&
+    pubsub.url !== undefined &&
+    !isRedisUrl(pubsub.url)
+  )
+    problems.push("server.pubsub.url must be a redis:// or rediss:// URL")
   for (const path of [
-    "server.trustProxy",
-    "server.serverTiming",
-    "server.asyncContext",
     "prerender.crawl",
     "prerender.failOnError",
     "prerender.staticPages",
@@ -917,7 +755,7 @@ export function validateConfig(config: HamurConfig): string[] {
 
   const logLevel = at("logLevel")
   if (logLevel !== undefined && !LOG_LEVELS.includes(logLevel as string))
-    problems.push(`logLevel must be one of ${oneOf(LOG_LEVELS)} (got ${show(logLevel)})`)
+    problems.push(`logLevel must be one of ${quoted(LOG_LEVELS)} (got ${show(logLevel)})`)
   const debug = at("debug")
   if (isObject(debug)) {
     for (const [key, value] of Object.entries(debug)) {
@@ -998,48 +836,13 @@ export function validateConfig(config: HamurConfig): string[] {
         problems.push(`devServer.warmup entry ${show(entry)} must start with "/"`)
   validateTasks(at, problems)
   validateDevHandlers(at("devServer.handlers"), problems)
-  for (const path of ["devServer.allowedHosts", "server.allowedHosts"]) {
-    const allowedHosts = at(path)
-    if (allowedHosts === undefined || allowedHosts === true) continue
-    if (!(
-      Array.isArray(allowedHosts) && allowedHosts.every((entry) => typeof entry === "string" && entry.length > 0)
-    )) {
-      problems.push(`${path} must be true or an array of host names (got ${show(allowedHosts)})`)
-    } else {
-      for (const entry of allowedHosts)
-        if (!HOST_NAME.test(entry))
-          problems.push(`${path} entry ${show(entry)} must be a host name, such as "a.example.com" or ".example.com"`)
-    }
-  }
-  const passwordHash = at("server.passwordHash")
-  if (passwordHash !== undefined && !isObject(passwordHash))
-    problems.push(`server.passwordHash must be an object (got ${show(passwordHash)})`)
-  const passwordAlgorithm = at("server.passwordHash.algorithm")
-  if (passwordAlgorithm !== undefined && !PASSWORD_ALGORITHMS.includes(passwordAlgorithm as string))
-    problems.push(`server.passwordHash.algorithm must be ${list(PASSWORD_ALGORITHMS)} (got ${show(passwordAlgorithm)})`)
-  const iterations = at("server.passwordHash.iterations")
-  if (iterations !== undefined) {
-    if (passwordAlgorithm === "argon2id") problems.push("server.passwordHash.iterations is read for pbkdf2-sha256 only")
-    else if (!(isInteger(iterations) && iterations >= 600_000 && iterations <= 10_000_000))
-      problems.push(
-        `server.passwordHash.iterations must be an integer from 600000 to 10000000 (got ${show(iterations)})`,
-      )
-  }
-  for (const path of ["server.maxBodySize", "server.maxRequestBodySize", "prerender.concurrency"]) {
-    const value = at(path)
-    if (value !== undefined && !(isInteger(value) && value > 0))
-      problems.push(`${path} must be a positive integer (got ${show(value)})`)
-  }
+  allowedHostsProblems("devServer.allowedHosts", at("devServer.allowedHosts"), problems)
+  const concurrency = at("prerender.concurrency")
+  if (concurrency !== undefined && !(isInteger(concurrency) && concurrency > 0))
+    problems.push(`prerender.concurrency must be a positive integer (got ${show(concurrency)})`)
   const workers = at("prerender.workers")
   if (workers !== undefined && workers !== "auto" && !(isInteger(workers) && workers > 0))
     problems.push(`prerender.workers must be a positive integer or "auto" (got ${show(workers)})`)
-
-  const fallbackProxy = at("server.fallbackProxy")
-  if (fallbackProxy !== undefined && !isHttpUrl(fallbackProxy))
-    problems.push(`server.fallbackProxy must be an absolute http: or https: URL (got ${show(fallbackProxy)})`)
-  const staticRoutesMax = at("server.staticRoutesMax")
-  if (staticRoutesMax !== undefined && !(isInteger(staticRoutesMax) && staticRoutesMax >= 0))
-    problems.push(`server.staticRoutesMax must be a non-negative integer of bytes (got ${show(staticRoutesMax)})`)
 
   const node = at("node")
   if (node !== undefined && !isObject(node)) problems.push(`node must be an object (got ${show(node)})`)
@@ -1196,11 +999,11 @@ export function validateConfig(config: HamurConfig): string[] {
     problems.push('prerender.format "file" cannot be used with app.trailingSlash "always"')
   const conflict = at("prerender.conflict")
   if (conflict !== undefined && !PRERENDER_CONFLICTS.includes(conflict as string))
-    problems.push(`prerender.conflict must be one of ${oneOf(PRERENDER_CONFLICTS)} (got ${show(conflict)})`)
+    problems.push(`prerender.conflict must be one of ${quoted(PRERENDER_CONFLICTS)} (got ${show(conflict)})`)
   for (const key of ["onMissingId", "onUnseenRoutes"]) {
     const report = at(`prerender.${key}`)
     if (report !== undefined && !PRERENDER_REPORTS.includes(report as string))
-      problems.push(`prerender.${key} must be one of ${oneOf(PRERENDER_REPORTS)} (got ${show(report)})`)
+      problems.push(`prerender.${key} must be one of ${quoted(PRERENDER_REPORTS)} (got ${show(report)})`)
   }
   const errorPages = at("prerender.errorPages")
   if (errorPages !== undefined && typeof errorPages !== "boolean") {
@@ -1225,128 +1028,6 @@ export function validateConfig(config: HamurConfig): string[] {
         if (typeof entry !== "string" && typeof entry !== "function" && !(entry instanceof RegExp))
           problems.push(`prerender.ignore entries must be strings, RegExps or functions (got ${show(entry)})`)
   }
-
-  const securityHeaders = at("server.securityHeaders")
-  if (isObject(securityHeaders)) {
-    for (const [name, value] of Object.entries(securityHeaders)) {
-      const label = `server.securityHeaders[${JSON.stringify(name)}]`
-      if (name === "hsts") problems.push(...hstsProblems(value))
-      else if (name === "permissionsPolicy") problems.push(...permissionsPolicyProblems(value))
-      else if (name === "crossOriginOpenerPolicy" || name === "crossOriginEmbedderPolicy") {
-        const values = name === "crossOriginOpenerPolicy" ? COOP_VALUES : COEP_VALUES
-        if (value !== undefined && value !== false && !values.includes(value as string))
-          problems.push(`server.securityHeaders.${name} must be false or one of ${oneOf(values)} (got ${show(value)})`)
-      } else if (!HEADER_NAME.test(name)) problems.push(`${label} is not a header name`)
-      else if (value !== false && typeof value !== "string")
-        problems.push(`${label} must be a string or false (got ${show(value)})`)
-      else if (typeof value === "string" && /[\r\n]/.test(value)) problems.push(`${label} cannot contain a line break`)
-    }
-  } else if (securityHeaders !== undefined && typeof securityHeaders !== "boolean") {
-    problems.push(
-      `server.securityHeaders must be a boolean or an object of header names (got ${show(securityHeaders)})`,
-    )
-  }
-
-  const requestIP = at("server.requestIP")
-  if (isObject(requestIP)) {
-    for (const key of Object.keys(requestIP))
-      if (key !== "xForwardedFor" && key !== "trustedHops")
-        problems.push(`server.requestIP.${key} is not an option; use xForwardedFor or trustedHops`)
-    checkBoolean("server.requestIP.xForwardedFor", requestIP.xForwardedFor, problems)
-    const hops = requestIP.trustedHops
-    if (hops !== undefined && !(typeof hops === "number" && Number.isInteger(hops) && hops >= 1 && hops <= 10))
-      problems.push(`server.requestIP.trustedHops must be an integer from 1 to 10 (got ${show(hops)})`)
-  } else if (requestIP !== undefined) {
-    problems.push(`server.requestIP must be { xForwardedFor?: boolean, trustedHops?: number } (got ${show(requestIP)})`)
-  }
-
-  const originCheck = at("server.originCheck")
-  if (isObject(originCheck)) {
-    for (const key of Object.keys(originCheck))
-      if (key !== "allow") problems.push(`server.originCheck.${key} is not an option; use allow`)
-    const allow = originCheck.allow
-    if (allow !== undefined && !Array.isArray(allow))
-      problems.push(`server.originCheck.allow must be an array of origins (got ${show(allow)})`)
-    else
-      for (const entry of allow ?? [])
-        if (!isOrigin(entry))
-          problems.push(
-            `server.originCheck.allow entry ${show(entry)} must be an origin such as ${JSON.stringify(originOf(entry))}`,
-          )
-  } else if (originCheck !== undefined && typeof originCheck !== "boolean") {
-    problems.push(`server.originCheck must be a boolean or { allow?: string[] } (got ${show(originCheck)})`)
-  }
-
-  const etag = at("server.etag")
-  if (etag !== undefined && typeof etag !== "boolean" && etag !== "weak" && etag !== "strong")
-    problems.push(`server.etag must be a boolean, "weak" or "strong" (got ${show(etag)})`)
-
-  const earlyHints = at("server.earlyHints")
-  if (earlyHints !== undefined && typeof earlyHints !== "boolean")
-    problems.push(`server.earlyHints must be a boolean (got ${show(earlyHints)})`)
-
-  const https = at("server.https")
-  if (https !== undefined) {
-    if (!isObject(https)) problems.push(`server.https must be { key, cert, ca?, passphrase? } (got ${show(https)})`)
-    else {
-      for (const key of Object.keys(https))
-        if (!["key", "cert", "ca", "passphrase"].includes(key))
-          problems.push(`server.https.${key} is not an option; use key, cert, ca or passphrase`)
-      for (const key of ["key", "cert"])
-        if (typeof https[key] !== "string" || https[key] === "")
-          problems.push(`server.https.${key} must be PEM text or a file path (got ${show(https[key])})`)
-      for (const key of ["ca", "passphrase"])
-        if (https[key] !== undefined && typeof https[key] !== "string")
-          problems.push(`server.https.${key} must be a string (got ${show(https[key])})`)
-    }
-  }
-  const unix = at("server.unix")
-  if (unix !== undefined && (typeof unix !== "string" || unix === ""))
-    problems.push(`server.unix must be a non-empty string path (got ${show(unix)})`)
-  for (const key of ["http2", "http3"]) {
-    const value = at(`server.${key}`)
-    if (value !== undefined && typeof value !== "boolean")
-      problems.push(`server.${key} must be a boolean (got ${show(value)})`)
-  }
-  if (at("server.http3") === true && typeof unix === "string" && unix !== "")
-    problems.push(
-      "server.http3 and server.unix cannot both be set: HTTP/3 listens on UDP and a Unix socket has no port",
-    )
-
-  const serverCompress = at("server.compress")
-  if (isObject(serverCompress)) {
-    for (const key of Object.keys(serverCompress))
-      if (key !== "threshold" && key !== "encodings")
-        problems.push(`server.compress.${key} is not an option; use threshold or encodings`)
-    const threshold = serverCompress.threshold
-    if (threshold !== undefined && (typeof threshold !== "number" || !Number.isInteger(threshold) || threshold < 0))
-      problems.push(`server.compress.threshold must be a non-negative integer (got ${show(threshold)})`)
-    const encodings = serverCompress.encodings
-    if (encodings !== undefined && (!Array.isArray(encodings) || encodings.length === 0))
-      problems.push(
-        `server.compress.encodings must be a non-empty array of "zstd", "br", "gzip" or "deflate" (got ${show(encodings)})`,
-      )
-    else
-      for (const entry of encodings ?? [])
-        if (entry !== "zstd" && entry !== "br" && entry !== "gzip" && entry !== "deflate")
-          problems.push(`server.compress.encodings entry ${show(entry)} is not a coding; use zstd, br, gzip or deflate`)
-  } else if (serverCompress !== undefined && typeof serverCompress !== "boolean") {
-    problems.push(`server.compress must be a boolean or { threshold?, encodings? } (got ${show(serverCompress)})`)
-  }
-
-  problems.push(...cspProblems(at("server.csp")))
-  if (at("server.csp.report") === true) {
-    for (const key of ["app.baseURL", "server.clientReports.path"]) {
-      const value = at(key)
-      const held = typeof value === "string" ? value.match(/[\s;,"\x00-\x1f\x7f]/)?.[0] : undefined
-      if (held)
-        problems.push(
-          `${key} ${JSON.stringify(value)} holds ${JSON.stringify(held)}, which cannot go into the report-uri of server.csp.report`,
-        )
-    }
-  }
-
-  validateObservability(at, problems)
 
   const experimental = at("experimental")
   if (experimental !== undefined && !isObject(experimental))
@@ -1392,13 +1073,8 @@ export function validateConfig(config: HamurConfig): string[] {
   markdownProblems(at("markdown"), problems)
   serviceWorkerProblems(at("serviceWorker"), problems)
   skewProtectionProblems(at("skewProtection"), at("app.buildAssetsDir"), problems)
-  revalidateProblems(at("server.revalidate"), problems)
-  cdnPurgeProblems(at("server.cdnPurge"), problems)
-  pubsubProblems(at("server.pubsub"), problems)
-  syncedStateProblems(at("server.syncedState"), problems)
 
   const cache = at("server.cache")
-  problems.push(...cacheConfigProblems(cache))
   const profiles =
     isObject(cache) && isObject(cache.profiles)
       ? Object.keys(cache.profiles).filter((name) => PROFILE_NAME.test(name))
@@ -1430,177 +1106,6 @@ export function validateConfig(config: HamurConfig): string[] {
   const redirects = at("redirects")
   if (redirects !== undefined && !(typeof redirects === "string" && /\.(?:json|csv)$/.test(redirects)))
     problems.push(`redirects must name a .json or .csv file (got ${show(redirects)})`)
-  return problems
-}
-
-/** The token is read at start, so only its form is checked here. */
-function revalidateProblems(revalidate: unknown, problems: string[]): void {
-  if (revalidate === undefined || revalidate === false) return
-  if (!isObject(revalidate))
-    return void problems.push(`server.revalidate must be false or { token?, path? } (got ${show(revalidate)})`)
-  for (const key of Object.keys(revalidate))
-    if (key !== "token" && key !== "path") problems.push(`server.revalidate.${key} is not an option`)
-  const { token } = revalidate
-  if (token !== undefined && typeof token !== "string" && !isEnvRef(token) && !isRemovedSecret(token))
-    problems.push(`server.revalidate.token must be a string or env("NAME") (got ${show(token)})`)
-  checkPath("server.revalidate.path", revalidate.path, problems)
-}
-
-/** `url` falls back to `REDIS_URL` at start, so only a configured one is checked here. */
-function pubsubProblems(pubsub: unknown, problems: string[]): void {
-  if (pubsub === undefined || pubsub === false) return
-  const shape = 'server.pubsub must be false or { driver: "redis", url?, channelPrefix? }'
-  if (
-    !isObject(pubsub) ||
-    Object.keys(pubsub).some((key) => key !== "driver" && key !== "url" && key !== "channelPrefix")
-  )
-    return void problems.push(shape)
-  if (pubsub.driver !== "redis") problems.push(`server.pubsub.driver must be "redis" (got ${show(pubsub.driver)})`)
-  if (pubsub.url !== undefined && !isRedisUrl(pubsub.url))
-    problems.push("server.pubsub.url must be a redis:// or rediss:// URL")
-  if (pubsub.channelPrefix !== undefined && typeof pubsub.channelPrefix !== "string") problems.push(shape)
-}
-
-function syncedStateProblems(synced: unknown, problems: string[]): void {
-  if (synced === undefined || typeof synced === "boolean") return
-  if (!isObject(synced))
-    return void problems.push(
-      `server.syncedState must be true, false or { path?, maxKeys?, maxSubscriptions? } (got ${show(synced)})`,
-    )
-  for (const key of Object.keys(synced))
-    if (key !== "path" && key !== "maxKeys" && key !== "maxSubscriptions")
-      problems.push(`server.syncedState.${key} is not an option`)
-  const { path } = synced
-  if (path !== undefined && !(typeof path === "string" && path.startsWith("/")))
-    problems.push(`server.syncedState.path must start with "/"`)
-  for (const key of ["maxKeys", "maxSubscriptions"]) {
-    const value = synced[key]
-    if (value !== undefined && !(Number.isSafeInteger(value) && (value as number) > 0))
-      problems.push(`server.syncedState.${key} must be a positive integer`)
-  }
-}
-
-const CDN_PURGE_KEYS: Record<string, { required: string[]; optional: string[] }> = {
-  cloudflare: { required: ["zoneId", "token"], optional: [] },
-  netlify: { required: [], optional: ["siteId", "token"] },
-  vercel: { required: ["projectId", "token"], optional: ["teamId"] },
-}
-
-/** The credentials are read when a purge is sent, so only their form is checked here. */
-function cdnPurgeProblems(purge: unknown, problems: string[]): void {
-  if (purge === undefined) return
-  if (!isObject(purge)) return void problems.push(`server.cdnPurge must be an object (got ${show(purge)})`)
-  for (const [host, credentials] of Object.entries(purge)) {
-    const keys = Object.hasOwn(CDN_PURGE_KEYS, host) ? CDN_PURGE_KEYS[host]! : undefined
-    if (!keys) {
-      problems.push(`server.cdnPurge.${host} is not an option; use cloudflare, netlify or vercel`)
-      continue
-    }
-    if (credentials === undefined) continue
-    const at = `server.cdnPurge.${host}`
-    if (!isObject(credentials)) {
-      problems.push(
-        `${at} must be { ${[...keys.required, ...keys.optional.map((key) => `${key}?`)].join(", ")} } (got ${typeof credentials === "string" ? "a string" : show(credentials)})`,
-      )
-      continue
-    }
-    for (const key of Object.keys(credentials))
-      if (!keys.required.includes(key) && !keys.optional.includes(key)) problems.push(`${at}.${key} is not an option`)
-    for (const key of [...keys.required, ...keys.optional]) {
-      const value = credentials[key]
-      if (value === undefined) {
-        if (keys.required.includes(key)) problems.push(`${at}.${key} is required`)
-      } else if (key === "token") {
-        if (!isSecretOption(value)) problems.push(`${at}.token must be a string or env("NAME") (got ${show(value)})`)
-      } else if (typeof value !== "string" || value === "")
-        problems.push(`${at}.${key} must be a non-empty string (got ${show(value)})`)
-    }
-  }
-}
-
-const CACHE_DEFAULT_KEYS = ["maxAge", "swr", "staleMaxAge", "profile", "maxResolveTime", "staleIfError", "maxEntrySize"]
-
-/** `server.cache` holds `profiles` (names to lifetimes) and `defaults` (the plain-data options merged under every cache). */
-function cacheConfigProblems(cache: unknown): string[] {
-  if (cache === undefined) return []
-  if (!isObject(cache)) return [`server.cache must be an object (got ${show(cache)})`]
-  const problems: string[] = []
-  for (const key of Object.keys(cache))
-    if (key !== "profiles" && key !== "defaults" && key !== "statusHeader")
-      problems.push(`server.cache.${key} is not an option; use profiles, defaults or statusHeader`)
-  if (
-    cache.statusHeader !== undefined &&
-    typeof cache.statusHeader !== "boolean" &&
-    !(typeof cache.statusHeader === "string" && HEADER_NAME.test(cache.statusHeader))
-  )
-    problems.push(`server.cache.statusHeader must be true, false or a header name (got ${show(cache.statusHeader)})`)
-  const seconds = (path: string, value: unknown, positive: boolean) => {
-    if (!(typeof value === "number" && Number.isFinite(value) && (positive ? value > 0 : value >= 0)))
-      problems.push(
-        `${path} must be a ${positive ? "positive" : "non-negative"} number of seconds (got ${show(value)})`,
-      )
-  }
-  const { profiles, defaults } = cache
-  const names = new Set(Object.keys(BUILTIN_CACHE_PROFILES))
-  if (profiles !== undefined) {
-    if (!isObject(profiles))
-      problems.push(`server.cache.profiles must be an object of profile names to { maxAge } (got ${show(profiles)})`)
-    else {
-      for (const [name, profile] of Object.entries(profiles)) {
-        if (!PROFILE_NAME.test(name)) {
-          problems.push(
-            `server.cache.profiles key ${show(name)} must start with a lower-case letter and hold only a-z, 0-9 and -`,
-          )
-          continue
-        }
-        names.add(name)
-        const at = `server.cache.profiles.${name}`
-        if (!isObject(profile)) {
-          problems.push(`${at} must be an object with maxAge (got ${show(profile)})`)
-          continue
-        }
-        for (const key of Object.keys(profile))
-          if (!["maxAge", "staleMaxAge", "clientMaxAge"].includes(key))
-            problems.push(`${at}.${key} is not an option; use maxAge, staleMaxAge or clientMaxAge`)
-        seconds(`${at}.maxAge`, profile.maxAge, true)
-        for (const key of ["staleMaxAge", "clientMaxAge"])
-          if (profile[key] !== undefined) seconds(`${at}.${key}`, profile[key], false)
-      }
-    }
-  }
-  if (defaults !== undefined) {
-    if (!isObject(defaults)) problems.push(`server.cache.defaults must be an object (got ${show(defaults)})`)
-    else {
-      for (const [key, value] of Object.entries(defaults)) {
-        const at = `server.cache.defaults.${key}`
-        if (typeof value === "function") problems.push(`${at} is not an option here; defaults reach the server as JSON`)
-        else if (!CACHE_DEFAULT_KEYS.includes(key))
-          problems.push(`${at} is not an option; use ${CACHE_DEFAULT_KEYS.join(", ")}`)
-      }
-      if (defaults.maxAge !== undefined && typeof defaults.maxAge !== "function")
-        seconds("server.cache.defaults.maxAge", defaults.maxAge, true)
-      if (defaults.staleMaxAge !== undefined && typeof defaults.staleMaxAge !== "function")
-        seconds("server.cache.defaults.staleMaxAge", defaults.staleMaxAge, false)
-      if (defaults.staleIfError !== undefined && typeof defaults.staleIfError !== "function")
-        seconds("server.cache.defaults.staleIfError", defaults.staleIfError, false)
-      checkBoolean("server.cache.defaults.swr", defaults.swr, problems)
-      const { maxResolveTime, profile } = defaults
-      if (maxResolveTime !== undefined && !(typeof maxResolveTime === "number" && maxResolveTime >= 0))
-        problems.push(
-          `server.cache.defaults.maxResolveTime must be a number of seconds, 0 or Infinity (got ${show(maxResolveTime)})`,
-        )
-      const { maxEntrySize } = defaults
-      if (
-        maxEntrySize !== undefined &&
-        !(typeof maxEntrySize === "number" && Number.isSafeInteger(maxEntrySize) && maxEntrySize > 0)
-      )
-        problems.push(
-          `server.cache.defaults.maxEntrySize must be a positive integer of bytes (got ${show(maxEntrySize)})`,
-        )
-      if (profile !== undefined && !(typeof profile === "string" && names.has(profile)))
-        problems.push(`server.cache.defaults.profile: unknown profile ${show(profile)}`)
-    }
-  }
   return problems
 }
 
@@ -2153,184 +1658,6 @@ export function unknownKeyWarnings(userKeys: Iterable<string>, moduleKeys: Itera
     warnings.push(diagnostic("HAMUR_W0196", `Unknown config key "${key}"${hint ? ` (did you mean "${hint}"?)` : ""}`))
   }
   return warnings
-}
-
-const HSTS_KEYS = ["maxAge", "includeSubDomains", "preload"]
-const HSTS_PRELOAD_MIN_AGE = 31536000
-const PERMISSIONS_FEATURE = /^[a-z][a-z0-9-]*$/
-const COOP_VALUES = ["same-origin", "same-origin-allow-popups", "noopener-allow-popups", "unsafe-none"]
-const COEP_VALUES = ["require-corp", "credentialless", "unsafe-none"]
-
-/** `server.securityHeaders.hsts`. */
-function hstsProblems(hsts: unknown): string[] {
-  if (hsts === undefined || typeof hsts === "boolean") return []
-  if (!isObject(hsts))
-    return [
-      `server.securityHeaders.hsts must be a boolean or { maxAge?, includeSubDomains?, preload? } (got ${show(hsts)})`,
-    ]
-  const problems: string[] = []
-  for (const key of Object.keys(hsts))
-    if (!HSTS_KEYS.includes(key))
-      problems.push(`server.securityHeaders.hsts.${key} is not an option; use ${HSTS_KEYS.join(", ")}`)
-  const { maxAge, includeSubDomains, preload } = hsts
-  if (maxAge !== undefined && !(isInteger(maxAge) && maxAge >= 0))
-    problems.push(`server.securityHeaders.hsts.maxAge must be an integer of seconds, 0 or more (got ${show(maxAge)})`)
-  checkBoolean("server.securityHeaders.hsts.includeSubDomains", includeSubDomains, problems)
-  checkBoolean("server.securityHeaders.hsts.preload", preload, problems)
-  if (preload === true && (includeSubDomains !== true || (isInteger(maxAge) && maxAge < HSTS_PRELOAD_MIN_AGE))) {
-    problems.push(
-      `server.securityHeaders.hsts.preload needs maxAge of at least ${HSTS_PRELOAD_MIN_AGE} and includeSubDomains: true`,
-    )
-  }
-  return problems
-}
-
-/** `server.securityHeaders.permissionsPolicy`. */
-function permissionsPolicyProblems(policy: unknown): string[] {
-  if (policy === undefined) return []
-  if (!isObject(policy))
-    return [
-      `server.securityHeaders.permissionsPolicy must be an object of feature names such as { camera: [] } (got ${show(policy)})`,
-    ]
-  const problems: string[] = []
-  for (const [feature, allow] of Object.entries(policy)) {
-    const label = `server.securityHeaders.permissionsPolicy[${JSON.stringify(feature)}]`
-    if (!PERMISSIONS_FEATURE.test(feature))
-      problems.push(`${label} is not a feature name: use lower-case letters, digits and "-"`)
-    else if (!Array.isArray(allow))
-      problems.push(`${label} must be an array of "self", "*" or origins (got ${show(allow)})`)
-    else
-      for (const entry of allow)
-        if (entry !== "self" && entry !== "*" && !isOrigin(entry))
-          problems.push(
-            `${label} entry ${show(entry)} must be "self", "*" or an origin such as ${JSON.stringify(originOf(entry))}`,
-          )
-  }
-  return problems
-}
-
-const CSP_KEYS = ["mode", "directives", "strictDynamic", "reportOnly", "report", "trustedTypes"]
-const REPORT_DIRECTIVES = ["report-uri", "report-to"]
-/** Trusted Types `tt-policy-name`. */
-const TRUSTED_TYPES_DIRECTIVES = ["trusted-types", "require-trusted-types-for"]
-const TRUSTED_TYPES_POLICY = /^[A-Za-z0-9\-#=_/@.%]+$/
-const CSP_MODES = ["auto", "nonce", "hash"]
-const CSP_DIRECTIVE_NAME = /^[a-z][a-z-]*$/
-/** CSP3 and the directives it keeps from CSP2; another name warns once at load. */
-const CSP_DIRECTIVES = new Set([
-  "base-uri",
-  "child-src",
-  "connect-src",
-  "default-src",
-  "fenced-frame-src",
-  "font-src",
-  "form-action",
-  "frame-ancestors",
-  "frame-src",
-  "img-src",
-  "manifest-src",
-  "media-src",
-  "object-src",
-  "report-to",
-  "report-uri",
-  "require-trusted-types-for",
-  "sandbox",
-  "script-src",
-  "script-src-attr",
-  "script-src-elem",
-  "style-src",
-  "style-src-attr",
-  "style-src-elem",
-  "trusted-types",
-  "upgrade-insecure-requests",
-  "webrtc",
-  "worker-src",
-])
-
-/** `server.csp` is `false` or an object of its keys; a directive name is lower case, an entry holds no `;`, `,` or control character. */
-function cspProblems(csp: unknown): string[] {
-  if (csp === undefined || csp === false) return []
-  if (!isObject(csp)) return [`server.csp must be false or an object such as { mode: "auto" } (got ${show(csp)})`]
-  const problems: string[] = []
-  for (const key of Object.keys(csp))
-    if (!CSP_KEYS.includes(key)) problems.push(`server.csp.${key} is not an option; use ${CSP_KEYS.join(", ")}`)
-  if (csp.mode !== undefined && !CSP_MODES.includes(csp.mode as string))
-    problems.push(`server.csp.mode must be one of ${oneOf(CSP_MODES)} (got ${show(csp.mode)})`)
-  checkBoolean("server.csp.strictDynamic", csp.strictDynamic, problems)
-  checkBoolean("server.csp.reportOnly", csp.reportOnly, problems)
-  checkBoolean("server.csp.report", csp.report, problems)
-  problems.push(...trustedTypesProblems(csp.trustedTypes))
-  const { directives } = csp
-  if (directives === undefined) return problems
-  if (!isObject(directives))
-    return [...problems, `server.csp.directives must be an object of directive names (got ${show(directives)})`]
-  for (const [name, list] of Object.entries(directives)) {
-    const label = `server.csp.directives[${JSON.stringify(name)}]`
-    if (!CSP_DIRECTIVE_NAME.test(name))
-      problems.push(`${label} is not a directive name: use lower-case letters and "-"`)
-    if (TRUSTED_TYPES_DIRECTIVES.includes(name) && csp.trustedTypes) {
-      problems.push(
-        `${label} cannot be set with server.csp.trustedTypes: Hamur writes it; list the app's own policies in server.csp.trustedTypes: { policies: [...] }`,
-      )
-      continue
-    }
-    if (REPORT_DIRECTIVES.includes(name) && csp.report) {
-      problems.push(`${label} cannot be set with server.csp.report: Hamur writes it, toward its reports endpoint`)
-      continue
-    }
-    if (name === "require-trusted-types-for" && list !== false) {
-      problems.push(
-        `${label} needs server.csp.trustedTypes: without it Hamur's client writes plain strings to the sinks it guards and the page does not render; set server.csp.trustedTypes: true`,
-      )
-      continue
-    }
-    if (name === "script-src" && (list === false || (Array.isArray(list) && !list.length))) {
-      problems.push(
-        `${label} cannot be ${list === false ? "false" : "empty"}: the nonce or the hashes of the document's own scripts go into it; list at least "'self'"`,
-      )
-      continue
-    }
-    if (list === false) continue
-    if (!Array.isArray(list)) {
-      problems.push(`${label} must be an array of sources or false (got ${show(list)})`)
-      continue
-    }
-    for (const entry of list) {
-      if (typeof entry !== "string") problems.push(`${label} entry ${show(entry)} must be a string`)
-      else {
-        const held = entry.match(/[;,]/)?.[0]
-        if (held) problems.push(`${label} entry ${JSON.stringify(entry)} holds ${JSON.stringify(held)}`)
-        else if (/[\x00-\x1f\x7f]/.test(entry))
-          problems.push(`${label} entry ${JSON.stringify(entry)} holds a control character`)
-        else if ((name === "script-src" || name === "script-src-elem") && entry.toLowerCase() === "'none'") {
-          problems.push(
-            `${label} cannot hold "'none'": the nonce or the hashes of the document's own scripts go into it, and any other source turns 'none' off; list at least "'self'"`,
-          )
-        }
-      }
-    }
-  }
-  return problems
-}
-
-/** `server.csp.trustedTypes` is a boolean or `{ policies }` of Trusted Types policy names. */
-function trustedTypesProblems(value: unknown): string[] {
-  if (value === undefined || typeof value === "boolean") return []
-  if (!isObject(value))
-    return [`server.csp.trustedTypes must be a boolean or { policies: string[] } (got ${show(value)})`]
-  const problems: string[] = []
-  for (const key of Object.keys(value))
-    if (key !== "policies") problems.push(`server.csp.trustedTypes.${key} is not an option; use policies`)
-  const { policies } = value
-  if (!Array.isArray(policies))
-    return [...problems, `server.csp.trustedTypes.policies must be an array of policy names (got ${show(policies)})`]
-  for (const name of policies) {
-    if (typeof name !== "string" || !TRUSTED_TYPES_POLICY.test(name))
-      problems.push(
-        `server.csp.trustedTypes.policies entry ${show(name)} is not a Trusted Types policy name: use letters, digits and - # = _ / @ . %`,
-      )
-  }
-  return problems
 }
 
 /** Lines that do not stop a load: a key that was removed, an unknown experimental key. */

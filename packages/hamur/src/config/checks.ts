@@ -1,3 +1,5 @@
+import { isEnvRef } from "../shared/env-ref.ts"
+
 export function show(value: unknown): string {
   if (value === undefined) return "undefined"
   if (typeof value === "number") return String(value)
@@ -18,3 +20,70 @@ export const isInteger = (value: unknown): value is number => typeof value === "
 export function checkBoolean(path: string, value: unknown, problems: string[]): void {
   if (value !== undefined && typeof value !== "boolean") problems.push(`${path} must be a boolean (got ${show(value)})`)
 }
+
+export const quoted = (values: readonly unknown[]): string => values.map((value) => JSON.stringify(value)).join(", ")
+
+/** The value at the dotted `path` of `root`; `undefined` where a step is not an object. */
+export const valueAt = (root: unknown, path: string): unknown =>
+  path.split(".").reduce<unknown>((value, key) => (isObject(value) ? value[key] : undefined), root)
+
+export const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/
+const HOST_NAME = /^\.?[a-z\d_-]+(?:\.[a-z\d_-]+)*$/i
+
+export function originOf(value: unknown): string {
+  try {
+    const { origin } = new URL(String(value))
+    if (origin !== "null") return origin
+  } catch {}
+  return "https://admin.example.com"
+}
+
+export const isOrigin = (value: unknown): boolean => typeof value === "string" && originOf(value) === value
+
+export const isHttpUrl = (value: unknown): boolean => {
+  if (typeof value !== "string") return false
+  try {
+    return ["http:", "https:"].includes(new URL(value).protocol)
+  } catch {
+    return false
+  }
+}
+
+/** A boolean or an object with only `keys`; the object is returned for its own checks. */
+export function switchObject(
+  path: string,
+  value: unknown,
+  keys: readonly string[],
+  problems: string[],
+): Record<string, unknown> | undefined {
+  if (value === undefined || typeof value === "boolean") return undefined
+  if (!isObject(value)) {
+    problems.push(`${path} must be a boolean or { ${keys.map((key) => `${key}?`).join(", ")} } (got ${show(value)})`)
+    return undefined
+  }
+  for (const key of Object.keys(value)) if (!keys.includes(key)) problems.push(`${path}.${key} is not an option`)
+  return value
+}
+
+export function checkPath(path: string, value: unknown, problems: string[]): void {
+  if (value !== undefined && !(typeof value === "string" && value.startsWith("/")))
+    problems.push(`${path} must be a path starting with "/" (got ${show(value)})`)
+}
+
+/** `true` or a list of host names, a leading `.` matching every subdomain. */
+export function allowedHostsProblems(path: string, value: unknown, problems: string[]): void {
+  if (value === undefined || value === true) return
+  if (!(Array.isArray(value) && value.every((entry) => typeof entry === "string" && entry.length > 0)))
+    return void problems.push(`${path} must be true or an array of host names (got ${show(value)})`)
+  for (const entry of value)
+    if (!HOST_NAME.test(entry))
+      problems.push(`${path} entry ${show(entry)} must be a host name, such as "a.example.com" or ".example.com"`)
+}
+
+/** The form an option took before `env("NAME")`: an object whose one key is `runtimeConfig`, holding a string. */
+export const isRemovedSecret = (value: unknown): boolean =>
+  isObject(value) && Object.keys(value).length === 1 && typeof value.runtimeConfig === "string"
+
+/** A secret option: the text, or `env("NAME")`; the removed `{ runtimeConfig }` form is reported once by `removedSecretProblems`. */
+export const isSecretOption = (value: unknown): boolean =>
+  isEnvRef(value) || isRemovedSecret(value) || (typeof value === "string" && value !== "")

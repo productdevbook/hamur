@@ -13,7 +13,7 @@ import type {
   SriAlgorithm,
   TracingConfig,
 } from "./types.ts"
-import { APP_CONFIG, BUILD_CONFIG, sectionDefaults } from "./schema.ts"
+import { APP_CONFIG, BUILD_CONFIG, SERVER_CONFIG, sectionDefaults } from "./schema.ts"
 
 /** The security headers every answer of the handler gets unless it already has that header. */
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
@@ -255,40 +255,7 @@ export function createDefaults(dev: boolean): HamurConfig {
     modules: [],
     storage: {},
     devStorage: {},
-    server: {
-      trustProxy: false,
-      allowedHosts: true,
-      maxBodySize: 1048576,
-      maxRequestBodySize: 134217728,
-      staticRoutesMax: 52428800,
-      openapi: false,
-      graphql: false,
-      securityHeaders: true,
-      originCheck: true,
-      etag: false,
-      earlyHints: false,
-      compress: true,
-      csp: false,
-      asyncContext: true,
-      logLevel: "info",
-      logFormat: dev ? "pretty" : "json",
-      logRedact: [],
-      logOtlp: false,
-      requestLog: dev,
-      requestIdHeader: "x-request-id",
-      tracing: false,
-      metrics: false,
-      serverTiming: dev,
-      clientReports: false,
-      health: false,
-      maintenance: false,
-      passwordHash: { algorithm: "pbkdf2-sha256" },
-      cache: { profiles: {}, defaults: {}, statusHeader: dev },
-      revalidate: false,
-      cdnPurge: {},
-      pubsub: false,
-      syncedState: false,
-    },
+    server: sectionDefaults(SERVER_CONFIG, dev),
     prerender: {
       crawl: false,
       ignore: [],
