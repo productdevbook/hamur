@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { EmojiPicker } from '@hamur/ui-react/emoji-picker'
 import { Popover } from '@hamur/ui-react/popover'
-import { emojiData } from '../../assets/emoji-picker-data'
+import { loadEmojiData } from '../../assets/emoji-data'
 import { play } from './_play'
 
 export default function EmojiPickerPopoverExample() {
@@ -17,7 +17,7 @@ export default function EmojiPickerPopoverExample() {
           <Popover.Popup className="popover emoji-picker-popup" aria-label="Reaction">
             <EmojiPicker.Root
               className="emoji-picker"
-              data={emojiData}
+              data={loadEmojiData}
               columns={6}
               onEmojiSelect={(emoji) => {
                 setChosen(emoji.emoji)

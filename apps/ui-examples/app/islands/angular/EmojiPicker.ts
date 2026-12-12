@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core'
 import { addRecent } from '@hamur/ui-core'
 import { EmojiPicker, EmojiPickerListContent } from '@hamur/ui-angular/emoji-picker'
-import { emojiData } from '../../assets/emoji-picker-data'
+import { emojiCategories, loadEmojiData } from '../../assets/emoji-data'
 
 @Component({
   selector: 'emoji-picker-example',
@@ -71,14 +71,8 @@ import { emojiData } from '../../assets/emoji-picker-data'
   `,
 })
 export default class Example {
-  readonly data = emojiData
-  readonly categories = [
-    ['smileys', 'Smileys'],
-    ['people', 'People'],
-    ['food', 'Food'],
-    ['flags', 'Flags'],
-    ['custom', 'Custom'],
-  ]
+  readonly data = loadEmojiData
+  readonly categories = emojiCategories
   readonly tones = ['none', 'light', 'medium-light', 'medium', 'medium-dark', 'dark'] as const
   readonly recent = signal<string[]>([])
   readonly last = signal('none')

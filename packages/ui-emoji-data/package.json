@@ -28,6 +28,7 @@
   },
   "scripts": {
     "generate": "bun scripts/generate.ts",
+    "postinstall": "test -f src/data/probes.ts || bun scripts/generate.ts",
     "build": "bun scripts/generate.ts && tsdown && bun ../../scripts/ui/release/finalize.ts",
     "test": "vitest run"
   },

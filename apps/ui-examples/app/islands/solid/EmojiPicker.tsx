@@ -1,16 +1,9 @@
 import { createSignal, For } from 'solid-js'
 import { addRecent } from '@hamur/ui-core'
 import { EmojiPicker } from '@hamur/ui-solid/emoji-picker'
-import { emojiData } from '../../assets/emoji-picker-data'
+import { emojiCategories, loadEmojiData } from '../../assets/emoji-data'
 import { play } from './_play'
 
-const categories = [
-  ['smileys', 'Smileys'],
-  ['people', 'People'],
-  ['food', 'Food'],
-  ['flags', 'Flags'],
-  ['custom', 'Custom'],
-]
 const tones = ['none', 'light', 'medium-light', 'medium', 'medium-dark', 'dark'] as const
 
 export default function EmojiPickerExample() {
@@ -20,7 +13,7 @@ export default function EmojiPickerExample() {
     <div class="stack">
       <EmojiPicker.Root
         class="emoji-picker"
-        data={emojiData}
+        data={loadEmojiData}
         recent={recent()}
         {...play('Root', {
           onEmojiSelect: (emoji: { name: string; value: string }) => {
@@ -36,7 +29,7 @@ export default function EmojiPickerExample() {
           </EmojiPicker.SearchClear>
         </div>
         <EmojiPicker.Categories class="emoji-picker-categories" {...play('Categories')}>
-          <For each={categories}>
+          <For each={emojiCategories}>
             {(category) => (
               <EmojiPicker.Category
                 value={category[0]}

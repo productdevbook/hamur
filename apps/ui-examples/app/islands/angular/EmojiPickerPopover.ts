@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core'
 import { EmojiPicker, EmojiPickerListContent } from '@hamur/ui-angular/emoji-picker'
 import { Popover } from '@hamur/ui-angular/popover'
-import { emojiData } from '../../assets/emoji-picker-data'
+import { loadEmojiData } from '../../assets/emoji-data'
 
 @Component({
   selector: 'emoji-picker-popover-example',
@@ -59,7 +59,7 @@ import { emojiData } from '../../assets/emoji-picker-data'
   `,
 })
 export default class Example {
-  readonly data = emojiData
+  readonly data = loadEmojiData
   readonly open = signal(false)
   readonly chosen = signal('')
 

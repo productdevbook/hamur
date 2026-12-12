@@ -1,7 +1,7 @@
 <script lang="ts">
   import { EmojiPicker } from '@hamur/ui-svelte/emoji-picker'
   import { Popover } from '@hamur/ui-svelte/popover'
-  import { emojiData } from '../../assets/emoji-picker-data'
+  import { loadEmojiData } from '../../assets/emoji-data'
   import { play } from './_play'
 
   let open = $state(false)
@@ -18,7 +18,7 @@
   <Popover.Portal>
     <Popover.Positioner sideOffset={8}>
       <Popover.Popup class="popover emoji-picker-popup" aria-label="Reaction">
-        <EmojiPicker.Root class="emoji-picker" data={emojiData} columns={6} onEmojiSelect={select}>
+        <EmojiPicker.Root class="emoji-picker" data={loadEmojiData} columns={6} onEmojiSelect={select}>
           <EmojiPicker.Search class="emoji-picker-search" />
           <EmojiPicker.Viewport class="emoji-picker-viewport">
             <EmojiPicker.Empty class="emoji-picker-note">No emoji found</EmojiPicker.Empty>
