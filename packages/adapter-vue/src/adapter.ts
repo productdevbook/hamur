@@ -1,5 +1,6 @@
 import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
 import { clientComponentModule, serverComponentModule } from "hamur/adapter/build"
+import { vueIslandUses } from "./island-only.ts"
 import { vueFeatureFlags, vueHydrationPlugin, vuePlugin } from "./plugin.ts"
 import { svgComponent } from "./svg.ts"
 import { markdownComponent } from "./markdown-page.ts"
@@ -13,6 +14,7 @@ export default defineAdapter({
   serverEntry: "@hamur/adapter-vue/runtime/server",
   keepAliveOutlet: "@hamur/adapter-vue/runtime/keepalive",
   islandEntry: "@hamur/adapter-vue/runtime/island",
+  islandUses: vueIslandUses,
   plugins: (ctx) => [vuePlugin(ctx)],
   transforms: (ctx) => (ctx.dev ? [vueFeatureFlags(), ...(ctx.target === "client" ? [vueHydrationPlugin()] : [])] : []),
   errorPage: "@hamur/adapter-vue/error-page",

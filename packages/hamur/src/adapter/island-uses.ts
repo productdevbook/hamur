@@ -1,4 +1,5 @@
 import { bodyOf, closing, findCalls, mask, members, openingTag, parseImports } from "../build/source-scan.ts"
+import type { IslandUses, KeptUse } from "./types.ts"
 
 export interface IslandUsesOptions {
   /** The package `Island` (`"markup"`) or `island` (`"call"`) is imported from: `@hamur/adapter-react`. */
@@ -6,19 +7,6 @@ export interface IslandUsesOptions {
   /** `<Island component={X} on="only" />` (react, preact, solid) or `island(X, props, { on: "only" })` (html). */
   syntax: "markup" | "call"
   bindings: readonly string[]
-}
-
-/**
- * An occurrence of a binding that keeps its island on the server: `renders` for an `Island` the server renders (another
- * literal `on`, or children), `on` for an `on` the build cannot read, `spread` for an `Island` with a spread, `value` for any
- * other occurrence, `unused` for a binding with none.
- */
-export interface KeptUse {
-  binding: string
-  offset: number
-  kind: "renders" | "on" | "spread" | "value" | "unused"
-  /** For `on`: the text that sets it, `on={cond ? "only" : "load"}`. */
-  on?: string
 }
 
 interface Use {
@@ -171,7 +159,7 @@ function judged(
  * only. Every occurrence of a name counts, in a comment or a string too, but those of the import statements and of the
  * `const` a `import.meta.glob` call is bound to.
  */
-export function islandUseReport(source: string, { adapter, syntax, bindings }: IslandUsesOptions): KeptUse[] {
+function islandUseReport(source: string, { adapter, syntax, bindings }: IslandUsesOptions): KeptUse[] {
   const jsx = syntax === "markup"
   const masked = mask(source, { jsx })
   const imports = parseImports(source, masked)
@@ -210,9 +198,11 @@ export function islandUseReport(source: string, { adapter, syntax, bindings }: I
 /**
  * The bindings of `bindings` that `source` uses only as the `component` of an `Island` imported from `adapter`, with the
  * literal `on="only"` and no children: an island whose server bundle may hold its reference instead of its code. A spread,
- * an `on` the build cannot read or any other occurrence of the name, in a comment or a string too, keeps it out.
+ * an `on` the build cannot read or any other occurrence of the name, in a comment or a string too, keeps it out, and is
+ * one of `kept`.
  */
-export function onlyIslandUses(source: string, options: IslandUsesOptions): ReadonlySet<string> {
-  const kept = new Set(islandUseReport(source, options).map(({ binding }) => binding))
-  return new Set(options.bindings.filter((binding) => !kept.has(binding)))
+export function onlyIslandUses(source: string, options: IslandUsesOptions): IslandUses {
+  const kept = islandUseReport(source, options)
+  const held = new Set(kept.map(({ binding }) => binding))
+  return { only: new Set(options.bindings.filter((binding) => !held.has(binding))), kept }
 }

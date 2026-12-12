@@ -54,3 +54,40 @@ browserDescribe("islands whose server bundle holds their reference only", () => 
     expect(page.problems()).toEqual([])
   })
 })
+
+for (const [framework, library] of [
+  ["vue", "svelte"],
+  ["svelte", "vue"],
+] as const)
+  browserDescribe(`a ${framework} app's islands whose server bundle holds their reference only`, () => {
+    const name = `islands-only-${framework}`
+    let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+    beforeAll(async () => {
+      server = await previewFixture(name, name)
+    }, SERVER_TIMEOUT)
+    afterAll(() => server?.stop())
+    const target = { label: name, origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+    browserTest(`an on="only" ${library} island and an own island mount over their fallbacks`, target, async (page) => {
+      await page.gotoScriptFree("/only")
+      await counts(page, `only-${library}`, `Only ${library} 1`)
+      expect(await page.evaluate<boolean>(`document.getElementById("only-${library}-fallback") === null`)).toBe(true)
+      await page.gotoScriptFree("/own")
+      await counts(page, `own-${framework}`, `Own ${framework} 1`)
+      expect(await page.evaluate<boolean>(`document.getElementById("own-fallback") === null`)).toBe(true)
+      expect(page.problems()).toEqual([])
+    })
+
+    browserTest(`the ${library} islands the build kept render as before`, target, async (page) => {
+      await page.gotoScriptFree("/kept")
+      for (const [island, start] of [
+        ["elsewhere", 1],
+        ["spread", 2],
+        ["dynamic", 3],
+      ] as const) {
+        const label = `${island[0]!.toUpperCase()}${island.slice(1)}`
+        await counts(page, `${island}-${library}`, `${label} ${library} ${start}`)
+      }
+      expect(page.problems()).toEqual([])
+    })
+  })
