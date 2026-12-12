@@ -37,7 +37,12 @@ const SEGMENTS = new Map<string, Segment>([
     "s_page",
     'import { Alpha } from "#app/components/index.ts";\nimport { useLinks } from "../links.tsx";\n',
   ),
-  segment("app/components/Alpha.tsx", "s_alpha", 'import { Gamma } from "./index.ts";\n'),
+  segment(
+    "app/components/Alpha.tsx",
+    "s_alpha",
+    'import { Gamma } from "./index.ts";\nconst q_s_item = /*#__PURE__*/ qrl(()=>import("./Alpha.tsx_s_item.js"), "s_item");\nconst Item = /*#__PURE__*/ componentQrl(q_s_item);\n',
+  ),
+  segment("app/components/Alpha.tsx", "s_item", ""),
   segment("app/components/Alpha.tsx", "s_alphaTask", "", { ctxName: "useTask$", parent: "s_alpha" }),
   segment("app/components/Alpha.tsx", "s_alphaClick", "", {
     ctxKind: "eventHandler",
@@ -87,6 +92,7 @@ const METAFILE: Bun.BuildMetafile = {
       "app/components/Alpha.tsx": [],
       "app/components/Alpha.tsx_s_alpha.js": [edge("app/components/index.ts", "./index.ts")],
       "app/components/Alpha.tsx_s_alphaTask.js": [],
+      "app/components/Alpha.tsx_s_item.js": [],
       "app/components/Alpha.tsx_s_alphaClick.js": [],
       "app/components/Beta.tsx": [],
       "app/components/Beta.tsx_s_beta.js": [],
@@ -111,10 +117,11 @@ test("a page's default component stays under its file, and a barrel's export * b
   expect(Object.values(found).flat()).not.toContain("app/components/Beta.tsx_s_beta.js")
 })
 
-test("a component's render follows its own imports through the barrel, and its task stays under it while its click is in no edge", () => {
+test("a component's render follows its own imports through the barrel, its task and the component whose qrl it holds stay under it, and its click is in no edge", () => {
   const found = edges()
   expect(found["app/components/Alpha.tsx_s_alpha.js"]).toEqual([
     "app/components/Alpha.tsx_s_alphaTask.js",
+    "app/components/Alpha.tsx_s_item.js",
     "app/components/Gamma.tsx_s_gamma.js",
   ])
   expect(Object.values(found).flat()).not.toContain("app/components/Alpha.tsx_s_alphaClick.js")
@@ -130,6 +137,7 @@ test("a barrel the build cannot read counts every component it re-exports", () =
   const found = renderEdges(SEGMENTS, FILES, METAFILE, CWD, () => undefined)
   expect(found["app/pages/page.tsx_s_page.js"]).toEqual([
     "app/components/Alpha.tsx_s_alpha.js",
+    "app/components/Alpha.tsx_s_item.js",
     "app/components/Beta.tsx_s_beta.js",
     "app/components/Gamma.tsx_s_gamma.js",
     "app/links.tsx_s_icon.js",

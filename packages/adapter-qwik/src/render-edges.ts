@@ -21,6 +21,7 @@ const LOCAL = /(?<![\w$.])export\s+(?:async\s+)?(?:function\s*\*?|class|const|le
 const LIST = /(?<![\w$.])export\s*\{([^{}]*)\}(?!\s*from)/g
 const DEFAULT = /(?<![\w$.])export\s+default(?![\w$])/
 const DEFAULT_COMPONENT = /(?<![\w$.])export\s+default\s+componentQrl\(\s*q_(s_\w+)\s*\)/
+const QRL = /(?<![\w$.])qrl\(\s*\(\)\s*=>\s*import\(\s*(["'])[^"'\n]*\1\s*\)\s*,\s*(["'])(s_\w+)\2/g
 const SOURCE = /\.(?:[cm]?[jt]sx?|mdx)$/
 const JSX = /\.(?:[jt]sx|mdx)$/
 
@@ -72,7 +73,8 @@ const listed = (list: string): Array<[local: string, exported: string]> =>
  * file whose `qrl(() => import(…))` holds it, so a barrel's `export *` brings only the components a module imports by name.
  *
  * - A file's own `export default` component (a page, a layout, the root) stays under the file.
- * - A segment cut from another (a task of a component) stays under that segment.
+ * - A segment cut from another (a task of a component) stays under that segment, and so does a component whose `qrl` the
+ *   optimizer moved into the one segment that renders it.
  * - Each other render segment is under each module that imports its component's binding, followed through `export *` and
  *   `export { … } from`; an export that is not one `componentQrl(q_…)` brings every component of its file and what the file
  *   imports.
@@ -242,7 +244,16 @@ export function renderEdges(
       const holder = pathOf.get(segment.parent)
       if (holder !== undefined) link(holder, [segment.symbol])
     }
-    if (keyOf.has(path)) link(path, usesOf(path))
+    if (!keyOf.has(path)) continue
+    link(path, usesOf(path))
+    const held = [...segment.code.matchAll(QRL)].map((found) => found[3]!)
+    link(
+      path,
+      held.filter((symbol) => {
+        const target = segments.get(pathOf.get(symbol) ?? "")
+        return target !== undefined && renders(target)
+      }),
+    )
   }
   return Object.fromEntries([...edges].map(([key, targets]) => [key, [...targets].sort()]))
 }
