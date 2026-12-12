@@ -40,6 +40,7 @@ import {
   originOf,
   quoted,
   show,
+  showJson,
   switchObject,
 } from "./checks.ts"
 import {
