@@ -1,9 +1,8 @@
 import { notFound, type Entries, type Load } from 'hamur/app'
-import { highlightPage } from '#server'
 import { frameworks } from '../../../../ui-showcase/src/site'
 import { frameworkOf } from '../../lib/code-blocks'
 import { loadPage, redirectOf, type PageData } from '../../lib/model'
-import { extraEntries, pageOf, pages } from '../../lib/pages'
+import { codeURL, extraEntries, pageOf, pages } from '../../lib/pages'
 import { hasWebExample, webFramework } from '../../lib/web'
 
 /** A showcase entry that is not a component of its own (`filterable-menu`) moves to its page. */
@@ -40,7 +39,7 @@ export const entries = (() => [
 ]) satisfies Entries
 export const dynamicParams = false
 
-export const load = (async ({ params, query }): Promise<DocsPageData | Redirect> => {
+export const load = (async ({ params, query, fetch }): Promise<DocsPageData | Redirect> => {
   const id = String(params.component)
   const to = redirectOf(id)
   if (to) return { redirect: to, hash: `#ex-${id}` }
@@ -49,7 +48,9 @@ export const load = (async ({ params, query }): Promise<DocsPageData | Redirect>
   const wanted = [frameworkOf(asked, file).id]
   const [page, ...html] = await Promise.all([
     loadPage(id),
-    ...wanted.map((framework) => highlightPage({ id, framework }).catch(() => undefined)),
+    ...wanted.map((framework) =>
+      fetch<Record<string, string>>(codeURL(id, framework)).catch(() => undefined),
+    ),
   ])
   if (!page) notFound('No such component')
   const highlighted: DocsPageData['highlighted'] = {}
