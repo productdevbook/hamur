@@ -15,7 +15,7 @@ import { closing, findCalls, jsxOf, mask, members } from "./source-scan.ts"
 import { typeImportPath } from "./typegen.ts"
 import { virtualId } from "./vfs.ts"
 
-const RUNTIME_ENV = join(import.meta.dir, "../runtime/env.ts")
+export const RUNTIME_ENV = join(import.meta.dir, "../runtime/env.ts")
 const DEFINE_ENV = join(import.meta.dir, "../config/env.ts")
 const SHARED_PRERENDER = join(import.meta.dir, "../shared/prerender.ts")
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
@@ -333,10 +333,10 @@ export function reactOptions(options: Pick<ResolvedConfig, "dev" | "react">): {
   }
 }
 
-const publicNames = (env: EnvState | undefined) =>
+export const publicNames = (env: EnvState | undefined) =>
   (env?.declarations ?? []).filter((declaration) => declaration.public && !declaration.static).map(({ name }) => name)
 
-function exportLines(names: readonly string[], value: (name: string) => string): string[] {
+export function exportLines(names: readonly string[], value: (name: string) => string): string[] {
   const lines = names.map((name, index) => `const env${index} = ${value(name)};`)
   if (names.length) lines.push(`export { ${names.map((name, index) => `env${index} as ${name}`).join(", ")} };`)
   return lines
@@ -346,7 +346,7 @@ function exportLines(names: readonly string[], value: (name: string) => string):
  * A failure at start exits 1 with the message alone on a preset that owns its process (`ownsProcess`); `hamur dev`,
  * the build's prerender and the other presets get the thrown `EnvError`.
  */
-function privateModule(env: EnvState, preset: string): string {
+export function privateModule(env: EnvState, preset: string): string {
   const read = env.declarations.filter((declaration) => !declaration.static)
   const files = [...new Set(read.map((declaration) => declaration.file))]
   const shared = publicNames(env)
@@ -403,7 +403,7 @@ function privateModule(env: EnvState, preset: string): string {
 export const readsPlatformEnv = (hamur: HamurContext): boolean =>
   runtimeName(hamur.options.preset) === "cloudflare" && !hamur.options.dev
 
-function sourceModule(hamur: HamurContext): string {
+export function sourceModule(hamur: HamurContext): string {
   if (!readsPlatformEnv(hamur))
     return "export const env = globalThis.process?.env ?? {};\nexport const atLoad = false;\n"
   return [
@@ -414,26 +414,6 @@ function sourceModule(hamur: HamurContext): string {
     "export const env = atLoad ? stringEnv(platform) : (globalThis.process?.env ?? {});",
     "",
   ].join("\n")
-}
-
-/** `#hamur/env/private` (server only) and `#hamur/env/public`, whose browser side reads the document's `__<appId>_env` tag. */
-export function registerEnvModules(hamur: HamurContext): void {
-  hamur.vfs.set(ENV_SOURCE, (target) => (target === "client" ? "export {};\n" : sourceModule(hamur)))
-  hamur.vfs.set(ENV_PRIVATE, (target) =>
-    target === "client" || !hamur.env ? "export {};\n" : privateModule(hamur.env, hamur.options.preset),
-  )
-  hamur.vfs.set(ENV_PUBLIC, (target) => {
-    const names = publicNames(hamur.env)
-    if (!names.length) return "export {};\n"
-    if (target === "server") return `export { ${names.join(", ")} } from ${q(ENV_PRIVATE)};\n`
-    return [
-      `import "#hamur/transport";`,
-      `import { documentEnv } from ${q(RUNTIME_ENV)};`,
-      "const values = documentEnv();",
-      ...exportLines(names, (name) => `values[${q(name)}]`),
-      "",
-    ].join("\n")
-  })
 }
 
 /** Server entry lines: `#hamur/env/private` first, so an invalid variable stops the start before anything else runs. */

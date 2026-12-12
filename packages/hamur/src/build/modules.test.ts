@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { addRouteMiddleware } from "../kit/index.ts"
 import { createContext } from "./context.ts"
-import { routeRulesSource, startTriggerSource } from "./modules.ts"
+import { routeRulesSource, startTriggerSource } from "./modules/server-entry.ts"
 
 const KIT = join(import.meta.dir, "../kit/index.ts")
 

@@ -1,0 +1,154 @@
+import type { HamurContext } from "./context.ts"
+import type { RouteRecord } from "../scan/types.ts"
+import { type BuildTarget } from "./vfs.ts"
+import { scanMetadataImages, pageKeyOf, metadataImageMeta } from "./metadata-images.ts"
+import { type ServerBundles } from "./server-bundles.ts"
+import { isFileOnly, FILE_ONLY_MODULE } from "./file-only.ts"
+import { pageComponentFile, wrapsServerPage } from "./server-only-pages.ts"
+import { isIslandPage } from "./islands.ts"
+import { readLiterals } from "../scan/page-meta.ts"
+import type { ManifestRoute } from "../app/route-manifest.ts"
+import { realPath } from "./paths.ts"
+import { partitionRoutes } from "./route-manifest.ts"
+import { shownFile } from "./module-parts.ts"
+
+const q = JSON.stringify
+
+class Load {
+  constructor(
+    readonly file: string,
+    readonly via?: { entry: string; name: string },
+  ) {}
+}
+
+/** One record of `#hamur/routes` as data, each `() => import(<file>)` a `Load`; `source` writes it as JS, `routeManifest` as JSON. */
+function routeValue(
+  hamur: HamurContext,
+  route: RouteRecord,
+  target: BuildTarget,
+  rootDir: string,
+  images: ReturnType<typeof scanMetadataImages>,
+  bundles?: ServerBundles,
+): Record<string, unknown> {
+  const id = bundles?.branchOf.get(route)
+  const branch = id === undefined ? undefined : bundles!.branches.get(id)
+  const load = (file: string) => new Load(file, branch && { entry: branch.entry, name: branch.exports.get(file)! })
+  const fileOnly = target === "server" && isFileOnly(hamur, route)
+  const own = (file: string) => (fileOnly ? new Load(FILE_ONLY_MODULE) : load(file))
+  const value: Record<string, unknown> = {
+    name: route.name,
+    path: route.path,
+    file: target === "server" && hamur.options.dev ? route.file : shownFile(rootDir, route.file),
+    component: own(pageComponentFile(hamur, route, target)),
+  }
+  const serverPage = wrapsServerPage(hamur, route)
+  if (serverPage) value.serverOnly = true
+  const islandPage = isIslandPage(hamur, route)
+  if (islandPage) value.islands = true
+  const browserLoads = !((serverPage || islandPage) && target === "client")
+  if (target === "server" && route.loader)
+    Object.assign(value, {
+      loaderFile: hamur.options.dev ? route.loader : shownFile(rootDir, route.loader),
+      loader: own(route.loader),
+    })
+  if (route.sharedLoader && route.loader && browserLoads) value.sharedLoader = own(route.loader)
+  if (target === "client" && route.hasLoader && browserLoads) value.hasLoader = true
+  if (hamur.options.dev && target === "client" && route.hasLoader && browserLoads)
+    value.loadFile = shownFile(rootDir, route.loader ?? route.file)
+  if (route.searchKeys) value.searchKeys = route.searchKeys
+  if (target === "client" && route.fixedParams && !hamur.options.dev) value.fixedParams = true
+  if (route.error) value.error = load(route.error)
+  if (route.template)
+    Object.assign(value, {
+      template: load(route.template),
+      templateFolder: `/${pageKeyOf(hamur, route.file)?.split("/").slice(0, -1).join("/") ?? ""}`,
+    })
+  if (route.folderConfig?.length)
+    Object.assign(value, {
+      folderConfig: route.folderConfig.map(load),
+      folderConfigFiles: route.folderConfig.map((file) => shownFile(rootDir, file)),
+    })
+  if (route.notFound) value.notFound = load(route.notFound)
+  if (route.outletNotFound) value.outletNotFound = load(route.outletNotFound)
+  if (route.pending) value.pending = target === "client" ? new Load(route.pending) : load(route.pending)
+  if (route.pathless) value.pathless = true
+  if (route.groups) value.groups = route.groups
+  if (route.parents === false) value.parents = false
+  if (route.matchers) value.matchers = route.matchers
+  if (route.aliases) value.aliases = route.aliases
+  if (route.intercept) value.intercept = route.intercept
+  if (route.slots) {
+    value.slots = Object.fromEntries(
+      Object.entries(route.slots).map(([name, slot]) => [
+        name,
+        {
+          routes: routeValues(hamur, slot.routes, target, rootDir, images, bundles),
+          ...(slot.default ? { default: load(slot.default) } : {}),
+          ...(target === "client" && slot.intercepts.length
+            ? { intercepts: routeValues(hamur, slot.intercepts, target, rootDir, images) }
+            : {}),
+        },
+      ]),
+    )
+  }
+  if (hamur.options.dev) {
+    const { parents: _parents, ...read } = readLiterals(route)
+    value.read = read
+  }
+  const meta = metadataImageMeta(images, pageKeyOf(hamur, route.file))
+  if (meta.length) value.files = { meta }
+  value.children = routeValues(hamur, route.children, target, rootDir, images, bundles)
+  return value
+}
+
+export function routeValues(
+  hamur: HamurContext,
+  routes: RouteRecord[],
+  target: BuildTarget,
+  rootDir: string,
+  images = scanMetadataImages(hamur),
+  bundles?: ServerBundles,
+): Record<string, unknown>[] {
+  return routes.map((route) => routeValue(hamur, route, target, rootDir, images, bundles))
+}
+
+const loads = (value: unknown): boolean =>
+  value instanceof Load || (typeof value === "object" && value !== null && Object.values(value).some(loads))
+
+/** JS source of `routeValues`: each `Load` as `() => import(<file>)`, the rest as JSON. */
+export function source(value: unknown, indent = ""): string {
+  if (value instanceof Load)
+    return value.via
+      ? `() => import(${q(value.via.entry)}).then((module) => module.${value.via.name})`
+      : `() => import(${q(value.file)})`
+  if (!loads(value)) return q(value)
+  const inner = `${indent}  `
+  if (Array.isArray(value)) {
+    if (value.every((item) => item instanceof Load)) return `[${value.map((item) => source(item)).join(", ")}]`
+    return `[\n${value.map((item) => `${inner}${source(item, inner)}`).join(",\n")},\n${indent}]`
+  }
+  const entries = Object.entries(value as Record<string, unknown>).map(
+    ([key, item]) => `${inner}${/^[A-Za-z_$][\w$]*$/.test(key) ? key : q(key)}: ${source(item, inner)}`,
+  )
+  return `{\n${entries.join(",\n")},\n${indent}}`
+}
+
+/** The records of each route manifest file by segment, each component as the chunk specifier `specifiers` gives its file. */
+export function routeManifest(hamur: HamurContext, specifiers: Map<string, string>): Record<string, ManifestRoute[]> {
+  const { rootDir } = hamur.options
+  const images = scanMetadataImages(hamur)
+  const specifier = (file: string) => {
+    const found = specifiers.get(realPath(file))
+    if (!found) throw new Error(`The client build produced no chunk for ${shownFile(rootDir, file)}`)
+    return found
+  }
+  const files: Record<string, ManifestRoute[]> = {}
+  for (const [segment, routes] of partitionRoutes(hamur.routes, hamur.options.app.caseSensitive).segments) {
+    files[segment] = JSON.parse(
+      JSON.stringify(routeValues(hamur, routes, "client", rootDir, images), (_key, value: unknown) =>
+        value instanceof Load ? specifier(value.file) : value,
+      ),
+    ) as ManifestRoute[]
+  }
+  return files
+}

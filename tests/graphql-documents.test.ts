@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
-import { graphqlEntry } from "../packages/hamur/src/build/modules.ts"
+import { graphqlEntry } from "../packages/hamur/src/build/modules/server-entry.ts"
 import { linkPackages, serveOutput, type ServedOutput } from "./utils/app.ts"
 
 const FIXTURE = join(import.meta.dir, "fixtures/graphql")

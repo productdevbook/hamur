@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { createApp, linkPackages, type FakeApp } from "../../../../tests/utils/app.ts"
 import { buildClient, clientOutDir } from "./client.ts"
 import { createContext } from "./context.ts"
-import { serverEntryOptions } from "./modules.ts"
+import { serverEntryOptions } from "./modules/server-entry.ts"
 import { buildServer } from "./server.ts"
 import { basePublicPath, defines, publicPath } from "./shared.ts"
 
