@@ -8,9 +8,9 @@ import { createContext, rescanSources, type HamurContext } from "../build/contex
 import { publicFileGuard } from "../dev/public-guard.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
 import { info as infoCommand } from "../cli/commands/info.ts"
-import { adapterContext } from "../build/shared.ts"
+import { adapterContext, runBuild } from "../build/shared.ts"
 import { setBuildLogSink } from "../log/index.ts"
-import { adapterPackageOf, kitState, withHamur } from "./context.ts"
+import { activeHamur, adapterPackageOf, kitState, withHamur } from "./context.ts"
 import * as kit from "./index.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
 import { memory } from "../storage/index.ts"
@@ -96,6 +96,45 @@ test("two runs that overlap each keep their own context across awaits, whichever
   expect(seen.filter((hamur) => hamur === first)).toHaveLength(2)
   expect(seen.filter((hamur) => hamur === second)).toHaveLength(2)
   expect(() => kit.useHamur()).toThrow()
+})
+
+test("the context stays set in the callbacks of a plugin during a real build", async () => {
+  const app = await createApp({ "entry.ts": `import value from "probe:value"\nexport default value\n` })
+  apps.push(app)
+  const hamur = await withModule(() => {})
+  const seen: Record<string, HamurContext | undefined> = {}
+  const result = await runBuild(
+    {
+      entrypoints: [join(app.root, "entry.ts")],
+      plugins: [
+        {
+          name: "probe",
+          setup(build) {
+            build.onStart(() => {
+              seen.start = activeHamur()
+            })
+            build.onResolve({ filter: /^probe:value$/ }, () => {
+              seen.resolve = activeHamur()
+              return { path: "value", namespace: "probe" }
+            })
+            build.onLoad({ filter: /.*/, namespace: "probe" }, async () => {
+              await Bun.sleep(1)
+              seen.load = activeHamur()
+              return { contents: "export default 1", loader: "js" }
+            })
+            build.onEnd(() => {
+              seen.end = activeHamur()
+            })
+          },
+        },
+      ],
+    },
+    "client",
+    hamur,
+  )
+  expect(result.success).toBe(true)
+  expect(seen).toEqual({ start: hamur, resolve: hamur, load: hamur, end: hamur })
+  expect(activeHamur()).toBeUndefined()
 })
 
 test("setStylePreprocessor gives the adapters preprocessStyle, which is absent without it, and a second call names the module that set it", async () => {

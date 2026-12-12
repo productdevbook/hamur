@@ -49,7 +49,7 @@ import { ConfigError, shownPath } from "../config/errors.ts"
 import { loadRedirects, redirectsFile } from "../config/redirects.ts"
 import { HamurError } from "../app/error.ts"
 import { moduleFiles, modulesFromJson } from "../kit/module.ts"
-import { kitState } from "../kit/context.ts"
+import { bindPlugins, kitState } from "../kit/context.ts"
 import {
   addBuildLogSink,
   buildLogger,
@@ -407,7 +407,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   ]
   ;(globalThis as Record<string, unknown>)[DEV_PLUGINS_KEY] = placedHooks(
     hamur,
-    [clientLoads.plugin, ...clientPlugins],
+    bindPlugins(hamur, [clientLoads.plugin, ...clientPlugins]),
     "client",
   )
   const webWorkers = createDevWorkers(hamur, clientPlugins)
