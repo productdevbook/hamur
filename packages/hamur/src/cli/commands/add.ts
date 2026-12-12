@@ -1,5 +1,8 @@
 import { lstat } from "node:fs/promises"
-import { join, relative, resolve, sep } from "node:path"
+import { dirname, join, relative, resolve, sep } from "node:path"
+import { readDoor } from "../../build/door.ts"
+import { shownPath } from "../../build/paths.ts"
+import { ScanError } from "../../scan/pages.ts"
 import { findConfigFile, loadConfig } from "../../config/load.ts"
 import { importName } from "../../config/imports.ts"
 import { jsxOf } from "../../build/source-scan.ts"
@@ -22,6 +25,7 @@ import {
   toolSource,
   type Library,
 } from "../add-templates.ts"
+import { insertDoorLine } from "../door-line.ts"
 import { CliError, type Command } from "../types.ts"
 
 const TEMPLATES = [
@@ -86,6 +90,20 @@ function exportedNames(door: string): Set<string> {
   }
   for (const match of door.matchAll(/^\s*export\s+(?:const|let|var|function|class)\s+([\w$]+)/gm)) names.add(match[1]!)
   return names
+}
+
+function followsDoor(root: string, door: string, name: string): boolean {
+  try {
+    return readDoor(door, {
+      owner: "#server",
+      shown: (file) => shownPath(root, file),
+      foreign: () => undefined,
+      file: (specifier, from) => join(dirname(from), specifier),
+    }).some((entry) => entry.name === name)
+  } catch (error) {
+    if (error instanceof ScanError) return false
+    throw error
+  }
 }
 
 async function assertNoLinks(root: string, path: string): Promise<void> {
@@ -153,7 +171,7 @@ export const add: Command = {
     const file = (path: string, content: string) => plan.files.push({ path, content })
     const pagesDir = join(config.srcDir, config.dir.pages[0]!)
     const leaf = name?.split("/").pop() ?? ""
-    let doorLine: { path: string; exportName: string; line: string } | undefined
+    let doorLine: { path: string; exportName: string; specifier: string } | undefined
     let listEdit: { key: "modules" | "extends"; entry: string } | undefined
     let hint: string | undefined
 
@@ -215,7 +233,7 @@ export const add: Command = {
         doorLine = {
           path: join(config.serverDir, "index.ts"),
           exportName,
-          line: `export { ${exportName} } from "./${name}.ts"`,
+          specifier: `./${name}.ts`,
         }
         break
       }
@@ -238,16 +256,12 @@ export const add: Command = {
     if (doorLine) {
       await assertNoLinks(root, doorLine.path)
       const door = (await Bun.file(doorLine.path).exists()) ? await Bun.file(doorLine.path).text() : undefined
-      const present = door !== undefined && exportedNames(door).has(doorLine.exportName)
+      const present =
+        door !== undefined &&
+        (exportedNames(door).has(doorLine.exportName) || followsDoor(root, doorLine.path, doorLine.exportName))
       if (present && !force)
         throw new CliError("HAMUR_E0183", `${shown(doorLine.path)} already exports "${doorLine.exportName}"`)
-      const line = `${doorLine.line}${door?.trimEnd().endsWith(";") ? ";" : ""}`
-      if (!present)
-        plan.edits.push({
-          path: doorLine.path,
-          content:
-            door === undefined || door === "" ? `${line}\n` : `${door}${door.endsWith("\n") ? "" : "\n"}${line}\n`,
-        })
+      if (!present) plan.edits.push({ path: doorLine.path, content: insertDoorLine(door, doorLine.specifier) })
     }
 
     if (listEdit) {
