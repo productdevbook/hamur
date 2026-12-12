@@ -8,6 +8,7 @@ import {
   islandReferenceKey,
   isIslandReference,
   markIsland,
+  referenceOnly,
   renderedIslands,
   renderIsland,
 } from "./island.ts"
@@ -435,4 +436,63 @@ test("an island reference names its chunk key and library, and the browser's att
   const server = renderIsland(app, "a", Chart, { n: 1 }, "visible", undefined, { persist: "chart" })
   const { uid: _uid, ssr: _ssr, ...rest } = server.attributes
   expect(islandAttributes(reference, { n: 1 }, "visible", { persist: "chart" })).toEqual(rest)
+})
+
+const NO_CODE =
+  'Island vue/Chart has no code in the server bundle, because every use of it the build read has on="only"; it was rendered'
+const RENDER_IT = 'Render it with on="only", or import it in the file that renders it with another directive'
+
+test('a reference module renders with on="only" as the island\'s module does: the same attributes, no render, no library lookup', () => {
+  const { app, calls } = islandPage()
+  const reference = markIsland(referenceOnly("islands/vue/Chart"), "islands/vue/Chart", "vue")
+  const island = renderIsland(app, "a", reference, { points: [1, 2] }, "only")
+  expect(island.html).toBeUndefined()
+  expect(island.attributes).toEqual({
+    uid: "i0",
+    component: "#hamur-chunk/islands/vue/Chart",
+    library: "vue",
+    on: "only",
+    props: island.attributes.props!,
+  })
+  expect(parse(island.attributes.props!)).toEqual({ points: [1, 2] })
+  expect(calls).toEqual([])
+  expect(renderedIslands(app)!.keys).toEqual(["islands/vue/Chart", "island-libraries/vue"])
+})
+
+test('an own-library reference module renders with on="only" under the page\'s library', () => {
+  const { app } = islandPage()
+  const reference = markIsland(referenceOnly("islands/Counter"), "islands/Counter")
+  expect(renderIsland(app, "a", reference, { start: 1 }, "only").attributes.library).toBe("react")
+})
+
+test('an island with on="only" of a library the page\'s render does not hold fails, as one that renders does', () => {
+  const { app } = islandPage()
+  function Like() {}
+  markIsland(Like, "islands/Like", "svelte")
+  for (const trigger of ["only", "load"] as const)
+    expect(() => renderIsland(app, trigger, Like, {}, trigger)).toThrow(
+      diagnostic(
+        "HAMUR_E3038",
+        "Island Like is a svelte island, but experimental.islandLibraries does not list svelte",
+      ),
+    )
+})
+
+test("a reference module rendered with a trigger that renders fails before anything renders", () => {
+  const { app, calls } = islandPage()
+  const reference = markIsland(referenceOnly("islands/vue/Chart"), "islands/vue/Chart", "vue")
+  expect(() => renderIsland(app, "a", reference, {}, "visible")).toThrow(
+    diagnostic("HAMUR_E3075", `${NO_CODE} with on="visible". ${RENDER_IT}`),
+  )
+  expect(() => renderIsland(app, "b", reference, {}, { media: "(width < 40em)" })).toThrow(
+    diagnostic("HAMUR_E3075", `${NO_CODE} with on="media:(width < 40em)". ${RENDER_IT}`),
+  )
+  expect(calls).toEqual([])
+})
+
+test("a reference module called as a component fails", () => {
+  const reference = referenceOnly("islands/vue/Chart")
+  expect(() => (reference as () => unknown)()).toThrow(
+    diagnostic("HAMUR_E3075", `${NO_CODE} as a component. ${RENDER_IT}`),
+  )
 })

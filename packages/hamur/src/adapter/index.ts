@@ -38,6 +38,7 @@ export {
   islandReference,
   islandReferenceKey,
   isIslandReference,
+  referenceOnly,
   renderIsland,
   SLOT_ELEMENT,
 } from "../app/island.ts"

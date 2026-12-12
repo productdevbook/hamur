@@ -1,0 +1,162 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { readdir, readFile, rm } from "node:fs/promises"
+import { join } from "node:path"
+import { addBuildLogSink, setBuildLogLevel } from "../packages/hamur/src/log/index.ts"
+import { buildFixture, type Fixture } from "./utils/app.ts"
+import { cliEnv } from "./utils/cli-env.ts"
+import { track } from "./utils/processes.ts"
+
+const FIXTURE = "islands-only"
+const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
+const LIBRARIES = ["vue", "svelte", "solid", "html"] as const
+const PAGES = ["/only", "/visible", "/own", "/debug"]
+
+/** Every file of `.output/server`, as text, by its path. */
+async function serverOutput(root: string): Promise<Map<string, string>> {
+  const dir = join(root, ".output/server")
+  const files = new Map<string, string>()
+  for (const name of await readdir(dir, { recursive: true }))
+    files.set(name, await readFile(join(dir, name), "utf8").catch(() => ""))
+  return files
+}
+
+const holds = (files: Map<string, string>, text: string) => [...files.values()].some((body) => body.includes(text))
+
+/** The modules the server's source maps were made from. */
+const sources = (files: Map<string, string>) =>
+  [...files]
+    .filter(([name]) => name.endsWith(".map"))
+    .flatMap(([, body]) => (JSON.parse(body) as { sources: string[] }).sources)
+
+const VUE_SERVER = /@vue\/server-renderer\//
+const SVELTE_SERVER = /svelte\/src\/(?:internal\/)?server\//
+
+/** Each island element of a document, without what a library or `hamur dev` adds for its own tooling. */
+const islandsOf = (html: string) =>
+  [...html.matchAll(/<hamur-island\b[\s\S]*?<\/hamur-island>/g)].map(([element]) =>
+    element
+      .replace(/<!--[\s\S]*?-->/g, "")
+      .replace(/ _hk=[^\s>]+/g, "")
+      .replace(/ data-hamur-src="[^"]*"/g, ""),
+  )
+
+async function startDev(root: string): Promise<{ origin: string; stop(): Promise<void> }> {
+  const child = track(
+    Bun.spawn([process.execPath, CLI, "dev", root, "--port", "0"], {
+      env: cliEnv(),
+      cwd: root,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+    }),
+  )
+  let log = ""
+  for (const stream of [child.stdout, child.stderr])
+    void (async () => {
+      const decoder = new TextDecoder()
+      for await (const chunk of stream) log += decoder.decode(chunk)
+    })()
+  const stop = async () => {
+    child.kill()
+    await child.exited
+  }
+  const deadline = Date.now() + 60_000
+  while (Date.now() < deadline) {
+    const origin = log.match(/Local: (\S+?)\/?\n/)?.[1]
+    if (origin) return { origin, stop }
+    await Bun.sleep(50)
+  }
+  await stop()
+  throw new Error(`hamur dev did not start:\n${log}`)
+}
+
+describe("islands that render only in the browser · a React app with four island libraries", () => {
+  let app: Fixture
+  let files: Map<string, string>
+  const logs: Array<{ level: string; msg: string }> = []
+
+  beforeAll(async () => {
+    const remove = addBuildLogSink({ write: (record) => void logs.push({ level: record.level, msg: record.msg }) })
+    const level = setBuildLogLevel("debug")
+    try {
+      app = await buildFixture(FIXTURE)
+    } finally {
+      setBuildLogLevel(level)
+      remove()
+    }
+    files = await serverOutput(app.root)
+  }, 240_000)
+  afterAll(() => app?.close())
+
+  test("the server output holds no code of an island that is only everywhere, and holds the code of the others", () => {
+    for (const library of LIBRARIES) {
+      expect(holds(files, `marker-only-${library}`)).toBe(false)
+      expect(holds(files, `marker-shown-${library}`)).toBe(true)
+    }
+    expect(holds(files, "marker-own-react")).toBe(false)
+  })
+
+  test("a library's server renderer is in the output while an island of it renders", () => {
+    expect(sources(files).some((source) => VUE_SERVER.test(source))).toBe(true)
+    expect(sources(files).some((source) => SVELTE_SERVER.test(source))).toBe(true)
+  })
+
+  test("the build says how many islands the server bundle holds as keys only", () => {
+    const line = logs.find(({ msg }) => msg.includes("render only in the browser"))
+    expect(line?.level).toBe("info")
+    expect(line?.msg).toMatch(
+      /^5 of 11 islands render only in the browser: the server bundle holds their keys, not their code \([\d.]+ (?:B|kB) of source\)$/,
+    )
+  })
+
+  test("--debug names each island that keeps its code for a use the build cannot read", () => {
+    const lines = logs.filter(({ msg }) => msg.startsWith("island ")).map(({ msg }) => msg)
+    expect(lines.toSorted()).toEqual([
+      "island html/Clock keeps its server code: app/pages/debug.tsx uses it with on={mode} at app/pages/debug.tsx:19",
+      "island solid/Ticker keeps its server code: app/pages/debug.tsx reaches it through import.meta.glob",
+    ])
+  })
+
+  test("an only island's element is the fallback and the attributes the module would give", async () => {
+    const html = await app.html("/only")
+    expect(html).toMatch(
+      /<hamur-island uid="i0" component="#hamur-chunk\/islands\/vue\/Only" library="vue" on="only" props="[^"]*"><p id="only-vue-fallback">Loading vue<\/p><\/hamur-island>/,
+    )
+    expect(await app.html("/own")).toContain('<p id="own-fallback">Loading own</p>')
+  })
+
+  test("each page's islands are the ones hamur dev renders, where the module holds the island's code", async () => {
+    const built = new Map<string, string[]>()
+    for (const path of PAGES) built.set(path, islandsOf(await app.html(path)))
+    expect(built.get("/visible")!.join("")).toContain("marker-shown-vue")
+    const dev = await startDev(app.root)
+    try {
+      for (const path of PAGES) {
+        const html = await (await fetch(new URL(path, dev.origin), { headers: { accept: "text/html" } })).text()
+        expect({ path, islands: islandsOf(html) }).toEqual({ path, islands: built.get(path)! })
+      }
+    } finally {
+      await dev.stop()
+    }
+  }, 120_000)
+})
+
+describe("islands that render only in the browser · no island of a library renders", () => {
+  let app: Fixture
+
+  beforeAll(async () => {
+    app = await buildFixture(FIXTURE, { prepare: (root) => rm(join(root, "app/pages/visible.tsx")) })
+  }, 240_000)
+  afterAll(() => app?.close())
+
+  test("the server output holds neither vue's nor svelte's server renderer, nor any of their islands", async () => {
+    const files = await serverOutput(app.root)
+    expect(sources(files).some((source) => VUE_SERVER.test(source))).toBe(false)
+    expect(sources(files).some((source) => SVELTE_SERVER.test(source))).toBe(false)
+    for (const library of ["vue", "svelte"]) {
+      expect(holds(files, `marker-only-${library}`)).toBe(false)
+      expect(holds(files, `marker-shown-${library}`)).toBe(false)
+    }
+    expect(await app.html("/only")).toContain('<p id="only-svelte-fallback">Loading svelte</p>')
+  })
+})

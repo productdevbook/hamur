@@ -1,4 +1,5 @@
 export { dropDevOnly } from "./dev-only.ts"
+export { onlyIslandUses, type IslandUsesOptions } from "./island-uses.ts"
 export { serverComponentModule } from "./server-component.ts"
 export { clientComponentModule } from "./client-component.ts"
 export { markdownPageCode } from "./markdown.ts"

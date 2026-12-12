@@ -57,6 +57,7 @@ import { formatSize } from "./report.ts"
 import { writeAnalyze, type RouteInsight } from "./analyze.ts"
 import { writeLicenses } from "./license.ts"
 import { buildServer, edgeOutDir, serverOutDir } from "./server.ts"
+import { reportIslandOnly } from "./island-only.ts"
 import { serverBundles } from "./server-bundles.ts"
 import { modeNoindexWarning } from "./site-env.ts"
 import { transportFiles } from "./transport.ts"
@@ -140,6 +141,7 @@ async function compile(
   const afterServer = async (server: Bun.BuildOutput): Promise<string[] | undefined> => {
     const refused = rewriteHTMLProblems(hamur, server.metafile)
     if (refused.length) throw new Error(refused.join("\n"))
+    reportIslandOnly(hamur)
     const license = options.build.license
     await trace.step("licenses", () =>
       writeLicenses(hamur, [
