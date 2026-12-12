@@ -7,6 +7,7 @@ import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, linkPackages, serveOutput, writeDoorFiles } from "./utils/app.ts"
 import { freePort } from "./utils/ports.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 
@@ -124,8 +125,7 @@ test("hamur dev: the app root's stylesheet and a layer plugin's are linked on ev
       for await (const chunk of stream) output += decoder.decode(chunk)
     })()
   cleanups.push(async () => {
-    proc.kill("SIGTERM")
-    await proc.exited
+    await stopProcess(proc)
   })
   const until = async <T>(read: () => Promise<T>, done: (value: T) => boolean, what: string): Promise<T> => {
     const end = Date.now() + 30_000

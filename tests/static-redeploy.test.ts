@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { parse } from "../packages/hamur/src/shared/serialize.ts"
 import { createApp, freePort, type FakeApp } from "./utils/app.ts"
 import { track } from "./utils/processes.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const REPO = join(import.meta.dir, "..")
 const BIN = join(REPO, "packages/hamur/bin/hamur.ts")
@@ -106,7 +107,6 @@ test("a redeploy with new loader data keeps the payload URL, serves the new data
     const again = await fetch(url, { headers: { "if-none-match": etag! } })
     expect(again.status).toBe(304)
   } finally {
-    preview.kill()
-    await preview.exited
+    await stopProcess(preview)
   }
 }, 120_000)

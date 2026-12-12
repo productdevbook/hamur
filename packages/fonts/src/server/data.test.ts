@@ -5,6 +5,7 @@ import { join } from "node:path"
 import type { HamurContext } from "hamur/kit"
 import { builtFontData, createFontRegistry } from "../build/data.ts"
 import { createFontData } from "./data.ts"
+import { trackDirectory } from "../../../../tests/utils/processes.ts"
 
 const table = {
   "Inter Tight": [{ src: "/_hamur/a.woff2", weight: "400", style: "normal", format: "woff2" }],
@@ -54,7 +55,7 @@ describe("builtFontData", () => {
 
 describe("the registry", () => {
   test("keeps each family once, by its normalised name", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "fonts-registry-"))
+    const dir = trackDirectory(await mkdtemp(join(tmpdir(), "fonts-registry-")))
     const registry = createFontRegistry(dir)
     registry.record("Inter", [])
     registry.record("inter", [])
@@ -64,7 +65,7 @@ describe("the registry", () => {
   })
 
   test("families recorded by concurrent transforms are all written, by one flush", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "fonts-registry-"))
+    const dir = trackDirectory(await mkdtemp(join(tmpdir(), "fonts-registry-")))
     const registry = createFontRegistry(dir)
     await Promise.all(["Alpha", "Beta", "Gamma"].map(async (name) => registry.record(name, [])))
     await Promise.all([registry.flush(), registry.flush()])

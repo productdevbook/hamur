@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { trackDirectory } from "../../../../tests/utils/processes.ts"
 
 const here = (name: string) => JSON.stringify(join(import.meta.dir, name))
 
@@ -43,7 +44,7 @@ const ENTRY = [
 ].join("\n")
 
 async function run(dev: boolean): Promise<{ own: boolean; warned: string[] }> {
-  const dir = join(tmpdir(), `hamur-fork-warn-${crypto.randomUUID()}`)
+  const dir = trackDirectory(join(tmpdir(), `hamur-fork-warn-${crypto.randomUUID()}`))
   const entry = join(dir, "entry.ts")
   await Bun.write(entry, ENTRY)
   const ran = Bun.spawnSync([process.execPath, ...(dev ? ["--define", "import.meta.dev:true"] : []), entry])

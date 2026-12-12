@@ -16,6 +16,7 @@ import {
 import { createEvent } from "./event.ts"
 import { readMultipart } from "./multipart.ts"
 import { getValidatedQuery } from "./utils.ts"
+import { trackDirectory } from "../../../../tests/utils/processes.ts"
 
 const SECRET = "connect ECONNREFUSED postgres://app:s3cret@10.0.0.5:5432"
 
@@ -112,7 +113,7 @@ describe.each(cases)("%s in production", (_name, run) => {
 })
 
 test("in dev the thrown message is kept", async () => {
-  const dir = join(tmpdir(), `hamur-body-${crypto.randomUUID()}`)
+  const dir = trackDirectory(join(tmpdir(), `hamur-body-${crypto.randomUUID()}`))
   const entry = join(dir, "entry.ts")
   await Bun.write(
     entry,

@@ -7,6 +7,7 @@ import { linkPackages } from "./utils/app.ts"
 import { clientBundle } from "./utils/dev.ts"
 import { diagnostic } from "../packages/hamur/src/shared/diagnostics.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x30, 0x30, 0x30, 0x30])
@@ -77,8 +78,7 @@ beforeAll(async () => {
 }, 30_000)
 
 afterAll(async () => {
-  proc?.kill("SIGTERM")
-  await proc?.exited
+  if (proc) await stopProcess(proc)
   await rm(root, { recursive: true, force: true })
 })
 
@@ -615,8 +615,7 @@ test("a page importing a .server file answers 500 with the importing line from t
     expect(Buffer.from(encoded, "base64").toString("latin1")).toContain("app/pages/p2.ts:1:22")
     expect(log).toContain("app/pages/p2.ts:1:22")
   } finally {
-    child?.kill("SIGTERM")
-    await child?.exited
+    if (child) await stopProcess(child)
     await rm(other, { recursive: true, force: true })
   }
 }, 40_000)
@@ -653,8 +652,7 @@ async function withDevServer<T>(
     while (!log.includes("Local:") && Date.now() < deadline) await Bun.sleep(100)
     return await use(`http://localhost:${port}`, () => log, other, child.pid)
   } finally {
-    child?.kill("SIGTERM")
-    await child?.exited
+    if (child) await stopProcess(child)
     await rm(other, { recursive: true, force: true })
   }
 }
@@ -1156,8 +1154,7 @@ test("hamur dev --debug prints the debug record of a route", async () => {
       "the debug record of the route",
     )
   } finally {
-    child.kill("SIGTERM")
-    await child.exited
+    await stopProcess(child)
     await rm(debugRoot, { recursive: true, force: true })
   }
   expect(output).not.toMatch(/^\[hamur\] Not Found phase=render/m)
@@ -1340,8 +1337,7 @@ async function devOn(dir: string): Promise<{ url: string; text: () => string; st
     url: `http://localhost:${port}`,
     text: () => log,
     stop: async () => {
-      child.kill("SIGTERM")
-      await child.exited
+      await stopProcess(child)
     },
   }
 }
@@ -1474,8 +1470,7 @@ async function shortcutDev(env: Record<string, string>): Promise<{
     },
     exited: child.exited,
     stop: async () => {
-      child.kill("SIGTERM")
-      await child.exited
+      await stopProcess(child)
       await rm(dir, { recursive: true, force: true })
     },
   }
@@ -1588,8 +1583,7 @@ async function warmupDev(
     localAt: Date.now(),
     startedAt,
     stop: async () => {
-      child.kill("SIGTERM")
-      await child.exited
+      await stopProcess(child)
       await rm(dir, { recursive: true, force: true })
     },
   }
@@ -1759,8 +1753,7 @@ test("--inspect prints a Debugger: URL that accepts a WebSocket after Local: and
   } catch (error) {
     throw new Error(`${error instanceof Error ? error.message : String(error)}\n${log}`)
   } finally {
-    child?.kill("SIGTERM")
-    await child?.exited
+    if (child) await stopProcess(child)
     await rm(dir, { recursive: true, force: true })
   }
 }, 60_000)

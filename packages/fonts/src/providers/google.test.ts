@@ -7,6 +7,7 @@ import { fixture, request, stubFetch } from "../../test/fixtures.ts"
 import { google, googleFamilyParam } from "./google.ts"
 import { googleicons } from "./googleicons.ts"
 import { parseFontFaces } from "./css.ts"
+import { trackDirectory } from "../../../../tests/utils/processes.ts"
 
 const URL_400_700 = "https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap"
 
@@ -114,7 +115,7 @@ describe("the googleicons provider", () => {
     expect(result!.fonts).toHaveLength(1)
     const downloaded: string[] = []
     const files = createFontFiles(
-      await mkdtemp(join(tmpdir(), "fonts-icons-")),
+      trackDirectory(await mkdtemp(join(tmpdir(), "fonts-icons-"))),
       (message) => void downloaded.push(message),
       false,
     )

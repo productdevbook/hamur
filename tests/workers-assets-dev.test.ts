@@ -5,6 +5,7 @@ import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, type FakeApp } from "./utils/app.ts"
 import { freePort } from "./utils/ports.ts"
 import { track } from "./utils/processes.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const WRANGLER = process.env.HAMUR_TEST_WRANGLER
 
@@ -66,8 +67,7 @@ async function serve(preset: string, trailingSlash: string, wrangler?: Record<st
     })()
   }
   stops.push(async () => {
-    child.kill()
-    await child.exited
+    await stopProcess(child)
   })
 
   const origin = `http://127.0.0.1:${port}`

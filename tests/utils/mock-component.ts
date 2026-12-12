@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { linkPackages } from "./app.ts"
 import { track } from "./processes.ts"
+import { trackDirectory } from "./processes.ts"
 
 export interface MockLibrary {
   ext: string
@@ -45,7 +46,7 @@ export const SHOWN = "mock:(?:<!--[^>]*-->)*Press"
 
 /** An app of `library` in a temp dir (named by its real path: macOS's temp dir is a symlink) with a page and a `Card` that import `BaseButton`, `test/mocks/BaseButton` (`mock:`) and `test/mocks/FactoryButton` (`factory:`), and the given test files. */
 export async function mockComponentApp(library: string, tests: Record<string, string>): Promise<string> {
-  const root = realpathSync(await mkdtemp(join(tmpdir(), `hamur-mock-component-${library}-`)))
+  const root = realpathSync(trackDirectory(await mkdtemp(join(tmpdir(), `hamur-mock-component-${library}-`))))
   await linkPackages(root)
   const { ext, button, page, card, mock } = MOCK_LIBRARIES[library]!
   const files: Record<string, string> = {

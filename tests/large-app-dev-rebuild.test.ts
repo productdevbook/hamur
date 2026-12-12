@@ -10,6 +10,7 @@ import { WHOLE_BUILD } from "../packages/hamur/src/dev/units.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { freePort } from "./utils/ports.ts"
 import { track } from "./utils/processes.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CHECK_SIZE = 600
 const REPO = join(import.meta.dir, "..")
@@ -68,8 +69,7 @@ async function dev(root: string, home: { path: string; marker: string }): Promis
     origin,
     output: () => output,
     stop: async () => {
-      child.kill("SIGTERM")
-      await child.exited
+      await stopProcess(child)
     },
   }
   await until(

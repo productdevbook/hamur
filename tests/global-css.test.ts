@@ -7,6 +7,7 @@ import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, linkPackages, serveOutput, writeDoorFiles, type ServedOutput, type FakeApp } from "./utils/app.ts"
 import { freePort } from "./utils/ports.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const GLOBAL = ".global-mark{color:red}"
@@ -118,8 +119,7 @@ test("hamur dev: GET /base/doc links the shell's stylesheets and follows a new r
       for await (const chunk of stream) output += decoder.decode(chunk)
     })()
   cleanups.push(async () => {
-    proc.kill("SIGTERM")
-    await proc.exited
+    await stopProcess(proc)
   })
   const until = async <T>(
     read: () => Promise<T>,

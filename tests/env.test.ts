@@ -9,6 +9,7 @@ import { clientBundle } from "./utils/dev.ts"
 import { freePort } from "./utils/ports.ts"
 import { track } from "./utils/processes.ts"
 import { diagnostic } from "../packages/hamur/src/shared/diagnostics.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const REPO = join(import.meta.dir, "..")
 const TIMEOUT = 120_000
@@ -350,8 +351,7 @@ describe("import.meta.env under hamur dev", () => {
           expect(source).not.toContain("import.meta.env")
           expect(source).not.toContain("topsecret")
         } finally {
-          child.kill("SIGTERM")
-          await child.exited
+          await stopProcess(child)
         }
       } finally {
         await rm(root, { recursive: true, force: true })

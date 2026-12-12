@@ -3,6 +3,7 @@ import { mkdtemp, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pushPaths, startsWorkflow } from "./workflow-paths.ts"
+import { trackDirectory } from "../tests/utils/processes.ts"
 
 const ROOT = join(import.meta.dir, "..")
 
@@ -25,7 +26,7 @@ test.each([
 })
 
 test("a workflow without a push filter starts on any change, and on none without one", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "workflow-paths-"))
+  const dir = trackDirectory(await mkdtemp(join(tmpdir(), "workflow-paths-")))
   await writeFile(join(dir, "all.yml"), "on:\n  push:\n    branches: [main]\n")
   const paths = await pushPaths(join(dir, "all.yml"))
   expect(paths).toBeUndefined()
@@ -34,7 +35,7 @@ test("a workflow without a push filter starts on any change, and on none without
 })
 
 test("a filter that excludes paths is refused, not read as one that includes them", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "workflow-paths-"))
+  const dir = trackDirectory(await mkdtemp(join(tmpdir(), "workflow-paths-")))
   await writeFile(join(dir, "not.yml"), 'on:\n  push:\n    paths: ["packages/**", "!packages/hamur/**"]\n')
   await expect(pushPaths(join(dir, "not.yml"))).rejects.toThrow("!packages/hamur/**")
 })
