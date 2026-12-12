@@ -1,29 +1,8 @@
-import { createError, defineHandler } from "hamur/server"
-import type { StandardSchemaV1 } from "hamur/server"
+import { createError, defineHandler, std } from "hamur/server"
 import { useDatabase, type Row } from "@hamur/db/server"
 
-function field<K extends string, V extends string | number>(
-  key: K,
-  kind: "string" | "number",
-  message: string,
-): StandardSchemaV1<unknown, Record<K, V>> {
-  return {
-    "~standard": {
-      version: 1,
-      vendor: "todo-db",
-      validate: (value) => {
-        const found = (value as Record<string, unknown> | undefined)?.[key]
-        const given = kind === "number" && typeof found === "string" ? Number(found) : found
-        return typeof given === kind && (kind === "string" || Number.isInteger(given))
-          ? { value: { [key]: given } as Record<K, V> }
-          : { issues: [{ message, path: [key] }] }
-      },
-    },
-  }
-}
-
-const titleInput = field<"title", string>("title", "string", "A title is required")
-const idInput = field<"id", number>("id", "number", "A todo id is required")
+const titleInput = std.object({ title: std.string({ min: 1, max: 200 }) })
+const idInput = std.object({ id: std.integer({ coerce: true }) })
 
 const toTodo = (row: Row<"todos">) => ({ id: row.id, title: row.title, done: row.done === 1 })
 
@@ -50,8 +29,7 @@ export const addTodo = defineHandler({
   input: titleInput,
   async handler({ title: text }) {
     const title = text.trim()
-    if (!title || title.length > 200)
-      throw createError({ status: 400, message: "A title of 1 to 200 characters is required" })
+    if (!title) throw createError({ status: 400, message: "A title of 1 to 200 characters is required" })
     const { lastInsertId } = await useDatabase().run`insert into todos (title) values (${title})`
     return { id: Number(lastInsertId), title, done: false }
   },

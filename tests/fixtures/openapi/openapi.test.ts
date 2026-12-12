@@ -22,6 +22,7 @@ test("the built bun server answers /_hamur/openapi.json with the document of its
   expect(document.info).toEqual({ title: "Fixture API", version: "1.0.0" })
   expect(Object.keys(document.paths).sort()).toEqual([
     "/api/health",
+    "/api/notes",
     "/api/search",
     "/api/ticks",
     "/api/users",
@@ -47,6 +48,19 @@ test("the built bun server answers /_hamur/openapi.json with the document of its
     },
   })
   expect(document.components.schemas.HamurValidationError).toBeDefined()
+
+  const note = document.paths["/api/notes"].post
+  expect(note.requestBody.content["application/json"].schema).toEqual({
+    type: "object",
+    properties: {
+      title: { type: "string", minLength: 1, maxLength: 80 },
+      priority: { type: "integer", minimum: 1, maximum: 5 },
+      tags: { type: "array", items: { type: "string", pattern: "^[a-z]+$" }, maxItems: 3 },
+      kind: { enum: ["memo", "todo"] },
+      parent: { anyOf: [{ type: "string" }, { type: "null" }] },
+    },
+    required: ["title", "kind", "parent"],
+  })
 
   const query = document.paths["/api/search"].query
   expect(query.summary).toBe("Search users")
@@ -93,5 +107,33 @@ test("HEAD has no body; the routes still validate their input", async () => {
     status: 400,
     message: "Validation failed",
     data: { issues: [{ in: "params", path: ["id"], message: "Expected an integer" }] },
+  })
+})
+
+test("a refused std body answers with every issue, message and path", async () => {
+  const post = (body: unknown) =>
+    fixture.fetch("/api/notes", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    })
+  const accepted = await post({ title: "Hi", kind: "memo", parent: null, extra: 1 })
+  expect(accepted.status).toBe(201)
+  expect(await accepted.json()).toEqual({ id: 1, title: "Hi" })
+
+  const refused = await post({ title: "", priority: 9, tags: ["ok", "No"], kind: "x" })
+  expect(refused.status).toBe(400)
+  expect(await refused.json()).toEqual({
+    status: 400,
+    message: "Validation failed",
+    data: {
+      issues: [
+        { in: "body", path: ["title"], message: "Must be at least 1 characters" },
+        { in: "body", path: ["priority"], message: "Must be at most 5" },
+        { in: "body", path: ["tags", 1], message: "Must match /^[a-z]+$/" },
+        { in: "body", path: ["kind"], message: 'Expected one of "memo", "todo"' },
+        { in: "body", path: ["parent"], message: "Required" },
+      ],
+    },
   })
 })
