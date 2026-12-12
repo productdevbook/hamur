@@ -79,7 +79,7 @@ interface KnownPageMeta {
   keepalive?: boolean
   /** ms the navigation to this page loads before `pending` turns true; overrides `app.navigation.pendingMs`. */
   pendingMs?: number
-  /** ms its commit waits after `pending` turned true; overrides `app.navigation.pendingMinMs`. */
+  /** ms its commit waits after `pending` turned true, while the pending state is shown; overrides `app.navigation.pendingMinMs`. */
   pendingMinMs?: number
   /** `true` says a navigation to this page should not wait; in `hamur dev` one that waits more than 200 ms with no pending component and no prefetched data logs a warning. */
   instant?: boolean

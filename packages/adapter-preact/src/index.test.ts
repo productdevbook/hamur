@@ -840,6 +840,23 @@ describe("useNavigation pending", () => {
     ).toBe("<p>loading false</p>")
     expect((await render(context([{ id: "p", component: Probe }]))).body).toBe("<p>idle false</p>")
   })
+
+  test("reading pending counts as a read on the navigator's state; reading state alone does not", async () => {
+    const Phase = () => h("p", null, useNavigation().state)
+    const seen = { read: false }
+    const state = Object.defineProperty({ state: "loading" } as NavigationState, "pending", {
+      enumerable: true,
+      get() {
+        seen.read = true
+        return true
+      },
+    })
+    const at = { navigator: { get: () => state, subscribe: () => () => {} } } as Partial<RenderContext>
+    expect((await render(context([{ id: "p", component: Phase }], at))).body).toBe("<p>loading</p>")
+    expect(seen.read).toBe(false)
+    expect((await render(context([{ id: "p", component: Probe }], at))).body).toBe("<p>loading true</p>")
+    expect(seen.read).toBe(true)
+  })
 })
 
 describe("useAction and useFormStatus", () => {

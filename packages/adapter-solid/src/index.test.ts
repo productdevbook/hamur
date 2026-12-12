@@ -58,6 +58,7 @@ const StatusCase = await load("StatusCase")
 const FormHelpers = await load("FormHelpers")
 const Revalidation = await load("Revalidation")
 const Pending = await load("Pending")
+const NavigationPhase = await load("NavigationPhase")
 const { probe: revalidationProbe } = await import("./test/Revalidation.tsx")
 const Cookie = await load("Cookie")
 const ActiveLinks = await load("ActiveLinks")
@@ -650,6 +651,22 @@ describe("useNavigation pending", () => {
       await html([{ id: "p", component: Pending }], { navigator: navigator(false) } as Partial<RenderContext>),
     ).toBe("<p>loading false</p>")
     expect(await html([{ id: "p", component: Pending }])).toBe("<p>idle false</p>")
+  })
+
+  test("reading pending counts as a read on the navigator's state; reading state alone does not", async () => {
+    const seen = { read: false }
+    const state = Object.defineProperty({ state: "loading" } as NavigationState, "pending", {
+      enumerable: true,
+      get() {
+        seen.read = true
+        return true
+      },
+    })
+    const at = { navigator: { get: () => state, subscribe: () => () => {} } } as Partial<RenderContext>
+    expect(await html([{ id: "p", component: NavigationPhase }], at)).toBe("<p>loading</p>")
+    expect(seen.read).toBe(false)
+    expect(await html([{ id: "p", component: Pending }], at)).toBe("<p>loading true</p>")
+    expect(seen.read).toBe(true)
   })
 })
 

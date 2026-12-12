@@ -7,7 +7,7 @@ The rules, options and costs behind the [Navigation](/navigation) guide. The cor
 1. A click on a link waits one animation frame and the task after it, so the click's own styles show first. `app.navigation.repaint: false` skips the wait. A `navigate()` from code, a hash-only click, back and forward never wait.
 2. `page:beforeNavigate`, `onBeforeNavigate`, the `Link`'s own `onBeforeNavigate`, the `hamur:beforenavigate` event, the blockers, the leave and update guards, the route middleware, `beforeEach`, `page:start`.
 3. The page chunks and the data load. `pending` turns true after `pendingMs` and the pending component shows.
-4. `onNavigate` and the `hamur:navigate` event. The navigation then waits until `pendingMinMs` have passed since `pending` turned true.
+4. `onNavigate` and the `hamur:navigate` event. While the pending state is shown (the pending component is on screen, or `useNavigation().pending` was read since the document loaded; always in a Qwik app), the navigation then waits until `pendingMinMs` have passed since `pending` turned true.
 5. The history entry is written and the page changes: in a view transition, in a page or layout transition, or as a plain swap.
 6. `page:finish`, the scroll, the focus, the announcement, `idle`, `page:rendered`, `onAfterNavigate`, the `hamur:afternavigate` event, `afterEach`, the route hooks, `onPageActivated` and `onPageDeactivated`, and `page:transition:finish` once the enter ended.
 
@@ -206,6 +206,7 @@ A kept page is dropped when the entry above it leaves the screen, when the layou
 | `app.navigation.pendingMs`, or `meta.pendingMs`       | `1000`  | after this time `useNavigation().pending` is true and the pending component shows |
 | `app.navigation.pendingMinMs`, or `meta.pendingMinMs` | `500`   | once pending, the new page waits at least this long, so nothing flashes           |
 
+- The wait applies only while the pending state is shown: the pending component is on screen at the commit, or `useNavigation().pending` was read since the document loaded. A Qwik app always counts, as its navigation store copies `pending` on every change. An app that shows neither commits when its loaders end.
 - A navigation that ends before `pendingMs` is never held. The clock starts after the leave guards and blockers let it go on.
 - A navigation that replaces a pending one starts pending, so a redirect chain does not flash.
 - The link that started it is marked at once: `aria-busy="true"` and the pending class, `router-link-pending` by default and none for `""`. A redirect moves the mark to the links of the new target.

@@ -54,6 +54,7 @@ import { matchAppRule } from "../shared/route-rules.ts"
 import { routeStateOf } from "../adapter/route-state.ts"
 import { createRouteAnnouncer } from "./announcer.ts"
 import { setLinkState } from "./link.ts"
+import { linkPending } from "./link-pending.ts"
 import { disableScrollHandling } from "./navigation.ts"
 import { createBlocker } from "./blocker.ts"
 import { hashHistory } from "./history.ts"
@@ -8736,6 +8737,24 @@ describe("pending components", () => {
         { ...page("dash-blocked", "/dash/blocked"), pending, ...loading(2000, {}) },
         { ...page("dash-t300", "/dash/t300"), pending, ...loading(300, { t: 300 }) },
         { ...page("dash-t1200", "/dash/t1200"), pending, ...loading(1200, { t: 1200 }) },
+        { ...page("dash-n1200", "/dash/n1200"), ...loading(1200, { n: 1200 }) },
+        { ...page("dash-r1200", "/dash/r1200"), ...loading(1200, { r: 1200 }) },
+        { ...page("dash-n300", "/dash/n300"), ...loading(300, { n: 300 }) },
+        {
+          ...page("dash-late", "/dash/late"),
+          pending: () => new Promise((resolve) => setTimeout(resolve, 1500)).then(() => ({ default: "LatePending" })),
+          ...loading(1200, {}),
+        },
+        {
+          ...page("dash-m0", "/dash/m0"),
+          component: async () => ({ default: "dash-m0", meta: { pendingMinMs: 0 } }),
+          ...loading(1200, {}),
+        },
+        {
+          ...page("dash-m800", "/dash/m800"),
+          component: async () => ({ default: "dash-m800", meta: { pendingMinMs: 800 } }),
+          ...loading(1200, {}),
+        },
       ],
     }
     navigator = makeNavigator({
@@ -8891,7 +8910,7 @@ describe("pending components", () => {
     test("a 300 ms navigation never sets pending", async () => {
       const { navigator } = await pendingSetup()
       const seen: boolean[] = []
-      navigator.subscribe(() => seen.push(navigator.get().pending))
+      navigator.subscribe(() => seen.push(navigator.peek().pending))
       const done = navigator.navigate("/dash/t300")
       await advance(2000)
       await done
@@ -8900,23 +8919,23 @@ describe("pending components", () => {
       expect(here()).toBe("/dash/t300")
     })
 
-    test("a 1200 ms navigation sets pending at 1000 ms and commits at 1500 ms", async () => {
+    test("a 1200 ms navigation with a loaded pending component paints it at 1000 ms and, with no read of pending, commits at 1500 ms", async () => {
       const { updates, navigator } = await pendingSetup()
       const done = navigator.navigate("/dash/t1200")
       await advance(950)
-      expect(navigator.get().pending).toBe(false)
+      expect(navigator.peek().pending).toBe(false)
       await advance(100)
-      expect(navigator.get()).toMatchObject({ state: "loading", pending: true })
+      expect(navigator.peek()).toMatchObject({ state: "loading", pending: true })
       expect(updates.map((update) => update.ids)).toEqual([["dash", "dash-t1200:pending"]])
       await advance(400)
-      expect(navigator.get().pending).toBe(true)
+      expect(navigator.peek().pending).toBe(true)
       expect(here()).toBe("/dash/a")
       expect(real(updates, "dash-t1200")).toBe(false)
       await advance(100)
       await done
       expect(here()).toBe("/dash/t1200")
       expect(real(updates, "dash-t1200")).toBe(true)
-      expect(navigator.get()).toEqual({ state: "idle", pending: false })
+      expect(navigator.peek()).toEqual({ state: "idle", pending: false })
     })
 
     test("a cancelled navigation clears pending at once", async () => {
@@ -8924,14 +8943,14 @@ describe("pending components", () => {
       navigator.beforeEach((to) => to.path !== "/dash/blocked")
       const first = navigator.navigate("/dash/slow").catch(() => {})
       await advance(1100)
-      expect(navigator.get().pending).toBe(true)
+      expect(navigator.peek().pending).toBe(true)
       const second = navigator.navigate("/dash/blocked").catch(() => {})
       await advance(50)
       await second
-      expect(navigator.get()).toEqual({ state: "idle", pending: false })
+      expect(navigator.peek()).toEqual({ state: "idle", pending: false })
       await advance(3000)
       await first
-      expect(navigator.get().pending).toBe(false)
+      expect(navigator.peek().pending).toBe(false)
       expect(here()).toBe("/dash/a")
     })
 
@@ -8939,16 +8958,16 @@ describe("pending components", () => {
       const { updates, navigator } = await pendingSetup()
       const first = navigator.navigate("/dash/slow").catch(() => {})
       await advance(1100)
-      expect(navigator.get().pending).toBe(true)
+      expect(navigator.peek().pending).toBe(true)
       const second = navigator.navigate("/dash/t300")
       await advance(50)
-      expect(navigator.get()).toMatchObject({ state: "loading", to: "/dash/t300", pending: true })
+      expect(navigator.peek()).toMatchObject({ state: "loading", to: "/dash/t300", pending: true })
       await advance(300)
       expect(here()).toBe("/dash/a")
-      expect(navigator.get().pending).toBe(true)
+      expect(navigator.peek().pending).toBe(true)
       await advance(100)
       expect(here()).toBe("/dash/t300")
-      expect(navigator.get()).toEqual({ state: "idle", pending: false })
+      expect(navigator.peek()).toEqual({ state: "idle", pending: false })
       await advance(2000)
       await Promise.all([first, second])
       expect(updates.map((update) => update.ids)).toEqual([
@@ -8961,14 +8980,14 @@ describe("pending components", () => {
       const { updates, navigator } = await pendingSetup()
       const first = navigator.navigate("/dash/t1200").catch(() => {})
       await advance(1250)
-      expect(navigator.get().pending).toBe(true)
+      expect(navigator.peek().pending).toBe(true)
       expect(here()).toBe("/dash/a")
       const second = navigator.navigate("/dash/t300")
       await advance(3000)
       await Promise.all([first, second])
       expect(real(updates, "dash-t1200")).toBe(false)
       expect(here()).toBe("/dash/t300")
-      expect(navigator.get()).toEqual({ state: "idle", pending: false })
+      expect(navigator.peek()).toEqual({ state: "idle", pending: false })
     })
 
     test("a meta.pendingMs smaller than the time passed turns pending true as soon as the chunks load", async () => {
@@ -8988,12 +9007,12 @@ describe("pending components", () => {
       jest.useFakeTimers()
       const done = navigator.navigate("/late")
       await advance(550)
-      expect(navigator.get().pending).toBe(false)
+      expect(navigator.peek().pending).toBe(false)
       await advance(100)
-      expect(navigator.get().pending).toBe(true)
+      expect(navigator.peek().pending).toBe(true)
       await advance(1000)
       await done
-      expect(navigator.get()).toEqual({ state: "idle", pending: false })
+      expect(navigator.peek()).toEqual({ state: "idle", pending: false })
     })
 
     test("meta.pendingMinMs overrides the hold", async () => {
@@ -9072,13 +9091,13 @@ describe("pending components", () => {
         to?.path === "/dash/blocked" ? new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 1500)) : false,
       )
       const seen: NavigationState[] = []
-      navigator.subscribe(() => seen.push(navigator.get()))
+      navigator.subscribe(() => seen.push(navigator.peek()))
       const asked = navigator.navigate("/dash/blocked").catch(() => {})
       await advance(1400)
-      expect(navigator.get()).toEqual({ state: "idle", pending: false })
+      expect(navigator.peek()).toEqual({ state: "idle", pending: false })
       await advance(200)
       await asked
-      expect(navigator.get()).toEqual({ state: "idle", pending: false })
+      expect(navigator.peek()).toEqual({ state: "idle", pending: false })
       const next = navigator.navigate("/dash/t300")
       await advance(2000)
       await next
@@ -9093,31 +9112,161 @@ describe("pending components", () => {
       )
       const done = navigator.navigate("/dash/slow")
       await advance(1400)
-      expect(navigator.get()).toEqual({ state: "idle", pending: false })
+      expect(navigator.peek()).toEqual({ state: "idle", pending: false })
       expect(updates).toEqual([])
       await advance(100 + 950)
-      expect(navigator.get()).toMatchObject({ state: "loading", pending: false })
+      expect(navigator.peek()).toMatchObject({ state: "loading", pending: false })
       expect(updates).toEqual([])
       await advance(100)
-      expect(navigator.get()).toMatchObject({ state: "loading", pending: true })
+      expect(navigator.peek()).toMatchObject({ state: "loading", pending: true })
       expect(updates.map((update) => update.ids)).toEqual([["dash", "dash-slow:pending"]])
       await advance(2500)
       await done
-      expect(navigator.get()).toEqual({ state: "idle", pending: false })
+      expect(navigator.peek()).toEqual({ state: "idle", pending: false })
     })
 
     test("app.navigation sets both thresholds", async () => {
       const { navigator } = await pendingSetup({ navigation: { pendingMs: 200, pendingMinMs: 400 } })
       const done = navigator.navigate("/dash/t300")
       await advance(150)
-      expect(navigator.get().pending).toBe(false)
+      expect(navigator.peek().pending).toBe(false)
       await advance(100)
-      expect(navigator.get().pending).toBe(true)
+      expect(navigator.peek().pending).toBe(true)
       await advance(300)
       expect(here()).toBe("/dash/a")
       await advance(100)
       await done
       expect(here()).toBe("/dash/t300")
+    })
+
+    test("with no pending component and no read of pending, a 1200 ms navigation commits when its loader ends", async () => {
+      const { updates, navigator } = await pendingSetup()
+      const done = navigator.navigate("/dash/n1200")
+      await advance(1100)
+      expect(navigator.peek()).toMatchObject({ state: "loading", pending: true })
+      expect(here()).toBe("/dash/a")
+      await advance(150)
+      expect(here()).toBe("/dash/n1200")
+      expect(navigator.peek()).toEqual({ state: "idle", pending: false })
+      await done
+      expect(updates.map((update) => update.ids)).toEqual([["dash", "dash-n1200"]])
+    })
+
+    test("after one read of get().pending, a 1200 ms navigation commits at 1500 ms", async () => {
+      const { navigator } = await pendingSetup()
+      expect(navigator.get().pending).toBe(false)
+      const done = navigator.navigate("/dash/n1200")
+      await advance(1250)
+      expect(navigator.peek().pending).toBe(true)
+      expect(here()).toBe("/dash/a")
+      await advance(200)
+      expect(here()).toBe("/dash/a")
+      await advance(100)
+      await done
+      expect(here()).toBe("/dash/n1200")
+    })
+
+    test("a read of pending after it turned true holds the commit from the turn", async () => {
+      const { navigator } = await pendingSetup()
+      const done = navigator.navigate("/dash/n1200")
+      await advance(1100)
+      expect(navigator.get().pending).toBe(true)
+      await advance(350)
+      expect(here()).toBe("/dash/a")
+      await advance(100)
+      await done
+      expect(here()).toBe("/dash/n1200")
+    })
+
+    test("a pending component whose chunk still loads at the commit paints nothing and holds nothing", async () => {
+      const { updates, navigator } = await pendingSetup()
+      const done = navigator.navigate("/dash/late")
+      await advance(1150)
+      expect(navigator.peek().pending).toBe(true)
+      expect(here()).toBe("/dash/a")
+      expect(updates).toEqual([])
+      await advance(100)
+      expect(here()).toBe("/dash/late")
+      await done
+      await advance(500)
+      expect(updates.map((update) => update.ids)).toEqual([["dash", "dash-late"]])
+    })
+
+    test("meta.pendingMinMs 0 never holds and 800 holds until 800 ms after the turn, once pending was read", async () => {
+      const { navigator } = await pendingSetup()
+      expect(navigator.get().pending).toBe(false)
+      const quick = navigator.navigate("/dash/m0")
+      await advance(1150)
+      expect(here()).toBe("/dash/a")
+      await advance(100)
+      await quick
+      expect(here()).toBe("/dash/m0")
+      const held = navigator.navigate("/dash/m800")
+      await advance(1750)
+      expect(navigator.peek().pending).toBe(true)
+      expect(here()).toBe("/dash/m0")
+      await advance(100)
+      await held
+      expect(here()).toBe("/dash/m800")
+    })
+
+    test("get() is one frozen object per state whose pending is an own enumerable accessor; peek() is the plain state", async () => {
+      const { navigator } = await pendingSetup()
+      const idle = navigator.get()
+      expect(navigator.get()).toBe(idle)
+      expect(Object.isFrozen(idle)).toBe(true)
+      expect(typeof Object.getOwnPropertyDescriptor(idle, "pending")?.get).toBe("function")
+      expect(Object.getOwnPropertyDescriptor(idle, "pending")?.enumerable).toBe(true)
+      const done = navigator.navigate("/dash/n1200")
+      await advance(50)
+      const loading = navigator.get()
+      expect(loading).not.toBe(idle)
+      expect(navigator.get()).toBe(loading)
+      expect(navigator.peek()).not.toBe(loading)
+      expect(navigator.peek()).toEqual(loading)
+      expect(Object.getOwnPropertyDescriptor(navigator.peek(), "pending")?.value).toBe(false)
+      await advance(1000)
+      const turned = navigator.get()
+      expect(turned).not.toBe(loading)
+      expect(turned.pending).toBe(true)
+      expect(loading.pending).toBe(false)
+      expect(turned).toMatchObject({ state: "loading", to: "/dash/n1200" })
+      await advance(600)
+      await done
+    })
+
+    test("a navigation that replaces a pending one, with nothing shown, commits when its loaders end", async () => {
+      const { updates, navigator } = await pendingSetup()
+      const first = navigator.navigate("/dash/n1200").catch(() => {})
+      await advance(1100)
+      expect(navigator.peek().pending).toBe(true)
+      const second = navigator.navigate("/dash/n300")
+      await advance(50)
+      expect(navigator.peek()).toMatchObject({ state: "loading", to: "/dash/n300", pending: true })
+      await advance(300)
+      expect(here()).toBe("/dash/n300")
+      expect(navigator.peek()).toEqual({ state: "idle", pending: false })
+      await advance(2000)
+      await Promise.all([first, second])
+      expect(updates.map((update) => update.ids)).toEqual([["dash", "dash-n300"]])
+    })
+
+    test("a back or forward navigation is held only while the pending state is shown", async () => {
+      const { updates, navigator } = await pendingSetup()
+      pop("/dash/n1200", { hamurKey: "z", hamurIndex: 5 })
+      await advance(1150)
+      expect(navigator.peek().pending).toBe(true)
+      expect(real(updates, "dash-n1200")).toBe(false)
+      await advance(100)
+      expect(real(updates, "dash-n1200")).toBe(true)
+      expect(navigator.get().pending).toBe(false)
+      pop("/dash/r1200", { hamurKey: "y", hamurIndex: 6 })
+      await advance(1250)
+      expect(navigator.peek().pending).toBe(true)
+      expect(real(updates, "dash-r1200")).toBe(false)
+      await advance(300)
+      expect(real(updates, "dash-r1200")).toBe(true)
+      expect(navigator.peek()).toEqual({ state: "idle", pending: false })
     })
   })
 })
@@ -11126,6 +11275,20 @@ describe("link pending marks", () => {
     for (const fn of windowListeners.get("pageshow") ?? []) fn({ persisted: true } as never)
     expect(anchors[0]!.marked).toBe(true)
     await done
+    expect(anchors[0]!.clean).toBe(true)
+  })
+
+  test("the link marks and a useLinkStatus() read through get() do not hold the commit", async () => {
+    const app = open({
+      routes: [page("index", "/"), slow("slow", "/slow", 300)],
+      navigation: { pendingMs: 20, pendingMinMs: 5_000 },
+    })
+    const started = Date.now()
+    const done = app.navigate("/slow")
+    await until(() => app.peek().pending && anchors[0]!.marked)
+    expect(linkPending("/slow", app.get())).toBe(true)
+    await done
+    expect(Date.now() - started).toBeLessThan(2_000)
     expect(anchors[0]!.clean).toBe(true)
   })
 

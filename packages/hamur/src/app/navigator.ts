@@ -287,7 +287,7 @@ export interface NavigateOptions {
 
 export interface NavigationState {
   state: "idle" | "loading"
-  /** True once a navigation has loaded `pendingMs`; it stays true until that navigation ends, and its commit waits `pendingMinMs` after it turned true. */
+  /** True once a navigation has loaded `pendingMs`; it stays true until that navigation ends. While the pending state is shown (a pending component on screen, or `pending` read through `Navigator.get()` since the document loaded), its commit waits `pendingMinMs` after it turned true. */
   pending: boolean
   to?: string
   /** The URL the navigation was asked for, before a rewrite or a canonical redirect changed `to`; a link to it is pending too. */
@@ -364,7 +364,10 @@ export interface Navigator {
   searchQueryAsync(next: Record<string, unknown>): Promise<string>
   /** Changes with every navigation that starts; a write that awaited a trim compares it to drop itself when another navigation began. */
   navigationId(): number
+  /** The navigation state; reading its `pending` counts as showing the pending state, which holds a pending navigation's commit for `pendingMinMs`. The same object until the state changes. */
   get(): NavigationState
+  /** The navigation state `get()` returns, read without counting as showing the pending state. */
+  peek(): NavigationState
   /** The listeners run when the navigation state changes. */
   subscribe(listener: () => void): () => void
   destroy(): void
@@ -1281,6 +1284,9 @@ export function createNavigator({
   }
 
   let state: NavigationState = { state: "idle", pending: false }
+  /** `pending` was read through `get()`; never reset, as a page that read it once may show it again. */
+  let pendingRead = false
+  let exposed = expose(state)
   const linkMarks = dom ? createLinkMarks(document, baseURL) : undefined
   let pendingSince: number | undefined
   let counter = 0
@@ -1800,6 +1806,7 @@ export function createNavigator({
   function setState(next: Omit<NavigationState, "pending"> & { pending?: boolean }): void {
     const was = state.state
     state = { ...next, pending: next.state === "loading" && next.pending === true }
+    exposed = expose(state)
     pendingSince = state.pending ? (pendingSince ?? Date.now()) : undefined
     if (!destroyed) linkMarks?.sync(state)
     for (const listener of [...listeners]) listener()
@@ -1808,6 +1815,19 @@ export function createNavigator({
       void app.hooks
         ?.callHook(next.state === "loading" ? "page:loading:start" : "page:loading:end")
         .catch((error) => logClient("error", error))
+  }
+
+  /** What `get()` returns for `plain`: its `pending` records the read. */
+  function expose(plain: NavigationState): NavigationState {
+    const object = { ...plain }
+    Object.defineProperty(object, "pending", {
+      enumerable: true,
+      get() {
+        pendingRead = true
+        return plain.pending
+      },
+    })
+    return Object.freeze(object)
   }
 
   /** A navigation or refresh takes the next id; it also ends the navigation that runs. */
@@ -2187,9 +2207,10 @@ export function createNavigator({
     }
   }
 
-  /** Resolves once `minMs` passed since `pending` turned true, or at once when it did not turn true or `signal` aborts. */
+  /** Resolves once `minMs` passed since `pending` turned true, or at once when it did not turn true, nothing shows the pending state or `signal` aborts. */
   function holdPending(minMs: unknown, signal: AbortSignal): Promise<void> | undefined {
-    if (!state.pending || pendingSince === undefined || signal.aborted) return undefined
+    if (!state.pending || pendingSince === undefined || signal.aborted || !(pendingShown || pendingRead))
+      return undefined
     const wait =
       pendingSince + (validMs(minMs) ? minMs : (navigation?.pendingMinMs ?? DEFAULT_PENDING_MIN_MS)) - Date.now()
     if (wait <= 0) return undefined
@@ -5364,7 +5385,8 @@ export function createNavigator({
     searchQuery: (next) => trimSearchSync(searchSchemas(), next),
     searchQueryAsync: async (next) => trimSearch(await currentSchemas(), next),
     navigationId: () => counter,
-    get: () => state,
+    get: () => exposed,
+    peek: () => state,
     subscribe(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)

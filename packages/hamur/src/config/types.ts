@@ -559,7 +559,7 @@ export interface HamurConfig extends ModuleOptionsConfig {
     viewTransition?: ViewTransitionOption
     /** Pages keep their component instances when a navigation leaves them; `true` is `{ max: 10 }`, `max` the kept pages of the app; `meta.keepalive` overrides per page. */
     keepalive?: boolean | { max?: number }
-    /** Ms a client navigation loads before `pending` turns true, and ms it stays true at least; `meta.pendingMs` and `meta.pendingMinMs` of the target override. `focus` says where the keyboard goes after a navigation. `scrollKey` keys saved scroll positions by history entry or by pathname. `repaint` waits one frame before a click navigation starts. */
+    /** Ms a client navigation loads before `pending` turns true, and ms its commit waits after that while the pending state is shown (a pending component on screen, or `pending` read through `useNavigation()`; a Qwik app always counts); `meta.pendingMs` and `meta.pendingMinMs` of the target override. `focus` says where the keyboard goes after a navigation. `scrollKey` keys saved scroll positions by history entry or by pathname. `repaint` waits one frame before a click navigation starts. */
     navigation?: {
       pendingMs?: number
       pendingMinMs?: number

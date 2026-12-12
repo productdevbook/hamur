@@ -5,6 +5,7 @@ import {
   type StoreTree,
   inRoot,
   keepSlotRoutes,
+  navigationOf,
   routeAt,
   routeValue,
   slotOf,
@@ -173,4 +174,17 @@ test("a page entry keeps its markdownPage in the store and a layout entry has no
   } as never)
   expect(value.tree[0]).not.toHaveProperty("markdownPage")
   expect(value.tree[1]!.markdownPage).toEqual(markdownPage)
+})
+
+test("the navigation store copies pending on every change, so a Qwik app always counts as reading it and keeps the pending hold", () => {
+  const seen = { read: false }
+  const state = Object.defineProperty({ state: "loading" as const }, "pending", {
+    enumerable: true,
+    get() {
+      seen.read = true
+      return false
+    },
+  })
+  expect(navigationOf(state)).toEqual({ state: "loading", pending: false })
+  expect(seen.read).toBe(true)
 })
