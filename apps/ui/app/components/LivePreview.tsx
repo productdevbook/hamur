@@ -12,25 +12,25 @@ import { Button } from '@hamur/ui-react/button'
 import { Collapsible } from '@hamur/ui-react/collapsible'
 import { Tabs } from '@hamur/ui-react/tabs'
 import { Toast } from '@hamur/ui-react/toast'
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { track } from '../../../ui-showcase/src/api'
-import { withoutPlay } from '../../../ui-examples/app/play-marks'
-import { frameworks } from '../../../ui-showcase/src/site'
-import { highlightThemed } from '../lib/highlight'
 import {
-  byBoardOrder,
-  named,
-  rootOf,
-  rootPlan,
-  showValue,
-  statePairs,
-  stateValue,
-} from '../lib/live'
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import { track } from '../../../ui-showcase/src/api'
+import { frameworks } from '../../../ui-showcase/src/site'
+import { codeKey, exampleCode, previewFiles } from '../lib/code-blocks'
+import { highlightThemed } from '../lib/highlight'
+import { byBoardOrder, rootOf, rootPlan, showValue, statePairs, stateValue } from '../lib/live'
 import { hasExample, setPlay, type Library } from '../lib/examples'
 import { runtimeVersion } from '../lib/runtimes'
 import { useMountedMs } from './mounted'
-import { animationCss, type Ctx, type ExampleTab } from '../lib/sections'
-import { shownSource } from '../lib/source'
+import type { Ctx, ExampleTab } from '../lib/sections'
 import { hasWebExample, isWeb, webExampleOf, webFramework, type DocsFramework } from '../lib/web'
 import { Stage } from './Stage'
 
@@ -77,19 +77,28 @@ export function useCopyText(ctx?: Ctx) {
 
 /* Code. */
 
+/**
+ * The highlighted HTML of a docs page's code, by `codeKey`: made on the server, so the page needs
+ * no highlighter. A `Code` outside it highlights in the browser.
+ */
+export const Highlighted = createContext<Record<string, string> | null>(null)
+
 /** Shiki's HTML for the code, both themes; the plain code until it is ready. */
 export function Code({ code, lang, id }: { code: string; lang: string; id?: string }) {
+  const sent = useContext(Highlighted)
   const [html, setHtml] = useState('')
   useEffect(() => {
+    if (sent) return
     let live = true
     setHtml('')
     void highlightThemed(code, lang).then((out) => live && setHtml(out))
     return () => {
       live = false
     }
-  }, [code, lang])
-  return html ? (
-    <div id={id} className="u-code" dangerouslySetInnerHTML={{ __html: html }} />
+  }, [code, lang, sent])
+  const shown = sent ? (sent[codeKey(code, lang)] ?? '') : html
+  return shown ? (
+    <div id={id} className="u-code" dangerouslySetInnerHTML={{ __html: shown }} />
   ) : (
     <div id={id} className="u-code">
       <pre className="shiki">
@@ -155,21 +164,7 @@ export function Preview({
     .join(' · ')
 
   // The code bar: the example's file and, when the content file has one, its stylesheet.
-  const component = data?.component ?? ''
-  const files = useMemo(() => {
-    const out: { id: string; label: string; code: string; lang: string }[] = []
-    if (raw) {
-      out.push({
-        id: 'file',
-        label: `${ctx.comp.file ?? (component || ctx.comp.id)}.${fw.ext}`,
-        code: named(web ? raw : shownSource(raw, ctx.fwId, component, {}).code),
-        lang: fw.lang,
-      })
-    }
-    const css = web ? '' : animationCss(ctx)
-    if (css) out.push({ id: 'css', label: `${ctx.comp.id}.css`, code: css, lang: 'css' })
-    return out
-  }, [raw, ctx, component, fw, web])
+  const files = useMemo(() => previewFiles(ctx, fw, raw), [raw, ctx, fw])
   const [tab, setTab] = useState('file')
   const current = files.find((f) => f.id === tab) ?? files[0]
   const [codeOpen, setCodeOpen] = useState(false)
@@ -282,7 +277,7 @@ export function ExampleBlock({ ctx, tab }: { ctx: Ctx; tab: ExampleTab }) {
   const [expanded, setExpanded] = useState(false)
   const source = tab.extra?.source[fw.id] ?? ''
   const file = source ? tab.extra!.file : null
-  const code = useMemo(() => (source ? named(withoutPlay(source)) : ''), [source])
+  const code = useMemo(() => (source ? exampleCode(source) : ''), [source])
   const copy = useCopyText(ctx)
 
   // The state readout: the Root's `open` in the framework's name, when the example has a trigger.
