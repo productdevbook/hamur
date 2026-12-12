@@ -2,10 +2,9 @@ import type { AppContext } from "./app.ts"
 import type { ComponentRenderContext } from "../adapter/types.ts"
 import type { HydrateOn } from "./hydrate-on.ts"
 import { parse, stringify, type TaintCheck } from "../shared/serialize.ts"
-import { chunkPrefix, islandElement } from "../shared/app-id.ts"
+import { appGlobal, chunkPrefix, islandElement } from "../shared/app-id.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { logClient } from "./client-log.ts"
-import { importChunk } from "../runtime/preload.ts"
 
 /** The element around each island's server HTML, `<appId>-island`. */
 export const ISLAND_ELEMENT = islandElement()
@@ -113,13 +112,17 @@ export function readServerIslands(app: AppContext, root: ParentNode): void {
 
 /**
  * Loads the islands runtime of a fully hydrated page once per app and defines `<hamur-island>` with `app` as every foreign island's
- * app. The client entry calls it when the document holds an island, each adapter's `Island` when it first mounts.
+ * app. The client entry calls it when the document holds an island, each adapter's `Island` when it first mounts. It imports the
+ * runtime through `__<appId>_import`, which the chunk graph installs, else by its specifier (`hamur dev`).
  */
 export function connectIslands(app: AppContext): void {
   if (typeof document === "undefined" || connected.has(app)) return
   connected.add(app)
   const specifier = `${chunkPrefix()}islands-runtime`
-  importChunk(specifier)
+  const load = (globalThis as Record<string, unknown>)[appGlobal("_import")] as
+    ((specifier: string) => Promise<unknown>) | undefined
+  const loading = load ? load(specifier) : import(/* @hamur-ignore */ specifier)
+  loading
     .then((runtime) =>
       (runtime as { defineIslands(options: { app: AppContext; server?: readonly Element[] }): void }).defineIslands({
         app,

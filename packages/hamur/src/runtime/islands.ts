@@ -133,7 +133,7 @@ export function swappedIslandContext(
   sent?: number,
 ): SharedIslandContext {
   const payload = (text ? parse(text) : {}) as IslandPayload
-  addIslandChunks(payload.islandChunks)
+  setIslandChunks(payload.islandChunks)
   if (payload.modules?.authz) mergeDecisions(payload.modules.authz, sent)
   for (const [key, value] of Object.entries(payload.state ?? {}))
     if (!shared.app.state.has(key)) shared.app.state.set(key, value)
@@ -168,10 +168,11 @@ export function releaseElement(el: Element, adapter: AdapterIslandEntry, release
 
 type LoadIsland = (specifier: string) => Promise<{ default?: unknown }>
 
-/** The island chunk table of the page and of each page a swap brought in: chunk specifier to the URL of its file. */
+/** The island chunk table of the page shown, the first or the last a swap brought in: chunk specifier to the URL of its file. */
 const islandChunkURLs = new Map<string, string>()
 
-function addIslandChunks(table: Record<string, string> | undefined): void {
+function setIslandChunks(table: Record<string, string> | undefined): void {
+  islandChunkURLs.clear()
   for (const [specifier, url] of Object.entries(table ?? {})) islandChunkURLs.set(specifier, url)
 }
 
@@ -276,8 +277,7 @@ export function startIslands(
   const text = document.getElementById(payloadId())?.textContent
   const payload = text ? (parse(text) as IslandPayload & { baseURL?: unknown }) : undefined
   const sent = payload?.baseURL
-  islandChunkURLs.clear()
-  addIslandChunks(payload?.islandChunks)
+  setIslandChunks(payload?.islandChunks)
   const baseURL = typeof sent === "string" ? sent : builtBaseURL
   setFetchBaseURL(baseURL)
   setRouteBase(baseURL)

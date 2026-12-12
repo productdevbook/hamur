@@ -227,32 +227,38 @@ test("a redirect, an error status, an answer that is not HTML or one from anothe
   expect(asked[0]).toMatchObject({ redirect: "manual", signal, headers: { accept: "text/html" } })
 })
 
-test("the island chunk table of a page a swap brings in is merged, so its islands import the files it names", async () => {
+test("each swap replaces the island chunk table with the incoming page's, so its islands import the files it names and a left page's URL is not used", async () => {
   const dir = await mkdtemp(join(tmpdir(), "hamur-swap-table-"))
   try {
-    const file = join(dir, "next.js")
-    await writeFile(file, `export default "next island";\n`)
+    const left = join(dir, "left.js")
+    const next = join(dir, "next.js")
+    await writeFile(left, `export default "left island";\n`)
+    await writeFile(next, `export default "next island";\n`)
     const shared = islandContext(stringify({ islands: true }, "payload"), {})
-    const adopted = swappedIslandContext(
+    const first = swappedIslandContext(
       shared,
-      stringify({ islands: true, islandChunks: { "#hamur-chunk/islands/Next": file } }, "payload"),
+      stringify({ islands: true, islandChunks: { "#hamur-chunk/islands/Left": left } }, "payload"),
+    )
+    const second = swappedIslandContext(
+      first,
+      stringify({ islands: true, islandChunks: { "#hamur-chunk/islands/Next": next } }, "payload"),
     )
     const hydrated: unknown[] = []
-    const el = {
-      isConnected: true,
-      childNodes: [],
-      getAttribute: (name: string) => (name === "component" ? "#hamur-chunk/islands/Next" : null),
-      querySelectorAll: () => [],
-    } as unknown as Element
-    await hydrateElement(
-      el,
-      {
-        hydrateIsland: (_el, component) => void hydrated.push(component),
-        mountIsland: () => {},
-        unmountIsland: () => {},
-      },
-      adopted,
-    )
+    const island = (component: string) =>
+      ({
+        isConnected: true,
+        childNodes: [],
+        getAttribute: (name: string) => (name === "component" ? component : null),
+        querySelectorAll: () => [],
+      }) as unknown as Element
+    const entry = {
+      hydrateIsland: (_el: Element, component: unknown) => void hydrated.push(component),
+      mountIsland: () => {},
+      unmountIsland: () => {},
+    }
+    await hydrateElement(island("#hamur-chunk/islands/Next"), entry, second)
+    expect(hydrated).toEqual(["next island"])
+    await expect(hydrateElement(island("#hamur-chunk/islands/Left"), entry, second)).rejects.toThrow()
     expect(hydrated).toEqual(["next island"])
   } finally {
     await rm(dir, { recursive: true, force: true })

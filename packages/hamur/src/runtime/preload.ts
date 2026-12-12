@@ -48,6 +48,7 @@ let loaded: LoadedGraph | undefined
 let loading: Promise<LoadedGraph> | undefined
 let attempts = 0
 let failure: unknown
+let walkStatic: ((specifier: string) => void) | undefined
 
 /** The graph, imported at the first call; a failed import rejects every waiting call, and the next call imports it again, `GRAPH_ATTEMPTS` in all. */
 function loadGraph(): Promise<LoadedGraph> {
@@ -90,8 +91,9 @@ const positionIn = ({ index }: LoadedGraph, specifier: string): number | undefin
 
 /**
  * Imports chunk `specifier`: by the specifier when the document's import map names it, else by the URL the chunk graph gives, the
- * graph URL's folder, `<file>.js` and its query; without an installed graph (`hamur dev`) by the specifier. It preloads nothing and
- * reports no chunk error: a key the graph does not list rejects with an `Error`, a failed import with the browser's error.
+ * graph URL's folder, `<file>.js` and its query, preloading the chunk's static imports as it imports it; without an installed graph
+ * (`hamur dev`) by the specifier. It reports no chunk error: a key the graph does not list rejects with an `Error`, a failed import
+ * with the browser's error.
  */
 export function importChunk(specifier: string): Promise<unknown> {
   if (!source) return import(/* @hamur-ignore */ specifier)
@@ -100,7 +102,9 @@ export function importChunk(specifier: string): Promise<unknown> {
   return loadGraph().then((graph) => {
     const at = positionIn(graph, specifier)
     if (at === undefined) throw new Error(`[hamur] The chunk ${specifier} is not in this build's chunk graph`)
-    return load(chunkURL(graph, at))
+    const imported = load(chunkURL(graph, at))
+    walkStatic?.(specifier)
+    return imported
   })
 }
 
@@ -173,6 +177,9 @@ export function installPreload(
   loading = undefined
   attempts = 0
   failure = undefined
+  walkStatic = (specifier) => {
+    if (typeof document !== "undefined") walkPreload(specifier)
+  }
 
   /** Calls `add` for each chunk `root` reaches through `edgesOf` and `seen` lacks, dependencies first, and adds it to `seen`; `root` itself only with `withRoot`. */
   const walk = (
