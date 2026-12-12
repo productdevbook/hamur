@@ -3213,7 +3213,7 @@ export function createNavigator({
     const chunkStart = now()
     void readPayloadList()
     preloadRender(match.chain)
-    let readAhead: string | undefined
+    let readAhead: { path: string; answer: Promise<DataResult> } | undefined
     if (
       !options.fresh &&
       !options.refreshAll &&
@@ -3223,8 +3223,8 @@ export function createNavigator({
     ) {
       const read = (path: string | undefined) => {
         if (path === undefined || heldPayloads.has(path) || stale()) return
-        readAhead = path
-        readFile(path).catch(noop)
+        readAhead = { path, answer: readFile(path) }
+        readAhead.answer.catch(noop)
       }
       const source = payloadSource(url, match)
       if (source instanceof Promise) source.then(read, noop)
@@ -3433,8 +3433,9 @@ export function createNavigator({
     let file: DataResult | undefined
     if (payloadPath !== undefined) {
       const fileStart = now()
-      const prefetched = heldPayloads.has(payloadPath) && payloadPath !== readAhead
-      const answer = await readFile(payloadPath)
+      const ahead = readAhead?.path === payloadPath ? readAhead.answer : undefined
+      const prefetched = !ahead && heldPayloads.has(payloadPath)
+      const answer = await (ahead ?? readFile(payloadPath))
       record.dataMs += now() - fileStart
       if (stale()) return dropStyles(id, await cssLoad)
       preloadIslands(answer)
