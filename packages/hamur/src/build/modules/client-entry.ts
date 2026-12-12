@@ -1,0 +1,262 @@
+import type { VirtualModuleSpec } from "../vfs.ts"
+import { join } from "node:path"
+import type { HamurContext } from "../context.ts"
+import { type ClientFeatures, asksTransition, asksViewTransition, asksKeepAlive } from "../../app/features.ts"
+import type { RouteRecord } from "../../scan/types.ts"
+import { appRules } from "../../shared/route-rules.ts"
+import { registersServiceWorker, unregistersServiceWorker } from "../service-worker.ts"
+import { runtimeName } from "../../presets/index.ts"
+import { serverIslandsImport, serverIslandsOption } from "../islands.ts"
+import { discoversLazily, partitionRoutes } from "../route-manifest.ts"
+import { scopedApp, globalAccess, appGlobal } from "../../shared/app-id.ts"
+import {
+  globalCssImports,
+  usesWebmcp,
+  startsOnEvent,
+  appRootImport,
+  reportsImport,
+  webmcpImport,
+  serviceWorkerImport,
+  RUNTIME,
+  objectLines,
+  appRootOption,
+  resumes,
+  appHeadOption,
+} from "../module-parts.ts"
+
+const q = JSON.stringify
+
+const APP_HISTORY = join(import.meta.dir, "../../app/history.ts")
+
+/**
+ * The dev client entry's global CSS and plugins, written after the app root: Bun's dev server links CSS by walking each file's
+ * imports last first (`IncrementalGraph.trace_imports` over the edge list `process_edge_attachment` prepends to), so these
+ * stylesheets come before the app root's, as the global CSS does in a build.
+ */
+export const devGlobalImports = (hamur: HamurContext): string[] => [
+  `import middleware from "#hamur/middleware";`,
+  `import errorPage from "#hamur/error-page";`,
+  `import plugins from "#hamur/plugins";`,
+  ...globalCssImports(hamur),
+]
+
+/** The client entry's imports for `app/router.options.ts` and `app.history: "hash"`. */
+export const routerImports = (hamur: HamurContext): string[] => [
+  `import routerOptions from "#hamur/router-options";`,
+  ...(hamur.options.app.history === "hash" ? [`import { hashHistory } from ${q(APP_HISTORY)};`] : []),
+]
+
+export const routerOptionLines = (hamur: HamurContext): string[] => [
+  "caseSensitive: app.caseSensitive",
+  "scrollBehavior: routerOptions.scrollBehavior",
+  ...(hamur.options.app.history === "hash" ? ["history: hashHistory(app.baseURL)"] : []),
+]
+
+export const reportsOption = (hamur: HamurContext): string[] => (hamur.options.server.clientReports ? ["reports"] : [])
+
+const FEATURE_FILES: Record<Exclude<keyof ClientFeatures, "routeRules" | "keepAliveOutlet">, string> = {
+  transitions: join(import.meta.dir, "../../app/transition.ts"),
+  viewTransitions: join(import.meta.dir, "../../app/view-transition.ts"),
+  keepAlive: join(import.meta.dir, "../../app/keepalive.ts"),
+  offlineRetry: join(import.meta.dir, "../../app/offline-retry.ts"),
+  refresh: join(import.meta.dir, "../../app/navigator-refresh.ts"),
+  shallow: join(import.meta.dir, "../../app/navigator-shallow.ts"),
+  intercepts: join(import.meta.dir, "../../app/navigator-intercept.ts"),
+  pendingComponents: join(import.meta.dir, "../../app/navigator-pending.ts"),
+}
+
+/** Every route record, with the pages and intercepting routes of each slot. */
+const everyRoute = (routes: RouteRecord[]): RouteRecord[] =>
+  routes.flatMap((route) => [
+    route,
+    ...everyRoute(route.children),
+    ...Object.values(route.slots ?? {}).flatMap((slot) => [...everyRoute(slot.routes), ...everyRoute(slot.intercepts)]),
+  ])
+
+/**
+ * The features the config turns on, which the entry imports statically; route-rule app options only with a rule that
+ * sets one, intercepting routes and pending components only when the route tree has one, and all three always in dev,
+ * where a page's `meta.rules` or a new file can add one.
+ */
+function configuredFeatures(hamur: HamurContext): Array<keyof ClientFeatures> {
+  const { app, experimental, dev } = hamur.options
+  const routes = dev ? [] : everyRoute(hamur.routes)
+  return [
+    ...(asksTransition(app, {}) ? (["transitions"] as const) : []),
+    ...(asksViewTransition(app.viewTransition, undefined, undefined) ? (["viewTransitions"] as const) : []),
+    ...(asksKeepAlive({}, app.keepalive) ? (["keepAlive"] as const) : []),
+    ...(asksKeepAlive({}, app.keepalive) && hamur.adapter.keepAliveOutlet ? (["keepAliveOutlet"] as const) : []),
+    ...(experimental.offlineRetry ? (["offlineRetry"] as const) : []),
+    ...(dev || Object.keys(appRules(hamur.routeRules)).length ? (["routeRules"] as const) : []),
+    ...(typeof app.data.refreshOnFocus === "number" ||
+    app.data.refreshOnReconnect ||
+    app.data.staleReload === "background"
+      ? (["refresh"] as const)
+      : []),
+    ...(dev || routes.some((route) => Object.values(route.slots ?? {}).some((slot) => slot.intercepts.length))
+      ? (["intercepts"] as const)
+      : []),
+    ...(dev || routes.some((route) => route.pending) ? (["pendingComponents"] as const) : []),
+  ]
+}
+
+const outletPath = (hamur: HamurContext): string =>
+  Bun.resolveSync(hamur.adapter.keepAliveOutlet!, hamur.options.rootDir)
+
+export const featureImports = (hamur: HamurContext): string[] =>
+  configuredFeatures(hamur).map((name) =>
+    name === "routeRules"
+      ? `import { matchAppRule as routeRulesFeature } from ${q(join(import.meta.dir, "../../shared/route-rules.ts"))};`
+      : name === "keepAliveOutlet"
+        ? `import * as keepAliveOutletFeature from ${q(outletPath(hamur))};`
+        : `import * as ${name}Feature from ${q(FEATURE_FILES[name])};`,
+  )
+
+/** `features` with what the config turned on, and the loader of the adapter's keep-alive outlet for the page that asks at run time. */
+export const featureOption = (hamur: HamurContext): string[] => {
+  const names = configuredFeatures(hamur)
+  return [
+    ...(names.length
+      ? [
+          `features: { ${names.map((name) => (name === "routeRules" ? "routeRules: { matchAppRule: routeRulesFeature }" : `${name}: ${name}Feature`)).join(", ")} }`,
+        ]
+      : []),
+    ...(hamur.adapter.keepAliveOutlet ? [`loadKeepAliveOutlet: () => import(${q(outletPath(hamur))})`] : []),
+  ]
+}
+
+/** `offlineRetry: true` for `start` when `experimental.offlineRetry` is on. */
+export const offlineRetryOption = (hamur: HamurContext): string[] =>
+  hamur.options.experimental.offlineRetry ? ["offlineRetry: true"] : []
+
+export const serviceWorkerOption = (hamur: HamurContext): string[] =>
+  registersServiceWorker(hamur)
+    ? ["serviceWorker: registerServiceWorker"]
+    : unregistersServiceWorker(hamur)
+      ? ["serviceWorker: unregisterServiceWorker"]
+      : []
+
+export const webmcpOption = (hamur: HamurContext): string[] => (usesWebmcp(hamur) ? ["webmcp"] : [])
+
+const exportScanners = { ts: new Bun.Transpiler({ loader: "ts" }), tsx: new Bun.Transpiler({ loader: "tsx" }) }
+
+/** The adapter's client entry exports `hydrationCanBeAborted`, so the client entry holds the clicks before `start`. */
+export async function holdsClicks(file: string): Promise<boolean> {
+  try {
+    return exportScanners[/\.[cm]?ts$/.test(file) ? "ts" : "tsx"]
+      .scan(await Bun.file(file).text())
+      .exports.includes("hydrationCanBeAborted")
+  } catch {
+    return false
+  }
+}
+
+export default {
+  id: "#hamur/client-entry",
+  source: (hamur) => {
+    const { options, adapter } = hamur
+    const resolveFromRoot = (specifier: string) => Bun.resolveSync(specifier, options.rootDir)
+    return async () => {
+      const clientEntry = resolveFromRoot(adapter.clientEntry)
+      const onEvent = startsOnEvent(hamur)
+      const holds = !onEvent && (await holdsClicks(clientEntry))
+      const prerenderedData = runtimeName(options.preset) === "static" && !options.dev && options.app.history !== "hash"
+      return [
+        ...(options.dev || options.build.clientBundle === "single" || options.build.clientBundle === "inline"
+          ? []
+          : [`import "#hamur/chunk-graph";`]),
+        `import routes, { notFound } from "#hamur/routes";`,
+        `import layouts, { loaders as layoutLoaders, searchKeys as layoutSearchKeys, sharedLoaders as layoutSharedLoaders } from "#hamur/layouts";`,
+        ...appRootImport(hamur),
+        ...(options.dev ? devGlobalImports(hamur) : []),
+        `import "#hamur/transport";`,
+        `import "#hamur/search-codec";`,
+        `import "#hamur/reroute";`,
+        `import "#hamur/params";`,
+        `import "#hamur/route-paths";`,
+        `import paths from "#hamur/client-paths";`,
+        ...reportsImport(hamur),
+        ...webmcpImport(hamur),
+        ...serviceWorkerImport(hamur),
+        ...serverIslandsImport(hamur),
+        ...featureImports(hamur),
+        ...routerImports(hamur),
+        `import { app } from "#hamur/config";`,
+        `import * as adapter from ${q(clientEntry)};`,
+        `import { ${[...(holds ? ["holdClicks"] : []), ...(options.dev ? [] : ["loadAppModules"]), "start"].join(", ")} } from ${q(join(RUNTIME, "client.ts"))};`,
+        ...(discoversLazily(hamur)
+          ? [`import { createRouteDiscovery } from ${q(join(import.meta.dir, "../../app/route-manifest.ts"))};`]
+          : []),
+        `import { setChunkErrors } from ${q(join(import.meta.dir, "../../app/chunk.ts"))};`,
+        ...(prerenderedData
+          ? [`import { setPrerenderedData } from ${q(join(import.meta.dir, "../../app/data.ts"))};`]
+          : []),
+        ...(holds
+          ? [
+              `const clicks = holdClicks(app.baseURL, ${q(options.app.history === "hash")}${scopedApp(options.appId) ? ", app.rootId" : ""});`,
+            ]
+          : []),
+        ...(onEvent ? [`const clicks = ${globalAccess(appGlobal("_start", options.appId))}?.clicks;`] : []),
+        ...(prerenderedData ? [`setPrerenderedData(true);`] : []),
+        `setChunkErrors(app.chunkErrors);`,
+        ...(options.dev
+          ? []
+          : [
+              `const modules = await loadAppModules(() => import("#hamur/app-modules")${holds || onEvent ? ", clicks" : ""});`,
+            ]),
+        `${options.dev ? "" : onEvent ? "export const started = modules && " : "if (modules) "}start(${objectLines([
+          "routes",
+          "layouts",
+          "layoutLoaders",
+          "layoutSearchKeys",
+          "layoutSharedLoaders",
+          "data: app.data",
+          ...appRootOption(hamur),
+          "notFound",
+          "notFoundMode: app.notFoundMode",
+          ...(options.dev
+            ? ["middleware", "plugins", "errorPage"]
+            : ["middleware: modules.middleware", "plugins: modules.plugins", "errorPage: modules.errorPage"]),
+          "adapter",
+          "rootId: app.rootId",
+          "baseURL: app.baseURL",
+          "buildAssetsDir: app.buildAssetsDir",
+          ...(options.dev ? [] : ["cdnURL: app.cdnURL"]),
+          "pendingWhenIdle: app.asyncData?.pendingWhenIdle",
+          "routeAnnouncer: app.routeAnnouncer",
+          "link: app.link",
+          "trailingSlash: app.trailingSlash",
+          ...routerOptionLines(hamur),
+          "linkProtocols: app.linkProtocols",
+          "cookieStore: app.cookieStore",
+          "crossOrigin: app.crossOrigin",
+          "prefetchPreloadTags: app.prefetchPreloadTags",
+          "pageTransition: app.pageTransition",
+          "layoutTransition: app.layoutTransition",
+          "viewTransition: app.viewTransition",
+          "keepalive: app.keepalive",
+          "navigation: app.navigation",
+          "update: app.update",
+          "restoreState: app.restoreState",
+          "paths",
+          ...(holds || onEvent ? ["clicks"] : []),
+          ...(resumes(hamur) ? ["resumes: true"] : []),
+          ...reportsOption(hamur),
+          ...webmcpOption(hamur),
+          ...serviceWorkerOption(hamur),
+          ...serverIslandsOption(hamur),
+          ...offlineRetryOption(hamur),
+          ...featureOption(hamur),
+          ...appHeadOption(hamur),
+          ...(discoversLazily(hamur)
+            ? [
+                "discoverRoutes: createRouteDiscovery",
+                `routeSegments: ${q([...partitionRoutes(hamur.routes, options.app.caseSensitive).segments.keys()])}`,
+              ]
+            : []),
+        ])}).catch((error) => ${onEvent ? "(console.error(error), Promise.reject(error))" : "console.error(error)"});`,
+        "",
+      ].join("\n")
+    }
+  },
+} satisfies VirtualModuleSpec

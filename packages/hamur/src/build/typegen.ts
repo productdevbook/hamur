@@ -1636,7 +1636,7 @@ export async function typegen(hamur: HamurContext): Promise<void> {
   await writeSharedTypes(hamur)
   await Bun.write(join(buildDir, "types-shared", "env.d.ts"), envDts(true))
   await writePageTypes(hamur)
-  // dev/routes.ts reaches presets/index.ts, which imports build/modules.ts back; a static import would run modules.ts first.
+  // dev/routes.ts reaches presets/index.ts, which imports build/modules/ back; a static import would run those files first.
   await (await import("./routes-manifest.ts")).writeRoutesManifest(hamur)
   const declarations = hamur.env?.declarations ?? []
   if (declarations.length) await Bun.write(join(buildDir, ".env.example"), envExample(declarations))

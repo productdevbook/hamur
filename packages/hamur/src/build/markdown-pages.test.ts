@@ -9,7 +9,7 @@ import { assetPlugin } from "./assets.ts"
 import type { HamurContext, HamurHooks } from "./context.ts"
 import { createHooks, type Hooks } from "../hooks/index.ts"
 import { addBuildLogSink } from "../log/index.ts"
-import { globalCssImports } from "./modules.ts"
+import { globalCssImports } from "./module-parts.ts"
 import { addHighlightLanguage } from "../kit/markdown.ts"
 import { withHamur } from "../kit/context.ts"
 import {

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { writePublicAssets } from "../presets/public-assets.ts"
 import { servePublic, type StaticFile } from "../shared/static.ts"
-import { staticReader } from "./modules.ts"
+import { staticReader } from "./static-reader.ts"
 
 type Reader = { assetsPath: string; read(path: string): Promise<StaticFile | undefined> }
 

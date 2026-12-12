@@ -6,24 +6,24 @@ import type { HamurContext } from "../build/context.ts"
 import {
   appHeadOption,
   appRootImport,
-  devGlobalImports,
   globalCssImports,
   appRootOption,
+  objectLines,
+  reportsImport,
+  webmcpImport,
+} from "../build/module-parts.ts"
+import {
+  devGlobalImports,
   featureImports,
   featureOption,
   holdsClicks,
-  objectLines,
   offlineRetryOption,
-  reportsImport,
   reportsOption,
   routerImports,
   routerOptionLines,
-  WEBMCP_APP,
-  webmcpImport,
   webmcpOption,
-  webmcpPageRecords,
-  webmcpRecords,
-} from "../build/modules.ts"
+} from "../build/modules/client-entry.ts"
+import { WEBMCP_APP, webmcpPageRecords, webmcpRecords } from "../build/modules/webmcp.ts"
 import { unknownVirtualModule, unlistedGenerator, virtualFileName } from "../build/vfs.ts"
 import { realPathOf } from "../build/paths.ts"
 import { replaceFile } from "./replace-file.ts"

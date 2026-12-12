@@ -4,24 +4,20 @@ import { dirname, join, resolve } from "node:path"
 import { authzEntry } from "../build/authz.ts"
 import { importsPlugin } from "../build/imports.ts"
 import type { HamurContext } from "../build/context.ts"
-import { storageEntry } from "../build/modules.ts"
+import { storageEntry } from "../build/storage-entry.ts"
 import { fromRealPath, realPath } from "../build/paths.ts"
 import { dropCss } from "../build/server.ts"
 import { cssModulesPlugin } from "../build/css-modules.ts"
+import { appHeadOption, appRootImport, appRootOption, objectLines, resourceInfo } from "../build/module-parts.ts"
 import {
-  appHeadOption,
-  appRootImport,
   graphqlEntry,
-  appRootOption,
   appIdOption,
   mcpImport,
-  objectLines,
-  resourceInfo,
   routeRulesSource,
   runtimeConfigLines,
   serverEntryOptions,
   webManifestOption,
-} from "../build/modules.ts"
+} from "../build/modules/server-entry.ts"
 import { devAssetUrl, loaderGuard, preprocessorGuard } from "../build/assets.ts"
 import { queryGuard } from "../build/query.ts"
 import { defines, plugins, runBuild } from "../build/shared.ts"

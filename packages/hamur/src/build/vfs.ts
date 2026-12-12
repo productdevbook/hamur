@@ -5,6 +5,7 @@ import { importName } from "../config/imports.ts"
 import { buildLogger } from "../log/index.ts"
 import { importPath, metafilePath, realPathOf } from "./paths.ts"
 import { applyEdits, jsxOf, mask, scriptBlocks } from "./source-scan.ts"
+import type { HamurContext } from "./context.ts"
 
 export type BuildTarget = "client" | "server"
 /** What a virtual module's source is written for: its id, the path it loads at, and the specifier of a file from there. */
@@ -15,6 +16,11 @@ export interface VirtualModule {
 }
 export type VirtualSource = string | ((target: BuildTarget, module: VirtualModule) => string | Promise<string>)
 export type VirtualLoader = "js" | "jsx" | "ts" | "tsx" | "json" | "css"
+/** One `#hamur/*` module of `build/modules/`: `source` runs when the modules are registered and returns nothing for a module this build does not have. */
+export interface VirtualModuleSpec {
+  id: string
+  source: (hamur: HamurContext) => VirtualSource | undefined
+}
 
 export const VIRTUAL_NAMESPACE = "hamur-virtual"
 const PREFIX = "#hamur/"
