@@ -3230,6 +3230,8 @@ export function createNavigator({
       if (source instanceof Promise) source.then(read, noop)
       else read(source)
     }
+    loadBoundaries(match.chain, false).catch(noop)
+    loadTemplates(match.chain, false).catch(noop)
     try {
       ;[modules] = await Promise.all([loadModules(match.chain), resumeShown(record)])
     } catch (error) {

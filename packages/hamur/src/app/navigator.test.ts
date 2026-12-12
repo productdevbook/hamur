@@ -3743,6 +3743,28 @@ describe("the payload list", () => {
     expect(updates.at(-1)?.data).toEqual({ slow: { from: "file" } })
   })
 
+  test("a navigation loads the not-found component and the template of its chain while its page modules load", async () => {
+    let release!: () => void
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const loaded: string[] = []
+    const { navigator } = listSetup(() => undefined, {
+      routes: [
+        page("index", "/"),
+        {
+          ...page("slow", "/slow", true),
+          component: async () => (await held, { default: "slow" }),
+          notFound: async () => (loaded.push("not-found"), { default: "SlowMissing" }),
+          template: async () => (loaded.push("template"), { default: "SlowTemplate" }),
+        },
+      ],
+    })
+    const going = navigator.navigate("/slow")
+    await until(() => loaded.length === 2)
+    expect(loaded.sort()).toEqual(["not-found", "template"])
+    release()
+    await going
+  })
+
   for (const [label, list] of [
     ["a list of another build", () => listAnswer(["/slow"], "b0")],
     ["a list that is a 404", notFoundAnswer],
