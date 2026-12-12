@@ -117,28 +117,26 @@ function marked() {
   const bound: Record<string, unknown> = Object.fromEntries(Object.entries(attrs).filter(([name]) => name in left))
   const classes = normalizeClass([attrs.class, active && linkClasses.value.active, exact && linkClasses.value.exact])
   if (classes) bound.class = classes
-  return Object.assign(
-    bound,
-    linkAttributes({
-      href: resolved.value,
-      external: props.external,
-      ...linkPrefetchProps(props, resolvedDefaults.value),
-      replace: props.replace,
-      viewTransition: props.viewTransition,
-      pendingClass: linkClasses.value.pending,
-      trim: !!props.query,
-      mask: props.mask === undefined ? undefined : resolve(props.mask),
-      unmaskOnReload: props.unmaskOnReload,
-      ariaCurrent: exact && bound["aria-current"] === undefined ? props.ariaCurrentValue : undefined,
-      rel: attrs.rel,
-      target: attrs.target,
-      noRel: props.noRel,
-      prefetchedClass: linkClasses.value.prefetched,
-      scroll: props.scroll,
-      prefetchDelay: props.prefetchDelay ?? resolvedDefaults.value.prefetchDelay,
-      externalRelAttribute: resolvedDefaults.value.externalRelAttribute,
-    }),
-  )
+  const { rel, ...written } = linkAttributes({
+    href: resolved.value,
+    external: props.external,
+    ...linkPrefetchProps(props, resolvedDefaults.value),
+    replace: props.replace,
+    viewTransition: props.viewTransition,
+    pendingClass: linkClasses.value.pending,
+    trim: !!props.query,
+    mask: props.mask === undefined ? undefined : resolve(props.mask),
+    unmaskOnReload: props.unmaskOnReload,
+    ariaCurrent: exact && bound["aria-current"] === undefined ? props.ariaCurrentValue : undefined,
+    rel: attrs.rel,
+    target: attrs.target,
+    noRel: props.noRel,
+    prefetchedClass: linkClasses.value.prefetched,
+    scroll: props.scroll,
+    prefetchDelay: props.prefetchDelay ?? resolvedDefaults.value.prefetchDelay,
+    externalRelAttribute: resolvedDefaults.value.externalRelAttribute,
+  })
+  return Object.assign(bound, rel === undefined ? {} : { rel }, written)
 }
 
 const router = inject(RouterKey, null)
