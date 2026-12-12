@@ -1,0 +1,126 @@
+import type { RouteRule } from "../../config/types.ts"
+import type { Logger } from "../../log/logger.ts"
+import type { HamurEvent, RuntimeInfo } from "../../server/event.ts"
+import { cacheVariantOf } from "../../server/cache-key.ts"
+import {
+  answerLife,
+  answerRescued,
+  answerSendControl,
+  answeredByCache,
+  answeredNotModified,
+  answerTags,
+  answerWasChecked,
+  appPath,
+  type CacheLife,
+} from "../../server/cache.ts"
+import { cdnTagValue } from "../../server/cache-tag.ts"
+import { sessionHeaderUse } from "../../server/session.ts"
+import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { cacheOptions } from "./cache.ts"
+
+/** What the CDN headers of an answer read; the step adds the routes whose tags it cut to `cutTagRoutes`. */
+export interface CdnContext {
+  runtime: RuntimeInfo
+  cdnCacheHeader: string | undefined
+  cdnTagHeader: string | undefined
+  /** The `isr` page and `GET` route answers that run through no page cache because only the CDN keeps them. */
+  cdnAnswers: WeakSet<HamurEvent>
+  /** The requests of `renderPage`. */
+  pageAsks: WeakMap<HamurEvent, unknown>
+  /** The routes whose cut cache tags were warned about, once each. */
+  cutTagRoutes: Set<string>
+  log: { hamur: Pick<Logger, "warn"> }
+  withHeaders: (response: Response, added: Array<[string, string | false]>) => Response
+  routeOf: (request: Request) => string | undefined
+}
+
+/** The options of a cached handler with `sendCacheControl` that answered, for the same writer a rule uses. */
+function sentControl(event: HamurEvent, request: Request) {
+  return request.headers.get("upgrade")?.toLowerCase() === "websocket" ? undefined : answerSendControl(event)
+}
+
+/**
+ * A CDN answers without the check, so a checked answer it could keep is personal: one under an `isr` it holds, or one a cache
+ * entry gave after the request's middleware ran a check.
+ */
+export const keptFromCdn = ({ cdnAnswers }: CdnContext, event: HamurEvent): boolean =>
+  answerWasChecked(event) && (cdnAnswers.has(event) || answeredByCache(event) || answerTags(event) !== undefined)
+
+/** `Cache-Control: public, s-maxage=…` for a cached 2xx answer that sets no cookie and has no `cache-control` of its own. */
+export function cdnCacheControl(
+  context: CdnContext,
+  response: Response,
+  event: HamurEvent,
+  request: Request,
+  rule: RouteRule,
+): Response {
+  const { runtime, cdnCacheHeader, cdnAnswers, pageAsks, withHeaders } = context
+  // a renderPage answer may hold the caller's context, so no shared cache may keep it
+  if (pageAsks.has(event)) return response
+  const cdnOnly = cdnAnswers.has(event)
+  if (!cdnOnly && !answeredByCache(event)) return response
+  if (request.method !== "GET" && request.method !== "HEAD") return response
+  const options = cacheOptions(rule, request) ?? sentControl(event, request)
+  if (!options || request.headers.has("authorization")) return response
+  if (response.status !== 304 || !answeredNotModified(event)) {
+    if (response.status < 200 || response.status > 299 || response.status === 206) return response
+  }
+  if (
+    response.headers.has("set-cookie") ||
+    response.headers.has("cache-control") ||
+    sessionHeaderUse(event).sent.length
+  )
+    return response
+  if (/^\s*text\/event-stream/i.test(response.headers.get("content-type") ?? "")) return response
+  // A CDN cannot see the key part a cacheVariant adds, and some ignore Vary on HTML
+  if (cacheVariantOf(event.context) !== undefined) return withHeaders(response, [["cache-control", "private"]])
+  const added: Array<[string, string]> = []
+  if (cdnOnly && runtime.name === "netlify") {
+    added.push(
+      ["cache-control", "public, max-age=0, must-revalidate"],
+      [
+        cdnCacheHeader ?? "netlify-cdn-cache-control",
+        `public, durable, s-maxage=${options.maxAge}, stale-while-revalidate=31536000`,
+      ],
+    )
+  } else {
+    const swr = options.swr ?? true
+    const life: CacheLife | undefined = answerLife(event)
+    const clientMaxAge = life ? life[2] : options.clientMaxAge
+    const staleMaxAge = life?.[1] ?? options.staleMaxAge ?? 31536000
+    const rescued = answerRescued(event)
+    const value = `public, ${clientMaxAge === null || clientMaxAge === undefined ? "" : `max-age=${rescued ? 0 : clientMaxAge}, `}s-maxage=${rescued ? 0 : (life?.[0] ?? options.maxAge)}${swr ? `, stale-while-revalidate=${staleMaxAge}` : ""}${options.staleIfError === undefined ? "" : `, stale-if-error=${options.staleIfError}`}`
+    added.push(["cache-control", value])
+    if (cdnCacheHeader) added.push([cdnCacheHeader, value])
+  }
+  const { varies, allowCookies } = options as { varies?: string[]; allowCookies?: string[] }
+  const vary = [...(varies ?? []), ...(allowCookies ? ["Cookie"] : [])]
+  if (vary.length) {
+    const existing = response.headers.get("vary")
+    added.push(["vary", [...(existing ? [existing] : []), ...vary].join(", ")])
+  }
+  return withHeaders(response, added)
+}
+
+/** A shared cached answer carries its entry's tags in the CDN tag header; a `private` or `no-store` one carries none. */
+export function withCdnTags(context: CdnContext, response: Response, event: HamurEvent, request: Request): Response {
+  const { runtime, cdnTagHeader, cutTagRoutes, log, withHeaders, routeOf } = context
+  if (!cdnTagHeader) return response
+  const tags = answerTags(event)
+  if (!tags?.length || /(^|[\s,])(private|no-store)([\s,=]|$)/i.test(response.headers.get("cache-control") ?? ""))
+    return response
+  const { value, cut, limit } = cdnTagValue(tags, runtime.name)
+  if (cut) {
+    const route = routeOf(request) ?? appPath(event)
+    if (!cutTagRoutes.has(route)) {
+      cutTagRoutes.add(route)
+      log.hamur.warn(
+        diagnostic(
+          "HAMUR_W2024",
+          `Cache tags of ${appPath(event)} pass the ${runtime.name} limit of ${limit}; the last ${cut} are not sent`,
+        ),
+      )
+    }
+  }
+  return value ? withHeaders(response, [[cdnTagHeader, value]]) : response
+}
