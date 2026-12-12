@@ -1,6 +1,6 @@
 import { isPlainObject, merge } from "../shared/merge.ts"
 import type { HamurConfig } from "./types.ts"
-import { show } from "./validate.ts"
+import { show } from "./checks.ts"
 
 const KINDS = ["$development", "$production", "$test"] as const
 const FIXED_KEYS = ["rootDir", "extends", "dev"] as const
