@@ -74,8 +74,7 @@ describe("error pages", () => {
   test("with site.url, an error page writes no canonical or hreflang, and a page that renders still does", async () => {
     const withSite = await buildFixture("i18n-server", {
       config: { site: { url: "https://example.com" } } as FixtureOptions["config"],
-      prepare: (root) =>
-        writeFile(join(root, "app/pages/_not-found.ts"), `export default () => "<h1>Gone</h1>"\n`),
+      prepare: (root) => writeFile(join(root, "app/pages/_not-found.ts"), `export default () => "<h1>Gone</h1>"\n`),
     })
     try {
       for (const path of ["/fr/boom", "/fr/nope", "/fr/blog"]) {
