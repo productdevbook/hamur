@@ -95,7 +95,7 @@ export function sectionProblems(
 
 const LINK_PROTOCOL = /^[a-z][a-z\d+.-]*$/
 const TAG_NAME = /^[a-z][a-z\d-]*$/
-const NOT_AN_APP_ROOT = new Set([
+const NOT_AN_APP_ROOT = /* @__PURE__ */ new Set([
   "area",
   "base",
   "br",
@@ -157,42 +157,42 @@ function transitionProblems(value: unknown, path: string, problems: string[]): v
 
 /** The `app` section. */
 export const APP_CONFIG = {
-  baseURL: key<string>({
+  baseURL: /* @__PURE__ */ key<string>({
     default: "/",
     check(value, path, problems) {
       if (typeof value !== "string" || /^[a-z][a-z\d+.-]*:|^\/\/|[?#]/i.test(value))
         problems.push(`${path} must be a path such as "/docs/" (got ${show(value)})`)
     },
   }),
-  buildAssetsDir: key<string>({
+  buildAssetsDir: /* @__PURE__ */ key<string>({
     default: "/_hamur/",
     check(value, path, problems) {
       if (typeof value !== "string") problems.push(`${path} must be a path such as "/_hamur/" (got ${show(value)})`)
     },
   }),
   /** The origin and path every URL under `buildAssetsDir` starts with in a build; `HAMUR_APP_CDN_URL` replaces it at server start. The resolved config holds it ending in `/`, `""` without a CDN. */
-  cdnURL: key<string>({
+  cdnURL: /* @__PURE__ */ key<string>({
     default: "",
     check(value, path, problems) {
       if (value !== "" && cdnURLOf(value) === undefined) problems.push(cdnURLError(path, value))
     },
   }),
   /** The public origin, scheme, host and optional port; `HAMUR_ORIGIN` replaces it at server start. The resolved config holds it as written; the server normalises it at start. */
-  origin: key<string>({
+  origin: /* @__PURE__ */ key<string>({
     optional: true,
     check(value, path, problems) {
       if (siteOrigin(value) === undefined) problems.push(originError(path, value))
     },
   }),
-  head: key<ConfigHead>({
+  head: /* @__PURE__ */ key<ConfigHead>({
     default: {
       meta: [{ charset: "utf-8" }, { name: "viewport", content: "width=device-width, initial-scale=1" }],
     },
   }),
   /** The id of the app root element; default `__<appId>`. */
-  rootId: key<string>({ default: "__hamur" }),
+  rootId: /* @__PURE__ */ key<string>({ default: "__hamur" }),
   /** The tag of the app root element. */
-  rootTag: key<string>({
+  rootTag: /* @__PURE__ */ key<string>({
     default: "div",
     check(value, path, problems) {
       if (!(typeof value === "string" && TAG_NAME.test(value)))
@@ -201,12 +201,12 @@ export const APP_CONFIG = {
     },
   }),
   /** More attributes of the root element, written after `id` and escaped. */
-  rootAttrs: key<Record<string, string>>({
+  rootAttrs: /* @__PURE__ */ key<Record<string, string>>({
     default: {},
     check: (value, path, problems) => attributesProblems(path, value, "app.rootId", problems),
   }),
   /** A file path from `rootDir` for the SPA loading template, or `false` to ignore `app/spa-loading-template.html`. */
-  spaLoadingTemplate: key<string | false>({
+  spaLoadingTemplate: /* @__PURE__ */ key<string | false>({
     optional: true,
     check(value, path, problems) {
       if (value !== false && !(typeof value === "string" && value.length > 0))
@@ -214,7 +214,7 @@ export const APP_CONFIG = {
     },
   }),
   /** The element that wraps the template and where it goes. In the resolved config `html` is the whole loader element, `""` without a template. */
-  spaLoader: key<
+  spaLoader: /* @__PURE__ */ key<
     { tag?: string; attrs?: Record<string, string>; location?: "body" | "within" },
     { tag: string; attrs: Record<string, string>; location: "body" | "within"; html: string }
   >({
@@ -232,7 +232,7 @@ export const APP_CONFIG = {
     },
   }),
   /** Specifier to URL for modules hosted elsewhere; merged into every document's import map, and `import()` of a key stays external in every build. */
-  importMap: key<Record<string, string>>({
+  importMap: /* @__PURE__ */ key<Record<string, string>>({
     default: {},
     check(value, path, problems, config) {
       if (!isObject(value)) return void problems.push(`${path} must be an object of strings (got ${show(value)})`)
@@ -254,17 +254,17 @@ export const APP_CONFIG = {
     },
   }),
   /** `"strict"` makes the slash significant: `/about/` is a 404 where `/about` is a page. */
-  trailingSlash: oneOf(TRAILING_SLASH, "ignore"),
+  trailingSlash: /* @__PURE__ */ oneOf(TRAILING_SLASH, "ignore"),
   /** `false` matches the static text of page paths in any case and answers 301 to the lower-case path; default `true`. */
-  caseSensitive: flag(true),
+  caseSensitive: /* @__PURE__ */ flag(true),
   /** `"hash"` keeps the app path in `location.hash` (`#/about`) and needs `ssr: false`; default `"browser"`. */
-  history: oneOf(["browser", "hash"], "browser"),
+  history: /* @__PURE__ */ oneOf(["browser", "hash"], "browser"),
   /** `"lazy"` ships only the root and the pages under a dynamic first segment in the client entry, the rest as route manifest files per first segment; default `"initial"`. */
-  routeDiscovery: oneOf(["initial", "lazy"], "initial"),
+  routeDiscovery: /* @__PURE__ */ oneOf(["initial", "lazy"], "initial"),
   /** What answers a URL no page matches: `app/pages/_not-found.<ext>` (`"root"`), or first the not-found component of the deepest parent page whose path is a prefix (`"fuzzy"`). */
-  notFoundMode: oneOf(["root", "fuzzy"], "root"),
+  notFoundMode: /* @__PURE__ */ oneOf(["root", "fuzzy"], "root"),
   /** The URL schemes, without `:`, a `Link`, `navigate()` or `redirect()` target may carry. */
-  linkProtocols: key<string[]>({
+  linkProtocols: /* @__PURE__ */ key<string[]>({
     default: ["http", "https", "mailto", "tel", "sms"],
     check(value, path, problems) {
       const bad = Array.isArray(value)
@@ -274,7 +274,7 @@ export const APP_CONFIG = {
     },
   }),
   /** Id of the element the document writes after the app root for server-rendered teleports. */
-  teleportId: key<string>({
+  teleportId: /* @__PURE__ */ key<string>({
     default: "teleports",
     check(value, path, problems) {
       if (!(typeof value === "string" && value.length > 0))
@@ -282,7 +282,7 @@ export const APP_CONFIG = {
     },
   }),
   /** Tag of that element. */
-  teleportTag: key<string>({
+  teleportTag: /* @__PURE__ */ key<string>({
     default: "div",
     check(value, path, problems) {
       if (!(typeof value === "string" && TAG_NAME.test(value)))
@@ -290,19 +290,19 @@ export const APP_CONFIG = {
     },
   }),
   /** Extra attributes of that element. */
-  teleportAttrs: key<Record<string, string>>({
+  teleportAttrs: /* @__PURE__ */ key<Record<string, string>>({
     default: {},
     check: (value, path, problems) => attributesProblems(path, value, "app.teleportId", problems),
   }),
   /** `false` makes every page of an html app script-free and skips the client build. */
-  scripts: key<boolean>({
+  scripts: /* @__PURE__ */ key<boolean>({
     default: true,
     check(value, path, problems) {
       if (typeof value !== "boolean") problems.push(`${path} must be true or false (got ${show(value)})`)
     },
   }),
   /** `crossorigin` on the tags that load Hamur's own scripts and stylesheets; default `false`, `"anonymous"` with `build.sri`. */
-  crossOrigin: key<"anonymous" | "use-credentials" | false>({
+  crossOrigin: /* @__PURE__ */ key<"anonymous" | "use-credentials" | false>({
     check(value, path, problems) {
       if (value !== false && !CROSS_ORIGIN.includes(value as string))
         problems.push(
@@ -311,18 +311,18 @@ export const APP_CONFIG = {
     },
   }),
   /** The client cookie jar follows the browser's `cookieStore` `change` event where it exists. */
-  cookieStore: flag(true),
+  cookieStore: /* @__PURE__ */ flag(true),
   /** A prefetch that ran the target's loads adds the `link rel="preload"` of their `head` exports as `rel="prefetch"`; default `false`. */
-  prefetchPreloadTags: flag(false),
+  prefetchPreloadTags: /* @__PURE__ */ flag(false),
   /** The web app manifest served at `<baseURL>manifest.webmanifest`; unset or `false` serves none. */
-  manifest: key<WebAppManifest | false>({
+  manifest: /* @__PURE__ */ key<WebAppManifest | false>({
     optional: true,
     check(value, path, problems) {
       if (value !== false && !isObject(value)) problems.push(`${path} must be an object or false (got ${show(value)})`)
     },
   }),
   /** The client loader-data cache. */
-  data: key<
+  data: /* @__PURE__ */ key<
     {
       staleTime?: number
       gcTime?: number
@@ -367,7 +367,7 @@ export const APP_CONFIG = {
     },
   }),
   /** `pending` of `useAsyncData` and `useFetch` is also true for an `idle` entry with no data. */
-  asyncData: key<{ pendingWhenIdle?: boolean }, { pendingWhenIdle: boolean }>({
+  asyncData: /* @__PURE__ */ key<{ pendingWhenIdle?: boolean }, { pendingWhenIdle: boolean }>({
     default: { pendingWhenIdle: false },
     check(value, path, problems) {
       if (!isObject(value))
@@ -378,11 +378,11 @@ export const APP_CONFIG = {
     },
   }),
   /** The class transition of every page swap; `meta.pageTransition` overrides. */
-  pageTransition: key<false | PageTransition>({ default: false, check: transitionProblems }),
+  pageTransition: /* @__PURE__ */ key<false | PageTransition>({ default: false, check: transitionProblems }),
   /** The class transition of a layout swap. */
-  layoutTransition: key<false | PageTransition>({ default: false, check: transitionProblems }),
+  layoutTransition: /* @__PURE__ */ key<false | PageTransition>({ default: false, check: transitionProblems }),
   /** Every client navigation runs inside `document.startViewTransition`; `"always"` ignores `prefers-reduced-motion`. */
-  viewTransition: key<ViewTransitionOption>({
+  viewTransition: /* @__PURE__ */ key<ViewTransitionOption>({
     default: false,
     check(value, path, problems) {
       if (typeof value === "boolean" || value === "always") return
@@ -398,7 +398,7 @@ export const APP_CONFIG = {
     },
   }),
   /** Pages keep their component instances when a navigation leaves them; `true` is `{ max: 10 }`, `max` the kept pages of the app; `meta.keepalive` overrides per page. */
-  keepalive: key<boolean | { max?: number }>({
+  keepalive: /* @__PURE__ */ key<boolean | { max?: number }>({
     default: false,
     check(value, path, problems) {
       if (typeof value === "boolean") return
@@ -408,7 +408,7 @@ export const APP_CONFIG = {
     },
   }),
   /** Ms a client navigation loads before `pending` turns true, and ms its commit waits after that while the pending state is shown (a pending component on screen, or `pending` read through `useNavigation()`; a Qwik app always counts); `meta.pendingMs` and `meta.pendingMinMs` of the target override. `focus` says where the keyboard goes after a navigation. `scrollKey` keys saved scroll positions by history entry or by pathname. `repaint` waits one frame before a click navigation starts. */
-  navigation: key<
+  navigation: /* @__PURE__ */ key<
     {
       pendingMs?: number
       pendingMinMs?: number
@@ -437,7 +437,7 @@ export const APP_CONFIG = {
     },
   }),
   /** How a production client finds an app update: ms between two fetches of the version file (`false` turns the interval and the visibility check off), and whether the next navigation after one is a full load. */
-  update: key<
+  update: /* @__PURE__ */ key<
     { pollInterval?: number | false; reloadOnNavigate?: boolean },
     { pollInterval: number | false; reloadOnNavigate: boolean }
   >({
@@ -456,11 +456,11 @@ export const APP_CONFIG = {
     },
   }),
   /** The default of `reloadApp`'s `persistState`, so Hamur's own reloads carry the app state over in `sessionStorage`; reading it back needs no key. */
-  restoreState: flag(false),
+  restoreState: /* @__PURE__ */ flag(false),
   /** What Hamur does after a chunk error: `"reload"` retries a navigation or start and then reloads, and checks for an app update after a lazy one; `"reload-immediate"` also reloads for a lazy one; `"manual"` reloads nothing and only calls `app:chunkError`. */
-  chunkErrors: oneOf(["reload", "reload-immediate", "manual"], "reload"),
+  chunkErrors: /* @__PURE__ */ oneOf(["reload", "reload-immediate", "manual"], "reload"),
   /** The route announcer region `#__hamur_announcer`; `false` creates none and announces nothing. */
-  routeAnnouncer: key<
+  routeAnnouncer: /* @__PURE__ */ key<
     false | { politeness?: "polite" | "assertive" | "off" },
     false | { politeness: "polite" | "assertive" | "off" }
   >({
@@ -476,7 +476,7 @@ export const APP_CONFIG = {
     },
   }),
   /** The defaults of every `Link` and `defineLink`; a prop wins. */
-  link: key<
+  link: /* @__PURE__ */ key<
     LinkDefaults,
     LinkDefaults & {
       activeClass: string
@@ -518,7 +518,7 @@ export const APP_CONFIG = {
     },
   }),
   /** One `<script type="speculationrules">` in every page document for the links the browser loads as documents; default `false`. */
-  speculationRules: key<false | SpeculationRules>({
+  speculationRules: /* @__PURE__ */ key<false | SpeculationRules>({
     default: false,
     check(value, path, problems) {
       if (value === false) return
@@ -539,7 +539,7 @@ export const APP_CONFIG = {
     },
   }),
   /** A request whose `user-agent` matches gets its page buffered, so late head tags land in `<head>`; default `HTML_LIMITED_BOTS` from `hamur/server`, `false` streams to every client. */
-  htmlLimitedBots: key<RegExp | false>({
+  htmlLimitedBots: /* @__PURE__ */ key<RegExp | false>({
     default: HTML_LIMITED_BOTS,
     check(value, path, problems) {
       if (value !== false && !(value instanceof RegExp))
@@ -551,7 +551,7 @@ export const APP_CONFIG = {
     },
   }),
   /** ms after which a deferred value of a page still pending is rejected with a 504 `Deferred value timed out`; it also caps a buffered render's wait; default `10000`. */
-  streamTimeout: key<number>({
+  streamTimeout: /* @__PURE__ */ key<number>({
     default: 10000,
     check(value, path, problems) {
       if (!(Number.isSafeInteger(value) && (value as number) > 0))
