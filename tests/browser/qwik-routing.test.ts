@@ -317,6 +317,24 @@ browserDescribe("qwik · routing", () => {
   )
 
   browserTest(
+    "once the resumed page is idle, it preloads the render closure of its route, its layout and the app root without an event",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/start")
+      await page.waitForLines(["Start page"])
+      const expected = (await renderClosure(page, ["start", "layout:default", "app:root"])).all
+      expect(expected.length).toBeGreaterThan(4)
+      await page.waitFor(
+        async () => expected.filter((url) => !page.requests.includes(url)),
+        (missing) => missing.length === 0,
+        "the idle page to preload the render closure of the page on screen",
+      )
+      expect(await page.evaluate<boolean>("Boolean(history.state?.hamurKey)")).toBe(false)
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest(
     "without a hover, the first click after the page resumed requests every render segment of the page and of the layout on screen in one round",
     target,
     async (page) => {

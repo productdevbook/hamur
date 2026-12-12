@@ -432,3 +432,67 @@ test("nothing is preloaded under saveData, a 2g effectiveType, prefers-reduced-d
   expect(idles).toEqual([])
   expect(appended).toEqual([])
 })
+
+/** A chunk graph module: `a` imports `b` statically, the route `guide` is `a`, whose render imports are in `c`, `layout:docs` is `d`, and the entry, last, renders `e`. */
+function graphFile(): string {
+  const file = join(dir, "graph.js")
+  writeFileSync(
+    file,
+    `export default ${JSON.stringify({
+      keys: ["a", "b", "c", "d", "e", "x", "entry"],
+      imports: [[1], [], [], [], [], [], []],
+      dynamic: {},
+      render: { "0": [2], "6": [4] },
+      routes: { guide: 0, "layout:docs": 3, other: 5 },
+      files: ["fa", "fb", "fc", "fd", "fe", "fx", "fentry"],
+      styles: [],
+      css: {},
+    })};\n`,
+  )
+  return pathToFileURL(file).href
+}
+
+const render = (keys: unknown) => {
+  ;(doc as unknown as { currentScript: unknown }).currentScript = {
+    nonce: "n0nce",
+    getAttribute: (name: string) => (name === "data-hamur-render" ? JSON.stringify(keys) : null),
+  }
+}
+
+test("with the graph's URL, the idle preload links each chunk the script's render keys reach through static and render imports, never the entry's own", async () => {
+  const graph = graphFile()
+  const folder = graph.slice(0, graph.lastIndexOf("/") + 1)
+  render(["guide", "layout:docs", "app:root"])
+  startTrigger(NAME, entry().url, "/docs/", null, FILES.slice(0, 1), undefined, graph)
+  load()
+  idles[0]!.run()
+  expect(appended.map((link) => link.href)).toEqual(["http://localhost/_hamur/e.js"])
+  while (appended.length < 6) await Bun.sleep(1)
+  expect(
+    appended
+      .slice(1)
+      .map((link) => link.href.slice(folder.length))
+      .sort(),
+  ).toEqual(["fa.js", "fb.js", "fc.js", "fd.js", "fe.js"])
+  expect(appended.every((link) => link.rel === "modulepreload" && link.nonce === "n0nce")).toBe(true)
+})
+
+test("the render walk links nothing without render keys", async () => {
+  startTrigger(NAME, entry().url, "/docs/", null, FILES.slice(0, 1), undefined, graphFile())
+  load()
+  idles[0]!.run()
+  await Bun.sleep(20)
+  expect(appended.map((link) => link.href)).toEqual(["http://localhost/_hamur/e.js"])
+})
+
+test("the render walk links nothing once a hover began the start while the graph loaded", async () => {
+  render(["guide"])
+  const { url, settle } = entry()
+  startTrigger(NAME, url, "/docs/", null, FILES.slice(0, 1), undefined, graphFile())
+  load()
+  idles[0]!.run()
+  fire("pointerover", anchor("/docs/guide"))
+  await finish(settle, startOf())
+  await Bun.sleep(20)
+  expect(appended.map((link) => link.href)).toEqual(["http://localhost/_hamur/e.js"])
+})

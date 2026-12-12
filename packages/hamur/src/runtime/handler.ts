@@ -253,6 +253,7 @@ import { cdnTagValue, implicitTags } from "../server/cache-tag.ts"
 import { answerCors, corsHeaders, corsPlan } from "../server/cors.ts"
 import { createNonce, requestNonce } from "../server/csp.ts"
 import { cspHash, type CrossOrigin } from "../shared/csp.ts"
+import { layoutRenderKey, ROOT_RENDER_KEY } from "../shared/render-keys.ts"
 import type { PubsubConfig, ResolvedCsp } from "../config/types.ts"
 import {
   cspHeaderName,
@@ -1524,6 +1525,7 @@ export function createAppHandler({
       rootId,
       prefetchURLs.map((url) => (buildIntegrity?.[url] ? { url, integrity: buildIntegrity[url] } : { url })),
       crossOrigin,
+      prefetchURLs.length ? graphURL : undefined,
     )
   let triggerHash: Promise<string> | undefined
   const speculation = speculationRules
@@ -2055,6 +2057,11 @@ export function createAppHandler({
         )
     }
     const layout = layoutName(meta, layouts)
+    const renderKeys = [
+      ...chain.map((record) => record.name),
+      ...(layout === undefined ? [] : [layoutRenderKey(layout)]),
+      ROOT_RENDER_KEY,
+    ]
     const template = documentTemplateOf(meta.document)
     if (building && template && !/^\s*<\/body\s*>/i.test(template.end)) {
       building.refused = `${url.pathname} uses document "${String(meta.document)}", whose body marker is not followed by </body>; the holes of a shell stream after it, as children of <body>`
@@ -2606,7 +2613,9 @@ export function createAppHandler({
                   written,
                 ),
                 envScript(env, nonce, taintCheck(event, dev), appId),
-                triggered ? startTriggerScript(triggered, nonce) : entryScript(manifest.entry, nonce, subresources),
+                triggered
+                  ? startTriggerScript(triggered, nonce, renderKeys)
+                  : entryScript(manifest.entry, nonce, subresources),
                 ...documentHead.bodyClose,
               ],
         ...(nonce ? { nonce } : {}),

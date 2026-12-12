@@ -1,3 +1,5 @@
+import type { ChunkGraph } from "./preload.ts"
+
 /** A held click and the absolute URL of its link, as `HeldClicks.stop()` returns it. */
 interface Held {
   click: MouseEvent
@@ -22,8 +24,10 @@ export interface StartFunction {
  * (`decideIntercept` without the page probe), with `rootId` only inside that root. A click is decided at `window` in the
  * bubble phase, after the app's handlers on the document and on `window` ran. After `load`, once the browser is idle, it adds a
  * `modulepreload` for each of `prefetch` the document does not link yet, with `crossOrigin`, its `integrity` and the script's nonce,
- * unless the start began or the reader saves data (`canAutoPrefetch`'s rule). The build writes this function's text, minified, into the
- * document; it reads nothing outside itself.
+ * unless the start began or the reader saves data (`canAutoPrefetch`'s rule). With `graph`, the chunk graph's URL, it then imports the
+ * graph and adds one for each chunk the render keys in the script's `data-hamur-render` (a JSON array) reach through static and render
+ * imports, as `__hamur_render` walks them: the page on screen's levels, which its first navigation renders again. The build writes this
+ * function's text, minified, into the document; it reads nothing outside itself.
  */
 export function startTrigger(
   name: string,
@@ -32,6 +36,7 @@ export function startTrigger(
   rootId?: string | null,
   prefetch: PrefetchFile[] = [],
   crossOrigin?: string,
+  graph?: string,
 ): void {
   const types = ["pointerover", "focusin", "click"]
   const base = baseURL.replace(/\/+$/, "")
@@ -123,23 +128,52 @@ export function startTrigger(
     (typeof matchMedia === "function" && matchMedia("(prefers-reduced-data: reduce)").matches)
   )
     return
-  const nonce = document.currentScript?.nonce
+  const script = document.currentScript
+  const nonce = script?.nonce
+  let keys: string[] = []
+  try {
+    const listed: unknown = JSON.parse(script?.getAttribute?.("data-hamur-render") ?? "[]")
+    if (Array.isArray(listed)) keys = listed.filter((key): key is string => typeof key === "string")
+  } catch {}
   const preload = () => {
     if (started) return
     const linked = new Set(
       Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]'), (link) => link.href),
     )
-    for (const file of prefetch) {
+    const add = ({ url, integrity }: PrefetchFile) => {
       const link = document.createElement("link")
       link.rel = "modulepreload"
-      link.href = file.url
-      if (linked.has(link.href)) continue
+      link.href = url
+      if (linked.has(link.href)) return
       linked.add(link.href)
       if (crossOrigin) link.setAttribute("crossorigin", crossOrigin)
-      if (file.integrity) link.integrity = file.integrity
+      if (integrity) link.integrity = integrity
       if (nonce) link.nonce = nonce
       document.head.appendChild(link)
     }
+    for (const file of prefetch) add(file)
+    if (!graph || !keys.length) return
+    import(graph).then(
+      ({ default: chunks }: { default: ChunkGraph }) => {
+        if (started) return
+        const { render = {}, routes = {} } = chunks
+        const mark = graph.indexOf("?")
+        const query = mark < 0 ? "" : graph.slice(mark)
+        const path = mark < 0 ? graph : graph.slice(0, mark)
+        const folder = path.slice(0, path.lastIndexOf("/") + 1)
+        const seen = new Set<number>()
+        const stack = chunks.keys.at(-1) === "entry" ? [chunks.keys.length - 1] : []
+        for (const key of keys) if (Object.hasOwn(routes, key)) stack.push(routes[key]!)
+        while (stack.length) {
+          const at = stack.pop()!
+          if (seen.has(at)) continue
+          seen.add(at)
+          if (chunks.keys[at] !== "entry") add({ url: `${folder}${chunks.files[at]}.js${query}` })
+          stack.push(...(chunks.imports[at] ?? []), ...(render[String(at)] ?? []))
+        }
+      },
+      () => {},
+    )
   }
   const idle = () => {
     if (typeof requestIdleCallback === "function") requestIdleCallback(preload, { timeout: 3000 })
