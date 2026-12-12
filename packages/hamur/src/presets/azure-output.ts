@@ -6,7 +6,7 @@ import { buildLogger } from "../log/index.ts"
 import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "../runtime/csp.ts"
 import { hasConstraint, ruleSegments, sortRouteRules } from "../shared/route-rules.ts"
 import { checkPlatformServed, rateLimitInMemory } from "./access-rules.ts"
-import { IMMUTABLE, redirectOf, removedHeaderWarnings, ruleHeaders } from "./output.ts"
+import { IMMUTABLE, redirectOf, removedHeaderWarnings, ruleHeaders } from "./vercel-output.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const SWA_FILE = "staticwebapp.config.json"

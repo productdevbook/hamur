@@ -288,7 +288,6 @@ const emojiPicker = [
   '<EmojiPicker /> > data > shows the Loading part and data-loading while a function loads, then the grid',
   '<EmojiPicker /> > search > shows the Empty part and data-empty when nothing matches',
   '<EmojiPicker /> > search > clears the search with the clear button and focuses the search',
-  '<EmojiPicker /> > keyboard navigation > moves by pages with Page Down and Page Up',
 ]
 
 export const pickersDivergences = [

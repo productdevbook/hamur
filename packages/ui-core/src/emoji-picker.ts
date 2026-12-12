@@ -252,8 +252,9 @@ export interface SearchEmojiOptions {
 }
 
 /**
- * The entries that match every word of `query` in their name, tags or shortcodes, in the data's
- * order. An empty query matches every entry.
+ * The entries in which every word of `query` starts a word of their name, tags or shortcodes, in
+ * the data's order. A query word written in a script without spaces (Han, Kana, Thai, Lao, Khmer,
+ * Myanmar and the like) matches anywhere in the text. An empty query matches every entry.
  */
 export function searchEmoji(
   data: Pick<EmojiData, 'emojis' | 'locale'>,
@@ -274,8 +275,24 @@ export function searchEmoji(
       [entry.name, ...(entry.tags ?? []), ...(entry.shortcodes ?? [])].join(' '),
       data.locale,
     )
-    return words.every((word) => haystack.includes(word))
+    return words.every((word) => matchesWord(haystack, word))
   })
+}
+
+const UNSPACED_SCRIPTS =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}\p{Script=Bopomofo}]/u
+const ENDS_IN_WORD_CHARACTER = /[\p{L}\p{N}]$/u
+
+function matchesWord(haystack: string, word: string) {
+  if (UNSPACED_SCRIPTS.test(word)) {
+    return haystack.includes(word)
+  }
+  for (let at = haystack.indexOf(word); at !== -1; at = haystack.indexOf(word, at + 1)) {
+    if (at === 0 || !ENDS_IN_WORD_CHARACTER.test(haystack.slice(0, at))) {
+      return true
+    }
+  }
+  return false
 }
 
 /** The recent list with `value` moved to the front, without duplicates, cut to `limit`. */
@@ -812,7 +829,7 @@ export function getEmojiPickerWindow(options: {
   }
   const result: EmojiPickerGroup[] = []
   let before = 0
-  let after = 0
+  let gap = 0
   model.groups.forEach((group, groupIndex) => {
     const own: number[] = []
     entries.forEach((entry, index) => {
@@ -825,9 +842,14 @@ export function getEmojiPickerWindow(options: {
       if (result.length === 0) {
         before += groupHeight
       } else {
-        after += groupHeight
+        gap += groupHeight
       }
       return
+    }
+    if (gap > 0) {
+      const rows = result[result.length - 1]!.rows
+      rows[rows.length - 1]!.after! += gap
+      gap = 0
     }
     const first = Math.min(...own)
     const last = Math.max(...own)
@@ -836,7 +858,7 @@ export function getEmojiPickerWindow(options: {
     rows[rows.length - 1]!.after = (group.rows.length - 1 - last) * rowHeight
     result.push({ ...group, rows })
   })
-  return { groups: result, before, after, total }
+  return { groups: result, before, after: gap, total }
 }
 
 // ---------------------------------------------------------------------------------------------

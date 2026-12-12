@@ -5,7 +5,42 @@ import { tmpdir } from "node:os"
 import { join, relative } from "node:path"
 import { createOutput, type Io } from "./output.ts"
 import { detectReader, type OutputFormat } from "./reader.ts"
-import { readErrorLine, report, type TypecheckResult } from "./typecheck.ts"
+import { queryWarnings, readErrorLine, report, type TypecheckResult } from "./typecheck.ts"
+
+describe("queryWarnings", () => {
+  const text = [
+    "// 2 queries checked, 1 skipped",
+    "declare function check<Named, Read>(): void",
+    "// skipped server/a.ts:3:9: a subquery in the from clause",
+    "// server/todos.ts:41:30",
+    '// the query does not select done, which Row<"todos"> names',
+    "// the query selects total, which the named row does not have",
+    'check<Row<"todos">, { id: number; total: number }>()',
+    "// server/todos.ts:50:12",
+    'check<Row<"todos">, { id: number }>()',
+  ].join("\n")
+
+  test("the place the comment above the call names, a warning for each message line under it", () => {
+    expect(queryWarnings(text, 7, "/app")).toMatchObject([
+      {
+        severity: "warning",
+        code: "HAMUR_W1360",
+        file: "server/todos.ts",
+        line: 41,
+        column: 30,
+        message: 'the query does not select done, which Row<"todos"> names',
+      },
+      { code: "HAMUR_W1360", line: 41, message: "the query selects total, which the named row does not have" },
+    ])
+  })
+
+  test("a call with no message line says the row differs; a line that is no call has no place", () => {
+    expect(queryWarnings(text, 9, "/app")).toMatchObject([
+      { line: 50, column: 12, message: "the row the query returns differs from the type it names" },
+    ])
+    expect(queryWarnings(text, 2, "/app")).toEqual([])
+  })
+})
 
 describe("readErrorLine", () => {
   test("tsc and vue-tsc: file, line, column, code and message", () => {

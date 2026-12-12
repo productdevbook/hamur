@@ -24,7 +24,7 @@ import { diagnostic } from "../../shared/diagnostic-link.ts"
 import { compatibleRange, isFrameworkPackage } from "../../shared/packages.ts"
 import { checkPlan, planDiff, planFixes, uncommitted, writePlan } from "../migrate/engine.ts"
 import { fixes } from "../migrate/deprecations.ts"
-import { CliError, type Command, type CommandContext } from "../types.ts"
+import { CliError, defineCommand, type CommandContext } from "../types.ts"
 import { removeTree } from "./cleanup.ts"
 import { liveDevLock } from "../../dev/lock.ts"
 import { hasAgentsBlock } from "../agents.ts"
@@ -55,7 +55,17 @@ async function agentsStep(rootDir: string): Promise<string> {
 }
 
 /** `hamur upgrade --fix`. */
-async function fix({ root, values, config: flags, out }: CommandContext): Promise<number> {
+const upgradeOptions = {
+  to: { type: "string" },
+  major: { type: "boolean" },
+  "dry-run": { type: "boolean" },
+  "no-install": { type: "boolean" },
+  fix: { type: "boolean" },
+  force: { type: "boolean" },
+  debug: { type: "boolean" },
+} as const
+
+async function fix({ root, values, config: flags, out }: CommandContext<typeof upgradeOptions>): Promise<number> {
   if (values.to !== undefined || values.major === true || values["no-install"] === true) {
     throw new CliError(
       "HAMUR_E0214",
@@ -112,22 +122,14 @@ async function fix({ root, values, config: flags, out }: CommandContext): Promis
   return 0
 }
 
-export const upgrade: Command = {
+export const upgrade = defineCommand({
   name: "upgrade",
   summary: "Move hamur to a version, and each @hamur/* package to its newest version that accepts it",
   usage:
     "hamur upgrade [root] [--to <version|latest|next>] [--major] [--dry-run] [--no-install] [--fix] [--force] [--debug]",
   positional: "root",
   loadsConfig: true,
-  options: {
-    to: { type: "string" },
-    major: { type: "boolean" },
-    "dry-run": { type: "boolean" },
-    "no-install": { type: "boolean" },
-    fix: { type: "boolean" },
-    force: { type: "boolean" },
-    debug: { type: "boolean" },
-  },
+  options: upgradeOptions,
   async run(context) {
     const { root, values, out } = context
     if (values.force === true && values.fix !== true) throw new CliError("HAMUR_E0216", "--force needs --fix")
@@ -352,4 +354,4 @@ export const upgrade: Command = {
     out.line("Then run hamur upgrade --fix to rewrite uses of deprecated APIs")
     return 0
   },
-}
+})

@@ -3,7 +3,7 @@ import { DETECTION, getPreset, PRESETS, runtimeName, type Preset } from "./index
 
 // The hand lists the preset traits replaced, frozen as the code had them; `runtime` lists were tested against `runtimeName`, `name` lists against the preset name.
 const OLD = {
-  /** build/modules.ts: no `await handler.ready()` at load, by name. */
+  /** build/modules/server-entry.ts: no `await handler.ready()` at load, by name. */
   SERVERLESS_PRESETS: {
     by: "name",
     names: [
@@ -56,13 +56,13 @@ const OLD = {
       "stormkit",
     ],
   },
-  /** build/modules.ts: `tasks.runOnStart` written into the server entry. */
+  /** build/modules/server-entry.ts: `tasks.runOnStart` written into the server entry. */
   START_PRESETS: { by: "runtime", names: ["bun", "node", "static", "aws-amplify"] },
   /** build/env.ts: a bad env at start exits 1. */
   EXIT_PRESETS: { by: "runtime", names: ["bun", "node", "vercel", "netlify", "aws-amplify"] },
-  /** build/modules.ts: the default log sink writes lines. */
+  /** build/modules/server-entry.ts: the default log sink writes lines. */
   LINE_SINK_PRESETS: { by: "runtime", names: ["bun", "node", "vercel", "netlify", "aws-amplify"] },
-  /** build/modules.ts: `#hamur/asset-reader` imported. */
+  /** build/modules/server-entry.ts: `#hamur/asset-reader` imported. */
   FILE_READER_PRESETS: { by: "runtime", names: ["bun", "node", "static", "aws-amplify"] },
   /** presets/index.ts `checkPreset`: `tasks.runOnStart` refused because a function has no server start, by name. */
   RUN_ON_START_FUNCTION: {

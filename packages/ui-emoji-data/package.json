@@ -1,6 +1,6 @@
 {
   "name": "@hamur/emoji-data",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Emoji names, keywords, groups and skin tones per locale, generated from Unicode emoji-test.txt and the CLDR annotations.",
   "license": "MIT AND Unicode-3.0",
   "keywords": [

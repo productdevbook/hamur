@@ -1,6 +1,7 @@
 import { logLine, type WireLogRecord } from "../log/wire.ts"
 import { logClient } from "../app/client-log.ts"
 import { appGlobal } from "../shared/app-id.ts"
+import { followHotUpdates } from "./hot-updates.ts"
 import { diagnosticURL } from "../shared/diagnostic-link.ts"
 import type { DiagnosticCode } from "../shared/diagnostics.ts"
 import { escapeHtml } from "../shared/escape.ts"
@@ -334,6 +335,34 @@ async function send(message: string, stack: string, code?: string): Promise<void
 }
 
 /**
+ * The listeners of `bun:beforeUpdate` and `bun:afterUpdate` that reload the page on the first hot update after a runtime
+ * error, like Bun, and close the overlay after one. An update that changes nothing is neither (see `followHotUpdates`),
+ * or the update an edit made would be undone by the one that follows it. `stop` leaves Bun's function as it was.
+ */
+export function followUpdates(
+  hook: OverlayHook,
+  reload: () => void,
+  close: () => void,
+): { before(): void; after(): void; stop(): void } {
+  const updates = followHotUpdates()
+  let started = 0
+  let closed = 0
+  return {
+    before() {
+      if (updates.idle()) return
+      started++
+      if (hook.failed) reload()
+    },
+    after() {
+      if (started === closed) return
+      closed = started
+      close()
+    },
+    stop: updates.stop,
+  }
+}
+
+/**
  * Dev only: shows the runtime errors the hook script takes over the app, and closes the overlay after the next
  * hot update; like Bun, the first hot update after a runtime error reloads the page. With `editor`, the open-in-editor
  * route, its file and stack frames open in the editor.
@@ -348,12 +377,14 @@ export function installOverlay(editor?: string): () => void {
   if (workers)
     workers.onmessage = ({ data }: MessageEvent<{ message?: unknown; stack?: unknown } | null>) =>
       void send(String(data?.message ?? "Error"), String(data?.stack ?? ""))
+  const updates = followUpdates(hook, () => location.reload(), close)
   if (import.meta.hot) {
-    import.meta.hot.on("bun:beforeUpdate", () => hook.failed && location.reload())
-    import.meta.hot.on("bun:afterUpdate", close)
+    import.meta.hot.on("bun:beforeUpdate", updates.before)
+    import.meta.hot.on("bun:afterUpdate", updates.after)
   }
   return () => {
     hook.report = undefined
     workers?.close()
+    updates.stop()
   }
 }

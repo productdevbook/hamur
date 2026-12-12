@@ -1225,7 +1225,7 @@ export async function scanPages({
       : undefined
     if (keyedParam !== undefined)
       throw new ScanError(
-        "HAMUR_E1360",
+        "HAMUR_E1361",
         `${slashPath(rootDir ? relative(rootDir, page.loader!) : page.loader!)}: "${keyedParam}" is a param of ${page.path} and a key of searchKeys; entries cannot list it as a query`,
       )
     const record: RouteRecord = {

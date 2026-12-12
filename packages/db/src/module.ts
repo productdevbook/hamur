@@ -3,7 +3,7 @@ import { setupConnections } from "./build/connections.ts"
 import { setupFactories } from "./build/factories.ts"
 import { setupMigrations } from "./build/migrations.ts"
 import { setupQueue } from "./build/queue.ts"
-import { setupTypes } from "./build/types.ts"
+import { setupQueryCheck, setupTypes } from "./build/types.ts"
 import { resolveOptions } from "./options.ts"
 import type { DbConfig, ResolvedDbOptions } from "./types.ts"
 
@@ -24,6 +24,7 @@ export default defineModule<DbConfig>({
     await setupMigrations(options, hamur)
     await setupQueue(options, hamur)
     setupTypes(options, hamur, dialects)
+    setupQueryCheck(options, hamur, dialects)
     setupFactories(options, hamur, dialects)
     resolvedOptions.set(hamur, options)
     addDevtoolsTab({

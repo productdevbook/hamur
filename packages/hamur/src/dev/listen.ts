@@ -27,14 +27,15 @@ const busy = () => Object.assign(new Error("EADDRINUSE"), { code: "EADDRINUSE" }
 
 /**
  * Calls `serve` with `port`. A busy explicit port (`--port`, `devServer.port`, `PORT`) is an error; a busy default port
- * moves up, at most 10 ports, and `log` names the port used.
+ * moves up, at most 10 ports, then takes a port from the operating system; `log` names the port used.
  */
-export function serveOnPort<T>(
+export function serveOnPort<T extends { port?: number }>(
   serve: (port: number) => T,
   options: { port: number; explicit: boolean; hostname?: string; log: (line: string) => void },
 ): T {
   const { port, explicit, hostname, log } = options
-  const last = explicit || port === 0 ? port : Math.min(port + FALLBACK_PORTS, 65535)
+  const fixed = explicit || port === 0
+  const last = fixed ? port : Math.min(port + FALLBACK_PORTS, 65535)
   for (let candidate = port; ; candidate++) {
     try {
       if (candidate !== 0 && inUse(candidate)) throw busy()
@@ -44,17 +45,24 @@ export function serveOnPort<T>(
     } catch (error) {
       const code = codeOf(error)
       if (code === "EADDRINUSE" && candidate < last) continue
-      if (code === "EADDRINUSE")
-        throw new ListenError(
-          last === port
-            ? `Port ${port} is in use; pick another with --port`
-            : `Ports ${port} to ${last} are in use; pick one with --port`,
-        )
+      if (code === "EADDRINUSE" && !fixed)
+        return serveOnFreePort(serve, `Ports ${port} – ${last} are in use; using `, log)
+      if (code === "EADDRINUSE") throw new ListenError(`Port ${port} is in use; pick another with --port`)
       if (code === "EACCES") throw new ListenError(`Cannot listen on port ${candidate}: permission denied`)
       if (code === "EADDRNOTAVAIL") throw new ListenError(`Cannot listen on ${hostname}: address not available`)
       throw error
     }
   }
+}
+
+function serveOnFreePort<T extends { port?: number }>(
+  serve: (port: number) => T,
+  prefix: string,
+  log: (line: string) => void,
+): T {
+  const server = serve(0)
+  log(`${prefix}${server.port}.`)
+  return server
 }
 
 export const isWildcardHost = (hostname: string | undefined) => hostname === "0.0.0.0" || hostname === "::"

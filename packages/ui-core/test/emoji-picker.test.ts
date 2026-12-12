@@ -12,6 +12,7 @@ import {
   getEmojiPickerLabels,
   getEmojiPickerModel,
   getEmojiPickerRowAriaProps,
+  getEmojiPickerRowOffset,
   getEmojiPickerStatusText,
   getEmojiPickerTarget,
   getEmojiPickerWindow,
@@ -46,6 +47,50 @@ describe('searchEmoji', () => {
 
   it('finds custom emoji by name and tags', () => {
     expect(searchEmoji(emojiFixture, 'bird')[0]!.id).toBe('party-parrot')
+  })
+
+  it('matches the start of a word, not any substring', () => {
+    const entry = (name: string, tags: string[] = [], shortcodes: string[] = []) => ({
+      emoji: name,
+      name,
+      tags,
+      shortcodes,
+      group: 'objects',
+      version: 1,
+    })
+    const data = {
+      locale: 'en',
+      emojis: [
+        entry('cat face', ['pet']),
+        entry('telephone', ['communication', 'location pin']),
+        entry('books', ['education']),
+        entry('grinning face', [], [':grinning:']),
+        entry('t-shirt'),
+      ],
+    }
+    expect(names(searchEmoji(data, 'cat'))).toEqual(['cat face'])
+    expect(names(searchEmoji(data, 'cation'))).toEqual([])
+    expect(names(searchEmoji(data, 'comm'))).toEqual(['telephone'])
+    expect(names(searchEmoji(data, 'pin cat'))).toEqual([])
+    expect(names(searchEmoji(data, 'grin'))).toEqual(['grinning face'])
+    expect(names(searchEmoji(data, 'shirt'))).toEqual(['t-shirt'])
+  })
+
+  it('keeps substring matching for a query written in a script without spaces', () => {
+    const entry = (name: string, tags: string[]) => ({
+      emoji: name,
+      name,
+      tags,
+      group: 'people',
+      version: 1,
+    })
+    const data = {
+      locale: 'ja',
+      emojis: [entry('にっこり笑う顔', []), entry('猫の顔', []), entry('ใบหน้ายิ้ม', ['ยิ้ม'])],
+    }
+    expect(names(searchEmoji(data, '笑う'))).toEqual(['にっこり笑う顔'])
+    expect(names(searchEmoji(data, 'の顔'))).toEqual(['猫の顔'])
+    expect(names(searchEmoji(data, 'หน้า'))).toEqual(['ใบหน้ายิ้ม'])
   })
 
   it('lets a filter replace the match', () => {
@@ -267,6 +312,26 @@ describe('getEmojiPickerWindow', () => {
   it('keeps a row alive that is far from the window', () => {
     const window = getEmojiPickerWindow({ model, offset: 0, viewport: 300, ...heights, keepRow: 120 })
     expect(window.groups.flatMap((group) => group.rows).some((row) => row.index === 120)).toBe(true)
+  })
+
+  it('places the rows of the window where they are when a kept row is groups away', () => {
+    const offset = getEmojiPickerRowOffset(model, 160, heights.rowHeight, heights.labelHeight)
+    const window = getEmojiPickerWindow({ model, offset, viewport: 300, ...heights, keepRow: 0 })
+    let top = window.before
+    const placed: [number, number][] = []
+    for (const group of window.groups) {
+      top += heights.labelHeight
+      for (const row of group.rows) {
+        top += row.before ?? 0
+        placed.push([row.index, top])
+        top += heights.rowHeight + (row.after ?? 0)
+      }
+    }
+    expect(placed.map(([index]) => index)).toContain(160)
+    for (const [index, at] of placed) {
+      expect(at).toBe(getEmojiPickerRowOffset(model, index, heights.rowHeight, heights.labelHeight))
+    }
+    expect(top + window.after).toBe(window.total)
   })
 })
 

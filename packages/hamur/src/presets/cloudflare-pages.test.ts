@@ -5,7 +5,7 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { selectPreset } from "./index.ts"
-import { pathGlob } from "./output.ts"
+import { pathGlob } from "./cloudflare-output.ts"
 import { globCovers, pagesRoutes, ROUTE_LENGTH, ROUTES_LIMIT } from "./pages-routes.ts"
 
 const config = (extra = "") => `export default { framework: "fake", preset: "cloudflare-pages"${extra} };`

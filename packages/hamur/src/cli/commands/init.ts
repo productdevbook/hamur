@@ -17,7 +17,7 @@ import {
 import { writeAgents } from "../agents.ts"
 import { FIRST_PARTY_MODULES, findFirstPartyModule } from "../modules.ts"
 import { confirm, multiselect, PromptCancel, select } from "../prompt.ts"
-import { CliError, type Command, type CommandContext } from "../types.ts"
+import { CliError, defineCommand, type CommandContext } from "../types.ts"
 import type { Output } from "../output.ts"
 import { registryURL } from "../upgrade.ts"
 import { addDependencies, addToModules, assertSupports, resolveTarget, type Target } from "./module.ts"
@@ -503,27 +503,29 @@ async function askQuestions(out: Output, known: Known): Promise<Settings> {
   return { framework, template, manager, install, gitInit, modules }
 }
 
-export const init: Command = {
+const initOptions = {
+  framework: { type: "string" },
+  template: { type: "string" },
+  "package-manager": { type: "string" },
+  install: { type: "boolean" },
+  "git-init": { type: "boolean" },
+  modules: { type: "string" },
+  force: { type: "boolean" },
+  debug: { type: "boolean" },
+} as const
+
+export const init = defineCommand({
   name: "init",
   summary: "Write a starter app",
   usage:
     "hamur init [dir] --framework <id> [--template <name|list|spec>] [--package-manager <bun|npm|pnpm|yarn>] [--install] [--git-init] [--modules <a,b>] [--force] [--debug]",
   positional: "dir",
-  options: {
-    framework: { type: "string" },
-    template: { type: "string" },
-    "package-manager": { type: "string" },
-    install: { type: "boolean" },
-    "git-init": { type: "boolean" },
-    modules: { type: "string" },
-    force: { type: "boolean" },
-    debug: { type: "boolean" },
-  },
+  options: initOptions,
   run: initWith,
-}
+})
 
 /** `init`, asking what `--framework` and the other flags leave open only of a person at a terminal. */
-export async function initWith({ root, values, out }: CommandContext): Promise<number | void> {
+export async function initWith({ root, values, out }: CommandContext<typeof initOptions>): Promise<number | void> {
   const template = typeof values.template === "string" ? values.template : "basic"
   if (template === "list") {
     for (const starter of starters)

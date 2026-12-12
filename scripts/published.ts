@@ -19,6 +19,7 @@ const CACHE = join(ROOT, "node_modules/.cache/hamur-published")
 const SHIPPED = ["src", "bin", "templates", "skills"]
 const INPUTS = ["bun.lock", "scripts/release.ts", "scripts/published.ts", "scripts/lib/source.ts"]
 const STALE_LOCK_MS = 15 * 60_000
+const WITH_TYPES = process.env.HAMUR_PUBLISHED_TYPES !== "0"
 
 type Json = Record<string, any>
 
@@ -32,6 +33,7 @@ function filesBelow(dir: string): string[] {
 /** A hash of everything the declarations and the published manifests are made from. */
 export function inputHash(root = ROOT): string {
   const hash = new Bun.CryptoHasher("sha1")
+  hash.update(WITH_TYPES ? "types" : "runtime")
   const add = (file: string) => {
     hash.update(file.slice(root.length))
     hash.update(readFileSync(file))
@@ -83,11 +85,11 @@ async function publishPackage(root: string, dir: string, out: string): Promise<v
   mkdirSync(out, { recursive: true })
   const { angularPartial, copySources, declarations, isScript, writeAngularFiles } = await import("./release.ts")
   const isCore = pkg.name === "hamur"
-  const angular = await angularPartial(dir, pkg)
+  const angular = WITH_TYPES ? await angularPartial(dir, pkg) : undefined
   if (angular) copySources(dir, out, isCore)
   for (const entry of SHIPPED)
     if (existsSync(join(dir, entry)) && !existsSync(join(out, entry))) symlinkSync(join(dir, entry), join(out, entry))
-  await declarations(root, dir, join(out, "dist"), isCore)
+  if (WITH_TYPES) await declarations(root, dir, join(out, "dist"), isCore)
   if (angular) writeAngularFiles(angular, dir, out)
   linkDependencies(dir, out)
   writeFileSync(
@@ -147,9 +149,10 @@ let built: Promise<string> | undefined
 
 /**
  * The `node_modules` folder of every package of `packages/` as it is published: each script export resolves its types to the
- * declarations the release emits and runs its source; an Angular package carries its partial compile. Built for the current
- * sources, keyed by their hash; a run started by this script reads the one it built from `HAMUR_PUBLISHED_MODULES`, so a test
- * that writes below `packages/` never makes another process build it again.
+ * declarations the release emits and runs its source; an Angular package carries its partial compile. With
+ * `HAMUR_PUBLISHED_TYPES=0` neither is made, for a run that only executes the packages and never type-checks an app. Built for
+ * the current sources, keyed by their hash; a run started by this script reads the one it built from `HAMUR_PUBLISHED_MODULES`, so
+ * a test that writes below `packages/` never makes another process build it again.
  */
 export function publishedModules(): Promise<string> {
   const pinned = process.env.HAMUR_PUBLISHED_MODULES

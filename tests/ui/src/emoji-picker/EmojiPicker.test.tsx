@@ -1,8 +1,8 @@
 import * as React from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { EmojiPicker } from '@base-ui/react/emoji-picker'
 import { DirectionProvider } from '@base-ui/react/direction-provider'
-import { createRenderer } from '#test-utils'
+import { createRenderer, isJSDOM } from '#test-utils'
 import { act, fireEvent, screen } from '@mui/internal-test-utils'
 import {
   Picker,
@@ -592,6 +592,39 @@ describe('<EmojiPicker />', () => {
       await settle()
       expect(document.activeElement).toHaveAttribute('aria-label', 'emoji 3-399')
       expect(rowElements().some((element) => element.getAttribute('aria-rowindex') === '200')).toBe(true)
+    })
+
+    it.skipIf(isJSDOM)('shows the group a category jumps to while an emoji groups away holds the tab stop', async () => {
+      const blocks = document.createElement('style')
+      blocks.textContent = ['viewport', 'list', 'group', 'group-label', 'row']
+        .map((part) => `[data-slot="emoji-picker-${part}"]`)
+        .join(',')
+        .concat('{display:block}')
+      document.head.append(blocks)
+      onTestFinished(() => blocks.remove())
+      const { user } = await render(
+        <Picker
+          rootProps={{ data: large, columns: 8, virtualized: true }}
+          viewportProps={boxed}
+          categories={['group-0', 'group-3']}
+          tones={false}
+        />,
+      )
+
+      await user.click(cells()[0])
+      await settle()
+      expect(cells()[0]).toHaveAttribute('tabindex', '0')
+      await user.click(category('group-3'))
+      await settle()
+      const box = viewport().getBoundingClientRect()
+      const shown = cells().filter((element) => {
+        const rect = element.getBoundingClientRect()
+        return rect.bottom > box.top && rect.top < box.bottom
+      })
+      expect(shown.length).toBeGreaterThan(0)
+      expect(shown.map((element) => element.getAttribute('aria-label')!.split('-')[0])).toEqual(
+        shown.map(() => 'emoji 3'),
+      )
     })
   })
 

@@ -1,4 +1,4 @@
-import { globsIntersect } from "./output.ts"
+import { globsIntersect } from "./cloudflare-output.ts"
 
 /** Cloudflare Pages allows this many `include` and `exclude` rules together in `_routes.json`, each at most `ROUTE_LENGTH` characters. */
 export const ROUTES_LIMIT = 100

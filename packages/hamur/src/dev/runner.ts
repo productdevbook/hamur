@@ -27,7 +27,9 @@ import {
 } from "../build/layers.ts"
 import { routeTableFile } from "../build/route-table.ts"
 import { fromRealPath } from "../build/paths.ts"
-import { REROUTE_FILES, ROUTER_OPTIONS_FILES, SEARCH_CODEC_FILES } from "../build/modules.ts"
+import { REROUTE_FILES } from "../build/modules/reroute.ts"
+import { ROUTER_OPTIONS_FILES } from "../build/modules/router-options.ts"
+import { SEARCH_CODEC_FILES } from "../build/modules/search-codec.ts"
 import { TRANSPORT_FILES } from "../build/transport.ts"
 import { typegen } from "../build/typegen.ts"
 import { compileAuthz, PolicyError } from "../build/authz.ts"
@@ -49,7 +51,7 @@ import { ConfigError, shownPath } from "../config/errors.ts"
 import { loadRedirects, redirectsFile } from "../config/redirects.ts"
 import { HamurError } from "../app/error.ts"
 import { moduleFiles, modulesFromJson } from "../kit/module.ts"
-import { kitState } from "../kit/context.ts"
+import { bindPlugins, kitState } from "../kit/context.ts"
 import {
   addBuildLogSink,
   buildLogger,
@@ -407,7 +409,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   ]
   ;(globalThis as Record<string, unknown>)[DEV_PLUGINS_KEY] = placedHooks(
     hamur,
-    [clientLoads.plugin, ...clientPlugins],
+    bindPlugins(hamur, [clientLoads.plugin, ...clientPlugins]),
     "client",
   )
   const webWorkers = createDevWorkers(hamur, clientPlugins)

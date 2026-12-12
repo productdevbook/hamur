@@ -18,8 +18,6 @@ import { setupMailDevtools } from "./devtools.ts"
 import { scanTemplates, styleWarnings, templatesModule, templateTypes, type MailTemplateFile } from "./templates.ts"
 
 const SERVER = "@hamur/mail/server"
-/** The transports this package has a file for under `src/transports/`. */
-const BUILT = new Set(["outbox", "smtp", "resend", "postmark", "sendgrid", "mailgun", "ses", "cloudflare"])
 /** The presets whose process keeps an SMTP connection between sends. */
 const REUSES = new Set(["bun", "node"])
 const WORKERS = new Set(["cloudflare", "cloudflare-pages"])
@@ -186,7 +184,7 @@ export function setupMail(options: ResolvedMailOptions, hamur: HamurContext): vo
       `export { deliverMail } from ${JSON.stringify(module.importPath(r.resolve("../server/deliver.ts")))};\n`,
   })
   const loaders = (module: VirtualModule) =>
-    transport && BUILT.has(transport.type)
+    transport
       ? `  ${JSON.stringify(transport.type)}: () => import(${JSON.stringify(module.importPath(r.resolve(`../transports/${transport.type}.ts`)))}),\n`
       : ""
   addTemplate({

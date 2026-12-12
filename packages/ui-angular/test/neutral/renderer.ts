@@ -63,6 +63,8 @@ export interface PartDef {
   /** Extra DOM properties the part reads as inputs under another name. */
   rename?: Record<string, string>
   validity?: boolean
+  /** On the server the part's inputs are applied before its children render, as in a template, so a host child reads the Root's state in the first pass. */
+  inputsFirst?: boolean
   /** The part renders no element (a Root on an `ng-container`): its directive sits on a detached host and the children go into the parent. */
   noElement?: boolean
   /** The part is an `ng-template` directive (Portal): a bridge component with the template renders it, see `customParts.template`. */
@@ -687,6 +689,9 @@ export class PartInst extends ElInst {
     // Listeners of the consumer are added after the directive's constructor ran, as in a template.
     this.addNativeHandlers(domProps)
     this.props.ref(node.props.ref, this.element)
+    if (node.def.inputsFirst && (globalThis as { ngServerMode?: boolean }).ngServerMode) {
+      this.componentRef.changeDetectorRef.detectChanges()
+    }
     this.renderChildren(node.children, this.componentRef.injector)
   }
 

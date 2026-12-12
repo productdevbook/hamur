@@ -234,7 +234,6 @@ import {
   appPath,
   cacheFork,
   cachedHandler,
-  cacheSettings,
   createCache,
   invalidateCachedHandler,
   isCacheFork,
@@ -250,8 +249,7 @@ import {
   type CacheSeed,
 } from "../server/cache.ts"
 import { cdnTagValue, implicitTags } from "../server/cache-tag.ts"
-import { answerCors, corsHeaders, corsPlan, isCorsPreflight } from "../server/cors.ts"
-import { requireBasicAuth } from "../server/crypto/basic-auth.ts"
+import { answerCors, corsHeaders, corsPlan } from "../server/cors.ts"
 import { createNonce, requestNonce } from "../server/csp.ts"
 import { cspHash, type CrossOrigin } from "../shared/csp.ts"
 import type { PubsubConfig, ResolvedCsp } from "../config/types.ts"
@@ -303,7 +301,6 @@ import { closeAfterTasks, endRequest, holdAfterWork, watchedBody } from "../serv
 import { createCronEndpoint, type CronEndpointOptions } from "../server/cron-endpoint.ts"
 import { createTaskEndpoint, type TaskEndpointOptions } from "../server/task-endpoint.ts"
 import { createRevalidateEndpoint, revalidateToken, type RevalidateOptions } from "../server/revalidate-endpoint.ts"
-import { restrictByRule } from "../server/ip-restriction.ts"
 import { limitByRule } from "../server/rate-limit.ts"
 import {
   armDeadline,
@@ -326,7 +323,6 @@ import {
 } from "./server-components.ts"
 import {
   sealedPropsOpen,
-  sealedServerIslandProps,
   sealServerIslandProps,
   serverIslandCacheText,
   serverIslandInput,
@@ -335,8 +331,8 @@ import {
 } from "./server-islands.ts"
 import { fromOtherBuild, skewAnswer } from "./skew.ts"
 import { beginServerIslands, renderedServerIslands, serverIslandHoles } from "../app/server-island.ts"
-import { CDN_CACHE_HEADERS, shellKey, type Shell, type ShellHole, type ShellTable } from "../shared/shells.ts"
-import { holdDeferred, limitSettled, serverIslandHole } from "./shells.ts"
+import { CDN_CACHE_HEADERS, type ShellHole, type ShellTable } from "../shared/shells.ts"
+import { holdDeferred, limitSettled } from "./shells.ts"
 import { beginIslandPage, renderedIslands } from "../app/island.ts"
 import { repeatedPartialNames, repeatedPartialWarning } from "../app/partial.ts"
 import {
@@ -354,10 +350,8 @@ import {
   cachesAnswers,
   createAccessRules,
   createRouteRules,
-  isrSeconds,
   matchAppRule,
   rewriteQuery,
-  ruleCache,
   ruleRedirect,
   ruleRewrite,
   ruleTarget,
@@ -374,7 +368,6 @@ import {
   addError,
   addServerIslands,
   addStaticRead,
-  cacheTagsOf,
   carryMarks,
   entriesAsk,
   shellBuildOf,
@@ -395,10 +388,27 @@ import {
 } from "../shared/prerender.ts"
 import { payloadTypesOf } from "../app/payload.ts"
 import { dumpHydration } from "../app/hydration.ts"
-import { formatPath, stringify, type DeferredWrite, type PayloadTypes } from "../shared/serialize.ts"
+import { stringify, type DeferredWrite, type PayloadTypes } from "../shared/serialize.ts"
 import { deferredEntries, settledOf } from "../shared/deferred.ts"
 import { deferValues, settleWithin, type DeferredValues, type SettlingValues } from "./deferred.ts"
-import { resolveStaticPath, servePublic, staticCandidates, type StaticOptions } from "../shared/static.ts"
+import { servePublic, type StaticOptions } from "../shared/static.ts"
+import { staticStep, type StaticContext } from "./handler/static.ts"
+import { accessStep, type AccessContext } from "./handler/access.ts"
+import { inSettleOrder, shellStep, storedShell, type ShellContext } from "./handler/shell.ts"
+import {
+  answersPerCaller,
+  askedPath,
+  cacheOptions,
+  keptInFunction,
+  noteBypass,
+  pageCache,
+  routeCache,
+  routeName,
+  siteKey,
+  withSeedTags,
+  type CacheContext,
+  type CachedHandler,
+} from "./handler/cache.ts"
 import { rerouteInput } from "../shared/reroute.ts"
 import { redirectTarget, rewriteTarget, setLinkProtocols, slashForm, stripBase } from "../shared/url.ts"
 import { SECURITY_HEADERS } from "../config/defaults.ts"
@@ -456,7 +466,6 @@ import {
   readFunctionInput,
   runBatchFunction,
   runServerFunction,
-  runsPerCaller,
   setFunctionFailure,
   streamAnswer,
   wrapsStream,
@@ -782,8 +791,6 @@ const FALL_THROUGH = Object.freeze({})
 /** What a pipeline without `routeRules()` skips; cache, `swr`, `isr`, `ssr` and the other rules are still read by the stages that use them. */
 const ROUTE_RULES_IGNORED =
   "redirects, rewrites, proxies, CORS, rate limits, body limits, timeouts and headers from route rules are ignored"
-/** Presets whose CDN keeps an `isr` answer, so the function keeps no page cache of its own for it. */
-const CDN_ISR = new Set(["vercel", "netlify"])
 const LOG_ENV = [
   "HAMUR_LOG_LEVEL",
   "HAMUR_LOG_FORMAT",
@@ -898,9 +905,6 @@ const isValueResult = (value: unknown) =>
   !isStreamResult(value) &&
   !(value instanceof Blob)
 const EMPTY_MANIFEST: Manifest = { entry: "", css: [], routes: {} }
-const PAYLOAD_FILE = /\/_payload\.json(?:\.(?:br|zst|gz))?$/
-
-type CachedHandler = ReturnType<typeof cachedHandler>
 
 const encoder = new TextEncoder()
 
@@ -967,27 +971,6 @@ function relay(
       return reader.cancel(reason)
     },
   })
-}
-
-/** Reads every one of `sources` at once and gives each text as it comes, `undefined` once every source ended. */
-function inSettleOrder(sources: Array<() => Promise<string | undefined>>): () => Promise<string | undefined> {
-  const waiting = new Map<number, Promise<{ index: number; text: string | undefined }>>()
-  const live = new Set(sources.keys())
-  return async () => {
-    while (live.size) {
-      for (const index of live) {
-        if (waiting.has(index)) continue
-        const read = sources[index]!().then((text) => ({ index, text }))
-        read.catch(() => {})
-        waiting.set(index, read)
-      }
-      const { index, text } = await Promise.race(waiting.values())
-      waiting.delete(index)
-      if (text !== undefined) return text
-      live.delete(index)
-    }
-    return undefined
-  }
 }
 
 function oneChunk(text: string): ReadableStream<Uint8Array> {
@@ -1585,10 +1568,10 @@ export function createAppHandler({
     return found
   }
   const rules = createRouteRules(routeRules)
-  const ipRestrictionRules = createAccessRules(routeRules, "ipRestriction")
-  const basicAuthRules = createAccessRules(routeRules, "basicAuth")
-  const restricts = !ipRestrictionRules.empty
-  const guards = !basicAuthRules.empty
+  const accessContext: AccessContext = {
+    ipRestrictionRules: createAccessRules(routeRules, "ipRestriction"),
+    basicAuthRules: createAccessRules(routeRules, "basicAuth"),
+  }
   const serverRoutes = builtServerRoutes.map((route) => ({ ...route, handler: memoImport(route.handler) }))
   const serverRouter = createServerRouter(serverRoutes, baseURL)
   const configHead = fixedHead(withHeadBase(head, builtBaseURL, baseURL))
@@ -2045,7 +2028,7 @@ export function createAppHandler({
       (event.method !== "GET" && event.method !== "HEAD") ||
       url.search !== ""
         ? undefined
-        : storedShell(url)
+        : storedShell(shellContext, url)
 
     const full = isFullPayload(event.request)
     const mode = documentMode(event, cached)
@@ -2084,7 +2067,7 @@ export function createAppHandler({
     }
     if (building && app) limitSettled(app.asyncData, building, streamTimeout)
     const ctx = loaderContext(event, url, route, context)
-    if (stored && app) return shellAnswer(event, url, stored, match, chain, layout, ctx, app)
+    if (stored && app) return shellStep(shellContext, event, url, stored, match, chain, layout, ctx, app)
     const hints =
       server.earlyHints &&
       page &&
@@ -2734,209 +2717,6 @@ export function createAppHandler({
     } finally {
       if (!owned) deferred?.stop()
     }
-  }
-
-  /** The shell the build stored for the path of `url`. */
-  function storedShell(url: URL): Shell | undefined {
-    if (baseMoved) return undefined
-    const path = stripBase(url.pathname, baseURL)
-    const key = path === undefined ? undefined : shellKey(path)
-    return key !== undefined && Object.hasOwn(shells, key) ? shells[key] : undefined
-  }
-
-  /**
-   * The answer of a path whose shell the build stored, once server and route middleware ran: the shell at once, then, as
-   * each settles, the resolve script of a deferred hole from this request's loads and the HTML of a server island rendered for
-   * this request, then the close. Nothing else the loads give is sent: the shell outside its holes is the build's, and its status
-   * and headers are those middleware left, but for `cache-control`: the answer holds the visitor's holes, so it is always
-   * `private, no-store`, whatever middleware or a rule set.
-   */
-  function shellAnswer(
-    event: HamurEvent,
-    url: URL,
-    shell: Shell,
-    match: TableMatch,
-    chain: LazyRoute[],
-    layout: string | undefined,
-    ctx: BaseLoaderContext,
-    app: AppContext,
-  ): Response {
-    const headers = new Headers(event.response.headers)
-    headers.set("content-type", HTML_HEADERS["content-type"])
-    headers.set("cache-control", "private, no-store")
-    shellAnswers.add(event)
-    const init = {
-      status: event.response.status,
-      ...(event.response.statusText ? { statusText: event.response.statusText } : {}),
-      headers,
-    }
-    sent.add(event)
-    sealResponse(app, ignoredWrite(url))
-    if (event.method === "HEAD") return new Response(null, init)
-    const nonce = requestNonce(event)
-    const deferredHoles = shell.holes.filter(
-      (hole): hole is Extract<ShellHole, { kind: "deferred" }> => hole.kind === "deferred",
-    )
-    const islandHoles = shell.holes.filter(
-      (hole): hole is Extract<ShellHole, { kind: "server-island" }> => hole.kind === "server-island",
-    )
-    const stops: Array<() => void> = []
-    let halted = false
-    const stop = () => {
-      halted = true
-      for (const halt of stops) halt()
-    }
-    const sources: Array<() => Promise<string | undefined>> = []
-    if (deferredHoles.length) {
-      const resolves = holeValues(event, url, match, chain, layout, ctx, app).then(({ values, errors, failure }) => {
-        const entries = deferredEntries(values)
-        const size = Math.max(...deferredHoles.map((hole) => hole.id)) + 1
-        const raws: Promise<unknown>[] = Array.from({ length: size }, () => Promise.resolve(undefined))
-        const roots: string[] = Array.from({ length: size }, () => "payload.data")
-        for (const hole of deferredHoles) {
-          const found = entries.find((entry) => entry.route === hole.route && entry.key === hole.key)
-          const plain = found ? undefined : plainHoleValue(values, hole)
-          raws[hole.id] =
-            found?.promise ??
-            (plain
-              ? Promise.resolve(plain.value)
-              : Promise.reject(
-                  errors.get(hole.route) ??
-                    failure ??
-                    createError({
-                      status: 500,
-                      message: `The load of ${hole.route} gave no deferred value${hole.key === undefined ? "" : ` ${hole.key}`} for its shell`,
-                    }),
-                ))
-          roots[hole.id] = formatPath("payload.data", hole.key === undefined ? [hole.route] : [hole.route, hole.key])
-        }
-        const settling = settleWithin(raws, {
-          timeout: streamTimeout,
-          mask: maskRendered(event),
-          signal: event.request.signal,
-        })
-        stops.push(settling.stop)
-        if (halted) settling.stop()
-        return resolveScripts(
-          event,
-          app,
-          nonce,
-          { ...settling, ids: new Map(), roots },
-          deferredHoles.map((hole) => hole.id),
-        )
-      })
-      let read: (() => Promise<string | undefined>) | undefined
-      sources.push(async () => (read ??= await resolves)())
-    }
-    if (islandHoles.length) {
-      let previous: Promise<unknown> = Promise.resolve()
-      const renders = islandHoles.map((hole) => {
-        const html = previous.then(() => islandHoleHtml(event, hole))
-        previous = html.catch(() => {})
-        return html
-      })
-      const islands = settleWithin(renders, {
-        timeout: streamTimeout,
-        mask: maskRendered(event),
-        signal: event.request.signal,
-      })
-      stops.push(islands.stop)
-      const next = islands.settling(islandHoles.map((_, index) => index))
-      sources.push(async () => {
-        for (let index = await next(); index !== undefined; index = await next()) {
-          const settled = settledOf(islands.promises[index]!)
-          if (settled?.status === "fulfilled")
-            return serverIslandHole(islandHoles[index]!.name, islandHoles[index]!.uid, settled.value as string)
-        }
-        return undefined
-      })
-    }
-    const read =
-      sources.length === 0 ? async () => undefined : sources.length === 1 ? sources[0]! : inSettleOrder(sources)
-    let closed = false
-    const body = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(encoder.encode(shell.html))
-      },
-      async pull(controller) {
-        if (closed) return
-        let text: string | undefined
-        try {
-          text = await read()
-        } catch (error) {
-          stop()
-          throw error
-        }
-        if (closed) return
-        if (text !== undefined) return controller.enqueue(encoder.encode(text))
-        closed = true
-        stop()
-        controller.enqueue(encoder.encode(shell.end))
-        controller.close()
-      },
-      cancel() {
-        closed = true
-        stop()
-      },
-    })
-    return markStreamBody(new Response(body, init))
-  }
-
-  /** The value a load gave this request where the build saw a promise, which the hole takes as settled. */
-  function plainHoleValue(
-    values: Record<string, unknown>,
-    hole: { route: string; key?: string },
-  ): { value: unknown } | undefined {
-    if (!Object.hasOwn(values, hole.route)) return undefined
-    const data = values[hole.route]
-    if (hole.key === undefined) return { value: data }
-    return typeof data === "object" && data !== null && Object.hasOwn(data, hole.key)
-      ? { value: (data as Record<string, unknown>)[hole.key] }
-      : undefined
-  }
-
-  /** This request's data of the chain's and the slots' loads, the error of each route whose load failed, and what stopped the run when it threw. */
-  async function holeValues(
-    event: HamurEvent,
-    url: URL,
-    match: TableMatch,
-    chain: LazyRoute[],
-    layout: string | undefined,
-    ctx: BaseLoaderContext,
-    app: AppContext,
-  ): Promise<{ values: Record<string, unknown>; errors: Map<string, unknown>; failure?: unknown }> {
-    const values: Record<string, unknown> = {}
-    const errors = new Map<string, unknown>()
-    const shared = { shared: sharedContext(app, event) }
-    try {
-      const runs = await Promise.all([
-        loadersOf(event, loaderChain(chain, layout), ctx, shared),
-        ...slotLoads(match).map(async (slot) =>
-          loadersOf(
-            event,
-            loaderChain(slot.match.chain, undefined),
-            { ...ctx, ...(await slotInput(url, slot.match)) },
-            shared,
-          ),
-        ),
-      ])
-      for (const outcome of runs.flat()) {
-        if (outcome.type === "data") values[outcome.name] = outcome.data
-        else if (outcome.type === "error") errors.set(outcome.name, outcome.error)
-      }
-      return { values, errors }
-    } catch (failure) {
-      return { values, errors, failure }
-    }
-  }
-
-  /** The HTML of a shell's server island for this request, from the props the build sealed; it renders as the island endpoint renders it. */
-  async function islandHoleHtml(event: HamurEvent, hole: { name: string; p?: string }): Promise<string> {
-    const load = serverIslands.get(hole.name)
-    if (!load) throw createError({ status: 404, message: `Unknown server island ${hole.name}` })
-    const module = await load()
-    const props = await sealedServerIslandProps(hole.name, module, await buildId, hole.p, dev)
-    return (await renderIsolated(event, `island:${hole.name}`, module, props)).html
   }
 
   /** The resolve script of each of `pending` as its value settles; a value the serializer refuses is sent as its masked error. */
@@ -4294,84 +4074,15 @@ export function createAppHandler({
     return [...allowed].sort().join(", ")
   }
 
-  /** Whether any page matches the path, a catch-all included. */
-  function pageMatches(url: URL): boolean {
-    try {
-      return table.match(url.pathname) !== undefined
-    } catch (error) {
-      if (error instanceof MalformedPathError) return false
-      throw error
-    }
-  }
-
-  /**
-   * The static step. For a draft request an HTML file at a path a page matches is a prerendered page, which renders on demand
-   * instead; a probe without the conditional headers tells it apart, since a 304 carries no content type. Other files are served as they are.
-   */
-  async function staticAnswer(
-    request: Request,
-    event: HamurEvent,
-    url: URL,
-    options: StaticOptions,
-  ): Promise<Response | undefined> {
-    if (isPrerender(request)) options = withoutHtmlSibling(url, options)
-    const tenant = forTenant(event)
-    if (!isDraftRequest(event) && !baseMoved && !tenant) return servePublic(request, options)
-    if (PAYLOAD_FILE.test(url.pathname)) return undefined
-    const headers = new Headers(request.headers)
-    for (const name of ["if-none-match", "if-modified-since", "if-range", "range"]) headers.delete(name)
-    const probe = await servePublic(new Request(request.url, { method: "HEAD", headers }), options)
-    if (probe && /^text\/html/i.test(probe.headers.get("content-type") ?? "") && pageMatches(url)) return undefined
-    return probe ? servePublic(request, options) : undefined
-  }
-
-  /** A prerender never answers `<path>` with a public `<path>.html`; the page renders, and the keep rule decides its own file. */
-  function withoutHtmlSibling(url: URL, options: StaticOptions): StaticOptions {
-    const below = stripBase(url.pathname, options.baseURL ?? "/")
-    const path = below === undefined || below === "/" ? undefined : resolveStaticPath(below.replace(/\/$/, ""))
-    if (path === undefined) return options
-    const sibling = `${path}.html`
-    return { ...options, read: (name) => (name === sibling ? Promise.resolve(undefined) : options.read(name)) }
-  }
-
-  /** The static step on a Worker whose `assets.run_worker_first` sent the request here: the binding's answer, a miss left to the next step, with the rule's CORS headers added. */
-  async function bindingAnswer(
-    request: Request,
-    event: HamurEvent,
-    url: URL,
-    rule: RouteRule,
-    pass: boolean,
-  ): Promise<Response | undefined> {
-    if (request.method !== "GET" && request.method !== "HEAD") return undefined
-    const below = stripBase(url.pathname, baseURL)
-    // 404.html is the platform's answer to a miss, not a page
-    if (below === undefined || /^\/404\/?$/.test(below) || !staticCandidates(below).length) return undefined
-    const binding = runtimeInfo(event).env?.ASSETS as { fetch(request: Request): Promise<Response> } | undefined
-    if (typeof binding?.fetch !== "function") return undefined
-    const draft = isDraftRequest(event) || forTenant(event)
-    if (draft && PAYLOAD_FILE.test(url.pathname)) return undefined
-    let asked = request
-    if (draft) {
-      const headers = new Headers(request.headers)
-      for (const name of ["if-none-match", "if-modified-since", "if-range", "range"]) headers.delete(name)
-      asked = new Request(request, { headers })
-    }
-    const answer = await binding.fetch(asked)
-    if (
-      answer.status === 404 ||
-      (draft && /^text\/html/i.test(answer.headers.get("content-type") ?? "") && pageMatches(url))
-    ) {
-      await answer.body?.cancel().catch(() => {})
-      return undefined
-    }
-    if (!rule.cors || pass) return answer
-    answerCors(event, corsPlan(rule.cors === true ? {} : rule.cors))
-    const headers = new Headers(answer.headers)
-    for (const [name, value] of corsHeaders(event.response.headers)) {
-      if (name === "vary") headers.append(name, value)
-      else headers.set(name, value)
-    }
-    return new Response(answer.body, { status: answer.status, statusText: answer.statusText, headers })
+  const staticContext: StaticContext = {
+    table,
+    baseURL,
+    builtBaseURL,
+    baseMoved,
+    builtAssets,
+    files,
+    assetsBinding,
+    forTenant,
   }
 
   /** A catch-all page answers only a request that prefers HTML; `/favicon.ico` or `GET /api/nope` from a client gets the JSON 404. */
@@ -4532,8 +4243,6 @@ export function createAppHandler({
   /** A plugin that awaits a task would wait for itself; a timer a plugin set inherits the mark, so the flag bounds it. */
   const inPlugin = () => pluginsRunning && (requestContext ? requestContext.getStore()?.plugins === true : true)
 
-  const pageCaches = new Map<string, CachedHandler>()
-
   const buildId = builtId === undefined ? buildIdOf(builtManifest) : Promise.resolve(builtId)
   const buildIdField = async (): Promise<{ buildId?: string }> => (dev ? {} : { buildId: await buildId })
   const deploymentField = deploymentId ? { deploymentId } : {}
@@ -4548,124 +4257,10 @@ export function createAppHandler({
     const segment = path === undefined ? undefined : pathSegment(path, caseSensitive)
     return { routes: segment !== undefined && Object.hasOwn(table, segment) ? table[segment]! : [] }
   }
-  const siteKey = (event: HamurEvent) => `${getRequestURL(event).host}${event.url.pathname}${event.url.search}`
 
-  function cacheOptions(rule: RouteRule, request: Request) {
-    const cache = ruleCache(rule)
-    if (!cache) return undefined
-    if (request.headers.get("upgrade")?.toLowerCase() === "websocket") return undefined
-    if (request.headers.has("range")) return undefined
-    const { profile, ...given } = cache
-    const settings = cacheSettings({ ...given, profile })
-    const options = { ...given, ...settings, maxAge: settings.maxAge ?? 1 }
-    if (request.headers.has("authorization") && !options.varies?.some((name) => name.toLowerCase() === "authorization"))
-      return undefined
-    return options
-  }
-
-  /** Whether the function keeps the rule's answers itself; an `isr` answer on vercel and netlify is kept by their CDN alone. */
-  const keptInFunction = (rule: RouteRule) => isrSeconds(rule) === undefined || !CDN_ISR.has(runtime.name)
   /** The `isr` page and `GET` route answers that run through no page cache because only the CDN keeps them. */
   const cdnAnswers = new WeakSet<HamurEvent>()
 
-  /**
-   * The build's stored answer of a prerendered `isr` path, for a request without a query that carries none of the headers the
-   * rule varies on (a `when` condition's headers among them): the build rendered it with no cookie and no such header.
-   */
-  function seedOf(rule: RouteRule): ((fork: HamurEvent) => Promise<CacheSeed | undefined>) | undefined {
-    if (!isrSeeds || baseMoved || isrSeconds(rule) === undefined) return undefined
-    const { varies = [], allowCookies } = ruleCache(rule) ?? {}
-    return async (fork) =>
-      forTenant(fork) ||
-      fork.url.search ||
-      variantKey(fork.context) ||
-      varies.some((name) => fork.request.headers.has(name)) ||
-      (allowCookies && fork.request.headers.has("cookie"))
-        ? undefined
-        : isrSeeds(askedPath(fork).replace(/(.)\/+$/, "$1"))
-  }
-
-  /**
-   * The prerender of an `isr` seed, and an `isr` answer only Netlify's CDN keeps, render on a fill that only
-   * gathers tags, so the seed and the answer's tag header carry the tags its loads and cached reads added; `implicit` gives the
-   * answer's `path:`, `route:` and `layout:` tags.
-   */
-  async function withSeedTags(
-    event: HamurEvent,
-    run: () => Promise<Response>,
-    implicit: () => string[],
-  ): Promise<Response> {
-    const collected = cacheTagsOf(event.request)
-    // Vercel reads no headers of an ISR function's answer
-    const tagged = cdnTagHeader !== undefined && cdnAnswers.has(event) && runtime.name !== "vercel"
-    if (!collected && !tagged) return run()
-    const fill: CacheFill = { tags: new Map(), start: 0, tagsOnly: true }
-    eventInternals(event).cacheFill = fill
-    let response: Response
-    try {
-      response = await run()
-    } finally {
-      eventInternals(event).cacheFill = undefined
-      collected?.push(...fill.tags.keys())
-    }
-    if (tagged) setAnswerTags(event, [...implicit(), ...fill.tags.keys()])
-    return response
-  }
-
-  /** A `GET`/`HEAD` request a caching rule would have taken but `cacheOptions` or the nonce refused answers `BYPASS`. */
-  function noteBypass(event: HamurEvent, rule: RouteRule, request: Request): void {
-    const cache = ruleCache(rule)
-    if (
-      !cache ||
-      isPrerender(request) ||
-      !keptInFunction(rule) ||
-      request.headers.get("upgrade")?.toLowerCase() === "websocket"
-    )
-      return
-    markCacheBypass(event, cache.statusHeader)
-  }
-
-  /** `swr` / `cache` / `isr`: one cached page handler per distinct cache setting. */
-  function pageCache(rule: RouteRule, request: Request): CachedHandler | undefined {
-    if (isPrerender(request) || !keptInFunction(rule)) return undefined
-    const options = cacheOptions(rule, request)
-    if (!options) return undefined
-    const seed = seedOf(rule)
-    const id = JSON.stringify([options, rule.ssr, seed !== undefined])
-    let cached = pageCaches.get(id)
-    // every page cache shares one storage, so a rule's ssr mode must be part of the key
-    const mode = rule.ssr === undefined ? "" : ` ssr:${rule.ssr}`
-    if (!cached)
-      pageCaches.set(
-        id,
-        (cached = cachedHandler(
-          (event) => render(event, rule, true),
-          {
-            ...options,
-            getKey: async (event) =>
-              `page:${await buildId}:${siteKey(event)}${mode}${rewriteOf(event) ? ` ${rewriteOf(event)!.from}` : ""}`,
-          },
-          (fork) => implicitTags(askedPath(fork), { route: routeName(fork), layouts: true }),
-          seed,
-          "cache:pages",
-        )),
-      )
-    return cached
-  }
-
-  /** The app path the visitor asked for, before a rewrite, without its query. */
-  const askedPath = (fork: HamurEvent) => rewriteOf(fork)?.from.replace(/\?.*$/s, "") ?? appPath(fork)
-
-  function routeName(fork: HamurEvent): string | undefined {
-    try {
-      return table.match(fork.url.pathname)?.chain.at(-1)?.name
-    } catch (error) {
-      if (error instanceof MalformedPathError) return undefined
-      throw error
-    }
-  }
-
-  const routeCaches = new WeakMap<object, Map<string, CachedHandler>>()
   const componentCaches = new Map<string, CachedHandler>()
 
   /**
@@ -4822,36 +4417,6 @@ export function createAppHandler({
     sealResponse(app, ignoredWrite(url))
     const html = typeof result.body === "string" ? result.body : await new Response(result.body).text()
     return { html, head: recorded.input() }
-  }
-
-  /** A `GET`/`HEAD` server route under a caching rule runs through one cached handler per route file and setting. */
-  function routeCache(route: LazyServerRoute, handler: EventHandler, rule: RouteRule, request: Request): EventHandler {
-    if (isPrerender(request) || !keptInFunction(rule)) return handler
-    const options = cacheOptions(rule, request)
-    if (!options || route.fn.websocket || route.fn.authorize) return handler
-    let byOptions = routeCaches.get(route)
-    if (!byOptions) routeCaches.set(route, (byOptions = new Map()))
-    const seed = seedOf(rule)
-    const id = JSON.stringify([options, seed !== undefined])
-    let cached = byOptions.get(id)
-    if (!cached)
-      byOptions.set(
-        id,
-        (cached = cachedHandler(handler, options, (fork) => implicitTags(askedPath(fork), { layouts: true }), seed)),
-      )
-    return cached
-  }
-
-  /** A route whose middleware identifies every caller runs on each request, as one with `authorize` does. */
-  async function answersPerCaller(route: LazyServerRoute): Promise<boolean> {
-    if (!route.fn.middleware) return false
-    try {
-      const { default: fn } = await route.handler()
-      return isServerFunction(fn) && (await runsPerCaller(fn))
-    } catch {
-      // the handler reports a module that does not load when it runs
-      return false
-    }
   }
 
   /** The options of a cached handler with `sendCacheControl` that answered, for the same writer a rule uses. */
@@ -5576,24 +5141,9 @@ export function createAppHandler({
       if (!pass) await hooks.callHook("request", event)
       const below = stripBase(url.pathname, baseURL)
       const asked = ruleRequest(request, url, () => getRequestURL(event).hostname)
-      const restriction = below === undefined || !restricts ? undefined : ipRestrictionRules.match(below, asked)
-      const guard = below === undefined || !guards ? undefined : basicAuthRules.match(below, asked)
-      const checkAccess = async (served: boolean) => {
-        if (isPrerender(request)) return
-        const met = <T>(found: { files: T[]; route: T | false | undefined } | undefined): T[] =>
-          !found ? [] : served ? found.files : found.route ? [found.route] : []
-        for (const ip of met(restriction)) {
-          api = true
-          restrictByRule(event, ip)
-          api = false
-        }
-        if (rule.cors && isCorsPreflight(event)) return
-        for (const auth of met(guard)) {
-          api = true
-          await requireBasicAuth(event, auth)
-          api = false
-        }
-      }
+      const access = accessStep(accessContext, request, event, rule, below, asked, (value) => {
+        api = value
+      })
       let originChecked = false
       let revalidateTried = false
       const origin = () => {
@@ -5619,19 +5169,29 @@ export function createAppHandler({
       const isData = functionIdOf(url.pathname) !== undefined
       const pageAnswer = async (): Promise<Response> => {
         // A nonce page is rendered for its own request and never kept, so it neither reads nor refreshes an entry.
-        const cached = requestNonce(event) || pageAsks.has(event) ? undefined : pageCache(rule, request)
-        if (!requestNonce(event) && !keptInFunction(rule) && !isDraftRequest(event) && !pageAsks.has(event))
+        const cached = requestNonce(event) || pageAsks.has(event) ? undefined : pageCache(cacheContext, rule, request)
+        if (
+          !requestNonce(event) &&
+          !keptInFunction(cacheContext, rule) &&
+          !isDraftRequest(event) &&
+          !pageAsks.has(event)
+        )
           cdnAnswers.add(event)
-        if (!cached) noteBypass(event, rule, request)
+        if (!cached) noteBypass(cacheContext, event, rule, request)
         if (cached && metrics) notePageRoute(event, url)
         return await rendered(event, async () =>
           responseHooks(
             await (cached
               ? runHandler(cached, event)
               : withSeedTags(
+                  cacheContext,
                   event,
                   () => render(event, rule),
-                  () => implicitTags(askedPath(event), { route: routeName(event), layouts: true }),
+                  () =>
+                    implicitTags(askedPath(cacheContext, event), {
+                      route: routeName(cacheContext, event),
+                      layouts: true,
+                    }),
                 )),
             event,
           ),
@@ -5814,7 +5374,7 @@ export function createAppHandler({
             const handler = routeHandler(match.route)
             let cached =
               request.method === "GET" || request.method === "HEAD"
-                ? routeCache(match.route, handler, rule, request)
+                ? routeCache(cacheContext, match.route, handler, rule, request)
                 : handler
             if (cached !== handler && (await answersPerCaller(match.route))) cached = handler
             if (
@@ -5822,18 +5382,19 @@ export function createAppHandler({
               (request.method === "GET" || request.method === "HEAD") &&
               !match.route.fn.websocket
             )
-              noteBypass(event, rule, request)
+              noteBypass(cacheContext, event, rule, request)
             if (
               (request.method === "GET" || request.method === "HEAD") &&
-              !keptInFunction(rule) &&
+              !keptInFunction(cacheContext, rule) &&
               !isDraftRequest(event)
             )
               cdnAnswers.add(event)
             const answer = () =>
               withSeedTags(
+                cacheContext,
                 event,
                 () => runHandler(cached, event),
-                () => implicitTags(askedPath(event), { layouts: true }),
+                () => implicitTags(askedPath(cacheContext, event), { layouts: true }),
               )
             const run = serverTiming ? () => timed(event, "handler", answer) : answer
             const answered = trace
@@ -5909,29 +5470,17 @@ export function createAppHandler({
           )
         },
       }
-      const lookUpFile = async () =>
-        files
-          ? ((await staticAnswer(request, event, url, { ...files, baseURL })) ??
-            (builtAssets && url.pathname.startsWith(builtAssets)
-              ? await staticAnswer(request, event, url, { ...files, baseURL: builtBaseURL })
-              : undefined))
-          : assetsBinding
-            ? await bindingAnswer(request, event, url, rule, pass !== undefined)
-            : undefined
-      // The access rules of a path apply whoever answers it; a file name stands for its route only when that file answers, so the rule is known once the file is looked up.
-      const decides = (found: { files: unknown[]; route: unknown } | undefined) =>
-        found !== undefined && JSON.stringify(found.files) !== JSON.stringify(found.route ? [found.route] : [])
-      const fileDecides = decides(restriction) || decides(guard)
+      const lookUpFile = () => staticStep(staticContext, request, event, url, rule, pass !== undefined)
       let lookedUp: { file: Response | undefined; taken: boolean } | undefined
-      if (fileDecides && runsStage("staticFiles", event)) {
+      if (access.fileDecides && runsStage("staticFiles", event)) {
         lookedUp = { file: await lookUpFile(), taken: false }
         try {
-          await checkAccess(lookedUp.file !== undefined)
+          await access.check(lookedUp.file !== undefined)
         } catch (error) {
           await lookedUp.file?.body?.cancel()
           throw error
         }
-      } else await checkAccess(false)
+      } else await access.check(false)
       // The default pipeline checks the origin at its place in routeRules(); any other fetch may answer first, so it is checked here.
       const run = pageAsks.has(event) ? PAGES_ALONE : appFetch
       if (run !== defaultPipeline && !SAFE_METHODS.has(request.method)) {
@@ -6209,6 +5758,40 @@ export function createAppHandler({
     return error
   }
 
+  const cacheContext: CacheContext = {
+    table,
+    buildId,
+    baseMoved,
+    runtime,
+    cdnTagHeader,
+    isrSeeds,
+    pageCaches: new Map(),
+    routeCaches: new WeakMap(),
+    cdnAnswers,
+    forTenant,
+    rewriteOf,
+    render,
+  }
+
+  const shellContext: ShellContext = {
+    shells,
+    baseURL,
+    baseMoved,
+    streamTimeout,
+    dev,
+    buildId,
+    serverIslands,
+    shellAnswers,
+    sent,
+    ignoredWrite,
+    maskRendered,
+    resolveScripts,
+    loaderChain,
+    loadersOf,
+    sharedContext,
+    renderIsolated,
+  }
+
   /** Adapters read `tree.error` itself, so in production it must not carry the throw's stack. */
   function withoutStack(error: HamurError): HamurError {
     const copy = createError({
@@ -6443,11 +6026,11 @@ export function createAppHandler({
       if (!(error instanceof MalformedPathError)) throw error
     }
     for (const rule of rules.variants(path)) {
-      const page = pageCache(rule, request)
+      const page = pageCache(cacheContext, rule, request)
       if (!page) continue
       caches.add(page)
       if (!match) continue
-      const cached = routeCache(match.route, routeHandler(match.route), rule, request)
+      const cached = routeCache(cacheContext, match.route, routeHandler(match.route), rule, request)
       if ("invalidate" in cached) caches.add(cached as CachedHandler)
     }
     return (await Promise.all([...caches].map((cache) => invalidateCachedHandler(cache, url.href, remote)))).some(

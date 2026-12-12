@@ -1,27 +1,31 @@
 import type { EnvRef } from "hamur"
 import type { MailTemplates } from "./index.ts"
+import type { MailTransportType } from "./table.ts"
 
 export type { EnvRef }
 
 /** `"Ada <ada@x.dev>"`, `"ada@x.dev"` or the object. */
 export type MailAddress = string | { name?: string; address: string }
 
-export type MailTransport =
-  | {
-      type: "smtp"
-      host: string
-      port?: number
-      secure?: "tls" | "starttls" | false
-      user?: string | EnvRef
-      password?: EnvRef
-    }
-  | { type: "resend"; apiKey: EnvRef }
-  | { type: "postmark"; serverToken: EnvRef; messageStream?: string }
-  | { type: "sendgrid"; apiKey: EnvRef }
-  | { type: "mailgun"; apiKey: EnvRef; domain: string; region?: "us" | "eu" }
-  | { type: "ses"; region: string; accessKeyId: EnvRef; secretAccessKey: EnvRef }
-  | { type: "cloudflare"; binding: string }
-  | { type: "outbox"; dir?: string }
+/** The options of each transport; a name here that the transport table lacks, or the reverse, does not type check. */
+interface MailTransportFields {
+  smtp: {
+    host: string
+    port?: number
+    secure?: "tls" | "starttls" | false
+    user?: string | EnvRef
+    password?: EnvRef
+  }
+  resend: { apiKey: EnvRef }
+  postmark: { serverToken: EnvRef; messageStream?: string }
+  sendgrid: { apiKey: EnvRef }
+  mailgun: { apiKey: EnvRef; domain: string; region?: "us" | "eu" }
+  ses: { region: string; accessKeyId: EnvRef; secretAccessKey: EnvRef }
+  cloudflare: { binding: string }
+  outbox: { dir?: string }
+}
+
+export type MailTransport = { [K in MailTransportType]: { type: K } & MailTransportFields[K] }[MailTransportType]
 
 /** `selector` names the DNS record `<selector>._domainkey.<domain>` that holds the public key. */
 export interface MailDkim {

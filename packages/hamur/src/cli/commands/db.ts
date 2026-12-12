@@ -1,5 +1,5 @@
 import { createContext } from "../../build/context.ts"
-import { CliError, type Command } from "../types.ts"
+import { CliError, defineCommand } from "../types.ts"
 
 const SUBCOMMANDS = ["migrate", "status", "new"]
 const NEEDS = "hamur db needs @hamur/db (bun add @hamur/db, then add it to modules)"
@@ -10,7 +10,7 @@ type RunDbCommand = (
 ) => Promise<number>
 
 /** The module's command; the core resolves the context and hands it to `runDbCommand` of `@hamur/db/cli`. */
-export const db: Command = {
+export const db = defineCommand({
   name: "db",
   summary: "Apply, list or create the SQL migrations of @hamur/db",
   usage: "hamur db <migrate|status|new <name>> [root] [--connection <name>] [--prod] [--mode <name>] [--debug]",
@@ -33,7 +33,7 @@ export const db: Command = {
     const hamur = await createContext({
       rootDir: rest[0] ?? ".",
       dev: !prod,
-      mode: values.mode as string | undefined,
+      mode: values.mode,
       debug,
       ...config,
     })
@@ -58,4 +58,4 @@ export const db: Command = {
       await hamur.hooks.callHook("close")
     }
   },
-}
+})

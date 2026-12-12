@@ -809,15 +809,11 @@ export class EmojiPickerController {
   private moveFrom(from: number, move: Parameters<typeof getEmojiPickerTarget>[0]['move'], focus: boolean) {
     const view = this.getView()
     const viewport = this.box.viewport
-    const pageRows = viewport
-      ? Math.max(1, Math.floor(viewport.clientHeight / view.rowHeight) - 1)
-      : EMOJI_PICKER_PAGE_ROWS
-    const target = getEmojiPickerTarget({
-      move,
-      from,
-      model: view.model,
-      pageRows: viewport && viewport.clientHeight > 0 ? pageRows : EMOJI_PICKER_PAGE_ROWS,
-    })
+    const pageRows =
+      viewport && (viewport.clientHeight > 0 || this.state.rowHeight > 0)
+        ? Math.max(1, Math.floor(viewport.clientHeight / view.rowHeight) - 1)
+        : EMOJI_PICKER_PAGE_ROWS
+    const target = getEmojiPickerTarget({ move, from, model: view.model, pageRows })
     if (target === 'search') {
       if (focus) {
         this.focusSearch()
@@ -1471,11 +1467,16 @@ export const emojiPickerPrimitive = /* @__PURE__ */ definePrimitive({
         'aria-labelledby': (_, __, props) => props['aria-labelledby'],
         'aria-disabled': (_, options) => ((options as any).disabled ? 'true' : undefined),
         style: (state, options) => {
-          const view = viewOf(state, options)
-          return pxStyle({
-            'padding-block-start': view.window.before,
-            'padding-block-end': view.window.after,
+          const { window } = viewOf(state, options)
+          const padding = pxStyle({
+            'padding-block-start': window.before,
+            'padding-block-end': window.after,
           })
+          // A renderer that patches the rows in steps lays out a shorter list in between, and the
+          // browser clamps a scrollTop set just before to that height.
+          return window.total
+            ? `box-sizing:border-box;min-height:${window.total}px${padding ? `;${padding}` : ''}`
+            : padding
         },
         'data-empty': (state, options) => flag(viewOf(state, options).empty),
       },

@@ -1,5 +1,8 @@
 import { lstat } from "node:fs/promises"
-import { join, relative, resolve, sep } from "node:path"
+import { dirname, join, relative, resolve, sep } from "node:path"
+import { readDoor } from "../../build/door.ts"
+import { shownPath } from "../../build/paths.ts"
+import { ScanError } from "../../scan/pages.ts"
 import { findConfigFile, loadConfig } from "../../config/load.ts"
 import { importName } from "../../config/imports.ts"
 import { jsxOf } from "../../build/source-scan.ts"
@@ -22,7 +25,8 @@ import {
   toolSource,
   type Library,
 } from "../add-templates.ts"
-import { CliError, type Command } from "../types.ts"
+import { insertDoorLine } from "../door-line.ts"
+import { CliError, defineCommand, type OptionValues } from "../types.ts"
 
 const TEMPLATES = [
   "page",
@@ -53,9 +57,17 @@ function checkName(name: string): void {
   }
 }
 
-function checkFlags(template: string, values: Record<string, string | boolean | undefined>): void {
+const addOptions = {
+  force: { type: "boolean" },
+  route: { type: "string" },
+  method: { type: "string" },
+  loader: { type: "boolean" },
+  debug: { type: "boolean" },
+} as const
+
+function checkFlags(template: string, values: OptionValues<typeof addOptions>): void {
   if (template !== "handler") {
-    for (const flag of ["route", "method"])
+    for (const flag of ["route", "method"] as const)
       if (values[flag] !== undefined) throw new CliError("HAMUR_E0173", `--${flag} is for the handler template`)
   }
   if (template !== "page" && values.loader === true)
@@ -88,6 +100,20 @@ function exportedNames(door: string): Set<string> {
   return names
 }
 
+function followsDoor(root: string, door: string, name: string): boolean {
+  try {
+    return readDoor(door, {
+      owner: "#server",
+      shown: (file) => shownPath(root, file),
+      foreign: () => undefined,
+      file: (specifier, from) => join(dirname(from), specifier),
+    }).some((entry) => entry.name === name)
+  } catch (error) {
+    if (error instanceof ScanError) return false
+    throw error
+  }
+}
+
 async function assertNoLinks(root: string, path: string): Promise<void> {
   const parts = relative(root, path).split(sep)
   for (let depth = 1; depth <= parts.length; depth++) {
@@ -107,20 +133,14 @@ interface Plan {
   edits: Array<{ path: string; content: string }>
 }
 
-export const add: Command = {
+export const add = defineCommand({
   name: "add",
   summary: "Write a page, layout, handler or other file from a template",
   usage: `hamur add <${TEMPLATES.join("|")}> <name> [root] [--force] [--route <path>] [--method <name>] [--loader] [--debug]`,
   positional: "root",
   positionals: 3,
   rootOf: ([template = "", ...rest]) => rest[NO_NAME.includes(template) ? 0 : 1],
-  options: {
-    force: { type: "boolean" },
-    route: { type: "string" },
-    method: { type: "string" },
-    loader: { type: "boolean" },
-    debug: { type: "boolean" },
-  },
+  options: addOptions,
   async run({ positionals, values, out }) {
     const [template = "", ...rest] = positionals
     if (!TEMPLATES.includes(template)) {
@@ -153,7 +173,7 @@ export const add: Command = {
     const file = (path: string, content: string) => plan.files.push({ path, content })
     const pagesDir = join(config.srcDir, config.dir.pages[0]!)
     const leaf = name?.split("/").pop() ?? ""
-    let doorLine: { path: string; exportName: string; line: string } | undefined
+    let doorLine: { path: string; exportName: string; specifier: string } | undefined
     let listEdit: { key: "modules" | "extends"; entry: string } | undefined
     let hint: string | undefined
 
@@ -207,15 +227,12 @@ export const add: Command = {
             "HAMUR_E0172",
             `Invalid name "${name}"; the last segment must make an export name that starts with a letter and is not a reserved word`,
           )
-        const method = values.method as string | undefined
-        file(
-          join(config.serverDir, `${name}.ts`),
-          handlerSource(exportName, values.route as string | undefined, method?.toUpperCase()),
-        )
+        const method = values.method
+        file(join(config.serverDir, `${name}.ts`), handlerSource(exportName, values.route, method?.toUpperCase()))
         doorLine = {
           path: join(config.serverDir, "index.ts"),
           exportName,
-          line: `export { ${exportName} } from "./${name}.ts"`,
+          specifier: `./${name}.ts`,
         }
         break
       }
@@ -238,16 +255,12 @@ export const add: Command = {
     if (doorLine) {
       await assertNoLinks(root, doorLine.path)
       const door = (await Bun.file(doorLine.path).exists()) ? await Bun.file(doorLine.path).text() : undefined
-      const present = door !== undefined && exportedNames(door).has(doorLine.exportName)
+      const present =
+        door !== undefined &&
+        (exportedNames(door).has(doorLine.exportName) || followsDoor(root, doorLine.path, doorLine.exportName))
       if (present && !force)
         throw new CliError("HAMUR_E0183", `${shown(doorLine.path)} already exports "${doorLine.exportName}"`)
-      const line = `${doorLine.line}${door?.trimEnd().endsWith(";") ? ";" : ""}`
-      if (!present)
-        plan.edits.push({
-          path: doorLine.path,
-          content:
-            door === undefined || door === "" ? `${line}\n` : `${door}${door.endsWith("\n") ? "" : "\n"}${line}\n`,
-        })
+      if (!present) plan.edits.push({ path: doorLine.path, content: insertDoorLine(door, doorLine.specifier) })
     }
 
     if (listEdit) {
@@ -278,4 +291,4 @@ export const add: Command = {
     }
     if (hint) out.line(hint)
   },
-}
+})

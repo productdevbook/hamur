@@ -5,7 +5,7 @@ import { treemapSVG } from "../build/analyze.ts"
 import { UNSAFE_KEYS, unsafeKey } from "../dev/protocol.ts"
 import { DEV_EVENT_NAME, devEventJson, RESERVED_DEV_PREFIXES } from "../shared/dev-channel.ts"
 import { pluginName } from "../scan/plugins.ts"
-import { assertNotAfterRead, kitState, runInHamur, useHamur } from "./context.ts"
+import { assertNotAfterRead, kitState, withHamur, useHamur } from "./context.ts"
 
 /** SVG markup `<svg …>…</svg>`, or 1–2 characters shown as text. */
 export type DevtoolsIcon = string
@@ -170,7 +170,7 @@ export function extendDevtoolsRpc<A = unknown, R = unknown>(name: string, fn: (a
   registry.rpc.set(
     name,
     Object.freeze({
-      call: (args: unknown) => runInHamur(hamur, () => fn(args as A)),
+      call: (args: unknown) => withHamur(hamur, () => fn(args as A)),
       module: kitState(hamur).currentModule ?? CONFIG,
     }),
   )

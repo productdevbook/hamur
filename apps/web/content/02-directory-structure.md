@@ -67,7 +67,7 @@ A handler is `defineHandler({ … })` in any file under `server/`. What a page c
 
 @include samples/api.ts
 
-`server/index.ts` exports it with `export { hello } from "./hello.ts";`. A file name carries no path and no method; the definition says both. Server files are TypeScript: `server/index.ts` is `.ts`, and so are the files that define handlers.
+`server/index.ts` exports it with `export * from "./hello.ts";`. A file name carries no path and no method; the definition says both. Server files are TypeScript: `server/index.ts` is `.ts`, and so are the files that define handlers.
 
 ## Styles
 

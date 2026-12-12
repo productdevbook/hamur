@@ -1,5 +1,6 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
 import { OVERLAY_HOOK_SCRIPT } from "../dev/overlay.ts"
+import { DEV_TICK_FILE, devTickKey } from "./hot-updates.ts"
 import { WORKER_HOOK } from "../dev/web-workers.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
 import {
@@ -8,6 +9,7 @@ import {
   OVERLAY_ID,
   bindEditorLinks,
   diagnosticCodeOf,
+  followUpdates,
   hydrationMarkup,
   installOverlay,
   linkedSource,
@@ -269,4 +271,121 @@ test("diagnosticCodeOf reads a code of the diagnostic form from the thrown value
   )
   expect(diagnosticCodeOf(Object.assign(new Error("x"), { code: "ENOENT" }))).toBeUndefined()
   expect(diagnosticCodeOf("HAMUR_E3015")).toBeUndefined()
+})
+
+function followed(hook: OverlayHook) {
+  const bun = Symbol.for("bun:hmr")
+  const scope = globalThis as unknown as Record<symbol, unknown>
+  const original = Object.getOwnPropertyDescriptor(scope, bun)
+  const log: string[] = []
+  const calls: unknown[] = []
+  let updates: ReturnType<typeof followUpdates>
+  const bunUpdate = function (this: unknown) {
+    calls.push(this)
+    updates.before()
+    updates.after()
+  }
+  const tickId = `.hamur/dev/virtual/${DEV_TICK_FILE}`
+  cleanups.push(() => {
+    if (original) Object.defineProperty(scope, bun, original)
+    else delete scope[bun]
+  })
+  return {
+    log,
+    calls,
+    tickId,
+    bunUpdate,
+    scope,
+    install(define: boolean) {
+      if (define) scope[bun] = bunUpdate
+      updates = followUpdates(
+        hook,
+        () => log.push("reload"),
+        () => log.push("close"),
+      )
+      return updates
+    },
+    send(modules: Record<string, string>) {
+      ;(scope[bun] as (modules: object) => void)(
+        Object.fromEntries(
+          Object.entries(modules).map(([id, code]) => [
+            id,
+            [id === tickId ? `(hmr) => { globalThis[${JSON.stringify(devTickKey())}] = true }` : code],
+          ]),
+        ),
+      )
+    },
+  }
+}
+
+test("the tick module, found by its own id, and the second event of one save change nothing; an app file named like the tick does", () => {
+  const hook: OverlayHook = { errors: [], failed: false }
+  const run = followed(hook)
+  run.install(true)
+  run.send({ "app/pages/index.tsx": "a" })
+  expect(run.log).toEqual(["close"])
+
+  hook.failed = true
+  run.log.length = 0
+  run.send({ [run.tickId]: "t" })
+  run.send({ "app/pages/index.tsx": "a" })
+  run.send({ "app/pages/index.tsx": "a", [run.tickId]: "t" })
+  expect(run.log).toEqual([])
+
+  run.send({ "app/pages/index.tsx": "b" })
+  expect(run.log).toEqual(["reload", "close"])
+
+  run.log.length = 0
+  run.send({ "app/lib/__tick.ts": "x" })
+  expect(run.log).toEqual(["reload", "close"])
+
+  run.log.length = 0
+  run.send({ [run.tickId]: "t", "app/pages/index.tsx": "b", "app/pages/other.tsx": "c" })
+  expect(run.log).toEqual(["reload", "close"])
+  expect(run.calls.every((self) => self === globalThis)).toBe(true)
+})
+
+test("saving the same code again after the first update has settled reloads the page after an error", () => {
+  const hook: OverlayHook = { errors: [], failed: false }
+  const run = followed(hook)
+  run.install(true)
+  const now = spyOn(performance, "now")
+  now.mockReturnValue(1000)
+  run.send({ "app/pages/index.tsx": "a" })
+  hook.failed = true
+  run.log.length = 0
+  now.mockReturnValue(1010)
+  run.send({ "app/pages/index.tsx": "a" })
+  expect(run.log).toEqual([])
+  now.mockReturnValue(5000)
+  run.send({ "app/pages/index.tsx": "a" })
+  expect(run.log).toEqual(["reload", "close"])
+  now.mockRestore()
+})
+
+test("an update that did not pass through the wrapper still reloads after an error, and stop gives Bun's function back", () => {
+  const hook: OverlayHook = { errors: [], failed: true }
+  const run = followed(hook)
+  const updates = run.install(true)
+  updates.before()
+  expect(run.log).toEqual(["reload"])
+  expect(run.scope[Symbol.for("bun:hmr")]).not.toBe(run.bunUpdate)
+  updates.stop()
+  expect(run.scope[Symbol.for("bun:hmr")]).toBe(run.bunUpdate)
+})
+
+test("a Bun update function defined after the overlay is installed is wrapped when Bun defines it", () => {
+  const hook: OverlayHook = { errors: [], failed: false }
+  const run = followed(hook)
+  const updates = run.install(false)
+  run.scope[Symbol.for("bun:hmr")] = run.bunUpdate
+  run.send({ "app/pages/index.tsx": "a" })
+  hook.failed = true
+  run.log.length = 0
+  run.send({ "app/pages/index.tsx": "a" })
+  expect(run.log).toEqual([])
+  run.send({ "app/pages/index.tsx": "b" })
+  expect(run.log).toEqual(["reload", "close"])
+  updates.stop()
+  expect(run.scope[Symbol.for("bun:hmr")]).toBe(run.bunUpdate)
 })

@@ -1559,7 +1559,7 @@ test("a name that is a param and a searchKeys key, and a page with neither param
     }),
   ).toBe(
     diagnostic(
-      "HAMUR_E1360",
+      "HAMUR_E1361",
       `app/pages/items/[id].load.ts: "id" is a param of /items/:id and a key of searchKeys; entries cannot list it as a query`,
     ),
   )

@@ -81,7 +81,7 @@ import {
 } from "./layers.ts"
 import { refreshGraphQL, type GraphQLState } from "./graphql.ts"
 import { loadEnv, type EnvState } from "./env.ts"
-import { registerVirtualModules } from "./modules.ts"
+import { registerVirtualModules } from "./register-modules.ts"
 import { checkServerOnlyPages, checkServerOnlyRules, prepareServerOnlyPages } from "./server-only-pages.ts"
 import { checkMarkdownPages, checkMdxPages } from "../scan/markdown-pages.ts"
 import { checkIslandPages, checkIslandRules, islandLibraryNames, scanIslandFiles } from "./islands.ts"

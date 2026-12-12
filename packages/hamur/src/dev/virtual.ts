@@ -6,24 +6,24 @@ import type { HamurContext } from "../build/context.ts"
 import {
   appHeadOption,
   appRootImport,
-  devGlobalImports,
   globalCssImports,
   appRootOption,
+  objectLines,
+  reportsImport,
+  webmcpImport,
+} from "../build/module-parts.ts"
+import {
+  devGlobalImports,
   featureImports,
   featureOption,
   holdsClicks,
-  objectLines,
   offlineRetryOption,
-  reportsImport,
   reportsOption,
   routerImports,
   routerOptionLines,
-  WEBMCP_APP,
-  webmcpImport,
   webmcpOption,
-  webmcpPageRecords,
-  webmcpRecords,
-} from "../build/modules.ts"
+} from "../build/modules/client-entry.ts"
+import { WEBMCP_APP, webmcpPageRecords, webmcpRecords } from "../build/modules/webmcp.ts"
 import { unknownVirtualModule, unlistedGenerator, virtualFileName } from "../build/vfs.ts"
 import { realPathOf } from "../build/paths.ts"
 import { replaceFile } from "./replace-file.ts"
@@ -33,6 +33,7 @@ import { modulePackages } from "../kit/module.ts"
 import { devModes } from "./modes.ts"
 import { cssImportsPlugin } from "./css-imports.ts"
 import { buildLogger } from "../log/index.ts"
+import { DEV_TICK_FILE, devTickKey } from "../runtime/hot-updates.ts"
 import { openInEditorEndpoint } from "../runtime/overlay.ts"
 import { CONSOLE_MAX_BYTES } from "../shared/dev-console.ts"
 import { HYDRATION_MAX_BYTES } from "../shared/hydration.ts"
@@ -98,7 +99,6 @@ export interface DevVirtual {
 }
 
 const REFRESH_FILE = "__data-refresh.ts"
-const TICK_FILE = "__tick.ts"
 const MODES_FILE = "__modes.ts"
 const CLIENT_ENTRY = "#hamur/client-entry"
 const CLIENT_PATHS = "#hamur/client-paths"
@@ -293,7 +293,7 @@ export function createDevVirtual(
       ...consoleImports(),
       ...indicatorImports(),
       `import "./${REFRESH_FILE}";`,
-      `import "./${TICK_FILE}";`,
+      `import "./${DEV_TICK_FILE}";`,
       `const state = import.meta.hot ? import.meta.hot.data : {};`,
       ...startedLines(),
       `} else {`,
@@ -340,7 +340,7 @@ export function createDevVirtual(
       `import { ${hamur.options.devServer.hydrationMismatch === false ? "" : "installHydrationReport, "}${indicator() ? "installIndicator, " : ""}installDevtoolsHook, installDevWarnings, installTiming } from ${q(ADAPTER_DEV)};`,
       ...(indicator() ? [`import modes from "./${MODES_FILE}";`] : []),
       `import "./${REFRESH_FILE}";`,
-      `import "./${TICK_FILE}";`,
+      `import "./${DEV_TICK_FILE}";`,
       `const state = import.meta.hot ? import.meta.hot.data : {};`,
       ...startedLines(),
       `} else {`,
@@ -420,7 +420,7 @@ export function createDevVirtual(
     for (const [name, contents] of files) await Bun.write(join(staging, name), contents)
     for (const name of files.keys()) mkdirSync(dirname(join(dir, name)), { recursive: true })
     for (const [name, contents] of files) await replaceFile(join(staging, name), join(dir, name), contents)
-    if (!files.has(TICK_FILE)) onWrite?.([...files.keys()].map((name) => join(dir, name)))
+    if (!files.has(DEV_TICK_FILE)) onWrite?.([...files.keys()].map((name) => join(dir, name)))
   }
 
   async function writeRefresh(): Promise<void> {
@@ -455,10 +455,15 @@ export function createDevVirtual(
   let ticking: Promise<void> | undefined
   async function tick(): Promise<string> {
     ticking ??= writeFiles(
-      new Map([[TICK_FILE, `if (import.meta.hot) import.meta.hot.accept();\n// tick ${ticks++}\n`]]),
+      new Map([
+        [
+          DEV_TICK_FILE,
+          `globalThis[${q(devTickKey(appId))}] = true;\nif (import.meta.hot) import.meta.hot.accept();\n// tick ${ticks++}\n`,
+        ],
+      ]),
     ).finally(() => (ticking = undefined))
     await ticking
-    return join(dir, TICK_FILE)
+    return join(dir, DEV_TICK_FILE)
   }
 
   async function write(): Promise<string[]> {
