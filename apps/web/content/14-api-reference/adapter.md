@@ -815,6 +815,8 @@ From `hamur/adapter/build`, for an adapter's `islandUses`. The server build call
 
 `onlyIslandUses(source, { adapter, syntax, bindings })` is that reading for the `Island` imported from `adapter` (`@hamur/adapter-react`). `"markup"` reads each `<Island … />` element (react, preact, solid): its `component={…}` expression holds the name, `on` is `"only"`, `{"only"}` or `{'only'}`, and it has no spread and no children. `"call"` reads each `island(X, props, options)` call (html), whose `options` is an object literal with `on: "only"` and no spread. Every other occurrence of a name keeps it out, in a comment or a string too: another `on`, one it cannot read (`on={mode}`), the name in an array, an argument or an `export`. The import statements and the `const` of a glob do not count.
 
+The Vue and Svelte adapters set `islandUses` with their own readers, since a template is not JSX. The Vue adapter reads the template of a single-file component with `@vue/compiler-sfc`: `<Island :component="X" on="only" />`, with `X` imported in `<script setup>` or `<script>`, where `on` is `on="only"` or `:on="'only'"` and the only child allowed is the `fallback` slot. The Svelte adapter reads the markup `svelte/compiler` parses: `<Island component={X} on="only" />`, where `on` is `on="only"`, `on={"only"}` or `on={'only'}` and the only child allowed is the `fallback` snippet. In both, a `v-bind` object or a `{...props}` spread, an `on` that is not a literal, children, a tag that is the island itself, and the name anywhere else in the file keep the island; a template or markup that does not parse keeps every island.
+
 ```ts
 interface IslandUsesOptions {
   adapter: string
