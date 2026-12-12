@@ -3,6 +3,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { freePort, linkPackages, serveOutput } from "./utils/app.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "::1"])
@@ -150,8 +151,7 @@ test("hamur dev, started and asked for a page, makes no connection outside this 
     expect(mcp.status).toBe(200)
     await mcp.text()
   } finally {
-    proc.kill("SIGTERM")
-    await proc.exited
+    await stopProcess(proc)
   }
   expect(await outside()).toEqual([])
 })

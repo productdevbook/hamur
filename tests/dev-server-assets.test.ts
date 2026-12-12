@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { linkPackages } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 
@@ -51,8 +52,7 @@ test("hamur dev reads server assets live, in the app's mount and a module's", as
     ])
     expect(await text("/api/font")).toBe("FONTBYTES")
   } finally {
-    child?.kill()
-    await child?.exited
+    if (child) await stopProcess(child)
     await rm(dir, { recursive: true, force: true })
   }
 }, 60_000)

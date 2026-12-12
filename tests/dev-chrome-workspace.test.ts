@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { buildFixture, linkPackages } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const WELL_KNOWN = "/.well-known/appspecific/com.chrome.devtools.json"
@@ -12,8 +13,7 @@ const procs: Bun.Subprocess[] = []
 
 afterEach(async () => {
   for (const proc of procs.splice(0)) {
-    proc.kill("SIGTERM")
-    await proc.exited
+    await stopProcess(proc)
   }
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
 })
@@ -58,8 +58,7 @@ async function start(app: string): Promise<{ origin: string; stop: () => Promise
   return {
     origin,
     stop: async () => {
-      proc.kill("SIGTERM")
-      await proc.exited
+      await stopProcess(proc)
     },
   }
 }

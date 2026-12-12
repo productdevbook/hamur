@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { freePort, linkPackages } from "./utils/app.ts"
 import { clientBundle } from "./utils/dev.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const NAMES = ["slow", "one", "two", "three"]
@@ -14,8 +15,7 @@ let proc: Bun.Subprocess<"ignore", "pipe", "pipe"> | undefined
 let output = ""
 
 afterAll(async () => {
-  proc?.kill("SIGTERM")
-  await proc?.exited
+  if (proc) await stopProcess(proc)
   if (root) await rm(root, { recursive: true, force: true })
 })
 

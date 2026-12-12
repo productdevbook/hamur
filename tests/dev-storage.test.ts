@@ -6,6 +6,7 @@ import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, serveOutput, type FakeApp } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 
@@ -56,8 +57,7 @@ async function startDev(root: string): Promise<{ origin: string; stop: () => Pro
     })()
   }
   const stop = async () => {
-    child.kill()
-    await child.exited
+    await stopProcess(child)
   }
   stops.push(stop)
   const deadline = Date.now() + 30_000

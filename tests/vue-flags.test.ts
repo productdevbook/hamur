@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { buildFixture, linkPackages, type Fixture } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const FLAGS = ["__VUE_OPTIONS_API__", "__VUE_PROD_DEVTOOLS__", "__VUE_PROD_HYDRATION_MISMATCH_DETAILS__"]
@@ -63,8 +64,7 @@ test("the dev client bundle has the Vue feature flags replaced", async () => {
     expect(urls.length).toBeGreaterThan(0)
     expectReplaced(await Promise.all(urls.map((url) => fetch(`${base}${url}`).then((response) => response.text()))))
   } finally {
-    proc.kill("SIGTERM")
-    await proc.exited
+    await stopProcess(proc)
     await rm(root, { recursive: true, force: true })
   }
 }, 60_000)

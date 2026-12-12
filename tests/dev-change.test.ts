@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { freePort, linkPackages } from "./utils/app.ts"
 import { clientBundle } from "./utils/dev.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let root: string | undefined
@@ -15,8 +16,7 @@ let proc: Bun.Subprocess<"ignore", "pipe", "pipe"> | undefined
 let output = ""
 
 afterAll(async () => {
-  proc?.kill("SIGTERM")
-  await proc?.exited
+  if (proc) await stopProcess(proc)
   if (root) await rm(root, { recursive: true, force: true })
   if (adapterRoot) await rm(adapterRoot, { recursive: true, force: true })
   if (startRoot) await rm(startRoot, { recursive: true, force: true })
@@ -136,8 +136,7 @@ export default { framework: "html", modules: [content] };\n`,
 }, 120_000)
 
 test("an adapter's hooks add a dev handler and send a dev event, and its dependents load a page again in the SSR and client builds", async () => {
-  proc?.kill("SIGTERM")
-  await proc?.exited
+  if (proc) await stopProcess(proc)
   output = ""
   adapterRoot = await mkdtemp(join(tmpdir(), "hamur-dev-dependents-"))
   const app = adapterRoot
@@ -223,8 +222,7 @@ export default { framework: "dom", modules: [adapter], devServer: { hmr: false }
 }, 120_000)
 
 test("a page and a content file written while the server starts are served and reported", async () => {
-  proc?.kill("SIGTERM")
-  await proc?.exited
+  if (proc) await stopProcess(proc)
   output = ""
   startRoot = await mkdtemp(join(tmpdir(), "hamur-dev-start-"))
   const app = startRoot
