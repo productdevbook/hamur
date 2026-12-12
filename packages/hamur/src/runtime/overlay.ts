@@ -333,6 +333,57 @@ async function send(message: string, stack: string, code?: string): Promise<void
   }
 }
 
+/** The module `hamur dev` rewrites to make Bun read the changes it kept; an update that holds only it changes nothing in the page. */
+export const DEV_TICK_FILE = "__tick.ts"
+
+/** Bun hands the modules of each hot update to this function of `globalThis`, and emits `bun:beforeUpdate` before it returns. */
+const HMR_UPDATE = Symbol.for("bun:hmr")
+
+/**
+ * The listeners of `bun:beforeUpdate` and `bun:afterUpdate` that reload the page on the first hot update after a runtime
+ * error, like Bun, and close the overlay after one. An update that changes nothing is neither: the tick module alone, or
+ * modules with the code the last update gave them, which is how Bun's second change event for one save arrives. Otherwise
+ * the update an edit made would be undone by the one that follows it. `stop` leaves Bun's function as it was.
+ */
+export function followUpdates(
+  hook: OverlayHook,
+  reload: () => void,
+  close: () => void,
+): { before(): void; after(): void; stop(): void } {
+  const scope = globalThis as unknown as Record<symbol, unknown>
+  const bun = scope[HMR_UPDATE]
+  const codes = new Map<string, string>()
+  let idle = false
+  if (typeof bun === "function")
+    scope[HMR_UPDATE] = (modules: Record<string, unknown>, ...rest: unknown[]) => {
+      idle = true
+      for (const [id, module] of Object.entries(modules)) {
+        if (id.endsWith(`/${DEV_TICK_FILE}`)) continue
+        const code = String(module)
+        if (codes.get(id) !== code) idle = false
+        codes.set(id, code)
+      }
+      return bun(modules, ...rest)
+    }
+  let started = 0
+  let closed = 0
+  return {
+    before() {
+      if (idle) return
+      started++
+      if (hook.failed) reload()
+    },
+    after() {
+      if (started === closed) return
+      closed = started
+      close()
+    },
+    stop() {
+      if (typeof bun === "function") scope[HMR_UPDATE] = bun
+    },
+  }
+}
+
 /**
  * Dev only: shows the runtime errors the hook script takes over the app, and closes the overlay after the next
  * hot update; like Bun, the first hot update after a runtime error reloads the page. With `editor`, the open-in-editor
@@ -348,12 +399,14 @@ export function installOverlay(editor?: string): () => void {
   if (workers)
     workers.onmessage = ({ data }: MessageEvent<{ message?: unknown; stack?: unknown } | null>) =>
       void send(String(data?.message ?? "Error"), String(data?.stack ?? ""))
+  const updates = followUpdates(hook, () => location.reload(), close)
   if (import.meta.hot) {
-    import.meta.hot.on("bun:beforeUpdate", () => hook.failed && location.reload())
-    import.meta.hot.on("bun:afterUpdate", close)
+    import.meta.hot.on("bun:beforeUpdate", updates.before)
+    import.meta.hot.on("bun:afterUpdate", updates.after)
   }
   return () => {
     hook.report = undefined
     workers?.close()
+    updates.stop()
   }
 }

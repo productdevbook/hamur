@@ -7,7 +7,9 @@ import {
   OVERLAY_HOOK,
   OVERLAY_ID,
   bindEditorLinks,
+  DEV_TICK_FILE,
   diagnosticCodeOf,
+  followUpdates,
   hydrationMarkup,
   installOverlay,
   linkedSource,
@@ -269,4 +271,52 @@ test("diagnosticCodeOf reads a code of the diagnostic form from the thrown value
   )
   expect(diagnosticCodeOf(Object.assign(new Error("x"), { code: "ENOENT" }))).toBeUndefined()
   expect(diagnosticCodeOf("HAMUR_E3015")).toBeUndefined()
+})
+
+test("a hot update that changes nothing neither reloads the page after an error nor closes the overlay", () => {
+  const bun = Symbol.for("bun:hmr")
+  const scope = globalThis as unknown as Record<symbol, unknown>
+  const original = scope[bun]
+  const hook: OverlayHook = { errors: [], failed: false }
+  const log: string[] = []
+  let updates: ReturnType<typeof followUpdates>
+  const bunUpdate = () => {
+    updates.before()
+    updates.after()
+  }
+  scope[bun] = bunUpdate
+  updates = followUpdates(
+    hook,
+    () => log.push("reload"),
+    () => log.push("close"),
+  )
+  const tick = `.hamur/dev/virtual/${DEV_TICK_FILE}`
+  const update = (modules: Record<string, string>) =>
+    (scope[bun] as (modules: object) => void)(
+      Object.fromEntries(Object.entries(modules).map(([id, code]) => [id, [code]])),
+    )
+  try {
+    update({ "app/pages/index.tsx": "a" })
+    expect(log).toEqual(["close"])
+
+    hook.failed = true
+    log.length = 0
+    update({ [tick]: "t" })
+    update({ "app/pages/index.tsx": "a" })
+    update({ "app/pages/index.tsx": "a", [tick]: "t" })
+    expect(log).toEqual([])
+
+    update({ "app/pages/index.tsx": "b" })
+    expect(log).toEqual(["reload", "close"])
+
+    log.length = 0
+    update({ [tick]: "t", "app/pages/index.tsx": "b", "app/pages/other.tsx": "c" })
+    expect(log).toEqual(["reload", "close"])
+
+    expect(scope[bun]).not.toBe(bunUpdate)
+    updates.stop()
+    expect(scope[bun]).toBe(bunUpdate)
+  } finally {
+    scope[bun] = original
+  }
 })
