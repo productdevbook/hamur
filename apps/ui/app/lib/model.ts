@@ -3,10 +3,11 @@
  * page is prerendered) and sent with the page. Only this component's numbers go in, and none of
  * upstream's: `perf.json`'s `upstream-react` and `react-upstream` columns are dropped here.
  */
+/// <reference path="./ui-virtual.d.ts" />
+import { hosts } from 'virtual:docs/hosts'
 import { readExample, type Library } from './examples'
 import { fileOf, frameworks, type FrameworkInfo } from '../../../ui-showcase/src/site'
 import {
-  loadAllComponents,
   loadComponent,
   loadContent,
   loadHistory,
@@ -25,7 +26,7 @@ import {
 } from './data'
 import type { MdFile } from './md'
 import type { MetricsInput } from './metrics'
-import { extraEntries, hostOf, pageOf, type DocPage } from './pages'
+import { extraEntries, pageOf, type DocPage } from './pages'
 import type { Ctx } from './sections'
 import { partTree, usageSource } from './source'
 import { hasWebExample, readWebExample, webFramework } from './web'
@@ -64,14 +65,7 @@ function only<T>(record: Record<string, Record<string, T>>, id: string) {
 }
 
 /** The page an extra showcase entry (`filterable-menu`) redirects to, or null. */
-export async function redirectOf(id: string) {
-  const entry = extraEntries.find((e) => e.id === id)
-  return entry ? hostOf(entry, await partsOfAll()) : null
-}
-const partsOfAll = async () =>
-  (await loadAllComponents())
-    .filter(({ data }) => data)
-    .map(({ row, data }) => ({ id: row.id, parts: data!.parts.map((p) => p.name) }))
+export const redirectOf = (id: string) => hosts[id] ?? null
 
 const readSource = async (fw: { id: string }, file: string) =>
   fw.id !== 'web' ? readExample(fw.id as Library, file) : hasWebExample(file) ? readWebExample(file) : ''
@@ -80,40 +74,36 @@ export async function loadPage(id: string): Promise<PageData | null> {
   const comp = pageOf(id)
   if (!comp) return null
   const file = comp.file
-  const [index, data, content, history, perf, perfMachine, sizes, tbc] = await Promise.all([
-    loadIndex(),
-    loadComponent(id),
-    loadContent(id),
-    loadHistory(),
-    loadPerf(),
-    loadPerfMachine(),
-    loadSizes(),
-    loadTestsByComponent(),
-  ])
+  const sourceOf = (name: string) => Promise.all(frameworks.map((f) => readSource(f, name)))
+  const hosted = extraEntries.filter((entry) => hosts[entry.id] === id)
+  const [index, data, content, history, perf, perfMachine, sizes, tbc, own, web, ...extraSources] =
+    await Promise.all([
+      loadIndex(),
+      loadComponent(id),
+      loadContent(id),
+      loadHistory(),
+      loadPerf(),
+      loadPerfMachine(),
+      loadSizes(),
+      loadTestsByComponent(),
+      file ? sourceOf(file) : null,
+      // Web's example, where the showcase has one (lib/web.ts); the page shows the Web entry then.
+      file ? readSource(webFramework, file) : '',
+      ...hosted.map((entry) => sourceOf(fileOf(entry))),
+    ])
   const name = data?.component ?? comp.label.replace(/\s+/g, '')
   const source: Record<string, string> = {}
-  for (const f of frameworks) {
-    source[f.id] = file ? await readSource(f, file) : data ? usageSource(data, id, f.id as Fw) : ''
-  }
-  // Web's example, where the showcase has one (lib/web.ts); the page shows the Web entry then.
-  if (file) {
-    const web = await readSource(webFramework, file)
-    if (web) source.web = web
-  }
-  const all = await partsOfAll()
-  const extras = []
-  for (const entry of extraEntries) {
-    if (hostOf(entry, all) !== id) continue
-    const extraSource: Record<string, string> = {}
-    for (const f of frameworks) extraSource[f.id] = await readSource(f, fileOf(entry))
-    extras.push({
-      id: entry.id,
-      label: entry.label,
-      how: `${entry.blurb} ${entry.more}`.trim(),
-      file: fileOf(entry),
-      source: extraSource,
-    })
-  }
+  frameworks.forEach((f, i) => {
+    source[f.id] = own ? own[i] : data ? usageSource(data, id, f.id as Fw) : ''
+  })
+  if (web) source.web = web
+  const extras = hosted.map((entry, i) => ({
+    id: entry.id,
+    label: entry.label,
+    how: `${entry.blurb} ${entry.more}`.trim(),
+    file: fileOf(entry),
+    source: Object.fromEntries(frameworks.map((f, n) => [f.id, extraSources[i]![n]])),
+  }))
   const tree = data
     ? file
       ? partTree(source.react, name).filter((t) => data.parts.some((p) => p.name === t.part))
