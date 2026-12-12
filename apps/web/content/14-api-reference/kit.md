@@ -205,10 +205,11 @@ const REDACTED: "[redacted]"
 
 ### `diagnostic`, `DiagnosticError`, `DiagnosticCode`
 
-For Hamur's own packages (`@hamur/*` and the adapters): the diagnostic codes of every Hamur error and warning. `diagnostic(code, text)` returns `<code> <text>; see <docs URL>/errors/<code>`, the line a warning writes; `new DiagnosticError(code, text, { at })` throws `[<at>: ]<code> <text>; see <docs URL>/errors/<code>` and keeps `code`, `text` and `at`, so a test or a tool matches `error.code`, not the message. `DiagnosticCode` is a key of Hamur's table of codes; a code outside the table is a type error, and `bun run check` refuses a code outside the package's own numbers. An app's own errors have no code.
+For Hamur's own packages (`@hamur/*` and the adapters): the diagnostic codes of every Hamur error and warning. `diagnostic(code, text)` returns `<code> <text>; see <docs URL>/errors/<code>`, the line a warning writes; `diagnostic(code, values)` returns the `message` of the code's row with each `{name}` replaced by `values.name`, the text an error or a warning passes on, and throws `diagnostic <code> needs "<name>"` when a value is missing; `new DiagnosticError(code, text, { at })` throws `[<at>: ]<code> <text>; see <docs URL>/errors/<code>` and keeps `code`, `text` and `at`, so a test or a tool matches `error.code`, not the message. `DiagnosticCode` is a key of Hamur's table of codes; a code outside the table is a type error, and `bun run check` refuses a code outside the package's own numbers. An app's own errors have no code.
 
 ```ts
 function diagnostic(code: DiagnosticCode, text: string): string
+function diagnostic(code: DiagnosticCode, values: Readonly<Record<string, string | number>>): string
 class DiagnosticError extends Error {
   readonly code: DiagnosticCode
   readonly text: string

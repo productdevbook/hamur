@@ -6,7 +6,11 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import pkg from "../../package.json" with { type: "json" }
 import { DOCS_URL, DiagnosticError, diagnostic, diagnosticURL } from "./diagnostic-link.ts"
-import { DIAGNOSTICS, DiagnosticError as TableDiagnosticError } from "./diagnostics/index.ts"
+import {
+  DIAGNOSTICS,
+  DiagnosticError as TableDiagnosticError,
+  diagnostic as tableDiagnostic,
+} from "./diagnostics/index.ts"
 
 test("DOCS_URL is hamur.docsURL of the core's package.json", () => {
   expect(DOCS_URL).toBe(pkg.hamur.docsURL)
@@ -17,6 +21,17 @@ test("a diagnostic reads <code> <text>; see <url>, the url the code's page", () 
   expect(diagnostic("HAMUR_W1183", "x needs y")).toBe(
     `HAMUR_W1183 x needs y; see ${pkg.hamur.docsURL}/errors/HAMUR_W1183`,
   )
+})
+
+test("the table's diagnostic fills a row's message from its values, and writes the line from a text", () => {
+  expect(tableDiagnostic("HAMUR_E5001", { show: "3" })).toBe("alpine.entrypoint must be a string (got 3)")
+  expect(tableDiagnostic("HAMUR_E5002", { show: '"./a.ts"' })).toBe('alpine.entrypoint "./a.ts" does not exist')
+  expect(tableDiagnostic("HAMUR_W1183", "x needs y")).toBe(diagnostic("HAMUR_W1183", "x needs y"))
+})
+
+test("the table's diagnostic names a value its row's message needs and was not given", () => {
+  expect(() => tableDiagnostic("HAMUR_E5001", {} as never)).toThrow('diagnostic HAMUR_E5001 needs "show"')
+  expect(() => tableDiagnostic("HAMUR_E0001", {} as never)).toThrow("diagnostic HAMUR_E0001 has no message")
 })
 
 test("the client's formatter imports neither the table nor package.json at run time", async () => {
