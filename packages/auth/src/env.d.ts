@@ -51,13 +51,13 @@ declare module "#hamur/auth/email" {
   /** `sendMail` of `@hamur/mail/server`, with the template a plain string; `undefined` when `@hamur/mail` is not in `modules`. */
   export const loadMail:
     | (() => Promise<{
-        sendMail(
-          message: Pick<import("@hamur/mail").MailMessage, "subject" | "html"> & {
-            to: { address: string }
-            template?: string
-            props?: Record<string, unknown>
-          },
-        ): Promise<unknown>
+        sendMail(message: {
+          to: { address: string }
+          subject: string
+          html?: string
+          template?: string
+          props?: Record<string, unknown>
+        }): Promise<unknown>
       }>)
     | undefined
 }
