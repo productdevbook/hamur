@@ -214,7 +214,7 @@ export const add = defineCommand({
         if (!dir)
           throw new CliError(
             "HAMUR_E0181",
-            diagnostic("HAMUR_E0181", { shown: shown(join(pagesDir, `${name}.${extension}`)), name }),
+            diagnostic("HAMUR_E0181", { shown: shown(join(pagesDir, `${name}.${extension}`)), name: String(name) }),
           )
         file(join(dir, `${name}.load.ts`), loaderSource(leaf))
         break
