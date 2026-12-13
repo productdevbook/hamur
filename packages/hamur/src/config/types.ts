@@ -35,7 +35,6 @@ import type {
 } from "./schema.ts"
 import type { HamurContext, HamurHooks } from "../build/context.ts"
 import type { HamurModule } from "../kit/module.ts"
-import type { LogLevel } from "../log/logger.ts"
 import type { MarkdownOptions } from "../markdown/options.ts"
 import type { Secret } from "../server/storage/secrets.ts"
 import type { RouteRule, RouteRuleTable } from "../shared/route-rules.ts"
@@ -338,34 +337,16 @@ export interface HamurConfig extends ModuleOptionsConfig, ConfigInput<typeof TOP
   $test?: HamurConfigBlock
   /** Applied by mode: `$env.staging` with `--mode staging`. */
   $env?: Record<string, HamurConfigBlock>
-  rootDir?: string
-  srcDir?: string
   /** The pages and layouts folders the scan reads, relative to `srcDir`; `pages` may list several. `middleware` is the folder `hamur add middleware` writes into; nothing scans it. */
   dir?: ConfigInput<typeof DIR_CONFIG>
-  serverDir?: string
-  publicDir?: string
-  buildDir?: string
-  outputDir?: string
-  /** The cache directory, `<cacheDir>/build/` for the build cache and `<cacheDir>/<name>/` for a module; default `node_modules/.cache/hamur`. */
-  cacheDir?: string
   framework?: FrameworkId
-  /** `false` makes the app a SPA; `"data-only"` renders layouts and runs the loads on the server, the pages in the browser. */
-  ssr?: boolean | "data-only"
   dev?: boolean
   app?: ConfigInput<typeof APP_CONFIG>
   /** The site's URL, name, description and deploy environment. */
   site?: ConfigInput<typeof SITE_CONFIG>
   runtimeConfig?: { public?: Record<string, unknown>; [key: string]: unknown }
   routeRules?: RouteRuleTable
-  /** A `.json` or `.csv` file of exact-path redirects, a path from `rootDir`, answered before every route rule. */
-  redirects?: string
   modules?: ModuleEntry[]
-  /** Globs from `rootDir` (`**`, `*`, `?`, `{a,b}`, `!` negation) that the scans and the dev watcher skip. */
-  ignore?: string[]
-  /** The file-name prefix the scans skip; the reserved `_error`, `_not-found`, `_pending`, `_template` and `_meta` stay read. */
-  ignorePrefix?: string
-  /** `false` makes `hamur agents` and the `hamur upgrade` step leave `AGENTS.md` as it is; default `true`. */
-  agentRules?: boolean
   server?: ConfigInput<typeof SERVER_CONFIG>
   prerender?: PrerenderConfig
   build?: BuildConfig
@@ -392,8 +373,6 @@ export interface HamurConfig extends ModuleOptionsConfig, ConfigInput<typeof TOP
   /** `runtimeBaseURL`: `HAMUR_APP_BASE_URL` replaces `app.baseURL` at server start, on a preset that serves its own files. `mcp`: the `mcp` key of `defineHandler` serves an MCP endpoint. */
   experimental?: ConfigInput<typeof EXPERIMENTAL_CONFIG>
   future?: HamurFutureFlags
-  /** The app id, default `"hamur"`: the prefix of the payload script, the default `app.rootId`, the `window` globals, the `sessionStorage` keys, the history key fields and the chunk specifiers, so several apps share one page. */
-  appId?: string
   /** `@hamur/adapter-react` only: `strictMode` (default `true`) wraps the app root in `StrictMode` in `hamur dev` and does nothing in a build; `identifierPrefix` is the `useId()` prefix of the server render and of the app root. */
   react?: ConfigInput<typeof REACT_CONFIG>
   /** The Markdown AST options read by every caller of `parseMarkdown`; each key's default applies at parse. */
@@ -404,8 +383,6 @@ export interface HamurConfig extends ModuleOptionsConfig, ConfigInput<typeof TOP
   skewProtection?: ConfigInput<typeof SKEW_PROTECTION_CONFIG>
   /** `strict` (default `true`) and `tsConfig` go into the `compilerOptions` of every generated tsconfig; `typedPaths: false` keeps `Link to`, `navigate()` and `redirect()` targets typed `string`. `openapi` types `$fetch` calls to an external API from its OpenAPI document, which `hamur typegen` alone fetches. */
   typescript?: ConfigInput<typeof TYPESCRIPT_CONFIG>
-  /** The level of the build logger; `--log-level` and `HAMUR_LOG_LEVEL` win over it. The app's logger is `server.logLevel`. */
-  logLevel?: LogLevel | "silent"
   /** `[hamur]` lines about the build at `info`: each hook call with its time, each written template, the option keys each module's `setup` changed; `true` is all three, as `--debug` is. */
   debug?: boolean | ConfigInput<typeof DEBUG_CONFIG>
 }
@@ -423,17 +400,9 @@ export interface ResolvedCsp {
 }
 
 export interface ResolvedConfig extends ConfigResolved<typeof TOP_LEVEL_CONFIG> {
-  rootDir: string
-  srcDir: string
   /** `pages` always a list. */
   dir: ConfigResolved<typeof DIR_CONFIG>
-  serverDir: string
-  publicDir: string
-  buildDir: string
-  outputDir: string
-  cacheDir: string
   framework: string
-  ssr: boolean | "data-only"
   dev: boolean
   /** `--mode`, else `development` for `hamur dev` and `production`. */
   mode: string
@@ -441,11 +410,7 @@ export interface ResolvedConfig extends ConfigResolved<typeof TOP_LEVEL_CONFIG> 
   site: ConfigResolved<typeof SITE_CONFIG>
   runtimeConfig: { public: Record<string, unknown>; [key: string]: unknown }
   routeRules: RouteRuleTable
-  redirects?: string
   modules: ModuleEntry[]
-  ignore: string[]
-  ignorePrefix: string
-  agentRules: boolean
   /** Absolute stylesheet files a module adds to `#hamur/app-modules`, so they are global CSS. */
   css: string[]
   server: ConfigResolved<typeof SERVER_CONFIG>
@@ -470,13 +435,11 @@ export interface ResolvedConfig extends ConfigResolved<typeof TOP_LEVEL_CONFIG> 
   hooks: HooksInput
   experimental: ConfigResolved<typeof EXPERIMENTAL_CONFIG>
   future: Required<HamurFutureFlags>
-  appId: string
   react: ConfigResolved<typeof REACT_CONFIG>
   markdown: MarkdownOptions
   serviceWorker: ConfigResolved<typeof SERVICE_WORKER_CONFIG>
   skewProtection: ConfigResolved<typeof SKEW_PROTECTION_CONFIG>
   typescript: ConfigResolved<typeof TYPESCRIPT_CONFIG>
-  logLevel: LogLevel | "silent"
   debug: ConfigResolved<typeof DEBUG_CONFIG>
   /** The rc files read, project rc first, for `hamur info`. */
   rcFiles: string[]
