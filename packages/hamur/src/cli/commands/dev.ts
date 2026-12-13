@@ -267,11 +267,11 @@ export const dev = defineCommand({
   async run({ root, positionals, values, debug, config, cpuProf, out }) {
     const [first, second] = positionals
     if (first !== undefined && SUBCOMMANDS.has(first)) return subcommand(first, second ?? ".", config, values, out)
-    if (second !== undefined) throw new CliError("HAMUR_E0068", `Unexpected argument: ${second}`)
+    if (second !== undefined) throw new CliError("HAMUR_E0068", diagnostic("HAMUR_E0068", { argument: second }))
     if (values.background === true) return background(root, config, values, out)
     const port = values.port === undefined ? undefined : Number(values.port)
     if (port !== undefined && (!Number.isInteger(port) || port < 0 || port > 65535))
-      throw new CliError("HAMUR_E0101", `Invalid port: ${values.port}`)
+      throw new CliError("HAMUR_E0101", diagnostic("HAMUR_E0101", { flag: "port", value: String(values.port) }))
     const open = openPathFlag(values.open)
     const inspect = inspectFlag(values)
     // One flag also sets the app logger's level in the processes this command starts.

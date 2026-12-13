@@ -7,11 +7,12 @@ import { TASKS_PATH } from "../../server/task-endpoint.ts"
 import { CliError, defineCommand, type CommandContext, type OptionValues } from "../types.ts"
 import { inProcess, printAnswer } from "./task.ts"
 import { diagnostic } from "../../shared/diagnostics/index.ts"
+import { HAMUR_E0224 } from "../../shared/diagnostics/config/HAMUR_E0224.ts"
+import { HAMUR_E0226 } from "../../shared/diagnostics/config/HAMUR_E0226.ts"
 
 const q = JSON.stringify
 
-const MISSING = (command: string) =>
-  `hamur ${command} needs server.maintenance in hamur.config.ts; the built server does not read the flag otherwise`
+const MISSING = (command: string) => diagnostic("HAMUR_E0223", { command })
 
 const downOptions = {
   secret: { type: "string" },
@@ -33,8 +34,7 @@ function payloadOf(values: OptionValues<typeof downOptions>): MaintenancePayload
   if (allow?.length) payload.allow = allow
   if (typeof values.message === "string") payload.message = values.message
   const problem = downProblem(payload)
-  if (problem?.includes("--secret")) throw new CliError("HAMUR_E0224", problem)
-  if (problem) throw new CliError("HAMUR_E0226", problem)
+  if (problem) throw "secret" in problem ? new CliError(HAMUR_E0224, {}) : new CliError(HAMUR_E0226, problem)
   return payload
 }
 
@@ -43,13 +43,19 @@ async function viaURL(config: ResolvedConfig, origin: string, name: string, payl
   if (token === undefined)
     throw new CliError(
       "HAMUR_E0225",
-      `hamur ${name === "hamur:down" ? "down" : "up"} --url needs tasks.http in hamur.config.ts; the deployed server serves the task endpoint only with it`,
+      diagnostic("HAMUR_E0225", {
+        command: name === "hamur:down" ? "down" : "up",
+        need: "tasks.http in hamur.config.ts; the deployed server serves the task endpoint only with it",
+      }),
     )
   const secret = process.env[token]
   if (secret === undefined || secret === "")
     throw new CliError(
       "HAMUR_E0225",
-      `hamur ${name === "hamur:down" ? "down" : "up"} --url needs the token: tasks.http.token reads env ${q(token)}, which is not set here`,
+      diagnostic("HAMUR_E0225", {
+        command: name === "hamur:down" ? "down" : "up",
+        need: `the token: tasks.http.token reads env ${q(token)}, which is not set here`,
+      }),
     )
   const base = `${origin.replace(/\/+$/, "")}${config.app.baseURL.replace(/\/+$/, "")}${TASKS_PATH}/${name}`
   return fetch(base, {

@@ -1927,7 +1927,7 @@
   ],
   "packages/hamur/src/server/maintenance.ts": [
     {
-      "message": "problem",
+      "message": "downText(problem)",
       "reason": "unreviewed"
     }
   ],

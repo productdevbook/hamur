@@ -41,9 +41,7 @@ function entryOf(item: unknown, index: number): string {
   if (typeof item !== "string") {
     throw new ConfigError(
       "HAMUR_E0222",
-      Array.isArray(item)
-        ? `extends[${index}] takes a path or a package name; [entry, options] was removed`
-        : `extends[${index}] takes a path or a package name`,
+      diagnostic("HAMUR_E0222", { index, removed: Array.isArray(item) ? "; [entry, options] was removed" : "" }),
     )
   }
   if (isArchiveSpec(item)) {

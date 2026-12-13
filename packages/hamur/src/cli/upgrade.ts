@@ -2,6 +2,7 @@ import { rename, rm, stat, writeFile } from "node:fs/promises"
 import { diffLines } from "../dev/inspect.ts"
 import { isFrameworkPackage } from "../shared/packages.ts"
 import { CliError } from "./types.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export const SECTIONS = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/
@@ -315,11 +316,12 @@ export function pickTarget(doc: Packument, to: string | undefined, registry: str
           JSON.stringify(version) +
           ", which is not a version",
       )
-    if (!known(version)) throw new CliError("HAMUR_E0117", 'hamur has no version "' + version + '"')
+    if (!known(version)) throw new CliError("HAMUR_E0117", diagnostic("HAMUR_E0117", { version }))
     return version
   }
   if (/^\d/.test(wanted)) {
-    if (!isVersion(wanted) || !known(wanted)) throw new CliError("HAMUR_E0117", 'hamur has no version "' + wanted + '"')
+    if (!isVersion(wanted) || !known(wanted))
+      throw new CliError("HAMUR_E0117", diagnostic("HAMUR_E0117", { version: wanted }))
     return wanted
   }
   throw new CliError("HAMUR_E0115", 'hamur has no tag "' + wanted + '"')

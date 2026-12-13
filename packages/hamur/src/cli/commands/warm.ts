@@ -6,7 +6,7 @@ import { diagnostic } from "../../shared/diagnostics/index.ts"
 const TIMEOUT_MS = 30_000
 
 function parseOrigin(value: string): string {
-  const bad = new CliError("HAMUR_E0107", `hamur warm needs an origin such as https://example.com (got ${value})`)
+  const bad = new CliError("HAMUR_E0107", diagnostic("HAMUR_E0107", { got: ` (got ${value})` }))
   let url: URL
   try {
     url = new URL(value)
@@ -61,7 +61,7 @@ export const warm = defineCommand({
   options: { routes: { type: "string" }, concurrency: { type: "string" } },
   async run({ positionals, values, config: flags, out }) {
     const [given = "", root = "."] = positionals
-    if (given === "") throw new CliError("HAMUR_E0107", "hamur warm needs an origin such as https://example.com")
+    if (given === "") throw new CliError("HAMUR_E0107", diagnostic("HAMUR_E0107", { got: "" }))
     const origin = parseOrigin(given)
     const concurrency = parseConcurrency(values.concurrency)
     const config = await loadConfig({ rootDir: root, dev: false, ...flags, rc: false })

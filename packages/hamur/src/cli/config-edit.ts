@@ -1,11 +1,12 @@
 import { closing, findCalls, mask, members } from "../build/source-scan.ts"
 import { importName } from "../config/imports.ts"
 import { CliError } from "./types.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export type ListKey = "modules" | "extends"
 
 function cannot(key: ListKey, entry: string, reason: string): CliError {
-  return new CliError("HAMUR_E0070", `${reason}; add ${entry} to ${key} in hamur.config.ts yourself`)
+  return new CliError("HAMUR_E0070", diagnostic("HAMUR_E0070", { reason, entry, key }))
 }
 
 function quoteOf(source: string, masked: string, items: Array<{ start: number; end: number }>): string {

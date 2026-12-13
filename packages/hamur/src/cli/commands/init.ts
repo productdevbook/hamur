@@ -103,10 +103,10 @@ async function templateFiles(template: string): Promise<Map<string, Uint8Array>>
 }
 
 /** How `init` words an archive refusal: `label` names the archive, `download` starts a failed download. */
-function archiveMessage(error: unknown, label: string, download: string): unknown {
+function archiveMessage(error: unknown, label: string, what: string): unknown {
   if (!(error instanceof ArchiveError)) return error
   const { problem, value } = error
-  if (problem === "download") return new CliError("HAMUR_E0145", download + ": " + value)
+  if (problem === "download") return new CliError("HAMUR_E0145", diagnostic("HAMUR_E0145", { what, detail: value }))
   if (problem === "too-large") return new CliError("HAMUR_E0146", label + " is larger than " + value + " bytes")
   if (problem === "unpacked") return new CliError("HAMUR_E0147", label + " is larger than " + value + " bytes unpacked")
   if (problem === "files") return new CliError("HAMUR_E0148", label + " has more than " + value + " files")
@@ -168,9 +168,9 @@ async function starterFiles(starter: Starter, framework: string): Promise<Map<st
     if (error instanceof ArchiveError && error.problem === "download")
       throw new CliError(
         "HAMUR_E0145",
-        "Cannot download " + release + ": " + error.value.replaceAll(registry.url, registry.shown),
+        diagnostic("HAMUR_E0145", { what: release, detail: error.value.replaceAll(registry.url, registry.shown) }),
       )
-    throw archiveMessage(error, "The " + release + " archive", "Cannot download " + release)
+    throw archiveMessage(error, "The " + release + " archive", release)
   }
   if (!hasRoot(files))
     throw new CliError("HAMUR_E0156", release + " has no " + starter.name + "/" + framework + "/package.json")
@@ -184,7 +184,7 @@ async function remoteTemplateFiles(source: ArchiveSource, display: string): Prom
   try {
     files = await fetchArchive(source, archiveToken(source.url, undefined, process.env.HAMUR_LAYER_AUTH))
   } catch (error) {
-    throw archiveMessage(error, label, "Cannot download the template " + JSON.stringify(display))
+    throw archiveMessage(error, label, "the template " + JSON.stringify(display))
   }
   if (!hasRoot(files)) throw new CliError("HAMUR_E0157", label + " has no package.json or hamur.config.ts at its root")
   assertManifest(files, label)
@@ -212,7 +212,7 @@ async function assertWritable(dir: string, paths: string[]): Promise<void> {
       const stats = await lstat(join(dir, at)).catch(() => undefined)
       if (!stats) break
       if (stats.isSymbolicLink())
-        throw new CliError("HAMUR_E0159", `${at} in ${dir} is a symbolic link; hamur init does not write through links`)
+        throw new CliError("HAMUR_E0159", diagnostic("HAMUR_E0159", { path: `${at} in ${dir}`, command: "init" }))
       if (depth < parts.length && !stats.isDirectory())
         throw new CliError(
           "HAMUR_E0160",
@@ -366,7 +366,7 @@ async function installDependencies(dir: string, manager: string, out: Output): P
   if (!bin)
     throw new CliError(
       "HAMUR_E0128",
-      "Install failed: " + manager + " is not on PATH; the app was written, run " + manager + " install",
+      diagnostic("HAMUR_E0128", { manager, state: "the app was written, ", command: manager + " install" }),
     )
   const code = await Bun.spawn([bin, "install"], {
     cwd: dir,
@@ -377,7 +377,11 @@ async function installDependencies(dir: string, manager: string, out: Output): P
   if (code !== 0)
     throw new CliError(
       "HAMUR_E0129",
-      "Install failed: " + manager + " install exited with " + code + "; the app was written, run it yourself",
+      diagnostic("HAMUR_E0129", {
+        command: manager + " install",
+        code,
+        then: "; the app was written, run it yourself",
+      }),
     )
 }
 
