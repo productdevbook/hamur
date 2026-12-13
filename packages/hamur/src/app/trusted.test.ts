@@ -102,11 +102,26 @@ function scanSource(file: string, text: string): string[] {
   return problems
 }
 
+/** A key and its target, or for a `*` key each file its target matches and no other key names; none for a key set to `null`. */
+function expandPattern(exports: Record<string, string | null>, key: string, value: string | null): [string, string][] {
+  if (value === null) return []
+  if (!key.includes("*")) return [[key, value]]
+  const at = value.lastIndexOf("/")
+  const [head, tail] = value.slice(at + 1).split("*") as [string, string]
+  return readdirSync(resolve(HAMUR, value.slice(0, at)))
+    .filter((file) => file.startsWith(head) && file.endsWith(tail) && !/\.test\.[jt]sx?$/.test(file))
+    .map((file): [string, string] => {
+      const stem = file.slice(head.length, file.length - tail.length)
+      return [key.replace("*", stem), value.replace("*", stem)]
+    })
+    .filter(([name]) => !(name in exports))
+}
+
 /** The public entries of `hamur` that re-export an export of `trusted.ts`, directly or through `export … from` chains. */
 function publicTrustedExports(): string[] {
-  const exports = JSON.parse(readFileSync(join(HAMUR, "package.json"), "utf8")).exports as Record<string, string>
+  const exports = JSON.parse(readFileSync(join(HAMUR, "package.json"), "utf8")).exports as Record<string, string | null>
   const problems: string[] = []
-  for (const [entry, path] of Object.entries(exports)) {
+  for (const [entry, path] of Object.entries(exports).flatMap(([key, value]) => expandPattern(exports, key, value))) {
     const seen = new Set<string>()
     const queue = [resolve(HAMUR, path)]
     while (queue.length) {
