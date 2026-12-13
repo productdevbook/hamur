@@ -16,6 +16,7 @@ import {
   islandPageFile,
   islandServerFile,
   islandsRuntimeModule,
+  ownIslandLibrary,
   writeIslandReferences,
 } from "./islands.ts"
 import { pageComponentFile } from "./server-only-pages.ts"
@@ -119,17 +120,22 @@ test("an island's server module marks the real component with its chunk key", as
   expect(text).toContain(`export default markIsland(component, "islands/blog/Like");`)
 })
 
-test("#hamur/islands starts the runtime with the adapter's island entry and no app entry", () => {
-  const text = islandsRuntimeModule({ options: { dev: false } } as HamurContext, "/x/island.ts")
-  expect(text).toContain(`import * as adapter from "/x/island.ts";`)
+test("#hamur/islands starts the runtime with the app's own library by name, and imports no island entry and no app entry", () => {
+  const hamur = (dev: boolean) =>
+    ({
+      routes: [post],
+      islands: [{ name: "Counter", key: "islands/Counter", file: "/app/app/islands/Counter.tsx" }],
+      adapter: adapter("react", import.meta.path),
+      options: { dev, rootDir: "/app", experimental: { islands: true } },
+    }) as unknown as HamurContext
+  const text = islandsRuntimeModule(hamur(false))
   expect(text).toContain(`import "#hamur/chunk-graph";`)
   expect(text).toContain(
-    "startIslands({ adapter, baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, viewTransition: app.viewTransition });",
+    `startIslands({ libraries: ["react"], baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, viewTransition: app.viewTransition });`,
   )
+  expect(text).not.toContain(import.meta.path)
   expect(text).not.toContain("client-entry")
-  expect(islandsRuntimeModule({ options: { dev: true } } as HamurContext, "/x/island.ts")).not.toContain(
-    "#hamur/chunk-graph",
-  )
+  expect(islandsRuntimeModule(hamur(true))).not.toContain("#hamur/chunk-graph")
 })
 
 test("the client build's island entries are each island file and each built-in directive module, only when islands are built", () => {
@@ -137,12 +143,13 @@ test("the client build's island entries are each island file and each built-in d
     ({
       routes: [post],
       islands: [{ name: "Counter", key: "islands/Counter", file: "/app/app/islands/Counter.tsx" }],
-      adapter: adapter("react", "x"),
-      options: { experimental: { islands } },
+      adapter: adapter("react", import.meta.path),
+      options: { rootDir: "/app", experimental: { islands } },
     }) as unknown as HamurContext
   const entries = islandChunkEntries(hamur(true))
   expect(entries.map((entry) => entry.key)).toEqual([
     "islands/Counter",
+    "island-libraries/react",
     "island-directives/idle",
     "island-directives/visible",
     "island-directives/interaction",
@@ -158,8 +165,8 @@ test("a module's directive is a client entry under its directive chunk key, and 
   const hamur = {
     routes: [post],
     islands: [{ name: "Counter", key: "islands/Counter", file: "/app/app/islands/Counter.tsx" }],
-    adapter: adapter("react", "x"),
-    options: { experimental: { islands: true } },
+    adapter: adapter("react", import.meta.path),
+    options: { rootDir: "/app", experimental: { islands: true } },
   } as unknown as HamurContext
   expect(islandDirectivesOption(hamur)).toEqual([])
   kitState(hamur).islandDirectives.push({ name: "hover", entry: "/mod/hover.ts", module: "hover" })
@@ -168,9 +175,11 @@ test("a module's directive is a client entry under its directive chunk key, and 
   expect(islandChunkEntries({ ...hamur, routes: [about] } as HamurContext)).toEqual([])
 })
 
-test("#hamur/islands lists the second libraries by name and imports none of their entries", () => {
+test("#hamur/islands of an app whose islands are all of second libraries lists only those, and the app's own library has no chunk", () => {
   const hamur = {
-    options: { dev: false, rootDir: "/app" },
+    routes: [post],
+    adapter: adapter("react", "/x/react-island.ts"),
+    options: { dev: false, rootDir: "/app", experimental: { islands: true } },
     islands: [
       {
         name: "svelte/Like",
@@ -181,11 +190,13 @@ test("#hamur/islands lists the second libraries by name and imports none of thei
     ],
     islandLibraries: [adapter("svelte", import.meta.path), { ...adapter("vue", "/x/vue-island.ts") }],
   } as unknown as HamurContext
-  const text = islandsRuntimeModule(hamur, "/x/island.ts")
+  const text = islandsRuntimeModule(hamur)
   expect(text).toContain(
-    `startIslands({ adapter, libraries: ["svelte"], baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, viewTransition: app.viewTransition });`,
+    `startIslands({ libraries: ["svelte"], baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, viewTransition: app.viewTransition });`,
   )
   expect(text).not.toContain(import.meta.path)
+  expect(text).not.toContain("react-island")
+  expect(ownIslandLibrary(hamur)).toBeUndefined()
 })
 
 test("each used second library's island entry is a chunk entry beside the islands, after the islands runtime", async () => {

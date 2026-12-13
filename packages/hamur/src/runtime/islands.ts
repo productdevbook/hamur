@@ -26,8 +26,7 @@ import { parse } from "../shared/serialize.ts"
 import { chunkPrefix, payloadId } from "../shared/app-id.ts"
 
 export interface IslandsOptions {
-  adapter: AdapterIslandEntry
-  /** The second libraries an html app lists; the island entry of one is its own chunk, loaded when the first island of that `library` hydrates. */
+  /** The libraries with islands in the build, the app's own included; the island entry of one is its own chunk, loaded when the first island of that `library` starts. */
   libraries?: readonly string[]
   baseURL?: string
   buildAssetsDir?: string
@@ -264,14 +263,7 @@ export async function hydrateElement(
 
 /** The islands runtime: defines `<hamur-island>`, whose every element hydrates on its own as it connects. */
 export function startIslands(
-  {
-    adapter,
-    libraries = [],
-    baseURL: builtBaseURL = "/",
-    buildAssetsDir,
-    serverIslands,
-    viewTransition,
-  }: IslandsOptions,
+  { libraries = [], baseURL: builtBaseURL = "/", buildAssetsDir, serverIslands, viewTransition }: IslandsOptions,
   load: LoadIsland = loadIslandChunk,
 ): void {
   const text = document.getElementById(payloadId())?.textContent
@@ -299,35 +291,32 @@ export function startIslands(
     const name = el.getAttribute("library")
     return name !== null && libraries.includes(name) ? name : undefined
   }
-  const entryOf = (el: Element): AdapterIslandEntry | (() => Promise<AdapterIslandEntry>) => {
-    const name = libraryOf(el)
-    if (name === undefined) return adapter
-    return () => {
-      let entry = entries.get(name)
-      if (!entry) {
-        const specifier = `${chunkPrefix()}${LIBRARY_CHUNKS}${name}`
-        entry = load(specifier).then((loaded) => {
-          const module = loaded as unknown as AdapterIslandEntry
-          loadedEntries.set(name, module)
-          return module
-        })
-        entries.set(name, entry)
-      }
-      return entry
+  const entryOf = (name: string) => (): Promise<AdapterIslandEntry> => {
+    let entry = entries.get(name)
+    if (!entry) {
+      const specifier = `${chunkPrefix()}${LIBRARY_CHUNKS}${name}`
+      entry = load(specifier).then((loaded) => {
+        const module = loaded as unknown as AdapterIslandEntry
+        loadedEntries.set(name, module)
+        return module
+      })
+      entries.set(name, entry)
     }
+    return entry
   }
   class HamurIsland extends HTMLElement {
     connectedCallback(): void {
-      if (started.has(this)) return
+      const name = libraryOf(this)
+      if (name === undefined || started.has(this)) return
       started.add(this)
       const shared = contextOf()
-      hydrateElement(this, entryOf(this), shared, load, { fresh: emptied.has(this) }).catch((error: unknown) =>
+      hydrateElement(this, entryOf(name), shared, load, { fresh: emptied.has(this) }).catch((error: unknown) =>
         reportIslandError(shared.app, this, error, { render: true }),
       )
     }
     disconnectedCallback(): void {
       const name = libraryOf(this)
-      const entry = name === undefined ? adapter : loadedEntries.get(name)
+      const entry = name === undefined ? undefined : loadedEntries.get(name)
       if (entry)
         releaseElement(this, entry, () => {
           started.delete(this)
@@ -345,7 +334,7 @@ export function startIslands(
     adopt: (text, sent) => void (shared = swappedIslandContext(contextOf(), text, sent)),
     updateIsland(el, props) {
       const name = libraryOf(el)
-      const entry = name === undefined ? adapter : loadedEntries.get(name)
+      const entry = name === undefined ? undefined : loadedEntries.get(name)
       if (!entry?.updateIsland || islandFailed(el)) return
       const fail = (error: unknown) => reportIslandError(contextOf().app, el, error, { render: true })
       noteIslandCall(el, "update")

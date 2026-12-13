@@ -253,7 +253,7 @@ export function renderedIslands(app: AppContext): { keys: string[]; lazy: string
     const on = island.attributes.on!
     found.add(key)
     const library = island.attributes.library
-    const libraryKey = library && library !== page.library ? `${LIBRARY_CHUNKS}${library}` : undefined
+    const libraryKey = library ? `${LIBRARY_CHUNKS}${library}` : undefined
     if (libraryKey) found.add(libraryKey)
     if (on === "load" || on === "only") {
       eager.add(key)
