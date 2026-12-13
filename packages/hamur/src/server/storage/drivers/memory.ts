@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
+import { HAMUR_E2201 } from "../../../shared/diagnostics/server/HAMUR_E2201.ts"
 import { namedDriver, type StorageDriver } from "../index.ts"
 import { underPrefix } from "../keys.ts"
 
@@ -37,10 +39,10 @@ const decoder = new TextDecoder()
 export function memoryDriver(options: MemoryDriverOptions = {}): MemoryDriver {
   const max = options?.max
   if (max !== undefined && (!Number.isInteger(max) || max < 1))
-    throw new TypeError("The memory storage driver's max must be a positive integer")
+    throw new DiagnosticError(HAMUR_E2201, { driver: "memory", option: "max", kind: "a positive integer" })
   const maxBytes = options?.maxBytes
   if (maxBytes !== undefined && (!Number.isInteger(maxBytes) || maxBytes < 1))
-    throw new TypeError("The memory storage driver's maxBytes must be a positive integer")
+    throw new DiagnosticError(HAMUR_E2201, { driver: "memory", option: "maxBytes", kind: "a positive integer" })
   const entries = new Map<string, Entry>()
   let bytes = 0
   const drop = (key: string) => {

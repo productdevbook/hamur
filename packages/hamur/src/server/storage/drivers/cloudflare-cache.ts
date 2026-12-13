@@ -1,3 +1,6 @@
+import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
+import { HAMUR_E2201 } from "../../../shared/diagnostics/server/HAMUR_E2201.ts"
+import { HAMUR_E2202 } from "../../../shared/diagnostics/server/HAMUR_E2202.ts"
 import { once } from "../../in-flight.ts"
 import { unwrap, wrap, wrappedMeta } from "../envelope.ts"
 import { namedDriver, type StorageDriver } from "../index.ts"
@@ -23,7 +26,7 @@ async function openCache(name: string | undefined): Promise<WorkersCache> {
     globalThis as unknown as { caches?: { default: WorkersCache; open(name: string): Promise<WorkersCache> } }
   ).caches
   if (!caches || typeof caches.open !== "function")
-    throw new Error("The cloudflare-cache storage driver runs only on Cloudflare Workers (caches is not available)")
+    throw new DiagnosticError(HAMUR_E2202, { driver: "cloudflare-cache", missing: "caches" })
   return name === undefined ? caches.default : caches.open(name)
 }
 
@@ -37,7 +40,7 @@ export function cloudflareCacheDriver(
   open: (name: string | undefined) => Promise<WorkersCache> = openCache,
 ): StorageDriver {
   if (options.name !== undefined && (typeof options.name !== "string" || !options.name))
-    throw new TypeError('The cloudflare-cache storage driver\'s "name" must be a non-empty string')
+    throw new DiagnosticError(HAMUR_E2201, { driver: "cloudflare-cache", option: '"name"', kind: "a non-empty string" })
   const cache = once(() => open(options.name))
   const url = (key: string) => `${ORIGIN}${encodeURIComponent(key)}`
   const cannotList = (): Promise<never> => Promise.reject(new TypeError("cloudflare-cache cannot list keys"))

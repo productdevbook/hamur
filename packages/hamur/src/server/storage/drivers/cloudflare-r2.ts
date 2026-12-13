@@ -1,3 +1,6 @@
+import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
+import { HAMUR_E2200 } from "../../../shared/diagnostics/server/HAMUR_E2200.ts"
+import { HAMUR_E2205 } from "../../../shared/diagnostics/server/HAMUR_E2205.ts"
 import { once } from "../../in-flight.ts"
 import { workersEnv } from "../cloudflare.ts"
 import { unwrap, wrap, wrappedMeta } from "../envelope.ts"
@@ -35,14 +38,17 @@ export function cloudflareR2Driver(
   env: () => Promise<Record<string, unknown>> = () => workersEnv("cloudflare-r2"),
 ): StorageDriver {
   if (!options || typeof options.binding !== "string" || !options.binding)
-    throw new TypeError('The cloudflare-r2 storage driver needs a "binding"')
+    throw new DiagnosticError(HAMUR_E2200, { driver: "cloudflare-r2", option: 'a "binding"' })
   const base = options.base ?? ""
   const bucket = once(async () => {
     const found = (await env())[options.binding] as R2Bucket | undefined
     if (!found || typeof found.get !== "function" || typeof found.list !== "function") {
-      throw new Error(
-        `The cloudflare-r2 storage driver found no R2 binding "${options.binding}" in env (the "binding" option; declare it in r2_buckets of the wrangler config)`,
-      )
+      throw new DiagnosticError(HAMUR_E2205, {
+        driver: "cloudflare-r2",
+        kind: "R2",
+        binding: options.binding,
+        hint: ' (the "binding" option; declare it in r2_buckets of the wrangler config)',
+      })
     }
     return found
   })

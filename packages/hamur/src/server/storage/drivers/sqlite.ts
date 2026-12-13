@@ -1,3 +1,7 @@
+import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
+import { HAMUR_E2200 } from "../../../shared/diagnostics/server/HAMUR_E2200.ts"
+import { HAMUR_E2206 } from "../../../shared/diagnostics/server/HAMUR_E2206.ts"
+import { HAMUR_E2207 } from "../../../shared/diagnostics/server/HAMUR_E2207.ts"
 import { Database } from "bun:sqlite"
 import { mkdirSync } from "node:fs"
 import { dirname, resolve } from "node:path"
@@ -20,14 +24,14 @@ interface Row {
 /** `bun:sqlite`: one row per key `(key TEXT PRIMARY KEY, value BLOB, expires INTEGER, mtime INTEGER)`; expired rows go when read. */
 export function sqliteDriver(options: SqliteDriverOptions): StorageDriver & { dispose(): Promise<void> } {
   if (!options || typeof options.path !== "string" || !options.path)
-    throw new TypeError('The sqlite storage driver needs a "path"')
+    throw new DiagnosticError(HAMUR_E2200, { driver: "sqlite", option: 'a "path"' })
   const table = options.table ?? "storage"
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(table))
-    throw new TypeError(`Invalid sqlite storage table name ${JSON.stringify(table)}`)
+    throw new DiagnosticError(HAMUR_E2207, { driver: "sqlite", table: JSON.stringify(table) })
   let db: Database | undefined
   let disposed = false
   const open = (): Database => {
-    if (disposed) throw new Error("The sqlite storage driver is closed (dispose was called)")
+    if (disposed) throw new DiagnosticError(HAMUR_E2206, { driver: "sqlite" })
     if (db) return db
     const memory = options.path === ":memory:"
     const file = memory ? options.path : resolve(options.path)

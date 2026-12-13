@@ -1,3 +1,7 @@
+import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
+import { HAMUR_E2232 } from "../../../shared/diagnostics/server/HAMUR_E2232.ts"
+import { HAMUR_E2233 } from "../../../shared/diagnostics/server/HAMUR_E2233.ts"
+import { HAMUR_E2234 } from "../../../shared/diagnostics/server/HAMUR_E2234.ts"
 import { keyedLock } from "../../in-flight.ts"
 import { namedDriver, type StorageDriver, type StorageEvent, type StorageMeta } from "../index.ts"
 
@@ -30,17 +34,16 @@ export function overlayDriver(
 ): StorageDriver {
   const configs = options?.layers
   const whose = path ? `The overlay storage driver's layer ${path}` : "The overlay storage driver"
-  if (!Array.isArray(configs) || !configs.length)
-    throw new TypeError(`${whose} needs "layers", a list of at least one mount config`)
+  if (!Array.isArray(configs) || !configs.length) throw new DiagnosticError(HAMUR_E2232, { whose })
   const layers: StorageDriver[] = []
   configs.forEach((config, index) => {
     const id = path ? `${path}.${index + 1}` : String(index + 1)
     const at = `The overlay storage driver's layer ${id}`
     if (typeof config !== "object" || config === null || typeof config.driver !== "string" || !config.driver)
-      throw new TypeError(`${at} needs a "driver"`)
+      throw new DiagnosticError(HAMUR_E2233, { at })
     const { driver, ...rest } = config
     if (driver !== "overlay" && !Object.hasOwn(factories, driver))
-      throw new TypeError(`${at} uses the driver ${JSON.stringify(driver)}, which this build does not include`)
+      throw new DiagnosticError(HAMUR_E2234, { at, driver: JSON.stringify(driver) })
     layers.push(
       driver === "overlay" ? overlayDriver(rest as never, factories, mount, id) : factories[driver]!(rest, mount),
     )

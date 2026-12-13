@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
+import { HAMUR_E2203 } from "../../../shared/diagnostics/server/HAMUR_E2203.ts"
 import { unwrap, wrap, wrappedMeta } from "../envelope.ts"
 import { namedDriver, type StorageDriver } from "../index.ts"
 
@@ -42,7 +44,7 @@ export function vercelRuntimeCacheDriver(
 ): StorageDriver {
   const cache = () => {
     const found = cacheOf()
-    if (!found || typeof found.get !== "function") throw new Error("vercel-runtime-cache runs only on Vercel Functions")
+    if (!found || typeof found.get !== "function") throw new DiagnosticError(HAMUR_E2203, {})
     return found
   }
   const cannotList = (): Promise<never> => Promise.reject(new TypeError("vercel-runtime-cache cannot list keys"))

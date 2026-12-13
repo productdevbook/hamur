@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../../../shared/diagnostics/index.ts"
 import { afterAll, afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
 import { FAKE_GITHUB_TOKEN, fakeGithub } from "../../../../../../tests/utils/fake-github.ts"
 import { createStorage, mountStorage, unmountStorage } from "../index.ts"
@@ -104,7 +105,9 @@ describe("github driver reads", () => {
   test("getKeys with maxDepth", async () => {
     const kv = make()
     expect((await kv.getKeys("user", { maxDepth: 1 })).sort()).toEqual(["user:1.json"])
-    await expect(kv.getKeys("user", { maxDepth: -1 })).rejects.toThrow(TypeError)
+    await expect(kv.getKeys("user", { maxDepth: -1 })).rejects.toThrow(
+      "HAMUR_E2244 getKeys maxDepth must be a non-negative integer (got -1)",
+    )
   })
 
   test("a top-level file and the files below it live side by side", async () => {
@@ -127,13 +130,13 @@ describe("github driver reads", () => {
   test("keys that would walk out of the mount are refused", async () => {
     const kv = make()
     for (const key of ["..", "a:..:b", "../etc/passwd", "a/./b", "a\0b", "", ":"])
-      await expect(kv.getItem(key)).rejects.toThrow(TypeError)
-    await expect(kv.getKeys("..")).rejects.toThrow(TypeError)
+      await expect(kv.getItem(key)).rejects.toThrow(DiagnosticError)
+    await expect(kv.getKeys("..")).rejects.toThrow(DiagnosticError)
   })
 
   test("a key ending in $ is refused by every read", async () => {
     const kv = make()
-    const message = 'Storage key "a:b$" ends in "$", which marks metadata'
+    const message = 'HAMUR_E2238 Storage key "a:b$" ends in "$", which marks metadata'
     await expect(kv.getItem("a:b$")).rejects.toThrow(message)
     await expect(kv.hasItem("a:b$")).rejects.toThrow(message)
     await expect(kv.getItemRaw("a:b$")).rejects.toThrow(message)
@@ -270,7 +273,7 @@ describe("github driver errors", () => {
   test("a missing repository, branch or directory", async () => {
     const hint = ' (a private repository needs a "token")'
     await expect(make({ repo: "acme/none" }).getKeys()).rejects.toThrow(
-      `github repository "acme/none", branch "main" or directory "content" not found${hint}`,
+      `HAMUR_E2211 github repository "acme/none", branch "main" or directory "content" not found${hint}`,
     )
     await expect(make({ branch: "nope", dir: "" }).getItem("a")).rejects.toThrow(
       `github repository "acme/site" or branch "nope" not found${hint}`,
@@ -298,10 +301,10 @@ describe("github driver errors", () => {
       const make = (dir?: string) =>
         createStorage(githubDriver({ repo: "acme/site", dir }, { api: truncated.url })).getKeys()
       await expect(make()).rejects.toThrow(
-        'github tree of "acme/site" at "main" is truncated by the API (over 100000 entries or 7 MB); set "dir" to a smaller directory of the repository',
+        'HAMUR_E2212 github tree of "acme/site" at "main" is truncated by the API (over 100000 entries or 7 MB); set "dir" to a smaller directory of the repository',
       )
       await expect(make("docs")).rejects.toThrow(
-        'github tree of "acme/site" at "main:docs" is truncated by the API (over 100000 entries or 7 MB); set "dir" to a smaller directory',
+        'HAMUR_E2212 github tree of "acme/site" at "main:docs" is truncated by the API (over 100000 entries or 7 MB); set "dir" to a smaller directory',
       )
     } finally {
       truncated.stop()
@@ -351,9 +354,9 @@ describe("github driver errors", () => {
   test("options are checked", () => {
     for (const repo of [undefined, "", "acme", "a/b/c", "a b/c"])
       expect(() => githubDriver({ repo } as never)).toThrow('The github storage driver needs "repo" as "owner/name"')
-    expect(() => githubDriver({} as never)).toThrow(TypeError)
+    expect(() => githubDriver({} as never)).toThrow(DiagnosticError)
     expect(() => githubDriver({ repo: "a/b", ttl: -1 })).toThrow('"ttl" must be a number of seconds')
-    expect(() => githubDriver({ repo: "a/b", ttl: "5" as never })).toThrow(TypeError)
+    expect(() => githubDriver({ repo: "a/b", ttl: "5" as never })).toThrow(DiagnosticError)
     expect(() => githubDriver({ repo: "a/b", branch: "" })).toThrow('"branch" must be a non-empty string')
   })
 })

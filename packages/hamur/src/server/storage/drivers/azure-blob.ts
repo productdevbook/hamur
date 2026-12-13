@@ -1,3 +1,8 @@
+import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
+import { HAMUR_E2200 } from "../../../shared/diagnostics/server/HAMUR_E2200.ts"
+import { HAMUR_E2208 } from "../../../shared/diagnostics/server/HAMUR_E2208.ts"
+import { HAMUR_E2209 } from "../../../shared/diagnostics/server/HAMUR_E2209.ts"
+import { HAMUR_E2210 } from "../../../shared/diagnostics/server/HAMUR_E2210.ts"
 import { azureAuthorization } from "../azure-shared-key.ts"
 import { HEADER_MAX, unwrap, wrap, wrappedMeta } from "../envelope.ts"
 import { namedDriver, type StorageDriver } from "../index.ts"
@@ -26,21 +31,22 @@ function connectionFrom(options: AzureBlobDriverOptions) {
   const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {}
   const accountName = options.accountName ?? env.AZURE_STORAGE_ACCOUNT
   if (!accountName)
-    throw new TypeError(
-      'The azure-blob storage driver needs "accountName" (or AZURE_STORAGE_ACCOUNT in the environment)',
-    )
-  if (!options.containerName) throw new TypeError('The azure-blob storage driver needs "containerName"')
-  if (options.accountKey && options.sasToken)
-    throw new TypeError('The azure-blob storage driver takes "accountKey" or "sasToken", not both')
+    throw new DiagnosticError(HAMUR_E2200, {
+      driver: "azure-blob",
+      option: '"accountName" (or AZURE_STORAGE_ACCOUNT in the environment)',
+    })
+  if (!options.containerName)
+    throw new DiagnosticError(HAMUR_E2200, { driver: "azure-blob", option: '"containerName"' })
+  if (options.accountKey && options.sasToken) throw new DiagnosticError(HAMUR_E2208, {})
   const explicit = options.accountKey || options.sasToken
   const accountKey = options.accountKey || (explicit ? undefined : env.AZURE_STORAGE_KEY)
   const sasToken = options.sasToken || (explicit || accountKey ? undefined : env.AZURE_STORAGE_SAS_TOKEN)
   if (!accountKey && !sasToken)
-    throw new TypeError(
-      'The azure-blob storage driver needs "accountKey" or "sasToken" (or AZURE_STORAGE_KEY / AZURE_STORAGE_SAS_TOKEN in the environment)',
-    )
-  if (accountKey && !/^[A-Za-z0-9+/]+={0,2}$/.test(accountKey))
-    throw new TypeError('The azure-blob "accountKey" is not base64')
+    throw new DiagnosticError(HAMUR_E2200, {
+      driver: "azure-blob",
+      option: '"accountKey" or "sasToken" (or AZURE_STORAGE_KEY / AZURE_STORAGE_SAS_TOKEN in the environment)',
+    })
+  if (accountKey && !/^[A-Za-z0-9+/]+={0,2}$/.test(accountKey)) throw new DiagnosticError(HAMUR_E2209, {})
   const endpoint = (options.endpoint ?? `https://${accountName}.blob.core.windows.net`).replace(/\/+$/, "")
   return {
     accountName,
@@ -69,7 +75,7 @@ export function azureBlobDriver(options: AzureBlobDriverOptions): StorageDriver 
   ): Promise<Response> {
     const { accountName, containerName, accountKey, sasToken, endpoint } = connection()
     if (blob.split("/").some((segment) => segment === "." || segment === "..")) {
-      throw new TypeError(`Azure blob name "${blob}" has a "." or ".." segment, which a URL cannot carry`)
+      throw new DiagnosticError(HAMUR_E2210, { what: "Azure blob name", key: blob })
     }
     const path = blob === "" ? "" : `/${blob.split("/").map(encodeURIComponent).join("/")}`
     const url = new URL(`${endpoint}/${encodeURIComponent(containerName)}${path}`)

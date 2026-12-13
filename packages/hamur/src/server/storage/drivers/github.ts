@@ -1,3 +1,8 @@
+import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
+import { HAMUR_E2200 } from "../../../shared/diagnostics/server/HAMUR_E2200.ts"
+import { HAMUR_E2201 } from "../../../shared/diagnostics/server/HAMUR_E2201.ts"
+import { HAMUR_E2211 } from "../../../shared/diagnostics/server/HAMUR_E2211.ts"
+import { HAMUR_E2212 } from "../../../shared/diagnostics/server/HAMUR_E2212.ts"
 import { inFlight } from "../../in-flight.ts"
 import { namedDriver, readOnlyError, readsFiles, type StorageDriver } from "../index.ts"
 import { underPrefix } from "../keys.ts"
@@ -44,13 +49,17 @@ const SYMLINK = "120000"
  */
 export function githubDriver(options: GithubDriverOptions, sources: GithubSources = {}): StorageDriver {
   if (!options || typeof options.repo !== "string" || !/^[\w.-]+\/[\w.-]+$/.test(options.repo))
-    throw new TypeError('The github storage driver needs "repo" as "owner/name"')
+    throw new DiagnosticError(HAMUR_E2200, { driver: "github", option: '"repo" as "owner/name"' })
   const { repo, branch = "main", token } = options
   const ttl = options.ttl ?? 600
   if (typeof ttl !== "number" || !Number.isFinite(ttl) || ttl < 0)
-    throw new TypeError('The github storage driver\'s "ttl" must be a number of seconds, 0 or more')
+    throw new DiagnosticError(HAMUR_E2201, {
+      driver: "github",
+      option: '"ttl"',
+      kind: "a number of seconds, 0 or more",
+    })
   if (typeof branch !== "string" || !branch)
-    throw new TypeError('The github storage driver\'s "branch" must be a non-empty string')
+    throw new DiagnosticError(HAMUR_E2201, { driver: "github", option: '"branch"', kind: "a non-empty string" })
   const dir = (options.dir ?? "")
     .split(/[/\\]+/)
     .filter(Boolean)
@@ -101,7 +110,7 @@ export function githubDriver(options: GithubDriverOptions, sources: GithubSource
       const where = dir
         ? `repository "${repo}", branch "${branch}" or directory "${dir}"`
         : `repository "${repo}" or branch "${branch}"`
-      throw new Error(`github ${where} not found${token ? "" : ' (a private repository needs a "token")'}`)
+      throw new DiagnosticError(HAMUR_E2211, { where, hint: token ? "" : ' (a private repository needs a "token")' })
     }
     if (!response.ok) throw await failure(response, `GET tree of ${repo}@${ref}`)
     const body = (await response.json()) as {
@@ -109,9 +118,7 @@ export function githubDriver(options: GithubDriverOptions, sources: GithubSource
       tree?: Array<{ path: string; type: string; mode: string; sha: string; size?: number }>
     }
     if (body.truncated) {
-      throw new Error(
-        `github tree of "${repo}" at "${ref}" is truncated by the API (over 100000 entries or 7 MB); set "dir" to a smaller directory${dir ? "" : " of the repository"}`,
-      )
+      throw new DiagnosticError(HAMUR_E2212, { repo, ref, suffix: dir ? "" : " of the repository" })
     }
     const entries = new Map<string, TreeEntry>()
     for (const { path, type, mode, sha, size } of body.tree ?? []) {

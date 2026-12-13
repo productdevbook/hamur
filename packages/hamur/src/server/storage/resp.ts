@@ -1,3 +1,9 @@
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2266 } from "../../shared/diagnostics/server/HAMUR_E2266.ts"
+import { HAMUR_E2267 } from "../../shared/diagnostics/server/HAMUR_E2267.ts"
+import { HAMUR_E2268 } from "../../shared/diagnostics/server/HAMUR_E2268.ts"
+import { HAMUR_E2269 } from "../../shared/diagnostics/server/HAMUR_E2269.ts"
+
 /** A reply: bulk strings are bytes, simple strings text, RESP3 maps and sets flat arrays (as RESP2 sends them), and an error inside an array a `RedisError`. */
 export type RespValue = string | number | bigint | boolean | null | Uint8Array | RedisError | RespValue[]
 
@@ -33,7 +39,7 @@ function decodeCredential(text: string): string {
   try {
     return decodeURIComponent(text)
   } catch {
-    throw new TypeError("The redis storage driver url has a bad percent escape in its user or password")
+    throw new DiagnosticError(HAMUR_E2266, {})
   }
 }
 
@@ -43,14 +49,13 @@ export function parseRedisUrl(url: string): RedisTarget {
   try {
     parsed = new URL(url)
   } catch {
-    throw new TypeError("The redis storage driver needs a redis:// or rediss:// url (got an invalid URL)")
+    throw new DiagnosticError(HAMUR_E2267, { got: "an invalid URL" })
   }
   if (parsed.protocol !== "redis:" && parsed.protocol !== "rediss:")
-    throw new TypeError(`The redis storage driver needs a redis:// or rediss:// url (got "${parsed.protocol}")`)
-  if (!parsed.hostname) throw new TypeError("The redis storage driver url has no host")
+    throw new DiagnosticError(HAMUR_E2267, { got: `"${parsed.protocol}"` })
+  if (!parsed.hostname) throw new DiagnosticError(HAMUR_E2268, {})
   const path = parsed.pathname.replace(/^\/+|\/+$/g, "")
-  if (path && !/^(0|[1-9][0-9]{0,4})$/.test(path))
-    throw new TypeError(`The redis storage driver url path is a database number (got "/${path}")`)
+  if (path && !/^(0|[1-9][0-9]{0,4})$/.test(path)) throw new DiagnosticError(HAMUR_E2269, { path })
   return {
     host: parsed.hostname.replace(/^\[|\]$/g, ""),
     port: parsed.port ? Number(parsed.port) : 6379,

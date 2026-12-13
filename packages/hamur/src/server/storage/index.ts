@@ -1,3 +1,21 @@
+import { HAMUR_E2238 } from "../../shared/diagnostics/server/HAMUR_E2238.ts"
+import { HAMUR_E2239 } from "../../shared/diagnostics/server/HAMUR_E2239.ts"
+import { HAMUR_E2242 } from "../../shared/diagnostics/server/HAMUR_E2242.ts"
+import { HAMUR_E2243 } from "../../shared/diagnostics/server/HAMUR_E2243.ts"
+import { HAMUR_E2244 } from "../../shared/diagnostics/server/HAMUR_E2244.ts"
+import { HAMUR_E2245 } from "../../shared/diagnostics/server/HAMUR_E2245.ts"
+import { HAMUR_E2246 } from "../../shared/diagnostics/server/HAMUR_E2246.ts"
+import { HAMUR_E2247 } from "../../shared/diagnostics/server/HAMUR_E2247.ts"
+import { HAMUR_E2248 } from "../../shared/diagnostics/server/HAMUR_E2248.ts"
+import { HAMUR_E2249 } from "../../shared/diagnostics/server/HAMUR_E2249.ts"
+import { HAMUR_E2250 } from "../../shared/diagnostics/server/HAMUR_E2250.ts"
+import { HAMUR_E2253 } from "../../shared/diagnostics/server/HAMUR_E2253.ts"
+import { HAMUR_E2254 } from "../../shared/diagnostics/server/HAMUR_E2254.ts"
+import { HAMUR_E2255 } from "../../shared/diagnostics/server/HAMUR_E2255.ts"
+import { HAMUR_E2256 } from "../../shared/diagnostics/server/HAMUR_E2256.ts"
+import { HAMUR_E2257 } from "../../shared/diagnostics/server/HAMUR_E2257.ts"
+import { HAMUR_E2258 } from "../../shared/diagnostics/server/HAMUR_E2258.ts"
+import { HAMUR_E2259 } from "../../shared/diagnostics/server/HAMUR_E2259.ts"
 import { parse, stringify } from "../../shared/serialize.ts"
 import { memoryDriver } from "./drivers/memory.ts"
 import { readFilesAsValues } from "./files.ts"
@@ -9,7 +27,7 @@ import { encryptedDriver } from "./encrypt.ts"
 import { isPlainObject, layerWithEncrypt } from "./secrets.ts"
 import { isEnvRef } from "../../shared/env-ref.ts"
 import { envValue } from "../../runtime/env.ts"
-import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { diagnostic, DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_W2032 } from "../../shared/diagnostics/server/HAMUR_W2032.ts"
 import { HAMUR_W2033 } from "../../shared/diagnostics/server/HAMUR_W2033.ts"
 
@@ -145,8 +163,7 @@ export interface Storage<S extends StorageSchema = any, P extends string = any> 
 function expiry(options: SetItemOptions | undefined): number | undefined {
   const ttl = options?.ttl
   if (ttl === undefined) return undefined
-  if (typeof ttl !== "number" || !(ttl > 0) || !Number.isFinite(ttl))
-    throw new TypeError("ttl must be a positive number of seconds")
+  if (typeof ttl !== "number" || !(ttl > 0) || !Number.isFinite(ttl)) throw new DiagnosticError(HAMUR_E2242, {})
   return Date.now() + ttl * 1000
 }
 
@@ -201,8 +218,7 @@ const META = "$"
 /** A key of an item: normalized, and refused when its last segment ends in `$`, which marks metadata. */
 function itemKey(key: string): string {
   const normalized = normalizeKey(key)
-  if (normalized.endsWith(META))
-    throw new TypeError(`Storage key ${JSON.stringify(key)} ends in "$", which marks metadata`)
+  if (normalized.endsWith(META)) throw new DiagnosticError(HAMUR_E2238, { key: JSON.stringify(key) })
   return normalized
 }
 
@@ -330,7 +346,7 @@ function startWatcher(driver: StorageDriver, state: Watching): void {
 }
 
 function watchDriver(driver: StorageDriver, callback: StorageListener): () => void {
-  if (typeof callback !== "function") throw new TypeError("watch needs a function")
+  if (typeof callback !== "function") throw new DiagnosticError(HAMUR_E2243, {})
   const state = stateOf(driver)
   const entry: Entry = { callback, state }
   state.entries.add(entry)
@@ -567,7 +583,7 @@ function buildStorage(driver: StorageDriver, mount?: string): Storage {
       traced(mount, "getKeys", async () => {
         const maxDepth = options?.maxDepth
         if (maxDepth !== undefined && (!Number.isInteger(maxDepth) || maxDepth < 0))
-          throw new TypeError(`getKeys maxDepth must be a non-negative integer (got ${kind(maxDepth)})`)
+          throw new DiagnosticError(HAMUR_E2244, { got: kind(maxDepth) })
         const normalized = normalizeKey(prefix, true)
         const keys = (await driver.getKeys(normalized)).filter((key) => !key.endsWith(META))
         if (maxDepth === undefined) return keys
@@ -606,8 +622,7 @@ function buildStorage(driver: StorageDriver, mount?: string): Storage {
     clear: (prefix = "") =>
       traced(mount, "clear", async () => {
         const normalized = normalizeKey(prefix, true)
-        if (normalized.endsWith(META))
-          throw new TypeError(`Storage prefix ${JSON.stringify(prefix)} ends in "$", which marks metadata`)
+        if (normalized.endsWith(META)) throw new DiagnosticError(HAMUR_E2239, { prefix: JSON.stringify(prefix) })
         await clearing(driver, normalized, async () => {
           await driver.clear(normalized)
           if (normalized) await driver.removeItem(normalized + META)
@@ -615,7 +630,7 @@ function buildStorage(driver: StorageDriver, mount?: string): Storage {
       }),
     getItemRaw: async (key) => driver.getItem(itemKey(key)),
     async setItemRaw(key, value, options) {
-      if (!(value instanceof Uint8Array)) throw new TypeError("setItemRaw takes a Uint8Array")
+      if (!(value instanceof Uint8Array)) throw new DiagnosticError(HAMUR_E2245, {})
       const normalized = itemKey(key)
       await write(normalized, value, expiry(options))
       announce(driver, "update", normalized)
@@ -636,9 +651,9 @@ function buildStorage(driver: StorageDriver, mount?: string): Storage {
       traced(mount, "setMeta", async () => {
         const normalized = itemKey(key)
         if (typeof meta !== "object" || meta === null || Array.isArray(meta))
-          throw new TypeError(`setMeta takes an object (got ${kind(meta)})`)
+          throw new DiagnosticError(HAMUR_E2246, { got: kind(meta) })
         const expires = await expiryOf(normalized)
-        if (expires === null) throw new TypeError(`${label}: setMeta of ${JSON.stringify(key)} needs an existing item`)
+        if (expires === null) throw new DiagnosticError(HAMUR_E2247, { label, key: JSON.stringify(key) })
         await writeRecord(normalized, { fields: meta, ...withExpiry(expires) })
         announce(driver, "update", normalized)
       }),
@@ -653,8 +668,8 @@ function buildStorage(driver: StorageDriver, mount?: string): Storage {
     increment: (key, by = 1, options) =>
       traced(mount, "increment", async () => {
         const normalized = itemKey(key)
-        if (!Number.isInteger(by)) throw new TypeError(`increment needs an integer (got ${kind(by)})`)
-        if (!Number.isSafeInteger(by)) throw new RangeError(`increment needs a safe integer (got ${by})`)
+        if (!Number.isInteger(by)) throw new DiagnosticError(HAMUR_E2248, { got: kind(by) })
+        if (!Number.isSafeInteger(by)) throw new DiagnosticError(HAMUR_E2249, { got: by })
         const expires = expiry(options)
         const next = driver.increment
           ? await driver.increment(normalized, by, expires)
@@ -834,9 +849,10 @@ function resolveSecrets(name: string, value: unknown, path: string): unknown {
   if (isEnvRef(value)) {
     const read = envValue(value["~env"])
     if (read === undefined)
-      throw new Error(
-        `storage ${JSON.stringify(name)} option ${path} reads env ${JSON.stringify(value["~env"])}, which is not set`,
-      )
+      throw new DiagnosticError(HAMUR_E2250, {
+        where: `storage ${JSON.stringify(name)} option ${path}`,
+        name: JSON.stringify(value["~env"]),
+      })
     return read
   }
   if (Array.isArray(value)) return value.map((item, index) => resolveSecrets(name, item, `${path}.${index}`))
@@ -848,19 +864,19 @@ function resolveSecrets(name: string, value: unknown, path: string): unknown {
 }
 
 function encryptKeys(name: string, encrypt: unknown): string[] {
-  if (!isEnvRef(encrypt))
-    throw new TypeError(
-      `storage ${JSON.stringify(name)} encrypt must be env("NAME"); a key in the config file ends up in the repository`,
-    )
+  if (!isEnvRef(encrypt)) throw new DiagnosticError(HAMUR_E2253, { name: JSON.stringify(name) })
   const key = JSON.stringify(encrypt["~env"])
   const value = envValue(encrypt["~env"])
   const list: unknown[] = typeof value === "string" ? [value] : Array.isArray(value) ? value : []
   if (list.length > MAX_ENCRYPT_KEYS)
-    throw new Error(
-      `storage ${JSON.stringify(name)} encrypt takes at most ${MAX_ENCRYPT_KEYS} keys in env ${key} (got ${list.length})`,
-    )
+    throw new DiagnosticError(HAMUR_E2254, {
+      name: JSON.stringify(name),
+      max: MAX_ENCRYPT_KEYS,
+      key,
+      count: list.length,
+    })
   if (!list.length || !list.every((entry) => typeof entry === "string" && entry.length >= MIN_ENCRYPT_KEY)) {
-    throw new Error(`storage ${JSON.stringify(name)} encrypt needs env ${key} (at least ${MIN_ENCRYPT_KEY} characters)`)
+    throw new DiagnosticError(HAMUR_E2255, { name: JSON.stringify(name), key, min: MIN_ENCRYPT_KEY })
   }
   return list as string[]
 }
@@ -885,16 +901,13 @@ export function mountConfigured(
     name,
     mountOf(name, () => {
       const layer = layerWithEncrypt(options)
-      if (layer !== undefined)
-        throw new TypeError(`storage ${JSON.stringify(name)} layer ${layer}: encrypt goes on the mount, not on a layer`)
+      if (layer !== undefined) throw new DiagnosticError(HAMUR_E2256, { name: JSON.stringify(name), layer })
       const passwords = encrypt === undefined ? undefined : encryptKeys(name, encrypt)
       const driver = create(resolveSecrets(name, options, "") as Record<string, unknown>)
       if (!passwords) return { driver }
       if (fileDrivers.has(driver)) {
         void Promise.resolve(driver.dispose?.()).catch(() => {})
-        throw new TypeError(
-          `storage ${JSON.stringify(name)} cannot encrypt the ${names.get(driver) ?? "custom"} driver: it reads files it did not write`,
-        )
+        throw new DiagnosticError(HAMUR_E2257, { name: JSON.stringify(name), driver: names.get(driver) ?? "custom" })
       }
       const storage = encryptedDriver(name, driver, passwords, failed)
       const named = names.get(driver)
@@ -924,7 +937,7 @@ export async function disposeStorage(): Promise<void> {
 
 /** Types a driver factory, `(options, mount) => StorageDriver`, the default export of the file a `hamur/storage` `defineStorageDriver` names, and gives it back as it is. */
 export function implementStorageDriver<F extends (options: never, mount: string) => StorageDriver>(factory: F): F {
-  if (typeof factory !== "function") throw new TypeError("implementStorageDriver needs a function")
+  if (typeof factory !== "function") throw new DiagnosticError(HAMUR_E2258, {})
   return factory
 }
 
@@ -991,7 +1004,7 @@ export function inMemoryDefault(name: string, preset: string): StorageDriver {
 export function withMountDriver<T>(name: string, work: (driver: StorageDriver) => Promise<T>): Promise<T> {
   useStorage(name)
   const mount = mounts.get(name)!
-  if (!mount.enter) throw new TypeError(`createStorageHandler: storage ${JSON.stringify(name)} has no driver to serve`)
+  if (!mount.enter) throw new DiagnosticError(HAMUR_E2259, { name: JSON.stringify(name) })
   return mount.enter(work)
 }
 

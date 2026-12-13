@@ -1,3 +1,8 @@
+import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
+import { HAMUR_E2200 } from "../../../shared/diagnostics/server/HAMUR_E2200.ts"
+import { HAMUR_E2201 } from "../../../shared/diagnostics/server/HAMUR_E2201.ts"
+import { HAMUR_E2222 } from "../../../shared/diagnostics/server/HAMUR_E2222.ts"
+import { HAMUR_E2236 } from "../../../shared/diagnostics/server/HAMUR_E2236.ts"
 import { createHash } from "node:crypto"
 import { mkdirSync, watch, type FSWatcher } from "node:fs"
 import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
@@ -59,10 +64,10 @@ const encodeSegment = (segment: string) => encodeURIComponent(segment).replace(/
  */
 export function fsDriver(options: FsDriverOptions, mount = "fs", internals: FsDriverInternals = {}): StorageDriver {
   if (!options || typeof options.base !== "string" || !options.base)
-    throw new TypeError('The fs storage driver needs a "base" directory')
+    throw new DiagnosticError(HAMUR_E2200, { driver: "fs", option: 'a "base" directory' })
   const { readOnly = false, noClear = false, ignore = [] } = options
   if (!Array.isArray(ignore) || ignore.some((pattern) => typeof pattern !== "string"))
-    throw new TypeError('The fs storage driver\'s "ignore" must be a list of glob patterns')
+    throw new DiagnosticError(HAMUR_E2201, { driver: "fs", option: '"ignore"', kind: "a list of glob patterns" })
   const base = resolve(options.base)
   const dirMode = internals.private ? 0o700 : undefined
   const fileMode = internals.private ? 0o600 : undefined
@@ -74,7 +79,7 @@ export function fsDriver(options: FsDriverOptions, mount = "fs", internals: FsDr
   const fileOf = (key: string): string => {
     const segments = key.split(":").map(encodeSegment)
     const file = join(base, ...segments.slice(0, -1), `${segments[segments.length - 1]}${SUFFIX}`)
-    if (!file.startsWith(base + sep)) throw new TypeError(`Invalid storage key ${JSON.stringify(key)}`)
+    if (!file.startsWith(base + sep)) throw new DiagnosticError(HAMUR_E2236, { key: JSON.stringify(key) })
     return file
   }
   const dirOf = (prefix: string): string => (prefix ? join(base, ...prefix.split(":").map(encodeSegment)) : base)
@@ -96,7 +101,7 @@ export function fsDriver(options: FsDriverOptions, mount = "fs", internals: FsDr
   function header(file: string, bytes: Uint8Array): { end: number; expires: number } | undefined {
     const end = bytes.indexOf(NEWLINE)
     const expires = Number(new TextDecoder().decode(bytes.subarray(0, end)))
-    if (end === -1 || !Number.isFinite(expires)) throw new Error(`Storage file ${file} is not in the fs driver format`)
+    if (end === -1 || !Number.isFinite(expires)) throw new DiagnosticError(HAMUR_E2222, { file })
     return expires !== 0 && expires <= Date.now() ? undefined : { end, expires }
   }
 

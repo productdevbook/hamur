@@ -1,3 +1,8 @@
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2238 } from "../../shared/diagnostics/server/HAMUR_E2238.ts"
+import { HAMUR_E2239 } from "../../shared/diagnostics/server/HAMUR_E2239.ts"
+import { HAMUR_E2240 } from "../../shared/diagnostics/server/HAMUR_E2240.ts"
+import { HAMUR_E2241 } from "../../shared/diagnostics/server/HAMUR_E2241.ts"
 import { normalizeKey } from "./keys.ts"
 import { clearBelow, onClearBelow } from "./index.ts"
 import type { NormalBase, Under, Storage, StorageSchema } from "./index.ts"
@@ -10,14 +15,12 @@ export function prefixStorage<S extends StorageSchema, P extends string, B exten
 export function prefixStorage<S extends StorageSchema>(storage: Storage, base: string): Storage<S, "">
 export function prefixStorage(storage: Storage, base: string): Storage {
   const prefix = normalizeKey(base, true)
-  if (!prefix) throw new TypeError(`prefixStorage prefix ${JSON.stringify(base)} is empty after normalization`)
-  if (prefix.endsWith("$"))
-    throw new TypeError(`prefixStorage prefix ${JSON.stringify(base)} ends in "$", which marks metadata`)
+  if (!prefix) throw new DiagnosticError(HAMUR_E2240, { prefix: JSON.stringify(base) })
+  if (prefix.endsWith("$")) throw new DiagnosticError(HAMUR_E2241, { prefix: JSON.stringify(base) })
   const head = `${prefix}:`
   const full = (key: string) => {
     const relative = normalizeKey(key)
-    if (relative.endsWith("$"))
-      throw new TypeError(`Storage key ${JSON.stringify(key)} ends in "$", which marks metadata`)
+    if (relative.endsWith("$")) throw new DiagnosticError(HAMUR_E2238, { key: JSON.stringify(key) })
     return head + relative
   }
   const below = (key: string) => (key.startsWith(head) ? [key.slice(head.length)] : [])
@@ -40,8 +43,7 @@ export function prefixStorage(storage: Storage, base: string): Storage {
     },
     async clear(sub = "") {
       const rest = normalizeKey(sub, true)
-      if (rest.endsWith("$"))
-        throw new TypeError(`Storage prefix ${JSON.stringify(sub)} ends in "$", which marks metadata`)
+      if (rest.endsWith("$")) throw new DiagnosticError(HAMUR_E2239, { prefix: JSON.stringify(sub) })
       if (rest) return storage.clear(head + rest)
       await clearIn(prefix)
     },

@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../../shared/diagnostics/index.ts"
 import { afterAll, describe, expect, test } from "bun:test"
 import { createHmac } from "node:crypto"
 import {
@@ -296,7 +297,7 @@ describe("azure-blob driver", () => {
 
   test("a blob name with a . or .. segment is refused", async () => {
     await expect(createStorage(azureBlobDriver(options({ base: "../" }))).getItem("k")).rejects.toThrow(
-      'Azure blob name "../k" has a "." or ".." segment, which a URL cannot carry',
+      'HAMUR_E2210 Azure blob name "../k" has a "." or ".." segment, which a URL cannot carry',
     )
   })
 
@@ -361,12 +362,12 @@ describe("azure-blob driver", () => {
         createStorage(
           azureBlobDriver({ accountName: "a", containerName: "c", accountKey: FAKE_AZURE_KEY, sasToken: "sv=1" }),
         ).getItem("x"),
-      ).rejects.toThrow('The azure-blob storage driver takes "accountKey" or "sasToken", not both')
+      ).rejects.toThrow('HAMUR_E2208 The azure-blob storage driver takes "accountKey" or "sasToken", not both')
       await expect(
         createStorage(azureBlobDriver({ accountName: "a", containerName: "c", accountKey: "not base64!" })).getItem(
           "x",
         ),
-      ).rejects.toThrow('The azure-blob "accountKey" is not base64')
+      ).rejects.toThrow('HAMUR_E2209 The azure-blob "accountKey" is not base64')
     })
 
     test("the account and key come from the AZURE_STORAGE_* environment", async () => {

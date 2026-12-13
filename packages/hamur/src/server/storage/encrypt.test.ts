@@ -10,7 +10,7 @@ import { githubDriver } from "./drivers/github.ts"
 import { memoryDriver } from "./drivers/memory.ts"
 import { restoreSnapshot, snapshot } from "./snapshot.ts"
 import { mountConfigured, unmountStorage, useStorage, withMountDriver, type StorageDriver } from "./index.ts"
-import { diagnostic } from "../../shared/diagnostics/index.ts"
+import { diagnostic, DiagnosticError } from "../../shared/diagnostics/index.ts"
 
 const OLD = "o".repeat(32)
 const NEW = "n".repeat(32)
@@ -133,7 +133,7 @@ test("a tampered value, a plain value and a value moved to another key read as u
 
 test("a missing, short or overlong key fails at the mount's first use, not at mount", async () => {
   const kv = mount("keys", memoryDriver())
-  const message = 'storage "keys" encrypt needs env "STORAGE_KEY" (at least 32 characters)'
+  const message = 'HAMUR_E2255 storage "keys" encrypt needs env "STORAGE_KEY" (at least 32 characters)'
   config({})
   await expect(kv.getItem("a")).rejects.toThrow(message)
   config({ STORAGE_KEY: "short" })
@@ -144,7 +144,7 @@ test("a missing, short or overlong key fails at the mount's first use, not at mo
   await expect(kv.hasItem("a")).rejects.toThrow(message)
   config({ STORAGE_KEY: Array.from({ length: 9 }, () => NEW) })
   await expect(kv.getItem("a")).rejects.toThrow(
-    'storage "keys" encrypt takes at most 8 keys in env "STORAGE_KEY" (got 9)',
+    'HAMUR_E2254 storage "keys" encrypt takes at most 8 keys in env "STORAGE_KEY" (got 9)',
   )
   config({ STORAGE_KEY: NEW })
   await kv.setItem("a", 1)
@@ -155,11 +155,11 @@ test('encrypt that is not env("NAME") and a driver that reads files are refused 
   config({ STORAGE_KEY: NEW })
   const literal = mount("literal", memoryDriver(), { encrypt: NEW })
   await expect(literal.getItem("a")).rejects.toThrow(
-    'storage "literal" encrypt must be env("NAME"); a key in the config file ends up in the repository',
+    'HAMUR_E2253 storage "literal" encrypt must be env("NAME"); a key in the config file ends up in the repository',
   )
   const files = mount("docs", githubDriver({ repo: "a/b" }))
   await expect(files.getItem("a")).rejects.toThrow(
-    'storage "docs" cannot encrypt the github driver: it reads files it did not write',
+    'HAMUR_E2257 storage "docs" cannot encrypt the github driver: it reads files it did not write',
   )
 })
 
@@ -197,10 +197,12 @@ test('env("NAME") options resolve at first use, nested ones too, and a name with
   )
   expect(seen).toEqual([])
   config({ AUTH: "Bearer t" })
-  await expect(kv.getItem("a")).rejects.toThrow('storage "secrets" option token reads env "TOKEN", which is not set')
+  await expect(kv.getItem("a")).rejects.toThrow(
+    'HAMUR_E2250 storage "secrets" option token reads env "TOKEN", which is not set',
+  )
   config({ TOKEN: "t" })
   await expect(kv.getItem("a")).rejects.toThrow(
-    'storage "secrets" option headers.authorization reads env "AUTH", which is not set',
+    'HAMUR_E2250 storage "secrets" option headers.authorization reads env "AUTH", which is not set',
   )
   config({ TOKEN: "t", AUTH: "Bearer t" })
   await kv.setItem("a", 1)
@@ -234,7 +236,7 @@ test("encrypt on an overlay layer is refused at first use and its key never reac
     return memoryDriver()
   })
   await expect(kv.setItem("a", SECRET)).rejects.toThrow(
-    'storage "layered" layer 2.1: encrypt goes on the mount, not on a layer',
+    'HAMUR_E2256 storage "layered" layer 2.1: encrypt goes on the mount, not on a layer',
   )
   expect(seen).toEqual([])
 })

@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
+import { HAMUR_E2200 } from "../../../shared/diagnostics/server/HAMUR_E2200.ts"
 import { EXPIRES_HEADER } from "../handler.ts"
 import { namedDriver, type StorageDriver } from "../index.ts"
 
@@ -13,9 +15,10 @@ export function httpDriver(options: HttpDriverOptions): StorageDriver {
     base = typeof given === "string" ? new URL(given.endsWith("/") ? given : `${given}/`) : undefined
   } catch {}
   if (!base)
-    throw new TypeError(
-      `The http storage driver needs base, the absolute URL of a createStorageHandler route (got ${JSON.stringify(given)})`,
-    )
+    throw new DiagnosticError(HAMUR_E2200, {
+      driver: "http",
+      option: `base, the absolute URL of a createStorageHandler route (got ${JSON.stringify(given)})`,
+    })
   const headers = options.headers ?? {}
   const pathOf = (key: string, listing: boolean) => {
     const path = key.split(":").filter(Boolean).map(encodeURIComponent).join("/")

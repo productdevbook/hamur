@@ -58,6 +58,7 @@ import { sqliteDriver } from "./drivers/sqlite.ts"
 import { vercelBlobDriver } from "./drivers/vercel-blob.ts"
 import { vercelRuntimeCacheDriver, type RuntimeCache } from "./drivers/vercel-runtime-cache.ts"
 import { prefixStorage } from "./prefix.ts"
+import { restoreSnapshot } from "./snapshot.ts"
 import * as mounts from "../../storage/index.ts"
 import { env as envRef } from "../../shared/env-ref.ts"
 import {
@@ -68,12 +69,14 @@ import {
   inMemoryDefault,
   mountStorage,
   normalizeKey,
+  setStorage,
   unmountStorage,
   useStorage,
+  withMountDriver,
   type Storage,
   type StorageDriver,
 } from "./index.ts"
-import { diagnostic } from "../../shared/diagnostics/index.ts"
+import { diagnostic, DiagnosticError } from "../../shared/diagnostics/index.ts"
 
 const dirs: string[] = []
 afterAll(async () => {
@@ -626,11 +629,11 @@ for (const [name, make, skip] of drivers) {
     test("keys that would walk out of the mount are refused", async () => {
       const kv = await make()
       for (const key of ["..", "a:..:b", "../etc/passwd", "a/./b", "a\0b", "", ":"]) {
-        await expect(kv.setItem(key, 1)).rejects.toThrow(TypeError)
-        await expect(kv.getItem(key)).rejects.toThrow(TypeError)
+        await expect(kv.setItem(key, 1)).rejects.toThrow(DiagnosticError)
+        await expect(kv.getItem(key)).rejects.toThrow(DiagnosticError)
       }
-      await expect(kv.getKeys("..")).rejects.toThrow(TypeError)
-      await expect(kv.clear("a:..")).rejects.toThrow(TypeError)
+      await expect(kv.getKeys("..")).rejects.toThrow(DiagnosticError)
+      await expect(kv.clear("a:..")).rejects.toThrow(DiagnosticError)
     })
 
     test("keys with dots, percent signs and unicode round-trip", async () => {
@@ -653,9 +656,11 @@ for (const [name, make, skip] of drivers) {
       expect(await kv.getMeta("missing")).toEqual({})
       await kv.removeMeta("file")
       expect(await kv.getMeta("file")).toEqual(meta)
-      await expect(kv.setMeta("file", [] as never)).rejects.toThrow("setMeta takes an object (got an array)")
+      await expect(kv.setMeta("file", [] as never)).rejects.toThrow(
+        "HAMUR_E2246 setMeta takes an object (got an array)",
+      )
       await expect(kv.setMeta("missing", { owner: "ada" })).rejects.toThrow(
-        'storage: setMeta of "missing" needs an existing item',
+        'HAMUR_E2247 storage: setMeta of "missing" needs an existing item',
       )
     })
 
@@ -761,7 +766,7 @@ for (const [name, make, skip] of drivers) {
       await kv.setItems([{ key: "a", value: undefined }])
       await kv.setItem("a", 2)
       expect(await kv.getMeta("a")).not.toHaveProperty("tag")
-      const message = 'Storage key "b$" ends in "$", which marks metadata'
+      const message = 'HAMUR_E2238 Storage key "b$" ends in "$", which marks metadata'
       await expect(
         kv.setItems([
           { key: "fine", value: 1 },
@@ -816,12 +821,12 @@ for (const [name, make, skip] of drivers) {
         expect((await kv.getKeys("", { maxDepth: 2 })).sort()).toEqual(["a", "a:1", "b:1"])
         expect((await kv.getKeys("a", {})).length).toBe(4)
         for (const maxDepth of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "1" as never])
-          await expect(kv.getKeys("a", { maxDepth })).rejects.toThrow(TypeError)
+          await expect(kv.getKeys("a", { maxDepth })).rejects.toThrow(DiagnosticError)
       })
 
     test("a key ending in $ is refused by every method", async () => {
       const kv = await make()
-      const message = 'Storage key "a:b$" ends in "$", which marks metadata'
+      const message = 'HAMUR_E2238 Storage key "a:b$" ends in "$", which marks metadata'
       await expect(kv.getItem("a:b$")).rejects.toThrow(message)
       await expect(kv.setItem("a:b$", 1)).rejects.toThrow(message)
       await expect(kv.hasItem("a:b$")).rejects.toThrow(message)
@@ -833,7 +838,7 @@ for (const [name, make, skip] of drivers) {
       await expect(kv.removeMeta("a:b$")).rejects.toThrow(message)
       await expect(kv.increment("a:b$")).rejects.toThrow(message)
       await expect(kv.clear("a:b$")).rejects.toThrow(
-        new TypeError('Storage prefix "a:b$" ends in "$", which marks metadata'),
+        new DiagnosticError("HAMUR_E2239", 'Storage prefix "a:b$" ends in "$", which marks metadata'),
       )
       await expect(kv.clear("a$$")).rejects.toThrow('Storage prefix "a$$" ends in "$", which marks metadata')
       if (lists) await kv.clear("a$:b")
@@ -849,7 +854,7 @@ for (const [name, make, skip] of drivers) {
       expect(await kv.getItem("n")).toBe(-2)
       await kv.setItem("m", 10)
       expect(await kv.increment("m")).toBe(11)
-      await expect(kv.increment("n", 1.5)).rejects.toThrow("increment needs an integer (got 1.5)")
+      await expect(kv.increment("n", 1.5)).rejects.toThrow("HAMUR_E2248 increment needs an integer (got 1.5)")
       await kv.setItem("o", { a: 1 })
       await expect(kv.increment("o")).rejects.toThrow(
         'storage: increment of "o" needs an integer value (got an object)',
@@ -862,7 +867,7 @@ for (const [name, make, skip] of drivers) {
     test("increment refuses a by or a result outside the safe integer range and stores nothing", async () => {
       const kv = await make()
       await expect(kv.increment("range", 2 ** 64)).rejects.toThrow(
-        new RangeError("increment needs a safe integer (got 18446744073709552000)"),
+        new DiagnosticError("HAMUR_E2249", "increment needs a safe integer (got 18446744073709552000)"),
       )
       expect(await kv.hasItem("range")).toBe(false)
       await kv.setItem("top", Number.MAX_SAFE_INTEGER)
@@ -1215,6 +1220,15 @@ describe("fs options", () => {
     expect(await kv.hasItem("b")).toBe(false)
   })
 
+  test("a file the driver did not write is refused with its code", async () => {
+    const base = join(await tempDir(), "base")
+    const kv = createStorage(fsDriver({ base }))
+    await kv.setItem("a", 1)
+    const [file] = await readdir(base)
+    await writeFile(join(base, file!), "no header here")
+    await expect(kv.getItem("a")).rejects.toThrow(/HAMUR_E2222 Storage file .* is not in the fs driver format/)
+  })
+
   test("noClear: clear does nothing, removeItem still works", async () => {
     const kv = createStorage(fsDriver({ base: join(await tempDir(), "base"), noClear: true }))
     await kv.setItem("a", 1)
@@ -1237,9 +1251,9 @@ describe("fs options", () => {
 
   test("ignore must be a list of strings", () => {
     expect(() => fsDriver({ base: "x", ignore: "tmp" as never })).toThrow(
-      `The fs storage driver's "ignore" must be a list of glob patterns`,
+      `HAMUR_E2201 The fs storage driver's "ignore" must be a list of glob patterns`,
     )
-    expect(() => fsDriver({ base: "x", ignore: [1] as never })).toThrow(TypeError)
+    expect(() => fsDriver({ base: "x", ignore: [1] as never })).toThrow(DiagnosticError)
   })
 })
 
@@ -1511,27 +1525,35 @@ describe("overlay driver", () => {
     const factories = { memory: () => memoryDriver() }
     const bad = (options: unknown) => overlayDriver(options as never, factories)
     const message = 'The overlay storage driver needs "layers", a list of at least one mount config'
-    expect(() => bad({})).toThrow(new TypeError(message))
+    expect(() => bad({})).toThrow(new DiagnosticError("HAMUR_E2232", message))
     expect(() => bad({ layers: [] })).toThrow(message)
     expect(() => bad(undefined)).toThrow(message)
     expect(() => bad({ layers: [{ driver: "memory" }, {}] })).toThrow(
-      new TypeError(`The overlay storage driver's layer 2 needs a "driver"`),
+      new DiagnosticError("HAMUR_E2233", `The overlay storage driver's layer 2 needs a "driver"`),
     )
     expect(() => bad({ layers: ["memory"] })).toThrow(`The overlay storage driver's layer 1 needs a "driver"`)
     const nested = (inner: unknown) =>
       bad({ layers: [{ driver: "memory" }, { driver: "overlay", layers: [{ driver: "memory" }, inner] }] })
-    expect(() => nested({})).toThrow(new TypeError(`The overlay storage driver's layer 2.2 needs a "driver"`))
+    expect(() => nested({})).toThrow(
+      new DiagnosticError("HAMUR_E2233", `The overlay storage driver's layer 2.2 needs a "driver"`),
+    )
     expect(() => nested({ driver: "redis" })).toThrow(
       `The overlay storage driver's layer 2.2 uses the driver "redis", which this build does not include`,
     )
     expect(() => bad({ layers: [{ driver: "overlay" }] })).toThrow(
-      new TypeError(`The overlay storage driver's layer 1 needs "layers", a list of at least one mount config`),
+      new DiagnosticError(
+        "HAMUR_E2232",
+        `The overlay storage driver's layer 1 needs "layers", a list of at least one mount config`,
+      ),
     )
     expect(() => bad({ layers: [{ driver: "overlay", layers: [{ driver: "overlay", layers: [] }] }] })).toThrow(
       `The overlay storage driver's layer 1.1 needs "layers"`,
     )
     expect(() => bad({ layers: [{ driver: "redis" }] })).toThrow(
-      new TypeError(`The overlay storage driver's layer 1 uses the driver "redis", which this build does not include`),
+      new DiagnosticError(
+        "HAMUR_E2234",
+        `The overlay storage driver's layer 1 uses the driver "redis", which this build does not include`,
+      ),
     )
   })
 })
@@ -1539,7 +1561,29 @@ describe("overlay driver", () => {
 test("normalizeKey", () => {
   expect(normalizeKey("::a//b:")).toBe("a:b")
   expect(normalizeKey("", true)).toBe("")
-  expect(() => normalizeKey("a:..")).toThrow(TypeError)
+  expect(() => normalizeKey("a:..")).toThrow(DiagnosticError)
+})
+
+test("a call with an argument the storage cannot take is refused with its code", async () => {
+  const kv = createStorage(memoryDriver())
+  expect(() => normalizeKey(1 as never)).toThrow("HAMUR_E2235 A storage key must be a string")
+  await expect(kv.setItem("a", 1, { ttl: 0 })).rejects.toThrow("HAMUR_E2242 ttl must be a positive number of seconds")
+  expect(() => kv.watch("x" as never)).toThrow("HAMUR_E2243 watch needs a function")
+  await expect(kv.setItemRaw("a", "x" as never)).rejects.toThrow("HAMUR_E2245 setItemRaw takes a Uint8Array")
+  await expect(restoreSnapshot(kv, null as never)).rejects.toThrow(
+    "HAMUR_E2261 restoreSnapshot takes an object of keys to values",
+  )
+})
+
+test("a mount that has no driver of its own cannot be served by a handler", async () => {
+  setStorage("bare", createStorage(memoryDriver()))
+  try {
+    expect(() => withMountDriver("bare", async () => 1)).toThrow(
+      'HAMUR_E2259 createStorageHandler: storage "bare" has no driver to serve',
+    )
+  } finally {
+    await unmountStorage("bare")
+  }
 })
 
 describe("redis driver commands", () => {
@@ -1597,16 +1641,20 @@ describe("redis driver commands", () => {
       const driver = redisDriver({ url: redis.url, base: "dispose:" }, client)
       await driver.setItem("a", new Uint8Array([1]))
       await driver.dispose()
-      await expect(driver.getItem("a")).rejects.toThrow("The redis storage driver is closed (dispose was called)")
+      await expect(driver.getItem("a")).rejects.toThrow(
+        "HAMUR_E2206 The redis storage driver is closed (dispose was called)",
+      )
     }
     const unused = redisDriver({ url: redis.url }, "node")
     await unused.dispose()
-    await expect(unused.hasItem("a")).rejects.toThrow("The redis storage driver is closed (dispose was called)")
+    await expect(unused.hasItem("a")).rejects.toThrow(
+      "HAMUR_E2206 The redis storage driver is closed (dispose was called)",
+    )
   })
 
   test("a url that is not redis:// or rediss:// fails at first use", async () => {
     await expect(redisDriver({ url: "http://127.0.0.1" }, "node").getItem("a")).rejects.toThrow(
-      'The redis storage driver needs a redis:// or rediss:// url (got "http:")',
+      'HAMUR_E2267 The redis storage driver needs a redis:// or rediss:// url (got "http:")',
     )
   })
 
@@ -2004,10 +2052,10 @@ describe("cloudflare-kv driver values", () => {
 
   test("a missing binding or a runtime without cloudflare:workers is a clear error", async () => {
     await expect(createStorage(cloudflareKvDriver({ binding: "NOPE" }, async () => ({}))).getItem("x")).rejects.toThrow(
-      'found no KV binding "NOPE"',
+      'HAMUR_E2205 The cloudflare-kv storage driver found no KV binding "NOPE" in env',
     )
     await expect(createStorage(cloudflareKvDriver({ binding: "KV" })).getItem("x")).rejects.toThrow(
-      "runs only on Cloudflare Workers",
+      "HAMUR_E2202 The cloudflare-kv storage driver runs only on Cloudflare Workers (cloudflare:workers is not available)",
     )
     expect(() => cloudflareKvDriver({} as never)).toThrow('needs a "binding"')
   })
@@ -2037,10 +2085,10 @@ describe("cloudflare-r2 driver objects", () => {
 
   test("a missing binding names the binding and the option, a runtime without cloudflare:workers is a clear error", async () => {
     await expect(createStorage(cloudflareR2Driver({ binding: "NOPE" }, async () => ({}))).getItem("x")).rejects.toThrow(
-      'The cloudflare-r2 storage driver found no R2 binding "NOPE" in env (the "binding" option; declare it in r2_buckets of the wrangler config)',
+      'HAMUR_E2205 The cloudflare-r2 storage driver found no R2 binding "NOPE" in env (the "binding" option; declare it in r2_buckets of the wrangler config)',
     )
     await expect(createStorage(cloudflareR2Driver({ binding: "BUCKET" })).getItem("x")).rejects.toThrow(
-      "The cloudflare-r2 storage driver runs only on Cloudflare Workers",
+      "HAMUR_E2202 The cloudflare-r2 storage driver runs only on Cloudflare Workers",
     )
     expect(() => cloudflareR2Driver({} as never)).toThrow('needs a "binding"')
   })
@@ -2085,17 +2133,17 @@ describe("netlify-blobs driver requests", () => {
       createStorage(driver({ name: "ds", deployScoped: true }, () => blobs.context({ deployID: undefined }))).getItem(
         "a",
       ),
-    ).rejects.toThrow("deployScoped needs a deployID")
+    ).rejects.toThrow("HAMUR_E2230 netlify-blobs deployScoped needs a deployID in NETLIFY_BLOBS_CONTEXT")
     await expect(
       createStorage(
         driver({ name: "ds", deployScoped: true }, () => blobs.context({ primaryRegion: undefined })),
       ).getItem("a"),
-    ).rejects.toThrow("deployScoped needs a primaryRegion")
+    ).rejects.toThrow("HAMUR_E2230 netlify-blobs deployScoped needs a primaryRegion in NETLIFY_BLOBS_CONTEXT")
     await expect(
       createStorage(driver({ name: "ds", deployScoped: true }, () => blobs.context({ deployID: "no/good" }))).getItem(
         "a",
       ),
-    ).rejects.toThrow('"no/good" is not a valid Netlify deploy ID')
+    ).rejects.toThrow('HAMUR_E2231 netlify-blobs: "no/good" is not a valid Netlify deploy ID')
   })
 
   test("reads go to the uncached edge and writes to the cached one, so a write is read back; without uncachedEdgeURL reads are cached", async () => {
@@ -2153,24 +2201,28 @@ describe("netlify-blobs driver requests", () => {
   test("a key over 600 bytes, a key starting %2F, and a name over 64 bytes or with a slash are refused with a clear error", async () => {
     const raw = driver({ name: "limits" })
     await expect(raw.setItem("é".repeat(301), new Uint8Array())).rejects.toThrow(
-      "netlify-blobs key is 602 bytes; Netlify Blobs allows at most 600",
+      "HAMUR_E2229 netlify-blobs key is 602 bytes; Netlify Blobs allows at most 600",
     )
     await raw.setItem("é".repeat(300), new Uint8Array())
-    await expect(raw.getItem("%2Fa")).rejects.toThrow("must not start with a forward slash")
+    await expect(raw.getItem("%2Fa")).rejects.toThrow(
+      "HAMUR_E2228 netlify-blobs keys must not start with a forward slash",
+    )
     const kv = createStorage(driver({ name: "limits" }))
     await kv.setItem("é".repeat(299), 1)
     await expect(kv.setItem("é".repeat(300), 1)).rejects.toThrow("allows at most 600")
     expect(() => netlifyBlobsDriver({ name: "x".repeat(65) })).toThrow(
-      '"name" is 65 bytes; Netlify Blobs allows at most 64',
+      'HAMUR_E2227 The netlify-blobs storage driver "name" is 65 bytes; Netlify Blobs allows at most 64',
     )
-    expect(() => netlifyBlobsDriver({ name: "a/b" })).toThrow("must not contain forward slashes")
+    expect(() => netlifyBlobsDriver({ name: "a/b" })).toThrow(
+      'HAMUR_E2226 The netlify-blobs storage driver "name" must not contain forward slashes (got "a/b")',
+    )
     expect(() => netlifyBlobsDriver({} as never)).toThrow('needs a "name"')
   })
 
   test("a missing context, a malformed one and a refused request are clear errors, and the token is never in them", async () => {
     for (const raw of [undefined, ""])
       await expect(createStorage(driver({ name: "x" }, () => raw)).getItem("a")).rejects.toThrow(
-        "netlify-blobs needs NETLIFY_BLOBS_CONTEXT (runs on Netlify)",
+        "HAMUR_E2224 netlify-blobs needs NETLIFY_BLOBS_CONTEXT (runs on Netlify)",
       )
     for (const raw of [
       "%%%",
@@ -2180,7 +2232,7 @@ describe("netlify-blobs driver requests", () => {
       btoa(JSON.stringify({ token: "t", siteID: 1 })),
     ]) {
       await expect(createStorage(driver({ name: "x" }, () => raw)).getItem("a")).rejects.toThrow(
-        "NETLIFY_BLOBS_CONTEXT is not the base64 JSON of an object with siteID and token",
+        "HAMUR_E2225 NETLIFY_BLOBS_CONTEXT is not the base64 JSON of an object with siteID and token",
       )
     }
     const error = await createStorage(driver({ name: "x" }, () => blobs.context({ token: "secret-wrong" })))
@@ -2199,7 +2251,9 @@ describe("netlify-blobs driver requests", () => {
     try {
       delete process.env.NETLIFY_BLOBS_CONTEXT
       const kv = createStorage(netlifyBlobsDriver({ name: "env" }))
-      await expect(kv.getItem("a")).rejects.toThrow("netlify-blobs needs NETLIFY_BLOBS_CONTEXT (runs on Netlify)")
+      await expect(kv.getItem("a")).rejects.toThrow(
+        "HAMUR_E2224 netlify-blobs needs NETLIFY_BLOBS_CONTEXT (runs on Netlify)",
+      )
       process.env.NETLIFY_BLOBS_CONTEXT = blobs.context()
       await kv.setItem("a", 1)
       expect(await kv.getItem("a")).toBe(1)
@@ -2345,7 +2399,7 @@ describe("cloudflare-cache driver entries", () => {
     await kv.getItem("y")
     expect(opened).toEqual(["hamur"])
     await expect(createStorage(cloudflareCacheDriver()).getItem("x")).rejects.toThrow(
-      "The cloudflare-cache storage driver runs only on Cloudflare Workers",
+      "HAMUR_E2202 The cloudflare-cache storage driver runs only on Cloudflare Workers (caches is not available)",
     )
     expect(() => cloudflareCacheDriver({ name: "" })).toThrow('"name" must be a non-empty string')
   })
@@ -2474,23 +2528,49 @@ describe("planetscale driver wire", () => {
 
   test("options are checked", () => {
     expect(() => planetscaleDriver({} as never)).toThrow(
-      new TypeError('The planetscale storage driver needs a "url" (https://<username>:<password>@<host>)'),
+      new DiagnosticError(
+        "HAMUR_E2200",
+        'The planetscale storage driver needs a "url" (https://<username>:<password>@<host>)',
+      ),
     )
     expect(() => planetscaleDriver({ url: "nope" })).toThrow(
-      new TypeError('The planetscale storage driver\'s "url" is not a URL (https://<username>:<password>@<host>)'),
+      new DiagnosticError(
+        "HAMUR_E2213",
+        'The planetscale storage driver\'s "url" is not a URL (https://<username>:<password>@<host>)',
+      ),
     )
     expect(() => planetscaleDriver({ url: "http://u:p@example.com" })).toThrow(
-      new TypeError(
+      new DiagnosticError(
+        "HAMUR_E2214",
         'The planetscale storage driver needs an https:// or mysql:// url (http:// only for localhost; got "http:" for host "example.com")',
       ),
     )
     expect(() => planetscaleDriver({ url: "https://example.com" })).toThrow(
-      new TypeError(
+      new DiagnosticError(
+        "HAMUR_E2215",
         'The planetscale storage driver\'s "url" needs a username and a password (https://<username>:<password>@<host>)',
       ),
     )
     expect(() => planetscaleDriver({ url: "https://u:p@example.com", table: "a-b" })).toThrow(
-      new TypeError('Invalid planetscale storage table name "a-b"'),
+      new DiagnosticError("HAMUR_E2207", 'Invalid planetscale storage table name "a-b"'),
+    )
+  })
+
+  test("an expiry that is not a safe integer is refused with its code", async () => {
+    const kv = createStorage(planetscaleDriver({ url: planetscale.endpoint, table: `big${++mountId}` }))
+    await expect(kv.setItem("a", 1, { ttl: 1e300 })).rejects.toThrow(
+      "HAMUR_E2216 planetscale storage cannot write 1e+303 as an integer",
+    )
+  })
+
+  test("an increment whose row is gone under its lock is refused with its code", async () => {
+    const empty = (async () =>
+      Response.json({ session: null, result: { fields: [], rows: [], rowsAffected: "0" } })) as unknown as typeof fetch
+    const kv = createStorage(
+      planetscaleDriver({ url: planetscale.endpoint, table: `gone${++mountId}` }, { fetch: empty }),
+    )
+    await expect(kv.increment("n")).rejects.toThrow(
+      'HAMUR_E2219 planetscale storage: the row of "n" was removed while it was incremented',
     )
   })
 
@@ -2499,7 +2579,7 @@ describe("planetscale driver wire", () => {
     await kv.setItem("k".repeat(1023), 1)
     expect(await kv.getItem("k".repeat(1023))).toBe(1)
     await expect(kv.setItem("k".repeat(1024), 1)).rejects.toThrow(
-      `planetscale storage key "${"k".repeat(40)}…" is too long: 1025 bytes with a trailing "$", the limit is 1024`,
+      `HAMUR_E2217 planetscale storage key "${"k".repeat(40)}…" is too long: 1025 bytes with a trailing "$", the limit is 1024`,
     )
   })
 })
@@ -2558,7 +2638,7 @@ describe("planetscale driver locks, sessions and limits", () => {
     const kv = createStorage(planetscaleDriver({ url: planetscale.endpoint, table: table() }))
     const limit = 30 * 1024 * 1024
     await expect(kv.setItemRaw("big", new Uint8Array(limit + 1))).rejects.toThrow(
-      `planetscale storage value of key "big" is too large: ${limit + 1} bytes, the limit is ${limit} (a statement is at most 64 MiB and a value is sent as hex, twice its size)`,
+      `HAMUR_E2218 planetscale storage value of key "big" is too large: ${limit + 1} bytes, the limit is ${limit} (a statement is at most 64 MiB and a value is sent as hex, twice its size)`,
     )
     const value = new Uint8Array(limit).fill(7)
     await kv.setItemRaw("big", value)
@@ -2829,7 +2909,7 @@ describe("vercel-blob driver blobs", () => {
       )
       process.env.BLOB_READ_WRITE_TOKEN = "nope"
       await expect(createStorage(vercelBlobDriver({})).getItem("x")).rejects.toThrow(
-        "BLOB_READ_WRITE_TOKEN is not a Vercel Blob read-write token",
+        "HAMUR_E2220 BLOB_READ_WRITE_TOKEN is not a Vercel Blob read-write token",
       )
     } finally {
       if (saved === undefined) delete process.env.BLOB_READ_WRITE_TOKEN
@@ -2840,7 +2920,8 @@ describe("vercel-blob driver blobs", () => {
   test("the access option is refused, for public and private alike, with the reason", () => {
     for (const access of ["public", "private"]) {
       expect(() => vercelBlobDriver({ access } as never)).toThrow(
-        new TypeError(
+        new DiagnosticError(
+          "HAMUR_E2221",
           'The vercel-blob storage driver has no "access" option: it stores private blobs only, since a public blob is served from a CDN cache that cannot be bypassed and a read could miss the last write. Use @hamur/blob for public files',
         ),
       )
@@ -2899,9 +2980,9 @@ describe("vercel-runtime-cache driver entries", () => {
     const saved = holder[symbol]
     try {
       const kv = createStorage(vercelRuntimeCacheDriver())
-      await expect(kv.getItem("x")).rejects.toThrow("vercel-runtime-cache runs only on Vercel Functions")
+      await expect(kv.getItem("x")).rejects.toThrow("HAMUR_E2203 vercel-runtime-cache runs only on Vercel Functions")
       holder[symbol] = { get: () => undefined }
-      await expect(kv.setItem("x", 1)).rejects.toThrow("vercel-runtime-cache runs only on Vercel Functions")
+      await expect(kv.setItem("x", 1)).rejects.toThrow("HAMUR_E2203 vercel-runtime-cache runs only on Vercel Functions")
       const first = fakeRuntimeCache()
       const second = fakeRuntimeCache()
       let current = first
@@ -3097,10 +3178,10 @@ describe("memory driver", () => {
   })
 
   test("max must be a positive integer", () => {
-    expect(() => memoryDriver({ max: 0 })).toThrow(TypeError)
-    expect(() => memoryDriver({ max: 1.5 })).toThrow(TypeError)
-    expect(() => memoryDriver({ max: -1 })).toThrow(TypeError)
-    expect(() => memoryDriver({ max: Number.NaN })).toThrow(TypeError)
+    expect(() => memoryDriver({ max: 0 })).toThrow(DiagnosticError)
+    expect(() => memoryDriver({ max: 1.5 })).toThrow(DiagnosticError)
+    expect(() => memoryDriver({ max: -1 })).toThrow(DiagnosticError)
+    expect(() => memoryDriver({ max: Number.NaN })).toThrow(DiagnosticError)
     expect(() => memoryDriver({ max: 1 })).not.toThrow()
   })
 
@@ -3151,10 +3232,10 @@ describe("memory driver", () => {
   })
 
   test("maxBytes must be a positive integer", () => {
-    expect(() => memoryDriver({ maxBytes: 0 })).toThrow(TypeError)
-    expect(() => memoryDriver({ maxBytes: 1.5 })).toThrow(TypeError)
-    expect(() => memoryDriver({ maxBytes: -1 })).toThrow(TypeError)
-    expect(() => memoryDriver({ maxBytes: Number.NaN })).toThrow(TypeError)
+    expect(() => memoryDriver({ maxBytes: 0 })).toThrow(DiagnosticError)
+    expect(() => memoryDriver({ maxBytes: 1.5 })).toThrow(DiagnosticError)
+    expect(() => memoryDriver({ maxBytes: -1 })).toThrow(DiagnosticError)
+    expect(() => memoryDriver({ maxBytes: Number.NaN })).toThrow(DiagnosticError)
     expect(() => memoryDriver({ maxBytes: 1 })).not.toThrow()
   })
 
@@ -3294,7 +3375,9 @@ describe("mounting at run time", () => {
     const driver = factory({ max: 2 })
     expect(typeof driver.getItem).toBe("function")
     expect(driver.dispose()).resolves.toBeUndefined()
-    expect(() => implementStorageDriver("memory" as never)).toThrow("implementStorageDriver needs a function")
+    expect(() => implementStorageDriver("memory" as never)).toThrow(
+      "HAMUR_E2258 implementStorageDriver needs a function",
+    )
   })
 
   test("sqlite dispose closes the database, and every call after it rejects", async () => {

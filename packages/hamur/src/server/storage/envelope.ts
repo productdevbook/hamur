@@ -1,3 +1,6 @@
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2223 } from "../../shared/diagnostics/server/HAMUR_E2223.ts"
+
 const NEWLINE = 10
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
@@ -17,7 +20,7 @@ export const HEADER_MAX = 32
 function header(bytes: Uint8Array, where: string): { end: number; expires: number } | undefined {
   const end = bytes.indexOf(NEWLINE)
   const expires = end === -1 ? Number.NaN : Number(decoder.decode(bytes.subarray(0, end)))
-  if (!Number.isFinite(expires)) throw new Error(`Storage item ${where} is not in the storage format`)
+  if (!Number.isFinite(expires)) throw new DiagnosticError(HAMUR_E2223, { where })
   return expires !== 0 && expires <= Date.now() ? undefined : { end, expires }
 }
 
