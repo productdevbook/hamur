@@ -1468,7 +1468,10 @@ export const sidebarMenuItemPrimitive = /* @__PURE__ */ definePrimitive({
       attrs: {
         'aria-current': (_, __, props) => (props.active ? 'page' : undefined),
         'aria-labelledby': /* @__PURE__ */ ref('label'),
-        'aria-describedby': /* @__PURE__ */ ref('badge'),
+        // A server cannot tell whether a Badge follows: it is named once the item binds.
+        'aria-describedby': /* @__PURE__ */ ref('badge', undefined, (state) =>
+          Boolean((state as unknown as SidebarMenuItemView).element),
+        ),
         'data-active': (_, __, props) => on(props.active),
         'data-rail': (state) => on(railOf((state as unknown as SidebarMenuItemView).sidebar)),
       },

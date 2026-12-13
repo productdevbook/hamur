@@ -1673,14 +1673,14 @@ expectedLogs['infinite-scroll'] = [
       "the Root's `data-empty` follows the Articles it holds, which register when they bind, as the five's Articles register in effects",
   },
 ]
-knownDivergences.sidebar = (
-  ['id', 'aria-controls', 'aria-labelledby', 'aria-describedby'] as const
-).map((attribute) => ({
-  framework: 'web' as const,
-  attribute,
-  reason:
-    "the Panel, a Group's Label and Content, and a MenuItem's SubmenuTrigger, Submenu, Badge and Action take their generated ids when they bind, and the references to them (`aria-controls`, `aria-labelledby`, `aria-describedby`) are written then; the server template has none",
-}))
+knownDivergences.sidebar = (['id', 'aria-controls', 'aria-labelledby'] as const).map(
+  (attribute) => ({
+    framework: 'web' as const,
+    attribute,
+    reason:
+      "the Panel, a Group's Label and Content, and a MenuItem's SubmenuTrigger, Submenu, Badge and Action take their generated ids when they bind, and the references to them (`aria-controls`, `aria-labelledby`) are written then; the server template has none",
+  }),
+)
 expectedLogs.sidebar = [
   {
     match: /^(?:button|hamur-sidebar-resize-handle): the upgrade wrote aria-label again$/,
