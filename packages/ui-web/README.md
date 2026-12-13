@@ -724,7 +724,9 @@ what the input would.
   `drawerQuery` and `actionsRef` are properties; `openchange`, `draweropenchange` and
   `widthchange` report the changes. The MenuButton binds to the link inside it, also through
   another part's wrapper: `<hamur-tooltip-trigger>` inside a MenuButton puts the tooltip on the
-  same link. There is no prehydration script: local storage is applied when the Root upgrades.
+  same link. A server template that wants local storage applied before the upgrade writes the
+  `<script>` of `getSidebarPrehydrationScript` (from `@hamur/ui-web/server`) as the Root's last
+  child, as the five render it; without one the stored state is applied when the Root upgrades.
 - **Lightbox.** `<hamur-lightbox>` and its parts; Trigger, Close, Previous, Next, ZoomIn,
   ZoomOut, AutoplayControl, FullscreenButton and Thumbnail wrap your `<button>`, Image your
   `<img>`. `items` and `labels` are properties; `openchange`, `valuechange`, `zoomchange` and

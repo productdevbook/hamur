@@ -1,7 +1,8 @@
 import * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createRenderer } from '#test-utils'
+import { createRenderer, isJSDOM } from '#test-utils'
 import { act, fireEvent, screen, within } from '@mui/internal-test-utils'
+import { settle } from '../neutral/timing'
 import { Shell, byId, focus, reasons, stubDrawer } from './fixtures'
 
 /**
@@ -200,6 +201,106 @@ describe('Sidebar', () => {
       )
       expect(client.querySelector('[data-slot="sidebar"] > script')).toBe(null)
     })
+  })
+
+  describe('stored collapsedTo and controlled values', () => {
+    afterEach(() => {
+      window.localStorage.removeItem('sidebar-test')
+    })
+
+    it('brings `collapsedTo` back from local storage over the prop`s first value', async () => {
+      const first = await render(
+        <Shell
+          rootProps={{ storageKey: 'sidebar-test', storage: 'local', collapsedTo: 'hidden' }}
+        />,
+      )
+      await first.user.click(byId('trigger'))
+      expect(window.localStorage.getItem('sidebar-test')).toBe(
+        '{"open":false,"collapsedTo":"hidden","width":256}',
+      )
+      first.unmount()
+      await render(<Shell rootProps={{ storageKey: 'sidebar-test', storage: 'local' }} />)
+      expect(byId('root')).toHaveAttribute('data-collapsed', 'hidden')
+      expect(byId('panel')).toHaveAttribute('inert')
+    })
+
+    it('ignores a malformed stored `collapsedTo`', async () => {
+      window.localStorage.setItem('sidebar-test', '{"open":false,"collapsedTo":"none"}')
+      await render(
+        <Shell
+          rootProps={{ storageKey: 'sidebar-test', storage: 'local', collapsedTo: 'hidden' }}
+        />,
+      )
+      expect(byId('root')).toHaveAttribute('data-collapsed', 'hidden')
+    })
+
+    it.each([
+      { name: 'open', props: { open: true, onOpenChange: () => {} } },
+      { name: 'width', props: { width: 300, onWidthChange: () => {} } },
+    ])('stores nothing while $name is controlled', async ({ props }) => {
+      const { user } = await render(
+        <Shell rootProps={{ storageKey: 'sidebar-test', storage: 'local', ...props }} />,
+      )
+      await focus(byId('handle'))
+      await user.keyboard('{ArrowRight}')
+      await user.click(byId('trigger'))
+      expect(window.localStorage.getItem('sidebar-test')).toBe(null)
+    })
+
+    it.skipIf(isJSDOM)(
+      'applies the stored state before hydration, and hydration keeps it',
+      async () => {
+        window.localStorage.setItem(
+          'sidebar-test',
+          '{"open":false,"collapsedTo":"hidden","width":320}',
+        )
+        const { container, hydrate } = await renderToString(
+          <Shell rootProps={{ storageKey: 'sidebar-test', storage: 'local' }} />,
+        )
+        const root = container.querySelector('[data-slot="sidebar"]') as HTMLElement
+        const panel = container.querySelector('[data-slot="sidebar-panel"]') as HTMLElement
+        expect(root).toHaveAttribute('data-open')
+        const script = root.lastElementChild as HTMLScriptElement
+        Object.defineProperty(document, 'currentScript', { value: script, configurable: true })
+        try {
+          // eslint-disable-next-line no-new-func
+          new Function(script.textContent!)()
+        } finally {
+          delete (document as any).currentScript
+        }
+        expect(root).toHaveAttribute('data-collapsed', 'hidden')
+        expect(root).not.toHaveAttribute('data-open')
+        expect(panel).toHaveAttribute('inert')
+        expect(root.style.getPropertyValue('--sidebar-width')).toBe('320px')
+        // What each frame paints while the page hydrates: sampled before the frame is drawn.
+        const frames: string[] = []
+        let sampling = true
+        const live = () => ({
+          root: container.querySelector('[data-slot="sidebar"]') as HTMLElement,
+          panel: container.querySelector('[data-slot="sidebar-panel"]') as HTMLElement,
+        })
+        const sample = () => {
+          if (!sampling) return
+          const now = live()
+          frames.push(
+            `${now.root.getAttribute('data-collapsed')} ${now.root.hasAttribute('data-open')} ${now.panel.hasAttribute('inert')}`,
+          )
+          requestAnimationFrame(sample)
+        }
+        requestAnimationFrame(sample)
+        await hydrate()
+        await settle()
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        sampling = false
+        expect(frames.length).toBeGreaterThan(0)
+        expect(new Set(frames)).toEqual(new Set(['hidden false true']))
+        const hydrated = live()
+        expect(hydrated.root).toHaveAttribute('data-collapsed', 'hidden')
+        expect(hydrated.root).not.toHaveAttribute('data-open')
+        expect(hydrated.panel).toHaveAttribute('inert')
+        expect(hydrated.root.style.getPropertyValue('--sidebar-width')).toBe('320px')
+      },
+    )
   })
 
   describe('sections', () => {

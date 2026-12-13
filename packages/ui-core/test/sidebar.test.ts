@@ -238,6 +238,14 @@ describe('storage', () => {
     expect(parseSidebarStorage(raw)).toBeNull()
   })
 
+  it('drops a malformed `collapsedTo` and keeps the well-formed fields', () => {
+    expect(parseSidebarStorage('{"open":false,"collapsedTo":"none","width":300}')).toEqual({
+      open: false,
+      width: 300,
+    })
+    expect(parseSidebarStorage('{"collapsedTo":"hidden"}')).toEqual({ collapsedTo: 'hidden' })
+  })
+
   it('reads the state from a Cookie header', () => {
     const cookie = getSidebarCookie('sidebar', state)
     expect(cookie).toMatch(/; path=\/; max-age=31536000; SameSite=Lax$/)

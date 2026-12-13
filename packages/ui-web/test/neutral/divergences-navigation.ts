@@ -300,6 +300,7 @@ const noChildrenFunction = [
 /** The adapter has no `renderToString` (`serverRendering` in `divergences.ts`): the server markup is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
 const serverRendering = [
   'Sidebar > local storage > renders the script that applies it before the first paint on the server only',
+  'Sidebar > stored collapsedTo and controlled values > applies the stored state before hydration, and hydration keeps it',
   'Sidebar > server rendering > renders the wide layout with the width and no dialog',
   'Lightbox > server render > writes no reference to an element the server does not render',
   '<Breadcrumb.Root /> > server rendering > hydrates the server markup without a change, a warning or an error, and equals a client render',
@@ -348,8 +349,10 @@ const partOwnsRole = [
   '<MeterGroup /> > markup > keeps an aria-valuetext given to one Item over the default and getAriaValueText',
 ]
 
-/** A controlled key has no controlled mode (`noControlledMode` in `divergences.ts`): a `value` or `pageSize` the author does not write back still changes. */
+/** A controlled key has no controlled mode (`noControlledMode` in `divergences.ts`): a `value` or `pageSize` the author does not write back still changes, and a Sidebar's `open` or `width` is its own state, which its `storageKey` stores. */
 const noControlledMode = [
+  'Sidebar > stored collapsedTo and controlled values > stores nothing while open is controlled',
+  'Sidebar > stored collapsedTo and controlled values > stores nothing while width is controlled',
   '<Pagination /> > PageSize > keeps a controlled pageSize until the prop changes',
   '<Stepper /> > value > follows a controlled value and asks onValueChange for every change',
 ]

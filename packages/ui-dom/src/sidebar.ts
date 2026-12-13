@@ -181,9 +181,23 @@ type Options = ResolvedOptions<typeof sidebarOptions>
 
 type DialogInstance = AnyInstance & { readonly api: DialogRuntime }
 
-const sidebarState = (options: { storageKey?: string | undefined; storage?: SidebarStorage }) => ({
+/** With `open` or `width` controlled, the values are the app's: nothing is stored or read. */
+const isControlled = (options: { open?: boolean | undefined; width?: number | undefined }) =>
+  options.open !== undefined || options.width !== undefined
+
+const sidebarState = (options: {
+  storageKey?: string | undefined
+  storage?: SidebarStorage
+  open?: boolean | undefined
+  width?: number | undefined
+}) => ({
   /** Where the client stage reads the stored state: the options it was made with. */
-  persist: { key: options.storageKey, storage: options.storage ?? SIDEBAR_DEFAULTS.storage },
+  persist: {
+    key: isControlled(options) ? undefined : options.storageKey,
+    storage: options.storage ?? SIDEBAR_DEFAULTS.storage,
+  },
+  /** The stored `collapsedTo`, in force until the `collapsedTo` option changes. */
+  storedCollapsedTo: null as SidebarCollapsedTo | null,
   /** Whether the drawer query matches: the client's. */
   drawer: false,
   drawerOpenState: false,
@@ -198,6 +212,7 @@ const sidebarState = (options: { storageKey?: string | undefined; storage?: Side
 /** The state the Sidebar's parts read. */
 export interface SidebarView {
   readonly persist: { readonly key: string | undefined; readonly storage: SidebarStorage }
+  readonly storedCollapsedTo: SidebarCollapsedTo | null
   readonly open: boolean
   readonly width: number
   readonly drawer: boolean
@@ -220,12 +235,14 @@ export function getSidebarOptionLabels(options: { labels?: Partial<SidebarLabels
   return resolved
 }
 
+const collapsedToOf = (state: SidebarView, options: Options) =>
+  state.storedCollapsedTo ?? options.collapsedTo
 const drawerOpenOf = (state: SidebarView, options: Options) =>
   state.drawer && (options.drawerOpen ?? state.drawerOpenState)
 const visualOf = (state: SidebarView, options: Options) =>
   getSidebarVisualState({
     open: state.open,
-    collapsedTo: options.collapsedTo,
+    collapsedTo: collapsedToOf(state, options),
     drawer: state.drawer,
     drawerOpen: drawerOpenOf(state, options),
   })
@@ -362,10 +379,15 @@ function createSidebarApi(context: Context<any, any>): SidebarApi {
     else fn()
   }
 
+  let collapsedTo: SidebarCollapsedTo | undefined
   const store = () => {
     const key = options.storageKey
-    if (!key || !root) return
-    const value = { open: state.open, collapsedTo: options.collapsedTo, width: state.width }
+    if (!key || !root || isControlled(options)) return
+    const value = {
+      open: state.open,
+      collapsedTo: collapsedToOf(state, options),
+      width: state.width,
+    }
     try {
       if (options.storage === 'local') {
         ownerWindow(root).localStorage.setItem(key, serializeSidebarStorage(value))
@@ -387,7 +409,7 @@ function createSidebarApi(context: Context<any, any>): SidebarApi {
     if (!panel || state.drawer || nextOpen) return
     const focused = activeElement(ownerDocument(panel)) as HTMLElement | null
     if (!focused || !contains(panel, focused)) return
-    if (options.collapsedTo === 'rail') {
+    if (collapsedToOf(state, options) === 'rail') {
       const hidden =
         closest(focused, '[data-slot="sidebar-menu-item-action"]') ||
         closest(focused, '[data-slot="sidebar-group-trigger"]') ||
@@ -566,6 +588,15 @@ function createSidebarApi(context: Context<any, any>): SidebarApi {
           if (view.shortcut !== shortcut) {
             shortcut = view.shortcut
             restartHotkey?.()
+          }
+          // A `collapsedTo` the app changes at run time replaces the stored one and is stored.
+          if (view.collapsedTo !== collapsedTo) {
+            const changed = collapsedTo !== undefined
+            collapsedTo = view.collapsedTo
+            if (changed) {
+              set('storedCollapsedTo', null)
+              store()
+            }
           }
         }),
       )
@@ -923,6 +954,7 @@ export const sidebarPrimitive = /* @__PURE__ */ definePrimitive({
     return {
       ...(stored?.open !== undefined && { open: stored.open }),
       ...(stored?.width !== undefined && { width: stored.width }),
+      ...(stored?.collapsedTo !== undefined && { storedCollapsedTo: stored.collapsedTo }),
     } as never
   },
   api: (context): SidebarApi => {
@@ -1050,7 +1082,7 @@ export const sidebarPrimitive = /* @__PURE__ */ definePrimitive({
 const separatorOf = (state: SidebarView, options: Options) =>
   getSidebarSeparatorValues({
     open: state.open,
-    collapsedTo: options.collapsedTo,
+    collapsedTo: collapsedToOf(state, options),
     width: state.width,
     bounds: boundsOf(state, options),
     railWidth: state.railWidth,
