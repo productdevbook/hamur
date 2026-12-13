@@ -1228,7 +1228,9 @@ async function prerenderRoutes(
     const asked = query ? `${path}?${query}` : path
     const text = payloadText(html, options.appId)
     if (text === undefined) {
-      if (!everything || !html.includes('<script type="module"')) return
+      const registration = hamur.manifest.registerSW
+      const scripted = registration ? html.replace(`<script type="module" src="${registration}"`, "") : html
+      if (!everything || !scripted.includes('<script type="module"')) return
       throw new Error(`the prerendered page has no ${payloadId(options.appId)} script`)
     }
     const {

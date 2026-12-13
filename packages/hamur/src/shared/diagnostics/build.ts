@@ -2598,4 +2598,13 @@ export const DIAGNOSTICS = {
     cause: "A value of a module's `routeRuleKeys` is not an object, or its `check` is not a function.",
     fix: "Write each row as `{}` or `{ check(value, path, problems) { … } }`.",
   },
+  HAMUR_E1366: {
+    title: "A service worker is built but no page registers it",
+    messages: [
+      "<worker> is built but never registered: app.scripts is false, so no page runs a script; set serviceWorker.register: false and register it yourself, or remove <worker>",
+    ],
+    cause:
+      "The app has `app/sw.ts` or `serviceWorker.generate`, `serviceWorker.register` is not `false`, and `app.scripts` is `false`. Hamur registers the worker with a script on the page, and no page ships one.",
+    fix: "Set `serviceWorker.register: false` and register the worker from your own script or markup, or remove `app/sw.ts` or `serviceWorker.generate`.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

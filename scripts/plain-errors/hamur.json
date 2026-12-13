@@ -421,6 +421,10 @@
       "reason": "unreviewed"
     },
     {
+      "message": "`The client build produced no chunk for the service worker registration script (${registration}).`",
+      "reason": "unreviewed"
+    },
+    {
       "message": "`The client build produced no chunk for the island ${island.key} (${island.file}).`",
       "reason": "unreviewed"
     }

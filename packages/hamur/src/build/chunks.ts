@@ -11,6 +11,7 @@ import { fileHash } from "./assets.ts"
 import { metafilePath, realPath, realPathOf } from "./paths.ts"
 import { publicPath } from "./shared.ts"
 import { islandChunkEntries } from "./islands.ts"
+import { registrationEntries } from "./service-worker.ts"
 import { memoKey, type ContentMemo, type MemoStep } from "./memo.ts"
 import { appGlobal, chunkPrefix, DEFAULT_APP_ID, globalReference, graphSpecifier } from "../shared/app-id.ts"
 
@@ -542,7 +543,9 @@ export async function stableChunks(
 
   const specifiers = new Map<string, string>()
   const owners = new Map<string, string>()
-  const islands = new Map(islandChunkEntries(hamur).map((island) => [realPath(island.file), island.key]))
+  const islands = new Map(
+    [...islandChunkEntries(hamur), ...registrationEntries(hamur)].map((entry) => [realPath(entry.file), entry.key]),
+  )
   let entry: string | undefined
   for (const path of js) {
     const point = outputs[path]!.entryPoint

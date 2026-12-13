@@ -7732,6 +7732,154 @@ describe("the island chunk table of an island page's payload", () => {
   })
 })
 
+describe("the registration script of the service worker", () => {
+  const Counter = markIsland(() => "", "islands/Counter")
+  const manifest: Manifest = {
+    publicPath: "/_hamur/",
+    entry: "/_hamur/e.js",
+    css: [],
+    registerSW: "/_hamur/reg.js",
+    routes: Object.fromEntries(
+      ["full", "serverOnly", "dataOnly", "spa", "island", "empty", "bare"].map((name) => [name, { js: [], css: [] }]),
+    ),
+    importMap: {
+      "#hamur-chunk/entry": "/_hamur/e.js",
+      "#hamur-chunk/shared": "/_hamur/shared.js",
+      "#hamur-chunk/other": "/_hamur/other.js",
+    },
+    chunks: { urls: ["/_hamur/reg.js", "/_hamur/shared.js", "/_hamur/other.js"], imports: [[1], [], []] },
+    islands: {
+      runtime: "/_hamur/islands.js",
+      js: [],
+      chunks: {
+        "islands/Counter": { js: ["/_hamur/counter.js"], css: [] },
+        "island-app": { js: ["/_hamur/island-app.js"], css: [] },
+        swap: { js: ["/_hamur/swap.js"], css: [] },
+      },
+    },
+  }
+  const page = (name: string, path: string, meta?: PageModule["meta"], extra: Partial<LazyRoute> = {}): LazyRoute => ({
+    ...route(name, path),
+    component: async () => ({ default: name, ...(meta ? { meta } : {}) }) as PageModule,
+    ...extra,
+  })
+  const handlerOf = (options: Partial<Parameters<typeof createAppHandler>[0]> = {}) =>
+    createAppHandler({
+      routes: [
+        page("full", "/full"),
+        page("serverOnly", "/server-only", { serverOnly: true }),
+        page("dataOnly", "/data-only", { ssr: "data-only" }),
+        page("spa", "/spa", { ssr: false }),
+        page("island", "/island", undefined, { islands: true }),
+        page("empty", "/empty", undefined, { islands: true }),
+        page("bare", "/bare", { scripts: false }),
+        {
+          ...route("boom", "/boom"),
+          loader: async () => ({
+            load: () => {
+              throw createError({ status: 500, message: "no" })
+            },
+          }),
+        },
+      ],
+      adapter: {
+        renderComponent: async () => ({ html: "<p>own</p>" }),
+        render: async (ctx: RenderContext) => {
+          if (ctx.route.name === "island") renderIsland(ctx.app, ":r0:", Counter, { start: 1 })
+          return { body: `<main>${ctx.route.name}</main>` }
+        },
+      },
+      adapterName: "react",
+      rootId: "r",
+      errorPage: () => "<h1>error</h1>",
+      notFound: async () => ({ default: "lost" }) as PageModule,
+      manifest,
+      ...options,
+    })
+  const get = async (path: string, options: Partial<Parameters<typeof createAppHandler>[0]> = {}) =>
+    handlerOf(options).fetch(new Request(`http://localhost${path}`, { headers: { accept: "text/html" } }))
+  const text = async (path: string, options: Partial<Parameters<typeof createAppHandler>[0]> = {}) =>
+    (await get(path, options)).text()
+  const scripts = (html: string) => [...html.matchAll(/<script type="module" src="([^"]+)"/g)].map(([, src]) => src!)
+
+  test("a fully hydrated page, a server-only page, a data-only page and the SPA shell load it after the entry", async () => {
+    for (const path of ["/full", "/server-only", "/data-only", "/spa"])
+      expect([path, scripts(await text(path))]).toEqual([path, ["/_hamur/e.js", "/_hamur/reg.js"]])
+  })
+
+  test("an island page loads it after the islands runtime, with an island rendered or not", async () => {
+    expect(scripts(await text("/island"))).toEqual(["/_hamur/islands.js", "/_hamur/reg.js"])
+    expect(scripts(await text("/empty"))).toEqual(["/_hamur/reg.js"])
+  })
+
+  test("an island page with no island writes the import map of the chunks the script imports alone, and no payload under the build's base", async () => {
+    const html = await text("/empty")
+    expect(html).toContain('<script type="importmap">{"imports":{"#hamur-chunk/shared":"/_hamur/shared.js"}}</script>')
+    expect(html).not.toContain("#hamur-chunk/entry")
+    expect(html).not.toContain("__hamur_payload")
+    expect(html.indexOf("importmap")).toBeLessThan(html.indexOf("/_hamur/reg.js"))
+  })
+
+  test("under a moved base an island page with no island carries the base for the script", async () => {
+    const html = await text("/moved/empty", { runtimeBaseURL: true, siteEnv: { HAMUR_APP_BASE_URL: "/moved/" } })
+    expect(html).toContain('id="__hamur_payload"')
+    expect(html).toContain('"baseURL":"/moved/"')
+    expect(html).toContain("reg.js")
+  })
+
+  test("the error page and the root not-found page load it, and a script-free page does not", async () => {
+    expect(scripts(await quietly(() => text("/boom")))).toEqual(["/_hamur/e.js", "/_hamur/reg.js"])
+    expect(scripts(await text("/nope"))).toEqual(["/_hamur/e.js", "/_hamur/reg.js"])
+    const bare = await text("/bare")
+    expect(bare).toContain("<main>bare</main>")
+    expect(bare).not.toContain("reg.js")
+    expect(bare).not.toContain("importmap")
+  })
+
+  test("a build with no registration script writes none", async () => {
+    const { registerSW: _, ...without } = manifest
+    for (const path of ["/full", "/island", "/empty"])
+      expect(scripts(await text(path, { manifest: without })), path).not.toContain("/_hamur/reg.js")
+  })
+
+  test("it carries the entry script's nonce on a nonce document", async () => {
+    for (const path of ["/full", "/island", "/empty"]) {
+      const html = await text(path, { server: { csp: resolveCsp({}) } })
+      const nonce = html.match(/<script type="module" src="\/_hamur\/reg\.js"[^>]*nonce="([^"]+)"/)?.[1]
+      expect(nonce, path).toBeDefined()
+      const first = path === "/full" ? "e" : path === "/island" ? "islands" : undefined
+      if (first) expect(html, path).toContain(`src="/_hamur/${first}.js" nonce="${nonce}"`)
+      else expect(html, path).toContain(`<script type="importmap" nonce="${nonce}">`)
+    }
+  })
+
+  test("with build.sri it carries its digest, and a hash document lists it with the digests of what it imports", async () => {
+    const sri = {
+      ...manifest,
+      integrity: {
+        "/_hamur/e.js": "sha384-ZW50cnk=",
+        "/_hamur/reg.js": "sha384-cmVn",
+        "/_hamur/shared.js": "sha384-c2hhcmVk",
+        "/_hamur/islands.js": "sha384-aXNsYW5kcw==",
+      },
+    }
+    for (const path of ["/full", "/island", "/empty"]) {
+      const response = await get(path, { manifest: sri, server: { csp: resolveCsp({ mode: "hash" }) } })
+      const policy = response.headers.get("content-security-policy")!
+      expect(policy, path).toContain("'sha384-cmVn'")
+      expect(policy, path).toContain("'sha384-c2hhcmVk'")
+      expect(await response.text(), path).toMatch(
+        /<script type="module" src="\/_hamur\/reg\.js" integrity="sha384-cmVn"/,
+      )
+    }
+    const empty = await get("/empty", { manifest: sri, server: { csp: resolveCsp({ mode: "hash" }) } })
+    const map =
+      '{"imports":{"#hamur-chunk/shared":"/_hamur/shared.js"},"integrity":{"/_hamur/shared.js":"sha384-c2hhcmVk","/_hamur/reg.js":"sha384-cmVn"}}'
+    expect(empty.headers.get("content-security-policy")).toContain(await cspHash(map))
+    expect(await empty.text()).toContain(`<script type="importmap">${map}</script>`)
+  })
+})
+
 describe("site head on the error page", () => {
   const site = siteBase({ url: "https://example.com", name: "Example" }, "production")
   const own = { link: [{ rel: "canonical", href: "https://example.com/own" }] }

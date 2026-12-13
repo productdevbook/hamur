@@ -1,5 +1,6 @@
 import type { VirtualModuleSpec } from "../vfs.ts"
 import type { HamurContext } from "../context.ts"
+import { registrationMode } from "../service-worker.ts"
 
 const q = JSON.stringify
 
@@ -30,6 +31,7 @@ export default {
         `export const app = ${q(configApp(options.app, target))};`,
         `export const ssr = ${q(options.ssr)};`,
         `export const site = ${q(site)};`,
+        `export const serviceWorker = ${q(registrationMode(hamur))};`,
         `export default { runtimeConfig, app, ssr, site };`,
         "",
       ].join("\n")
