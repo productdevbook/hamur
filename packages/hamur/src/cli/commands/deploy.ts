@@ -4,6 +4,7 @@ import type { PresetDeploy } from "../../presets/index.ts"
 import { CliError, defineCommand } from "../types.ts"
 import { buildWith } from "./build.ts"
 import { builtPreset } from "./preview.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 /** The npm package whose binary is not named like the package, so `bunx` needs `--package`. */
 const BUNX_PACKAGE: Record<string, string> = { swa: "@azure/static-web-apps-cli", netlify: "netlify-cli" }
@@ -61,8 +62,7 @@ export const deploy = defineCommand({
           .json()
           .catch(() => undefined)
       : undefined
-    if (prebuilt && info === undefined)
-      throw new CliError("HAMUR_E0118", `Nothing to deploy: ${infoFile} does not exist. Run \`hamur build\` first`)
+    if (prebuilt && info === undefined) throw new CliError("HAMUR_E0118", diagnostic("HAMUR_E0118", { infoFile }))
     if (Array.isArray(info?.routeFilter))
       throw new CliError(
         "HAMUR_E0119",
@@ -71,7 +71,7 @@ export const deploy = defineCommand({
     const preset = await builtPreset(info, config)
     if (!preset.deploy) {
       const name = typeof info?.alias === "string" ? info.alias : (preset.alias ?? preset.name)
-      throw new CliError("HAMUR_E0120", `The "${name}" preset has no deploy command; see the deploy page for ${name}`)
+      throw new CliError("HAMUR_E0120", diagnostic("HAMUR_E0120", { name }))
     }
     const { cli } = preset.deploy
     const args = deployArgs(preset.deploy, values.preview === true, config.rootDir, config.outputDir)
@@ -81,7 +81,7 @@ export const deploy = defineCommand({
       return 0
     }
     const bin = Bun.which(cli)
-    if (!bin) throw new CliError("HAMUR_E0121", `${cli} not found on PATH; install it or run: ${bunxLine(cli, args)}`)
+    if (!bin) throw new CliError("HAMUR_E0121", diagnostic("HAMUR_E0121", { cli, bunxLine: bunxLine(cli, args) }))
     out.line(`Deploying with: ${line}`)
     const child = Bun.spawn([bin, ...args], {
       cwd: config.rootDir,

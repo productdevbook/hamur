@@ -21,6 +21,7 @@ import { CliError, defineCommand, type CommandContext } from "../types.ts"
 import type { Output } from "../output.ts"
 import { registryURL } from "../upgrade.ts"
 import { addDependencies, addToModules, assertSupports, resolveTarget, type Target } from "./module.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const TEMPLATES = join(import.meta.dir, "../../../templates")
 
@@ -61,7 +62,7 @@ const versions: Record<string, string> = pkg.hamur.templateVersions
 
 function versionOf(name: string): string {
   const version = versions[name]
-  if (!version) throw new CliError("HAMUR_E0144", `No template version for ${name} in the hamur package.json`)
+  if (!version) throw new CliError("HAMUR_E0144", diagnostic("HAMUR_E0144", { name }))
   return version
 }
 
@@ -396,7 +397,7 @@ function moduleTargets(list: string): Target[] {
     .split(",")
     .map((name) => name.trim())
     .filter(Boolean)
-  if (!names.length) throw new CliError("HAMUR_E0165", "--modules needs a comma-separated list of module names")
+  if (!names.length) throw new CliError("HAMUR_E0165", diagnostic("HAMUR_E0165", {}))
   const targets: Target[] = []
   for (const name of names) {
     const first = findFirstPartyModule(name) ?? FIRST_PARTY_MODULES.find((item) => item.package === name)

@@ -45,7 +45,7 @@ import { siteBase } from "../shared/site.ts"
 import { withDriverPaths } from "../storage/built-in.ts"
 import { configWarnings, normalizePath, stringModuleProblem, unknownHookWarnings, validateConfig } from "./validate.ts"
 import { readImportSources } from "./imports.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export const CONFIG_FILE_NAMES = ["hamur.config.ts", "hamur.config.js", "hamur.config.mjs"]
 
@@ -180,13 +180,19 @@ async function readConfigFile(file: string, rootDir: string): Promise<HamurConfi
   try {
     mod = await import(pathToFileURL(file).href)
   } catch (error) {
-    throw new ConfigError("HAMUR_E0014", `Cannot load ${basename(file)}:\n${describeLoadFailure(error, file, rootDir)}`)
+    throw new ConfigError(
+      "HAMUR_E0014",
+      diagnostic("HAMUR_E0014", {
+        basename: basename(file),
+        describeLoadFailure: describeLoadFailure(error, file, rootDir),
+      }),
+    )
   }
   await readImportSources(file)
   const value = mod.default
   if (value === undefined) return {}
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    throw new ConfigError("HAMUR_E0015", `${basename(file)} must default-export a config object`)
+    throw new ConfigError("HAMUR_E0015", diagnostic("HAMUR_E0015", { basename: basename(file) }))
   }
   return withDriverPaths(value as HamurConfig, dirname(file))
 }
@@ -219,7 +225,7 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
   const rootDir = resolve(options.rootDir ?? process.cwd())
   const rootInfo = await stat(rootDir).catch(() => undefined)
   if (!rootInfo) throw new ConfigError("HAMUR_E0016", `Root directory not found: ${rootDir}`)
-  if (!rootInfo.isDirectory()) throw new ConfigError("HAMUR_E0017", `Root is not a directory: ${rootDir}`)
+  if (!rootInfo.isDirectory()) throw new ConfigError("HAMUR_E0017", diagnostic("HAMUR_E0017", { rootDir }))
   resetDotenv()
   if (options.mode !== undefined) {
     assertMode(options.mode)
@@ -358,23 +364,17 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
     ? merged.experimental.islandLibraries
     : []
   if (merged.experimental?.svelteAsync && framework !== "svelte" && !libraries.includes("svelte"))
-    throw new ConfigError(
-      "HAMUR_E0021",
-      `experimental.svelteAsync needs svelte as the framework or in experimental.islandLibraries (framework is "${framework}")`,
-    )
+    throw new ConfigError("HAMUR_E0021", diagnostic("HAMUR_E0021", { framework }))
   if (merged.experimental?.reactCompiler && framework !== "react" && !libraries.includes("react"))
-    throw new ConfigError(
-      "HAMUR_E0022",
-      `experimental.reactCompiler needs react as the framework or in experimental.islandLibraries (framework is "${framework}")`,
-    )
+    throw new ConfigError("HAMUR_E0022", diagnostic("HAMUR_E0022", { framework }))
   if (merge<HamurConfig>(...sources).react !== undefined && framework !== "react")
-    throw new ConfigError("HAMUR_E0023", `react needs the react adapter (framework is "${framework}")`)
+    throw new ConfigError("HAMUR_E0023", diagnostic("HAMUR_E0023", { framework }))
   if (framework === "html" && merged.app?.keepalive)
     log.warn(diagnostic("HAMUR_W0197", "app.keepalive has no effect in html apps (no component state)"))
 
   const clientReports = resolveClientReports(merged.server?.clientReports)
   if (clientReports && clientReports.traces && !resolveTracing(merged.server?.tracing))
-    throw new ConfigError("HAMUR_E0025", "server.clientReports.traces needs server.tracing")
+    throw new ConfigError("HAMUR_E0025", diagnostic("HAMUR_E0025", {}))
   const reportPath = clientReports ? clientReports.path : "/_hamur/reports"
   const reportURL = `${merged.app!.baseURL!.replace(/\/+$/, "")}${reportPath.startsWith("/") ? reportPath : `/${reportPath}`}`
   const csp = resolveCsp(merged.server?.csp, reportURL)
@@ -456,10 +456,10 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
 
   const bundle = resolved.build.clientBundle
   if (bundle === "inline" && (resolved.ssr !== false || (!dev && runtimeName(resolved.preset) !== "static")))
-    throw new ConfigError("HAMUR_E0028", 'build.clientBundle "inline" needs ssr: false and the static preset')
+    throw new ConfigError("HAMUR_E0028", diagnostic("HAMUR_E0028", {}))
   const configuredHistory = merge<HamurConfig>(...sources).app?.history
   if (bundle === "inline" && configuredHistory !== undefined && configuredHistory !== "hash")
-    throw new ConfigError("HAMUR_E0029", 'build.clientBundle "inline" needs app.history "hash"')
+    throw new ConfigError("HAMUR_E0029", diagnostic("HAMUR_E0029", {}))
   if (bundle !== "split" && resolved.app.routeDiscovery === "lazy")
     throw new ConfigError(
       "HAMUR_E0030",
@@ -488,7 +488,7 @@ async function readSpaLoadingTemplate(
   if (named === false) return ""
   const file = Bun.file(named === undefined ? join(srcDir, "spa-loading-template.html") : resolve(root, named))
   if (await file.exists()) return file.text()
-  if (named !== undefined) throw new ConfigError("HAMUR_E0032", `app.spaLoadingTemplate file not found: ${named}`)
+  if (named !== undefined) throw new ConfigError("HAMUR_E0032", diagnostic("HAMUR_E0032", { named }))
   return ""
 }
 

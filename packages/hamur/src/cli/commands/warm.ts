@@ -1,6 +1,7 @@
 import { join } from "node:path"
 import { loadConfig } from "../../config/load.ts"
 import { CliError, defineCommand } from "../types.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const TIMEOUT_MS = 30_000
 
@@ -27,7 +28,7 @@ function parseConcurrency(value: string | boolean | undefined): number {
   if (value === undefined) return 8
   const count = Number(value)
   if (typeof value !== "string" || !Number.isInteger(count) || count < 1)
-    throw new CliError("HAMUR_E0108", `--concurrency must be a positive integer (got ${value})`)
+    throw new CliError("HAMUR_E0108", diagnostic("HAMUR_E0108", { value: String(value) }))
   return count
 }
 
@@ -35,14 +36,14 @@ async function routesFile(file: string): Promise<string[]> {
   const text = await Bun.file(file)
     .text()
     .catch(() => {
-      throw new CliError("HAMUR_E0109", `Cannot read ${file}`)
+      throw new CliError("HAMUR_E0109", diagnostic("HAMUR_E0109", { file }))
     })
   const paths: string[] = []
   text.split(/\r?\n/).forEach((raw, index) => {
     const line = raw.trim()
     if (line === "" || line.startsWith("#")) return
     if (!line.startsWith("/"))
-      throw new CliError("HAMUR_E0110", `a path must start with / (got ${line})`, { at: `${file}:${index + 1}` })
+      throw new CliError("HAMUR_E0110", diagnostic("HAMUR_E0110", { line }), { at: `${file}:${index + 1}` })
     paths.push(line)
   })
   return paths
@@ -71,7 +72,7 @@ export const warm = defineCommand({
       const info = await Bun.file(join(config.outputDir, "hamur.json"))
         .json()
         .catch(() => {
-          throw new CliError("HAMUR_E0111", "Run hamur build first")
+          throw new CliError("HAMUR_E0111", diagnostic("HAMUR_E0111", {}))
         })
       const listed = (key: string): string[] =>
         Array.isArray(info[key]) ? info[key].filter((path: unknown): path is string => typeof path === "string") : []

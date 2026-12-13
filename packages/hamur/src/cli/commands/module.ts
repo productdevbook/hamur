@@ -9,6 +9,7 @@ import { codedDiagnostic } from "../diagnostic.ts"
 import { CliError, defineCommand, type OptionValues } from "../types.ts"
 import type { Output } from "../output.ts"
 import { packageManager } from "./info.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const PACKAGE_NAME = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/
 const ADD_VERB: Record<string, string> = { bun: "add", pnpm: "add", yarn: "add", npm: "install" }
@@ -39,7 +40,7 @@ export function resolveTarget(name: string): Target {
   const known = findFirstPartyModule(name)
   if (known) return firstPartyTarget(name, known)
   if (name.startsWith(".") || name.startsWith("/") || name.startsWith("~"))
-    throw new CliError("HAMUR_E0122", "hamur module add takes a package name; list a local file in modules yourself")
+    throw new CliError("HAMUR_E0122", diagnostic("HAMUR_E0122", {}))
   if (name.length > 214 || !PACKAGE_NAME.test(name))
     throw new CliError(
       "HAMUR_E0123",
@@ -165,7 +166,7 @@ const moduleOptions = {
 } as const
 
 async function add(names: string[], values: OptionValues<typeof moduleOptions>, out: Output): Promise<number> {
-  if (!names.length) throw new CliError("HAMUR_E0125", "hamur module add needs a module name")
+  if (!names.length) throw new CliError("HAMUR_E0125", diagnostic("HAMUR_E0125", {}))
   const targets: Target[] = []
   for (const name of names) {
     const target = resolveTarget(name)
@@ -326,7 +327,7 @@ export const moduleCommand = defineCommand({
     if (sub === "add") return add(rest, values, out)
     if (sub === "search") {
       if (values["dry-run"] === true || values["no-install"] === true)
-        throw new CliError("HAMUR_E0131", "--dry-run and --no-install are for hamur module add")
+        throw new CliError("HAMUR_E0131", diagnostic("HAMUR_E0131", {}))
       if (rest.length > 1) throw new CliError("HAMUR_E0068", "Unexpected argument: " + rest[1])
       return search(rest[0] ?? "", out)
     }

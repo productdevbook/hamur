@@ -40,6 +40,7 @@ import {
   TYPESCRIPT_CONFIG,
   VERCEL_CONFIG,
 } from "./schema.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 /** The security headers every answer of the handler gets unless it already has that header. */
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
@@ -130,8 +131,7 @@ export function resolveCsp(
   }
 }
 
-export const INLINE_STYLES_CSP_ERROR =
-  "build.inlineStyles needs 'unsafe-inline' in style-src or server.csp.mode \"nonce\": the hash of an inline style is not written"
+export const INLINE_STYLES_CSP_ERROR = /* @__PURE__ */ diagnostic("HAMUR_E0027", {})
 
 /** Whether `csp` lets an inline `<style>` through: its `style-src` (else `default-src`) holds `'unsafe-inline'`, or every document carries a nonce. */
 export function allowsInlineStyles(csp: false | ResolvedCsp): boolean {
@@ -144,8 +144,7 @@ export function allowsInlineStyles(csp: false | ResolvedCsp): boolean {
 export const hashPagesNeedSri = (csp: false | ResolvedCsp): boolean =>
   csp !== false && csp.mode !== "nonce" && csp.strictDynamic
 
-export const SRI_REQUIRED_ERROR =
-  "server.csp.strictDynamic on hash pages needs build.sri; set build.sri or server.csp.strictDynamic: false"
+export const SRI_REQUIRED_ERROR = /* @__PURE__ */ diagnostic("HAMUR_E0026", {})
 
 /** `build.sri` and `app.crossOrigin` as the resolved config holds them; `build.sri: false` where hash pages need it is `SRI_REQUIRED_ERROR` at load. */
 export function resolveSri(
