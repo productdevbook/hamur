@@ -7,6 +7,7 @@ import { chunkTable, routeAssets, routeRoots, tableIslandKeys } from "./assets.t
 const route = (name: string): LazyRoute => ({
   name,
   path: `/${name}`,
+  children: [],
   component: async () => ({ default: name }) as never,
 })
 

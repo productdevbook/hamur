@@ -156,6 +156,7 @@ test("the shared client files include the chunks the app modules, the plugins an
     routes: { index: { js: [url("page.js")], css: [] } },
     chunks: {
       urls: [url("modules.js"), url("page.js"), url("react.js"), url("root.js"), url("util.js")],
+      keys: ["modules", "page", "react", "root", "util"],
       imports: [[4, 2], [2], [], [4], []],
     },
   }

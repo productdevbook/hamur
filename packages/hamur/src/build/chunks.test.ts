@@ -676,9 +676,9 @@ describe("stableChunks", () => {
     expect(Object.keys(first.manifest.importMap!)[0]).toBe("#hamur-chunk/entry")
     expect(Object.keys(first.hamur.chunkURLs!)[0]).toBe("#hamur-chunk/entry")
     expect(first.manifest.importMap!["#hamur-chunk/entry"]).toBe(first.manifest.entry)
-    const files = (await readdir(first.dir)).filter((file) => file.endsWith(".js"))
+    const files = (await readdir(first.dir)).filter((file) => /\.(js|json)$/.test(file))
     expect(files.map((file) => `/_hamur/${file}`).sort()).toEqual(Object.values(first.hamur.chunkURLs!).sort())
-    for (const file of files) expect(file).toMatch(/^[0-9a-f]{16}\.js$/)
+    for (const file of files) expect(file).toMatch(/^[0-9a-f]{16}\.(js|json)$/)
   }, 60_000)
 
   test("two pages of one text get a chunk each, so each keeps its own module state", async () => {

@@ -1237,7 +1237,9 @@ export default function Home() {
     <main>
       <h1>Home</h1>
       <Count label="count" />
-      <Link to="/about">About</Link>
+      <p>
+        <Link to="/about">About</Link>
+      </p>
     </main>
   )
 }

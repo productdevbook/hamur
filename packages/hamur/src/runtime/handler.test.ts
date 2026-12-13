@@ -184,15 +184,18 @@ test("/ answers 200 with the document", async () => {
   for (const js of hamur.manifest.routes.index!.js) expect(html).toContain(`<link rel="modulepreload" href="${js}">`)
   expect(html).toContain('<body><div id="__hamur"><h1>home</h1></div>')
   expect(html).toContain(`<script type="module" src="${hamur.manifest.entry}"></script></body></html>`)
-  const payload = html.match(/<script type="application\/json" id="__hamur_payload">(.*?)<\/script>/)![1]!
-  expect(JSON.parse(payload)).toEqual({
+  const payload = JSON.parse(html.match(/<script type="application\/json" id="__hamur_payload">(.*?)<\/script>/)![1]!)
+  expect(payload).toEqual({
     route: "index",
     data: {},
     state: {},
     config: { public: {} },
     serverRendered: true,
     buildId: expect.stringMatching(/^[0-9a-f]{16}$/),
+    chunks: expect.any(Object),
   })
+  for (const url of Object.values(payload.chunks as Record<string, string>))
+    expect(html).toContain(`<link rel="modulepreload" href="${url}">`)
   expect(html.indexOf("__hamur_payload")).toBeGreaterThan(html.indexOf("<h1>home</h1>"))
   expect(html.indexOf("__hamur_payload")).toBeLessThan(html.lastIndexOf('<script type="module"'))
 })
@@ -7125,7 +7128,7 @@ describe("a resumable adapter's document", () => {
       expect(await (await resumedHandler({ earlyImport: EARLY }).fetch(html())).text()).not.toContain("earlyImport")
     })
 
-    test("a document that loads the entry preloads the entry and never the graph; one the trigger starts preloads neither", async () => {
+    test("a document that loads the entry preloads the entry and its route's chunks, never the graph; one the trigger starts preloads none", async () => {
       const scripted = await (
         await graphHandler({
           startTrigger: undefined,
@@ -7136,7 +7139,10 @@ describe("a resumable adapter's document", () => {
         }).fetch(html())
       ).text()
       const links = [...scripted.matchAll(/<link rel="modulepreload"[^>]*>/g)].map(([tag]) => tag)
-      expect(links).toEqual(['<link rel="modulepreload" href="/_hamur/e.js" integrity="sha384-ZW50cnk=">'])
+      expect(links).toEqual([
+        '<link rel="modulepreload" href="/_hamur/e.js" integrity="sha384-ZW50cnk=">',
+        '<link rel="modulepreload" href="/_hamur/index.js">',
+      ])
       expect(scripted).not.toContain('href="/_hamur/g.js"')
       const triggered = await (await graphHandler().fetch(html())).text()
       expect(triggered).not.toContain("modulepreload")

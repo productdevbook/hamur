@@ -37,7 +37,7 @@ test("writes hashed files under .output/public/_hamur/", async () => {
   const files = await readdir(join(app.root, ".output/public/_hamur"))
   expect(files.length).toBeGreaterThan(3)
   expect(manifest.entry).toMatch(/^\/_hamur\/[0-9a-f]{16}\.js$/)
-  for (const file of files.filter((f) => !f.endsWith(".map"))) expect(file).toMatch(/^[0-9a-f]{16}\.(js|css)$/)
+  for (const file of files.filter((f) => !f.endsWith(".map"))) expect(file).toMatch(/^[0-9a-f]{16}\.(js|css|json)$/)
   expect(files).toContain(manifest.entry.replace("/_hamur/", ""))
 }, 60_000)
 
@@ -243,7 +243,7 @@ test("client files are named <16 hex>, no output name has brackets and the manif
   const files = await readdir(join(app.root, ".output/public/_hamur"))
   expect(files.filter((file) => /[[\]]/.test(file))).toEqual([])
   expect(files).toContain(manifest.entry.replace("/_hamur/", ""))
-  for (const file of files) expect(file).toMatch(/^[0-9a-f]{16}\.(js|css)(\.map)?$/)
+  for (const file of files) expect(file).toMatch(/^[0-9a-f]{16}\.(js(\.map)?|css(\.map)?|json)$/)
   const urls = [
     manifest.entry,
     ...manifest.css,
