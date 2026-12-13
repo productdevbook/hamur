@@ -1,4 +1,6 @@
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { fill } from "../shared/diagnostics/row.ts"
+import { HAMUR_E2108 } from "../shared/diagnostics/server/HAMUR_E2108.ts"
 import { HAMUR_W2088 } from "../shared/diagnostics/server/HAMUR_W2088.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
 
@@ -95,15 +97,24 @@ export function watchRequest(request: Request, read: (what: string, stack: strin
 
 const fromApp = (file: string) => (file.includes("/app/") ? file.slice(file.lastIndexOf("/app/") + 1) : file)
 
-/** The message of a read of the request while an `ensureStatic` page loads; `files` are the load files of its chain, `what` is `the cookie "x"`. */
-export function staticReadMessage(files: readonly string[], what: string, stack: string | undefined): string {
+/** The values of the message of a read of the request while an `ensureStatic` page loads; `files` are the load files of its chain, `what` is `the cookie "x"`. */
+export function staticReadValues(
+  files: readonly string[],
+  what: string,
+  stack: string | undefined,
+): { file: string; what: string; at: string } {
   const frame = userFrame(stack)
   const named =
     (frame && files.find((file) => frame.file.endsWith(file))) ??
     files.at(-1) ??
     (frame ? fromApp(frame.file) : "a page load")
   const at = frame ? ` (at ${frame.name ? `${frame.name} ` : ""}${fromApp(frame.file)}:${frame.line})` : ""
-  return `${named} reads ${what}; a static page cannot read the request${at}`
+  return { file: named, what, at }
+}
+
+/** The message of a read of the request while an `ensureStatic` page loads. */
+export function staticReadMessage(files: readonly string[], what: string, stack: string | undefined): string {
+  return fill(HAMUR_E2108.code, HAMUR_E2108.message, staticReadValues(files, what, stack))
 }
 
 /** Called by every read of the cookie, a header, the session and the client address; does nothing unless the handler guards this event's loads. */

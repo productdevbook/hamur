@@ -8,6 +8,7 @@ import { createNonce, requestNonce } from "./csp.ts"
 import { markNonce } from "../shared/prerender.ts"
 import { openAPIUIPage, openAPIUIPolicy, type OpenAPIUIProvider } from "./openapi-ui.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_W2029 } from "../shared/diagnostics/server/HAMUR_W2029.ts"
 import { HAMUR_W2030 } from "../shared/diagnostics/server/HAMUR_W2030.ts"
 import { HAMUR_E2105 } from "../shared/diagnostics/server/HAMUR_E2105.ts"
 import { HAMUR_W2031 } from "../shared/diagnostics/server/HAMUR_W2031.ts"
@@ -326,7 +327,7 @@ function convert(schema: unknown, direction: "input" | "output", label: string, 
   const converter = (schema as StandardJSONSchemaV1)["~standard"]?.jsonSchema
   const key = `${label} ${part}`
   if (!isObject(converter) || typeof converter[direction] !== "function") {
-    warnOnce(key, diagnostic("HAMUR_W2029", `${label} ${part} schema has no ~standard.jsonSchema; documented as {}`))
+    warnOnce(key, diagnostic(HAMUR_W2029, { label, part, problem: "has no ~standard.jsonSchema" }))
     return undefined
   }
   try {
@@ -334,18 +335,16 @@ function convert(schema: unknown, direction: "input" | "output", label: string, 
     if (isObject(result)) return result
     warnOnce(
       key,
-      diagnostic(
-        "HAMUR_W2029",
-        `${label} ${part} schema ~standard.jsonSchema.${direction} returned no object; documented as {}`,
-      ),
+      diagnostic(HAMUR_W2029, { label, part, problem: `~standard.jsonSchema.${direction} returned no object` }),
     )
   } catch (error) {
     warnOnce(
       key,
-      diagnostic(
-        "HAMUR_W2029",
-        `${label} ${part} schema ~standard.jsonSchema.${direction} threw (${error instanceof Error ? error.message : String(error)}); documented as {}`,
-      ),
+      diagnostic(HAMUR_W2029, {
+        label,
+        part,
+        problem: `~standard.jsonSchema.${direction} threw (${error instanceof Error ? error.message : String(error)})`,
+      }),
     )
   }
   return undefined

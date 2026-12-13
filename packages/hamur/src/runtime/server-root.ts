@@ -3,6 +3,10 @@ import { isRedirect, isRewrite } from "../app/redirect.ts"
 import type { HamurEvent } from "../server/event.ts"
 import type { ServerPlugin } from "../server/plugin.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2089 } from "../shared/diagnostics/server/HAMUR_E2089.ts"
+import { HAMUR_E2112 } from "../shared/diagnostics/server/HAMUR_E2112.ts"
+import { HAMUR_E2113 } from "../shared/diagnostics/server/HAMUR_E2113.ts"
+import { HAMUR_E2114 } from "../shared/diagnostics/server/HAMUR_E2114.ts"
 import { HAMUR_E2103 } from "../shared/diagnostics/server/HAMUR_E2103.ts"
 import { appliesToRequest } from "../shared/route-match.ts"
 import type { PipelineFetch } from "../pipeline/stages.ts"
@@ -62,44 +66,43 @@ const kindOf = (value: unknown) => (value === null ? "null" : typeof value)
 /** The composition root. `door` is the file as messages name it; the build passes it. */
 export function defineServer(definition: ServerDefinition, door = "server/index.ts"): ServerDefinition {
   for (const [index, plugin] of (definition.plugins ?? []).entries()) {
-    if (typeof plugin !== "function")
-      throw new DiagnosticError(
-        "HAMUR_E2112",
-        `plugins[${index}] of ${door} must be a function from definePlugin (got ${typeof plugin})`,
-      )
+    if (typeof plugin !== "function") throw new DiagnosticError(HAMUR_E2112, { index, file: door, type: typeof plugin })
   }
   for (const [index, entry] of (definition.middleware ?? []).entries()) {
     const middleware = isRouted(entry) ? entry.handler : entry
     if (!isFunctionMiddleware(middleware))
-      throw new DiagnosticError(
-        "HAMUR_E2089",
-        `middleware[${index}] of ${door} must be defineMiddleware(…) or { route, handler }`,
-      )
-    if (middleware.client)
-      throw new DiagnosticError(
-        "HAMUR_E2113",
-        `${door}: middleware[${index}] has a client part, which a request list never runs; list it in handlerMiddleware`,
-      )
+      throw new DiagnosticError(HAMUR_E2089, {
+        entry: `middleware[${index}]`,
+        owner: door,
+        alternative: " or { route, handler }",
+      })
+    if (middleware.client) throw new DiagnosticError(HAMUR_E2113, { file: door, index })
   }
   for (const [index, entry] of (definition.handlerMiddleware ?? []).entries()) {
     if (!isFunctionMiddleware(entry))
-      throw new DiagnosticError("HAMUR_E2089", `handlerMiddleware[${index}] of ${door} must be defineMiddleware(…)`)
+      throw new DiagnosticError(HAMUR_E2089, { entry: `handlerMiddleware[${index}]`, owner: door, alternative: "" })
   }
   if (definition.error !== undefined && typeof definition.error !== "function")
-    throw new DiagnosticError(
-      "HAMUR_E2114",
-      `error of ${door} must be a function from defineErrorHandler (got ${kindOf(definition.error)})`,
-    )
+    throw new DiagnosticError(HAMUR_E2114, {
+      option: "error",
+      file: door,
+      expected: "a function from defineErrorHandler",
+      type: kindOf(definition.error),
+    })
   if (definition.render !== undefined && typeof definition.render !== "function")
-    throw new DiagnosticError(
-      "HAMUR_E2114",
-      `render of ${door} must be a function from defineRenderHandler (got ${kindOf(definition.render)})`,
-    )
+    throw new DiagnosticError(HAMUR_E2114, {
+      option: "render",
+      file: door,
+      expected: "a function from defineRenderHandler",
+      type: kindOf(definition.render),
+    })
   if (definition.fetch !== undefined && typeof definition.fetch !== "function")
-    throw new DiagnosticError(
-      "HAMUR_E2114",
-      `fetch of ${door} must be a function of (request, ctx) such as pipeline(…) (got ${definition.fetch === null ? "null" : typeof definition.fetch})`,
-    )
+    throw new DiagnosticError(HAMUR_E2114, {
+      option: "fetch",
+      file: door,
+      expected: "a function of (request, ctx) such as pipeline(…)",
+      type: definition.fetch === null ? "null" : typeof definition.fetch,
+    })
   return definition
 }
 

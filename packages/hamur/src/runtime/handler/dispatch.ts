@@ -55,6 +55,7 @@ import { startTrace, isStreamBody, inSpan, type TraceState } from "../../server/
 import { getRequestURL } from "../../server/utils.ts"
 import { upgradeSocket, type WebSocketHooks, type WebSocketOptions } from "../../server/websocket.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2111 } from "../../shared/diagnostics/server/HAMUR_E2111.ts"
 import { HAMUR_E2109 } from "../../shared/diagnostics/server/HAMUR_E2109.ts"
 import { HAMUR_E2110 } from "../../shared/diagnostics/server/HAMUR_E2110.ts"
 import { MANIFEST_FILE, manifestBody, MANIFEST_TYPE, type WebAppManifest } from "../../shared/manifest.ts"
@@ -973,10 +974,7 @@ async function handle(
     try {
       const answer = await run(request, { event, waitUntil: (promise) => event.waitUntil(promise) })
       if (!(answer instanceof Response))
-        throw new DiagnosticError(
-          "HAMUR_E2111",
-          `defineServer fetch must answer a Response (got ${answer === null ? "null" : typeof answer})`,
-        )
+        throw new DiagnosticError(HAMUR_E2111, { type: answer === null ? "null" : typeof answer })
       return answer
     } finally {
       unbind()
