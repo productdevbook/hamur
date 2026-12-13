@@ -1,9 +1,9 @@
-import type { AdapterServerEntry, Payload, RenderResult } from "../adapter/types.ts"
+import type { AdapterServerEntry, Payload } from "../adapter/types.ts"
 import type { KeepAliveOption } from "../app/keepalive-key.ts"
 import type { Manifest } from "../build/context.ts"
 import type { HeadInput, RouteRule, SpeculationRules } from "../config/types.ts"
 import { emptyClientPaths, type ClientPaths } from "../app/client-paths.ts"
-import { createHooks, hasHook, hookEach, type Hooks } from "../hooks/index.ts"
+import { createHooks, type Hooks } from "../hooks/index.ts"
 import {
   createNotFoundTable,
   createRouteTable,
@@ -28,25 +28,9 @@ import {
   markForeign,
   type HamurError,
 } from "../app/error.ts"
-import {
-  createHead,
-  fixedHead,
-  inlineScriptsOf,
-  inlineStylesOf,
-  scriptDigestsOf,
-  type Head,
-  type HeadRender,
-} from "../app/head.ts"
+import { createHead, fixedHead, type Head } from "../app/head.ts"
 import type { AppHooks } from "../app/hooks.ts"
-import {
-  runLoaders,
-  type BaseLoaderContext,
-  type DetachedLoad,
-  type LoaderContext,
-  type LoaderModule,
-  type LoaderRoute,
-  type RunLoadersOptions,
-} from "../app/loader.ts"
+import type { BaseLoaderContext, LoaderContext, LoaderModule, LoaderRoute } from "../app/loader.ts"
 import { fetchDependency } from "../app/fetch-dependency.ts"
 export { fetchDependency }
 import {
@@ -74,9 +58,7 @@ import { MalformedPathError } from "../router/index.ts"
 import {
   currentRequestContext,
   noteNoContext,
-  requestStore,
   sharedRequestContext,
-  withEvent,
   type NoContextReason,
   type RequestStore,
 } from "../server/context.ts"
@@ -184,17 +166,10 @@ import {
 } from "../server/cache.ts"
 import { implicitTags } from "../server/cache-tag.ts"
 import { answerCors, corsHeaders, corsPlan } from "../server/cors.ts"
-import { createNonce, requestNonce } from "../server/csp.ts"
-import { cspHash, type CrossOrigin } from "../shared/csp.ts"
+import { requestNonce } from "../server/csp.ts"
+import type { CrossOrigin } from "../shared/csp.ts"
 import type { PubsubConfig, ResolvedCsp } from "../config/types.ts"
-import {
-  cspHeaderName,
-  cspMetaTag,
-  cspPolicy,
-  hasUnrecordedScript,
-  headerOnlyPolicy,
-  reportingEndpoints,
-} from "./csp.ts"
+import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "./csp.ts"
 import { originCheck as checkOrigin, SAFE_METHODS } from "../server/origin.ts"
 import { setAppRouteRules } from "../server/route-rules.ts"
 import { createFileAccess, setFileAccess } from "../server/file-access.ts"
@@ -207,7 +182,6 @@ import { createForwardedCookies, flushSignedCookies, type ForwardedCookies } fro
 import { isDraftRequest, readDraftMode } from "../server/draft.ts"
 import {
   acceptsHtml,
-  drainIfReady,
   errorJson,
   isBufferedBody,
   isReadyBody,
@@ -237,7 +211,6 @@ import {
   withinDeadline,
 } from "../server/deadline.ts"
 import { getRequestIP, getRequestURL } from "../server/utils.ts"
-import { staticReadMessage, watchRequest } from "../server/static-guard.ts"
 import { serverComponentNameOf, type ServerComponentTable } from "./server-components.ts"
 import { sealServerIslandProps, serverIslandNameOf, type ServerIslandTable } from "./server-islands.ts"
 import { skewAnswer } from "./skew.ts"
@@ -265,7 +238,7 @@ import {
   type RouteRuleMatch,
   type RouteRuleTable,
 } from "../shared/route-rules.ts"
-import { keepsImports, memoImport } from "../shared/memo-import.ts"
+import { memoImport } from "../shared/memo-import.ts"
 import type { FixedParamsTable } from "../shared/fixed-params.ts"
 import { redirectKey, type ListedRedirect } from "../shared/redirects.ts"
 import { ruleRequest } from "./rule-request.ts"
@@ -273,7 +246,6 @@ import { isWarmup } from "../shared/warmup.ts"
 import {
   addError,
   addServerIslands,
-  addStaticRead,
   carryMarks,
   entriesAsk,
   hasNonce,
@@ -286,7 +258,6 @@ import {
   markMiddlewareRedirect,
   markNonce,
   sharedPrerenderRun,
-  type EntriesAsk,
 } from "../shared/prerender.ts"
 import { stringify, type DeferredWrite } from "../shared/serialize.ts"
 import type { StaticOptions } from "../shared/static.ts"
@@ -300,10 +271,20 @@ import {
   redirectPageResponse,
   renderIsolated,
   standaloneResponse,
-  type DocumentPolicy,
   type StandaloneContext,
 } from "./handler/standalone.ts"
-import { HTML_HEADERS, pageResponse, resolveScripts, type FormPost, type PageRenderContext } from "./handler/render.ts"
+import { pageResponse, resolveScripts, type FormPost, type PageRenderContext } from "./handler/render.ts"
+import {
+  documentMode,
+  documentPolicy,
+  documentTags,
+  NOINDEX_VALUE,
+  relay,
+  respond,
+  responseHooks,
+  type DocumentContext,
+} from "./handler/document.ts"
+import { entriesAnswer, loadFileOf, loaderChain, loadersOf, type LoadersContext } from "./handler/loaders.ts"
 import {
   callFunction,
   directAnswer,
@@ -337,7 +318,7 @@ import {
   type TrailingSlash,
 } from "../shared/url.ts"
 import { SECURITY_HEADERS } from "../config/defaults.ts"
-import { clearMemo, requestMemo } from "../server/memo.ts"
+import { clearMemo } from "../server/memo.ts"
 import {
   errorChain,
   renderChain,
@@ -401,9 +382,6 @@ import {
 import type { SsrMode } from "./ssr-mode.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
 import {
-  documentClose,
-  documentEnd,
-  documentStart,
   type RootElement,
   type TeleportElement,
   DEFAULT_ROOT,
@@ -413,11 +391,8 @@ import {
   earlyImportText,
   importMapTag,
   importMapText,
-  nonceMeta,
   payloadScript,
   speculationRulesText,
-  withImportMap,
-  type RenderHtmlParts,
 } from "./document.ts"
 
 export type { LazyRoute }
@@ -795,82 +770,6 @@ const MAX_ETAG_BODY = 1024 * 1024
 const FUNCTION_PREFIX = "/_hamur/fn/"
 const EMPTY_MANIFEST: Manifest = { entry: "", css: [], routes: {} }
 
-const encoder = new TextEncoder()
-
-/**
- * `start`, the body, `end()`, then each text `rest` gives until it gives `undefined` (the resolve scripts and the
- * document's close). `handle.cancel` stops the source and calls `done` even while the stream is locked.
- */
-function relay(
-  source: ReadableStream<Uint8Array>,
-  start: string,
-  end: () => string,
-  done?: () => void,
-  rest?: () => Promise<string | undefined>,
-  handle?: { cancel?: (reason: unknown) => void },
-): ReadableStream<Uint8Array> {
-  const reader = source.getReader()
-  let started = false
-  let reading = true
-  let cancelled = false
-  if (handle) {
-    handle.cancel = (reason) => {
-      if (cancelled) return
-      cancelled = true
-      done?.()
-      void reader.cancel(reason).catch(() => {})
-    }
-  }
-  return new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      if (!started) {
-        started = true
-        if (start) return controller.enqueue(encoder.encode(start))
-      }
-      if (reading) {
-        let chunk
-        try {
-          chunk = await reader.read()
-        } catch (error) {
-          done?.()
-          throw error
-        }
-        if (cancelled) return
-        if (!chunk.done) return controller.enqueue(chunk.value)
-        reading = false
-        const tail = end()
-        if (tail) controller.enqueue(encoder.encode(tail))
-        if (tail && rest) return
-      }
-      let text: string | undefined
-      try {
-        text = await rest?.()
-      } catch (error) {
-        done?.()
-        throw error
-      }
-      if (cancelled) return
-      if (text !== undefined) return controller.enqueue(encoder.encode(text))
-      done?.()
-      controller.close()
-    },
-    cancel(reason) {
-      cancelled = true
-      done?.()
-      return reader.cancel(reason)
-    },
-  })
-}
-
-function oneChunk(text: string): ReadableStream<Uint8Array> {
-  return new ReadableStream<Uint8Array>({
-    start(controller) {
-      if (text) controller.enqueue(encoder.encode(text))
-      controller.close()
-    },
-  })
-}
-
 /** `add` appended to a `Vary` value, each name once, and nothing after `*`. */
 function varyWith(existing: string | null, add: string[]): string {
   const names = (existing ?? "")
@@ -895,11 +794,6 @@ const HOP_BY_HOP = [
   "transfer-encoding",
   "upgrade",
 ]
-
-/** What a document of a site that is not indexable says in the header and in the head. */
-const NOINDEX_VALUE = "noindex, nofollow"
-const NOINDEX_META = `<meta name="robots" content="${NOINDEX_VALUE}">`
-const ROBOTS_META = /^<meta\s(?=[^>]*\bname="robots")/i
 
 function fallbackTarget(fallbackProxy: string): string {
   const { origin, pathname } = new URL(fallbackProxy)
@@ -1263,7 +1157,6 @@ export function createAppHandler({
     graphURL ? { ...assets, js: [graphURL, ...assets.js] } : assets
   const earlyText = earlyImport && graphURL ? earlyImportText(earlyImport, graphURL, appId) : ""
   const earlyTag = earlyText ? startTriggerScript(earlyText) : ""
-  let earlyHash: Promise<string> | undefined
   const buildIntegrity = manifest.integrity
   const headSubresource =
     buildIntegrity &&
@@ -1283,7 +1176,6 @@ export function createAppHandler({
   const fileCsp = csp && headerOnlyPolicy(csp)
   const reportingHeader = csp ? reportingEndpoints(csp) : []
   const fileAnswers = new WeakSet<HamurEvent>()
-  let importMapHash: Promise<string> | undefined
   const prefetchURLs =
     link?.prefetch === false
       ? []
@@ -1313,8 +1205,6 @@ export function createAppHandler({
         bare: speculationRulesText(speculationRules, false, { baseURL, paths, routeRules }),
       }
     : undefined
-  let devScriptHashes: Promise<string[]> | undefined
-  const scannedPaths = new Set<string>()
   const originCheck = server.originCheck ?? { allow: [] }
   const appConfigs: AppConfigs = {
     ...config,
@@ -1651,7 +1541,9 @@ export function createAppHandler({
     }
     clearMemo(event)
     await exposedDecisions(event)
-    return rendered(event, async () => responseHooks(await render(event, rule, false, formPost), event))
+    return rendered(event, async () =>
+      responseHooks(documentContext, await render(event, rule, false, formPost), event),
+    )
   }
 
   function render(
@@ -1670,218 +1562,6 @@ export function createAppHandler({
     const found = requestContext && payloadDecisions(event)
     const written = app.modulePayload.authz as AuthzDecisions | undefined
     if (found && (!written || written.principal === found.principal)) app.modulePayload.authz = found
-  }
-
-  const keptLoaderRoutes = new WeakMap<LazyRoute, LazyRoute>()
-
-  /** The chain's loaders, as one `loader` entry with the names of the routes whose loader ran. */
-  /** The layout's loader runs first in the chain, so `parent()` of a page loader with no loader above it gets the layout's data. */
-  function loaderChain(chain: LazyRoute[], layout: string | undefined): LoaderRoute[] {
-    const route = layout === undefined ? undefined : layoutRoutes.get(layout)
-    const kept = keepsImports() ? chain.map((entry) => keptLoaders(entry)) : chain
-    return route ? [route, ...kept] : kept
-  }
-
-  /** The build's records are shared with the prerender and the dev server, so a kept loader goes on a copy of its route. */
-  function keptLoaders(route: LazyRoute): LazyRoute {
-    if (!route.loader) return route
-    let kept = keptLoaderRoutes.get(route)
-    if (!kept) {
-      kept = {
-        ...route,
-        loader: memoImport(route.loader),
-        ...(route.sharedLoader ? { sharedLoader: memoImport(route.sharedLoader) } : {}),
-      }
-      keptLoaderRoutes.set(route, kept)
-    }
-    return kept
-  }
-
-  /** The build asks a page's `x.load.ts` for its `entries`; the answer is `{ entries }` or `{ threw }` in the payload format. */
-  async function entriesAnswer(ask: EntriesAsk): Promise<Response> {
-    const find = (list: LazyRoute[]): LazyRoute | undefined => {
-      for (const route of list) {
-        const found = route.name === ask.route ? route : find(route.children)
-        if (found) return found
-      }
-      return undefined
-    }
-    const headers = { "content-type": "application/json" }
-    try {
-      const mod = await find(routes)?.loader?.()
-      if (typeof mod?.entries !== "function")
-        return new Response(stringify({ threw: `route ${ask.route} has no entries` }, "payload"), {
-          status: 500,
-          headers,
-        })
-      return new Response(stringify({ entries: await mod.entries({ parent: ask.parent }) }, "payload"), { headers })
-    } catch (error) {
-      return new Response(stringify({ threw: error instanceof Error ? error.message : String(error) }, "payload"), {
-        status: 500,
-        headers,
-      })
-    }
-  }
-
-  /** The load file of `route` from `app/` on, its name when the record has none. */
-  function loadFileOf(route: LoaderRoute): string {
-    const file = (route as LazyRoute).loaderFile
-    return file ? file.slice(file.lastIndexOf("/app/") + 1) : route.name
-  }
-
-  /**
-   * A `blocking = false` load runs on a view of the request's event with a response of its own, so a status or a
-   * header it or a handler it calls writes never reaches the answer; such a write, or its redirect, logs the dev line.
-   */
-  const detachedLoad =
-    (event: HamurEvent) =>
-    (route: LoaderRoute): DetachedLoad => {
-      const response: HamurEvent["response"] = { status: 200, headers: new Headers() }
-      const view = Object.create(event, { response: { value: response, enumerable: true } }) as HamurEvent
-      requestMemo(event)
-      Object.assign(eventInternals(view), eventInternals(event))
-      setFunctionFailure(view, failInProcess(serverFunctionContext, event))
-      return {
-        context: {
-          event: view,
-          fetch: requestFetch(view),
-          setHeaders(values) {
-            for (const [name, value] of Object.entries(values)) response.headers.set(name, value)
-          },
-        },
-        run: (start) => withEvent(view, start),
-        end(redirected) {
-          const wrote = response.status !== 200 || response.statusText !== undefined || [...response.headers].length > 0
-          if (dev && (redirected || wrote))
-            log.hamur.warn(
-              diagnostic(
-                "HAMUR_W2020",
-                `load of ${loadFileOf(route)} has blocking = false and cannot redirect or set the status`,
-              ),
-            )
-        },
-      }
-    }
-
-  const warnedStatic = new Set<string>()
-  const staticWindows = new WeakMap<HamurEvent, StaticWindow>()
-
-  interface StaticWindow {
-    loads: number
-    views: Set<HamurEvent>
-    files: Set<string>
-    guard: (what: string, stack: string | undefined) => void
-    before: ((what: string, stack: string | undefined) => void) | undefined
-    unwatch: () => void
-  }
-
-  /**
-   * The static guard of an `ensureStatic` page's request: a read of the request throws on the prerender and warns once in dev.
-   * The page chain and its slots load at once on one request, so it guards the event until the last of them ends; a pending
-   * `blocking = false` load keeps only its own view guarded, and a direct read of the request counts only inside that load's context.
-   */
-  function staticWindow(event: HamurEvent): StaticWindow | undefined {
-    const state = eventInternals(event)
-    if (state.routeRule?.ensureStatic !== true || !(isPrerender(event.request) || dev)) return undefined
-    const open = staticWindows.get(event)
-    if (open) return open
-    const building = isPrerender(event.request)
-    const files = new Set<string>()
-    const guard = (what: string, stack: string | undefined) => {
-      const message = staticReadMessage([...files], what, stack)
-      if (building) {
-        addStaticRead(event.request, message)
-        throw new DiagnosticError("HAMUR_E2108", message)
-      }
-      if (warnedStatic.has(message)) return
-      warnedStatic.add(message)
-      log.hamur.warn(diagnostic("HAMUR_W2021", message))
-    }
-    const window: StaticWindow = {
-      loads: 0,
-      views: new Set(),
-      files,
-      guard,
-      before: state.staticGuard,
-      unwatch: () => {},
-    }
-    window.unwatch = watchRequest(event.request, (what, stack) => {
-      if (window.loads > 0 || pendingView(window)) guard(what, stack)
-    })
-    staticWindows.set(event, window)
-    return window
-  }
-
-  /** Inside a pending `blocking = false` load; without an async context nothing tells it from the render, so any read while one is pending. */
-  function pendingView(window: StaticWindow): boolean {
-    if (window.views.size === 0) return false
-    if (!requestContext) return true
-    const current = requestStore()?.event
-    return current !== undefined && window.views.has(current)
-  }
-
-  function settleStatic(event: HamurEvent, window: StaticWindow): void {
-    if (window.loads > 0) return
-    const state = eventInternals(event)
-    if (state.staticGuard === window.guard) state.staticGuard = window.before
-    if (window.views.size > 0) return
-    staticWindows.delete(event)
-    window.unwatch()
-  }
-
-  function guardStatic(event: HamurEvent, chain: LoaderRoute[]): () => void {
-    const window = staticWindow(event)
-    if (!window) return () => {}
-    for (const route of chain) if ((route as LazyRoute).loaderFile) window.files.add(loadFileOf(route))
-    if (window.loads++ === 0) eventInternals(event).staticGuard = window.guard
-    let closed = false
-    return () => {
-      if (closed) return
-      closed = true
-      window.loads--
-      settleStatic(event, window)
-    }
-  }
-
-  /** `detachedLoad`, whose view stays guarded until the `blocking = false` load settles. */
-  const guardedDetachedLoad =
-    (event: HamurEvent) =>
-    (route: LoaderRoute): DetachedLoad => {
-      const job = detachedLoad(event)(route)
-      const window = staticWindow(event)
-      if (!window) return job
-      const view = job.context.event!
-      if ((route as LazyRoute).loaderFile) window.files.add(loadFileOf(route))
-      eventInternals(view).staticGuard = window.guard
-      window.views.add(view)
-      return {
-        ...job,
-        end(redirected) {
-          window.views.delete(view)
-          settleStatic(event, window)
-          job.end(redirected)
-        },
-      }
-    }
-
-  async function loadersOf(
-    event: HamurEvent,
-    chain: LoaderRoute[],
-    ctx: BaseLoaderContext,
-    extra: Pick<RunLoadersOptions, "shared"> = {},
-  ) {
-    const options = { fetchDependency, detached: guardedDetachedLoad(event), ...extra }
-    const release = guardStatic(event, chain)
-    try {
-      if (!serverTiming) return await runLoaders(chain, ctx, options)
-      const begin = performance.now()
-      const outcomes = await runLoaders(chain, ctx, options)
-      if (outcomes.length)
-        addServerTiming(event, "loader", performance.now() - begin, outcomes.map((outcome) => outcome.name).join(","))
-      return outcomes
-    } finally {
-      release()
-    }
   }
 
   async function timed<T>(event: HamurEvent, name: string, work: () => Promise<T>): Promise<T> {
@@ -1961,206 +1641,6 @@ export function createAppHandler({
         },
       }
     })
-  }
-
-  /** The head with the `csp-nonce` meta, the import map, the early importer and the speculation rules after its leading charset and viewport metas. */
-  function documentTags(
-    event: HamurEvent,
-    head: string[],
-    nonce: string | undefined,
-    bare = !scripts,
-    speculationTag = "",
-  ): string[] {
-    const tags =
-      siteOf(event)?.indexable === false ? [...head.filter((tag) => !ROBOTS_META.test(tag)), NOINDEX_META] : head
-    if (bare) return withImportMap(tags, speculationTag)
-    return nonce
-      ? withImportMap(
-          tags,
-          nonceMeta(nonce),
-          importMapTag(importMapSource, nonce),
-          earlyText ? startTriggerScript(earlyText, nonce) : "",
-          speculationTag,
-        )
-      : withImportMap(tags, importMap, earlyTag, speculationTag)
-  }
-
-  /** How a document's inline scripts are allowed under `server.csp`; a nonce the app set wins, and `nonce` makes one when there is none. */
-  function documentMode(event: HamurEvent, cached: boolean): "nonce" | "hash" | undefined {
-    if (!csp) return undefined
-    if (requestNonce(event)) return "nonce"
-    const mode = csp.mode === "auto" ? (cached || isPrerender(event.request) ? "hash" : "nonce") : csp.mode
-    if (mode === "nonce") event.context.nonce = createNonce()
-    return mode
-  }
-
-  /**
-   * A hash document lists the import map, the `useHead` scripts and the adapter's, each recorded where it is written; a
-   * prerendered one carries a `<meta>`. With `build.sri` the digests of the entry and its `modulepreload` links join them.
-   */
-  async function documentPolicy(
-    event: HamurEvent,
-    mode: "nonce" | "hash",
-    nonce: string | undefined,
-    head: HeadRender,
-    adapterHashes: readonly string[],
-    bare: boolean,
-    path: string,
-    assets: { entry: string; js: string[] },
-  ): Promise<DocumentPolicy> {
-    if (mode === "nonce") return { header: [cspHeader!, cspPolicy(csp!, { nonce })], path }
-    const integrity = [
-      ...new Set([
-        ...(bare ? [] : [assets.entry, ...assets.js]).flatMap((url) =>
-          manifest.integrity?.[url] ? [`'${manifest.integrity[url]}'`] : [],
-        ),
-        ...scriptDigestsOf(head),
-      ]),
-    ]
-    const hashes = new Set<string>()
-    if (importMapSource && !bare) hashes.add(await (importMapHash ??= cspHash(importMapSource)))
-    if (earlyText && !bare) hashes.add(await (earlyHash ??= cspHash(earlyText)))
-    for (const text of inlineScriptsOf(head)) hashes.add(await cspHash(text))
-    for (const hash of adapterHashes) hashes.add(hash)
-    const listed = [...hashes]
-    const styleHashes = await Promise.all([...new Set(inlineStylesOf(head))].map((text) => cspHash(text)))
-    if (isPrerender(event.request))
-      return csp!.reportOnly
-        ? { path }
-        : { meta: cspMetaTag(cspPolicy(csp!, { hashes: listed, styleHashes, integrity }, true)), path }
-    const recorded = dev
-      ? new Set([...listed, ...(await (devScriptHashes ??= Promise.all(devScripts.map(cspHash))))])
-      : undefined
-    return {
-      header: [cspHeader!, cspPolicy(csp!, { hashes: listed, styleHashes, integrity })],
-      ...(recorded ? { recorded } : {}),
-      path,
-    }
-  }
-
-  /** `hamur dev`: one warning per path for an inline script of a hash document that Hamur and the adapter did not write. */
-  async function warnUnrecorded(html: string, policy: DocumentPolicy): Promise<void> {
-    if (!policy.recorded || scannedPaths.has(policy.path)) return
-    if (!(await hasUnrecordedScript(html, policy.recorded))) return
-    scannedPaths.add(policy.path)
-    log.hamur.warn(
-      diagnostic(
-        "HAMUR_W2022",
-        `${policy.path} has an inline <script> that the hash policy does not allow (Hamur and the adapter did not write it); move it to a file or into useHead`,
-      ),
-    )
-  }
-
-  /** `transform`: the `render:stream` hooks; a document sent whole is read through them to its end. */
-  async function respond(
-    result: RenderResult,
-    parts: RenderHtmlParts,
-    status: number,
-    extra?: Headers,
-    text?: string,
-    tail?: () => string,
-    policy?: DocumentPolicy,
-    template?: DocumentTemplate,
-    scripts?: () => Promise<string | undefined>,
-    stop?: () => void,
-    transform?: (stream: ReadableStream<Uint8Array>) => Promise<ReadableStream<Uint8Array>>,
-  ): Promise<Response> {
-    const headers = new Headers(extra)
-    headers.set("content-type", HTML_HEADERS["content-type"])
-    if (parts.nonce) headers.set("cache-control", "no-store")
-    if (policy?.header && !headers.has("content-security-policy") && !headers.has(policy.header[0]))
-      for (const [name, value] of [policy.header, ...reportingHeader]) headers.set(name, value)
-    const start = documentStart(parts, rootId, root, template)
-    const end = (close = true) => {
-      const late = tail?.()
-      return documentEnd(
-        late ? { ...parts, bodyAppend: [...parts.bodyAppend, late] } : parts,
-        result.teleports,
-        teleport,
-        root,
-        template,
-        close,
-      )
-    }
-    const mark = (response: Response) => (parts.nonce ? markNonce(response) : response)
-    const init = { status, ...(text ? { statusText: text } : {}), headers }
-    if (typeof result.body === "string" && !scripts) {
-      const html = `${start}${parts.body}${end()}`
-      if (policy?.recorded) await warnUnrecorded(html, policy)
-      return mark(
-        markReadyBody(
-          new Response(transform ? await new Response(await transform(oneChunk(html))).text() : html, init),
-        ),
-      )
-    }
-    let body = typeof result.body === "string" ? oneChunk(parts.body) : result.body
-    if (typeof result.body !== "string" && !scripts && !transform && typeof setImmediate === "function") {
-      const drained = await drainIfReady(result.body)
-      if ("stream" in drained) body = drained.stream
-      else {
-        const html = new Blob([start, ...(drained.chunks as BlobPart[]), end()])
-        if (policy?.recorded) await warnUnrecorded(await html.text(), policy)
-        return mark(markReadyBody(new Response(html, init)))
-      }
-    }
-    const source: { cancel?: (reason: unknown) => void } = {}
-    const answer = async (stream: ReadableStream<Uint8Array>) => {
-      let piped = stream
-      if (transform) {
-        try {
-          piped = await transform(stream)
-        } catch (error) {
-          source.cancel?.(error)
-          stop?.()
-          throw error
-        }
-      }
-      const response = markStreamBody(mark(new Response(piped, init)))
-      answerSources.set(response, source.cancel!)
-      return response
-    }
-    if (!scripts) return answer(relay(body, start, end, undefined, undefined, source))
-    let closed = false
-    const rest = async () => {
-      if (closed) return undefined
-      const script = await scripts()
-      if (script !== undefined) return script
-      closed = true
-      return documentClose(template)
-    }
-    return answer(relay(body, start, () => end(false), stop, rest, source))
-  }
-
-  /** What stops a streamed document's source and deferred values, for a `render:response` hook that locked its body and threw. */
-  const answerSources = new WeakMap<Response, (reason: unknown) => void>()
-
-  /**
-   * A page's document or error page through each `render:response` hook. A throw is reported and leaves the answer as
-   * it was, unless the hook read or locked its body: then it is rethrown and the error page answers.
-   */
-  async function responseHooks(response: Response, event: HamurEvent): Promise<Response> {
-    if ((response.status >= 300 && response.status < 400) || !hasHook(hooks, "render:response")) return response
-    let answer = response
-    await hookEach(hooks, "render:response", async (hook) => {
-      let next: Response | void
-      try {
-        next = await hook(answer, { event })
-      } catch (error) {
-        if (answer.bodyUsed || answer.body?.locked) {
-          answerSources.get(answer)?.(error)
-          throw error
-        }
-        await report(error, event, "hook", { handled: false })
-        return
-      }
-      if (!next || next === answer) return
-      if (answer.body && next.body !== answer.body && !answer.bodyUsed && !answer.body.locked)
-        void answer.body.cancel().catch(() => {})
-      if (isStreamBody(answer) && next.body) markStreamBody(next)
-      if (hasNonce(answer)) markNonce(next)
-      answer = next
-    })
-    return answer
   }
 
   /** An error page answers a page request, not a server route, a handler call or a `/_hamur/*` endpoint. */
@@ -3051,18 +2531,19 @@ export function createAppHandler({
       await ready()
       if (!pass && !isPrerender(request)) await readDraftMode(event, { buildId: await buildId, dev, path: baseURL })
       const entriesAsked = entriesAsk(request)
-      if (entriesAsked) return await entriesAnswer(entriesAsked)
+      if (entriesAsked) return await entriesAnswer(loadersContext, entriesAsked)
       if (isMarkedNotFound(request)) {
         if (!rootNotFound) throw noPage()
         at(event, "render")
         return await rendered(event, async () =>
-          responseHooks(await render(event, rule, false, undefined, true), event),
+          responseHooks(documentContext, await render(event, rule, false, undefined, true), event),
         )
       }
       const errorStatus = markedErrorPage(request)
       if (errorStatus !== undefined)
         return await rendered(event, async () =>
           responseHooks(
+            documentContext,
             await errorResponse(errorPageContext, url, createError({ status: errorStatus }), event, false),
             event,
           ),
@@ -3070,7 +2551,7 @@ export function createAppHandler({
       const redirecting = markedRedirectPage(request)
       if (redirecting && redirectPage !== undefined)
         return await rendered(event, async () =>
-          responseHooks(await redirectPageResponse(standaloneContext, url, event, redirecting), event),
+          responseHooks(documentContext, await redirectPageResponse(standaloneContext, url, event, redirecting), event),
         )
       // `hamur task run` reaches the dev endpoints, so no app middleware, hook or origin rule may refuse them.
       const devTask = devTasks && !pass ? taskEndpoint(event, stripBase(url.pathname, baseURL) ?? "") : undefined
@@ -3137,6 +2618,7 @@ export function createAppHandler({
         if (cached && metrics) notePageRoute(event, url)
         return await rendered(event, async () =>
           responseHooks(
+            documentContext,
             await (cached
               ? runHandler(cached, event)
               : withSeedTags(
@@ -3423,7 +2905,7 @@ export function createAppHandler({
           if (request.method !== "GET" && request.method !== "HEAD") throw createError({ status: 404 })
           if (runsStage("pages", event) || !findRoute(url)) return await pageAnswer()
           return await rendered(event, async () =>
-            responseHooks(await render(event, rule, false, undefined, false, true), event),
+            responseHooks(documentContext, await render(event, rule, false, undefined, false, true), event),
           )
         },
       }
@@ -3512,7 +2994,7 @@ export function createAppHandler({
       return rendered(event, async () => {
         const first = await answer()
         try {
-          return await responseHooks(first, event)
+          return await responseHooks(documentContext, first, event)
         } catch (hookError) {
           await report(hookError, event, "hook", { handled: false })
           return answer()
@@ -3705,6 +3187,29 @@ export function createAppHandler({
     return error
   }
 
+  const documentContext: DocumentContext = {
+    dev,
+    scripts,
+    rootId,
+    root,
+    teleport,
+    manifest,
+    importMap,
+    importMapSource,
+    earlyText,
+    earlyTag,
+    csp,
+    cspHeader,
+    reportingHeader,
+    devScripts,
+    scannedPaths: new Set(),
+    answerSources: new WeakMap(),
+    hooks,
+    log,
+    siteOf,
+    report,
+  }
+
   const cacheContext: CacheContext = {
     table,
     buildId,
@@ -3745,6 +3250,24 @@ export function createAppHandler({
     skewOf,
   }
 
+  const loadersContext: LoadersContext = {
+    dev,
+    routes,
+    layoutRoutes,
+    get requestContext() {
+      return requestContext
+    },
+    get serverTiming() {
+      return serverTiming
+    },
+    log,
+    serverFunctionContext,
+    keptLoaderRoutes: new WeakMap(),
+    warnedStatic: new Set(),
+    staticWindows: new WeakMap(),
+    requestFetch,
+  }
+
   const standaloneContext: StandaloneContext = {
     scripts,
     dev,
@@ -3772,16 +3295,16 @@ export function createAppHandler({
     createRequestHead,
     setupApp,
     report,
-    documentMode,
-    documentPolicy,
-    documentTags,
+    documentMode: (event, cached) => documentMode(documentContext, event, cached),
+    documentPolicy: (...args) => documentPolicy(documentContext, ...args),
+    documentTags: (event, head, nonce, bare) => documentTags(documentContext, event, head, nonce, bare),
     withGraph,
     minifyBody,
     payloadTag,
     lateSignedCookie,
     ignoredWrite,
     writeDecisions,
-    respond,
+    respond: (...args) => respond(documentContext, ...args),
   }
 
   const shellContext: ShellContext = {
@@ -3798,8 +3321,8 @@ export function createAppHandler({
     maskRendered,
     resolveScripts: (event, app, nonce, deferred, pending) =>
       resolveScripts(pageRenderContext, event, app, nonce, deferred, pending),
-    loaderChain,
-    loadersOf,
+    loaderChain: (chain, layout) => loaderChain(loadersContext, chain, layout),
+    loadersOf: (...args) => loadersOf(loadersContext, ...args),
     sharedContext,
     renderIsolated: (event, id, module, props) => renderIsolated(standaloneContext, event, id, module, props),
   }
@@ -3879,8 +3402,8 @@ export function createAppHandler({
     answerable,
     redirectResponse,
     loaderContext,
-    loaderChain,
-    loadersOf,
+    loaderChain: (chain, layout) => loaderChain(loadersContext, chain, layout),
+    loadersOf: (...args) => loadersOf(loadersContext, ...args),
     sharedContext,
     loadFileOf,
     reportPrime,
@@ -3894,11 +3417,11 @@ export function createAppHandler({
     lateSignedCookie,
     writeDecisions,
     ruleHeaders,
-    documentMode,
-    documentPolicy,
-    documentTags,
+    documentMode: (event, cached) => documentMode(documentContext, event, cached),
+    documentPolicy: (...args) => documentPolicy(documentContext, ...args),
+    documentTags: (...args) => documentTags(documentContext, ...args),
     payloadTag,
-    respond,
+    respond: (...args) => respond(documentContext, ...args),
     noPage,
     tracedMiddleware,
     tracedLoaders,
