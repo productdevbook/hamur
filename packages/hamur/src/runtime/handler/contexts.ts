@@ -92,6 +92,7 @@ import type { WebSocketHooks, WebSocketOptions } from "../../server/websocket.ts
 import { diagnostic } from "../../shared/diagnostic-link.ts"
 import { payloadScript } from "../document.ts"
 import type { HandlerValues } from "./options.ts"
+import type { HandlerShared, HandlerStep } from "./step.ts"
 
 const PAGE_STAGES: ReadonlySet<StageName> = /* @__PURE__ */ new Set(["pages", "notFound"])
 /** The 404s the handler makes for a path no page matches: an answer nothing threw, so `renderPage` gives no `error` for them. */
@@ -102,7 +103,7 @@ const noPage = (): HamurError => {
   return error
 }
 
-export function buildContexts(values: HandlerValues) {
+export function buildContexts(values: HandlerValues, handlerSteps: readonly HandlerStep[]) {
   const {
     routes,
     layouts,
@@ -1015,7 +1016,7 @@ export function buildContexts(values: HandlerValues) {
     ready: () => ready(setupContext),
   }
 
-  const dispatchContext: DispatchContext = {
+  const shared: HandlerShared = {
     dev,
     baseURL,
     routes,
@@ -1098,6 +1099,7 @@ export function buildContexts(values: HandlerValues) {
     redirectAnswer,
     noPage,
   }
+  const dispatchContext: DispatchContext = { ...shared, handlerSteps: handlerSteps.map((step) => step(shared)) }
 
   const invalidateContext: InvalidateContext = {
     baseURL,
