@@ -196,7 +196,11 @@ function pluginIslands(
   if (!isPlainObject(islands) || (islands.files !== undefined && !Array.isArray(islands.files)))
     throw new DiagnosticError(
       "HAMUR_E1279",
-      `hamur/kit: addAppPlugin islands must be { files?, links? } (got ${show(islands)})`,
+      diagnostic("HAMUR_E1279", {
+        fn: "addAppPlugin",
+        subject: "islands",
+        problem: `must be { files?, links? } (got ${show(islands)})`,
+      }),
     )
   if (mode === "server")
     throw new DiagnosticError("HAMUR_E1367", diagnostic("HAMUR_E1367", { file: shownFile(hamur.options.rootDir, src) }))
@@ -205,12 +209,20 @@ function pluginIslands(
     if (typeof file !== "string" || !isAbsolute(file) || !statSync(file, { throwIfNoEntry: false })?.isFile())
       throw new DiagnosticError(
         "HAMUR_E1279",
-        `hamur/kit: addAppPlugin islands.files entry ${show(file)} must be the absolute path of a file`,
+        diagnostic("HAMUR_E1279", {
+          fn: "addAppPlugin",
+          subject: `islands.files entry ${show(file)}`,
+          problem: "must be the absolute path of a file",
+        }),
       )
   if (islands.links !== undefined && typeof islands.links !== "boolean")
     throw new DiagnosticError(
       "HAMUR_E1279",
-      `hamur/kit: addAppPlugin islands.links must be a boolean (got ${show(islands.links)})`,
+      diagnostic("HAMUR_E1279", {
+        fn: "addAppPlugin",
+        subject: "islands.links",
+        problem: `must be a boolean (got ${show(islands.links)})`,
+      }),
     )
   return { files: files as string[], links: islands.links === true }
 }

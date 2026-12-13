@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { setClientApp } from "../app/client-app.ts"
 import { navigateToHref } from "../app/redirect.ts"
 import { resolveLinkTarget } from "../app/link.ts"
+import { setLinkPlugins } from "../app/island-link.ts"
 import { installPreload, type ChunkGraph } from "./preload.ts"
 import type { AdapterIslandEntry, IslandContext } from "../adapter/types.ts"
 import { can, mergeDecisions, noteCall } from "../app/authz.ts"
@@ -1320,11 +1321,11 @@ test("a Link an island renders in the browser warns once per page when a link pl
     const PLUGIN = "@hamur/i18n/src/runtime/plugin.ts"
     let shown: AppContext | undefined
     let host: SwapHost | undefined
+    setLinkPlugins([PLUGIN])
     try {
       startIslands(
         {
           libraries: ["react"],
-          linkPlugins: [PLUGIN],
           plugins: [{ name: "plugin", file: PLUGIN, load: async () => ({ default: () => {} }) }],
         },
         withEntry(
@@ -1353,6 +1354,7 @@ test("a Link an island renders in the browser warns once per page when a link pl
       resolveLinkTarget(shown, "/fr/later", {})
       expect(warn.mock.calls).toHaveLength(2)
     } finally {
+      setLinkPlugins([])
       warn.mockRestore()
     }
   }))

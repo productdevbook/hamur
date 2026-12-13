@@ -9,7 +9,7 @@ import type { NavigateOptions } from "./navigator/index.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { HAMUR_W3010 } from "../shared/diagnostics/client/HAMUR_W3010.ts"
 import { warnOnce } from "../shared/deprecate.ts"
-import { noteIslandLink } from "./island-link.ts"
+import { APP_PATH, linkNote } from "./island-link.ts"
 
 export interface LinkState {
   active: boolean
@@ -397,8 +397,6 @@ export function addLinkResolver(app: AppContext, resolver: LinkResolver): () => 
   }
 }
 
-const APP_PATH = /^\/(?![/\\])/
-
 function runLinkResolvers(
   list: LinkResolver[],
   to: string | RouteLocation,
@@ -434,7 +432,7 @@ export function resolveLinkTarget<T extends string | RouteLocation, P extends ob
   href?: unknown,
   external?: boolean,
 ): ResolvedLinkTarget<T, P> {
-  if (!external && (typeof to !== "string" || APP_PATH.test(to))) noteIslandLink(app, to)
+  linkNote?.(app, to, external)
   const resolve = app ? linkResolves.get(app) : undefined
   return (resolve ? resolve(to, props, href, external) : { to, props }) as ResolvedLinkTarget<T, P>
 }

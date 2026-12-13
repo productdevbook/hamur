@@ -23,6 +23,7 @@ const ISLAND = join(import.meta.dir, "../app/island.ts")
 const RUNTIME = join(import.meta.dir, "../runtime/islands.ts")
 const DEFINE_ISLANDS = join(import.meta.dir, "../runtime/define-islands.ts")
 const ISLAND_APP = join(import.meta.dir, "../runtime/island-app.ts")
+const ISLAND_LINK = join(import.meta.dir, "../app/island-link.ts")
 const SERVER_ISLAND = join(import.meta.dir, "../app/server-island.ts")
 const SWAP = join(import.meta.dir, "../runtime/swap.ts")
 
@@ -414,14 +415,15 @@ export function islandsRuntimeModule(hamur: HamurContext): string {
     ...serverIslandsOption(hamur),
     "viewTransition: app.viewTransition",
     ...(plugins ? ["plugins"] : []),
-    ...(links.length ? [`linkPlugins: ${q(links)}`] : []),
   ]
   return [
     `import "#hamur/transport";`,
     `import { app } from "#hamur/config";`,
     `import { startIslands } from ${q(RUNTIME)};`,
+    ...(links.length ? [`import { setLinkPlugins } from ${q(ISLAND_LINK)};`] : []),
     ...(plugins ? [`import plugins from "#hamur/plugins";`] : []),
     ...serverIslandsImport(hamur),
+    ...(links.length ? [`setLinkPlugins(${q(links)});`] : []),
     `startIslands({ ${options.join(", ")} });`,
     "",
   ].join("\n")

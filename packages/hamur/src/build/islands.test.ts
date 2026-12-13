@@ -256,7 +256,7 @@ test("#hamur/islands names the plugins that add a link resolver, by the file add
       { src: "/app/modules/seo/plugin.ts", mode: "all", islands: { files: [], links: false } },
     ],
   } as unknown as HamurContext)
-  expect(text).toContain(`plugins, linkPlugins: ["modules/i18n/plugin.ts"] });`)
+  expect(text).toContain(`setLinkPlugins(["modules/i18n/plugin.ts"]);`)
 })
 
 test("the island plugin table gives each client plugin the islands whose input graph reaches one of its files", () => {

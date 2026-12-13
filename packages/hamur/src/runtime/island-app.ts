@@ -9,7 +9,7 @@ import { dependsOnOf, pluginNameOf, pluginsRan, runAppPlugins, type AppPluginRec
 import { setRouteBase } from "../app/route-paths.ts"
 import { createState } from "../app/state.ts"
 import { logClient } from "../app/client-log.ts"
-import { watchIslandLinks } from "../app/island-link.ts"
+import { isAppLink, linkPlugins, noteLinksWith } from "../app/island-link.ts"
 import { parse } from "../shared/serialize.ts"
 import { islandRoute, type IslandPayload, type SharedIslandContext } from "./islands.ts"
 
@@ -25,14 +25,11 @@ export function islandContext(
     buildAssetsDir,
     document,
     sent,
-    linkPlugins = [],
   }: {
     baseURL?: string
-    buildAssetsDir?: string
+    buildAssetsDir?: string | undefined
     document?: HeadDocument
-    sent?: number
-    /** The plugins that add a link resolver (`IslandsOptions.linkPlugins`). */
-    linkPlugins?: readonly string[]
+    sent?: number | undefined
   },
 ): SharedIslandContext {
   setFetchBaseURL(baseURL)
@@ -49,14 +46,22 @@ export function islandContext(
     head: createHead({ ...(document ? { document } : {}), baseURL }),
     modulePayload,
   })
-  if (linkPlugins.length) watchIslandLinks(app, (to) => warnUnresolvedLink(app, linkPlugins, to))
+  if (linkPlugins.length) {
+    linkWatch.set(app, (to) => warnUnresolvedLink(app, to))
+    noteLinksWith(noteUnresolvedLink)
+  }
   return { app, route: islandRoute(payload), baseURL: `${baseURL.replace(/\/+$/, "")}/` }
 }
 
+const linkWatch = new WeakMap<object, (to: unknown) => void>()
 const linkWarned = new WeakSet<AppContext>()
 
+function noteUnresolvedLink(app: object | null | undefined, to: unknown, external: boolean | undefined): void {
+  if (app && isAppLink(to, external)) linkWatch.get(app)?.(to)
+}
+
 /** Once per page: a `Link` an island renders in the browser that a link plugin left off the page would have resolved. */
-function warnUnresolvedLink(app: AppContext, linkPlugins: readonly string[], to: unknown): void {
+function warnUnresolvedLink(app: AppContext, to: unknown): void {
   if (linkWarned.has(app)) return
   const ran = new Set(pluginsRan(app).map(({ file }) => file))
   const missing = linkPlugins.filter((file) => !ran.has(file))

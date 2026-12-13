@@ -13,20 +13,18 @@ export function swapHost(runtime: SwapRuntime): SwapHost {
   return {
     marked,
     baseURL,
-    ...(viewTransition === undefined ? {} : { viewTransition }),
+    viewTransition,
     adopt(text, sent) {
       const payload = runtime.adopt(text, sent)
-      const before = runtime.app()
-      const listed = runtime.plugins.length ? (payload.plugins ?? []) : []
-      if (!before && !listed.length) return
+      const listed = payload.plugins ?? []
+      const before = runtime.app(listed.length > 0)
+      if (!before) return
       const swapped = Promise.all([
-        before
-          ? runtime.settle(
-              Promise.all([before, loadIslandApp()]).then(([context, { swappedIslandContext }]) =>
-                swappedIslandContext(context, payload, sent),
-              ),
-            )
-          : runtime.context(),
+        runtime.settle(
+          Promise.all([before, loadIslandApp()]).then(([context, { swappedIslandContext }]) =>
+            swappedIslandContext(context, payload, sent),
+          ),
+        ),
         loadIslandApp(),
       ])
       // The plugins the page adds run before its `page:start`, and `page:finish` is called before the islands' wait settles, so
