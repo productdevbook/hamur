@@ -36,7 +36,7 @@ export function ownerOf(block: Block): string {
   return `${area} (${digits(block.from)} – ${digits(block.to)})`
 }
 
-/** The page at `/errors/<code>`: the heading, for a `usage` row the line that says the command exits with 2, the line of its package, then `override` (the Markdown of `content/errors/<code>.md`) or, without one, the messages its sites write, cause and fix of its row. */
+/** The page at `/errors/<code>`: the heading, for a `usage` row the line that says the command exits with 2, the line of its package, then `override` (the Markdown of `content/errors/<code>.md`) or, without one, the message, cause and fix of its row. */
 export function errorPage(code: DiagnosticCode, override?: string): string {
   const row: DiagnosticRow = DIAGNOSTICS[code]
   const kind = code.startsWith("HAMUR_W") ? "Warning" : "Error"
@@ -50,12 +50,12 @@ export function errorPage(code: DiagnosticCode, override?: string): string {
   ]
   if (override !== undefined) return `${lines.join("\n")}\n${override.trimStart()}`
   const message = typeof row.message === "object" ? row.message.message : row.message
-  const messages =
-    message === undefined
-      ? row.messages
-      : [message.replace(/\{\{|\}\}|\{(\w+)\}/g, (match, name: string | undefined) => (name ? `<${name}>` : match[0]!))]
-  if (messages?.length)
-    lines.push("## Message", ...messages.flatMap((message) => ["", "```text", `${code} ${message}`, "```"]), "")
+  if (message !== undefined) {
+    const shown = message.replace(/\{\{|\}\}|\{(\w+)\}/g, (match, name: string | undefined) =>
+      name ? `<${name}>` : match[0]!,
+    )
+    lines.push("## Message", "", "```text", `${code} ${shown}`, "```", "")
+  }
   lines.push("## Cause", "", row.cause, "", "## Fix", "", row.fix, "")
   return lines.join("\n")
 }

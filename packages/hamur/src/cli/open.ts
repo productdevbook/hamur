@@ -1,4 +1,5 @@
 import { buildLogger } from "../log/index.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { CliError } from "./types.ts"
 
 /** The path of `--open[=<path>]`: it starts with one `/`. */
@@ -6,7 +7,7 @@ export function openPathFlag(value: unknown): string | undefined {
   if (value === undefined) return undefined
   const open = value as string
   if (!open.startsWith("/") || open.startsWith("//"))
-    throw new CliError("HAMUR_E0072", `--open must be a path starting with "/" (got ${JSON.stringify(open)})`)
+    throw new CliError("HAMUR_E0072", diagnostic("HAMUR_E0072", { open: JSON.stringify(open) }))
   return open
 }
 

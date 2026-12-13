@@ -38,7 +38,10 @@ try {
     process.kill(process.pid, "SIGTERM")
     await new Promise(() => {})
   }
-  throw new CliError("HAMUR_E0236", '--format must be one of text, agent, json, jsonl, github (got "yaml")')
+  throw new CliError(
+    "HAMUR_E0236",
+    diagnostic("HAMUR_E0236", { formats: "text, agent, json, jsonl, github", value: '"yaml"' }),
+  )
 } catch (error) {
   code = out.fail(error)
 }
