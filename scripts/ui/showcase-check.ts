@@ -34,6 +34,8 @@ import { withTypescript6 } from './lib/sources'
 import { chromium, type Page } from '@playwright/test'
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { availableParallelism } from 'node:os'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { resolve } from 'node:path'
@@ -55,7 +57,8 @@ const onlyFrameworks = arg('frameworks', '').split(',').filter(Boolean)
 const onlyViewports = arg('viewports', '').split(',').filter(Boolean)
 const ssr = process.argv.includes('--ssr')
 /** The framework of the example being checked: the html column's elements differ in structure, never in what they promise. */
-let isHtml = false
+const htmlScope = new AsyncLocalStorage<boolean>()
+const isHtml = () => htmlScope.getStore() === true
 /** A calendar's Heading: web renders `<hamur-…-heading role="heading" aria-level="2">`, the others an `<h2>`. */
 const HEADING = 'h2, [role=heading][aria-level="2"]'
 const ROOT = resolve(import.meta.dirname, '../..')
@@ -912,13 +915,13 @@ const formValue = (control: Scope) =>
 // The html Root is form-associated and has no hidden input: it holds the value the form gets.
 /** What a single-value calendar form holds: the hidden input's value, or in html the root's. */
 const calendarFormValue = (page: Page, name: string) =>
-  isHtml
+  isHtml()
     ? formValue(page.locator('.host [data-slot$="calendar"]').first())
     : page.locator(`.host input[name="${name}"]`).inputValue()
 const hiddenValueIs = (page: Page, want: string, step: string, field = 0) =>
   until(
     page,
-    () => (isHtml ? formValue(fieldRoot(page, field)) : hiddenInput(page, field).inputValue()),
+    () => (isHtml() ? formValue(fieldRoot(page, field)) : hiddenInput(page, field).inputValue()),
     want,
     (got) => `${step}: the hidden input holds "${got}", expected "${want}"`,
   )
@@ -1125,7 +1128,7 @@ const weekTriggerFocused = (page: Page, step: string) =>
 
 // Pagination. A control is found by its name ("Page 4", "Next page"), the current page by
 // aria-current; the range reads the Items and the Ellipsis in order ("1 … 4 5 6 … 10").
-const pager = (page: Page) => page.locator(isHtml ? '.host hamur-pagination' : '.host nav').first()
+const pager = (page: Page) => page.locator(isHtml() ? '.host hamur-pagination' : '.host nav').first()
 const pagerControl = (page: Page, name: string) => pager(page).locator(`[aria-label="${name}"]`)
 const pagerRange = (page: Page) =>
   pager(page)
@@ -1308,7 +1311,7 @@ const pick = (page: Page, files: { name: string; type: string; bytes: number }[]
   )
 const fileNames = (page: Page, list: string) =>
   page
-    .locator(`.host ${list}${isHtml ? '' : ' > li'} .file-upload-name`)
+    .locator(`.host ${list}${isHtml() ? '' : ' > li'} .file-upload-name`)
     .evaluateAll((els) => (els as unknown as SegmentNode[]).map((el) => el.textContent ?? ''))
 const fileNamesAre = (page: Page, list: string, want: string[], step: string) =>
   until(
@@ -1687,7 +1690,7 @@ interface PadNode {
 }
 const padControl = (page: Page) => page.locator('.host [role=application]').first()
 const padPaths = (page: Page) =>
-  page.locator(isHtml ? '.host [role=application] svg path' : '.host [role=application] > svg path')
+  page.locator(isHtml() ? '.host [role=application] svg path' : '.host [role=application] > svg path')
 /** Draws one stroke across the pad, `width` CSS px wide, in 12 moves. */
 async function drawStroke(page: Page, width = 200) {
   const box = (await padControl(page).boundingBox())!
@@ -2004,6 +2007,8 @@ async function qrCodeFrameIs(page: Page, value: string, size: number, step: stri
  */
 const TIMER_CLOCK_START = Date.UTC(2026, 0, 1, 10)
 const clockedComponents = new Set(['Timer', 'TimerStopwatch', 'TimerTarget', 'TimerExtend'])
+/** Examples that measure frames or timing and fail when other pages share the CPU. */
+const serialComponents = new Set<string>([])
 interface TimerNode {
   textContent: string | null
   getAttribute(name: string): string | null
@@ -2495,7 +2500,7 @@ async function segmentItemsAre(page: Page, names: string[], field: string | null
   const got = items.map((item) => item.name)
   if (JSON.stringify(got) !== JSON.stringify(names))
     throw new Error(`the Items are ${JSON.stringify(got)}, expected ${JSON.stringify(names)}`)
-  if (isHtml) {
+  if (isHtml()) {
     const name = await page.locator('.host hamur-segment-group').getAttribute('name')
     if (field !== null && name !== field)
       throw new Error(`the Root is named ${name}, expected the name ${field}`)
@@ -2823,7 +2828,7 @@ interface MaskedNode {
 }
 /** The hidden input's attributes: the web Root is form-associated and renders no hidden input. */
 const hiddenAttributeIs = (...args: Parameters<typeof attributeIs>) =>
-  isHtml ? Promise.resolve() : attributeIs(...args)
+  isHtml() ? Promise.resolve() : attributeIs(...args)
 /** The example's parts: the Root, its Input, its Guide and the hidden input it renders last. */
 function maskedParts(page: Page) {
   const root = page.locator('.host .masked-input')
@@ -2841,7 +2846,7 @@ async function maskedIs(page: Page, text: string, value: string, step: string) {
   await until(
     page,
     () =>
-      isHtml
+      isHtml()
         ? formValue(maskedParts(page).root)
         : hidden.evaluate((node) => (node as unknown as MaskedNode).value),
     value,
@@ -2942,7 +2947,7 @@ async function currencyIs(page: Page, text: string, value: string, step: string)
   await until(
     page,
     () =>
-      isHtml
+      isHtml()
         ? formValue(currencyParts(page).root)
         : hidden.evaluate((node) => (node as unknown as CurrencyNode).value),
     value,
@@ -3352,11 +3357,11 @@ const breadcrumbCurrent = (page: Page) =>
           (el) =>
             `${html && el.tagName === 'HAMUR-BREADCRUMB-PAGE' ? 'span' : el.tagName.toLowerCase()} ${el.getAttribute('aria-current')} ${(el.textContent ?? '').trim()}`,
         ),
-      isHtml,
+      isHtml(),
     )
 async function breadcrumbSeparatorsOk(page: Page, count: number, text: string | null) {
   const separators = await breadcrumbNav(page)
-    .locator(isHtml ? 'hamur-breadcrumb-separator' : 'ol > li[aria-hidden]')
+    .locator(isHtml() ? 'hamur-breadcrumb-separator' : 'ol > li[aria-hidden]')
     .evaluateAll((els) =>
       (els as unknown as BreadcrumbNode[]).map(
         (el) =>
@@ -3566,7 +3571,7 @@ const mediaTimeIs = (root: Scope, type: string, want: string, step: string) =>
     async () =>
       (
         await root
-          .locator(`${isHtml ? '' : 'time'}[data-type=${type}] [aria-hidden=true]`)
+          .locator(`${isHtml() ? '' : 'time'}[data-type=${type}] [aria-hidden=true]`)
           .first()
           .textContent()
       )?.trim() ?? null,
@@ -3602,7 +3607,7 @@ async function mediaVolume(root: Scope) {
   await mediaIs(root, 'volume', 0.9, 'ArrowLeft twice on the Volume')
 }
 const mediaNoError = async (root: Scope, step: string) => {
-  const error = isHtml ? '.media-player-error:not([hidden])' : '.media-player-error'
+  const error = isHtml() ? '.media-player-error:not([hidden])' : '.media-player-error'
   if (await root.locator(error).count())
     throw new Error(`${step}: the Error is rendered`)
   await attributeIs(root, 'data-error', null, step)
@@ -3640,7 +3645,7 @@ interface InfiniteNode {
   ownerDocument: { activeElement: InfiniteNode | null }
 }
 const infiniteArticles = (page: Page) =>
-  page.locator(`.host .infinite-scroll [role=feed] ${isHtml ? '[role=article]' : 'article'}`)
+  page.locator(`.host .infinite-scroll [role=feed] ${isHtml() ? '[role=article]' : 'article'}`)
 const infiniteScroller = (page: Page) => page.locator('.host .infinite-scroll-scroller')
 const infiniteCountIs = (page: Page, want: number, step: string) =>
   until(
@@ -5148,7 +5153,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if (
       await avatars
         .nth(1)
-        .locator(isHtml ? 'img:not([hidden])' : 'img')
+        .locator(isHtml() ? 'img:not([hidden])' : 'img')
         .count()
     )
       throw new Error('a failed image stays in the DOM')
@@ -6134,7 +6139,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     // The html Panel is the author's element: closed, it stays in the page, hidden and empty.
     if (
       await (
-        isHtml ? page.locator('.host .collapsible-panel:not([hidden]), .host .keys') : panel
+        isHtml() ? page.locator('.host .collapsible-panel:not([hidden]), .host .keys') : panel
       ).count()
     )
       throw new Error('the closed panel is in the DOM')
@@ -6157,7 +6162,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     await trigger.click()
     await page.locator('.host', { hasText: 'Panel is closed' }).waitFor({ timeout: 3000 })
-    if (isHtml) await page.locator('.host .keys').waitFor({ state: 'detached', timeout: 3000 })
+    if (isHtml()) await page.locator('.host .keys').waitFor({ state: 'detached', timeout: 3000 })
     else await panel.waitFor({ state: 'detached', timeout: 3000 })
     // Back-to-back key presses: an odd number leaves it open, once the animation has settled.
     for (let i = 0; i < 3; i++) await page.keyboard.press('Enter')
@@ -6357,7 +6362,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await team.click()
     await page.locator('.host', { hasText: 'Plan: team' }).waitFor({ timeout: 3000 })
     // The hidden inputs carry the name for a form; in html the form-associated group holds it.
-    if (isHtml) {
+    if (isHtml()) {
       const group = page.locator('.host [role=radiogroup]')
       const held = `${await group.getAttribute('name')}=${await formValue(group)}`
       if (held !== 'plan=team') throw new Error(`the group holds ${held}, expected plan=team`)
@@ -6730,7 +6735,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(input, 'max', '359', 'on mount')
     await attributeIs(input, 'aria-valuetext', await angleText(page, 120, 'long'), 'on mount')
     await textIs(
-      page.locator(isHtml ? '.host hamur-angle-slider-value' : '.host output'),
+      page.locator(isHtml() ? '.host hamur-angle-slider-value' : '.host output'),
       await angleText(page, 120, 'narrow'),
       'on mount',
     )
@@ -6937,7 +6942,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     // The html Panel is the author's element: closed, it stays in the page, hidden and empty.
     await page.waitForFunction(
       (selector) => document.querySelectorAll(selector).length === 0,
-      isHtml ? '.host .accordion-panel:not([hidden])' : '.host .accordion-panel',
+      isHtml() ? '.host .accordion-panel:not([hidden])' : '.host .accordion-panel',
       { timeout: 3000 },
     )
     return 'starts with one open, a click opens another and closes it, the panel animates'
@@ -9059,7 +9064,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
         throw new Error(
           `${name}: the button is ${size?.width} by ${size?.height}, expected 32 by 32`,
         )
-      await visuallyHiddenBox(button.locator(isHtml ? 'hamur-visually-hidden' : 'span'), name, name)
+      await visuallyHiddenBox(button.locator(isHtml() ? 'hamur-visually-hidden' : 'span'), name, name)
       const text = (await button.textContent())?.trim()
       if (text !== name) throw new Error(`${name}: the button's text is "${text}"`)
     }
@@ -9271,7 +9276,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     // The html Presence is the author's element: absent, it stays in the page, hidden and empty.
     if (
       await (
-        isHtml
+        isHtml()
           ? page.locator('.host .presence-panel:not([hidden]), .host .presence-panel > *')
           : panel
       ).count()
@@ -9314,7 +9319,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       .catch(() => {
         throw new Error('the leaving panel has no data-ending-style and inert')
       })
-    await panel.waitFor({ state: isHtml ? 'hidden' : 'detached', timeout: 3000 })
+    await panel.waitFor({ state: isHtml() ? 'hidden' : 'detached', timeout: 3000 })
     await button.click()
     await panel.waitFor({ timeout: 3000 })
     return 'the panel is absent at first; showing it writes data-open and drops data-starting-style; hiding it writes data-closed, data-ending-style and inert, then removes it; it can be shown again'
@@ -10895,7 +10900,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if (small) throw new Error(`${small} targets are smaller than 32 by 32`)
     if ((await calendarNav(page, 'Previous year').getAttribute('aria-disabled')) !== 'true')
       throw new Error('Previous year is not aria-disabled at the year of min')
-    if (!isHtml) {
+    if (!isHtml()) {
       const type = await page.locator('.host input[name="billing"]').getAttribute('type')
       if (type !== 'month') throw new Error('the hidden input is not type="month"')
     }
@@ -11058,7 +11063,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await segmentTargetsOk(page)
     if ((await fieldSegment(page, 'month').getAttribute('autocomplete')) !== 'cc-exp-month')
       throw new Error('the month segment does not carry cc-exp-month')
-    if (!isHtml && (await hiddenInput(page).getAttribute('type')) !== 'month')
+    if (!isHtml() && (await hiddenInput(page).getAttribute('type')) !== 'month')
       throw new Error('the hidden input is not type="month"')
     await fieldSegment(page, 'month').click()
     await page.keyboard.type('12')
@@ -11087,7 +11092,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await segmentTargetsOk(page)
     if ((await fieldSegment(page, 'year').getAttribute('autocomplete')) !== 'bday-year')
       throw new Error('the year segment does not carry bday-year')
-    if (!isHtml && (await hiddenInput(page).getAttribute('type')) !== 'number')
+    if (!isHtml() && (await hiddenInput(page).getAttribute('type')) !== 'number')
       throw new Error('the hidden input is not type="number"')
     await fieldSegment(page, 'year').click()
     await page.keyboard.type('1990')
@@ -12621,7 +12626,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
         html
           ? (el as unknown as BreadcrumbNode).getAttribute('role') === 'navigation'
           : (el as unknown as BreadcrumbNode).tagName === 'NAV',
-      isHtml,
+      isHtml(),
     )
     if (!rootIsNav) throw new Error('the Root is not a nav')
     await breadcrumbLevelsAre(page, ['Home', 'Components', 'Navigation', 'Breadcrumb'], 'on mount')
@@ -14562,7 +14567,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     // The web Clear's button stays in the page, hidden, while there is no value.
     if (
       await page
-        .locator(isHtml ? '.host .cascader-clear:not([hidden])' : '.host .cascader-clear')
+        .locator(isHtml() ? '.host .cascader-clear:not([hidden])' : '.host .cascader-clear')
         .count()
     )
       throw new Error('the Clear shows without a value')
@@ -14581,7 +14586,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     if (
       (await cascaderItem(tree, 'Asia')
-        .locator(isHtml ? '.cascader-item-icon:not([hidden])' : '.cascader-item-icon')
+        .locator(isHtml() ? '.cascader-item-icon:not([hidden])' : '.cascader-item-icon')
         .count()) !== 1
     )
       throw new Error('the parent Asia has no chevron')
@@ -14604,7 +14609,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await cascaderFocusIs(page, 'Seoul', 'ArrowRight on Korea')
     if (
       await cascaderItem(tree, 'Seoul')
-        .locator(isHtml ? '.cascader-item-icon:not([hidden])' : '.cascader-item-icon')
+        .locator(isHtml() ? '.cascader-item-icon:not([hidden])' : '.cascader-item-icon')
         .count()
     )
       throw new Error('the leaf Seoul has a chevron')
@@ -15035,8 +15040,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(strike, 'data-focusable', '', 'the disabled Item')
     await bold.focus()
     // An html Item is its own element and cannot be an input, so the toolbar has no text field.
-    const right = await compositePath(page, Array(isHtml ? 4 : 6).fill('ArrowRight'))
-    const wantRight = isHtml
+    const right = await compositePath(page, Array(isHtml() ? 4 : 6).fill('ArrowRight'))
+    const wantRight = isHtml()
       ? 'Italic,Underline,Strike,Bold'
       : 'Italic,Underline,Strike,Font size,Font size,Bold'
     if (right !== wantRight) throw new Error(`ArrowRight visited ${right}`)
@@ -15373,7 +15378,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await inertIs(panel, false, 'the panel')
     await host.getByRole('button', { name: 'Cancel' }).click()
     // The html panel stays in the page, hidden.
-    await panel.waitFor({ state: isHtml ? 'hidden' : 'detached', timeout: 3000 })
+    await panel.waitFor({ state: isHtml() ? 'hidden' : 'detached', timeout: 3000 })
     await trapFocusIs(page, 'button Open panel', 'Cancel')
     await trapMarked(page, false, 'Cancel')
     return 'Open panel focuses Title and marks the page inert; Cancel closes it, unmarks the page and return focus to Open panel'
@@ -16593,6 +16598,14 @@ if (!process.argv.includes('--url')) {
   }
 }
 
+// `--jobs` (or SHOWCASE_JOBS): pages driven at once against the one server; the clocked examples and
+// `serialComponents` run alone after them, in the same context.
+const jobs = Math.max(
+  1,
+  Number(arg('jobs', process.env.SHOWCASE_JOBS ?? '')) ||
+    Math.min(4, Math.floor(availableParallelism() / 2)),
+)
+
 const browser = await chromium.launch()
 for (const viewport of [
   { name: 'desktop', width: 1280, height: 800 },
@@ -16600,8 +16613,8 @@ for (const viewport of [
 ].filter(({ name }) => !onlyViewports.length || onlyViewports.includes(name))) {
   const context = await browser.newContext({ viewport, colorScheme: 'dark' })
   await context.addInitScript(markHost, INTERACTIVE)
-  for (const { framework, component } of selected) {
-    await yieldIfWanted()
+  const checkOne = async ({ framework, component }: (typeof selected)[number]) => {
+    const lines: string[] = []
     // Playwright's clock is the context's: a clocked page gets a context of its own.
     const own = clockedComponents.has(component)
       ? await browser.newContext({ viewport, colorScheme: 'dark' })
@@ -16616,28 +16629,63 @@ for (const viewport of [
       if (m.type() === 'error') errors.push(m.text())
       else if (m.type() === 'warning') warnings.push(m.text())
     })
+    let ok = true
     try {
-      isHtml = framework === 'html'
-      await loaded(page, `${base}/${framework}/${component}`, ssr, errors, warnings)
-      const result = await interactions[component](page)
-      if (ssr) {
-        const late = [...errors, ...warnings].filter((m) => HYDRATION_WARNING.test(m))
-        if (late.length) throw new Error(`hydration: ${late.slice(0, 3).join(' | ')}`)
-      }
-      if (errors.length) throw new Error(`console errors: ${errors.slice(0, 3).join(' | ')}`)
-      console.log(
-        `ok   ${ssr ? 'ssr ' : ''}${viewport.name} ${framework}/${component}: ${ssr ? 'hydrated, ' : ''}${result}`,
-      )
+      await htmlScope.run(framework === 'html', async () => {
+        await loaded(page, `${base}/${framework}/${component}`, ssr, errors, warnings)
+        const result = await interactions[component](page)
+        if (ssr) {
+          const late = [...errors, ...warnings].filter((m) => HYDRATION_WARNING.test(m))
+          if (late.length) throw new Error(`hydration: ${late.slice(0, 3).join(' | ')}`)
+        }
+        if (errors.length) throw new Error(`console errors: ${errors.slice(0, 3).join(' | ')}`)
+        lines.push(
+          `ok   ${ssr ? 'ssr ' : ''}${viewport.name} ${framework}/${component}: ${ssr ? 'hydrated, ' : ''}${result}`,
+        )
+      })
     } catch (e) {
-      failed++
-      console.log(
+      ok = false
+      lines.push(
         `FAIL ${ssr ? 'ssr ' : ''}${viewport.name} ${framework}/${component}: ${(e as Error).message.split('\n')[0]}`,
       )
       for (const line of [...errors, ...warnings].slice(0, 5))
-        console.log(`     page: ${line.slice(0, 300)}`)
+        lines.push(`     page: ${line.slice(0, 300)}`)
     }
     await (own ?? page).close()
+    return { lines, ok }
   }
+  const results: ({ lines: string[]; ok: boolean } | undefined)[] = selected.map(() => undefined)
+  let printed = 0
+  const flush = () => {
+    for (let r = results[printed]; r; r = results[++printed]) {
+      for (const line of r.lines) console.log(line)
+      if (!r.ok) failed++
+    }
+  }
+  const drive = async (indexes: number[], width: number) => {
+    let next = 0
+    await Promise.all(
+      Array.from({ length: Math.min(width, indexes.length) }, async () => {
+        while (next < indexes.length) {
+          const index = indexes[next++]
+          await yieldIfWanted()
+          results[index] = await checkOne(selected[index])
+          flush()
+        }
+      }),
+    )
+  }
+  const alone = (component: string) =>
+    clockedComponents.has(component) || serialComponents.has(component)
+  const all = selected.map((_, index) => index)
+  await drive(
+    all.filter((index) => !alone(selected[index].component)),
+    jobs,
+  )
+  await drive(
+    all.filter((index) => alone(selected[index].component)),
+    1,
+  )
   await context.close()
 }
 await browser.close()
