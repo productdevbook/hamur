@@ -19,8 +19,7 @@ import type { AuthzDecisions } from "../shared/authz.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3077 } from "../shared/diagnostics/client/HAMUR_E3077.ts"
 import { parse } from "../shared/serialize.ts"
-import { appGlobal, chunkPrefix, graphSpecifier, payloadId } from "../shared/app-id.ts"
-import { earlyImport } from "./early-import.ts"
+import { appGlobal, chunkPrefix, payloadId } from "../shared/app-id.ts"
 import { setChunkTable, tableURL } from "./chunk-table.ts"
 
 export interface IslandsOptions {
@@ -32,8 +31,6 @@ export interface IslandsOptions {
   buildAssetsDir?: string
   /** Imports the chunk graph (`#hamur/chunk-graph`), the first time a chunk the chunk table does not name loads; absent under `hamur dev`. */
   chunkGraph?: () => Promise<unknown>
-  /** Config `app.crossOrigin`: the credentials the chunk graph's file is read with. */
-  crossOrigin?: string | false
   /** The server-island element, imported only when the build has a server island. */
   serverIslands?: (app: AppContext) => void
   /** Config `app.viewTransition`, for swaps. */
@@ -187,20 +184,6 @@ export const loadIslandChunk: LoadIsland = (specifier) => {
     .then(({ importChunk }) => importChunk(specifier) as Promise<{ default?: unknown }>)
 }
 
-/** The chunk graph's URL from the document's import maps. */
-function graphURL(): string | undefined {
-  const specifier = graphSpecifier()
-  for (const script of Array.from(document.querySelectorAll('script[type="importmap"]'))) {
-    try {
-      const url = (JSON.parse(script.textContent ?? "{}") as { imports?: Record<string, unknown> }).imports?.[specifier]
-      if (typeof url === "string") return url
-    } catch {
-      continue
-    }
-  }
-  return undefined
-}
-
 let failureModule: Promise<typeof import("../app/client-error.ts")> | undefined
 
 /**
@@ -342,7 +325,6 @@ export function startIslands(
     baseURL: builtBaseURL = "/",
     buildAssetsDir,
     chunkGraph: graph,
-    crossOrigin,
     serverIslands,
     viewTransition,
     plugins = [],
@@ -350,10 +332,10 @@ export function startIslands(
   }: IslandsOptions,
   load: LoadIsland = loadIslandChunk,
 ): void {
+  chunkGraph = graph
   if (graph) {
-    chunkGraph = graph
-    const url = graphURL()
-    if (url !== undefined) earlyImport(appGlobal("_import"), url, chunkPrefix(), payloadId(), crossOrigin || null)
+    const globals = globalThis as Record<string, unknown>
+    globals[appGlobal("_import")] ??= loadIslandChunk
   }
   const loadIslandApp = () => load(ISLAND_APP_SPECIFIER) as Promise<unknown> as Promise<IslandAppModule>
   let text: string | null | undefined = document.getElementById(payloadId())?.textContent

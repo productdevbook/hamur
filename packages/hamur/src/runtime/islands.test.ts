@@ -2,7 +2,6 @@ import { afterEach, expect, test } from "bun:test"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { pathToFileURL } from "node:url"
 import { setClientApp } from "../app/client-app.ts"
 import { navigateToHref } from "../app/redirect.ts"
 import { installPreload, type ChunkGraph } from "./preload.ts"
@@ -993,37 +992,32 @@ test("an island element the page's table does not name, as a server island's ans
     }),
   ))
 
-test("before the chunk graph module loads, an island chunk's own import() resolves through the graph file the import map names, read with fetch", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "hamur-island-graph-"))
-  try {
-    const graph = pathToFileURL(join(dir, "graph.json")).href
-    await writeFile(join(dir, "graph.json"), JSON.stringify({ keys: ["islands/Cart"], files: ["0123456789abcdef"] }))
-    await writeFile(join(dir, "0123456789abcdef.js"), `export default "cart";\n`)
-    await writeFile(join(dir, "swap.js"), `export default () => {};\nexport const swapHost = () => ({});\n`)
-    await onIslandPage(async () => {
+test("an island chunk's own import() of a chunk the table does not name loads the chunk graph module once and resolves through the graph", () =>
+  withChunkFiles(({ swap }) =>
+    onIslandPage(async () => {
       const importer = globalThis.__hamur_import
       globalThis.__hamur_import = undefined
       try {
-        islandDocument({ islands: true, chunks: { "#hamur-chunk/swap": join(dir, "swap.js") } })
-        const doc = globalThis.document as unknown as Record<string, unknown>
-        doc.querySelectorAll = (selector: string) =>
-          selector === 'script[type="importmap"]'
-            ? [{ textContent: JSON.stringify({ imports: { "#hamur-chunk/graph": graph } }) }]
-            : []
+        const fetched = serveGraph(CART_GRAPH)
+        islandDocument({ islands: true, chunks: { "#hamur-chunk/swap": swap } })
         let graphs = 0
-        startIslands({ libraries: ["react"], chunkGraph: async () => void graphs++ })
-        expect(await globalThis.__hamur_import!("#hamur-chunk/islands/Cart")).toEqual(
-          expect.objectContaining({ default: "cart" }),
-        )
-        expect(graphs).toBe(0)
+        startIslands({
+          libraries: ["react"],
+          chunkGraph: async () => {
+            graphs++
+            installPreload("#hamur-chunk/graph", false, async (specifier) => ({ default: `from ${specifier}` }))
+          },
+        })
+        expect(await globalThis.__hamur_import!("#hamur-chunk/islands/Cart")).toEqual({
+          default: "from /_hamur/0123456789abcdef.js",
+        })
+        expect(fetched).toEqual(["/_hamur/g.json"])
+        expect(graphs).toBe(1)
       } finally {
         globalThis.__hamur_import = importer
       }
-    })
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
-})
+    }),
+  ))
 
 test("an island chunk that fails to load is the island's failure: app:error with source island, its server HTML kept, no app:chunkError", () =>
   withChunkFiles(({ swap, entry, hydrated }) =>

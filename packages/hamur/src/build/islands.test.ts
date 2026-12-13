@@ -218,7 +218,7 @@ test("#hamur/islands starts the runtime with the app's own library by name, impo
   const text = islandsRuntimeModule(hamur(false))
   expect(text).not.toContain(`import "#hamur/chunk-graph";`)
   expect(text).toContain(
-    `startIslands({ libraries: ["react"], appLibraries: ["react"], baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, chunkGraph: () => import("#hamur/chunk-graph"), crossOrigin: app.crossOrigin, viewTransition: app.viewTransition });`,
+    `startIslands({ libraries: ["react"], appLibraries: ["react"], baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, chunkGraph: () => import("#hamur/chunk-graph"), viewTransition: app.viewTransition });`,
   )
   expect(text).not.toContain(import.meta.path)
   expect(text).not.toContain("client-entry")
@@ -313,7 +313,7 @@ test("#hamur/islands of an app whose islands are all of second libraries lists o
   } as unknown as HamurContext
   const text = islandsRuntimeModule(hamur)
   expect(text).toContain(
-    `startIslands({ libraries: ["svelte"], appLibraries: ["svelte"], baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, chunkGraph: () => import("#hamur/chunk-graph"), crossOrigin: app.crossOrigin, viewTransition: app.viewTransition });`,
+    `startIslands({ libraries: ["svelte"], appLibraries: ["svelte"], baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, chunkGraph: () => import("#hamur/chunk-graph"), viewTransition: app.viewTransition });`,
   )
   expect(text).not.toContain(import.meta.path)
   expect(text).not.toContain("react-island")
