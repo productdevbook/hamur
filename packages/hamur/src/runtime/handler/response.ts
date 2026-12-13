@@ -195,6 +195,10 @@ export function withAddedHeaders(
     added.filter(([name]) => name !== "set-cookie"),
   )
   if (!cookies.length) return answer
+  try {
+    for (const cookie of cookies) answer.headers.append("set-cookie", cookie)
+    return answer
+  } catch {}
   const copy = new Response(answer.body, answer)
   for (const cookie of cookies) copy.headers.append("set-cookie", cookie)
   if (isSerializedJson(answer)) markSerializedJson(copy)

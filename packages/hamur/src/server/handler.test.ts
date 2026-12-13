@@ -60,6 +60,26 @@ describe("toResponse: every row of the return table", () => {
     expect(response.headers.getSetCookie()).toEqual(["a=1", "b=2"])
   })
 
+  test.each([
+    ["a string", () => "Not found", "text/plain;charset=utf-8"],
+    ["URLSearchParams", () => new URLSearchParams("a=1"), "application/x-www-form-urlencoded;charset=UTF-8"],
+    ["FormData", () => new FormData(), "multipart/form-data; boundary="],
+    ["a Blob", () => new Blob(["x"], { type: "text/x-own" }), "text/x-own"],
+  ])(
+    "a Response with %s as its body keeps its content type when the event headers are merged in",
+    async (_, body, type) => {
+      const e = event()
+      e.response.headers.set("x-from-event", "1")
+      e.response.headers.append("set-cookie", "a=1")
+      const answer = toResponse(new Response(body() as BodyInit, { headers: { "set-cookie": "b=2" } }), e)
+      using server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => answer })
+      const sent = await fetch(`http://127.0.0.1:${server.port}/`)
+      expect(sent.headers.get("content-type")?.startsWith(type)).toBe(true)
+      expect(sent.headers.get("x-from-event")).toBe("1")
+      expect(sent.headers.getSetCookie()).toEqual(["a=1", "b=2"])
+    },
+  )
+
   test("Response with immutable headers (Response.redirect) still gets event headers", () => {
     const e = event()
     e.response.headers.set("x-a", "1")
