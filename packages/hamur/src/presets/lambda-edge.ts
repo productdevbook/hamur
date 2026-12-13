@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2152 } from "../shared/diagnostics/server/HAMUR_E2152.ts"
 import type { AppHandler } from "./bun.ts"
 import { isText, platformCalls } from "./lambda-shared.ts"
 
@@ -112,9 +114,10 @@ const titleCase = (name: string): string =>
 function cloudFrontRequest(event: CloudFrontEvent): CloudFrontRequest {
   const request = event.Records?.[0]?.cf?.request
   if (!request)
-    throw new Error(
-      "Unsupported Lambda@Edge event: expected a CloudFront origin-request event with Records[0].cf.request",
-    )
+    throw new DiagnosticError(HAMUR_E2152, {
+      event: "Lambda@Edge event",
+      expected: "a CloudFront origin-request event with Records[0].cf.request",
+    })
   return request
 }
 

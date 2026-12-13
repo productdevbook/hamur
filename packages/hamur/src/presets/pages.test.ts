@@ -126,7 +126,7 @@ describe("the gitlab-pages preset", () => {
     await mkdir(join(app.root, "public"), { recursive: true })
     await Bun.write(join(app.root, "public/mine.txt"), "mine")
     await expect(build(await createContext({ rootDir: app.root }))).rejects.toThrow(
-      `gitlabPages.publicDir would overwrite ${join(app.root, "public")}, which Hamur did not write; move or remove it`,
+      `HAMUR_E2144 gitlabPages.publicDir would overwrite ${join(app.root, "public")}, which Hamur did not write; move or remove it`,
     )
     expect(await Bun.file(join(app.root, "public/mine.txt")).text()).toBe("mine")
   })
@@ -137,7 +137,7 @@ describe("the gitlab-pages preset", () => {
       "public/robots.txt": "mine",
     })
     await expect(build(await createContext({ rootDir: app.root }))).rejects.toThrow(
-      "gitlabPages.publicDir would overwrite the app's public/; set publicDir in hamur.config.ts to another folder",
+      "HAMUR_E2144 gitlabPages.publicDir would overwrite the app's public/; set publicDir in hamur.config.ts to another folder",
     )
     expect(await Bun.file(join(app.root, "public/robots.txt")).text()).toBe("mine")
     expect(await Bun.file(join(app.root, "public/index.html")).exists()).toBe(false)

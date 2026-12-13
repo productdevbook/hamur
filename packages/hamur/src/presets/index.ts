@@ -235,8 +235,12 @@ export function findPreset(name: string): Preset | undefined {
 export function getPreset(name: string): Preset {
   const preset = findPreset(name)
   if (!preset)
-    throw new Error(
-      `Unknown preset "${name}". Known: ${[...PRESETS.map((candidate) => candidate.name), ...Object.keys(ALIASES)].join(", ")}`,
+    throw new ConfigError(
+      "HAMUR_E2131",
+      diagnostic("HAMUR_E2131", {
+        name,
+        known: [...PRESETS.map((candidate) => candidate.name), ...Object.keys(ALIASES)].join(", "),
+      }),
     )
   return preset
 }

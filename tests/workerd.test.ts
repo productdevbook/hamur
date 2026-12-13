@@ -6,7 +6,8 @@ import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { buildFixture, createApp, linkPackages, type Fixture, type FakeApp } from "./utils/app.ts"
 import { expectStreamedShell, readShell, storedShells } from "./utils/shells.ts"
-import { WORKER_TOPICS_ERROR } from "../packages/hamur/src/presets/cloudflare.ts"
+import { DiagnosticError } from "../packages/hamur/src/shared/diagnostics/index.ts"
+import { HAMUR_E2155 } from "../packages/hamur/src/shared/diagnostics/server/HAMUR_E2155.ts"
 import { SYNCED_APP, SYNCED_CONFIG, syncedCases, syncedClient, syncedFullCase } from "./utils/synced-state.ts"
 import { findWorkerd, serveWorkerd } from "./utils/workerd.ts"
 import { MARKDOWN_APP, MARKDOWN_HTML } from "./utils/markdown.ts"
@@ -363,9 +364,9 @@ if (!findWorkerd()) {
           try {
             await client.opened
             client.ws.send("join")
-            expect(await client.next()).toBe(`error ${WORKER_TOPICS_ERROR}`)
+            expect(await client.next()).toBe(`error ${new DiagnosticError(HAMUR_E2155, {}).message}`)
             client.ws.send("say hi")
-            expect(await client.next()).toBe(`error ${WORKER_TOPICS_ERROR}`)
+            expect(await client.next()).toBe(`error ${new DiagnosticError(HAMUR_E2155, {}).message}`)
             client.ws.send("ping")
             expect(await client.next()).toBe("pong")
             expect((await fetch(`${served!.origin}/_announce`)).status).toBe(500)
@@ -654,7 +655,7 @@ if (!findWorkerd()) {
       }
     }, 30_000)
 
-    test("a subscribe above the 2048-byte attachment throws the RangeError and adds no topic, with ASCII and non-Latin-1 topics", async () => {
+    test("a subscribe above the 2048-byte attachment throws HAMUR_E2156 and adds no topic, with ASCII and non-Latin-1 topics", async () => {
       for (const fill of ["fill", "fill ığüşöç"]) {
         const client = connect(roomsUrl("c"))
         try {
@@ -663,7 +664,7 @@ if (!findWorkerd()) {
           client.ws.send(fill)
           expect(JSON.parse(await client.next())).toEqual({
             error:
-              "RangeError: WebSocket peer state of /_rooms/:who is above Cloudflare's 2048-byte socket attachment; subscribe to fewer topics",
+              "Error: HAMUR_E2156 WebSocket peer state of /_rooms/:who is above Cloudflare's 2048-byte socket attachment; subscribe to fewer topics; see https://server.hamur.dev/errors/HAMUR_E2156",
             added: false,
           })
         } finally {

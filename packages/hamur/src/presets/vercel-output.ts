@@ -7,7 +7,7 @@ import { assetsPath } from "../build/shared.ts"
 import { buildLogger } from "../log/index.ts"
 import { checkPlatformServed, rateLimitInMemory, warnPlatformLimits } from "./access-rules.ts"
 import { hasEdgeRule, runtimeName, VERCEL_EDGE, type Preset, type StorageTarget } from "./index.ts"
-import { diagnostic } from "../shared/diagnostics/index.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { redirectEntries } from "../config/redirects.ts"
 import {
   fillTarget,
@@ -132,10 +132,14 @@ export function ruleProxyTarget(to: string): string {
 function wildcardPrefix(to: string, at: number, kind: "Redirect" | "Proxy"): string {
   const prefix = redirectTarget(to.slice(0, at))
   if (/^[\\/]*$/.test(prefix) || /^[A-Za-z][A-Za-z\d+.-]*:[\\/]*$/.test(prefix)) {
-    throw new TypeError(
-      kind === "Redirect"
-        ? `Redirect target ${JSON.stringify(to)} starts with **, so the request would choose the target; put a path or host before **`
-        : `Proxy target ${JSON.stringify(to)} starts with **, so the request would choose the upstream; put a host before **`,
+    throw new DiagnosticError(
+      "HAMUR_E2150",
+      diagnostic("HAMUR_E2150", {
+        kind,
+        to: JSON.stringify(to),
+        chosen: kind === "Redirect" ? "target" : "upstream",
+        before: kind === "Redirect" ? "path or host" : "host",
+      }),
     )
   }
   assertWildcardHost(to, kind)

@@ -328,6 +328,24 @@ describe("the app's own apiRuntime and size", () => {
     }
   }, 60_000)
 
+  test("a staticwebapp.config.json that does not parse, is not an object or has a key of the wrong type fails the build", async () => {
+    const failing = async (text: string, message: string) => {
+      const created = await createApp(
+        { ...FILES, "public/staticwebapp.config.json": text },
+        `export default { framework: "fake", preset: "azure-swa" };`,
+      )
+      try {
+        await expect(build(await createContext({ rootDir: created.root }))).rejects.toThrow(message)
+      } finally {
+        await created.cleanup()
+      }
+    }
+    await failing("{not json", "HAMUR_E2140 ")
+    await failing("1", "HAMUR_E2130 ")
+    await failing(JSON.stringify({ routes: {} }), "HAMUR_E2167 staticwebapp.config.json routes must be an array")
+    await failing(JSON.stringify({ platform: [] }), "HAMUR_E2167 staticwebapp.config.json platform must be an object")
+  }, 120_000)
+
   test("a config over 20 KB fails the build", async () => {
     const routes = Array.from({ length: 400 }, (_, index) => ({
       route: `/section-${index}/page*`,
@@ -338,7 +356,9 @@ describe("the app's own apiRuntime and size", () => {
       `export default { framework: "fake", preset: "azure-swa" };`,
     )
     try {
-      await expect(build(await createContext({ rootDir: created.root }))).rejects.toThrow("staticwebapp.config.json is")
+      await expect(build(await createContext({ rootDir: created.root }))).rejects.toThrow(
+        "HAMUR_E2141 staticwebapp.config.json is",
+      )
     } finally {
       await created.cleanup()
     }
