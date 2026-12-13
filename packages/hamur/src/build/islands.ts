@@ -8,6 +8,7 @@ import { scanIslands, type IslandEntry } from "../scan/islands.ts"
 import { BUILT_IN_DIRECTIVES, DIRECTIVE_CHUNKS, ISLAND_APP_CHUNK, LIBRARY_CHUNKS } from "../app/island.ts"
 import { kitState } from "../kit/context.ts"
 import { ScanError } from "../scan/pages.ts"
+import { pluginsFor } from "../scan/plugins.ts"
 import { createRouteRules } from "../shared/route-rules.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
@@ -263,19 +264,27 @@ export function islandServerDir(hamur: HamurContext): string {
   return join(hamur.options.buildDir, "islands")
 }
 
+/** The server entry's `islandPayload`: the `app.modulePayload` keys the client plugins read, which an island page's payload carries. */
+export const islandPayloadOption = (hamur: HamurContext): string[] => {
+  const keys = [...new Set(pluginsFor(hamur.plugins ?? [], "client").flatMap((plugin) => plugin.payload ?? []))]
+  return keys.length ? [`islandPayload: ${q(keys)}`] : []
+}
+
 /**
- * `#hamur/islands`, the islands runtime: one custom element and the transport, no app entry and no library: the island entry of
- * each library, the app's own included, is a chunk loaded when the first island of that library starts.
+ * `#hamur/islands`, the islands runtime: one custom element, the transport and the app's client plugins, no app entry and no
+ * library: the island entry of each library, the app's own included, is a chunk loaded when the first island of that library starts.
  */
 export function islandsRuntimeModule(hamur: HamurContext): string {
   const libraries = [...ownIslandLibrary(hamur), ...usedIslandLibraries(hamur)]
+  const plugins = pluginsFor(hamur.plugins ?? [], "client").length > 0
   return [
     ...(hamur.options.dev ? [] : [`import "#hamur/chunk-graph";`]),
     `import "#hamur/transport";`,
     `import { app } from "#hamur/config";`,
     `import { startIslands } from ${q(RUNTIME)};`,
+    ...(plugins ? [`import plugins from "#hamur/plugins";`] : []),
     ...serverIslandsImport(hamur),
-    `startIslands({ ${[`libraries: ${q(libraries.map(({ name }) => name))}`, "baseURL: app.baseURL", "buildAssetsDir: app.buildAssetsDir", ...serverIslandsOption(hamur), "viewTransition: app.viewTransition"].join(", ")} });`,
+    `startIslands({ ${[`libraries: ${q(libraries.map(({ name }) => name))}`, "baseURL: app.baseURL", "buildAssetsDir: app.buildAssetsDir", ...serverIslandsOption(hamur), "viewTransition: app.viewTransition", ...(plugins ? ["plugins"] : [])].join(", ")} });`,
     "",
   ].join("\n")
 }

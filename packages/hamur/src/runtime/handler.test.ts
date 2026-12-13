@@ -7523,6 +7523,28 @@ describe("the island chunk table of an island page's payload", () => {
     expect(preloads(waiting)).not.toContain("/_hamur/island-app.js")
   })
 
+  test("carries authz and the module payload keys of the client plugins, and no other module data", async () => {
+    const modulesOf = async (islandPayload?: string[]) => {
+      const handler = tableHandler({
+        ...(islandPayload ? { islandPayload } : {}),
+        adapter: {
+          renderComponent: async () => ({ html: "<p>own</p>" }),
+          render: async (ctx: RenderContext) => {
+            Object.assign(ctx.app.modulePayload, { i18n: { locale: "fr" }, serverOnly: { rows: [1, 2] } })
+            renderIsland(ctx.app, ":r0:", Counter, { start: 1 })
+            return { body: "<main>post</main>" }
+          },
+        },
+      })
+      const text = await (
+        await handler.fetch(new Request("http://localhost/post", { headers: { accept: "text/html" } }))
+      ).text()
+      return (payloadOf(text) as { modules?: Record<string, unknown> }).modules
+    }
+    expect(await modulesOf(["i18n", "i18nCatalog"])).toEqual({ i18n: { locale: "fr" } })
+    expect(await modulesOf()).toBeUndefined()
+  })
+
   test("its URLs follow HAMUR_APP_CDN_URL and the ?dpl= pin as the modulepreload links do", async () => {
     const moved = await page("/post", { siteEnv: { HAMUR_APP_CDN_URL: "https://cdn.test/" } })
     expect(payloadOf(moved)!.islandChunks).toEqual(table("https://cdn.test/_hamur/"))

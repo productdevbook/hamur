@@ -33,7 +33,7 @@ const REACT = /react\.transitional\.element/
 /** JS gzipped file by file, the document's static graph: a page whose islands all wait for a directive loads the runtime alone. */
 const RUNTIME_BUDGET = 16_000
 /** The same for a page whose only island is one html island that starts at load, with its library entry and the islands' app. */
-const HTML_ISLAND_BUDGET = 60_000
+const HTML_ISLAND_BUDGET = 64_000
 
 const gzippedGraph = async (root: string, html: string) =>
   (await staticGraph(root, html)).reduce((sum, code) => sum + Bun.gzipSync(code).length, 0)
@@ -166,7 +166,7 @@ describe("islands that render only in the browser · a React app with four islan
     expect((await staticGraph(app.root, own)).some((code) => REACT.test(code))).toBe(true)
   })
 
-  test("an island page whose islands all wait for a directive loads under 16 KB of JS gzipped, and one whose html island starts at load under 60 KB", async () => {
+  test("an island page whose islands all wait for a directive loads under 16 KB of JS gzipped, and one whose html island starts at load under 64 KB", async () => {
     const visible = await app.html("/visible")
     expect(await gzippedGraph(app.root, visible)).toBeLessThan(RUNTIME_BUDGET)
     const html = await app.html("/html")

@@ -1,5 +1,6 @@
 import type { AdapterIslandEntry, IslandContext, ResolvedRoute } from "../adapter/types.ts"
 import type { AppConfigs, AppContext } from "../app/app.ts"
+import type { AppPluginRecord } from "../app/plugin.ts"
 import type { HeadDocument } from "../app/head.ts"
 import { importChunk } from "./preload.ts"
 import { islandFailed, noteIslandCall, reportIslandError } from "../app/client-error.ts"
@@ -28,6 +29,25 @@ export interface IslandsOptions {
   serverIslands?: (app: AppContext) => void
   /** Config `app.viewTransition`, for swaps. */
   viewTransition?: ViewTransitionOption
+  /**
+   * The app's plugins (`#hamur/plugins`), only when it has client plugins: they run once on the islands' app, which then loads
+   * at start, and the islands hydrate once they ran or `pluginWait` passed.
+   */
+  plugins?: AppPluginRecord[]
+  /** The longest the islands wait on the plugins, and a swap's islands on its `page:start`, in ms; default `PLUGIN_WAIT`. */
+  pluginWait?: number
+}
+
+/** How long the islands wait on the plugins before they hydrate without them, in ms. */
+export const PLUGIN_WAIT = 5000
+
+const noop = () => {}
+
+/** `promise` settled, or `ms` passed; never rejects. */
+function bounded(promise: Promise<unknown>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const waited = new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)))
+  return Promise.race([promise.then(noop, noop), waited]).finally(() => clearTimeout(timer))
 }
 
 /** The chunk of the swap module `#hamur/swap` (`#<appId>-chunk/swap`), loaded when the document holds a `data-hamur-swap` element. */
@@ -63,14 +83,15 @@ export interface SwapHost {
 }
 
 /**
- * The payload of an island page, `{ route, state, config, islands: true }`, with `modules.authz` when it has decisions and
- * `islandChunks`, each chunk specifier of the page's islands, their libraries and directives and `swap`, and the URL of its file.
+ * The payload of an island page, `{ route, state, config, islands: true }`, with `modules` when the render put module data,
+ * `authz` among it when it has decisions, and `islandChunks`, each chunk specifier of the page's islands, their libraries,
+ * directives, the islands' app and `swap`, and the URL of its file.
  */
 export interface IslandPayload {
   route?: Partial<ResolvedRoute>
   state?: Record<string, unknown>
   config?: AppConfigs
-  modules?: { authz?: AuthzDecisions }
+  modules?: { authz?: AuthzDecisions } & Record<string, unknown>
   islandChunks?: Record<string, string>
 }
 
@@ -233,7 +254,15 @@ type IslandAppModule = typeof import("./island-app.ts")
 
 /** The islands runtime: defines `<hamur-island>`, whose every element hydrates on its own as it connects. */
 export function startIslands(
-  { libraries = [], baseURL: builtBaseURL = "/", buildAssetsDir, serverIslands, viewTransition }: IslandsOptions,
+  {
+    libraries = [],
+    baseURL: builtBaseURL = "/",
+    buildAssetsDir,
+    serverIslands,
+    viewTransition,
+    plugins = [],
+    pluginWait = PLUGIN_WAIT,
+  }: IslandsOptions,
   load: LoadIsland = loadIslandChunk,
 ): void {
   const loadIslandApp = () => load(ISLAND_APP_SPECIFIER) as Promise<unknown> as Promise<IslandAppModule>
@@ -274,7 +303,9 @@ export function startIslands(
     const name = el.getAttribute("library")
     return name !== null && libraries.includes(name) ? name : undefined
   }
-  const entryOf = (name: string) => (): Promise<AdapterIslandEntry> => {
+  // What an island that starts now waits on: the plugins at load, the last swap's `page:start` after it.
+  let ready: Promise<void> = Promise.resolve()
+  const libraryEntry = (name: string): Promise<AdapterIslandEntry> => {
     let entry = entries.get(name)
     if (!entry) {
       const specifier = `${chunkPrefix()}${LIBRARY_CHUNKS}${name}`
@@ -287,6 +318,30 @@ export function startIslands(
     }
     return entry
   }
+  const entryOf = (name: string) => {
+    const waited = ready
+    return (): Promise<AdapterIslandEntry> => waited.then(() => libraryEntry(name))
+  }
+  const appAndModule = () => Promise.all([contextOf(), loadIslandApp()])
+  // Each hook is called before `ready` settles, so it runs before the islands that wait on `ready` hydrate.
+  const thenHook = (waited: Promise<void>, name: "app:mounted" | "page:finish") => {
+    const loaded = appAndModule()
+    return waited
+      .then(() => loaded)
+      .then(
+        ([{ app, route }, { callIslandHook }]) => void callIslandHook(app, name, route),
+        (error: unknown) => logClient("error", error),
+      )
+  }
+  // The plugins and `app:mounted` wait on the islands' app, so a page without client plugins does not load it at start.
+  if (plugins.some((plugin) => plugin.load))
+    ready = thenHook(
+      bounded(
+        appAndModule().then(([{ app }, { runIslandPlugins }]) => runIslandPlugins(plugins, app)),
+        pluginWait,
+      ),
+      "app:mounted",
+    )
   class HamurIsland extends HTMLElement {
     connectedCallback(): void {
       const name = libraryOf(this)
@@ -324,6 +379,16 @@ export function startIslands(
         Promise.all([before, loadIslandApp()]).then(([context, { swappedIslandContext }]) =>
           swappedIslandContext(context, payload, sent),
         ),
+      )
+      const after = ready
+      ready = thenHook(
+        bounded(
+          Promise.all([after, appAndModule()]).then(([, [{ app, route }, { callIslandHook }]]) =>
+            callIslandHook(app, "page:start", route),
+          ),
+          pluginWait,
+        ),
+        "page:finish",
       )
     },
     updateIsland(el, props) {

@@ -1,0 +1,8 @@
+{
+  "page": { "title": "Shop", "intro": "Only the server renders this page text" },
+  "island": {
+    "greeting": "Hello from the island",
+    "clicks": "{count, plural, one {# click} other {# clicks}}",
+    "switch": "Francais"
+  }
+}

@@ -11,6 +11,15 @@ export type MessageLoaders = Record<string, () => Promise<{ default: Catalog; fa
 export type RouteMessageLoaders = Record<string, Record<string, () => Promise<{ default: Catalog }>>>
 /** `#hamur/i18n/chunks`: a locale's chunk URL, or under `split: "route"` its `_shared` and route chunk URLs. */
 export type MessageChunks = Record<string, string | Record<string, string>>
+/** The island pages' messages in a build: what the islands read, one chunk per locale, which an island page loads in place of its route's. */
+export interface IslandMessages {
+  /** The base names of the island pages. */
+  pages: readonly string[]
+  /** Locale code → its chunk's loader, on the client. */
+  loaders: Record<string, () => Promise<{ default: Catalog }>>
+  /** Locale code → its chunk's URL. */
+  chunks: Record<string, string>
+}
 
 export interface MessageStore {
   load(code: string): Promise<void>
@@ -18,9 +27,9 @@ export interface MessageStore {
   get(code: string): Catalog | undefined
   /** Keys the build filled from the default locale (dev builds only). */
   filled(code: string): ReadonlySet<string> | undefined
-  /** The `_shared` chunk and the route's chunk of `code` once each; the whole catalog when the build did not split. */
+  /** The `_shared` chunk and the route's chunk of `code` once each; the whole catalog when the build did not split; the islands' chunk for an island page. */
   loadRoute(code: string, base: string | undefined): Promise<void>
-  install(loaders: MessageLoaders, chunks?: MessageChunks, routes?: RouteMessageLoaders): void
+  install(loaders: MessageLoaders, chunks?: MessageChunks, routes?: RouteMessageLoaders, islands?: IslandMessages): void
   /** The chunk URLs the page of route `base` needs in `code`. */
   chunksOf(code: string, base: string | undefined): string[]
   /** The run-time catalog of `code`, whose messages win over the file catalog's key by key. */
@@ -34,6 +43,8 @@ export function createMessageStore(): MessageStore {
   let loaders: MessageLoaders = {}
   let chunks: MessageChunks = {}
   let routes: RouteMessageLoaders = {}
+  let islands: IslandMessages = { pages: [], loaders: {}, chunks: {} }
+  const islandPage = (base: string | undefined) => base !== undefined && islands.pages.includes(base)
   const parts = new Map<string, Set<string>>()
   const catalogs = new Map<string, Catalog>()
   const fills = new Map<string, Set<string>>()
@@ -62,9 +73,10 @@ export function createMessageStore(): MessageStore {
       return promise
     },
     async loadRoute(code, base) {
-      const own = routes[code]
+      const island = islandPage(base) ? islands.loaders[code] : undefined
+      const own = island ? { _islands: island } : routes[code]
       if (!own) return store.load(code)
-      const names = ["_shared", ...(base !== undefined && own[base] ? [base] : [])]
+      const names = island ? ["_islands"] : ["_shared", ...(base !== undefined && own[base] ? [base] : [])]
       const held = parts.get(code) ?? new Set<string>()
       parts.set(code, held)
       const wanted = names.filter((name) => !held.has(name))
@@ -84,12 +96,15 @@ export function createMessageStore(): MessageStore {
     },
     get: (code) => catalogs.get(code),
     filled: (code) => fills.get(code),
-    install(next, urls = {}, split = {}) {
+    install(next, urls = {}, split = {}, island = { pages: [], loaders: {}, chunks: {} }) {
       loaders = next
       chunks = urls
       routes = split
+      islands = island
     },
     chunksOf(code, base) {
+      const island = islandPage(base) ? islands.chunks[code] : undefined
+      if (island !== undefined) return [island]
       const own = chunks[code]
       if (own === undefined) return []
       if (typeof own === "string") return [own]
@@ -115,7 +130,7 @@ export const loadAllMessages = (): Promise<void> => messageStore.loadAll()
 export const loadRouteMessages = (code: string, base: string | undefined): Promise<void> =>
   messageStore.loadRoute(code, base)
 
-/** On the server, `modulepreload` links in the head for the client chunks of `code` and, under `split: "route"`, of route `base`. */
+/** On the server, `modulepreload` links in the head for the client chunks of `code` and, under `split: "route"`, of route `base`; for an island page, its islands' chunk. */
 export function preloadMessages(app: AppContext, code: string, base?: string): void {
   if (!import.meta.server) return
   const links = messageStore.chunksOf(code, base).map((href) => ({ rel: "modulepreload", href }))
