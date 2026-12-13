@@ -37,6 +37,8 @@
     "./diagnostics/image/*": "./src/shared/diagnostics/image/*.ts",
     "./diagnostics/mail/*": "./src/shared/diagnostics/mail/*.ts",
     "./diagnostics/notifications/*": "./src/shared/diagnostics/notifications/*.ts",
+    "./diagnostics/og-image/*": "./src/shared/diagnostics/og-image/*.ts",
+    "./diagnostics/pwa/*": "./src/shared/diagnostics/pwa/*.ts",
     "./diagnostics/seo/*": "./src/shared/diagnostics/seo/*.ts",
     "./diagnostics/server/*": "./src/shared/diagnostics/server/*.ts",
     "./diagnostics/adapter-angular/*": "./src/shared/diagnostics/adapter-angular/*.ts",

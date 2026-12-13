@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test"
-import { escapeHtml, html, OgHtml } from "./template.ts"
+import { defineOgTemplate, escapeHtml, html, OgHtml } from "./template.ts"
 import Default from "./templates/Default.ts"
+
+test("defineOgTemplate refuses what is no function with HAMUR_E6122", () => {
+  expect(() => defineOgTemplate("x" as never)).toThrow(expect.objectContaining({ code: "HAMUR_E6122" }))
+})
 
 test("html escapes every interpolation", () => {
   const evil = `"><script>alert(1)</script><img src="http://169.254.169.254/">`

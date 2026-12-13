@@ -1,3 +1,7 @@
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6416 } from "hamur/diagnostics/seo/HAMUR_E6416"
+import { HAMUR_E6417 } from "hamur/diagnostics/seo/HAMUR_E6417"
+
 export interface ShareLinks {
   x: string
   facebook: string
@@ -27,11 +31,9 @@ export function shareLinks(input: ShareLinksInput): ShareLinks {
     scheme = ""
   }
   if (scheme !== "http:" && scheme !== "https:")
-    throw new Error(`shareLinks: url must be absolute (got ${JSON.stringify(input.url)})`)
+    throw new DiagnosticError(HAMUR_E6416, { shown: JSON.stringify(input.url) })
   if (input.mastodon !== undefined && !hostName.test(input.mastodon)) {
-    throw new Error(
-      `shareLinks: mastodon must be a host name such as "mastodon.social" (got ${JSON.stringify(input.mastodon)})`,
-    )
+    throw new DiagnosticError(HAMUR_E6417, { shown: JSON.stringify(input.mastodon) })
   }
 
   const e = encodeURIComponent
