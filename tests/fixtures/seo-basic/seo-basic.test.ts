@@ -315,7 +315,7 @@ describe("Open Graph and Twitter image files", () => {
       await writeFile(join(root, "app/opengraph-image.png"), Buffer.alloc(40))
     }
     await expect(build({ prepare: prepareBroken })).rejects.toThrow(
-      "app/opengraph-image.png: not a PNG file (no IHDR chunk)",
+      "app/opengraph-image.png: HAMUR_E1454 not a PNG file (no IHDR chunk)",
     )
   })
 })

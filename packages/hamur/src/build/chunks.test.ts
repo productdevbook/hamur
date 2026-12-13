@@ -15,7 +15,6 @@ import {
   importEdits,
   importEditor,
   minifyFile,
-  MODULE_PRELOAD_ERROR,
   stableChunks,
   withoutTrailer,
   type ChunkEdges,
@@ -953,7 +952,9 @@ describe("stableChunks", () => {
     hamur.hooks.hook("build:client:config", (config) => {
       config.modulePreload = true
     })
-    expect(buildClient(hamur)).rejects.toThrow(MODULE_PRELOAD_ERROR)
+    expect(buildClient(hamur)).rejects.toThrow(
+      "HAMUR_E1441 build:client:config set modulePreload; Hamur preloads client chunks itself.",
+    )
   }, 60_000)
 })
 

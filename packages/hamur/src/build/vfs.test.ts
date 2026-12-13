@@ -259,10 +259,17 @@ afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
 })
 
+test("an id without the #hamur/ prefix is refused", () => {
+  const vfs = createVfs({ buildDir: "/app/.hamur", rootDir: "/app" })
+  expect(() => vfs.set("a/b", "")).toThrow('HAMUR_E1442 Virtual module ids start with "#hamur/": got "a/b"')
+})
+
 test("an id with an empty, . or .. segment is refused, so no two ids load at one path", () => {
   const vfs = createVfs({ buildDir: "/app/.hamur", rootDir: "/app" })
   for (const id of ["#hamur/a/../b", "#hamur/./b", "#hamur/a//b", "#hamur/../../etc/x"])
-    expect(() => vfs.set(id, "")).toThrow(`A virtual module id has no empty, "." or ".." segment: got "${id}"`)
+    expect(() => vfs.set(id, "")).toThrow(
+      `HAMUR_E1443 A virtual module id has no empty, "." or ".." segment: got "${id}"`,
+    )
   vfs.set("#hamur/a/b", "")
   expect(vfs.has("#hamur/a/b")).toBe(true)
 })

@@ -1,8 +1,9 @@
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import type { HamurContext } from "./context.ts"
-import { formatPosition, shownPath } from "../config/errors.ts"
-import { diagnostic, DiagnosticError, type DiagnosticCode } from "../shared/diagnostics/index.ts"
+import { shownPath } from "../config/errors.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
+import { PlacedError, placeOf } from "./error-place.ts"
 import { mapImport, type ScopeCache } from "./imports.ts"
 import { packageNames } from "./call-sites.ts"
 import { sourceDirs } from "./layers.ts"
@@ -265,23 +266,7 @@ export function serverOnlyFile(hamur: HamurContext): (file: string) => boolean {
 }
 
 /** A file imports a module the build refuses from this side, or breaks a rule of the import guard. */
-export class ImportGuardError extends DiagnosticError {
-  constructor(code: DiagnosticCode, text: string, options?: { at?: string; frame?: string }) {
-    super(code, text, options?.at ? { at: options.at } : undefined)
-    if (options?.frame) this.message += `\n${options.frame}`
-  }
-}
-
-function placeOf(
-  rootDir: string,
-  file: string | undefined,
-  position: ReturnType<typeof importPosition>,
-): { at?: string; frame?: string } {
-  if (!file) return {}
-  if (!position) return { at: shownPath(rootDir, file) }
-  const [head, ...frame] = formatPosition(rootDir, "", { file, ...position }).split("\n")
-  return { at: head!.slice(0, -2), frame: frame.join("\n") }
-}
+export class ImportGuardError extends PlacedError {}
 
 /** What an import is refused for: the reason in the message, and where the refusal reads the module from. */
 interface Refusal {

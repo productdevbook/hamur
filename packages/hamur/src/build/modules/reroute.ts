@@ -21,9 +21,9 @@ async function rerouteModule(hamur: HamurContext): Promise<string> {
       if (!(await Bun.file(file).exists())) continue
       const shown = shownFile(hamur.options.rootDir, file)
       const names = rerouteScanner.scan(await Bun.file(file).text()).exports
-      if (names.includes("load")) throw new DiagnosticError("HAMUR_E1435", diagnostic("HAMUR_E1435", { shown }))
+      if (names.includes("load")) throw new DiagnosticError("HAMUR_E1433", diagnostic("HAMUR_E1433", { shown }))
       if (!names.includes("input") && !names.includes("output"))
-        throw new DiagnosticError("HAMUR_E1436", diagnostic("HAMUR_E1436", { shown }))
+        throw new DiagnosticError("HAMUR_E1434", diagnostic("HAMUR_E1434", { shown }))
       return [
         `import { setReroute } from ${q(SHARED_REROUTE)};`,
         `import * as reroute from ${q(file)};`,

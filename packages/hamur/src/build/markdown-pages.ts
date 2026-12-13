@@ -147,8 +147,8 @@ export function checkHighlightLanguages(hamur: HamurContext): void {
     ;(setting[key] ?? []).forEach((entry, index) => {
       if (!tokenizerLanguage(entry, extra))
         throw new DiagnosticError(
-          "HAMUR_E1433",
-          diagnostic("HAMUR_E1433", {
+          "HAMUR_E1431",
+          diagnostic("HAMUR_E1431", {
             key,
             index,
             entry: JSON.stringify(entry),
@@ -185,7 +185,7 @@ async function parseWithAssets(
     const target = /^[~@]/.test(src) ? resolveAsset(hamur, src, dirname(file)) : resolve(dirname(file), src)
     if (!target || !(await Bun.file(target).exists())) {
       const line = source.split("\n").findIndex((text) => text.includes(`](${src}`) || text.includes(`](<${src}`))
-      throw new DiagnosticError("HAMUR_E1434", diagnostic("HAMUR_E1434", { src }), {
+      throw new DiagnosticError("HAMUR_E1432", diagnostic("HAMUR_E1432", { src }), {
         at: `${shown}${line === -1 ? "" : `:${line + 1}`}`,
       })
     }

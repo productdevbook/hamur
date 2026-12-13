@@ -1,7 +1,9 @@
+import { PlacedError, placeOf } from "./error-place.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { existsSync, statSync } from "node:fs"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, extname, join, relative, resolve } from "node:path"
-import { formatPosition, shownPath } from "../config/errors.ts"
+import { shownPath } from "../config/errors.ts"
 import { mapImport } from "./imports.ts"
 import { fileHash, sha256Hex } from "./assets.ts"
 import { parseFirst, position } from "./asset-url.ts"
@@ -21,8 +23,6 @@ const FROM_DISK = /\.(?:[cm]?[jt]sx?|mdx)$/
 const CONSTRUCTOR = /new\s+(?:Shared)?Worker\s*\(/
 // The release build rewrites the literal source text of an import.meta.url read, so it is never written whole.
 const BASE = ["import", "meta", "url"].join(".")
-const CLASSIC =
-  "a classic worker is not supported; Hamur builds module workers, which every browser of the import-map baseline runs"
 
 interface WorkerState {
   /** Build: the worker file of each placeholder key. */
@@ -158,7 +158,12 @@ export function rewriteWorkers(code: string, file: string, jsx: boolean, hamur: 
     const options = args[1] ? literalObject(code, masked, args[1].start, args[1].end) : []
     if (!options) continue
     const classic = options.find((option) => option.key === "type" && option.value === "classic")
-    if (classic) throw new Error(formatPosition(rootDir, CLASSIC, { file: shown, ...position(code, classic.at) }))
+    if (classic)
+      throw new PlacedError(
+        "HAMUR_E1451",
+        diagnostic("HAMUR_E1451", {}),
+        placeOf(rootDir, shown, position(code, classic.at)),
+      )
     const rest = args[1] ? `, ...${code.slice(args[1].start, args[1].end).trim()}` : ""
     const callee = code.slice(call.start, call.open).trimEnd()
     edits.push({
@@ -258,7 +263,10 @@ export async function runWorkerBuild(
   const css = output.outputs.some((artifact) => artifact.path.endsWith(".css"))
   if (css) {
     const sheet = inputs.find((input) => input.endsWith(".css"))
-    throw new Error(`${shown(file)} imports ${sheet ? shown(sheet) : "CSS"}; ${kind} has no document to style`)
+    throw new DiagnosticError(
+      "HAMUR_E1452",
+      diagnostic("HAMUR_E1452", { file: shown(file), sheet: sheet ? shown(sheet) : "CSS", kind }),
+    )
   }
   const entry = output.outputs.find((artifact) => artifact.kind === "entry-point")
   if (!entry) throw new Error(`The worker build of ${shown(file)} wrote no output.`)
@@ -330,8 +338,11 @@ export async function buildWorkers(
     const file = keys.get(key)
     if (file === undefined) throw new Error(`The client build holds the placeholder of an unknown worker (${key}).`)
     if (stack.includes(key))
-      throw new Error(
-        `Worker cycle: ${[...stack.slice(stack.indexOf(key)), key].map((step) => shown(keys.get(step)!)).join(" → ")}`,
+      throw new DiagnosticError(
+        "HAMUR_E1453",
+        diagnostic("HAMUR_E1453", {
+          cycle: [...stack.slice(stack.indexOf(key)), key].map((step) => shown(keys.get(step)!)).join(" → "),
+        }),
       )
     const embedded = inline.has(key)
     const built = await runWorkerBuild(hamur, workerBuildConfig(hamur, file, client, maps && !embedded))

@@ -355,7 +355,7 @@ test("without @mdx-js/mdx in the app the build fails with the line to install it
   const given = await app({ "app/pages/guides/intro.mdx": "# Intro\n" }, { installed: false })
   await expect(mdxModule(given.hamur, given.file("app/pages/guides/intro.mdx"), "# Intro\n", false)).rejects.toThrow(
     new Error(
-      "HAMUR_E1432 app/pages/guides/intro.mdx is MDX; it needs @mdx-js/mdx in the app. Install it with: bun add -d @mdx-js/mdx@^3.1.1",
+      "HAMUR_E1430 app/pages/guides/intro.mdx is MDX; it needs @mdx-js/mdx in the app. Install it with: bun add -d @mdx-js/mdx@^3.1.1",
     ),
   )
 })

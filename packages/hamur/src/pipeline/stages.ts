@@ -1,6 +1,8 @@
 import type { HamurEvent } from "../server/event.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2103 } from "../shared/diagnostics/server/HAMUR_E2103.ts"
+import { HAMUR_E2130 } from "../shared/diagnostics/server/HAMUR_E2130.ts"
+import { HAMUR_E2131 } from "../shared/diagnostics/server/HAMUR_E2131.ts"
 
 /** The stages of the default pipeline, in its order. */
 export const STAGE_NAMES = ["staticFiles", "routeRules", "middleware", "serverRoutes", "pages", "notFound"] as const
@@ -34,10 +36,7 @@ export function bindSteps(event: HamurEvent, runner: StepRunner): () => void {
 
 function stepsOf(event: HamurEvent, name: StageName): StepRunner {
   const runner = runners.get(event)
-  if (!runner)
-    throw new TypeError(
-      `${name}() of hamur/pipeline runs only in the fetch of defineServer, with the ctx the server passed it`,
-    )
+  if (!runner) throw new DiagnosticError(HAMUR_E2130, { name })
   return runner
 }
 
@@ -52,9 +51,7 @@ const unreachable = (): Promise<Response> => Promise.reject(new Error("notFound(
 export function compose(stages: Stage[]): (request: Request, ctx: PipelineContext) => Promise<Response> {
   for (const [index, stage] of stages.entries()) {
     if (typeof stage !== "function")
-      throw new TypeError(
-        `pipeline() argument ${index} must be a stage, a function of (request, ctx, next) (got ${stage === null ? "null" : typeof stage})`,
-      )
+      throw new DiagnosticError(HAMUR_E2131, { index, got: stage === null ? "null" : typeof stage })
   }
   const fetch = (request: Request, ctx: PipelineContext): Promise<Response> => {
     const from = async (index: number): Promise<Response> => {

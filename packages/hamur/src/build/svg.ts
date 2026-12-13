@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import type { SvgSource } from "../adapter/types.ts"
 import { sanitizeSvgRoot, tokenizeSvg, type SvgElement, type SvgTree } from "../shared/svg.ts"
 
@@ -8,7 +9,7 @@ function labelled(root: SvgElement): boolean {
 
 export function parseSvg(text: string, file: string, shown: string): SvgSource {
   const top = tokenizeSvg(text, shown).children.find((child): child is SvgTree => typeof child !== "string")
-  if (top?.tag !== "svg") throw new Error(`${shown}: not an SVG file (no <svg> element)`)
+  if (top?.tag !== "svg") throw new DiagnosticError("HAMUR_E1457", diagnostic("HAMUR_E1457", {}), { at: shown })
   const node = sanitizeSvgRoot(top)
   return { attrs: node.attrs, children: node.children, decorative: !labelled(node), file }
 }

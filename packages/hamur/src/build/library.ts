@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { existsSync, statSync } from "node:fs"
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { basename, dirname, extname, join, resolve } from "node:path"
@@ -31,7 +32,7 @@ async function readPackage(root: string): Promise<Json> {
   try {
     return JSON.parse(await readFile(join(root, "package.json"), "utf8")) as Json
   } catch {
-    throw new Error(`${join(root, "package.json")} is missing or is not valid JSON`)
+    throw new DiagnosticError("HAMUR_E1444", diagnostic("HAMUR_E1444", { file: join(root, "package.json") }))
   }
 }
 
@@ -154,7 +155,7 @@ async function declarations(root: string, srcDir: string, outDir: string, out: O
   if (!typescript) return out(`warning: ${NO_DECLARATIONS}`)
   const manifest = JSON.parse(await readFile(join(typescript, "package.json"), "utf8")) as Json
   const bin = typeof manifest.bin === "string" ? manifest.bin : manifest.bin?.tsc
-  if (!bin) throw new Error(`typescript in ${typescript} has no tsc binary`)
+  if (!bin) throw new DiagnosticError("HAMUR_E1445", diagnostic("HAMUR_E1445", { path: typescript }))
   const own = existsSync(join(root, "tsconfig.json"))
   const config = join(root, "tsconfig.hamur-library.json")
   await writeFile(
@@ -254,13 +255,13 @@ export async function packageLibrary(dir: string, out: Out): Promise<void> {
   const root = resolve(dir)
   const pkg = await readPackage(root)
   const lib = join(root, "src/lib")
-  if (!existsSync(lib)) throw new Error("src/lib does not exist; hamur package builds src/lib/**")
+  if (!existsSync(lib)) throw new DiagnosticError("HAMUR_E1446", diagnostic("HAMUR_E1446", {}))
   const files = await sourceFiles(lib)
-  if (files.length === 0) throw new Error("src/lib has no files; hamur package builds src/lib/**")
+  if (files.length === 0) throw new DiagnosticError("HAMUR_E1447", diagnostic("HAMUR_E1447", {}))
   const libraries = (["vue", "svelte"] as const).filter((library) => files.some((file) => file.endsWith(`.${library}`)))
   for (const library of libraries) {
     if (!pkg.peerDependencies?.[library])
-      throw new Error(`package.json needs "${library}" in peerDependencies; dist/ holds .${library} files`)
+      throw new DiagnosticError("HAMUR_E1448", diagnostic("HAMUR_E1448", { library }))
   }
 
   const dist = join(root, "dist")

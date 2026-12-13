@@ -112,7 +112,7 @@ describe("the worker build", () => {
   test("CSS in the worker's graph fails the build", async () => {
     const { root } = await app({ "app/sw.ts": `import "./sw/x.css";\n`, "app/sw/x.css": `body { color: red; }\n` })
     await expect(build(await createContext({ rootDir: root }))).rejects.toThrow(
-      "app/sw.ts imports app/sw/x.css; a service worker has no document to style",
+      "HAMUR_E1452 app/sw.ts imports app/sw/x.css; a service worker has no document to style",
     )
   }, 60_000)
 

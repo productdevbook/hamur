@@ -127,6 +127,14 @@ test("a changed server bundle re-renders every page", async () => {
   expect(after).not.toBe(before)
 })
 
+test("a prerender.cacheKey that returns a number fails the build", async () => {
+  reset()
+  const { root } = await app(files, config("{ cache: true, cacheKey: () => 1 }"))
+  await expect(generate(root)).rejects.toThrow(
+    diagnostic("HAMUR_E1415", "prerender.cacheKey must return a string or undefined (got 1)"),
+  )
+})
+
 test("a path whose cacheKey is undefined is rendered every time", async () => {
   reset()
   const { root } = await app(

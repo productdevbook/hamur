@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { shownPath } from "../config/errors.ts"
@@ -17,8 +18,11 @@ export function bundlesOnce(hamur: HamurContext): boolean {
   return bundle === "single" || bundle === "inline"
 }
 
-export function islandsBundleError(hamur: HamurContext): string {
-  return `build.clientBundle ${JSON.stringify(hamur.options.build.clientBundle)} cannot build islands: each island is a chunk its page loads by itself`
+export function islandsBundleError(hamur: HamurContext): DiagnosticError {
+  return new DiagnosticError(
+    "HAMUR_E1439",
+    diagnostic("HAMUR_E1439", { mode: JSON.stringify(hamur.options.build.clientBundle) }),
+  )
 }
 
 function entryOutput(metafile: Bun.BuildMetafile): string {
@@ -39,8 +43,9 @@ export async function checkBundleWorkers(
   const [file] = urlWorkerFiles(hamur, code)
   if (file === undefined) return
   const shown = shownPath(hamur.options.rootDir, fromRealPath([hamur.options.rootDir])(file))
-  throw new Error(
-    `build.clientBundle ${JSON.stringify(hamur.options.build.clientBundle)} cannot bundle the worker ${shown}: a worker URL loads a script file of its own; import it with ?worker&inline`,
+  throw new DiagnosticError(
+    "HAMUR_E1438",
+    diagnostic("HAMUR_E1438", { mode: JSON.stringify(hamur.options.build.clientBundle), shown }),
   )
 }
 

@@ -200,7 +200,7 @@ export function scopeCss(text: string, options: ScopeOptions): ScopedSheet {
     if (!match) return segment
     const owner = rules.at(-1)
     if (owner === undefined)
-      throw new DiagnosticError("HAMUR_E1430", diagnostic("HAMUR_E1430", {}), { at: options.file })
+      throw new DiagnosticError("HAMUR_E1428", diagnostic("HAMUR_E1428", {}), { at: options.file })
     const value = match[1]!.trim()
     const from = FROM.exec(value)
     const names = (from ? from[1]! : value).split(/\s+/).filter(Boolean)
@@ -326,7 +326,7 @@ export function cssModulesPlugin(hamur: HamurContext, target: BuildTarget): Bun.
     const name = (local: string, from?: string) => {
       if (from === undefined) return scopedName(generateScopedName, rootDir, file, local)
       if (!/^\.\.?\//.test(from))
-        throw new DiagnosticError("HAMUR_E1431", diagnostic("HAMUR_E1431", { local, from: JSON.stringify(from) }), {
+        throw new DiagnosticError("HAMUR_E1429", diagnostic("HAMUR_E1429", { local, from: JSON.stringify(from) }), {
           at: shownPath(rootDir, file),
         })
       return scopedName(generateScopedName, rootDir, resolve(dirname(file), from), local)

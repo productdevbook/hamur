@@ -2,7 +2,7 @@ import { isAbsolute, join } from "node:path"
 import { OPENAPI_NAME } from "../config/schema.ts"
 import { buildLogger } from "../log/index.ts"
 import type { OpenApiSource } from "../config/types.ts"
-import { diagnostic } from "../shared/diagnostics/index.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 
 type Json = Record<string, unknown>
 
@@ -90,10 +90,9 @@ export function parseOpenApiFlag(text: string): { name: string; entry: OpenApiSo
   const equals = text.indexOf("=")
   const at = text.lastIndexOf("@")
   if (equals < 1 || at < equals + 2 || at === text.length - 1)
-    throw new Error(`--openapi must be <name>=<source>@<baseURL> (got ${q(text)})`)
+    throw new DiagnosticError("HAMUR_E1463", diagnostic("HAMUR_E1463", { text: q(text) }))
   const name = text.slice(0, equals)
-  if (!OPENAPI_NAME.test(name))
-    throw new Error(`typescript.openapi name ${q(name)} must be lower-case letters, digits and "-"`)
+  if (!OPENAPI_NAME.test(name)) throw new DiagnosticError("HAMUR_E1464", diagnostic("HAMUR_E1464", { name: q(name) }))
   return { name, entry: { source: text.slice(equals + 1, at), baseURL: text.slice(at + 1) } }
 }
 
@@ -105,8 +104,14 @@ function parseDocument(name: string, text: string, yaml: boolean, shown: string)
   try {
     return yaml ? Bun.YAML.parse(text) : JSON.parse(text)
   } catch (error) {
-    throw new Error(
-      `typescript.openapi.${name}: ${shown} is not valid ${yaml ? "YAML" : "JSON"}: ${error instanceof Error ? error.message : String(error)}`,
+    throw new DiagnosticError(
+      "HAMUR_E1465",
+      diagnostic("HAMUR_E1465", {
+        name,
+        shown,
+        format: yaml ? "YAML" : "JSON",
+        message: error instanceof Error ? error.message : String(error),
+      }),
     )
   }
 }
@@ -121,11 +126,13 @@ export async function fetchOpenApi(
     headers: { accept: "application/json, application/yaml" },
     signal: AbortSignal.timeout(30_000),
   }).catch((error) => {
-    throw new Error(
-      `typescript.openapi.${name}: GET ${source} failed: ${error instanceof Error ? error.message : String(error)}`,
+    throw new DiagnosticError(
+      "HAMUR_E1466",
+      diagnostic("HAMUR_E1466", { name, source, message: error instanceof Error ? error.message : String(error) }),
     )
   })
-  if (!response.ok) throw new Error(`typescript.openapi.${name}: GET ${source} answered ${response.status}`)
+  if (!response.ok)
+    throw new DiagnosticError("HAMUR_E1467", diagnostic("HAMUR_E1467", { name, source, status: response.status }))
   const yaml = /yaml|yml/i.test(response.headers.get("content-type") ?? "") || /\.ya?ml(\?|#|$)/i.test(source)
   return parseDocument(name, await response.text(), yaml, source)
 }
@@ -153,7 +160,8 @@ export async function readOpenApiDocuments(options: {
     const text = await Bun.file(file)
       .text()
       .catch(() => undefined)
-    if (text === undefined) throw new Error(`typescript.openapi.${name}: ${entry.source} not found`)
+    if (text === undefined)
+      throw new DiagnosticError("HAMUR_E1468", diagnostic("HAMUR_E1468", { name, source: entry.source }))
     documents.push([name, parseDocument(name, text, /\.ya?ml$/i.test(file), entry.source), entry])
   }
   return documents
@@ -307,18 +315,14 @@ class Converter {
 function checkVersion(name: string, document: Json): void {
   const version = document.openapi ?? document.swagger
   if (typeof version !== "string" || !VERSION.test(version))
-    throw new Error(
-      `typescript.openapi.${name}: openapi ${q(String(version))} is not supported; use an OpenAPI 3.0, 3.1 or 3.2 document`,
-    )
+    throw new DiagnosticError("HAMUR_E1469", diagnostic("HAMUR_E1469", { name, version: q(String(version)) }))
 }
 
 function checkRefs(name: string, node: unknown, pointer: string): void {
   if (Array.isArray(node)) return node.forEach((item, index) => checkRefs(name, item, `${pointer}/${index}`))
   if (!isObject(node)) return
   if (typeof node.$ref === "string" && !node.$ref.startsWith("#"))
-    throw new Error(
-      `typescript.openapi.${name}: remote $ref ${q(node.$ref)} at ${pointer} is not supported; bundle the document first`,
-    )
+    throw new DiagnosticError("HAMUR_E1470", diagnostic("HAMUR_E1470", { name, ref: q(node.$ref), pointer }))
   for (const [field, value] of Object.entries(node)) checkRefs(name, value, `${pointer}/${escapePointer(field)}`)
 }
 
@@ -349,7 +353,7 @@ export function openApiTypes(
   baseURL: string,
   warn: (message: string) => void = warnOpenApi,
 ): string {
-  if (!isObject(input)) throw new Error(`typescript.openapi.${name}: the document is not an object`)
+  if (!isObject(input)) throw new DiagnosticError("HAMUR_E1471", diagnostic("HAMUR_E1471", { name }))
   checkVersion(name, input)
   checkRefs(name, input, "#")
   const converter = new Converter(name, input, warn)

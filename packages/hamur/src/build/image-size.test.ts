@@ -90,13 +90,13 @@ test("iconSizes: sizes attribute per extension, any for svg, and the errors name
   expect(iconSizes(ico(16, 32), "ico", "app/favicon.ico")).toBe("16x16 32x32")
   expect(iconSizes(new TextEncoder().encode("<svg viewBox='0 0 1 1'/>"), "svg", "app/icon.svg")).toBe("any")
   expect(() => iconSizes(new Uint8Array(30), "png", "app/icon.png")).toThrow(
-    "app/icon.png: not a PNG file (no IHDR chunk)",
+    "app/icon.png: HAMUR_E1454 not a PNG file (no IHDR chunk)",
   )
   expect(() => iconSizes(new Uint8Array(3), "jpg", "app/icon.jpg")).toThrow(
-    "app/icon.jpg: not a JPEG file (no SOF marker)",
+    "app/icon.jpg: HAMUR_E1455 not a JPEG file (no SOF marker)",
   )
   expect(() => iconSizes(new Uint8Array(3), "ico", "app/favicon.ico")).toThrow(
-    "app/favicon.ico: not an ICO file (no image directory)",
+    "app/favicon.ico: HAMUR_E1456 not an ICO file (no image directory)",
   )
 })
 
@@ -107,13 +107,13 @@ test("imageSize: width and height per extension, and the errors name the file", 
     height: 7,
   })
   expect(() => imageSize(new Uint8Array(30), "png", "app/opengraph-image.png")).toThrow(
-    "app/opengraph-image.png: not a PNG file (no IHDR chunk)",
+    "app/opengraph-image.png: HAMUR_E1454 not a PNG file (no IHDR chunk)",
   )
   expect(() => imageSize(new Uint8Array(3), "gif", "app/opengraph-image.gif")).toThrow(
-    "app/opengraph-image.gif: not a GIF file (no header)",
+    "app/opengraph-image.gif: HAMUR_E1458 not a GIF file (no header)",
   )
   expect(() => imageSize(new Uint8Array(3), "jpeg", "app/opengraph-image.jpeg")).toThrow(
-    "app/opengraph-image.jpeg: not a JPEG file (no SOF marker)",
+    "app/opengraph-image.jpeg: HAMUR_E1455 not a JPEG file (no SOF marker)",
   )
 })
 
@@ -284,17 +284,23 @@ test("readImageMeta: an SVG falls back to the viewBox", () => {
 
 test("readImageMeta: errors name the file", () => {
   const none = new Uint8Array(40)
-  expect(() => readImageMeta(none, "png", "app/a.png")).toThrow("app/a.png: not a PNG file (no IHDR chunk)")
-  expect(() => readImageMeta(none, "jpg", "app/a.jpg")).toThrow("app/a.jpg: not a JPEG file (no SOF marker)")
-  expect(() => readImageMeta(none, "gif", "app/a.gif")).toThrow("app/a.gif: not a GIF file (no header)")
+  expect(() => readImageMeta(none, "png", "app/a.png")).toThrow("app/a.png: HAMUR_E1454 not a PNG file (no IHDR chunk)")
+  expect(() => readImageMeta(none, "jpg", "app/a.jpg")).toThrow(
+    "app/a.jpg: HAMUR_E1455 not a JPEG file (no SOF marker)",
+  )
+  expect(() => readImageMeta(none, "gif", "app/a.gif")).toThrow("app/a.gif: HAMUR_E1458 not a GIF file (no header)")
   expect(() => readImageMeta(none, "webp", "app/a.webp")).toThrow(
-    "app/a.webp: not a WebP file (no VP8, VP8L or VP8X chunk)",
+    "app/a.webp: HAMUR_E1459 not a WebP file (no VP8, VP8L or VP8X chunk)",
   )
-  expect(() => readImageMeta(none, "avif", "app/a.avif")).toThrow("app/a.avif: not an AVIF file (no ispe box)")
-  expect(() => readImageMeta(none, "svg", "app/a.svg")).toThrow("app/a.svg: not an SVG file (no <svg> element)")
+  expect(() => readImageMeta(none, "avif", "app/a.avif")).toThrow(
+    "app/a.avif: HAMUR_E1460 not an AVIF file (no ispe box)",
+  )
+  expect(() => readImageMeta(none, "svg", "app/a.svg")).toThrow(
+    "app/a.svg: HAMUR_E1457 not an SVG file (no <svg> element)",
+  )
   expect(() => readImageMeta(new TextEncoder().encode('<svg width="100%"></svg>'), "svg", "app/a.svg")).toThrow(
-    "app/a.svg: SVG has no size in pixels and no viewBox",
+    "app/a.svg: HAMUR_E1461 SVG has no size in pixels and no viewBox",
   )
-  expect(() => readImageMeta(none, "bmp", "app/a.bmp")).toThrow("app/a.bmp: no size reader for .bmp")
-  expect(() => readImageMeta(none, "png")).toThrow("image: not a PNG file (no IHDR chunk)")
+  expect(() => readImageMeta(none, "bmp", "app/a.bmp")).toThrow("app/a.bmp: HAMUR_E1462 no size reader for .bmp")
+  expect(() => readImageMeta(none, "png")).toThrow("image: HAMUR_E1454 not a PNG file (no IHDR chunk)")
 })

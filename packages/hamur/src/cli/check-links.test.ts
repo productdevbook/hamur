@@ -46,7 +46,7 @@ test("hamur build --check-links reports a broken link in the core's format and f
   expect(built.code).toBe(1)
   expect(built.all).toContain("link checker: 1 finding on 1 page")
   expect(built.all).toContain("error    broken            link to /missing answers 404")
-  expect(built.all).toContain("link checker found 1 error (prerender.failOnError)")
+  expect(built.all).toContain("HAMUR_E1435 link checker found 1 error (prerender.failOnError)")
 })
 
 test("the check pass writes no page into .output/public", async () => {

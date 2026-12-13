@@ -180,7 +180,7 @@ function assertMiddlewareCalled(
       imports.some((statement) => match.index >= statement.start && match.index < statement.end)
     )
       continue
-    throw new DiagnosticError("HAMUR_E1418", diagnostic("HAMUR_E1418", {}), {
+    throw new DiagnosticError("HAMUR_E1416", diagnostic("HAMUR_E1416", {}), {
       at: `${file}:${lineOf(source, match.index)}`,
     })
   }
@@ -237,8 +237,8 @@ function rewriteHelpers(source: string, target: BuildTarget, jsx: boolean, file:
   const hidden = reexported(source, masked, found)
   if (hidden.length) {
     throw new DiagnosticError(
-      "HAMUR_E1419",
-      diagnostic("HAMUR_E1419", {
+      "HAMUR_E1417",
+      diagnostic("HAMUR_E1417", {
         file,
         names: hidden.join(", "),
         pronoun: hidden.length > 1 ? "them" : "it",
@@ -265,7 +265,7 @@ function rewriteHelpers(source: string, target: BuildTarget, jsx: boolean, file:
     if (helper === "defineMiddleware") {
       const part = target === "client" ? serverMember(masked, call) : undefined
       if (typeof part === "string")
-        throw new DiagnosticError("HAMUR_E1420", diagnostic("HAMUR_E1420", { part }), {
+        throw new DiagnosticError("HAMUR_E1418", diagnostic("HAMUR_E1418", { part }), {
           at: `${file}:${lineOf(source, call.start)}`,
         })
       if (!part) continue
@@ -296,7 +296,7 @@ export function rewritePackageMiddleware(source: string, file: string, jsx: bool
   const check = middlewareFileCheck(source, jsx)
   if (check === false) return undefined
   if (typeof check === "number") {
-    throw new DiagnosticError("HAMUR_E1421", diagnostic("HAMUR_E1421", {}), { at: `${file}:${lineOf(source, check)}` })
+    throw new DiagnosticError("HAMUR_E1419", diagnostic("HAMUR_E1419", {}), { at: `${file}:${lineOf(source, check)}` })
   }
   return rewriteCallSites(source, "client", jsx, file)
 }

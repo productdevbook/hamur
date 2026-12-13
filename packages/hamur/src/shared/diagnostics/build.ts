@@ -2738,38 +2738,26 @@ export const DIAGNOSTICS = {
     fix: "Rename or remove one of the paths.",
   },
   HAMUR_E1414: {
-    title: "A prerendered file would be written outside the output",
-    message: "cannot write {name} outside the output",
-    cause: "A path the build writes resolves outside the output folder.",
-    fix: "Rename the path so it stays inside the output.",
-  },
-  HAMUR_E1415: {
     title: "A prerendered page has no payload script",
     message: "the prerendered page has no {id} script",
     cause:
       "A page the build rendered holds no script with the payload of the app, so the browser could not hydrate it.",
     fix: "Do not drop the payload script from the document in a hook.",
   },
-  HAMUR_E1416: {
+  HAMUR_E1415: {
     title: "prerender.cacheKey returns something other than a string",
     message: "prerender.cacheKey must return a string or undefined (got {got})",
     cause: "The `prerender.cacheKey` function returned a value that is neither a string nor `undefined`.",
     fix: "Return a string, or `undefined` for no key.",
   },
-  HAMUR_E1417: {
-    title: "The inputs() listing answered with an error",
-    message: "inputs() answered {status}",
-    cause: "The request that lists the inputs of a function for the prerender did not answer with a list.",
-    fix: "Fix the function's `inputs` so the request succeeds.",
-  },
-  HAMUR_E1418: {
+  HAMUR_E1416: {
     title: "defineMiddleware is used without being called in client code",
     message: "defineMiddleware in client code is used without being called; move server code into server/utils",
     cause:
       "A file the client build reads references `defineMiddleware` without calling it, so the build cannot drop the server half.",
     fix: "Call `defineMiddleware({ server, client })`.",
   },
-  HAMUR_E1419: {
+  HAMUR_E1417: {
     title: "A module re-exports a helper of hamur/app",
     message:
       '{file} exports {names} of "hamur/app" again, so the build cannot rewrite the calls in the modules that import it; import {pronoun} from "hamur/app" where {verb} called',
@@ -2777,13 +2765,13 @@ export const DIAGNOSTICS = {
       "A module re-exports a helper of `hamur/app` that the build rewrites at its call sites, which it can only do where the helper is imported from `hamur/app`.",
     fix: "Import the helper from `hamur/app` in each module that calls it.",
   },
-  HAMUR_E1420: {
+  HAMUR_E1418: {
     title: "defineMiddleware in client code holds server code",
     message: "defineMiddleware in client code: {part}; move server code into server/utils",
     cause: "A call of `defineMiddleware` in code the client build reads has a `server` part the build cannot drop.",
     fix: "Move the server code into `server/utils` and call it from the `server` part.",
   },
-  HAMUR_E1421: {
+  HAMUR_E1419: {
     title: "A package module that defines function middleware holds other code",
     message:
       "a package module that client code imports and that defines function middleware may hold only imports and `export const <name> = defineMiddleware({{ server, client }})`; move server code into server/utils",
@@ -2791,95 +2779,322 @@ export const DIAGNOSTICS = {
       "A module of a package that client code imports defines function middleware and also holds other statements, which the client build would carry along.",
     fix: "Move the server code into `server/utils`, and keep only imports and `defineMiddleware` exports in the module.",
   },
-  HAMUR_E1422: {
+  HAMUR_E1420: {
     title: "An import has a query and a type attribute",
     message: "use either ?{name} or with {{ type }}, not both",
     cause: "An import names a query such as `?raw` and also an import attribute `with { type }`.",
     fix: "Use one of the two.",
   },
-  HAMUR_E1423: {
+  HAMUR_E1421: {
     title: "The adapter has no svgComponent",
     message: "{adapter} has no svgComponent; import {specifier} for its URL",
     cause: "An SVG is imported with `?component`, and the app's adapter cannot turn an SVG file into a component.",
     fix: "Import the file without `?component` for its URL.",
   },
-  HAMUR_E1424: {
+  HAMUR_E1422: {
     title: "An import has a query Hamur does not know",
     message: "{path}: unknown query ?{query} ({list})",
     cause: "An import ends in a `?query` that no Hamur loader takes.",
     fix: "Use one of the queries the message lists, or remove it.",
   },
-  HAMUR_E1425: {
+  HAMUR_E1423: {
     title: "A file is imported with two types",
     message: '{shown} is imported with type "{first}" and type "{second}"; Bun 1.4.4 loads a file once per build',
     cause: "One file is imported twice with different `type` attributes, and the bundler loads a file once per build.",
     fix: "Import it with one type everywhere.",
   },
-  HAMUR_E1426: {
+  HAMUR_E1424: {
     title: "Bun.Image could not decode a file",
     message: "Bun.Image could not decode the file{code}",
     cause: "An image file could not be read to make its placeholder.",
     fix: "Check that the file is a valid image.",
   },
-  HAMUR_E1427: {
+  HAMUR_E1425: {
     title: "A stylesheet needs the css module",
     message: '{language} needs the @hamur/css module: install @hamur/css and {library} and add "@hamur/css" to modules',
     cause: "A `.scss`, `.sass`, `.less` or `.styl` file is imported and the app does not use `@hamur/css`.",
     fix: 'Install `@hamur/css` and the preprocessor and add `"@hamur/css"` to `modules`.',
   },
-  HAMUR_E1428: {
+  HAMUR_E1426: {
     title: "A file has no loader",
     message: "{path} has no loader; add {extension} to build.assetsInclude for its URL, or import it with ?raw or ?url",
     cause: "A file with an extension that no loader takes is imported without a query.",
     fix: "Add the extension to `build.assetsInclude`, or import it with `?raw` or `?url`.",
   },
-  HAMUR_E1429: {
+  HAMUR_E1427: {
     title: "The client bundle imports a sqlite database",
     message:
       '{specifier} cannot be imported with {{ type: "sqlite" }} in code the client bundle reaches; the "sqlite" loader needs target "bun", so open the database in server code',
     cause: 'Code the client bundle reaches imports a file with `type: "sqlite"`, which only the Bun target loads.',
     fix: "Open the database in server code.",
   },
-  HAMUR_E1430: {
+  HAMUR_E1428: {
     title: "composes is used outside a single-class rule",
     message: "composes is allowed only in a rule whose selector is one class, such as .a {{ composes: b }}",
     cause: "A CSS module uses `composes` in a rule whose selector is not a single class.",
     fix: "Move `composes` to a rule with one class selector.",
   },
-  HAMUR_E1431: {
+  HAMUR_E1429: {
     title: "composes from names a package or absolute path",
     message: 'composes {local} from {from} needs a relative path such as "./other.module.css"',
     cause: "A `composes … from` of a CSS module names a path that does not start with `./` or `../`.",
     fix: "Write a relative path.",
   },
-  HAMUR_E1432: {
+  HAMUR_E1430: {
     title: "MDX is imported and the compiler is missing",
     message: "{shown} is MDX; it needs {peer} in the app. Install it with: bun add -d {peer}@{range}",
     cause: "An `.mdx` file is imported and the app has no MDX compiler installed.",
     fix: "Install the package the message names.",
   },
-  HAMUR_E1433: {
+  HAMUR_E1431: {
     title: "A highlight language is not a tokenizer language",
     message: "markdown.highlight.{key}[{index}] {entry} is not a tokenizer language (have: {have})",
     cause: "An entry of `markdown.highlight.langs` or `excludeLangs` names a language no tokenizer provides.",
     fix: "Use a language the message lists, or add a tokenizer.",
   },
-  HAMUR_E1434: {
+  HAMUR_E1432: {
     title: "A Markdown page names an image that does not exist",
     message: "image {src} not found",
     cause: "A Markdown page references an image whose file does not exist.",
     fix: "Fix the path or add the file.",
   },
-  HAMUR_E1435: {
+  HAMUR_E1433: {
     title: "The reroute file exports load",
     message: "{shown} exports load; it exports input and output only",
     cause: "The reroute file exports `load`, which it may not.",
     fix: "Export `input` and `output` only.",
   },
-  HAMUR_E1436: {
+  HAMUR_E1434: {
     title: "The reroute file exports neither input nor output",
     message: "{shown} exports neither input nor output",
     cause: "The reroute file exports nothing the build can use.",
     fix: "Export `input`, `output` or both.",
+  },
+  HAMUR_E1435: {
+    title: "The link checker found broken links",
+    message: "link checker found {count} error{plural} (prerender.failOnError)",
+    cause:
+      "`prerender.failOnError` is set and the link checker found links in prerendered pages that lead nowhere. The warning above the error lists them.",
+    fix: "Fix the links the warning lists, or set `prerender.failOnError` to false.",
+  },
+  HAMUR_E1436: {
+    title: "An insights file is not JSON",
+    message: "--insights {file} is not JSON",
+    cause: "The file given with `--insights` could not be parsed as JSON.",
+    fix: "Pass a file of client chunk reports as JSON.",
+  },
+  HAMUR_E1437: {
+    title: "An insights file holds no list of reports",
+    message: '--insights {file} must hold an array of client reports or {{ "reports": [...] }}',
+    cause: "The JSON of the `--insights` file is neither an array nor an object with a `reports` array.",
+    fix: 'Write the file as an array of reports, or as `{ "reports": [...] }`.',
+  },
+  HAMUR_E1438: {
+    title: "build.clientBundle cannot bundle a worker URL",
+    message:
+      "build.clientBundle {mode} cannot bundle the worker {shown}: a worker URL loads a script file of its own; import it with ?worker&inline",
+    cause: "The app builds one client bundle and a `new Worker(new URL(…))` loads a script of its own.",
+    fix: "Import the worker with `?worker&inline`, or set `build.clientBundle` to `chunks`.",
+  },
+  HAMUR_E1439: {
+    title: "build.clientBundle cannot build islands",
+    message: "build.clientBundle {mode} cannot build islands: each island is a chunk its page loads by itself",
+    cause:
+      "The app has islands and builds the client as one bundle, but each island is a chunk that its page loads by itself.",
+    fix: "Set `build.clientBundle` to `chunks`.",
+  },
+  HAMUR_E1440: {
+    title: "The client entry imports CSS",
+    message: "The client entry imports {dependency} through {importer}; import CSS from a plugin, layout or page.",
+    cause: "A module the client entry imports pulls in a stylesheet, which the build cannot attach to a page.",
+    fix: "Import the CSS from a plugin, a layout or a page.",
+  },
+  HAMUR_E1441: {
+    title: "A build:client:config hook sets modulePreload",
+    message: "build:client:config set modulePreload; Hamur preloads client chunks itself.",
+    cause: "A `build:client:config` hook returned a config with `modulePreload` set, which would preload chunks twice.",
+    fix: "Remove `modulePreload` from the config the hook returns.",
+  },
+  HAMUR_E1442: {
+    title: "A virtual module id lacks the prefix",
+    message: 'Virtual module ids start with "{prefix}": got "{id}"',
+    cause: "A module registered a virtual module whose id does not start with the prefix of virtual ids.",
+    fix: "Start the id with the prefix the message names.",
+  },
+  HAMUR_E1443: {
+    title: "A virtual module id has an empty or dot segment",
+    message: 'A virtual module id has no empty, "." or ".." segment: got "{id}"',
+    cause: "A virtual module id holds an empty, `.` or `..` segment between its slashes.",
+    fix: "Write the id without those segments.",
+  },
+  HAMUR_E1444: {
+    title: "hamur package finds no valid package.json",
+    message: "{file} is missing or is not valid JSON",
+    cause: "The folder `hamur package` builds has no `package.json`, or it does not parse.",
+    fix: "Run the command in a package folder, and fix the JSON.",
+  },
+  HAMUR_E1445: {
+    title: "The typescript package has no tsc binary",
+    message: "typescript in {path} has no tsc binary",
+    cause: "The `typescript` package `hamur package` found has no `bin.tsc` entry in its manifest.",
+    fix: "Reinstall `typescript`.",
+  },
+  HAMUR_E1446: {
+    title: "hamur package finds no src/lib folder",
+    message: "src/lib does not exist; hamur package builds src/lib/**",
+    cause: "`hamur package` builds the files under `src/lib`, and the folder does not exist.",
+    fix: "Create `src/lib` and put the package's source there.",
+  },
+  HAMUR_E1447: {
+    title: "hamur package finds no files in src/lib",
+    message: "src/lib has no files; hamur package builds src/lib/**",
+    cause: "`src/lib` exists and holds no source files.",
+    fix: "Add the package's source files to `src/lib`.",
+  },
+  HAMUR_E1448: {
+    title: "A library the package ships is not a peer dependency",
+    message: 'package.json needs "{library}" in peerDependencies; dist/ holds .{library} files',
+    cause:
+      "`src/lib` holds `.vue` or `.svelte` files and `package.json` does not list the library as a peer dependency.",
+    fix: "Add the library to `peerDependencies`.",
+  },
+  HAMUR_E1449: {
+    title: "A WebAssembly module imports something that does not resolve",
+    message: "{file} imports {specifier}, which does not resolve from {dir}/",
+    cause: "A `.wasm` file imports a module name that no file or package in the app answers to.",
+    fix: "Install the package, or add the file the import names.",
+  },
+  HAMUR_E1450: {
+    title: "A WebAssembly file is imported as a default",
+    message: "{path} has no default export; import its exports by name, or use ?init or ?module",
+    cause: "A file imports a `.wasm` file with a default import, which the module has none of.",
+    fix: "Import the exports by name, or use `?init` or `?module`.",
+  },
+  HAMUR_E1451: {
+    title: "A worker is created as a classic worker",
+    message:
+      "a classic worker is not supported; Hamur builds module workers, which every browser of the import-map baseline runs",
+    cause: 'A `new Worker(…, { type: "classic" })` asks for a classic worker, which the build does not make.',
+    fix: 'Remove `type: "classic"`; the worker is built as a module worker.',
+  },
+  HAMUR_E1452: {
+    title: "A worker imports CSS",
+    message: "{file} imports {sheet}; {kind} has no document to style",
+    cause: "A worker or service worker imports a stylesheet, and no document in a worker could use it.",
+    fix: "Remove the CSS import from the worker.",
+  },
+  HAMUR_E1453: {
+    title: "Workers create each other in a cycle",
+    message: "Worker cycle: {cycle}",
+    cause: "A worker file creates a worker that creates the first one again.",
+    fix: "Break the cycle so a worker does not create its creator.",
+  },
+  HAMUR_E1454: {
+    title: "A file is not a PNG",
+    message: "not a PNG file (no IHDR chunk)",
+    cause: "A file with a `.png` name holds no PNG header chunk.",
+    fix: "Replace it with a valid PNG.",
+  },
+  HAMUR_E1455: {
+    title: "A file is not a JPEG",
+    message: "not a JPEG file (no SOF marker)",
+    cause: "A file with a `.jpg` or `.jpeg` name holds no JPEG frame marker.",
+    fix: "Replace it with a valid JPEG.",
+  },
+  HAMUR_E1456: {
+    title: "A file is not an ICO",
+    message: "not an ICO file (no image directory)",
+    cause: "A file with an `.ico` name holds no icon directory.",
+    fix: "Replace it with a valid ICO.",
+  },
+  HAMUR_E1457: {
+    title: "A file is not an SVG",
+    message: "not an SVG file (no <svg> element)",
+    cause: "A file with an `.svg` name holds no `<svg>` element.",
+    fix: "Replace it with a valid SVG.",
+  },
+  HAMUR_E1458: {
+    title: "A file is not a GIF",
+    message: "not a GIF file (no header)",
+    cause: "A file with a `.gif` name holds no GIF header.",
+    fix: "Replace it with a valid GIF.",
+  },
+  HAMUR_E1459: {
+    title: "A file is not a WebP",
+    message: "not a WebP file (no VP8, VP8L or VP8X chunk)",
+    cause: "A file with a `.webp` name holds no WebP image chunk.",
+    fix: "Replace it with a valid WebP.",
+  },
+  HAMUR_E1460: {
+    title: "A file is not an AVIF",
+    message: "not an AVIF file (no ispe box)",
+    cause: "A file with an `.avif` name holds no image spatial extents box.",
+    fix: "Replace it with a valid AVIF.",
+  },
+  HAMUR_E1461: {
+    title: "An SVG has no size",
+    message: "SVG has no size in pixels and no viewBox",
+    cause: "The SVG has neither a `width` and `height` in pixels nor a `viewBox`, so its size cannot be read.",
+    fix: "Add a `viewBox` or a width and height to the SVG.",
+  },
+  HAMUR_E1462: {
+    title: "No size reader exists for an image type",
+    message: "no size reader for .{extension}",
+    cause: "The build needs the size of an image whose file type it cannot read.",
+    fix: "Use a PNG, JPEG, GIF, WebP, AVIF, ICO or SVG file.",
+  },
+  HAMUR_E1463: {
+    title: "--openapi is not name=source@baseURL",
+    message: "--openapi must be <name>=<source>@<baseURL> (got {text})",
+    cause: "The value of `--openapi` does not have the form `name=source@baseURL`.",
+    fix: "Write the value as `name=source@baseURL`.",
+  },
+  HAMUR_E1464: {
+    title: "A typescript.openapi name is not a lower-case name",
+    message: 'typescript.openapi name {name} must be lower-case letters, digits and "-"',
+    cause: "The name of an OpenAPI document holds characters other than lower-case letters, digits and `-`.",
+    fix: "Rename it.",
+  },
+  HAMUR_E1465: {
+    title: "An OpenAPI document is not valid JSON or YAML",
+    message: "typescript.openapi.{name}: {shown} is not valid {format}: {message}",
+    cause: "The document of `typescript.openapi` does not parse.",
+    fix: "Fix the syntax error the message ends with.",
+  },
+  HAMUR_E1466: {
+    title: "An OpenAPI document cannot be fetched",
+    message: "typescript.openapi.{name}: GET {source} failed: {message}",
+    cause: "The request for a document of `typescript.openapi` failed before an answer.",
+    fix: "Check the URL and the network.",
+  },
+  HAMUR_E1467: {
+    title: "An OpenAPI document answers with an error",
+    message: "typescript.openapi.{name}: GET {source} answered {status}",
+    cause: "The server of a document of `typescript.openapi` answered with a status other than 2xx.",
+    fix: "Check the URL.",
+  },
+  HAMUR_E1468: {
+    title: "An OpenAPI file does not exist",
+    message: "typescript.openapi.{name}: {source} not found",
+    cause: "The file a document of `typescript.openapi` names does not exist.",
+    fix: "Fix the path.",
+  },
+  HAMUR_E1469: {
+    title: "An OpenAPI document has an unsupported version",
+    message: "typescript.openapi.{name}: openapi {version} is not supported; use an OpenAPI 3.0, 3.1 or 3.2 document",
+    cause: "The document's `openapi` field is missing or names a version Hamur does not read.",
+    fix: "Use an OpenAPI 3.0, 3.1 or 3.2 document.",
+  },
+  HAMUR_E1470: {
+    title: "An OpenAPI document has a remote $ref",
+    message: "typescript.openapi.{name}: remote $ref {ref} at {pointer} is not supported; bundle the document first",
+    cause: "The document holds a `$ref` to another file or URL.",
+    fix: "Bundle the document into one file first.",
+  },
+  HAMUR_E1471: {
+    title: "An OpenAPI document is not an object",
+    message: "typescript.openapi.{name}: the document is not an object",
+    cause: "The document parsed as something other than an object.",
+    fix: "Write the document as an OpenAPI object.",
   },
 } as const satisfies Record<string, DiagnosticRow>

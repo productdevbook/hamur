@@ -116,7 +116,7 @@ test("scopeCss reads composes of this file, of another file and of global, and r
 
 test("composes outside a rule of one class is an error", () => {
   expect(() => scope(".a .b { composes: c }")).toThrow(
-    "app/a.module.css: HAMUR_E1430 composes is allowed only in a rule whose selector is one class, such as .a { composes: b }",
+    "app/a.module.css: HAMUR_E1428 composes is allowed only in a rule whose selector is one class, such as .a { composes: b }",
   )
 })
 
@@ -188,6 +188,6 @@ test("composes from a package path fails the client build with a code", async ()
   })
   apps.push(app)
   await expect(buildClient(await createContext({ rootDir: app.root }))).rejects.toThrow(
-    'HAMUR_E1431 composes b from "pkg/other.module.css" needs a relative path',
+    'HAMUR_E1429 composes b from "pkg/other.module.css" needs a relative path',
   )
 }, 120_000)

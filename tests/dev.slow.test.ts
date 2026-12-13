@@ -1236,7 +1236,7 @@ test("an unknown import query is a build error in the terminal with the one list
     async () => output,
     (text) =>
       text.includes(
-        `app/pages/sized.ts: HAMUR_E1424 "../q.png?size": unknown query ?size (?raw, ?url, ?inline, ?worker, ?sharedworker; ?meta, ?placeholder, ?component for images; ?init, ?module for .wasm)`,
+        `app/pages/sized.ts: HAMUR_E1422 "../q.png?size": unknown query ?size (?raw, ?url, ?inline, ?worker, ?sharedworker; ?meta, ?placeholder, ?component for images; ?init, ?module for .wasm)`,
       ),
     "the build error",
   )
@@ -1258,7 +1258,7 @@ test("importing a .scss file that no plugin compiles is a build error in the ter
     async () => output,
     (text) =>
       text.includes(
-        `app/main.scss: HAMUR_E1427 Sass needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules`,
+        `app/main.scss: HAMUR_E1425 Sass needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules`,
       ),
     "the build error",
   )

@@ -1154,7 +1154,7 @@ async function prerenderRoutes(
       return true
     }
     const target = inside(publicDir, name)
-    if (!target) throw new DiagnosticError("HAMUR_E1414", diagnostic("HAMUR_E1414", { name }))
+    if (!target) throw new Error(`cannot write ${name} outside the output`)
     claim(name)
     await mkdir(dirname(target), { recursive: true })
     await Bun.write(target, typeof body === "function" ? await body() : body)
@@ -1256,7 +1256,7 @@ async function prerenderRoutes(
       const registration = hamur.manifest.registerSW
       const scripted = registration ? html.replace(`<script type="module" src="${registration}"`, "") : html
       if (!everything || !scripted.includes('<script type="module"')) return
-      throw new DiagnosticError("HAMUR_E1415", diagnostic("HAMUR_E1415", { id: payloadId(options.appId) }))
+      throw new DiagnosticError("HAMUR_E1414", diagnostic("HAMUR_E1414", { id: payloadId(options.appId) }))
     }
     const {
       route,
@@ -1580,7 +1580,7 @@ async function prerenderRoutes(
     } catch {}
     const key: unknown = keyOf({ path, params })
     if (key === undefined || typeof key === "string") return key
-    throw new DiagnosticError("HAMUR_E1416", diagnostic("HAMUR_E1416", { got: show(key) }))
+    throw new DiagnosticError("HAMUR_E1415", diagnostic("HAMUR_E1415", { got: show(key) }))
   }
 
   /** Copies the stored files of a path whose key and bundle are unchanged and crawls its stored links; false when it must render. */
@@ -1711,7 +1711,7 @@ async function prerenderRoutes(
             const listed = await call(fn.id, { [PRERENDER_INPUTS_HEADER]: "inputs" })
             const body = parse(answerText(listed), undefined, KEEP_PAYLOAD_TYPES) as { value?: unknown }
             if (new Headers(listed.headers).get("x-hamur-fn") !== "value" || !Array.isArray(body.value))
-              throw new DiagnosticError("HAMUR_E1417", diagnostic("HAMUR_E1417", { status: listed.status }))
+              throw new Error(`inputs() answered ${listed.status}`)
             for (const input of body.value) {
               try {
                 add(stringify(input, "input"))

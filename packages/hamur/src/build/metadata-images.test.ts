@@ -93,7 +93,9 @@ test("scan: app/, the pages folder and nested folders, with header size, type, a
 
 test("scan: a file that is not its extension's type names the file", async () => {
   const hamur = await project({ "app/pages/blog/opengraph-image.png": new Uint8Array(40) })
-  expect(() => scanMetadataImages(hamur)).toThrow("app/pages/blog/opengraph-image.png: not a PNG file (no IHDR chunk)")
+  expect(() => scanMetadataImages(hamur)).toThrow(
+    "app/pages/blog/opengraph-image.png: HAMUR_E1454 not a PNG file (no IHDR chunk)",
+  )
 })
 
 test("meta: the nearest folder wins per kind, and app/ is the last resort", async () => {

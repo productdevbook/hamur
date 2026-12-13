@@ -18,7 +18,6 @@ import { warnComputedImports } from "./dynamic-import.ts"
 import { envReadMessage, findEnvReads } from "./env-reads.ts"
 import {
   hashCssFiles,
-  MODULE_PRELOAD_ERROR,
   stableChunks,
   withGraph,
   withoutIdentifiers,
@@ -219,7 +218,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const islands = stylesOnly ? [] : islandChunkEntries(hamur)
   const once = !stylesOnly && bundlesOnce(hamur)
   const registration = stylesOnly || once ? [] : registrationEntries(hamur)
-  if (once && islands.length) throw new Error(islandsBundleError(hamur))
+  if (once && islands.length) throw islandsBundleError(hamur)
   const inline = once && options.build.clientBundle === "inline"
   const maps = clientSourcemap(options)
   const assetUrl = buildAssetUrl(hamur)
@@ -269,7 +268,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       ? plugin
       : chainPlugin(checks, plugin, { target: "client", dev: options.dev, rootDir: options.rootDir })
   config.plugins = [...(config.plugins ?? []).map(checked), preprocessorGuard(), loaderGuard(hamur), queryGuard(hamur)]
-  if (config.modulePreload !== false) throw new Error(MODULE_PRELOAD_ERROR)
+  if (config.modulePreload !== false) throw new DiagnosticError("HAMUR_E1441", diagnostic("HAMUR_E1441", {}))
   const output = await runBuild(
     once ? config : { ...config, minify: withoutIdentifiers(config.minify) },
     "client",
@@ -324,7 +323,11 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     return { output, manifest }
   }
   const cssError = entryCssError(output.metafile!, options.rootDir)
-  if (cssError) throw new Error(cssError)
+  if (cssError)
+    throw new DiagnosticError(
+      "HAMUR_E1440",
+      diagnostic("HAMUR_E1440", { dependency: cssError.dependency, importer: cssError.importer }),
+    )
   await dropEntryCss(output.metafile!, config.outdir!)
   const render = options.dev ? undefined : renderImportsOf(hamur, output.metafile!)
   const workers = await trace.step("client/workers", () =>

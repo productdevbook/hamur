@@ -772,6 +772,20 @@ test("a route that cannot be written is reported by name, and failOnError: false
   )
 })
 
+test("a route written after one below it is reported by name", async () => {
+  const files = {
+    "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+    "/api/hello": `export default () => ({ a: 1 });`,
+    "/api/hello/sub": `export default () => ({ b: 2 });`,
+  }
+  const seeds = `routes: ["/api/hello/sub", "/api/hello"], concurrency: 1`
+  const strict = await linked(files, `export default { framework: "fake", preset: "bun", prerender: { ${seeds} } };`)
+  await expect(build(await createContext({ rootDir: strict.root }))).rejects.toThrow(
+    "Prerender failed for 1 route:\n  /api/hello: " +
+      diagnostic("HAMUR_E1413", "cannot write api/hello because api/hello/sub is written below it"),
+  )
+})
+
 const mine = {
   "public/_redirects": "/legacy /about 301\n",
   "public/_headers": "/*\n  X-Mine: yes\n",
@@ -1013,7 +1027,7 @@ test("a page whose payload script a render:html hook removed fails with the payl
   )
   await expect(quietBuild(root)).rejects.toThrow(
     "Prerender failed for 1 route:\n  /: " +
-      diagnostic("HAMUR_E1415", "the prerendered page has no __hamur_payload script"),
+      diagnostic("HAMUR_E1414", "the prerendered page has no __hamur_payload script"),
   )
 })
 

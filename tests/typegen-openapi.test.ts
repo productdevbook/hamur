@@ -2,7 +2,12 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { fetchOpenApi, openApiTypes } from "../packages/hamur/src/build/typegen-openapi.ts"
+import {
+  fetchOpenApi,
+  openApiTypes,
+  parseOpenApiFlag,
+  readOpenApiDocuments,
+} from "../packages/hamur/src/build/typegen-openapi.ts"
 import { linkPackages } from "./utils/app.ts"
 import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 
@@ -164,7 +169,7 @@ describe("typescript.openapi", () => {
   test("--openapi needs name=source@baseURL", async () => {
     const result = await typegen("--openapi", "petstore")
     expect(result.code).toBe(1)
-    expect(result.stdout).toContain(`--openapi must be <name>=<source>@<baseURL> (got "petstore")`)
+    expect(result.stdout).toContain(`HAMUR_E1463 --openapi must be <name>=<source>@<baseURL> (got "petstore")`)
   }, 120_000)
 
   test("a URL not fetched yet warns once in a command that does not fetch, and writes no types", async () => {
@@ -193,7 +198,7 @@ describe("typescript.openapi", () => {
     expect(seen).toEqual([["https://petstore.test/openapi.yaml", "application/json, application/yaml"]])
     await expect(
       fetchOpenApi("petstore", "https://petstore.test/x", async () => new Response("", { status: 404 })),
-    ).rejects.toThrow("typescript.openapi.petstore: GET https://petstore.test/x answered 404")
+    ).rejects.toThrow("HAMUR_E1467 typescript.openapi.petstore: GET https://petstore.test/x answered 404")
   })
 })
 
@@ -235,13 +240,13 @@ describe("the document", () => {
         },
       }),
     ).toThrow(
-      `typescript.openapi.petstore: remote $ref "https://x.test/y.json#/Z" at #/paths/~1pets/get/responses/200/content/application~1json/schema is not supported; bundle the document first`,
+      `HAMUR_E1470 typescript.openapi.petstore: remote $ref "https://x.test/y.json#/Z" at #/paths/~1pets/get/responses/200/content/application~1json/schema is not supported; bundle the document first`,
     )
   })
 
   test("another version is an error", () => {
     expect(() => generate({ swagger: "2.0", paths: {} })).toThrow(
-      `typescript.openapi.petstore: openapi "2.0" is not supported; use an OpenAPI 3.0, 3.1 or 3.2 document`,
+      `HAMUR_E1469 typescript.openapi.petstore: openapi "2.0" is not supported; use an OpenAPI 3.0, 3.1 or 3.2 document`,
     )
   })
 
@@ -288,5 +293,37 @@ describe("the document", () => {
       },
     })
     expect(types).toContain(`"x-hamur-authorize": { action: "update"; resource: ["Document", "Folder"] }`)
+  })
+})
+
+describe("the errors of a document", () => {
+  test("a name that is not lower-case letters, digits and dashes is refused", () => {
+    expect(() => parseOpenApiFlag("Pet Store=api.json@http://localhost")).toThrow(
+      'HAMUR_E1464 typescript.openapi name "Pet Store" must be lower-case letters, digits and "-"',
+    )
+  })
+
+  test("a document that does not parse, a request that fails and a file that is missing are refused", async () => {
+    await expect(
+      fetchOpenApi("petstore", "https://petstore.test/x.json", async () => new Response("{")),
+    ).rejects.toThrow("HAMUR_E1465 typescript.openapi.petstore: https://petstore.test/x.json is not valid JSON:")
+    await expect(
+      fetchOpenApi("petstore", "https://petstore.test/x", async () => {
+        throw new Error("offline")
+      }),
+    ).rejects.toThrow("HAMUR_E1466 typescript.openapi.petstore: GET https://petstore.test/x failed: offline")
+    await expect(
+      readOpenApiDocuments({
+        rootDir: tmpdir(),
+        buildDir: tmpdir(),
+        typescript: { openapi: { petstore: { source: "none-such.json", baseURL: "http://localhost" } } },
+      }),
+    ).rejects.toThrow("HAMUR_E1468 typescript.openapi.petstore: none-such.json not found")
+  })
+
+  test("a document that is not an object is refused", () => {
+    expect(() => openApiTypes("petstore", 3, "http://localhost")).toThrow(
+      "HAMUR_E1471 typescript.openapi.petstore: the document is not an object",
+    )
   })
 })

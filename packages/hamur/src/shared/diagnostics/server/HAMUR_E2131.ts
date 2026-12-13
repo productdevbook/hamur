@@ -1,0 +1,4 @@
+export const HAMUR_E2131 = {
+  code: "HAMUR_E2131",
+  message: "pipeline() argument {index} must be a stage, a function of (request, ctx, next) (got {got})",
+} as const
