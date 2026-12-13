@@ -6,13 +6,18 @@ import type {
   ConfigInput,
   ConfigResolved,
   CSP_MODES,
+  DEBUG_CONFIG,
   DEV_SERVER_CONFIG,
   EXPERIMENTAL_CONFIG,
   LOCALS_CONVENTIONS,
   PRERENDER_CONFIG,
+  REACT_CONFIG,
+  SERVICE_WORKER_CONFIG,
+  SKEW_PROTECTION_CONFIG,
   SOURCEMAP_MODES,
   SERVER_CONFIG,
   SRI_ALGORITHMS,
+  TYPESCRIPT_CONFIG,
 } from "./schema.ts"
 import type { HamurContext, HamurHooks } from "../build/context.ts"
 import type { HamurModule } from "../kit/module.ts"
@@ -452,24 +457,19 @@ export interface HamurConfig extends ModuleOptionsConfig {
   /** The app id, default `"hamur"`: the prefix of the payload script, the default `app.rootId`, the `window` globals, the `sessionStorage` keys, the history key fields and the chunk specifiers, so several apps share one page. */
   appId?: string
   /** `@hamur/adapter-react` only: `strictMode` (default `true`) wraps the app root in `StrictMode` in `hamur dev` and does nothing in a build; `identifierPrefix` is the `useId()` prefix of the server render and of the app root. */
-  react?: { strictMode?: boolean; identifierPrefix?: string }
+  react?: ConfigInput<typeof REACT_CONFIG>
   /** The Markdown AST options read by every caller of `parseMarkdown`; each key's default applies at parse. */
   markdown?: MarkdownOptions
   /** `register` (default `true`) makes the client register `app/sw.ts` after hydration; `dev` (default `false`) builds and registers it under `hamur dev`; `generate` (default `false`) makes Hamur write `sw.js` without `app/sw.ts`: `"precache"` is `precache()` of `#hamur/service-worker`, `"unregister"` removes an installed worker. */
-  serviceWorker?: { register?: boolean; dev?: boolean; generate?: false | "precache" | "unregister" }
+  serviceWorker?: ConfigInput<typeof SERVICE_WORKER_CONFIG>
   /** `keep` (default `0`, an integer from 0 to 10) copies the client files of the last `keep` earlier builds, saved in `<cacheDir>/skew/`, into the output, so a tab of such a build still loads its lazy chunks after a deploy. */
-  skewProtection?: { keep?: number }
+  skewProtection?: ConfigInput<typeof SKEW_PROTECTION_CONFIG>
   /** `strict` (default `true`) and `tsConfig` go into the `compilerOptions` of every generated tsconfig; `typedPaths: false` keeps `Link to`, `navigate()` and `redirect()` targets typed `string`. `openapi` types `$fetch` calls to an external API from its OpenAPI document, which `hamur typegen` alone fetches. */
-  typescript?: {
-    strict?: boolean
-    tsConfig?: Record<string, unknown>
-    typedPaths?: boolean
-    openapi?: Record<string, OpenApiSource>
-  }
+  typescript?: ConfigInput<typeof TYPESCRIPT_CONFIG>
   /** The level of the build logger; `--log-level` and `HAMUR_LOG_LEVEL` win over it. The app's logger is `server.logLevel`. */
   logLevel?: LogLevel | "silent"
   /** `[hamur]` lines about the build at `info`: each hook call with its time, each written template, the option keys each module's `setup` changed; `true` is all three, as `--debug` is. */
-  debug?: boolean | { hooks?: boolean; templates?: boolean; modules?: boolean }
+  debug?: boolean | ConfigInput<typeof DEBUG_CONFIG>
 }
 
 /** `server.csp` as the resolved config holds it. */
@@ -537,18 +537,13 @@ export interface ResolvedConfig {
   experimental: ConfigResolved<typeof EXPERIMENTAL_CONFIG>
   future: Required<HamurFutureFlags>
   appId: string
-  react: { strictMode: boolean; identifierPrefix?: string }
+  react: ConfigResolved<typeof REACT_CONFIG>
   markdown: MarkdownOptions
-  serviceWorker: { register: boolean; dev: boolean; generate: false | "precache" | "unregister" }
-  skewProtection: { keep: number }
-  typescript: {
-    strict: boolean
-    tsConfig?: Record<string, unknown>
-    typedPaths: boolean
-    openapi: Record<string, OpenApiSource>
-  }
+  serviceWorker: ConfigResolved<typeof SERVICE_WORKER_CONFIG>
+  skewProtection: ConfigResolved<typeof SKEW_PROTECTION_CONFIG>
+  typescript: ConfigResolved<typeof TYPESCRIPT_CONFIG>
   logLevel: LogLevel | "silent"
-  debug: { hooks: boolean; templates: boolean; modules: boolean }
+  debug: ConfigResolved<typeof DEBUG_CONFIG>
   /** The rc files read, project rc first, for `hamur info`. */
   rcFiles: string[]
   /** The app's config file that was loaded (`--config` or the first `hamur.config.*`), `null` without one. */

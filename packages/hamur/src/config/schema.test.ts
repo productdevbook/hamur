@@ -3,12 +3,18 @@ import { HTML_LIMITED_BOTS } from "../shared/bots.ts"
 import {
   APP_CONFIG,
   BUILD_CONFIG,
+  closedSectionProblems,
+  DEBUG_CONFIG,
   DEV_SERVER_CONFIG,
   EXPERIMENTAL_CONFIG,
   PRERENDER_CONFIG,
+  REACT_CONFIG,
   SERVER_CONFIG,
+  SERVICE_WORKER_CONFIG,
+  SKEW_PROTECTION_CONFIG,
   sectionDefaults,
   sectionProblems,
+  TYPESCRIPT_CONFIG,
 } from "./schema.ts"
 
 test("each call gets its own copy of the defaults", () => {
@@ -150,5 +156,43 @@ test("experimental.islandLibraries reads the framework from the whole config", (
   expect(problems).toEqual([
     "experimental.islandLibraries lists react, which is the framework; its islands are the files of app/islands/ outside the library folders",
     'experimental.mcp must be a boolean (got "yes")',
+  ])
+})
+
+test("the react, typescript, serviceWorker, skewProtection and debug defaults", () => {
+  expect(sectionDefaults(REACT_CONFIG)).toEqual({ strictMode: true })
+  expect(sectionDefaults(TYPESCRIPT_CONFIG)).toEqual({ strict: true, typedPaths: true, openapi: {} })
+  expect(sectionDefaults(SERVICE_WORKER_CONFIG)).toEqual({ register: true, dev: false, generate: false })
+  expect(sectionDefaults(SKEW_PROTECTION_CONFIG)).toEqual({ keep: 0 })
+  expect(sectionDefaults(DEBUG_CONFIG)).toEqual({ hooks: false, templates: false, modules: false })
+})
+
+test("a closed section reports a value that is not an object and then each key it does not declare", () => {
+  const problems: string[] = []
+  closedSectionProblems("react", REACT_CONFIG, 1, {}, problems)
+  const react = { identifierPrefix: 1, rootOptions: {}, strictMode: "yes" }
+  closedSectionProblems("react", REACT_CONFIG, react, { react }, problems)
+  closedSectionProblems("debug", DEBUG_CONFIG, undefined, {}, problems)
+  expect(problems).toEqual([
+    "react must be an object (got 1)",
+    "react.rootOptions is not an option",
+    'react.strictMode must be a boolean (got "yes")',
+    "react.identifierPrefix must be a string (got 1)",
+  ])
+})
+
+test("skewProtection.keep reads app.buildAssetsDir from the whole config", () => {
+  const skewProtection = { keep: 1 }
+  const problems: string[] = []
+  sectionProblems("skewProtection", SKEW_PROTECTION_CONFIG, skewProtection, { skewProtection }, problems)
+  sectionProblems(
+    "skewProtection",
+    SKEW_PROTECTION_CONFIG,
+    skewProtection,
+    { app: { buildAssetsDir: "/" }, skewProtection },
+    problems,
+  )
+  expect(problems).toEqual([
+    'skewProtection.keep needs an app.buildAssetsDir below the root, such as "/_hamur/" (got "/")',
   ])
 })

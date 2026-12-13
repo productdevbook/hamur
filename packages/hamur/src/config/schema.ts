@@ -50,6 +50,7 @@ import type {
   ImportProtectionConfig,
   LogOtlpConfig,
   MetricsConfig,
+  OpenApiSource,
   OtlpConfig,
   PubsubConfig,
   RequestLogConfig,
@@ -146,6 +147,21 @@ export function sectionProblems(
   if (!isObject(value)) return
   for (const [name, entry] of Object.entries(section))
     if (value[name] !== undefined) entry.check?.(value[name], `${path}.${name}`, problems, config)
+}
+
+/** As `sectionProblems`, after the problems of a value that is not an object and of each key `section` does not declare. */
+export function closedSectionProblems(
+  path: string,
+  section: Section,
+  value: unknown,
+  config: Readonly<Record<string, unknown>>,
+  problems: string[],
+): void {
+  if (value === undefined) return
+  if (!isObject(value)) return void problems.push(`${path} must be an object (got ${show(value)})`)
+  for (const name of Object.keys(value))
+    if (!Object.hasOwn(section, name)) problems.push(`${path}.${name} is not an option`)
+  sectionProblems(path, section, value, config, problems)
 }
 
 const LINK_PROTOCOL = /^[a-z][a-z\d+.-]*$/
@@ -1946,4 +1962,94 @@ export const EXPERIMENTAL_CONFIG = {
   }),
   runtimeBaseURL: /* @__PURE__ */ flag(false),
   mcp: /* @__PURE__ */ flag(false),
+} as const
+
+/** The `react` section. */
+export const REACT_CONFIG = {
+  strictMode: /* @__PURE__ */ flag(true),
+  identifierPrefix: /* @__PURE__ */ key<string>({
+    optional: true,
+    check(value, path, problems) {
+      if (typeof value !== "string") problems.push(`${path} must be a string (got ${show(value)})`)
+    },
+  }),
+} as const
+
+export const OPENAPI_NAME = /^[a-z][a-z0-9-]*$/
+const URL_SCHEME = /^[a-z][a-z\d+.-]+:/i
+
+/** The `typescript` section. */
+export const TYPESCRIPT_CONFIG = {
+  strict: /* @__PURE__ */ flag(true),
+  typedPaths: /* @__PURE__ */ flag(true),
+  tsConfig: /* @__PURE__ */ key<Record<string, unknown>>({
+    optional: true,
+    check(value, path, problems) {
+      if (!isObject(value)) problems.push(`${path} must be an object (got ${show(value)})`)
+    },
+  }),
+  /** Each entry has a lower-case name, a file path or `https:` URL as `source` and an absolute `http(s)` `baseURL`. */
+  openapi: /* @__PURE__ */ key<Record<string, OpenApiSource>>({
+    default: {},
+    check(value, path, problems) {
+      if (!isObject(value)) return void problems.push(`${path} must be an object (got ${show(value)})`)
+      for (const [name, entry] of Object.entries(value)) {
+        if (!OPENAPI_NAME.test(name)) {
+          problems.push(`${path} name ${JSON.stringify(name)} must be lower-case letters, digits and "-"`)
+          continue
+        }
+        const at = `${path}.${name}`
+        if (!isObject(entry)) {
+          problems.push(`${at} must be an object with source and baseURL (got ${show(entry)})`)
+          continue
+        }
+        for (const option of Object.keys(entry))
+          if (!["source", "baseURL"].includes(option)) problems.push(`${at}.${option} is not an option`)
+        const { source, baseURL } = entry
+        if (typeof source !== "string" || !source || (URL_SCHEME.test(source) && !source.startsWith("https://")))
+          problems.push(`${at}.source must be a file path or an https: URL`)
+        if (!isHttpUrl(baseURL)) problems.push(`${at}.baseURL must be an absolute http(s) URL`)
+      }
+    },
+  }),
+} as const
+
+/** The `serviceWorker` section. */
+export const SERVICE_WORKER_CONFIG = {
+  register: /* @__PURE__ */ flag(true),
+  dev: /* @__PURE__ */ flag(false),
+  generate: /* @__PURE__ */ key<false | "precache" | "unregister">({
+    default: false,
+    check(value, path, problems) {
+      if (value !== false && value !== "precache" && value !== "unregister")
+        problems.push(`${path} must be false, "precache" or "unregister" (got ${show(value)})`)
+    },
+  }),
+} as const
+
+/** The `skewProtection` section. */
+export const SKEW_PROTECTION_CONFIG = {
+  /** An integer from 0 to 10; above 0 needs an `app.buildAssetsDir` that is not the root. */
+  keep: /* @__PURE__ */ key<number>({
+    default: 0,
+    check(value, path, problems, config) {
+      const assetsDir = valueAt(config, "app.buildAssetsDir")
+      if (!(isInteger(value) && value >= 0 && value <= 10))
+        problems.push(`${path} must be an integer from 0 to 10 (got ${show(value)})`)
+      else if (
+        typeof value === "number" &&
+        value > 0 &&
+        typeof assetsDir === "string" &&
+        assetsDir.replace(/^\/+|\/+$/g, "") === ""
+      )
+        problems.push(`${path} needs an app.buildAssetsDir below the root, such as "/_hamur/" (got ${show(assetsDir)})`)
+    },
+  }),
+} as const
+
+/** The `debug` section, which the config file may also set to a boolean. */
+export const DEBUG_CONFIG = {
+  hooks: /* @__PURE__ */ flag(false),
+  templates: /* @__PURE__ */ flag(false),
+  modules: /* @__PURE__ */ flag(false),
 } as const

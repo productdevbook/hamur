@@ -5,15 +5,21 @@ import type { TrailingSlash } from "../shared/url.ts"
 import type {
   APP_CONFIG,
   BUILD_CONFIG,
+  DEBUG_CONFIG,
   DEV_SERVER_CONFIG,
   EXPERIMENTAL_CONFIG,
   PRERENDER_CONFIG,
+  REACT_CONFIG,
   SERVER_CONFIG,
+  SERVICE_WORKER_CONFIG,
+  SKEW_PROTECTION_CONFIG,
+  TYPESCRIPT_CONFIG,
 } from "./schema.ts"
 import type {
   DevServerHttps,
   HamurConfig,
   HamurModuleOptions,
+  OpenApiSource,
   PrerenderConfig,
   RequestLogConfig,
   ResolvedConfig,
@@ -63,6 +69,20 @@ export type DeclaredOnce = [
   Expect<Equal<keyof NonNullable<HamurConfig["experimental"]>, keyof typeof EXPERIMENTAL_CONFIG>>,
   Expect<Equal<keyof ResolvedConfig["experimental"], keyof typeof EXPERIMENTAL_CONFIG>>,
   Expect<Equal<ResolvedConfig["experimental"]["islandLibraries"], IslandLibraryName[]>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["react"]>, keyof typeof REACT_CONFIG>>,
+  Expect<Equal<keyof ResolvedConfig["react"], keyof typeof REACT_CONFIG>>,
+  Expect<Equal<Pick<ResolvedConfig["react"], "identifierPrefix">, { identifierPrefix?: string }>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["typescript"]>, keyof typeof TYPESCRIPT_CONFIG>>,
+  Expect<Equal<keyof ResolvedConfig["typescript"], keyof typeof TYPESCRIPT_CONFIG>>,
+  Expect<Equal<Pick<ResolvedConfig["typescript"], "tsConfig">, { tsConfig?: Record<string, unknown> }>>,
+  Expect<Equal<ResolvedConfig["typescript"]["openapi"], Record<string, OpenApiSource>>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["serviceWorker"]>, keyof typeof SERVICE_WORKER_CONFIG>>,
+  Expect<Equal<keyof ResolvedConfig["serviceWorker"], keyof typeof SERVICE_WORKER_CONFIG>>,
+  Expect<Equal<ResolvedConfig["serviceWorker"]["generate"], false | "precache" | "unregister">>,
+  Expect<Equal<keyof NonNullable<HamurConfig["skewProtection"]>, keyof typeof SKEW_PROTECTION_CONFIG>>,
+  Expect<Equal<ResolvedConfig["skewProtection"]["keep"], number>>,
+  Expect<Equal<keyof Exclude<HamurConfig["debug"], boolean | undefined>, keyof typeof DEBUG_CONFIG>>,
+  Expect<Equal<keyof ResolvedConfig["debug"], keyof typeof DEBUG_CONFIG>>,
 ]
 
 // @ts-expect-error the app section declares no such key
@@ -97,6 +117,21 @@ export const unknownConflict: HamurConfig = { prerender: { conflict: "fail" } }
 
 // @ts-expect-error the experimental section declares no such key
 export const misspelledExperimental: HamurConfig = { experimental: { islnds: true } }
+
+// @ts-expect-error the react section declares no such key
+export const misspelledReact: HamurConfig = { react: { strictMod: false } }
+
+// @ts-expect-error the typescript section declares no such key
+export const misspelledTypescript: HamurConfig = { typescript: { typedPath: false } }
+
+// @ts-expect-error not a value of serviceWorker.generate
+export const unknownGenerate: HamurConfig = { serviceWorker: { generate: "workbox" } }
+
+// @ts-expect-error the skewProtection section declares no such key
+export const misspelledSkew: HamurConfig = { skewProtection: { kept: 1 } }
+
+// @ts-expect-error the debug section declares no such key
+export const misspelledDebug: HamurConfig = { debug: { hook: true } }
 
 // A duplicate declaration of an existing key merges only into an interface; a type alias fails as a duplicate identifier.
 declare module "./types.ts" {
