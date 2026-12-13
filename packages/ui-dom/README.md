@@ -848,6 +848,20 @@ registers as the Root's `input` slot, the target of the Toggle's `aria-controls`
 `src/root-input.ts` holds that registration for SearchField too (`registerInputIdFromApi`, for the
 first render and the server, and `registerInputIdFromPart`, from `bind`).
 
+## Lightbox
+
+`lightbox` exports `lightboxPrimitive` and `lightboxTags`: Dialog's runtime (modal, focus trap,
+scroll lock, Escape and outside press, `finalFocus` on the Trigger of the item shown) with the
+viewer's 20 parts. The Popup binds the keys, the polite status region (made on the client) and an
+`aria-describedby` to a twin of the Value; the Viewport binds one pointer controller for the swipe
+to change items, the swipe down to close, the pinch, the double tap and the pan while zoomed, and
+writes the offsets as CSS variables (`--lightbox-pan-x`, `--lightbox-pan-y`, `--lightbox-zoom`,
+`--lightbox-swipe-offset`, `--lightbox-swipe-progress`, `--lightbox-origin-transform`,
+`--lightbox-origin-clip`). A Slide outside the current item is `inert`; a video in it is paused.
+`getLightboxRenderedItems` and `parseLightboxRenderedItems` give the indexes the Viewport renders,
+`getLightboxValueText` the Value's text, and `LightboxHandle` (Dialog's handle, the payload being
+the index) `createLightboxHandle`. `test/primitive/lightbox.test.ts` covers it.
+
 ## Image Cropper
 
 `image-cropper` exports `ImageCropperController` (constructed with `getParams()`, attached with

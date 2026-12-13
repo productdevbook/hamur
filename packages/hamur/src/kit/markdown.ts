@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { markdownHighlightHook } from "../build/markdown-pages.ts"
 import { buildLogger } from "../log/index.ts"
 import { tokenizerLanguage } from "../markdown/highlight/languages.ts"
@@ -67,10 +67,7 @@ export function addHighlightLanguage({
         ...(index < lines.length - 1 ? [{ kind: undefined, text: "\n" }] : []),
       ])
       if (tokens.map((token) => token.text).join("") !== code)
-        throw new DiagnosticError(
-          "HAMUR_E1298",
-          `addHighlightLanguage: the tokens of "${name}" must join, with a newline between lines, to the code of the block`,
-        )
+        throw new DiagnosticError("HAMUR_E1298", diagnostic("HAMUR_E1298", { name }))
       return tokens
     },
   })

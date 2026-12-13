@@ -17,6 +17,7 @@ import {
   type HeadInput,
   type SeoMetaInput,
 } from "./head.ts"
+import { setHeadNoindex } from "./head-noindex.ts"
 import type { SiteConfig } from "../shared/site.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
@@ -2352,5 +2353,138 @@ describe("holdApply", () => {
     held.head.apply()
     expect(doc.title).toBe("Now")
     expect(doc.head.children).toHaveLength(0)
+  })
+})
+
+describe("the noindex alternates rule", () => {
+  const localized: HeadInput = {
+    meta: [
+      { property: "og:locale", content: "en_US" },
+      { property: "og:locale:alternate", content: "de_DE" },
+    ],
+    link: [
+      { rel: "canonical", href: "https://a.example/en" },
+      { rel: "alternate", hreflang: "de", href: "https://a.example/de" },
+      { rel: "alternate", hreflang: "x-default", href: "https://a.example/en" },
+      { rel: "alternate", type: "application/rss+xml", href: "/feed.xml" },
+    ],
+    htmlAttrs: { lang: "en", dir: "ltr" },
+  }
+  const kept = [
+    '<meta property="og:locale" content="en_US" data-hamur-head>',
+    '<link rel="canonical" href="https://a.example/en" data-hamur-head>',
+    '<link rel="alternate" type="application/rss+xml" href="/feed.xml" data-hamur-head>',
+  ]
+  const alternates = (html: string[]) => html.filter((tag) => /hreflang|og:locale:alternate/.test(tag))
+  const withRobots = (content: string, options: Parameters<typeof createHead>[0] = {}) => {
+    const head = createHead(options)
+    head.push(localized)
+    head.push({ meta: [{ name: "robots", content }] })
+    return head.render()
+  }
+
+  test("a robots meta holding noindex drops the alternates and keeps the canonical, og:locale, lang and dir", () => {
+    const render = withRobots("noindex")
+    expect(render.head.slice().sort()).toEqual(
+      [...kept, '<meta name="robots" content="noindex" data-hamur-head>'].sort(),
+    )
+    expect(render.htmlAttrs).toContain('lang="en"')
+    expect(render.htmlAttrs).toContain('dir="ltr"')
+  })
+
+  test("the three sources: a robots or googlebot meta, site.indexable false and the route rule", () => {
+    expect(alternates(withRobots("noindex").head)).toEqual([])
+    const googlebot = createHead()
+    googlebot.push(localized)
+    googlebot.push({ meta: [{ name: "googlebot", content: "noindex" }] })
+    expect(alternates(googlebot.render().head)).toEqual([])
+    const closed = createHead({ site: { ...site, indexable: false } })
+    closed.push(localized)
+    expect(closed.render().head.slice().sort()).toEqual(kept.slice().sort())
+    const ruled = createHead({ noindex: true })
+    ruled.push(localized)
+    expect(ruled.render().head.slice().sort()).toEqual(kept.slice().sort())
+  })
+
+  test("a robots meta from an entry pushed before the alternates still counts", () => {
+    const head = createHead()
+    head.push({ meta: [{ name: "robots", content: "none" }] }, { layer: "config" })
+    head.push(localized)
+    expect(alternates(head.render().head)).toEqual([])
+  })
+
+  test("index, follow keeps the alternates", () => {
+    expect(alternates(withRobots("index, follow").head)).toHaveLength(3)
+    expect(alternates(withRobots("index, follow", { site }).head)).toHaveLength(3)
+  })
+
+  test("tokens split on commas and white space, case-insensitive: NoIndex and none match, noindexing does not", () => {
+    expect(alternates(withRobots("NoIndex").head)).toEqual([])
+    expect(alternates(withRobots("none").head)).toEqual([])
+    expect(alternates(withRobots("max-snippet:-1 , noindex nofollow").head)).toEqual([])
+    expect(alternates(withRobots("noindexing").head)).toHaveLength(3)
+  })
+
+  test("a link rel=alternate without hreflang stays, and an app's own hreflang links go", () => {
+    const head = createHead()
+    head.push({
+      link: [
+        { rel: "alternate", type: "application/rss+xml", href: "/feed.xml" },
+        { rel: "alternate", hreflang: "fr", href: "/fr" },
+        { rel: "Alternate Nofollow", hreflang: "tr", href: "/tr" },
+      ],
+      meta: [{ name: "robots", content: "noindex" }],
+    })
+    expect(head.render().head.filter((tag) => tag.includes("<link"))).toEqual([
+      '<link rel="alternate" type="application/rss+xml" href="/feed.xml" data-hamur-head>',
+    ])
+  })
+
+  test("apply() drops the alternates on a navigation to a noindex page and writes them back on the way out", () => {
+    const doc = fakeDocument()
+    const head = createHead({ document: doc })
+    head.push(localized)
+    const page = head.push({})
+    const hreflangs = () =>
+      doc.head.children
+        .filter((el) => el.tagName === "LINK" && el.attrs.has("hreflang"))
+        .map((el) => el.attrs.get("hreflang"))
+    const alternateMetas = () =>
+      doc.head.children.filter((el) => el.attrs.get("property") === "og:locale:alternate").length
+    head.apply()
+    expect(hreflangs()).toEqual(["de", "x-default"])
+    expect(alternateMetas()).toBe(1)
+
+    page.patch({ meta: [{ name: "robots", content: "noindex" }] })
+    head.apply()
+    expect(hreflangs()).toEqual([])
+    expect(alternateMetas()).toBe(0)
+    expect(doc.head.children.some((el) => el.attrs.get("rel") === "canonical")).toBe(true)
+    expect(doc.head.children.some((el) => el.attrs.get("href") === "/feed.xml")).toBe(true)
+
+    page.patch({})
+    head.apply()
+    expect(hreflangs()).toEqual(["de", "x-default"])
+    expect(alternateMetas()).toBe(1)
+  })
+
+  test("setHeadNoindex flips the screen's route rule for apply(), also through holdApply", () => {
+    const doc = fakeDocument()
+    const held = holdApply(createHead({ document: doc }))
+    held.release()
+    held.head.push(localized)
+    const hreflangs = () => doc.head.children.filter((el) => el.attrs.has("hreflang")).length
+    held.head.apply()
+    expect(hreflangs()).toBe(2)
+    try {
+      expect(setHeadNoindex(true)).toBe(true)
+      expect(setHeadNoindex(true)).toBe(false)
+      held.head.apply()
+      expect(hreflangs()).toBe(0)
+    } finally {
+      expect(setHeadNoindex(false)).toBe(true)
+    }
+    held.head.apply()
+    expect(hreflangs()).toBe(2)
   })
 })

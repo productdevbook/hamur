@@ -8,6 +8,7 @@ import { createOutput, processIo, type CommandOutput, type Io } from "./output.t
 import { chooseFormat, detectReader, isOutputFormat, OUTPUT_FORMATS } from "./reader.ts"
 import { findCommand, commands } from "./registry.ts"
 import { CliError, type Command } from "./types.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export type { Io } from "./output.ts"
 
@@ -150,7 +151,7 @@ function parseError(error: unknown, argv: string[], command: Command): unknown {
   if (code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE") {
     const name = flag.replace(/^-+/, "")
     const option = command.options[name] ?? Object.values(command.options).find((entry) => entry.short === name)
-    if (option?.type === "string") return new CliError("HAMUR_E0067", `${flag} needs a value`)
+    if (option?.type === "string") return new CliError("HAMUR_E0067", diagnostic("HAMUR_E0067", { flag }))
     const given = argv.find((arg) => arg.startsWith(`${flag}=`))
     return new CliError(
       "HAMUR_E0235",
@@ -262,11 +263,11 @@ async function dispatch(
   if (format.value !== undefined && !isOutputFormat(format.value))
     throw new CliError(
       "HAMUR_E0236",
-      `--format must be one of ${OUTPUT_FORMATS.join(", ")} (got ${JSON.stringify(format.value)})`,
+      diagnostic("HAMUR_E0236", { formats: OUTPUT_FORMATS.join(", "), value: JSON.stringify(format.value) }),
     )
   if (!command) {
     if (first?.startsWith("-")) throw new CliError("HAMUR_E0234", `Unknown option ${first}; run hamur --help`)
-    throw new CliError("HAMUR_E0233", `Unknown command ${JSON.stringify(first)}; run hamur --help for the commands`)
+    throw new CliError("HAMUR_E0233", diagnostic("HAMUR_E0233", { name: JSON.stringify(first) }))
   }
   if (beforeDashes(rest).some((arg) => arg === "--json" || arg.startsWith("--json=")))
     throw new CliError(

@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import type { DevAnalyzeReport } from "../dev/analyze.ts"
 import type { DevProcessInfo } from "../dev/processes.ts"
 import { treemapSVG } from "../build/analyze.ts"
@@ -339,13 +339,14 @@ export function setDevRuntimeConfig(path: string, value: unknown): Promise<void>
       "HAMUR_E1289",
       `hamur/kit: setDevRuntimeConfig(${JSON.stringify(path)}): value may not hold the key "${unsafeInValue}"`,
     )
-  if (!bridge) throw new DiagnosticError("HAMUR_E1271", "hamur/kit: setDevRuntimeConfig works in hamur dev only")
+  if (!bridge) throw new DiagnosticError("HAMUR_E1271", diagnostic("HAMUR_E1271", { function: "setDevRuntimeConfig" }))
   return bridge.patchPublic(keys.slice(1), parsed)
 }
 
 /** Drops every `setDevRuntimeConfig` edit; resolves once an SSR process with the config file's values serves. */
 export function resetDevRuntimeConfig(): Promise<void> {
   const bridge = kitState(useHamur()).devServerConfig
-  if (!bridge) throw new DiagnosticError("HAMUR_E1271", "hamur/kit: resetDevRuntimeConfig works in hamur dev only")
+  if (!bridge)
+    throw new DiagnosticError("HAMUR_E1271", diagnostic("HAMUR_E1271", { function: "resetDevRuntimeConfig" }))
   return bridge.reset()
 }

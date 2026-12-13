@@ -4,8 +4,9 @@ import type { HamurContext } from "../context.ts"
 import { type ClientFeatures, asksTransition, asksViewTransition, asksKeepAlive } from "../../app/features.ts"
 import type { RouteRecord } from "../../scan/types.ts"
 import { appRules } from "../../shared/route-rules.ts"
-import { registersServiceWorker, unregistersServiceWorker } from "../service-worker.ts"
 import { runtimeName } from "../../presets/index.ts"
+import { bundlesOnce } from "../client-bundle.ts"
+import { REGISTER_SW, registrationMode } from "../service-worker.ts"
 import { serverIslandsImport, serverIslandsOption } from "../islands.ts"
 import { discoversLazily, partitionRoutes } from "../route-manifest.ts"
 import { scopedApp, globalAccess, appGlobal } from "../../shared/app-id.ts"
@@ -16,7 +17,6 @@ import {
   appRootImport,
   reportsImport,
   webmcpImport,
-  serviceWorkerImport,
   RUNTIME,
   objectLines,
   appRootOption,
@@ -129,13 +129,6 @@ export const featureOption = (hamur: HamurContext): string[] => {
 export const offlineRetryOption = (hamur: HamurContext): string[] =>
   hamur.options.experimental.offlineRetry ? ["offlineRetry: true"] : []
 
-export const serviceWorkerOption = (hamur: HamurContext): string[] =>
-  registersServiceWorker(hamur)
-    ? ["serviceWorker: registerServiceWorker"]
-    : unregistersServiceWorker(hamur)
-      ? ["serviceWorker: unregisterServiceWorker"]
-      : []
-
 export const webmcpOption = (hamur: HamurContext): string[] => (usesWebmcp(hamur) ? ["webmcp"] : [])
 
 const exportScanners = { ts: new Bun.Transpiler({ loader: "ts" }), tsx: new Bun.Transpiler({ loader: "tsx" }) }
@@ -177,8 +170,8 @@ export default {
         `import paths from "#hamur/client-paths";`,
         ...reportsImport(hamur),
         ...webmcpImport(hamur),
-        ...serviceWorkerImport(hamur),
         ...serverIslandsImport(hamur),
+        ...(bundlesOnce(hamur) && registrationMode(hamur) !== false ? [`import ${q(REGISTER_SW)};`] : []),
         ...featureImports(hamur),
         ...routerImports(hamur),
         `import { app } from "#hamur/config";`,
@@ -243,7 +236,6 @@ export default {
           ...(resumes(hamur) ? ["resumes: true"] : []),
           ...reportsOption(hamur),
           ...webmcpOption(hamur),
-          ...serviceWorkerOption(hamur),
           ...serverIslandsOption(hamur),
           ...offlineRetryOption(hamur),
           ...featureOption(hamur),

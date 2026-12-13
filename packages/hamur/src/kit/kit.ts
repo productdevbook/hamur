@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { statSync } from "node:fs"
 import { mkdir } from "node:fs/promises"
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path"
@@ -38,7 +38,6 @@ import { layerName } from "../config/layers.ts"
 import { FIRST_PARTY_ADAPTERS, UNPUBLISHED_ADAPTERS } from "../adapter/load.ts"
 import { activeHamur, assertNotAfterRead, extending, kitState, useHamur, type TypeContext } from "./context.ts"
 import { moduleRuleKeys } from "./module.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
 import { slashPath } from "../shared/slash-path.ts"
 
 export { useHamur }
@@ -211,10 +210,7 @@ export async function mergeModuleTools(hamur: HamurContext, scanned: ToolEntry[]
     const winner = owner.get(name)
     if (winner) {
       buildLogger("hamur").warn(
-        diagnostic(
-          "HAMUR_W1232",
-          `WebMCP tool "${name}" from module "${added.module ?? "unknown"}" is shadowed by ${winner}`,
-        ),
+        diagnostic("HAMUR_W1232", diagnostic("HAMUR_W1232", { name, module: added.module ?? "unknown", winner })),
       )
       continue
     }
@@ -416,7 +412,7 @@ export function setLogSink(src: string): void {
 export function addAdapter(options: { name: string; from: string }): void {
   const hamur = useHamur()
   if (Object.isFrozen(hamur.options))
-    throw new DiagnosticError("HAMUR_E1270", "hamur/kit: addAdapter() needs the config unfrozen; call it in setup")
+    throw new DiagnosticError("HAMUR_E1270", diagnostic("HAMUR_E1270", { function: "addAdapter" }))
   const { name, from } = (options ?? {}) as Partial<typeof options>
   if (typeof name !== "string" || name === "")
     throw new DiagnosticError("HAMUR_E1272", `hamur/kit: addAdapter name ${show(name)} must be a non-empty string`)
@@ -426,10 +422,7 @@ export function addAdapter(options: { name: string; from: string }): void {
       `hamur/kit: addAdapter from ${show(from)} must be an absolute path or a package specifier`,
     )
   if ((FIRST_PARTY_ADAPTERS as readonly string[]).includes(name) && !UNPUBLISHED_ADAPTERS.includes(name))
-    throw new DiagnosticError(
-      "HAMUR_E1280",
-      `hamur/kit: addAdapter name ${JSON.stringify(name)} is a first-party adapter; install @hamur/adapter-${name}`,
-    )
+    throw new DiagnosticError("HAMUR_E1280", diagnostic("HAMUR_E1280", { quoted: JSON.stringify(name), name }))
   const state = kitState(hamur)
   const by = state.currentModule ?? state.currentEntry ?? "(config)"
   const earlier = state.adapters.find((added) => added.name === name)
@@ -523,7 +516,7 @@ export function addServer(file: string, { root }: { root?: string } = {}): void 
   const hamur = useHamur()
   const state = kitState(hamur)
   const name = state.currentModule
-  if (!name) throw new DiagnosticError("HAMUR_E1299", "addServer(file) needs meta.name in defineModule")
+  if (!name) throw new DiagnosticError("HAMUR_E1299", diagnostic("HAMUR_E1299", {}))
   const other = state.serverDoors.find((door) => door.name === name)
   if (other)
     throw new DiagnosticError(
@@ -602,7 +595,10 @@ export function addServerAssets({ name, dir }: { name: string; dir: string }): v
     isDirectory = statSync(path).isDirectory()
   } catch {}
   if (!isDirectory)
-    throw new DiagnosticError("HAMUR_E1278", `hamur/kit: addServerAssets dir ${JSON.stringify(dir)} does not exist`)
+    throw new DiagnosticError(
+      "HAMUR_E1278",
+      diagnostic("HAMUR_E1278", { function: "addServerAssets", dir: JSON.stringify(dir) }),
+    )
   state.serverAssets.push({ name, dir: path })
 }
 
@@ -682,10 +678,7 @@ export function useServerPlugins(): ServerPlugins {
 export function updateRuntimeConfig(patch: Record<string, unknown>): void {
   const { options } = useHamur()
   if (Object.isFrozen(options))
-    throw new DiagnosticError(
-      "HAMUR_E1270",
-      "hamur/kit: updateRuntimeConfig() needs the config unfrozen; call it in setup",
-    )
+    throw new DiagnosticError("HAMUR_E1270", diagnostic("HAMUR_E1270", { function: "updateRuntimeConfig" }))
   options.runtimeConfig = merge(patch, options.runtimeConfig)
 }
 
@@ -708,7 +701,7 @@ function mergeHead(module: Record<string, unknown>, app: Record<string, unknown>
 export function setGlobalHead(input: ConfigHead): void {
   const { options } = useHamur()
   if (Object.isFrozen(options))
-    throw new DiagnosticError("HAMUR_E1270", "hamur/kit: setGlobalHead() needs the config unfrozen; call it in setup")
+    throw new DiagnosticError("HAMUR_E1270", diagnostic("HAMUR_E1270", { function: "setGlobalHead" }))
   const prefix = "hamur/kit: setGlobalHead: "
   if (!isPlainObject(input))
     throw new DiagnosticError("HAMUR_E1279", `${prefix}head must be an object (got ${show(input)})`)
@@ -870,7 +863,7 @@ export function reportPageRules(hamur: HamurContext): void {
             logger.warn(diagnostic("HAMUR_W0259", `${line} (from meta.rules of ${shown})`))
           if (config[pattern] !== undefined)
             logger.warn(
-              diagnostic("HAMUR_W1233", `routeRules[${JSON.stringify(pattern)}] overrides meta.rules of ${shown}`),
+              diagnostic("HAMUR_W1233", diagnostic("HAMUR_W1233", { pattern: JSON.stringify(pattern), shown })),
             )
           const buffered = streamRuleWarning(pattern, route.rules)
           if (buffered) logger.warn(diagnostic("HAMUR_W0194", `${buffered} (from meta.rules of ${shown})`))

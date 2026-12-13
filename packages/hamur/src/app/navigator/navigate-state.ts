@@ -3,6 +3,7 @@ import type { AppErrorSource } from "../../shared/client-reports.ts"
 import type { RouteAnnouncerStore } from "../announcer.ts"
 import type { ClientPaths, PageProbe } from "../client-paths.ts"
 import type { DataResult } from "../data.ts"
+import type { PayloadList } from "./payload-list.ts"
 import type { ErrorPageProps } from "../error.ts"
 import type { HeadInput } from "../head.ts"
 import type { History as SessionHistory } from "../history.ts"
@@ -48,6 +49,7 @@ import type {
 import type { Leaving, SwapTargets } from "../swap-targets.ts"
 import type { PageTransition, Swap, TransitionLevel } from "../transition.ts"
 import type { UrlReads } from "../url-reads.ts"
+import type { PayloadSource } from "./payload.ts"
 import type { NavigatorState } from "./state.ts"
 
 /** What a navigation reads of `createNavigator`'s closure: the navigator state, which it reads and writes. */
@@ -111,7 +113,7 @@ export interface NavigateState {
   askPage(page: PageModule | undefined, args: ShouldRefreshArgs): boolean | undefined
   withoutFormState(payload: Payload): Payload
   appLocation(): string
-  readPayloadList(): Promise<Set<string>> | undefined
+  readPayloadList(): Promise<PayloadList> | undefined
   settle(nav: Attempt, outcome: Outcome): void
   beforeNavigate(record: Attempt): boolean
   discover(pathname: string): Promise<void> | undefined
@@ -148,7 +150,8 @@ export interface NavigateState {
   pageModules(chain: LazyRoute[]): Promise<Map<LazyRoute, PageModule>>
   otherFile(url: URL, chain: LazyRoute[]): boolean
   primesAsync(url: URL, chain: LazyRoute[]): boolean
-  payloadSource(url: URL, match: TableMatch): string | undefined | Promise<string | undefined>
+  payloadSource(url: URL, match: TableMatch): PayloadSource | undefined | Promise<PayloadSource | undefined>
+  staticSource(path: string): PayloadSource | Promise<PayloadSource>
   loadSource(loaders: LazyRoute[], path: string, search: string): Promise<string>
   readFile(path: string, priority?: RequestPriority): Promise<DataResult>
   readonly localData: NavigatorHost["localData"]

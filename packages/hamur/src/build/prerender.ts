@@ -52,7 +52,7 @@ import {
   type StoredPage,
 } from "./prerender-cache.ts"
 import { mapStack } from "./stack.ts"
-import { payloadOpen, readsPayloadFiles, writePayloadParts } from "./payload-files.ts"
+import { holdsNothing, payloadOpen, readsPayloadFiles, writePayloadParts } from "./payload-files.ts"
 import {
   answerText,
   inProcessServer,
@@ -62,7 +62,7 @@ import {
   type PrerenderAsk,
   type PrerenderServer,
 } from "./prerender-server.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export const ORIGIN = "http://localhost"
 const HREF = /<a\b[^>]*?\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi
@@ -116,6 +116,8 @@ export interface PrerenderResult {
   isr: string[]
   /** App paths the prerender wrote a payload file for. */
   payloads: string[]
+  /** The payload keys of `payloads` whose file holds nothing the client reads and whose page renders no route with a loader. */
+  empty: string[]
   failed: PrerenderRun["failed"]
   exists: PrerenderRun["exists"]
 }
@@ -641,7 +643,7 @@ async function entrySeeds(
   const fixed: FixedParamsTable = {}
   const keys = new Map<string, string>()
   const queries = new Map<string, Set<string>>()
-  const reads = readsPayloadFiles(options)
+  const reads = readsPayloadFiles(options) && runtimeName(options.preset) !== "static"
   for (const route of records.filter((record) => record.entries)) {
     const sets = await setsOf(route)
     const paths = sets.map(({ params }) =>
@@ -848,12 +850,7 @@ async function prerenderRoutes(
   const log = buildLogger("hamur")
   const everything = preset.prerender !== undefined || checkOnly
   if (!everything && wasSet(options, "prerender.errorPages"))
-    log.warn(
-      diagnostic(
-        "HAMUR_W1204",
-        `prerender.errorPages is read by the static preset; on the ${options.preset} preset the server renders error pages`,
-      ),
-    )
+    log.warn(diagnostic("HAMUR_W1204", diagnostic("HAMUR_W1204", { preset: options.preset })))
   const crawl =
     checkOnly || (wasSet(options, "prerender.crawl") ? options.prerender.crawl : preset.prerender?.crawl === true)
   const cacheDir = prerenderCacheDir(options.buildDir)
@@ -893,12 +890,7 @@ async function prerenderRoutes(
   const warnUnguarded = () => {
     for (const { key, entries } of routeRuleKeys(hamur.routeRules)) {
       if (entries.some((entry) => entry.ensureStatic === true) && !guarded.has(key))
-        log.warn(
-          diagnostic(
-            "HAMUR_W1205",
-            `routeRules[${JSON.stringify(key)}].ensureStatic has no effect: the path is not prerendered`,
-          ),
-        )
+        log.warn(diagnostic("HAMUR_W1205", diagnostic("HAMUR_W1205", { key: JSON.stringify(key) })))
     }
   }
   const reportLeftOut = () => {
@@ -941,7 +933,7 @@ async function prerenderRoutes(
     const shown = unseen
       .map((route) => `${route.path} (${relative(options.rootDir, route.file).split(sep).join("/")})`)
       .sort()
-    const message = `Prerender wrote no path for routes marked for prerender: ${shown.join(", ")}; give them entries, link to them, or set prerender.onUnseenRoutes: "ignore"`
+    const message = diagnostic("HAMUR_W1206", { paths: shown.join(", ") })
     if (options.prerender.onUnseenRoutes === "fail") problems.push(message)
     else log.warn(diagnostic("HAMUR_W1206", message))
     return unseen.map((route) => route.path)
@@ -987,7 +979,7 @@ async function prerenderRoutes(
     const skipped = reportUnseen(new Set())
     summarize([])
     if (problems.length) throw new Error(problems.join("\n"))
-    return { routes: [], pages: [], skipped, isr: [], payloads: [], failed: [], exists: async () => false }
+    return { routes: [], pages: [], skipped, isr: [], payloads: [], empty: [], failed: [], exists: async () => false }
   }
 
   if (options.prerender.conflict !== "ignore" && !checkOnly) {
@@ -995,9 +987,12 @@ async function prerenderRoutes(
     const lines = prerenderConflicts(
       hamur,
       [...listed].map(canonical).filter((path) => asked.has(path)),
-    ).map(
-      ({ path, files }) =>
-        `Prerender: ${path} is produced by ${files.length === 2 ? files.join(" and ") : `${files.slice(0, -1).join(", ")} and ${files.at(-1)}`}; kept ${files[0]}`,
+    ).map(({ path, files }) =>
+      diagnostic("HAMUR_W1207", {
+        path,
+        files: files.length === 2 ? files.join(" and ") : `${files.slice(0, -1).join(", ")} and ${files.at(-1)}`,
+        kept: files[0]!,
+      }),
     )
     if (lines.length && options.prerender.conflict === "error") throw new Error(lines.join("\n"))
     for (const line of lines) log.warn(diagnostic("HAMUR_W1207", line))
@@ -1094,6 +1089,25 @@ async function prerenderRoutes(
   }
 
   const nameOf = (file: string) => fileName(file).replace(/^\/+/, "")
+
+  const routeByName = new Map(flatten(hamur.routes).map((route) => [route.name, route]))
+  const loads = (route: RouteRecord): boolean =>
+    route.hasLoader === true ||
+    route.sharedLoader === true ||
+    route.searchKeys !== undefined ||
+    Object.values(route.slots ?? {}).some((slot) => flatten([...slot.routes, ...slot.intercepts]).some(loads))
+  /** Whether the page of the payload key `key` renders a route with a loader: of its chain, of a layout or of a slot; a key with a query does. */
+  function rendersLoader(key: string): boolean {
+    if (layoutLoaders || key.includes("?")) return true
+    const chain = table.match(key)?.chain
+    return (
+      !chain ||
+      chain.some((entry) => {
+        const route = routeByName.get(entry.name)
+        return !route || loads(route)
+      })
+    )
+  }
 
   /** Writes a prerendered file; a file the app's `public/` already has stays. Returns whether it was written. */
   async function write(
@@ -1214,7 +1228,9 @@ async function prerenderRoutes(
     const asked = query ? `${path}?${query}` : path
     const text = payloadText(html, options.appId)
     if (text === undefined) {
-      if (!everything || !html.includes('<script type="module"')) return
+      const registration = hamur.manifest.registerSW
+      const scripted = registration ? html.replace(`<script type="module" src="${registration}"`, "") : html
+      if (!everything || !scripted.includes('<script type="module"')) return
       throw new Error(`the prerendered page has no ${payloadId(options.appId)} script`)
     }
     const {
@@ -1639,7 +1655,11 @@ async function prerenderRoutes(
             log.warn(
               diagnostic(
                 "HAMUR_W1208",
-                `Prerender: ${fn.label} ran while prerendering ${recorded[0]!.path.slice(base.length) || "/"}, but it is a ${fn.method} handler and a static site has no server: the page renders, and a refresh or a new input fails. Declare it method: "GET".`,
+                diagnostic("HAMUR_W1208", {
+                  fn: fn.label,
+                  path: recorded[0]!.path.slice(base.length) || "/",
+                  method: fn.method,
+                }),
               ),
             )
           continue
@@ -1692,7 +1712,12 @@ async function prerenderRoutes(
             log.warn(
               diagnostic(
                 "HAMUR_W1209",
-                `Prerender skipped ${fn.label}(${input}): the call answered ${kind ?? "an error"} (${response.status}), which is not written; the static page gets a 404 for it`,
+                diagnostic("HAMUR_W1209", {
+                  fn: fn.label,
+                  input,
+                  kind: kind ?? "an error",
+                  status: response.status,
+                }),
               ),
             )
           }
@@ -1789,33 +1814,16 @@ async function prerenderRoutes(
 
   if (middlewareRedirects.size) {
     for (const [path, target] of [...middlewareRedirects].sort(([a], [b]) => (a < b ? -1 : 1))) {
-      log.warn(
-        diagnostic(
-          "HAMUR_W1210",
-          `Prerender skipped ${path} (route middleware redirects it to ${target}; middleware depends on the request). Give the route ssr: false to ship it as a client-rendered page.`,
-        ),
-      )
+      log.warn(diagnostic("HAMUR_W1210", diagnostic("HAMUR_W1210", { path, target })))
     }
   }
 
   if (cookiePages.size) {
-    for (const path of [...cookiePages].sort())
-      log.warn(
-        diagnostic(
-          "HAMUR_W1211",
-          `${path} set a cookie while prerendering; a static page cannot set it, so a token rendered into it is the same for every visitor`,
-        ),
-      )
+    for (const path of [...cookiePages].sort()) log.warn(diagnostic("HAMUR_W1211", diagnostic("HAMUR_W1211", { path })))
   }
 
   const { csp } = options.server
-  if (htmlWritten && csp && csp.reportOnly)
-    log.warn(
-      diagnostic(
-        "HAMUR_W1212",
-        "server.csp.reportOnly: prerendered pages carry no policy, since a <meta> policy cannot be report-only",
-      ),
-    )
+  if (htmlWritten && csp && csp.reportOnly) log.warn(diagnostic("HAMUR_W1212", diagnostic("HAMUR_W1212", {})))
 
   reportLeftOut()
 
@@ -1868,7 +1876,7 @@ async function prerenderRoutes(
         fragments.flatMap(({ from, to, id }) =>
           ids.get(canonical(trimSlash(to)))?.has(id) !== false
             ? []
-            : [`${from} links to ${to}#${id}, but ${to} has no element with id "${id}"`],
+            : [diagnostic("HAMUR_W1215", { page: from, target: to, id })],
         ),
       ),
     ].sort()
@@ -1895,6 +1903,10 @@ async function prerenderRoutes(
     }
   }
   if (!checkOnly) await writePayloadParts(hamur, payloadFiles.values(), payloadDocuments)
+  const empty: string[] = []
+  if (!checkOnly)
+    for (const [key, name] of payloadFiles)
+      if (!rendersLoader(key) && holdsNothing(await Bun.file(join(publicDir, name)).text())) empty.push(key)
   if (options.prerender.cache && !checkOnly)
     log.info(`Prerender: ${written.length - reused} rendered, ${reused} reused`)
   const exists = async (path: string): Promise<boolean> => {
@@ -1912,6 +1924,7 @@ async function prerenderRoutes(
     skipped,
     isr: isrPaths.toSorted(),
     payloads: [...payloadFiles.keys()].sort(),
+    empty: empty.sort(),
     failed: failedAnswers.toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
     exists,
   }

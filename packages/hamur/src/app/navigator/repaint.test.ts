@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { redirect } from "../redirect.ts"
 import { holdChunks } from "../chunk.ts"
-import type { Navigator } from "./index.ts"
+import type { Navigator, NavigatorOptions } from "./index.ts"
+import { emptyClientPaths } from "../client-paths.ts"
+import { setBuildId } from "../data.ts"
 import type { LazyRoute } from "../routes.ts"
 import type { PageMeta } from "../../adapter/types.ts"
 import {
@@ -9,6 +11,7 @@ import {
   documentListeners,
   entry,
   install,
+  jsonResponse,
   makeNavigator,
   page,
   pop,
@@ -43,7 +46,7 @@ describe("the repaint before a click navigation", () => {
       await Bun.sleep(1)
     }
   }
-  const repaintSetup = (navigation?: { repaint?: boolean }, app = testApp()) => {
+  const repaintSetup = (navigation?: { repaint?: boolean }, app = testApp(), extra: Partial<NavigatorOptions> = {}) => {
     const calls: string[] = []
     navigator = makeNavigator({
       app,
@@ -64,6 +67,7 @@ describe("the repaint before a click navigation", () => {
       adapter: { update() {} },
       fetch: async () => routesAnswer({}),
       ...(navigation ? { navigation } : {}),
+      ...extra,
     })
     return { calls, navigator }
   }
@@ -166,11 +170,11 @@ describe("the repaint before a click navigation", () => {
     afterEach(() => holdChunks(false))
 
     /** A navigator whose `/fast` page was shown once, so its chunk is held, with the page `/` on screen again. */
-    const heldSetup = async (navigation?: { repaint?: boolean }) => {
+    const heldSetup = async (navigation?: { repaint?: boolean }, extra?: Partial<NavigatorOptions>) => {
       const app = testApp()
       const started: Array<{ path: string; frames: number }> = []
       app.hooks!.hook("page:beforeNavigate", ({ to }) => void started.push({ path: to!.path, frames: frames.length }))
-      const { calls, navigator } = repaintSetup(navigation, app)
+      const { calls, navigator } = repaintSetup(navigation, app, extra)
       const shown = navigator.navigate("/fast")
       await settle()
       await shown
@@ -194,6 +198,34 @@ describe("the repaint before a click navigation", () => {
       expect(calls).toEqual(["/fast"])
       await settle()
       expect(location.href).toBe("http://localhost/fast")
+    })
+
+    test("a click to a page the payload list names empty starts in the task after the click and sends no request", async () => {
+      setBuildId("b1")
+      try {
+        const sent: string[] = []
+        const { calls, started } = await heldSetup(undefined, {
+          paths: { ...emptyClientPaths(), payloads: true },
+          fetch: async (input) => {
+            sent.push(input)
+            return new URL(input, "http://localhost").pathname === "/_payloads.json"
+              ? jsonResponse({ buildId: "b1", paths: [], empty: ["/fast"] })
+              : routesAnswer({})
+          },
+        })
+        const frameCount = frames.length
+        click("/fast")
+        await microtasks()
+        expect(started).toEqual([])
+        await until(() => started.length > 0)
+        expect(started).toEqual([{ path: "/fast", frames: frameCount }])
+        await until(() => calls.length > 0)
+        await settle()
+        expect(location.href).toBe("http://localhost/fast")
+        expect(sent).toEqual(["/_payloads.json?_b=b1"])
+      } finally {
+        setBuildId(undefined)
+      }
     })
 
     test("two quick clicks start only the second", async () => {

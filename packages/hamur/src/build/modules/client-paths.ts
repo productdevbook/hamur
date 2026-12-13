@@ -3,6 +3,7 @@ import { clientPaths, scanPublicFiles, pagePatterns, payloadPatterns } from "../
 import { publicDirs } from "../layers.ts"
 import { SYNCED_PATH } from "../../server/synced-state.ts"
 import { readsPayloadFiles } from "../payload-files.ts"
+import { runtimeName } from "../../presets/index.ts"
 
 const q = JSON.stringify
 
@@ -21,7 +22,7 @@ export default {
         pagePatterns(hamur.routes),
       )
       if (!readsPayloadFiles(options)) return `export default ${q(paths)};\n`
-      const prerender = payloadPatterns(hamur.routeRules)
+      const prerender = runtimeName(options.preset) === "static" ? [] : payloadPatterns(hamur.routeRules)
       return `export default ${q({ ...paths, ...(prerender.length ? { prerender } : {}), payloads: true })};\n`
     }
   },

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { dirname, join, relative, sep } from "node:path"
 import type { Adapter, AdapterBuildContext } from "../adapter/types.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import type { HamurContext } from "./context.ts"
 import { realPath } from "./paths.ts"
@@ -147,7 +148,12 @@ export function fileLibraries(hamur: HamurContext): FileLibraries {
     if (named.length > 1)
       throw new DiagnosticError(
         "HAMUR_E1357",
-        `${slashPath(relative(options.rootDir, path))}: ${read.name ?? slashPath(relative(options.rootDir, pkg))} depends on ${named.map(([, name]) => name).join(" and ")}, so Hamur cannot tell which library compiles its ${path.slice(path.lastIndexOf("."))} files`,
+        diagnostic("HAMUR_E1357", {
+          file: slashPath(relative(options.rootDir, path)),
+          package: read.name ?? slashPath(relative(options.rootDir, pkg)),
+          libraries: named.map(([, name]) => name).join(" and "),
+          extension: path.slice(path.lastIndexOf(".")),
+        }),
       )
     return named[0]?.[0] ?? framework
   }

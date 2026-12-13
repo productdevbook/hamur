@@ -2,6 +2,7 @@ import { join, relative } from "node:path"
 import { NO_IGNORE, type Ignore } from "./ignore.ts"
 import { listFiles, ScanError } from "./pages.ts"
 import { slashPath } from "../shared/slash-path.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 /** A file under `app/islands/`, its own client chunk `#hamur-chunk/<key>`. */
 export interface IslandEntry {
@@ -58,7 +59,7 @@ export async function scanIslands({
       if (!library && folder !== undefined && folder !== framework && LIBRARY_NAMES.includes(folder))
         throw new ScanError(
           "HAMUR_E1352",
-          `${shown(join(islandsDir, folder))}/ holds ${folder} islands, but experimental.islandLibraries does not list ${folder}`,
+          diagnostic("HAMUR_E1352", { directory: shown(join(islandsDir, folder)), library: folder }),
         )
       const extension = (library ? library.extensions : (own ?? []))
         .toSorted((a, b) => b.length - a.length)
@@ -68,20 +69,20 @@ export async function scanIslands({
         if (foreign)
           throw new ScanError(
             "HAMUR_E1353",
-            `${shown(file)} is a ${foreign} file in the ${library.name} folder; ${library.name} does not compile ${foreign}`,
+            diagnostic("HAMUR_E1353", { file: shown(file), extension: foreign, library: library.name }),
           )
       }
       if (!extension) continue
       const name = rel.slice(0, -extension.length)
       if (!NAME.test(name))
-        throw new ScanError("HAMUR_E1107", `an island's path may hold only letters, digits, "_" and "-"`, {
+        throw new ScanError("HAMUR_E1107", diagnostic("HAMUR_E1107", {}), {
           at: shown(file),
         })
       const existing = listed.get(name)
       if (existing)
         throw new ScanError(
           "HAMUR_E1108",
-          `Island ${name} is defined twice: ${shown(existing.file)} and ${shown(file)}`,
+          diagnostic("HAMUR_E1108", { name, first: shown(existing.file), second: shown(file) }),
         )
       listed.set(name, { name, key: `islands/${name}`, file, ...(library ? { library: library.name } : {}) })
     }

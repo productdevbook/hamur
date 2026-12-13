@@ -100,7 +100,7 @@ import {
 import type { IslandEntry } from "../scan/islands.ts"
 import { typegen } from "./typegen.ts"
 import { createVfs, unlistedGenerator, type Vfs, type VirtualModule } from "./vfs.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { slashPath } from "../shared/slash-path.ts"
 
 export interface Template {
@@ -151,6 +151,8 @@ export interface Manifest {
     chunks: Record<string, { js: string[]; css: string[] }>
     appLibraries: string[]
   }
+  /** The registration script of the service worker, `src/runtime/register-sw.ts`, which every document with scripts loads after its entry; only when the build registers or unregisters a worker. */
+  registerSW?: string
   /** The route names, `layout:<name>`, `<name>:not-found` (a route's not-found components) and `:not-found` (the root not-found page), held only on a miss or a failure, and `root` (the app root, plugins and error page) whose module graph, dynamic imports included, reaches an island of a library folder: such a page is buffered and loads `islands-runtime`. */
   foreignIslands?: string[]
   /**

@@ -6024,6 +6024,104 @@ export function carouselCover() {
   ])
 }
 
+// ════ Lightbox ═══════════════════════════════════════════════════════════════════════════
+// the viewer over the page: a bar with the Value, the zoom buttons and Close, the Viewport with
+// the current Slide (its Image and Caption) between Previous and Next, the Thumbnails under it;
+// the neighbouring slides wait outside the Viewport, hatched, as they are inert
+export function lightboxDrawing() {
+  const S = 0.5,
+    x0 = 56,
+    x1 = 436,
+    y0 = 40,
+    b = 22,
+    vy = y0 + b + 10,
+    vb = vy + 136,
+    iy = vy + 8,
+    ih = 100,
+    ix0 = x0 + 70,
+    ix1 = x1 - 70,
+    ty = vb + 22,
+    tw = 30,
+    pitch = 36,
+    thumbs = 5,
+    tx0 = (x0 + x1) / 2 - (thumbs * pitch) / 2 + (pitch - tw) / 2,
+    y1 = ty + 24,
+    zx = [x1 - 3 * (b + 6), x1 - 2 * (b + 6), x1 - (b + 6)]
+  return frame({
+    name: 'Lightbox',
+    total: 20,
+    scale: S,
+    rowH: 18.5,
+    parts: [
+      ['Value', '"2 of 5" · not live'],
+      ['ZoomIn', 'button · after load'],
+      ['Close', 'button · focus back'],
+      ['Previous', 'button · aria-controls'],
+      ['Image', 'alt · sizes follow zoom'],
+      ['Slide', 'group · "2 of 5" · inert'],
+      ['Caption', 'describes the Image'],
+      ['Thumbnail', 'aria-current · roving'],
+      ['Popup', 'dialog · aria-modal'],
+    ],
+    body: [
+      HATCH,
+      rect(x0 - 4, y0 - 4, x1 - x0 + 8, y1 - y0 + 8, 3, 'thin dashed'),
+      rect(x0, y0, x1 - x0, y1 - y0, 0, 'part'),
+      text(x0 + 10, y0 + b / 2 + 3.5, '2 of 5', 'val st', 10),
+      ...zx.map((x) => circle(x + b / 2, y0 + b / 2, b / 2 - 1, 'part')),
+      path(`M${f(zx[0] + 6)} ${f(y0 + b / 2)}H${f(zx[0] + b - 6)}`, 'tick ink'),
+      path(
+        `M${f(zx[1] + 6)} ${f(y0 + b / 2)}H${f(zx[1] + b - 6)}M${f(zx[1] + b / 2)} ${f(y0 + 6)}V${f(y0 + b - 6)}`,
+        'tick ink',
+      ),
+      icon(XMARK, zx[2] + b / 2, y0 + b / 2, 12, 'tick ink'),
+      `<rect class="hatchbox" x="${f(x0 - 46)}" y="${f(vy)}" width="40" height="${f(vb - vy)}" rx="2"/>`,
+      `<rect class="hatchbox" x="${f(x1 + 6)}" y="${f(vy)}" width="40" height="${f(vb - vy)}" rx="2"/>`,
+      rect(x0 + 4, vy, x1 - x0 - 8, vb - vy, 2, 'thin dashed'),
+      rect(ix0, iy, ix1 - ix0, ih, 1, 'part tintp'),
+      path(`M${f(ix0)} ${f(iy + ih)}L${f(ix0 + 60)} ${f(iy + 50)}L${f(ix0 + 110)} ${f(iy + 80)}L${f(ix0 + 170)} ${f(iy + 36)}L${f(ix1)} ${f(iy + 76)}`, 'thin'),
+      bar((x0 + x1) / 2 - 40, iy + ih + 16, 80, 4),
+      circle(x0 + 22, (vy + vb) / 2, 12, 'part'),
+      chevL(x0 + 22, (vy + vb) / 2, 12, 'tick ink'),
+      circle(x1 - 22, (vy + vb) / 2, 12, 'part'),
+      chevR(x1 - 22, (vy + vb) / 2, 12, 'tick ink'),
+      ...Array.from({ length: thumbs }, (_, i) =>
+        rect(tx0 + i * pitch, ty - 10, tw, 20, 1, i === 1 ? 'part fw' : 'part tintp'),
+      ),
+    ],
+    bals: [
+      [1, x0 + 40, y0 + b / 2, 40],
+      [2, zx[1] + b / 2, y0 + b - 2, 59],
+      [3, zx[2] + b, y0 + b / 2 + 2, 78],
+      [4, x0 + 34, (vy + vb) / 2, 97],
+      [5, ix1 - 30, iy + 30, 116],
+      [6, x1 - 6, vb - 10, 135],
+      [7, (x0 + x1) / 2 + 40, iy + ih + 16, 154],
+      [8, tx0 + pitch + tw, ty, 173],
+      [9, x1, y1, 192],
+    ],
+  })
+}
+export function lightboxCover() {
+  const x0 = 70,
+    w = 140,
+    y0 = 10,
+    h = 80
+  return cover('Lightbox', [
+    HATCH,
+    `<g class="trace">${rect(x0 - 3, y0 - 3, w + 6, h + 6, 2, 'thin dashed')}</g>`,
+    rect(x0, y0, w, h, 3, 'part'),
+    rect(x0 + 26, y0 + 10, w - 52, h - 34, 2, 'part tintp'),
+    `<rect class="hatchbox" x="${x0 - 46}" y="${y0 + 10}" width="40" height="${h - 34}" rx="3"/>`,
+    `<rect class="hatchbox" x="${x0 + w + 6}" y="${y0 + 10}" width="40" height="${h - 34}" rx="3"/>`,
+    chevL(x0 + 12, y0 + 33, 10, 'tick ink'),
+    chevR(x0 + w - 12, y0 + 33, 10, 'tick ink'),
+    ...[0, 1, 2, 3, 4].map((i) =>
+      rect(x0 + 34 + i * 15, y0 + h - 16, 12, 9, 1, i === 1 ? 'part fw' : 'part tintp'),
+    ),
+  ])
+}
+
 // ── GridList: Root (role grid), each Item a row with one ItemContent cell (gridcell): the
 // ItemHandle grip, the ItemIndicator check, ItemText over ItemDescription, and a row action ──
 const GRID_ROWS = [

@@ -49,6 +49,7 @@ import {
   islandChunkEntries,
   islandServerDir,
 } from "./islands.ts"
+import { registrationEntries } from "./service-worker.ts"
 import { buildWorkers } from "./workers.ts"
 import {
   bundlesOnce,
@@ -110,10 +111,7 @@ function renderImportsOf(hamur: HamurContext, metafile: Bun.BuildMetafile): Rend
   if (!adapter.renderImports) return undefined
   const label = adapterLabelOf(hamur)
   const shape = (value: unknown) =>
-    new DiagnosticError(
-      "HAMUR_E1350",
-      `${label} renderImports() must return an object of string arrays (got ${shownType(value)})`,
-    )
+    new DiagnosticError("HAMUR_E1350", diagnostic("HAMUR_E1350", { adapter: label, kind: shownType(value) }))
   const result: unknown = adapter.renderImports({ metafile, cwd: process.cwd() })
   if (!isPlainObject(result)) throw shape(result)
   const imports: Record<string, string[]> = {}
@@ -123,7 +121,7 @@ function renderImportsOf(hamur: HamurContext, metafile: Bun.BuildMetafile): Rend
       if (!Object.hasOwn(metafile.inputs, key))
         throw new DiagnosticError(
           "HAMUR_E1351",
-          `${label} renderImports(): ${JSON.stringify(key)} is not a module of the client build`,
+          diagnostic("HAMUR_E1351", { adapter: label, module: JSON.stringify(key) }),
         )
     if (targets.length) imports[module] = targets as string[]
   }
@@ -208,7 +206,7 @@ function warnStreamedIslands(hamur: HamurContext, held: Map<string, string[]>): 
     buildLogger("hamur").warn(
       diagnostic(
         "HAMUR_W1359",
-        `${route.path} renders islands of another library (${libraries}), so it is buffered; routeRules[${JSON.stringify(streamed.pattern)}].stream: true does not apply to it`,
+        diagnostic("HAMUR_W1359", { route: route.path, library: libraries, pattern: JSON.stringify(streamed.pattern) }),
       ),
     )
   }
@@ -220,6 +218,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const lazy = discoversLazily(hamur)
   const islands = stylesOnly ? [] : islandChunkEntries(hamur)
   const once = !stylesOnly && bundlesOnce(hamur)
+  const registration = stylesOnly || once ? [] : registrationEntries(hamur)
   if (once && islands.length) throw new Error(islandsBundleError(hamur))
   const inline = once && options.build.clientBundle === "inline"
   const maps = clientSourcemap(options)
@@ -230,6 +229,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       : [
           "#hamur/client-entry",
           ...(lazy ? ["#hamur/route-chunks"] : []),
+          ...registration.map((entry) => entry.file),
           ...(islands.length
             ? [...(buildsIslandPages(hamur) ? ["#hamur/islands"] : []), ...islands.map((island) => island.file)]
             : []),
@@ -306,7 +306,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   if (envReads.length)
     throw new DiagnosticError(
       "HAMUR_E1179",
-      `The client build failed:\n${envReads.map((read) => envReadMessage(options.rootDir, read)).join("\n")}`,
+      diagnostic("HAMUR_E1179", { reads: envReads.map((read) => envReadMessage(options.rootDir, read)).join("\n") }),
     )
   warnComputedImports(hamur, output.metafile!)
   if (once) {
@@ -355,6 +355,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     pageFile: (route) => pageComponentFile(hamur, route, "client"),
     islands,
     islandAppLibraries: islandAppLibraries(hamur),
+    ...(registration[0] ? { registration: registration[0].file } : {}),
     plugins: pluginsFor(hamur.plugins, "client").map((plugin) => plugin.src),
     chunkURLs: urls,
     ...(foreignIslands(hamur).length

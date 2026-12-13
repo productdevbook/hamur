@@ -130,9 +130,6 @@ export function resolveCsp(
   }
 }
 
-export const INLINE_STYLES_CSP_ERROR =
-  "build.inlineStyles needs 'unsafe-inline' in style-src or server.csp.mode \"nonce\": the hash of an inline style is not written"
-
 /** Whether `csp` lets an inline `<style>` through: its `style-src` (else `default-src`) holds `'unsafe-inline'`, or every document carries a nonce. */
 export function allowsInlineStyles(csp: false | ResolvedCsp): boolean {
   if (csp === false || csp.mode === "nonce") return true
@@ -144,10 +141,7 @@ export function allowsInlineStyles(csp: false | ResolvedCsp): boolean {
 export const hashPagesNeedSri = (csp: false | ResolvedCsp): boolean =>
   csp !== false && csp.mode !== "nonce" && csp.strictDynamic
 
-export const SRI_REQUIRED_ERROR =
-  "server.csp.strictDynamic on hash pages needs build.sri; set build.sri or server.csp.strictDynamic: false"
-
-/** `build.sri` and `app.crossOrigin` as the resolved config holds them; `build.sri: false` where hash pages need it is `SRI_REQUIRED_ERROR` at load. */
+/** `build.sri` and `app.crossOrigin` as the resolved config holds them; `build.sri: false` where hash pages need it is an error at load. */
 export function resolveSri(
   sri: BuildConfig["sri"],
   crossOrigin: NonNullable<HamurConfig["app"]>["crossOrigin"],

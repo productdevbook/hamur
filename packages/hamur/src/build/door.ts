@@ -14,6 +14,7 @@ import {
   type ImportBinding,
   type ImportStatement,
 } from "./source-scan.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 /** What the code calls a handler's definition. */
 export const DEFINE = "defineHandler"
@@ -243,11 +244,7 @@ function moduleOf(reader: DoorReader, file: string): ParsedModule {
 function resolveFrom(reader: DoorReader, importer: string, specifier: string): string {
   const shown = reader.shown(importer)
   if (!specifier.startsWith("."))
-    throw new ScanError(
-      "HAMUR_E1148",
-      `export from ${q(specifier)}: the door follows relative paths and #server/<name>; a package joins with addServer`,
-      { at: shown },
-    )
+    throw new ScanError("HAMUR_E1148", diagnostic("HAMUR_E1148", { specifier: q(specifier) }), { at: shown })
   const base = join(dirname(importer), specifier)
   let folders = searched.get(reader)
   if (!folders) searched.set(reader, (folders = new Set()))
@@ -261,10 +258,10 @@ function foreignEntry(reader: DoorReader, importer: string, specifier: string, n
   const entries = reader.foreign(specifier)
   const shown = reader.shown(importer)
   if (!entries)
-    throw new ScanError("HAMUR_E1150", `export from ${q(specifier)}: no such layer or module`, { at: shown })
+    throw new ScanError("HAMUR_E1150", diagnostic("HAMUR_E1150", { specifier: q(specifier) }), { at: shown })
   const found = entries.find((entry) => entry.name === name)
   if (!found)
-    throw new ScanError("HAMUR_E1151", `export ${q(name)} from ${q(specifier)}: that door does not export it`, {
+    throw new ScanError("HAMUR_E1151", diagnostic("HAMUR_E1151", { name: q(name), specifier: q(specifier) }), {
       at: shown,
     })
   return found
@@ -291,14 +288,14 @@ function follow(reader: DoorReader, file: string, exported: string, seen: Set<st
   const shown = reader.shown(file)
   const via = (specifier: string, name: string): Definition => {
     if (name === "default")
-      throw new ScanError("HAMUR_E1152", `export ${q(exported)} is a default export; a definition is a named const`, {
+      throw new ScanError("HAMUR_E1152", diagnostic("HAMUR_E1152", { name: q(exported) }), {
         at: shown,
       })
     if (FOREIGN.test(specifier)) return foreignEntry(reader, file, specifier, name)
     const target = resolveFrom(reader, file, specifier)
     const found = follow(reader, target, name, seen)
     if (!found)
-      throw new ScanError("HAMUR_E1153", `export ${q(name)} from ${q(specifier)}: that file does not export it`, {
+      throw new ScanError("HAMUR_E1153", diagnostic("HAMUR_E1153", { name: q(name), specifier: q(specifier) }), {
         at: shown,
       })
     return found
@@ -409,14 +406,14 @@ function names(reader: DoorReader, file: string, seen: Set<string>): Map<string,
   const starred = new Map<string, { definition: Definition; via: string }>()
   for (const { specifier, namespace } of parsed.stars) {
     if (namespace !== undefined)
-      throw new ScanError("HAMUR_E1154", `export * as ${namespace}: the door holds names, not namespaces; list them`, {
+      throw new ScanError("HAMUR_E1154", diagnostic("HAMUR_E1154", { namespace }), {
         at: shown,
       })
     let items: Map<string, Definition>
     if (FOREIGN.test(specifier)) {
       const entries = reader.foreign(specifier)
       if (!entries)
-        throw new ScanError("HAMUR_E1150", `export from ${q(specifier)}: no such layer or module`, { at: shown })
+        throw new ScanError("HAMUR_E1150", diagnostic("HAMUR_E1150", { specifier: q(specifier) }), { at: shown })
       items = new Map(entries.map((entry) => [entry.name, entry]))
     } else items = names(reader, resolveFrom(reader, file, specifier), seen)
     for (const [name, definition] of items) {
@@ -466,11 +463,9 @@ function checkDoorCode(reader: DoorReader, door: string): void {
     rest.fill(" ", start, end)
   const offending = rest.findIndex((char) => !/[\s;]/.test(char))
   if (offending !== -1)
-    throw new ScanError(
-      "HAMUR_E1157",
-      `this file is split by the build; it holds imports, re-exports and export default defineServer(…); move other code to a file it imports`,
-      { at: `${shown}:${parsed.code.slice(0, offending).split("\n").length}` },
-    )
+    throw new ScanError("HAMUR_E1157", diagnostic("HAMUR_E1157", {}), {
+      at: `${shown}:${parsed.code.slice(0, offending).split("\n").length}`,
+    })
 }
 
 const FIELD = /^\s*(?:([\w$]+)|(["'])([\w$]+)\2)\s*(?=[:(,]|$)/
@@ -505,7 +500,7 @@ function readExports(
 ): ServerExport[] {
   const shown = reader.shown(door)
   const refused = () =>
-    new ScanError("HAMUR_E1158", `exports must be an object literal of imported names; the build reads it`, {
+    new ScanError("HAMUR_E1158", diagnostic("HAMUR_E1158", {}), {
       at: shown,
     })
   const value = masked.slice(start, end)
@@ -522,11 +517,7 @@ function readExports(
     if (!entry || !statement || !binding || binding.kind === "namespace") throw refused()
     const name = entry[1]!
     if (ENTRY_EXPORTS.includes(name))
-      throw new ScanError(
-        "HAMUR_E1159",
-        `exports.${name} collides with an entry export of the built server; rename it`,
-        { at: shown },
-      )
+      throw new ScanError("HAMUR_E1159", diagnostic("HAMUR_E1159", { name }), { at: shown })
     const file = reader.file(statement.specifier, door)
     found.push({ name, file, exported: binding.imported, durable: readsDurableObject(reader, file, binding.imported) })
   }
@@ -554,7 +545,7 @@ function readRoute(
     const field = FIELD.exec(masked.slice(part.start, part.end))
     if ((field?.[1] ?? field?.[3]) !== "route") continue
     const literal = /^\s*(?:route|(["'])route\1)\s*:\s*(["'])([^"'\n]*)\2\s*$/.exec(code.slice(part.start, part.end))
-    if (!literal) throw new ScanError("HAMUR_E1160", `${name}.route must be a string literal`, { at: shown })
+    if (!literal) throw new ScanError("HAMUR_E1160", diagnostic("HAMUR_E1160", { name }), { at: shown })
     const route = literal[3]!
     try {
       toServerRouteRecords({ route }, () => `${name}.route`)
@@ -580,21 +571,20 @@ export function readRoot(door: string, reader: DoorReader): ServerRoot | undefin
   const open = call.open + 1 + at
   const close = at === -1 || masked[open] !== "{" ? -1 : closing(masked, open)
   if (close === -1 || !/^\s*,?\s*$/.test(masked.slice(close + 1, call.close)))
-    throw new ScanError("HAMUR_E1162", `defineServer needs an object literal`, { at: shown })
+    throw new ScanError("HAMUR_E1162", diagnostic("HAMUR_E1162", {}), { at: shown })
   const imports = parseImports(code, masked).filter((statement) => !statement.typeOnly)
   const root: ServerRoot = { middleware: [], handlerMiddleware: [], exports: [], plugins: 0, pluginFiles: [], text: "" }
   const parts = members(masked, open, close)
   let exportsPart: { start: number; end: number } | undefined
   for (const part of parts) {
     const text = masked.slice(part.start, part.end)
-    if (/^\s*\.\.\./.test(text))
-      throw new ScanError("HAMUR_E1163", `the options of defineServer are written out, not spread`, { at: shown })
+    if (/^\s*\.\.\./.test(text)) throw new ScanError("HAMUR_E1163", diagnostic("HAMUR_E1163", {}), { at: shown })
     const field = FIELD.exec(text)
     const name = field?.[1] ?? field?.[3]
     if (name === undefined || !ROOT_FIELDS.includes(name))
       throw new ScanError(
         "HAMUR_E1164",
-        `defineServer has no ${q(name ?? text.trim())}; it takes ${ROOT_FIELDS.join(", ")}`,
+        diagnostic("HAMUR_E1164", { name: q(name ?? text.trim()), fields: ROOT_FIELDS.join(", ") }),
         { at: shown },
       )
     const colon = part.start + field![0].length
@@ -617,7 +607,7 @@ export function readRoot(door: string, reader: DoorReader): ServerRoot | undefin
     if (name === "fetch" || name === "error" || name === "render") continue
     if (name === "exports") {
       if (masked[colon] !== ":")
-        throw new ScanError("HAMUR_E1158", `exports must be an object literal of imported names; the build reads it`, {
+        throw new ScanError("HAMUR_E1158", diagnostic("HAMUR_E1158", {}), {
           at: shown,
         })
       root.exports = readExports(reader, door, masked, imports, colon + 1, part.end)
@@ -625,8 +615,7 @@ export function readRoot(door: string, reader: DoorReader): ServerRoot | undefin
       continue
     }
     const items = masked[colon] === ":" ? listItems(masked, colon + 1, part.end) : undefined
-    if (!items)
-      throw new ScanError("HAMUR_E1165", `${name} must be an array literal; the build reads it`, { at: shown })
+    if (!items) throw new ScanError("HAMUR_E1165", diagnostic("HAMUR_E1165", { name }), { at: shown })
     for (const [index, item] of items.entries()) {
       if (name === "middleware") {
         const route = readRoute(code, masked, item, `middleware[${index}]`, shown)
@@ -639,11 +628,7 @@ export function readRoot(door: string, reader: DoorReader): ServerRoot | undefin
       )
       const binding = statement?.bindings.find(({ local }) => local === entry)
       if (!statement || !binding || binding.kind === "namespace")
-        throw new ScanError(
-          "HAMUR_E1166",
-          `handlerMiddleware ${q(entry)} is not an imported name; the client build reads this list`,
-          { at: shown },
-        )
+        throw new ScanError("HAMUR_E1166", diagnostic("HAMUR_E1166", { entry: q(entry) }), { at: shown })
       root.handlerMiddleware.push({ file: reader.file(statement.specifier, door), exported: binding.imported })
     }
   }
@@ -673,7 +658,7 @@ export function readDoor(door: string, reader: DoorReader): DoorEntry[] {
   const parsed = moduleOf(reader, door)
   for (const local of parsed.definitions) {
     const name = parsed.named.find((entry) => entry.from === undefined && entry.local === local)?.exported ?? local
-    throw new ScanError("HAMUR_E1167", `export ${q(name)} is defined here; define it in a file and re-export it`, {
+    throw new ScanError("HAMUR_E1167", diagnostic("HAMUR_E1167", { name: q(name) }), {
       at: reader.shown(door),
     })
   }

@@ -8,7 +8,9 @@ import { createContext } from "./context.ts"
 import { createPrecacheScope } from "../../../../tests/utils/precache-scope.ts"
 import {
   checkServiceWorkerImport,
+  REGISTER_SW,
   registersServiceWorker,
+  registrationEntries,
   unregistersServiceWorker,
   UNREGISTER_WORKER,
 } from "./service-worker.ts"
@@ -200,7 +202,7 @@ describe("the headers", () => {
 })
 
 describe("registration and dev", () => {
-  test("the client entry registers the worker unless serviceWorker.register is false, and in dev only with serviceWorker.dev", async () => {
+  test("the worker registers unless serviceWorker.register is false, and in dev only with serviceWorker.dev", async () => {
     const files = { "app/sw.ts": SW, "app/sw/reply.ts": REPLY }
     const on = await app(files)
     expect(registersServiceWorker(await createContext({ rootDir: on.root }))).toBe(true)
@@ -212,6 +214,56 @@ describe("registration and dev", () => {
     const none = await app({})
     expect(registersServiceWorker(await createContext({ rootDir: none.root }))).toBe(false)
   })
+
+  test("the registration script is an entry exactly when the worker registers or unregisters", async () => {
+    const files = { "app/sw.ts": SW, "app/sw/reply.ts": REPLY }
+    const entries = async (given: Record<string, string>, config?: string, dev = false) =>
+      registrationEntries(await createContext({ rootDir: (await app(given, config)).root, dev }))
+    const config = (serviceWorker: string, extra = "") =>
+      `export default { framework: "fake", serviceWorker: ${serviceWorker}${extra} };`
+    expect(await entries(files)).toEqual([{ key: "register-sw", file: REGISTER_SW }])
+    expect(await entries(files, config("{ register: false }"))).toEqual([])
+    expect(await entries({})).toEqual([])
+    expect(await entries(files, undefined, true)).toEqual([])
+    expect(await entries(files, config("{ dev: true }"), true)).toHaveLength(1)
+    expect(await entries({}, config('{ generate: "precache" }'))).toHaveLength(1)
+    expect(await entries({}, config('{ generate: "unregister" }'))).toHaveLength(1)
+    expect(await entries({}, config('{ generate: "unregister" }'), true)).toEqual([])
+    expect(await entries({}, config('{ generate: "unregister", dev: true }'), true)).toHaveLength(1)
+    expect(await entries(files, config("{}", ", app: { scripts: false }"))).toEqual([])
+  })
+
+  test("a build with a worker writes the registration script, lists it in the manifest and leaves the client entry without a registration", async () => {
+    const { root } = await app({ "app/sw.ts": SW, "app/sw/reply.ts": REPLY })
+    const hamur = await createContext({ rootDir: root })
+    await build(hamur)
+    const script = hamur.manifest.registerSW!
+    expect(script).toMatch(/^\/_hamur\/.+\.js$/)
+    expect(await Bun.file(join(root, ".output/public", script)).text()).toContain("sw.js")
+    expect(await Bun.file(join(root, ".output/public", hamur.manifest.entry)).text()).not.toContain(
+      "serviceWorker.register",
+    )
+    const bare = await app({})
+    const without = await createContext({ rootDir: bare.root })
+    await build(without)
+    expect(without.manifest.registerSW).toBeUndefined()
+  }, 60_000)
+
+  test("app.scripts false with a worker fails the build unless serviceWorker.register is false", async () => {
+    const files = { "app/sw.ts": SW, "app/sw/reply.ts": REPLY }
+    const scripts = (extra = "") => `export default { framework: "fake", app: { scripts: false }${extra} };`
+    const refusal = (worker: string) =>
+      `${worker} is built but never registered: app.scripts is false, so no page runs a script; set serviceWorker.register: false and register it yourself, or remove ${worker}`
+    const sw = await app(files, scripts())
+    await expect(build(await createContext({ rootDir: sw.root }))).rejects.toThrow(refusal("app/sw.ts"))
+    const generated = await app({}, scripts(`, serviceWorker: { generate: "precache" }`))
+    await expect(build(await createContext({ rootDir: generated.root }))).rejects.toThrow(
+      refusal("serviceWorker.generate"),
+    )
+    const own = await app(files, scripts(`, serviceWorker: { register: false }`))
+    await build(await createContext({ rootDir: own.root }))
+    expect(await readFile(join(own.root, ".output/public/sw.js"), "utf8")).toContain("sw-marker")
+  }, 120_000)
 
   test("the unregistering worker skips waiting, deletes the hamur-* caches and unregisters", () => {
     expect(UNREGISTER_WORKER).toContain("skipWaiting()")
@@ -263,7 +315,7 @@ describe("serviceWorker.generate", () => {
     expect(scope.claimed).toBe(true)
   }, 60_000)
 
-  test("unregister writes the unregistering worker without app/sw.ts, and the client entry unregisters", async () => {
+  test("unregister writes the unregistering worker without app/sw.ts, and the registration script unregisters", async () => {
     const { root } = await app({}, generated("unregister"))
     await build(await createContext({ rootDir: root }))
     expect(await readFile(join(root, ".output/public/sw.js"), "utf8")).toBe(UNREGISTER_WORKER)

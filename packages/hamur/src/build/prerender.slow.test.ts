@@ -219,7 +219,8 @@ test("_payloads.json lists the pages from the crawl, entries, prerender.routes a
   const list = await outFile(root, "public/_payloads.json").json()
   expect(list).toEqual({
     buildId: expect.stringMatching(/^[0-9a-f]{16}$/),
-    paths: ["/", "/blog/çalı", "/crawled", "/hooked"],
+    paths: ["/blog/çalı", "/crawled", "/hooked"],
+    empty: ["/"],
   })
   expect(list.buildId).toBe(
     (parse(await outFile(root, "public/hooked/_payload.json").text()) as { buildId: string }).buildId,
@@ -227,23 +228,86 @@ test("_payloads.json lists the pages from the crawl, entries, prerender.routes a
   expect(await outFile(root, "public/ruled/_payload.json").exists()).toBe(true)
 })
 
-test("an empty prerender writes paths: []; the static preset and hamur dev write no payload list", async () => {
+test("an empty prerender writes paths: []; hamur dev and ssr: false write no payload list; the static preset writes paths: [] and its empty keys", async () => {
   const empty = await app(listPage("about"), `export default { framework: "fake", preset: "bun" };`)
   const context = await createContext({ rootDir: empty.root })
   await build(context)
-  expect((await outFile(empty.root, "public/_payloads.json").json()).paths).toEqual([])
+  expect(await outFile(empty.root, "public/_payloads.json").json()).toEqual({ buildId: expect.any(String), paths: [] })
   expect(await context.vfs.source("#hamur/client-paths", "client")).toContain('"payloads":true')
   const dev = await createContext({ rootDir: empty.root, dev: true, overrides: { preset: "bun" } })
   expect(await dev.vfs.source("#hamur/client-paths", "client")).not.toContain("payloads")
+  const spa = await app(
+    { "app/pages/index.ts": `export default () => "<h1>home</h1>";`, ...listPage("about") },
+    `export default { framework: "fake", preset: "bun", ssr: false, prerender: { routes: ["/", "/about"] } };`,
+  )
+  const spaBuild = await createContext({ rootDir: spa.root })
+  expect(await spaBuild.vfs.source("#hamur/client-paths", "client")).not.toContain("payloads")
+  await build(spaBuild)
+  expect(await outFile(spa.root, "public/_payloads.json").exists()).toBe(false)
   const site = await app(
     { "app/pages/index.ts": `export default () => "<h1>home</h1>";`, ...listPage("about") },
     `export default { framework: "fake", preset: "static" };`,
   )
   const staticBuild = await createContext({ rootDir: site.root })
-  expect(await staticBuild.vfs.source("#hamur/client-paths", "client")).not.toContain("payloads")
+  expect(await staticBuild.vfs.source("#hamur/client-paths", "client")).toContain('"payloads":true')
   await build(staticBuild)
   expect(await outFile(site.root, "public/about/_payload.json").exists()).toBe(true)
-  expect(await outFile(site.root, "public/_payloads.json").exists()).toBe(false)
+  expect(await outFile(site.root, "public/_payload.json").exists()).toBe(true)
+  const list = await outFile(site.root, "public/_payloads.json").json()
+  expect(list.paths).toEqual([])
+  expect(list.empty).toContain("/")
+  expect(list.empty).not.toContain("/about")
+  expect(list.buildId).toBe(
+    (parse(await outFile(site.root, "public/_payload.json").text()) as { buildId: string }).buildId,
+  )
+})
+
+test("a page whose payload file holds nothing and that renders no loader is listed in empty, never in paths", async () => {
+  const plain = (name: string) => ({ [`app/pages/${name}.ts`]: `export default () => "<h1>${name}</h1>";` })
+  const { root } = await app(
+    {
+      "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+      ...["about", "docs/intro", "fresh", "guarded", "slotted"].reduce((all, name) => ({ ...all, ...plain(name) }), {}),
+      ...listPage("loaded"),
+      "app/pages/headonly.ts": `export default () => "<h1>head only</h1>";`,
+      "app/pages/headonly.load.ts": `export const head = () => ({ title: "Head only" });`,
+      "app/pages/slotted/a.ts": `export default () => "<p>main a</p>";`,
+      "app/pages/slotted/@side/index.ts": `export default () => "<p>side</p>";`,
+      "app/pages/slotted/@side/a.ts": `export default () => "<p>side a</p>";`,
+      "app/pages/slotted/@side/a.load.ts": `export const load = () => ({ side: "a" });`,
+    },
+    `export default { framework: "fake", preset: "bun",
+      prerender: { routes: ["/", "/about", "/docs/intro", "/loaded", "/headonly", "/slotted", "/fresh", "/guarded"] },
+      routeRules: { "/docs/**": { prerender: true }, "/fresh": { isr: 60 }, "/guarded": { basicAuth: { username: "a", password: "pw" } } } };`,
+  )
+  await quietBuild(root)
+  const list = await outFile(root, "public/_payloads.json").json()
+  expect(list.empty).toEqual(["/", "/about", "/docs/intro"])
+  expect(list.paths).toEqual(["/headonly", "/loaded", "/slotted"])
+  expect(await outFile(root, "public/about/_payload.json").exists()).toBe(true)
+  expect(await outFile(root, "public/docs/intro/_payload.json").exists()).toBe(true)
+})
+
+test("a layout loader, a useAsyncData entry or a useState value keeps every page out of empty", async () => {
+  const pages = {
+    "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+    "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
+  }
+  const config = `export default { framework: "fake", preset: "bun", prerender: { routes: ["/", "/about"] } };`
+  const extras: Array<Record<string, string>> = [
+    {
+      "app/layouts/default.ts": `export default ({ children }) => children;`,
+      "app/layouts/default.load.ts": `export const load = () => ({});`,
+    },
+    { "app/plugins/data.server.ts": `export default (app) => { app.asyncData.fetch("k", () => ({ n: 1 })); };` },
+    { "app/plugins/state.server.ts": `export default (app) => { app.state.set("s", "from-build"); };` },
+  ]
+  for (const extra of extras) {
+    const { root } = await app({ ...pages, ...extra }, config)
+    await quietBuild(root)
+    const list = await outFile(root, "public/_payloads.json").json()
+    expect([Object.keys(extra)[0], list.empty, list.paths]).toEqual([Object.keys(extra)[0], undefined, ["/", "/about"]])
+  }
 })
 
 test("route data of 1024 bytes or more that two payload files hold is one part named by its hash; smaller or single data stays", async () => {

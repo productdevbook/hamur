@@ -67,6 +67,7 @@ import {
   embeddedPayload,
   entryScript,
   envScript,
+  importMapTag,
   lateModules,
   moduleEntries,
   modulesScript,
@@ -134,9 +135,9 @@ import { outletMessage } from "../../shared/dev-warnings.ts"
 import { calledNoStore } from "../../server/cache.ts"
 import { hasHook, hookEach, type Hooks } from "../../hooks/index.ts"
 import { CDN_CACHE_HEADERS, type ShellHole } from "../../shared/shells.ts"
-import { cachesAnswers } from "../../shared/route-rules.ts"
+import { cachesAnswers, ruleNoindex } from "../../shared/route-rules.ts"
 import { formatTraceparent } from "../../server/telemetry/traceparent.ts"
-import { foreignIslandAssets, islandAssets, islandChunkTable, routeAssets } from "./assets.ts"
+import { foreignIslandAssets, islandAssets, islandChunkTable, registrationOf, routeAssets } from "./assets.ts"
 
 export const HTML_HEADERS = { "content-type": "text/html; charset=utf-8" }
 
@@ -270,7 +271,13 @@ export interface PageRenderContext {
   findRoute: (url: URL) => TableMatch | undefined
   configsOf: (event: HamurEvent) => { config: AppConfigs }
   siteOf: (event: HamurEvent) => SiteConfig | undefined
-  createRequestHead: (site: SiteConfig | undefined, nonce?: string, error?: HamurError, url?: URL) => Head
+  createRequestHead: (
+    site: SiteConfig | undefined,
+    nonce?: string,
+    error?: HamurError,
+    url?: URL,
+    noindex?: boolean,
+  ) => Head
   /** The render shows an error page: the site head of `head` drops its canonical link and `og:url`. */
   showsError: (head: Head) => void
   setupApp: (event: HamurEvent, head?: Head) => Promise<AppContext>
@@ -589,7 +596,7 @@ export async function pageResponse(
   const mode = documentMode(event, cached)
   const nonce = requestNonce(event)
   const scriptHashes: string[] | undefined = mode === "hash" ? [] : undefined
-  const requestHead = createRequestHead(siteOf(event), nonce, undefined, url)
+  const requestHead = createRequestHead(siteOf(event), nonce, undefined, url, ruleNoindex(rule))
   if (leaf?.files) requestHead.push(leaf.files, { layer: "files" })
   for (const input of metaHeads(route)) requestHead.push(input, { layer: "route" })
   at(event, "middleware")
@@ -1099,6 +1106,7 @@ export async function pageResponse(
         islandPage
           ? (shipped ?? { entry: "", js: [] })
           : withGraph(routeAssets(manifest, chain, layout, outlet, slotAssets)),
+        !bare,
       ))
     const routeTags = routeAssetTags(
       pageContext,
@@ -1109,9 +1117,11 @@ export async function pageResponse(
       outlet,
       slotAssets,
     )
+    const registration = bare ? undefined : registrationOf(manifest)
     let headTags = withImportMap(
       documentTags(event, documentHead.head, nonce, unscripted, speculationRulesTag(rulesText, nonce)),
       ...(unscripted ? [] : routeTags.styles),
+      ...(registration && unscripted ? [importMapTag(registration.importMapSource, nonce)] : []),
       trace && !cached && !bare ? traceMeta(trace) : "",
     )
     if (policy && policy.meta) headTags = withCspMeta(headTags, policy.meta)
@@ -1134,7 +1144,15 @@ export async function pageResponse(
       body:
         loader?.location === "within" ? loader.html : typeof result.body === "string" ? minifyBody(result.body) : "",
       bodyAppend: unscripted
-        ? documentHead.bodyClose
+        ? [
+            ...(registration
+              ? [
+                  ...(baseField.baseURL === undefined ? [] : [payloadTag(event, url, baseField, nonce, app)]),
+                  entryScript(manifest.registerSW!, nonce, subresources),
+                ]
+              : []),
+            ...documentHead.bodyClose,
+          ]
         : shipped
           ? [
               payloadTag(
@@ -1155,6 +1173,7 @@ export async function pageResponse(
               ),
               envScript(env, nonce, taintCheck(event, dev), appId),
               entryScript(shipped.entry, nonce, subresources),
+              entryScript(manifest.registerSW ?? "", nonce, subresources),
               ...documentHead.bodyClose,
             ]
           : [
@@ -1177,6 +1196,7 @@ export async function pageResponse(
                       : undefined,
                   )
                 : entryScript(manifest.entry, nonce, subresources),
+              entryScript(manifest.registerSW ?? "", nonce, subresources),
               ...documentHead.bodyClose,
             ],
       ...(nonce ? { nonce } : {}),

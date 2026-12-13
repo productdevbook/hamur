@@ -15,6 +15,7 @@ import type { HamurContext } from "./context.ts"
 import { importPath, realPath } from "./paths.ts"
 import { sourceDirs } from "./layers.ts"
 import { writeGenerated } from "./server-only-pages.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const q = JSON.stringify
 const ISLAND = join(import.meta.dir, "../app/island.ts")
@@ -107,13 +108,9 @@ export function checkIslandPages(routes: RouteRecord[], adapter: Adapter, option
   for (const route of records(routes)) {
     if (route.hydrate === undefined) continue
     const shown = relative(options.rootDir, route.file)
-    if (!options.experimental.islands)
-      throw new ScanError("HAMUR_E1127", `meta.hydrate in ${shown} needs experimental.islands`)
+    if (!options.experimental.islands) throw new ScanError("HAMUR_E1127", diagnostic("HAMUR_E1127", { shown }))
     if (route.hydrate === "islands" && !adapter.islandEntry)
-      throw new ScanError(
-        "HAMUR_E1128",
-        `meta.hydrate: "islands" in ${shown} needs islands, which the ${adapter.name} adapter does not render yet`,
-      )
+      throw new ScanError("HAMUR_E1128", diagnostic("HAMUR_E1128", { shown, adapter: adapter.name }))
   }
 }
 
@@ -127,13 +124,9 @@ export async function scanNotFoundHydrate(
   const shown = relative(options.rootDir, file)
   const { hydrate } = metaLiteralsOf(file, await Bun.file(file).text(), shown)
   if (hydrate === undefined) return undefined
-  if (!options.experimental.islands)
-    throw new ScanError("HAMUR_E1127", `meta.hydrate in ${shown} needs experimental.islands`)
+  if (!options.experimental.islands) throw new ScanError("HAMUR_E1127", diagnostic("HAMUR_E1127", { shown }))
   if (hydrate === "islands" && !adapter.islandEntry)
-    throw new ScanError(
-      "HAMUR_E1128",
-      `meta.hydrate: "islands" in ${shown} needs islands, which the ${adapter.name} adapter does not render yet`,
-    )
+    throw new ScanError("HAMUR_E1128", diagnostic("HAMUR_E1128", { shown, adapter: adapter.name }))
   return hydrate
 }
 

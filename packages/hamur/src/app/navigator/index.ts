@@ -566,6 +566,7 @@ export function createNavigator({
     primesAsync,
     otherFile,
     payloadSource,
+    staticSource,
     readFile,
     heldPayloads,
     loaderCache,
@@ -646,6 +647,7 @@ export function createNavigator({
     noop,
     layoutOf,
     appPathname,
+    appRule,
     loadModules,
   })
 
@@ -1089,6 +1091,7 @@ export function createNavigator({
     otherFile,
     primesAsync,
     payloadSource,
+    staticSource,
     loadSource,
     readFile,
     localData,

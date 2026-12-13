@@ -1,0 +1,255 @@
+import * as React from 'react'
+import { describe, expect, it, vi } from 'vitest'
+import { createRenderer, isJSDOM } from '#test-utils'
+import { act, screen, waitFor } from '@mui/internal-test-utils'
+import { Gallery, ITEMS, byId, drag, key, loaded, reasons } from './fixtures'
+
+/**
+ * Lightbox: the viewer a Trigger opens at its index, the item controls and keys, the status, the
+ * zoom, the gestures, the Thumbnails, focus on close and the server render. The decision of
+ * `docs/design/log/lightbox-research.md`.
+ */
+describe('Lightbox', () => {
+  const { render, renderToString } = createRenderer()
+
+  describe('opening', () => {
+    it('opens at the index of the pressed Trigger, as a modal dialog named by the label', async () => {
+      const onOpenChange = vi.fn()
+      const onValueChange = vi.fn()
+      const { user } = await render(<Gallery rootProps={{ onOpenChange, onValueChange }} />)
+      expect(screen.queryByRole('dialog')).toBe(null)
+      await user.click(byId('trigger-2'))
+      const dialog = screen.getByRole('dialog')
+      expect(dialog).toBe(byId('popup'))
+      expect(dialog).toHaveAttribute('aria-modal', 'true')
+      expect(dialog).toHaveAttribute('aria-label', 'Image viewer')
+      expect(reasons(onOpenChange)).toEqual(['trigger-press'])
+      expect(onValueChange.mock.calls[0][0]).toBe(2)
+      expect(byId('value')).toHaveTextContent('3 of 4')
+      expect(byId('trigger-2')).toHaveAttribute('data-current')
+      expect(byId('trigger-2')).toHaveAttribute('aria-haspopup', 'dialog')
+    })
+
+    it('opens again at the index of another Trigger after closing', async () => {
+      const { user } = await render(<Gallery />)
+      await user.click(byId('trigger-1'))
+      await key(byId('popup'), 'ArrowRight')
+      expect(byId('value')).toHaveTextContent('3 of 4')
+      await user.keyboard('[Escape]')
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBe(null)
+      })
+      await user.click(byId('trigger-3'))
+      await waitFor(() => {
+        expect(byId('value')).toHaveTextContent('4 of 4')
+      })
+    })
+
+    it('describes the Popup by the position of the item shown', async () => {
+      const { user } = await render(<Gallery />)
+      await user.click(byId('trigger-1'))
+      const id = byId('popup').getAttribute('aria-describedby')!
+      await waitFor(() => {
+        expect(document.getElementById(id)).toHaveTextContent('Image 2 of 4: A hill')
+      })
+    })
+
+    it('makes every Slide but the current one inert and names the Slides by position', async () => {
+      const { user } = await render(<Gallery />)
+      await user.click(byId('trigger-1'))
+      expect(byId('slide-0')).toHaveAttribute('inert')
+      expect(byId('slide-1')).not.toHaveAttribute('inert')
+      expect(byId('slide-1')).toHaveAttribute('role', 'group')
+      expect(byId('slide-1')).toHaveAttribute('aria-roledescription', 'slide')
+      expect(byId('slide-1')).toHaveAttribute('aria-label', '2 of 4')
+      expect(byId('image-1')).toHaveAttribute('alt', 'A hill')
+      expect(byId('image-1')).toHaveAttribute('src', ITEMS[1].src)
+      expect(byId('image-1').getAttribute('aria-describedby')).toBe(byId('caption-1').id)
+    })
+  })
+
+  describe('changing the item', () => {
+    it('moves with the arrows, Home and End, and stops at the ends without loop', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(<Gallery rootProps={{ onValueChange }} />)
+      await user.click(byId('trigger-0'))
+      expect(byId('previous')).toHaveAttribute('aria-disabled', 'true')
+      await key(byId('popup'), 'ArrowRight')
+      expect(byId('value')).toHaveTextContent('2 of 4')
+      await key(byId('popup'), 'End')
+      expect(byId('value')).toHaveTextContent('4 of 4')
+      expect(byId('next')).toHaveAttribute('aria-disabled', 'true')
+      await key(byId('popup'), 'ArrowRight')
+      expect(byId('value')).toHaveTextContent('4 of 4')
+      await key(byId('popup'), 'Home')
+      expect(byId('value')).toHaveTextContent('1 of 4')
+      expect(reasons(onValueChange).slice(1)).toEqual(['keyboard', 'keyboard', 'keyboard'])
+    })
+
+    it('goes round with loop, from Previous and Next', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(<Gallery rootProps={{ loop: true, onValueChange }} />)
+      await user.click(byId('trigger-0'))
+      await user.click(byId('previous'))
+      expect(byId('value')).toHaveTextContent('4 of 4')
+      await user.click(byId('next'))
+      expect(byId('value')).toHaveTextContent('1 of 4')
+      expect(reasons(onValueChange).slice(1)).toEqual(['previous-press', 'next-press'])
+    })
+
+    it('announces the item shown in the status region', async () => {
+      const { user } = await render(<Gallery />)
+      await user.click(byId('trigger-0'))
+      await user.click(byId('next'))
+      const status = byId('popup').querySelector('[role="status"]')!
+      await waitFor(() => {
+        expect(status).toHaveTextContent('Image 2 of 4: A hill')
+      })
+    })
+
+    it('follows a controlled value', async () => {
+      function Controlled() {
+        const [value, setValue] = React.useState(1)
+        return (
+          <React.Fragment>
+            <Gallery rootProps={{ value, onValueChange: setValue, defaultOpen: true }} />
+            <button type="button" data-testid="set" onClick={() => setValue(3)}>
+              Set
+            </button>
+          </React.Fragment>
+        )
+      }
+      const { user } = await render(<Controlled />)
+      expect(byId('value')).toHaveTextContent('2 of 4')
+      await key(byId('popup'), 'ArrowRight')
+      expect(byId('value')).toHaveTextContent('3 of 4')
+      await act(async () => {
+        byId('set').click()
+      })
+      expect(byId('value')).toHaveTextContent('4 of 4')
+      expect(user).toBeDefined()
+    })
+
+    it('changes the item with a swipe and closes with a swipe down', async () => {
+      const onOpenChange = vi.fn()
+      const { user } = await render(<Gallery rootProps={{ onOpenChange }} />)
+      await user.click(byId('trigger-1'))
+      await drag(-120, 0)
+      expect(byId('value')).toHaveTextContent('3 of 4')
+      await drag(0, 240)
+      expect(reasons(onOpenChange)).toEqual(['trigger-press', 'swipe'])
+    })
+  })
+
+  describe('zoom', () => {
+    // A browser decodes the fixture's images on its own, so only jsdom holds an image loading.
+    it.skipIf(!isJSDOM)('keeps the zoom buttons disabled until the image has loaded', async () => {
+      const { user } = await render(<Gallery />)
+      await user.click(byId('trigger-0'))
+      expect(byId('zoom-in')).toHaveAttribute('aria-disabled', 'true')
+      await loaded(0)
+      expect(byId('zoom-in')).toHaveAttribute('aria-disabled', 'false')
+      expect(byId('zoom-out')).toHaveAttribute('aria-disabled', 'true')
+    })
+
+    it('zooms with the buttons and the keys and resets when the item changes', async () => {
+      const onZoomChange = vi.fn()
+      const { user } = await render(<Gallery rootProps={{ onZoomChange }} />)
+      await user.click(byId('trigger-0'))
+      await loaded(0)
+      await user.click(byId('zoom-in'))
+      expect(onZoomChange.mock.calls[0][0]).toBe(1.5)
+      expect(byId('popup')).toHaveAttribute('data-zoomed')
+      await key(byId('popup'), '+')
+      expect(onZoomChange.mock.calls[1][0]).toBe(2)
+      await key(byId('popup'), 'ArrowRight')
+      expect(byId('value')).toHaveTextContent('1 of 4')
+      await key(byId('popup'), '0')
+      expect(byId('popup')).not.toHaveAttribute('data-zoomed')
+      await user.click(byId('zoom-in'))
+      await user.click(byId('next'))
+      await waitFor(() => {
+        expect(byId('popup')).not.toHaveAttribute('data-zoomed')
+      })
+    })
+  })
+
+  describe('thumbnails', () => {
+    it('marks the current Thumbnail and shows the item of a pressed one', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(<Gallery rootProps={{ onValueChange }} />)
+      await user.click(byId('trigger-0'))
+      expect(screen.getByRole('toolbar', { name: 'Thumbnails' })).toBe(byId('thumbnails'))
+      expect(byId('thumbnail-0')).toHaveAttribute('aria-current', 'true')
+      expect(byId('thumbnail-0')).toHaveAttribute('tabindex', '0')
+      expect(byId('thumbnail-1')).toHaveAttribute('tabindex', '-1')
+      await user.click(byId('thumbnail-2'))
+      expect(byId('value')).toHaveTextContent('3 of 4')
+      expect(byId('thumbnail-2')).toHaveAttribute('aria-current', 'true')
+      expect(byId('thumbnail-0')).not.toHaveAttribute('aria-current')
+      expect(reasons(onValueChange).at(-1)).toBe('item-press')
+    })
+
+    it('moves focus along the Thumbnails with the arrows without changing the item', async () => {
+      const { user } = await render(<Gallery />)
+      await user.click(byId('trigger-0'))
+      await act(async () => {
+        byId('thumbnail-0').focus()
+      })
+      await key(byId('thumbnail-0'), 'ArrowRight')
+      expect(document.activeElement).toBe(byId('thumbnail-1'))
+      expect(byId('value')).toHaveTextContent('1 of 4')
+    })
+  })
+
+  describe('closing', () => {
+    it('closes on Escape and moves focus to the Trigger of the item shown', async () => {
+      const { user } = await render(<Gallery />)
+      await user.click(byId('trigger-0'))
+      await key(byId('popup'), 'ArrowRight')
+      await key(byId('popup'), 'ArrowRight')
+      await user.keyboard('[Escape]')
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBe(null)
+      })
+      await waitFor(() => {
+        expect(document.activeElement).toBe(byId('trigger-2'))
+      })
+    })
+
+    it('closes on Escape after Next reaches the last item', async () => {
+      const { user } = await render(<Gallery />)
+      await user.click(byId('trigger-2'))
+      await user.click(byId('next'))
+      expect(byId('value')).toHaveTextContent('4 of 4')
+      expect(byId('next')).toHaveAttribute('data-disabled')
+      await user.keyboard('[Escape]')
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBe(null)
+      })
+    })
+
+    it('closes from the Close button, named by the label', async () => {
+      const onOpenChange = vi.fn()
+      const { user } = await render(<Gallery rootProps={{ onOpenChange }} />)
+      await user.click(byId('trigger-0'))
+      expect(byId('close')).toHaveAttribute('aria-label', 'Close')
+      await user.click(byId('close'))
+      expect(reasons(onOpenChange)).toEqual(['trigger-press', 'close-press'])
+    })
+  })
+
+  describe('server render', () => {
+    it('writes no reference to an element the server does not render', async () => {
+      const html = await renderToString(<Gallery rootProps={{ defaultOpen: true }} />)
+      const container = document.createElement('div')
+      container.innerHTML = html
+      for (const element of container.querySelectorAll('[aria-describedby],[aria-labelledby],[aria-controls]')) {
+        for (const name of ['aria-describedby', 'aria-labelledby', 'aria-controls']) {
+          const ids = element.getAttribute(name)?.split(/\s+/).filter(Boolean) ?? []
+          for (const id of ids) expect(container.querySelector(`[id="${id}"]`)).not.toBe(null)
+        }
+      }
+    })
+  })
+})

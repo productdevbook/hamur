@@ -8,7 +8,7 @@ import { InvalidPatternError, parsePattern, type Segment } from "../router/patte
 import { scanParams } from "./params.ts"
 import { isReservedName, NO_IGNORE, type Ignore } from "./ignore.ts"
 import { MARKDOWN_EXTENSION, MDX_EXTENSION, mdxExportNames } from "./markdown-pages.ts"
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { slashPath } from "../shared/slash-path.ts"
 
 const PARAM_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
@@ -38,7 +38,7 @@ function metadataNames(pages: Page[], rootDir: string | undefined): void {
     const shown = slashPath(rootDir ? relative(rootDir, page.file) : page.file)
     throw new ScanError(
       "HAMUR_E1001",
-      `"${name}" is the name of a metadata file; ${METADATA_NAMES[name as keyof typeof METADATA_NAMES]} is a .png, .jpg, .jpeg or .gif file, and a generated one comes from @hamur/og-image or a handler route`,
+      diagnostic("HAMUR_E1001", { name, metadata: METADATA_NAMES[name as keyof typeof METADATA_NAMES] }),
       { at: shown },
     )
   }
@@ -99,7 +99,7 @@ export async function listFiles(
 
 function checkName(name: string, file: string): void {
   if (!PARAM_NAME.test(name)) {
-    throw new ScanError("HAMUR_E1002", `Invalid param name "${name}" in ${file}: names must match ${PARAM_NAME}`)
+    throw new ScanError("HAMUR_E1002", diagnostic("HAMUR_E1002", { name, file, pattern: String(PARAM_NAME) }))
   }
 }
 
@@ -114,10 +114,7 @@ function checkLiteral(text: string, segment: string, file: string): void {
   const reserved = RESERVED.exec(text)
   if (reserved) {
     const hex = reserved[0].charCodeAt(0).toString(16).padStart(2, "0")
-    throw new ScanError(
-      "HAMUR_E1003",
-      `Reserved character "${reserved[0]}" in segment "${segment}" of ${file}: it is route syntax and cannot appear in a page file name; write [x+${hex}] for it`,
-    )
+    throw new ScanError("HAMUR_E1003", diagnostic("HAMUR_E1003", { reserved: reserved[0], segment, file, hex }))
   }
 }
 
@@ -127,18 +124,12 @@ function escapeOf(token: string, file: string): string | undefined {
   if (inner === ".") return "."
   if (!/^[xu]\+/.test(inner)) return undefined
   const match = /^(?:x\+([0-9A-Fa-f]{2})|u\+([0-9A-Fa-f]{4}))$/.exec(inner)
-  if (!match)
-    throw new ScanError(
-      "HAMUR_E1004",
-      `Bad escape "${token}" in ${file}: write [x+HH] with two hex digits or [u+HHHH] with four`,
-    )
+  if (!match) throw new ScanError("HAMUR_E1004", diagnostic("HAMUR_E1004", { token, file }))
   const code = Number.parseInt((match[1] ?? match[2])!, 16)
-  if (code === 0x2f)
-    throw new ScanError("HAMUR_E1005", `"${token}" in ${file} stands for "/", which separates path segments`)
+  if (code === 0x2f) throw new ScanError("HAMUR_E1005", diagnostic("HAMUR_E1005", { token, file }))
   if (code < 0x20 || (code >= 0x7f && code <= 0x9f))
-    throw new ScanError("HAMUR_E1006", `"${token}" in ${file} stands for a control character`)
-  if (code >= 0xd800 && code <= 0xdfff)
-    throw new ScanError("HAMUR_E1007", `"${token}" in ${file} is a surrogate, not a character`)
+    throw new ScanError("HAMUR_E1006", diagnostic("HAMUR_E1006", { token, file }))
+  if (code >= 0xd800 && code <= 0xdfff) throw new ScanError("HAMUR_E1007", diagnostic("HAMUR_E1007", { token, file }))
   return String.fromCharCode(code)
 }
 
@@ -166,8 +157,7 @@ function convertSegment(segment: string, file: string): Converted {
   const pieces: Piece[] = []
   segment.split(BRACKET).forEach((part, index) => {
     if (index % 2 === 0) {
-      if (/[[\]]/.test(part))
-        throw new ScanError("HAMUR_E1008", `Unbalanced brackets in segment "${segment}" of ${file}`)
+      if (/[[\]]/.test(part)) throw new ScanError("HAMUR_E1008", diagnostic("HAMUR_E1008", { segment, file }))
       checkLiteral(part, segment, file)
       if (part) pieces.push({ text: part, path: part.replaceAll("\\", "\\\\"), name: part })
       return
@@ -209,10 +199,9 @@ function convertSegment(segment: string, file: string): Converted {
       kind: catchAll ? (optional ? "optionalCatchAll" : "catchAll") : optional ? "optional" : "required",
     }
   }
-  if (forms.some((entry) => entry.catchAll))
-    throw new ScanError("HAMUR_E1009", `A catch-all param takes its whole segment: ${file}`)
+  if (forms.some((entry) => entry.catchAll)) throw new ScanError("HAMUR_E1009", diagnostic("HAMUR_E1009", { file }))
   if (forms.some((entry) => entry.optional) && forms.length > 1)
-    throw new ScanError("HAMUR_E1010", `A segment holds one optional param and no other param: ${file}`)
+    throw new ScanError("HAMUR_E1010", diagnostic("HAMUR_E1010", { file }))
 
   const matchers: Record<string, string> = {}
   let path = ""
@@ -284,12 +273,12 @@ export function buildPage(rel: string, extension: string, pagesDir: string, load
       return
     }
     if (index === raw.length - 1 && segment === "index") return
-    if (closed) throw new ScanError("HAMUR_E1011", `${closed} param must be the last segment of the path: ${file}`)
+    if (closed) throw new ScanError("HAMUR_E1011", diagnostic("HAMUR_E1011", { closed, file }))
     const converted = convertSegment(segment, file)
     if (converted.kind === "catchAll" || converted.kind === "optionalCatchAll") closed = "A catch-all"
     else if (converted.kind === "optional") closed = "An optional"
     for (const param of converted.params) {
-      if (seen.has(param)) throw new ScanError("HAMUR_E1012", `Param "${param}" is used twice in ${file}`)
+      if (seen.has(param)) throw new ScanError("HAMUR_E1012", diagnostic("HAMUR_E1012", { param, file }))
       seen.add(param)
     }
     Object.assign(matchers, converted.matchers)
@@ -362,23 +351,23 @@ function checkSlots(
     if (first !== -1) {
       const inner = folders.findIndex((segment, index) => index > first && SLOT_SEGMENT.test(segment))
       if (inner !== -1)
-        throw new ScanError("HAMUR_E1013", `a slot holds no slot`, { at: shown(folders.slice(0, inner + 1).join("/")) })
+        throw new ScanError("HAMUR_E1013", diagnostic("HAMUR_E1013", {}), {
+          at: shown(folders.slice(0, inner + 1).join("/")),
+        })
       const folder = shown(folders.slice(0, first + 1).join("/"))
       if (first === 0)
-        throw new ScanError(
-          "HAMUR_E1014",
-          `a slot belongs to the page beside its folder, and ${shown("")} has none; put the pages in a group with a layout, ${shown("(main)")}.<ext> and ${shown("(main)")}/`,
-          { at: folder },
-        )
+        throw new ScanError("HAMUR_E1014", diagnostic("HAMUR_E1014", { shown: shown(""), group: shown("(main)") }), {
+          at: folder,
+        })
       const owner = folders.slice(0, first).join("/")
       if (!pageAt(owner))
-        throw new ScanError("HAMUR_E1015", `a slot belongs to the page ${shown(owner)}.<ext>, which does not exist`, {
+        throw new ScanError("HAMUR_E1015", diagnostic("HAMUR_E1015", { owner: shown(owner) }), {
           at: folder,
         })
     }
     const intercepting = folders.findIndex((segment) => INTERCEPT_SEGMENT.test(segment))
     if (intercepting !== -1 && (first === -1 || intercepting < first))
-      throw new ScanError("HAMUR_E1016", `an intercepting folder goes inside a slot folder (@<name>/)`, {
+      throw new ScanError("HAMUR_E1016", diagnostic("HAMUR_E1016", {}), {
         at: shown(folders.slice(0, intercepting + 1).join("/")),
       })
     const parts = rel.split("/")
@@ -388,16 +377,12 @@ function checkSlots(
       INTERCEPT_SEGMENT.exec(parts[up]!)![1] === ".." &&
       !parts.slice(0, up).some((segment) => !GROUP_SEGMENT.test(segment) && !SLOT_SEGMENT.test(segment))
     ) {
-      throw new ScanError("HAMUR_E1017", `(..) goes above /`, { at: shown(parts.slice(0, up + 1).join("/")) })
+      throw new ScanError("HAMUR_E1017", diagnostic("HAMUR_E1017", {}), { at: shown(parts.slice(0, up + 1).join("/")) })
     }
     const extension = byLength.find((ext) => rel.endsWith(ext) && !isLoadFile(rel))
     if (extension && SLOT_SEGMENT.test(rel.slice(0, -extension.length).split("/").at(-1)!)) {
       const base = shown(rel.slice(0, -extension.length))
-      throw new ScanError(
-        "HAMUR_E1018",
-        `a named view is a slot; move it to ${base}/index${extension} (its page) or ${base}/default${extension} (every URL)`,
-        { at: shown(rel) },
-      )
+      throw new ScanError("HAMUR_E1018", diagnostic("HAMUR_E1018", { base, extension }), { at: shown(rel) })
     }
   }
 }
@@ -457,34 +442,22 @@ async function readPageLiterals(pages: Page[], rootDir: string | undefined): Pro
         return paramsOfSegments(parsePattern(pattern))
       } catch (error) {
         if (error instanceof InvalidPatternError)
-          throw new ScanError("HAMUR_E1019", `meta.${key} "${pattern}" in ${shown}: ${error.message}`)
+          throw new ScanError("HAMUR_E1019", diagnostic("HAMUR_E1019", { key, pattern, shown, reason: error.message }))
         throw error
       }
     }
     const parent = pages.some((other) => other !== page && other.key.startsWith(`${page.key}/`))
     if (literals.serverOnly) {
-      if (parent)
-        throw new ScanError(
-          "HAMUR_E1020",
-          `meta.serverOnly in ${shown}: a page with child routes renders them in its markup, which never hydrates; set it on the child pages`,
-        )
-      if (page.slot || page.intercept)
-        throw new ScanError(
-          "HAMUR_E1021",
-          `meta.serverOnly in ${shown}: a page in a slot or an intercepting folder cannot be server-only, since a navigation takes only the main page's markup from its document`,
-        )
+      if (parent) throw new ScanError("HAMUR_E1020", diagnostic("HAMUR_E1020", { shown }))
+      if (page.slot || page.intercept) throw new ScanError("HAMUR_E1021", diagnostic("HAMUR_E1021", { shown }))
       serverPageOf(page.file, source, shown)
     }
     if (literals.path !== undefined) {
-      if (parent)
-        throw new ScanError("HAMUR_E1022", `meta.path in ${shown}: a page with child routes keeps its file path`)
+      if (parent) throw new ScanError("HAMUR_E1022", diagnostic("HAMUR_E1022", { shown }))
       const params = parse("path", literals.path)
       for (const [param, matcher] of Object.entries(page.matchers ?? {})) {
         if (!params.includes(param))
-          throw new ScanError(
-            "HAMUR_E1023",
-            `meta.path "${literals.path}" in ${shown} has no param "${param}" for the matcher "${matcher}"`,
-          )
+          throw new ScanError("HAMUR_E1023", diagnostic("HAMUR_E1023", { path: literals.path, shown, param, matcher }))
       }
       page.path = literals.path
       page.shape = shapeOf(literals.path, page.matchers)
@@ -495,7 +468,7 @@ async function readPageLiterals(pages: Page[], rootDir: string | undefined): Pro
       if (params.length !== own.length || !params.every((param) => own.includes(param)))
         throw new ScanError(
           "HAMUR_E1024",
-          `meta.alias "${alias}" in ${shown} must have the params of ${page.path} (${own.join(", ") || "none"})`,
+          diagnostic("HAMUR_E1024", { alias, shown, path: page.path, own: own.join(", ") || "none" }),
         )
     }
     page.literals = literals
@@ -515,7 +488,7 @@ function stringValue(literal: string): string {
 /** The `export const searchKeys = ["a", "b"]` literal of a loader file; `undefined` when it exports none, any other value fails. */
 export function searchKeysOf(source: string, exports: string[], shown: string): string[] | undefined {
   if (!exports.includes("searchKeys")) return undefined
-  const fail = () => new ScanError("HAMUR_E1025", `searchKeys must be an array of string literals`, { at: shown })
+  const fail = () => new ScanError("HAMUR_E1025", diagnostic("HAMUR_E1025", {}), { at: shown })
   let code: string
   try {
     code = transpiler.transformSync(source)
@@ -550,7 +523,7 @@ const DYNAMIC_PARAMS = /^export\s+const\s+dynamicParams\s*=\s*(true|false)\s*;?\
 /** The literal `true` or `false` of `export const dynamicParams` in a loader file; `undefined` when it exports none, any other value fails. */
 export function dynamicParamsOf(source: string, exports: string[], shown: string): boolean | undefined {
   if (!exports.includes("dynamicParams")) return undefined
-  const fail = () => new ScanError("HAMUR_E1026", `dynamicParams in ${shown} must be the literal true or false`)
+  const fail = () => new ScanError("HAMUR_E1026", diagnostic("HAMUR_E1026", { shown }))
   let code: string
   try {
     code = transpiler.transformSync(source)
@@ -569,7 +542,7 @@ const BLOCKING_SOURCE =
 /** `export const blocking = false` of a load file; `undefined` when it exports none, any value but the literal `false` fails. */
 export function blockingOf(source: string, exports: string[], shown: string): false | undefined {
   if (!exports.includes("blocking")) return undefined
-  const fail = () => new ScanError("HAMUR_E1027", `blocking in ${shown} must be the literal false`)
+  const fail = () => new ScanError("HAMUR_E1027", diagnostic("HAMUR_E1027", { shown }))
   let code: string
   try {
     code = transpiler.transformSync(source)
@@ -682,7 +655,14 @@ export function misplacedExport(exports: string[]): string | undefined {
 export function misplacedExportError(shown: string, base: string, name: string): ScanError {
   return new ScanError(
     "HAMUR_E1028",
-    `${shown} exports ${name}, which never runs and reaches the browser: ${name === "load" || name === "head" ? `${name} goes in ${base}.load.ts` : "a form calls a handler: Form action={fn}"}`,
+    diagnostic("HAMUR_E1028", {
+      shown,
+      name,
+      advice:
+        name === "load" || name === "head"
+          ? `${name} goes in ${base}.load.ts`
+          : "a form calls a handler: Form action={fn}",
+    }),
   )
 }
 
@@ -722,7 +702,7 @@ async function checkPageFiles(
     if (old) throw old
     if (isLoadFile(rel)) continue
     if (/\.load\.(?:tsx|jsx)$/.test(rel))
-      throw new ScanError("HAMUR_E1029", `a load file ends in .ts, .mts, .js or .mjs`, { at: shown(rel) })
+      throw new ScanError("HAMUR_E1029", diagnostic("HAMUR_E1029", {}), { at: shown(rel) })
 
     const named = /^(.+)\.([^./]+)(\.[^./]+)$/.exec(rel)
     if (
@@ -744,17 +724,14 @@ async function checkPageFiles(
     const folderForm =
       slash !== -1 && rel.slice(slash + 1).replace(SCRIPT_FILE, "") === "load" && pageAt(rel.slice(0, slash))
     if ((folderForm || !extension) && exports.includes("load"))
-      throw new ScanError(
-        "HAMUR_E1031",
-        `${shown(rel)} exports load, which nothing reads: load goes in a <page>.load.ts file beside its page`,
-      )
+      throw new ScanError("HAMUR_E1031", diagnostic("HAMUR_E1031", { file: shown(rel) }))
     const misplaced = extension ? misplacedExport(exports) : undefined
     if (misplaced) throw misplacedExportError(shown(rel), shown(rel.slice(0, -extension!.length)), misplaced)
     const entries = extension ? ENTRIES_EXPORTS.find((name) => exports.includes(name)) : undefined
     if (entries)
       throw new ScanError(
         "HAMUR_E1032",
-        `${shown(rel)} exports ${entries}, which the build reads from ${rel.slice(0, -extension!.length)}.load.ts`,
+        diagnostic("HAMUR_E1032", { file: shown(rel), entries, base: rel.slice(0, -extension!.length) }),
       )
   }
 }
@@ -825,7 +802,13 @@ function routeBoundaries(
         const path = buildPage(rel, extension, pagesDir, undefined).path
         throw new ScanError(
           "HAMUR_E1033",
-          `${shown(rel)} is the ${SINGULAR[suffix]} of ${shown(page)}, which is not a page; add the page, or serve ${path} from ${shown(`${page}[.]${suffix}${extension}`)}`,
+          diagnostic("HAMUR_E1033", {
+            file: shown(rel),
+            kind: SINGULAR[suffix],
+            page: shown(page),
+            path,
+            other: shown(`${page}[.]${suffix}${extension}`),
+          }),
         )
       }
       const other = found[suffix].suffix.get(page)
@@ -871,7 +854,7 @@ function routeBoundaries(
       if (other)
         throw new ScanError(
           "HAMUR_E1035",
-          `Two route templates for the folder ${shown(folder)}: ${shown(other)} and ${shown(rel)}`,
+          diagnostic("HAMUR_E1035", { folder: shown(folder), first: shown(other), second: shown(rel) }),
         )
       found.template.set(folder, rel)
       continue
@@ -880,7 +863,10 @@ function routeBoundaries(
       if (!LOAD_EXTENSIONS.includes(extension))
         throw new ScanError(
           "HAMUR_E1036",
-          `a folder config ends in ${LOAD_EXTENSIONS.slice(0, -1).join(", ")} or ${LOAD_EXTENSIONS.at(-1)}`,
+          diagnostic("HAMUR_E1036", {
+            list: LOAD_EXTENSIONS.slice(0, -1).join(", "),
+            last: String(LOAD_EXTENSIONS.at(-1)),
+          }),
           { at: shown(rel) },
         )
       const folder = dirOf(rel)
@@ -888,7 +874,7 @@ function routeBoundaries(
       if (other)
         throw new ScanError(
           "HAMUR_E1037",
-          `Two folder configs for the folder ${shown(folder)}: ${shown(other)} and ${shown(rel)}`,
+          diagnostic("HAMUR_E1037", { folder: shown(folder), first: shown(other), second: shown(rel) }),
         )
       found.meta.set(folder, rel)
       continue
@@ -896,7 +882,7 @@ function routeBoundaries(
     if (kind === "loading" && extensionOf(name))
       throw new ScanError(
         "HAMUR_E1038",
-        `a folder's pending component is ${shown(`${rel.slice(0, slash + 1)}_pending${extension}`)}`,
+        diagnostic("HAMUR_E1038", { pending: shown(`${rel.slice(0, slash + 1)}_pending${extension}`) }),
         { at: shown(rel) },
       )
     if (kind === "layout" && slash !== -1 && extensionOf(name)) {
@@ -905,9 +891,13 @@ function routeBoundaries(
       const group = GROUP_SEGMENT.test(leaf)
         ? ""
         : `, or ${shown(`${folder.slice(0, folder.length - leaf.length)}(${leaf})`)}${extension} for a group`
-      throw new ScanError("HAMUR_E1039", `a folder's layout is its parent page ${shown(folder)}${extension}${group}`, {
-        at: shown(rel),
-      })
+      throw new ScanError(
+        "HAMUR_E1039",
+        diagnostic("HAMUR_E1039", { owner: shown(folder), extension: String(extension), group }),
+        {
+          at: shown(rel),
+        },
+      )
     }
     if (FOLDER_FILES.includes(kind.toLowerCase())) continue
     const near = FOLDER_FILES.find((candidate) => distance(kind.toLowerCase(), candidate) <= 1)
@@ -1016,7 +1006,11 @@ export function checkRouteTable(
       const shown = (entry: typeof a) => (entry.from ? `${entry.record.file} (${entry.from})` : entry.record.file)
       throw new ScanError(
         "HAMUR_E1043",
-        `Duplicate route ${a.path === b.path ? a.path : `${a.path} and ${b.path}`}: ${shown(a)} and ${shown(b)}`,
+        diagnostic("HAMUR_E1043", {
+          path: a.path === b.path ? a.path : `${a.path} and ${b.path}`,
+          first: shown(a),
+          second: shown(b),
+        }),
         { at: label },
       )
     }
@@ -1025,9 +1019,13 @@ export function checkRouteTable(
   for (const record of all) {
     const clash = named.get(record.name)
     if (clash && (counts(clash) || counts(record)))
-      throw new ScanError("HAMUR_E1046", `Duplicate route name "${record.name}": ${clash.file} and ${record.file}`, {
-        at: label,
-      })
+      throw new ScanError(
+        "HAMUR_E1046",
+        diagnostic("HAMUR_E1046", { name: record.name, first: clash.file, second: record.file }),
+        {
+          at: label,
+        },
+      )
     named.set(record.name, record)
   }
 }
@@ -1086,7 +1084,11 @@ export async function scanPages({
       const shown = (file: string) => slashPath(rootDir ? relative(rootDir, file) : file)
       throw new ScanError(
         "HAMUR_E1041",
-        `Unknown param matcher "${matcher}" in ${shown(page.file)} (no ${shown(join(paramsDirs[0]!, `${matcher}.ts`))})`,
+        diagnostic("HAMUR_E1041", {
+          matcher,
+          file: shown(page.file),
+          expected: shown(join(paramsDirs[0]!, `${matcher}.ts`)),
+        }),
       )
     }
   }
@@ -1103,7 +1105,7 @@ export async function scanPages({
     const shown = (file: string) => slashPath(rootDir ? relative(rootDir, file) : file)
     throw new ScanError(
       "HAMUR_E1042",
-      `${shown(page.file)} is the layout of ${shown(join(pagesDir, page.key))}/, which does not exist`,
+      diagnostic("HAMUR_E1042", { file: shown(page.file), folder: shown(join(pagesDir, page.key)) }),
     )
   }
 
@@ -1139,7 +1141,11 @@ export async function scanPages({
         }
         throw new ScanError(
           "HAMUR_E1043",
-          `Duplicate route ${a.path === b.path ? a.path : `${a.path} and ${b.path}`}: ${named(a)} and ${named(b)}`,
+          diagnostic("HAMUR_E1043", {
+            path: a.path === b.path ? a.path : `${a.path} and ${b.path}`,
+            first: named(a),
+            second: named(b),
+          }),
         )
       }
     }
@@ -1150,7 +1156,7 @@ export async function scanPages({
     const shown = (file: string) => slashPath(rootDir ? relative(rootDir, file) : file)
     if (page.intercept) {
       if (entries.some((entry) => !entry.page.slot && entry.shape === shape)) continue
-      throw new ScanError("HAMUR_E1044", `${shown(page.file)} intercepts ${page.path}, which no page serves`)
+      throw new ScanError("HAMUR_E1044", diagnostic("HAMUR_E1044", { file: shown(page.file), path: page.path }))
     }
     const owner = page.slot.owner
     if (
@@ -1162,10 +1168,7 @@ export async function scanPages({
       )
     )
       continue
-    throw new ScanError(
-      "HAMUR_E1045",
-      `${shown(page.file)} serves ${page.path}, which no page serves; a slot renders only beside a page of the same URL`,
-    )
+    throw new ScanError("HAMUR_E1045", diagnostic("HAMUR_E1045", { file: shown(page.file), path: page.path }))
   }
 
   metadataNames(pages, rootDir)
@@ -1191,7 +1194,8 @@ export async function scanPages({
       }
     }
     const clash = named.get(name)
-    if (clash) throw new ScanError("HAMUR_E1046", `Duplicate route name "${name}": ${clash.file} and ${page.file}`)
+    if (clash)
+      throw new ScanError("HAMUR_E1046", diagnostic("HAMUR_E1046", { name, first: clash.file, second: page.file }))
     named.set(name, page)
     const error = coveringBoundary(page.key, boundaries.error)
     const notFound = coveringBoundary(page.key, boundaries["not-found"])
@@ -1205,7 +1209,7 @@ export async function scanPages({
           const shown = (file: string) => slashPath(rootDir ? relative(rootDir, file) : file)
           throw new ScanError(
             "HAMUR_E1047",
-            `${shownFile} sets meta.parents: false, but it is the index of ${shown(ancestor.file)}, which would then answer ${page.path} as well (${shown(ancestor.file)} and ${shownFile}); an index page cannot break out of the page it is the index of`,
+            diagnostic("HAMUR_E1047", { file: shownFile, ancestor: shown(ancestor.file), path: page.path }),
           )
         }
       }
@@ -1218,7 +1222,10 @@ export async function scanPages({
     if (fields.entries && !fields.searchKeys && !/[:*]/.test(page.path.replace(/\\[\s\S]/g, "")))
       throw new ScanError(
         "HAMUR_E1048",
-        `${slashPath(rootDir ? relative(rootDir, page.loader!) : page.loader!)} exports entries, but ${page.path} has no params and no searchKeys`,
+        diagnostic("HAMUR_E1048", {
+          file: slashPath(rootDir ? relative(rootDir, page.loader!) : page.loader!),
+          path: page.path,
+        }),
       )
     const keyedParam = fields.entries
       ? fields.searchKeys?.find((key) => paramsOfSegments(parsePattern(page.path)).includes(key))
@@ -1226,7 +1233,11 @@ export async function scanPages({
     if (keyedParam !== undefined)
       throw new ScanError(
         "HAMUR_E1361",
-        `${slashPath(rootDir ? relative(rootDir, page.loader!) : page.loader!)}: "${keyedParam}" is a param of ${page.path} and a key of searchKeys; entries cannot list it as a query`,
+        diagnostic("HAMUR_E1361", {
+          file: slashPath(rootDir ? relative(rootDir, page.loader!) : page.loader!),
+          key: keyedParam,
+          page: page.path,
+        }),
       )
     const record: RouteRecord = {
       name,

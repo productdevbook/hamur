@@ -27,6 +27,7 @@ import { WEBMCP_APP, webmcpPageRecords, webmcpRecords } from "../build/modules/w
 import { unknownVirtualModule, unlistedGenerator, virtualFileName } from "../build/vfs.ts"
 import { realPathOf } from "../build/paths.ts"
 import { replaceFile } from "./replace-file.ts"
+import { REGISTER_SW, registrationMode } from "../build/service-worker.ts"
 import { serverIslandsImport, serverIslandsOption } from "../build/islands.ts"
 import { kitState } from "../kit/context.ts"
 import { modulePackages } from "../kit/module.ts"
@@ -327,6 +328,7 @@ export function createDevVirtual(
       ...reportsImport(hamur),
       ...webmcpImport(hamur),
       ...serverIslandsImport(hamur),
+      ...(registrationMode(hamur) === false ? [] : [`import ${q(REGISTER_SW)};`]),
       ...featureImports(hamur),
       ...routerImports(hamur),
       `import { app } from "#hamur/config";`,

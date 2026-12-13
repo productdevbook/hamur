@@ -197,6 +197,18 @@ test("#hamur/client-paths exports the list, and the client entry passes it to st
   expect(entry).toMatch(/start\(\{[^}]*\bpaths\b/)
 })
 
+test("the static preset's client path list says the build writes _payloads.json and names no prerender pattern", async () => {
+  app = await createApp(
+    { "app/pages/index.ts": "export default () => 'home';\n" },
+    `export default { framework: "fake", preset: "static", routeRules: { "/docs/**": { prerender: true } } };`,
+  )
+  const hamur = await createContext({ rootDir: app.root })
+  const source = await hamur.vfs.source("#hamur/client-paths", "client")
+  const paths = JSON.parse(source.replace(/^export default /, "").replace(/;\s*$/, "")) as ClientPaths
+  expect(paths.payloads).toBe(true)
+  expect(paths.prerender).toBeUndefined()
+})
+
 test("rewrite lists each rewrite rule with its target, least specific first; none without a rewrite rule", () => {
   const list = clientPaths([], [], {
     "/old/a": { rewrite: "/new/special" },
@@ -249,7 +261,22 @@ test("payloadListPaths lists the file of a query as path?query even under a prer
         "/fresh?lang=en",
       ],
     ),
-  ).toEqual(["/?lang=de", "/a%3Fb?lang=en", "/blog/çalı?lang=en", "/docs/dialog?framework=vue"])
+  ).toEqual({ paths: ["/?lang=de", "/a%3Fb?lang=en", "/blog/çalı?lang=en", "/docs/dialog?framework=vue"], empty: [] })
+})
+
+test("payloadListPaths puts an empty key in empty only, also under a prerender pattern, and leaves it out under a guard, isr or ssr: false", () => {
+  const basicAuth = { username: "u", password: "hidden-pass" }
+  const rules = {
+    "/docs/**": { prerender: true },
+    "/staff/**": { basicAuth },
+    "/fresh": { isr: 60 },
+    "/spa": { ssr: false },
+  }
+  const written = ["/", "/about", "/blog/%C3%A7al%C4%B1", "/docs/intro", "/docs/data", "/staff/a", "/fresh", "/spa"]
+  expect(
+    payloadListPaths(rules, written, ["/", "/blog/%C3%A7al%C4%B1", "/docs/intro", "/staff/a", "/fresh", "/spa"]),
+  ).toEqual({ paths: ["/about"], empty: ["/", "/blog/çalı", "/docs/intro"] })
+  expect(payloadListPaths(rules, written)).toEqual({ paths: ["/", "/about", "/blog/çalı"], empty: [] })
 })
 
 test("payloadPatterns leaves out a page whose file an access rule names", () => {

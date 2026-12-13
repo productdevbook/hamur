@@ -66,10 +66,15 @@ const INERT: AppUpdateStore = {
 const stores = new WeakMap<object, AppUpdateStore>()
 let hint: ((buildId: string) => void) | undefined
 
+/** A build id an answer of the server names; one that is not the tab's starts a check, once per value. */
+export function noteBuild(buildId: string): void {
+  hint?.(buildId)
+}
+
 /** The build id an answer of `_hamur/fn/`, `_hamur/islands/` or `_hamur/components/` carries; one that is not the tab's starts a check. */
 export function noteBuildHeader(response: Response): void {
   const value = response.headers.get(BUILD_HEADER)
-  if (value !== null && hint) hint(value)
+  if (value !== null) noteBuild(value)
 }
 
 /** The `x-hamur-build` header of a production client's own request, and `x-deployment-id` with skew protection; none in `hamur dev`. */

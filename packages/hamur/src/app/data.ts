@@ -121,22 +121,6 @@ export function payloadListURL(baseURL: string): string {
   return `${baseURL.replace(/\/*$/, "/")}_payloads.json${buildQuery()}`
 }
 
-/** The paths of `_payloads.json`; empty for a failed answer, one that is not JSON, or one of another build. Never rejects. */
-export async function fetchPayloadList(
-  url: string,
-  fetcher: Fetcher = (input, init) => globalThis.fetch(input, init),
-): Promise<Set<string>> {
-  try {
-    const response = await fetcher(url, { headers: { accept: "application/json", ...deploymentHeaders() } })
-    if (!response.ok) return new Set()
-    const body = (await response.json()) as { buildId?: unknown; paths?: unknown }
-    if (body?.buildId !== buildId || !Array.isArray(body.paths)) return new Set()
-    return new Set(body.paths.filter((path): path is string => typeof path === "string"))
-  } catch {
-    return new Set()
-  }
-}
-
 /** The parsed payload part `hash`, one shared object per hash; rejects when it cannot be read or parsed. */
 export type PartReader = (hash: string, priority?: RequestPriority) => Promise<unknown>
 

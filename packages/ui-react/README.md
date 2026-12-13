@@ -434,7 +434,10 @@ dom's `timePickerPrimitive` (`src/time-picker/`); their tests are the neutral su
 `src/time-picker/` and `src/time-range-picker/`. `sidebar` (not upstream; spec: the decision of the sidebar research note) is `createParts` over dom's `sidebarPrimitive`,
 `sidebarGroupPrimitive` and `sidebarMenuItemPrimitive` (`src/sidebar/`); the Root's capability
 adds the local-storage prehydration script as its last child; its tests are the neutral suite in
-`src/sidebar/`. Nothing else here differs from upstream's exports.
+`src/sidebar/`. `lightbox` (not upstream; spec: the decision of the lightbox research note) is
+`popupParts` over dom's `lightboxPrimitive` (`src/lightbox/`); the Viewport calls its function
+child `(item, index)` once per index it keeps rendered; its tests are the neutral suite in
+`src/lightbox/`. Nothing else here differs from upstream's exports.
 
 ## Generic renderer
 

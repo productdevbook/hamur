@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import { ConfigError } from "./errors.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export function parseDotenv(text: string): Record<string, string> {
   const result: Record<string, string> = {}
@@ -42,7 +43,7 @@ export function resetDotenv(): void {
 
 export async function loadDotenv(file: string, env: Record<string, string | undefined> = process.env): Promise<void> {
   const handle = Bun.file(file)
-  if (!(await handle.exists())) throw new ConfigError("HAMUR_E0033", `Dotenv file not found: ${file}`)
+  if (!(await handle.exists())) throw new ConfigError("HAMUR_E0033", diagnostic("HAMUR_E0033", { file }))
   const parsed = parseDotenv(await handle.text())
   for (const [key, value] of Object.entries(parsed)) {
     if (env[key] === undefined) setEnv(env, key, value)
@@ -69,11 +70,7 @@ export async function loadedFromDotenv(env: NodeJS.ProcessEnv, cwd: string): Pro
 const MODE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_-]*$/
 
 export function assertMode(mode: string): void {
-  if (!MODE_NAME.test(mode))
-    throw new ConfigError(
-      "HAMUR_E0034",
-      `Invalid mode "${mode}"; use letters, digits, "-" and "_", not starting with "-"`,
-    )
+  if (!MODE_NAME.test(mode)) throw new ConfigError("HAMUR_E0034", diagnostic("HAMUR_E0034", { mode }))
 }
 
 /** `.env.<mode>` under `.env.<mode>.local`, from `rootDir`; a missing file adds nothing. */

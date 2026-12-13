@@ -59,17 +59,21 @@ export function useDisabledGuard(
   })
 }
 
-/** The guard of a popup's pressable part: its `disabled` input or state; an item stays navigable. */
+/**
+ * The guard of a popup's pressable part: its `disabled` input or state. An item, and a part that
+ * can stay focusable while disabled, keep their keys, so Escape still reaches the popup.
+ */
 export function usePopupDisabledGuard(
   element: HTMLElement,
   inputs: { disabled?: () => unknown },
   part: { state(): { disabled?: boolean } | undefined },
   slot: string,
+  focusable = false,
 ) {
   useDisabledGuard(
     element,
     () => Boolean(inputs.disabled?.() || part.state()?.disabled),
     () => false,
-    { passKeys: slot === 'item' },
+    { passKeys: slot === 'item' || focusable },
   )
 }

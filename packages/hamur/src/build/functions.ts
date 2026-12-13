@@ -1,6 +1,7 @@
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { shownPath } from "../config/errors.ts"
 import { suggest } from "../shared/suggest.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { ScanError } from "../scan/pages.ts"
 import { toServerRouteRecords, type HandlerImport, type ServerRouteRecord } from "../scan/server.ts"
 import { kitState } from "../kit/context.ts"
@@ -144,13 +145,13 @@ export function doorRoots(hamur: HamurContext): DoorRoot[] {
     if (other?.kind === "layer" && root.kind === "layer")
       throw new ScanError(
         "HAMUR_E1168",
-        `Two layers are named ${q(root.name)}: ${shownPath(options.rootDir, other.root)} and ${shownPath(options.rootDir, root.root)}; set name in one`,
+        diagnostic("HAMUR_E1168", {
+          name: q(root.name),
+          first: shownPath(options.rootDir, other.root),
+          second: shownPath(options.rootDir, root.root),
+        }),
       )
-    if (other)
-      throw new ScanError(
-        "HAMUR_E1169",
-        `Layer ${q(root.name)} and module ${q(root.name)} have one door specifier; set name in the layer`,
-      )
+    if (other) throw new ScanError("HAMUR_E1169", diagnostic("HAMUR_E1169", { name: q(root.name) }))
     named.set(root.name, root)
   }
   return roots
@@ -367,9 +368,11 @@ export function metaWithoutRoute(hamur: HamurContext): string[] {
           !tools.has(entry.local ?? entry.export) &&
           !tools.has(entry.export),
       )
-      .map(
-        (entry) =>
-          `${shownPath(rootDir, found.file)}#${entry.local ?? entry.export} has meta but no route, so no OpenAPI operation lists it; give it a route, or list it in the tools of an mcp endpoint`,
+      .map((entry) =>
+        diagnostic("HAMUR_W1196", {
+          file: shownPath(rootDir, found.file),
+          name: entry.local ?? entry.export,
+        }),
       ),
   )
 }
@@ -391,7 +394,12 @@ export function unexportedRoutes(hamur: HamurContext): string[] {
           ?.route
         if (route !== undefined)
           warnings.push(
-            `${shownPath(rootDir, file)}#${local} has route ${q(route)}, but ${root.shown} does not export it, so the route does not exist`,
+            diagnostic("HAMUR_W1195", {
+              file: shownPath(rootDir, file),
+              name: local,
+              route: q(route),
+              door: root.shown,
+            }),
           )
       }
     }
@@ -1053,11 +1061,9 @@ function middlewareImports(
       (entry) => entry.middleware && identifiers(mask(entry.middleware, { jsx })).has(declared[1]!),
     )
     if (owner)
-      throw new ScanError(
-        "HAMUR_E1173",
-        `export "${owner.export}": middleware "${declared[1]}" is declared in a handler file; declare it in a file that holds only imports and defineMiddleware`,
-        { at: shown },
-      )
+      throw new ScanError("HAMUR_E1173", diagnostic("HAMUR_E1173", { owner: owner.export, declared: declared[1]! }), {
+        at: shown,
+      })
   }
   const lines: string[] = []
   for (const statement of parseImports(source, masked)) {
@@ -1119,7 +1125,7 @@ export function doorFiles(hamur: HamurContext): ServerFunctionFile[] {
       if (twin)
         throw new ScanError(
           "HAMUR_E1174",
-          `Two server functions have the id ${entry.id}: ${twin} and ${shown(found.file)}#${entry.export}`,
+          diagnostic("HAMUR_E1174", { id: entry.id, twin, file: shown(found.file), export: entry.export }),
         )
       byId.set(entry.id, `${shown(found.file)}#${entry.export}`)
       checkAction(hamur, entry, shown(found.file))
@@ -1350,7 +1356,7 @@ export function serverExports(table: DoorTable): Array<ServerExport & { door: Do
         const [first, second] = [other, door].sort((a, b) => table.roots.indexOf(a) - table.roots.indexOf(b))
         throw new ScanError(
           "HAMUR_E1175",
-          `exports ${q(entry.name)} is exported by ${label(first!)} and by ${label(second!)}`,
+          diagnostic("HAMUR_E1175", { name: q(entry.name), first: label(first!), second: label(second!) }),
         )
       }
       if (other) continue

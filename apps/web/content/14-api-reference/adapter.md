@@ -1327,7 +1327,7 @@ function cspHash(text: string): Promise<string>
 
 ### `createHead`, `CreateHeadOptions`
 
-Makes the head manager (`Head` of `hamur/app`). With `document`, `apply()` brings the real document in line with the entries; without it, `apply` has nothing to change. `nonce` (server only) is written on each script, style and nonce-checked link without one. `subresource(url)` returns the `integrity` and `crossOrigin` of a URL that is one of the build's files, or `undefined`; a `script` with that `src` or a `modulepreload`, `preload` or stylesheet link with that `href` gets them unless it sets `integrity` itself.
+Makes the head manager (`Head` of `hamur/app`). With `document`, `apply()` brings the real document in line with the entries; without it, `apply` has nothing to change. `nonce` (server only) is written on each script, style and nonce-checked link without one. `subresource(url)` returns the `integrity` and `crossOrigin` of a URL that is one of the build's files, or `undefined`; a `script` with that `src` or a `modulepreload`, `preload` or stylesheet link with that `href` gets them unless it sets `integrity` itself. `noindex: true` makes the head treat the page as a noindex page, as a `robots` meta holding `noindex` does: it writes no `hreflang` link and no `og:locale:alternate`; a request's head gets it from the page's route rule.
 
 ```ts
 function createHead(options?: CreateHeadOptions): Head
@@ -1337,6 +1337,7 @@ interface CreateHeadOptions {
   subresource?: (
     url: string,
   ) => { nonce?: string; integrity?: string; crossOrigin?: "anonymous" | "use-credentials" | false } | undefined
+  noindex?: boolean
 }
 ```
 

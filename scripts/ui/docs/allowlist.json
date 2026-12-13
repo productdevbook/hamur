@@ -1225,6 +1225,10 @@
     "angular:Form:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
     "angular:Form:onActionError:extra": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
   },
+  "lightbox": {
+    "web:Trigger:id:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+    "svelte:Viewport:item:extra": "A Svelte component takes a function child as a snippet: `{#snippet item(item, index)}` is the Viewport's function child, rendered once per item it keeps."
+  },
   "live-announcer": {
     "web:Polite:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
     "web:Assertive:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."

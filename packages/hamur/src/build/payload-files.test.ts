@@ -6,7 +6,7 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { build } from "./build.ts"
 import { createContext, type HamurContext } from "./context.ts"
-import { writePayloadParts } from "./payload-files.ts"
+import { holdsNothing, writePayloadParts } from "./payload-files.ts"
 
 const dirs: string[] = []
 const apps: FakeApp[] = []
@@ -213,4 +213,24 @@ test("route data that shares an object with another route's data stays in the pa
       (data["layout:default"] as { items: unknown[] }).items[3],
     )
   }
+})
+
+test("holdsNothing is true only for a file of route, empty data and state, modules and buildId", () => {
+  const file = (extra: Record<string, unknown> = {}) =>
+    stringify({ route: "about", data: {}, state: {}, buildId: "b1", ...extra }, "payload")
+  expect(holdsNothing(file())).toBe(true)
+  expect(holdsNothing(file({ modules: { theme: "dark" } }))).toBe(true)
+  for (const [label, extra] of [
+    ["loader data", { data: { about: { a: 1 } } }],
+    ["useAsyncData", { data: { $async: { k: { data: 1 } } } }],
+    ["useState", { state: { s: 1 } }],
+    ["status", { status: 404 }],
+    ["islandKeys", { islandKeys: ["islands/Counter"] }],
+    ["parts", { parts: { about: "0123456789abcdef" } }],
+    ["deps", { deps: { about: ["x"] } }],
+    ["urlReads", { urlReads: { about: { params: [], search: [] } } }],
+    ["a key a later build adds", { later: true }],
+  ] as const)
+    expect([label, holdsNothing(file(extra))]).toEqual([label, false])
+  expect(holdsNothing("not a payload")).toBe(false)
 })

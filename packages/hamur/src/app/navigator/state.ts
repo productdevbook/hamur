@@ -1,4 +1,5 @@
 import type { Payload, RenderTree, ResolvedRoute } from "../../adapter/types.ts"
+import type { PayloadList } from "./payload-list.ts"
 import type { HamurError } from "../error.ts"
 import type { LoaderCacheEntry } from "../loader-cache.ts"
 import type { EntryType } from "./history.ts"
@@ -61,7 +62,7 @@ export interface NavigatorState {
   interception: { owner: string; slot: string; tree: RenderTree; data: Record<string, unknown> } | undefined
   /** The slots of the page the entry painted, so the first navigation keeps a slot as later ones do. */
   seedingSlots: Promise<void> | undefined
-  listed: ReadonlySet<string> | undefined
+  listed: PayloadList | undefined
   /** The dependencies of each route on screen, and the routes `refresh(key)` marked (with the mark's number) since their data loaded. */
   shownDeps: Record<string, string[]>
   shownEntries: Map<string, LoaderCacheEntry>

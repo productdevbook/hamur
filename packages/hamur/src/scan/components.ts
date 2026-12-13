@@ -2,6 +2,7 @@ import { join, relative } from "node:path"
 import { NO_IGNORE, type Ignore } from "./ignore.ts"
 import { listFiles, ScanError } from "./pages.ts"
 import { slashPath } from "../shared/slash-path.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export interface ComponentEntry {
   name: string
@@ -51,7 +52,11 @@ export async function scanServerComponents({
     if (existing)
       throw new ScanError(
         "HAMUR_E1102",
-        `Server-only component ${name} is defined twice: ${slashPath(relative(rootDir, existing.file))} and ${slashPath(relative(rootDir, file))}`,
+        diagnostic("HAMUR_E1102", {
+          name,
+          first: slashPath(relative(rootDir, existing.file)),
+          second: slashPath(relative(rootDir, file)),
+        }),
       )
     found.set(name, { name, file })
   }
@@ -127,20 +132,25 @@ export async function scanServerIslands({
     const extension = byLength.find((ext) => rel.endsWith(ext))
     if (!extension) continue
     const file = join(islandsDir, rel)
-    if (!enabled) throw new ScanError("HAMUR_E1104", `${slashPath(relative(rootDir, file))} needs experimental.islands`)
+    if (!enabled)
+      throw new ScanError("HAMUR_E1104", diagnostic("HAMUR_E1104", { file: slashPath(relative(rootDir, file)) }))
     const name = componentName(rel.slice(0, -extension.length))
     if (!/^[A-Z][A-Za-z0-9]*$/.test(name)) continue
     if (name.length > MAX_ISLAND_NAME)
       throw new ScanError(
         "HAMUR_E1105",
-        `the server island name ${name} has ${name.length} characters; the limit is ${MAX_ISLAND_NAME}`,
+        diagnostic("HAMUR_E1105", { name, length: name.length, limit: MAX_ISLAND_NAME }),
         { at: slashPath(relative(rootDir, file)) },
       )
     const existing = found.get(name)
     if (existing)
       throw new ScanError(
         "HAMUR_E1106",
-        `Server island ${name} is defined twice: ${slashPath(relative(rootDir, existing.file))} and ${slashPath(relative(rootDir, file))}`,
+        diagnostic("HAMUR_E1106", {
+          name,
+          first: slashPath(relative(rootDir, existing.file)),
+          second: slashPath(relative(rootDir, file)),
+        }),
       )
     found.set(name, { name, file })
   }

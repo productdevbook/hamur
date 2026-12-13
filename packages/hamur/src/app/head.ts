@@ -135,6 +135,17 @@ export interface CreateHeadOptions {
   /** The twitter card and absolute URL rules read `site`; `baseURL` is `app.baseURL`, the path under `site.url` a relative URL resolves against. */
   site?: SiteConfig
   baseURL?: string
+  /** The page's route rule says `noindex`; the noindex alternates rule reads it when it is loaded. */
+  noindex?: boolean
+}
+
+/** A rule that reads the final tags; the server and the full-app client register theirs with `addHeadRule`. */
+export type HeadRule = (tags: HeadTag[], site: SiteConfig | undefined, noindex: boolean) => HeadTag[]
+
+const headRules: HeadRule[] = []
+
+export function addHeadRule(rule: HeadRule): void {
+  headRules.push(rule)
 }
 
 const ATTR_NAME = /^[A-Za-z_:][-A-Za-z0-9_:.]*$/
@@ -779,12 +790,22 @@ interface AppliedState {
 
 const rescans = new WeakMap<Head, () => void>()
 
-export function createHead({ document, nonce, subresource, site, baseURL = "/" }: CreateHeadOptions = {}): Head {
+export function createHead({
+  document,
+  nonce,
+  subresource,
+  site,
+  baseURL = "/",
+  noindex = false,
+}: CreateHeadOptions = {}): Head {
   const entries: Array<{ input: HeadInput; rank: number; server: boolean }> = []
   const inputs = () => entries.map((entry) => entry.input)
   const clientInputs = () => entries.flatMap((entry) => (entry.server ? [] : [entry.input]))
   const resolved = (all: HeadInput[], server?: readonly boolean[]) =>
-    siteRules(paramTags(resolveTags(all, server), paramsOf(all, site)), site, baseURL)
+    headRules.reduce(
+      (tags, rule) => rule(tags, site, noindex),
+      siteRules(paramTags(resolveTags(all, server), paramsOf(all, site)), site, baseURL),
+    )
 
   let originalTitle: string | undefined
   let documentNonce: string | undefined

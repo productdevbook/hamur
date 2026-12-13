@@ -8,6 +8,7 @@ import { rootRoutes } from "../kit/routes.ts"
 import { LOAD_EXTENSIONS, loadFields, loadFileOf } from "../scan/page-modules.ts"
 import { checkRouteTable, ScanError } from "../scan/pages.ts"
 import type { RouteRecord } from "../scan/types.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 /** The app's programmatic route table; layers have none, as for `app/app.<ext>`. */
 export const routeTableFile = (options: ResolvedConfig): string => join(options.srcDir, "routes.ts")
@@ -36,11 +37,7 @@ const isRecord = (value: unknown): value is RouteRecord => {
 function checkShape(records: unknown[], shown: string): void {
   for (const record of records) {
     if (!isRecord(record))
-      throw new ScanError(
-        "HAMUR_E1129",
-        `a route record needs a string name, path and file and a children array (got ${show(record)})`,
-        { at: shown },
-      )
+      throw new ScanError("HAMUR_E1129", diagnostic("HAMUR_E1129", { got: show(record) }), { at: shown })
     checkShape(record.children, shown)
   }
 }
@@ -77,14 +74,11 @@ export async function applyRouteTable(options: ResolvedConfig, scanned: RouteRec
     await rm(copy, { force: true })
   }
   if (typeof mod.default !== "function")
-    throw new ScanError(
-      "HAMUR_E1131",
-      `${shown} must default-export a function (scanned: RouteRecord[]) => RouteRecord[] (got ${show(mod.default)})`,
-    )
+    throw new ScanError("HAMUR_E1131", diagnostic("HAMUR_E1131", { shown, got: show(mod.default) }))
   const known = new Set(recordsOf(scanned))
   const returned: unknown = await (mod.default as (routes: RouteRecord[]) => unknown)(scanned)
   if (!Array.isArray(returned))
-    throw new ScanError("HAMUR_E1132", `${shown} must return an array of route records (got ${show(returned)})`)
+    throw new ScanError("HAMUR_E1132", diagnostic("HAMUR_E1132", { shown, got: show(returned) }))
   checkShape(returned, shown)
   const routes = rootRoutes(returned)
   const fresh = new Set(recordsOf(routes).filter((record) => !known.has(record)))
@@ -93,7 +87,7 @@ export async function applyRouteTable(options: ResolvedConfig, scanned: RouteRec
     if (!(await Bun.file(record.file).exists()))
       throw new ScanError(
         "HAMUR_E1133",
-        `the route ${record.path} renders ${shownPath(options.rootDir, record.file)}, which does not exist`,
+        diagnostic("HAMUR_E1133", { route: record.path, file: shownPath(options.rootDir, record.file) }),
         { at: shown },
       )
     if (record.loader !== undefined) continue

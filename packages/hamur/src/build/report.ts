@@ -1,7 +1,7 @@
 import { readdir } from "node:fs/promises"
 import { isAbsolute, join, relative } from "node:path"
 import { fromRealPath, metafilePath } from "./paths.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { sizeMeter, statFiles } from "./gzip-sizes.ts"
 import type { HamurContext } from "./context.ts"
 import type { TraceArgs } from "./trace.ts"
@@ -177,5 +177,5 @@ export function chunkSizeWarning(metafile: Bun.BuildMetafile, limit: number): st
     return `${path.replace(/^\.\//, "")} (${[`${Math.round(output.bytes / KIB)} KiB`, ...top].join(", ")})`
   })
   const noun = large.length === 1 ? "client chunk is" : "client chunks are"
-  return `[hamur] ${diagnostic("HAMUR_W1202", `${large.length} ${noun} larger than ${limit} KiB after minification: ${parts.join(", ")}; split them with import() or raise build.chunkSizeWarningLimit`)}`
+  return `[hamur] ${diagnostic("HAMUR_W1202", diagnostic("HAMUR_W1202", { count: large.length, noun, limit, parts: parts.join(", ") }))}`
 }

@@ -33,6 +33,7 @@ import { importName } from "../../config/imports.ts"
 import { isPlainObject } from "../../shared/merge.ts"
 import { unifiedDiff, writeAtomically } from "../upgrade.ts"
 import type { FixResult, Match, MigrationRow, MigrationSource, SourceFile, Status } from "./types.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 export const REPORT = "hamur-migration.md"
 
@@ -1325,7 +1326,11 @@ function fileEdits(
     if (edits[i]!.start < edits[i - 1]!.end)
       throw new CliError(
         "HAMUR_E0208",
-        `edits overlap at ${file.path}:${lineAt(source)(edits[i]!.start)}; this is a bug in the ${context.source.id} table`,
+        diagnostic("HAMUR_E0208", {
+          file: file.path,
+          line: lineAt(source)(edits[i]!.start),
+          from: context.source.id,
+        }),
       )
   }
   return edits
@@ -1788,13 +1793,13 @@ async function outside(dir: string, path: string): Promise<boolean> {
 export async function checkPlan(real: string, shown: string, plan: Pick<Plan, "changes">): Promise<void> {
   for (const change of plan.changes) {
     if (await outside(real, change.to))
-      throw new CliError("HAMUR_E0204", `Refusing to write ${change.to}: it is outside ${shown}`)
+      throw new CliError("HAMUR_E0204", diagnostic("HAMUR_E0204", { path: change.to, dir: shown }))
   }
   for (const change of plan.changes) {
     if (change.before === change.after || change.remove || change.binary) continue
     const message = parseError(change.to, change.after)
     if (message !== undefined)
-      throw new CliError("HAMUR_E0206", `${change.to}: the rewrite does not parse (${message}); nothing was written`)
+      throw new CliError("HAMUR_E0206", diagnostic("HAMUR_E0206", { file: change.to, message }))
   }
 }
 
@@ -1897,7 +1902,7 @@ export async function planFixes(
       if (edits[i]!.start < edits[i - 1]!.end)
         throw new CliError(
           "HAMUR_E0208",
-          `edits overlap at ${path}:${line(edits[i]!.start)}; this is a bug in the deprecations table`,
+          diagnostic("HAMUR_E0208", { file: path, line: line(edits[i]!.start), from: "deprecations" }),
         )
     }
     const after = applyEdits(before, edits)

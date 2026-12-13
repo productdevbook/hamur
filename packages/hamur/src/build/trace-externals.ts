@@ -2,7 +2,7 @@ import { existsSync } from "node:fs"
 import { copyFile, mkdir, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises"
 import { dirname, join, relative, sep } from "node:path"
 import { buildLogger } from "../log/index.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 interface PackageJson {
   name?: string
@@ -133,13 +133,7 @@ async function place(
 ): Promise<{ dest: string; version: string } | undefined> {
   const found = findPackage(name, from)
   if (!found) {
-    if (!optional)
-      buildLogger("hamur").warn(
-        diagnostic(
-          "HAMUR_W1225",
-          `traced external "${name}" was not found in node_modules from ${from}; it is not copied`,
-        ),
-      )
+    if (!optional) buildLogger("hamur").warn(diagnostic("HAMUR_W1225", diagnostic("HAMUR_W1225", { name, from })))
     return undefined
   }
   const real = await realpath(found)
@@ -152,10 +146,7 @@ async function place(
   if (taken === real) return { dest, version }
   if (taken !== undefined) {
     buildLogger("hamur").warn(
-      diagnostic(
-        "HAMUR_W1226",
-        `traced external "${name}" exists in two versions; the copy at ${relative(tracer.out, dest)} is kept`,
-      ),
+      diagnostic("HAMUR_W1226", diagnostic("HAMUR_W1226", { name, copy: relative(tracer.out, dest) })),
     )
     return { dest, version }
   }

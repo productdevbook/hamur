@@ -42,6 +42,8 @@ export interface ManifestOptions {
   islands?: Array<{ key: string; file: string }>
   /** The libraries whose islands read the islands' app (`islandAppLibraries`). */
   islandAppLibraries?: string[]
+  /** The registration script, a file entry of the build beside the client entry. */
+  registration?: string
   /** The app plugin files that run in the browser before the app mounts. */
   plugins?: string[]
   /** Every chunk specifier and the URL of its file; `chunks` lists files in specifier order, so a renamed file keeps its position. */
@@ -72,6 +74,7 @@ export function createManifest({
   pageFile = (route) => route.file,
   islands = [],
   islandAppLibraries = [],
+  registration,
   plugins = [],
   chunkURLs = {},
   reference,
@@ -193,6 +196,15 @@ export function createManifest({
       chunks,
       appLibraries: islandAppLibraries,
     }
+  }
+  if (registration) {
+    const chunk = byEntry.get(realPath(registration))
+    if (!chunk)
+      throw new Error(
+        `The client build produced no chunk for the service worker registration script (${registration}).`,
+      )
+    named.add(chunk)
+    manifest.registerSW = url(chunk)
   }
   if (reference) {
     const components = [

@@ -1,0 +1,127 @@
+<div class="stack">
+  <hamur-lightbox id="lightbox-controlled" loop>
+    <div class="lightbox-gallery">
+      <hamur-lightbox-trigger index="0">
+        <button type="button" class="lightbox-trigger">
+          <img
+            src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800' viewBox='0 0 12 8' preserveAspectRatio='xMidYMid slice'%3E%3Crect x='-6' y='-6' width='24' height='20' fill='%23f4b27a'/%3E%3Ccircle cx='8.4' cy='2.4' r='1' fill='%23ffe9b0'/%3E%3Cpath d='M-6 5.6H0L3 4l2.4 1 3-1.6 3.6 2H18V14H-6Z' fill='%232f4f5f'/%3E%3C/svg%3E"
+            alt="Sunrise over a still lake"
+            data-caption="Lake at dawn"
+            data-width="1200"
+            data-height="800"
+          />
+        </button>
+      </hamur-lightbox-trigger>
+      <hamur-lightbox-trigger index="1">
+        <button type="button" class="lightbox-trigger">
+          <img
+            src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800' viewBox='0 0 12 8' preserveAspectRatio='xMidYMid slice'%3E%3Crect x='-6' y='-6' width='24' height='20' fill='%239cc6e8'/%3E%3Ccircle cx='8.4' cy='2.4' r='1' fill='%23fff6d5'/%3E%3Cpath d='M-6 5.6H0L3 4l2.4 1 3-1.6 3.6 2H18V14H-6Z' fill='%23d9a066'/%3E%3C/svg%3E"
+            alt="Sand dunes under a clear sky"
+            data-caption="Dunes at noon"
+            data-width="1200"
+            data-height="800"
+          />
+        </button>
+      </hamur-lightbox-trigger>
+      <hamur-lightbox-trigger index="2">
+        <button type="button" class="lightbox-trigger">
+          <img
+            src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800' viewBox='0 0 12 8' preserveAspectRatio='xMidYMid slice'%3E%3Crect x='-6' y='-6' width='24' height='20' fill='%233b2d5c'/%3E%3Ccircle cx='8.4' cy='2.4' r='1' fill='%23f7c873'/%3E%3Cpath d='M-6 5.6H0L3 4l2.4 1 3-1.6 3.6 2H18V14H-6Z' fill='%231d1a2b'/%3E%3C/svg%3E"
+            alt="Hills under a dusk sky"
+            data-caption="Hills at dusk"
+            data-width="1200"
+            data-height="800"
+          />
+        </button>
+      </hamur-lightbox-trigger>
+    </div>
+    <hamur-lightbox-portal>
+      <hamur-lightbox-backdrop class="lightbox-backdrop"></hamur-lightbox-backdrop>
+      <hamur-lightbox-popup class="lightbox">
+        <div class="lightbox-bar">
+          <hamur-lightbox-value class="lightbox-value"></hamur-lightbox-value>
+          <hamur-lightbox-close><button type="button" class="lightbox-button lightbox-close"></button></hamur-lightbox-close>
+        </div>
+        <div class="lightbox-stage">
+          <hamur-lightbox-viewport class="lightbox-viewport">
+            <template>
+              <hamur-lightbox-slide class="lightbox-slide">
+                <hamur-lightbox-image><img class="lightbox-image" /></hamur-lightbox-image>
+                <hamur-lightbox-caption class="lightbox-caption"></hamur-lightbox-caption>
+              </hamur-lightbox-slide>
+            </template>
+          </hamur-lightbox-viewport>
+          <hamur-lightbox-previous>
+            <button type="button" class="lightbox-button lightbox-arrow lightbox-previous"></button>
+          </hamur-lightbox-previous>
+          <hamur-lightbox-next>
+            <button type="button" class="lightbox-button lightbox-arrow lightbox-next"></button>
+          </hamur-lightbox-next>
+        </div>
+      </hamur-lightbox-popup>
+    </hamur-lightbox-portal>
+  </hamur-lightbox>
+  <div class="row">
+    <button type="button" class="button" id="lightbox-last">Show the last photo</button>
+  </div>
+  <p class="muted" id="lightbox-state">Closed, photo 1 of 3: Lake at dawn</p>
+</div>
+
+<style>
+  hamur-lightbox,
+  hamur-lightbox-portal,
+  hamur-lightbox-viewport,
+  hamur-lightbox-slide,
+  hamur-lightbox-caption {
+    display: block;
+  }
+  hamur-lightbox-trigger,
+  hamur-lightbox-thumbnail,
+  hamur-lightbox-image,
+  hamur-lightbox-previous,
+  hamur-lightbox-next,
+  hamur-lightbox-close,
+  hamur-lightbox-zoom-in,
+  hamur-lightbox-zoom-out {
+    display: contents;
+  }
+  .lightbox-viewport hamur-lightbox-slide {
+    display: flex;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/lightbox'
+
+  // The items are data, so they are a property: here read from the thumbnails the markup shows.
+  const lightbox = document.querySelector('#lightbox-controlled')
+  lightbox.items = [...lightbox.querySelectorAll('.lightbox-trigger img')].map((image) => ({
+    src: image.getAttribute('src'),
+    alt: image.alt,
+    caption: image.dataset.caption,
+    width: Number(image.dataset.width),
+    height: Number(image.dataset.height),
+  }))
+
+  // Written as properties, open and value are controlled: each change event writes them back.
+  lightbox.open = false
+  lightbox.value = 0
+  const show = () => {
+    const { open, value, items } = lightbox
+    document.querySelector('#lightbox-state').textContent =
+      `${open ? 'Open' : 'Closed'}, photo ${value + 1} of ${items.length}: ${items[value].caption}`
+  }
+  lightbox.addEventListener('openchange', (event) => {
+    lightbox.open = event.detail.value
+    show()
+  })
+  lightbox.addEventListener('valuechange', (event) => {
+    lightbox.value = event.detail.value
+    show()
+  })
+  document.querySelector('#lightbox-last').addEventListener('click', () => {
+    lightbox.value = lightbox.items.length - 1
+    lightbox.open = true
+    show()
+  })
+</script>

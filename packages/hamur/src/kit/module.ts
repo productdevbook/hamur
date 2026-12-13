@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { realpathSync } from "node:fs"
 import { dirname, relative, resolve, sep } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -13,7 +13,6 @@ import { buildLogger, setBuildLogSink, type LogSinkFactory } from "../log/index.
 import { isPlainObject, merge } from "../shared/merge.ts"
 import pkg from "../../package.json" with { type: "json" }
 import { kitState, useHamur, withHamur } from "./context.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
 import { importSource, isPackageSpecifier, packageNameOf, readImportSources } from "../config/imports.ts"
 
 export interface ModuleMeta {
@@ -145,10 +144,7 @@ export async function modulesToJson(modules: readonly ModuleEntry[], path = "mod
         const ref = { [MODULE_REF]: file, export: name }
         return Array.isArray(raw) ? [ref, raw[1]] : ref
       }
-      throw new DiagnosticError(
-        "HAMUR_E1291",
-        `${path}[${index}] is a module no file exports; export it from a file of its own for a build in another process`,
-      )
+      throw new DiagnosticError("HAMUR_E1291", diagnostic("HAMUR_E1291", { path, index }))
     }),
   )
 }
@@ -303,10 +299,7 @@ async function readDependencies(hamur: HamurContext, loaded: Loaded, found: Load
     if (!target) {
       if (dep.module === undefined) {
         if (dep.optional) continue
-        throw new DiagnosticError(
-          "HAMUR_E1292",
-          `Module "${loaded.label}" needs "${key}"; add it to modules in hamur.config.ts`,
-        )
+        throw new DiagnosticError("HAMUR_E1292", diagnostic("HAMUR_E1292", { name: loaded.label, key }))
       }
       const from = definedIn.get(loaded.module) ?? loaded.file
       if (from !== undefined && moduleFile(dep.module) === undefined) await readImportSources(from)
@@ -351,25 +344,19 @@ const RULE_KEY_NAME = /^[a-z][a-zA-Z\d]*$/
 function readRuleKeys(install: Install, loaded: Loaded): void {
   for (const [name, row] of Object.entries(loaded.module.routeRuleKeys ?? {}) as Array<[string, unknown]>) {
     if (RESERVED_RULE_KEYS.includes(name))
-      throw new DiagnosticError(
-        "HAMUR_E1362",
-        `Module "${loaded.label}" declares route rule key "${name}", which Hamur owns`,
-      )
+      throw new DiagnosticError("HAMUR_E1362", diagnostic("HAMUR_E1362", { module: loaded.label, key: name }))
     if (!RULE_KEY_NAME.test(name))
-      throw new DiagnosticError(
-        "HAMUR_E1364",
-        `Module "${loaded.label}" declares route rule key "${name}"; a rule key is a camelCase name`,
-      )
+      throw new DiagnosticError("HAMUR_E1364", diagnostic("HAMUR_E1364", { module: loaded.label, key: name }))
     if (!isPlainObject(row) || (row.check !== undefined && typeof row.check !== "function"))
       throw new DiagnosticError(
         "HAMUR_E1365",
-        `Module "${loaded.label}" routeRuleKeys.${name} must be an object with an optional check function (got ${show(row)})`,
+        diagnostic("HAMUR_E1365", { module: loaded.label, key: name, value: show(row) }),
       )
     const owner = install.ruleKeyOwners.get(name)
     if (owner !== undefined)
       throw new DiagnosticError(
         "HAMUR_E1363",
-        `Route rule key "${name}" is declared by modules "${owner}" and "${loaded.label}"`,
+        diagnostic("HAMUR_E1363", { key: name, first: owner, second: loaded.label }),
       )
     install.ruleKeys.set(name, row as RouteRuleKey)
     install.ruleKeyOwners.set(name, loaded.label)
@@ -410,7 +397,10 @@ function checkCompatibility(hamur: HamurContext, loaded: Loaded): void {
     )
   if (wants.hamur && !Bun.semver.satisfies(pkg.version, wants.hamur))
     buildLogger("hamur").warn(
-      diagnostic("HAMUR_W1235", `Module "${loaded.label}" needs hamur ${wants.hamur}; this is ${pkg.version}`),
+      diagnostic(
+        "HAMUR_W1235",
+        diagnostic("HAMUR_W1235", { loaded: loaded.label, wants: wants.hamur, version: pkg.version }),
+      ),
     )
 }
 
@@ -469,9 +459,12 @@ async function validate(
   throw new DiagnosticError(
     "HAMUR_E1296",
     result.issues
-      .map(
-        (issue) =>
-          `Invalid options for module "${loaded.label}": ${[root, ...issuePath(issue.path)].join(".")}: ${issue.message}`,
+      .map((issue) =>
+        diagnostic("HAMUR_E1296", {
+          name: loaded.label,
+          path: [root, ...issuePath(issue.path)].join("."),
+          issue: issue.message,
+        }),
       )
       .join("\n"),
   )
@@ -535,7 +528,10 @@ async function run(hamur: HamurContext, loaded: Loaded, extra?: unknown): Promis
   }
   if (entryInfo.duration > SLOW_SETUP)
     log.warn(
-      diagnostic("HAMUR_W1236", `Module "${loaded.label}" setup took ${(entryInfo.duration / 1000).toFixed(1)} s`),
+      diagnostic(
+        "HAMUR_W1236",
+        diagnostic("HAMUR_W1236", { loaded: loaded.label, seconds: (entryInfo.duration / 1000).toFixed(1) }),
+      ),
     )
   else log.debug(`Module "${loaded.label}" setup took ${Math.round(entryInfo.duration)} ms`)
   if (hookCount(hamur.hooks, "prerender:page") > pageHooks)
@@ -635,7 +631,7 @@ export function moduleRuleKeys(hamur: HamurContext): ReadonlyMap<string, RouteRu
 export async function installModule(entry: ModuleEntry, inlineOptions?: Record<string, unknown>): Promise<void> {
   const hamur = useHamur()
   if (Object.isFrozen(hamur.options))
-    throw new DiagnosticError("HAMUR_E1270", "hamur/kit: installModule() needs the config unfrozen; call it in setup")
+    throw new DiagnosticError("HAMUR_E1270", diagnostic("HAMUR_E1270", { function: "installModule" }))
   const { loaded } = await loadEntry(hamur, entry)
   if (loaded.ran) {
     buildLogger("hamur").debug(`Module "${loaded.label}" is already installed`)

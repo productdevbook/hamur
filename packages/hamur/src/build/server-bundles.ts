@@ -2,6 +2,7 @@ import { rm } from "node:fs/promises"
 import { join } from "node:path"
 import { getPreset } from "../presets/index.ts"
 import { createRouteRules } from "../shared/route-rules.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
 import { isFileOnly } from "./file-only.ts"
@@ -87,7 +88,7 @@ export function serverBundles(hamur: HamurContext): ServerBundles | undefined {
   const warnings: string[] = []
   for (const id of ids) {
     if (branches.get(id)!.exports.size) continue
-    warnings.push(`build.serverBundles.${id} names no page`)
+    warnings.push(diagnostic("HAMUR_W1198", { id }))
     branches.delete(id)
   }
   for (const [route, id] of branchOf)

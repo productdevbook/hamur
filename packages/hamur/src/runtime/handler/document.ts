@@ -17,6 +17,7 @@ import { isStreamBody, markStreamBody } from "../../server/telemetry/trace.ts"
 import { cspHash } from "../../shared/csp.ts"
 import { hasNonce, isPrerender, markNonce } from "../../shared/prerender.ts"
 import { cspMetaTag, cspPolicy, hasUnrecordedScript } from "../csp.ts"
+import { registrationOf } from "./assets.ts"
 import {
   documentClose,
   documentEnd,
@@ -198,12 +199,14 @@ export async function documentPolicy(
   bare: boolean,
   path: string,
   assets: { entry: string; js: string[] },
+  registered = false,
 ): Promise<DocumentPolicy> {
   const { dev, csp, cspHeader, manifest, importMapSource, earlyText, devScripts } = context
   if (mode === "nonce") return { header: [cspHeader!, cspPolicy(csp!, { nonce })], path }
+  const registration = registered ? registrationOf(manifest) : undefined
   const integrity = [
     ...new Set([
-      ...(bare ? [] : [assets.entry, ...assets.js]).flatMap((url) =>
+      ...[...(bare ? [] : [assets.entry, ...assets.js]), ...(registration?.files ?? [])].flatMap((url) =>
         manifest.integrity?.[url] ? [`'${manifest.integrity[url]}'`] : [],
       ),
       ...scriptDigestsOf(head),
@@ -211,6 +214,8 @@ export async function documentPolicy(
   ]
   const hashes = new Set<string>()
   if (importMapSource && !bare) hashes.add(await (context.importMapHash ??= cspHash(importMapSource)))
+  if (registration?.importMapSource && bare)
+    hashes.add(await (registration.importMapHash ??= cspHash(registration.importMapSource)))
   if (earlyText && !bare) hashes.add(await (context.earlyHash ??= cspHash(earlyText)))
   for (const text of inlineScriptsOf(head)) hashes.add(await cspHash(text))
   for (const hash of adapterHashes) hashes.add(hash)
