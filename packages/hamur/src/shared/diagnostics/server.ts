@@ -10,14 +10,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E2002: {
     title: "A preset module fails to load",
-    messages: ['Preset "<spec>" failed to load: <error>'],
+    message: "Preset {spec} failed to load: {error}",
     cause:
       "The module named in `preset` threw when it was imported, or does not exist. The message ends with the error.",
     fix: "Fix the path of the module, or the error it throws.",
   },
   HAMUR_E2003: {
     title: "A custom preset has the name of a built-in preset",
-    messages: ['Preset "<spec>" is named "<preset>", which a built-in preset has; give it another name'],
+    message: "Preset {spec} is named {preset}, which a built-in preset has; give it another name",
     cause: "A preset module has the name of a built-in preset.",
     fix: "Give the preset another `name`.",
   },
@@ -303,9 +303,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2044: {
     title: "A route rule's basicAuth password is a literal in the config",
-    messages: [
-      'Route rule "<pattern>" basicAuth.password is a literal in the config file, which ends up in the repository; use env("NAME")',
-    ],
+    message:
+      'Route rule {pattern} basicAuth.password is a literal in the config file, which ends up in the repository; use env("NAME")',
     cause: "A route rule's `basicAuth.password` is a string in the config file, which ends up in the repository.",
     fix: 'Declare the variable in `app/env.ts`, write `env("NAME")` and set the secret in the environment.',
   },
@@ -317,7 +316,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2046: {
     title: "A route rule's rateLimit is ignored on the static preset",
-    messages: ['Route rule "<pattern>" rateLimit is ignored on the static preset'],
+    message: "Route rule {pattern} rateLimit is ignored on the static preset",
     cause: "A route rule sets `rateLimit` and the preset is `static`, which has no server.",
     fix: "Remove the rule, or use a server preset.",
   },
@@ -329,32 +328,28 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2048: {
     title: "rateLimit counts in memory on a platform with many instances",
-    messages: [
-      "rateLimit counts in memory on the <platform> preset: <alone>; mount storage.ratelimit on a shared driver",
-    ],
+    message: "rateLimit counts in memory on the {platform} preset: {alone}; mount storage.ratelimit on a shared driver",
     cause: "`rateLimit` counts in memory on a platform that runs many instances, so each counts alone.",
     fix: "Mount `storage.ratelimit` on a shared driver.",
   },
   HAMUR_W2049: {
     title: "A route rule's bodyLimit is above Vercel's request body limit",
-    messages: ['bodyLimit on "<pattern>" is above Vercel\'s 4.5 MB request body limit'],
+    message: "bodyLimit on {pattern} is above Vercel's 4.5 MB request body limit",
     cause: "A route rule's `bodyLimit` is above Vercel's 4.5 MB request body limit.",
     fix: "Use a limit of 4.5 MB or less.",
   },
   HAMUR_W2050: {
     title: "A route rule's timeout is at or above the platform's function duration",
-    messages: [
-      'Route rule "<pattern>" timeout <rule> is at or above the <platform> function\'s <duration> s duration; the platform ends the function first',
-    ],
+    message:
+      "Route rule {pattern} timeout {timeout} is at or above the {platform} function's {duration} s duration; the platform ends the function first",
     cause:
       "A route rule's `timeout` is at or above the duration of the platform's function. The platform ends the function first.",
     fix: "Use a shorter `timeout`.",
   },
   HAMUR_W2051: {
     title: "A websocket option is not an object literal the build can read",
-    messages: [
-      "websocket of <path> (<label>) is not an object literal the build can read; connectWebSocket treats it as raw frames: write schema in the literal",
-    ],
+    message:
+      "websocket of {path} ({label}) is not an object literal the build can read; connectWebSocket treats it as raw frames: write schema in the literal",
     cause:
       "The `websocket` option of a handler is not an object literal the build can read, so `connectWebSocket` treats the handler as raw frames.",
     fix: "Write `websocket` as an object literal with `schema`.",
@@ -367,9 +362,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2053: {
     title: "HAMUR_ISR_BYPASS_TOKEN is not set",
-    messages: [
+    message:
       "HAMUR_ISR_BYPASS_TOKEN is not set; this build generated one, so only its own functions can revalidate its ISR pages",
-    ],
     cause:
       "`HAMUR_ISR_BYPASS_TOKEN` is not set. The build made one, so only its own functions can revalidate its ISR pages.",
     fix: "Set `HAMUR_ISR_BYPASS_TOKEN`.",
@@ -381,36 +375,33 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2055: {
     title: "The static preset drops useDraftMode",
-    messages: ["useDraftMode needs a server preset; the static preset supports preview mode only"],
+    message: "useDraftMode needs a server preset; the static preset supports preview mode only",
     cause: "The app uses `useDraftMode` and the preset is `static`.",
     fix: "Use a server preset. The static preset supports preview mode only.",
   },
   HAMUR_W2056: {
     title: "The static preset drops site.tenants",
-    messages: ["site.tenants needs a server preset; the static preset serves every host with site.url"],
+    message: "site.tenants needs a server preset; the static preset serves every host with site.url",
     cause: "`site.tenants` is set and the preset is `static`.",
     fix: "Use a server preset.",
   },
   HAMUR_W2057: {
     title: "The static preset drops what only a server answers",
-    messages: ["The static preset serves files only; these are dropped:\n  <one line for each part that is dropped>"],
+    message: "The static preset serves files only; these are dropped:\n  {dropped}",
     cause:
       "The preset is `static`, and the app has server routes, middleware or rules only a server applies. The static preset serves files only and drops them.",
     fix: "Use a server preset, or remove what is dropped.",
   },
   HAMUR_W2058: {
     title: "compatibility_date is older than Hamur's minimum",
-    messages: [
-      "compatibility_date <given> is older than Hamur's minimum <COMPATIBILITY_DATE>; using <COMPATIBILITY_DATE>",
-    ],
+    message: "compatibility_date {given} is older than Hamur's minimum {minimum}; using {minimum}",
     cause: "`compatibility_date` in the wrangler config is older than Hamur's minimum, so Hamur uses the minimum.",
     fix: "Raise `compatibility_date`.",
   },
   HAMUR_W2059: {
     title: "A storage mount's Cloudflare binding has no id",
-    messages: [
-      'storage mount "<mount>" uses the <config> binding "<binding>", which has no id and is not in the app\'s wrangler config; set cloudflare.bindings.<binding>.id or env <variable>, or add a <resource> entry with binding "<binding>"',
-    ],
+    message:
+      "storage mount {mount} uses the {driver} binding {binding}, which has no id and is not in the app's wrangler config; set cloudflare.bindings.{name}.id or env {variable}, or add a {resource} entry with binding {binding}",
     cause: "A storage mount uses a Cloudflare binding that has no id, and is not in the app's wrangler config.",
     fix: "Set `cloudflare.bindings.<binding>.id` or its environment variable, or add the resource to the wrangler config.",
   },
@@ -436,27 +427,25 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2063: {
     title: "A route rule's rewrite is not written on vercel-static",
-    messages: ['Route rule "<key>" rewrite is not written: the vercel-static preset has no function to answer it'],
+    message: "Route rule {key} rewrite is not written: the vercel-static preset has no function to answer it",
     cause: "A route rule's `rewrite` is not written on `vercel-static`, which has no function to answer it.",
     fix: "Use a server preset, or remove the rewrite.",
   },
   HAMUR_W2064: {
     title: "A route rule's redirect cannot be written as a Vercel route",
-    messages: ['Route rule "<key>" redirect is not written: a Vercel route cannot fill a :param in "<redirect>"'],
+    message: "Route rule {key} redirect is not written: a Vercel route cannot fill a :param in {redirect}",
     cause: "A route rule's `redirect` has a `:param` Vercel's route format cannot fill.",
     fix: "Write the redirect without a param.",
   },
   HAMUR_W2065: {
     title: "The redirects file is not written on vercel-static",
-    messages: [
-      "The redirects file is not written to config.json: the vercel-static preset has no function to answer it",
-    ],
+    message: "The redirects file is not written to config.json: the vercel-static preset has no function to answer it",
     cause: "The redirects file is not written to `config.json`, since `vercel-static` has no function to answer it.",
     fix: "Use a server preset, or write the redirects in `vercel.json` yourself.",
   },
   HAMUR_W2066: {
     title: "Vercel Queues is a beta feature",
-    messages: ["Vercel Queues is a beta feature"],
+    message: "Vercel Queues is a beta feature",
     cause: "The app uses Vercel Queues, which is a beta feature.",
     fix: "Nothing to change. Expect the feature to change.",
   },
@@ -473,9 +462,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2069: {
     title: "_redirects leaves out redirects that access rules may cover",
-    messages: [
-      "_redirects leaves out the redirects that basicAuth or ipRestriction may cover, since the <hamur> platform answers _redirects before the function checks access; the function answers them: <held>",
-    ],
+    message:
+      "_redirects leaves out the redirects that basicAuth or ipRestriction may cover, since the {platform} platform answers _redirects before the function checks access; the function answers them: {held}",
     cause:
       "`_redirects` leaves out redirects that `basicAuth` or `ipRestriction` rules may cover, since the platform answers `_redirects` before the function checks access. The function answers those.",
     fix: "Nothing to change, or remove the access rule.",
@@ -487,15 +475,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2071: {
     title: 'function.runtime "edge" is set on the netlify preset',
-    messages: [
-      'function.runtime "edge" is not read on the netlify preset (route rules <patterns>); use --preset netlify-edge',
-    ],
+    message:
+      'function.runtime "edge" is not read on the netlify preset (route rules {patterns}); use --preset netlify-edge',
     cause: '`function.runtime: "edge"` is set on the `netlify` preset, which does not read it.',
     fix: "Use `--preset netlify-edge`.",
   },
   HAMUR_W2072: {
     title: "function.maxDuration is set on the netlify preset",
-    messages: ['function.maxDuration is not read on the netlify preset (route rule "<pattern>")'],
+    message: "function.maxDuration is not read on the netlify preset (route rule {pattern})",
     cause: "`function.maxDuration` is set in a route rule on the `netlify` preset, which does not read it.",
     fix: "Remove it.",
   },
@@ -529,16 +516,15 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2077: {
     title: "server.cdnPurge names a host other than the preset's",
-    messages: ["server.cdnPurge.<host> is read by the <host> preset only"],
+    message: "server.cdnPurge.{host} is read by the {host} preset only",
     cause:
       "Each preset reads only the `server.cdnPurge` entry of its own host, so an entry for another host is never used by this build.",
     fix: "Set the host of the preset.",
   },
   HAMUR_W2078: {
     title: "A server.cdnPurge token is a literal string",
-    messages: [
-      'server.cdnPurge.<host>.token is a literal string, which the build writes into the server output; use env("NAME") to read it at server start',
-    ],
+    message:
+      'server.cdnPurge.{host}.token is a literal string, which the build writes into the server output; use env("NAME") to read it at server start',
     cause:
       "`server.cdnPurge.<host>.token` is a literal string in the config, which the build writes into the server output.",
     fix: 'Declare the variable in `app/env.ts` and write `env("NAME")`, so the token is read at server start.',
@@ -572,9 +558,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2083: {
     title: "server.http3 is on and the build finds no TLS",
-    messages: [
+    message:
       "server.http3 needs TLS and server.https is not set; the server starts only with HAMUR_SSL_KEY and HAMUR_SSL_CERT set",
-    ],
     cause:
       "`server.http3` is `true`, `server.https` is not set, and the build's environment does not hold both `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT`. The host of the server may still supply them.",
     fix: "Set `server.https`, or set `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` where the server runs.",
@@ -603,7 +588,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2087: {
     title: "The server output is larger than the preset's platform takes",
-    messages: ["The server output is <size>; <preset> takes at most <limit> (<source>). Largest files: <five>"],
+    message: "The server output is {size}; {preset} takes at most {limit} ({source}). Largest files: {five}",
     cause:
       "The files the build wrote for the server, measured as the platform measures them (the file sizes, or their gzip sizes), add up to more than the preset's platform deploys. The message names the limit, the page that states it and the five largest files.",
     fix: "Make the largest files smaller: split or drop a dependency, leave out assets the server reads, or turn off source maps. Or deploy on a preset whose platform takes more.",

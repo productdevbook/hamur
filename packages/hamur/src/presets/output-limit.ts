@@ -2,7 +2,7 @@ import { readdir, stat } from "node:fs/promises"
 import { join, relative, sep } from "node:path"
 import { gzipBytes } from "../build/gzip.ts"
 import { buildLogger } from "../log/index.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import type { Preset, PresetLimits } from "./index.ts"
 
 const MIB = 1024 * 1024
@@ -58,7 +58,13 @@ export async function outputLimitWarning(
     .join(", ")
   return diagnostic(
     "HAMUR_W2087",
-    `The server output is ${formatMiB(total)}; ${preset.name} takes at most ${formatMiB(limits.serverBytes)} (${limits.source}). Largest files: ${largest}`,
+    diagnostic("HAMUR_W2087", {
+      size: formatMiB(total),
+      preset: preset.name,
+      limit: formatMiB(limits.serverBytes),
+      source: limits.source,
+      five: largest,
+    }),
   )
 }
 

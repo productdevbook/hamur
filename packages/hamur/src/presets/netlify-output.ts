@@ -115,7 +115,9 @@ export async function finalizeNetlify(hamur: HamurContext): Promise<void> {
       buildLogger("hamur").warn(
         diagnostic(
           "HAMUR_W2071",
-          `function.runtime "edge" is not read on the netlify preset (route rules ${patterns.map((pattern) => JSON.stringify(pattern)).join(", ")}); use --preset netlify-edge`,
+          diagnostic("HAMUR_W2071", {
+            patterns: patterns.map((pattern) => JSON.stringify(pattern)).join(", "),
+          }),
         ),
       )
       continue
@@ -136,10 +138,7 @@ export async function finalizeNetlify(hamur: HamurContext): Promise<void> {
   for (const [pattern, rule] of everyRouteRule(hamur.routeRules)) {
     if (rule.function?.maxDuration !== undefined)
       buildLogger("hamur").warn(
-        diagnostic(
-          "HAMUR_W2072",
-          `function.maxDuration is not read on the netlify preset (route rule ${JSON.stringify(pattern)})`,
-        ),
+        diagnostic("HAMUR_W2072", diagnostic("HAMUR_W2072", { pattern: JSON.stringify(pattern) })),
       )
   }
   for (const warning of skipped) buildLogger("hamur").warn(diagnostic("HAMUR_W2047", warning))

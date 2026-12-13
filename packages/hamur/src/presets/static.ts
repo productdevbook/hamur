@@ -13,7 +13,7 @@ import {
   unconditionalRule,
   type RouteRule,
 } from "../shared/route-rules.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const SERVER_ONLY_RULES = ["proxy", "cors", "swr", "cache"] as const
 /** What `_headers` and `_redirects` carry, which a method key, a condition or a regex constraint keeps out of them. */
@@ -60,9 +60,6 @@ async function isrOnStatic(hamur: HamurContext): Promise<string | undefined> {
   return `isr needs a server preset; ${paths.join(", ")} ${paths.length === 1 ? "is served as a static file" : "are served as static files"}`
 }
 
-export const DRAFT_ON_STATIC = "useDraftMode needs a server preset; the static preset supports preview mode only"
-export const TENANTS_ON_STATIC = "site.tenants needs a server preset; the static preset serves every host with site.url"
-
 /** Whether a source file below the server dir calls `useDraftMode`, which a files-only output never runs. */
 async function draftOnStatic(hamur: HamurContext): Promise<boolean> {
   const { serverDir } = hamur.options
@@ -85,16 +82,12 @@ async function draftOnStatic(hamur: HamurContext): Promise<boolean> {
 export async function warnStatic(hamur: HamurContext): Promise<void> {
   const isr = await isrOnStatic(hamur)
   if (isr) buildLogger("hamur").warn(diagnostic("HAMUR_W2054", isr))
-  if (await draftOnStatic(hamur)) buildLogger("hamur").warn(diagnostic("HAMUR_W2055", DRAFT_ON_STATIC))
-  if (hamur.options.site.tenants?.length) buildLogger("hamur").warn(diagnostic("HAMUR_W2056", TENANTS_ON_STATIC))
+  if (await draftOnStatic(hamur)) buildLogger("hamur").warn(diagnostic("HAMUR_W2055", diagnostic("HAMUR_W2055", {})))
+  if (hamur.options.site.tenants?.length)
+    buildLogger("hamur").warn(diagnostic("HAMUR_W2056", diagnostic("HAMUR_W2056", {})))
   const dropped = await droppedByStatic(hamur)
   if (dropped.length)
-    buildLogger("hamur").warn(
-      diagnostic(
-        "HAMUR_W2057",
-        `The static preset serves files only; these are dropped:\n${dropped.map((line) => `  ${line}`).join("\n")}`,
-      ),
-    )
+    buildLogger("hamur").warn(diagnostic("HAMUR_W2057", diagnostic("HAMUR_W2057", { dropped: dropped.join("\n  ") })))
 }
 
 /** `_headers` and `_redirects` into `.output/public/` (no SPA fallback rule: misses get `404.html`), then the warnings of `warnStatic`; `limits: false` skips Cloudflare's file limits (`netlify-static`). */

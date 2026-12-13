@@ -346,10 +346,7 @@ export async function writeRuleFiles(hamur: HamurContext, dir: string, limits = 
   const { listed, held, ...files } = ruleFiles(hamur)
   if (held.length) {
     buildLogger("hamur").warn(
-      diagnostic(
-        "HAMUR_W2069",
-        `_redirects leaves out the redirects that basicAuth or ipRestriction may cover, since the ${hamur.options.preset} platform answers _redirects before the function checks access; the function answers them: ${held.join(", ")}`,
-      ),
+      diagnostic("HAMUR_W2069", diagnostic("HAMUR_W2069", { platform: hamur.options.preset, held: held.join(", ") })),
     )
   }
   const merged = { headers: "", redirects: "" }

@@ -10,7 +10,7 @@ import { basicAuthProblems, functionRuleIgnored, ipRestrictionProblems, rateLimi
 import { rewriteTarget } from "../shared/url.ts"
 import { nodeHandlerProblems } from "./node-handler-routes.ts"
 import { logIgnoredSocketOptions, logUnreadSockets, socketRoutes, type SocketRoute } from "./socket-routes.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { dbQueue, platformQueue } from "../build/tasks.ts"
 import { moduleInstalled } from "../kit/module.ts"
 import { builtInName, driverLabel, isStorageMount, mountLayers } from "../storage/built-in.ts"
@@ -320,14 +320,9 @@ export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<
   for (const [host, credentials] of Object.entries(hamur.options.server?.cdnPurge ?? {})) {
     if (credentials === undefined) continue
     if (host !== runtimeName(preset.name))
-      buildLogger("hamur").warn(diagnostic("HAMUR_W2077", `server.cdnPurge.${host} is read by the ${host} preset only`))
+      buildLogger("hamur").warn(diagnostic("HAMUR_W2077", diagnostic("HAMUR_W2077", { host })))
     else if (typeof (credentials as { token?: unknown }).token === "string") {
-      buildLogger("hamur").warn(
-        diagnostic(
-          "HAMUR_W2078",
-          `server.cdnPurge.${host}.token is a literal string, which the build writes into the server output; use env("NAME") to read it at server start`,
-        ),
-      )
+      buildLogger("hamur").warn(diagnostic("HAMUR_W2078", diagnostic("HAMUR_W2078", { host })))
     }
   }
   if (hamur.options.serverDir !== undefined) {
@@ -351,12 +346,7 @@ export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<
     server.https === undefined &&
     !(process.env.HAMUR_SSL_KEY && process.env.HAMUR_SSL_CERT)
   )
-    buildLogger("hamur").warn(
-      diagnostic(
-        "HAMUR_W2083",
-        "server.http3 needs TLS and server.https is not set; the server starts only with HAMUR_SSL_KEY and HAMUR_SSL_CERT set",
-      ),
-    )
+    buildLogger("hamur").warn(diagnostic("HAMUR_W2083", diagnostic("HAMUR_W2083", {})))
   if (hamur.options.node?.cluster !== undefined) {
     if (checks.reads?.cluster)
       buildLogger("hamur").info("node.cluster: memory storage and in-process caches are per worker")

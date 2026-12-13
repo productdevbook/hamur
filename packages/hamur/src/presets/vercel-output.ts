@@ -303,19 +303,14 @@ function vercelFileRoutes(hamur: HamurContext): unknown[] {
   for (const { key, pattern, method, rule } of routeRuleKeys(hamur.routeRules).toReversed()) {
     if (method !== undefined || !rule || hasConstraint(pattern)) continue
     if (typeof rule.rewrite === "string")
-      log.warn(
-        diagnostic(
-          "HAMUR_W2063",
-          `Route rule ${JSON.stringify(key)} rewrite is not written: the vercel-static preset has no function to answer it`,
-        ),
-      )
+      log.warn(diagnostic("HAMUR_W2063", diagnostic("HAMUR_W2063", { key: JSON.stringify(key) })))
     const redirect = redirectOf(rule)
     if (!redirect) continue
     if (/(^|\/):[A-Za-z_]/.test(redirect.to)) {
       log.warn(
         diagnostic(
           "HAMUR_W2064",
-          `Route rule ${JSON.stringify(key)} redirect is not written: a Vercel route cannot fill a :param in ${JSON.stringify(redirect.to)}`,
+          diagnostic("HAMUR_W2064", { key: JSON.stringify(key), redirect: JSON.stringify(redirect.to) }),
         ),
       )
       continue
@@ -327,13 +322,7 @@ function vercelFileRoutes(hamur: HamurContext): unknown[] {
       headers: { location: fillTarget(redirect.to, "$1", {}, "file") },
     })
   }
-  if (redirectEntries(hamur.options).length)
-    log.warn(
-      diagnostic(
-        "HAMUR_W2065",
-        `The redirects file is not written to config.json: the vercel-static preset has no function to answer it`,
-      ),
-    )
+  if (redirectEntries(hamur.options).length) log.warn(diagnostic("HAMUR_W2065", diagnostic("HAMUR_W2065", {})))
   if (literal)
     log.info(
       "redirect rules are written as routes in config.json; a redirect to a literal target drops the request query, one with ** keeps the path",
@@ -436,7 +425,7 @@ export async function finalizeVercel(hamur: HamurContext): Promise<void> {
       experimentalTriggers: [{ type: "queue/v2beta", topic: queue.name, consumer: VERCEL_QUEUE_CONSUMER }],
     }
     await Bun.write(join(consumer, ".vc-config.json"), `${JSON.stringify(triggers, null, 2)}\n`)
-    buildLogger("hamur").warn(diagnostic("HAMUR_W2066", "Vercel Queues is a beta feature"))
+    buildLogger("hamur").warn(diagnostic("HAMUR_W2066", diagnostic("HAMUR_W2066", {})))
   }
   const table = await serverBranches(hamur)
   const branches = branchRoutes(table)
