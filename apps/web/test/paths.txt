@@ -1294,6 +1294,7 @@
 /errors/HAMUR_W6005
 /errors/HAMUR_W6006
 /errors/HAMUR_W6007
+/errors/HAMUR_W6010
 /errors/HAMUR_W6110
 /errors/HAMUR_W6312
 /errors/HAMUR_W6409

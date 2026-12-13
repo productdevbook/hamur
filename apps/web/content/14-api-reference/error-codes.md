@@ -1213,6 +1213,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W6007](/errors/HAMUR_W6007) | A file in an image source directory is not an image source |  |
 | [HAMUR_E6008](/errors/HAMUR_E6008) | An image under an access rule would be public once optimized |  |
 | [HAMUR_E6009](/errors/HAMUR_E6009) | An image under an access rule is read by the platform's image service |  |
+| [HAMUR_W6010](/errors/HAMUR_W6010) | An image quality is set from an expression on a Vercel build |  |
 
 ## @hamur/og-image (6101 – 6200)
 

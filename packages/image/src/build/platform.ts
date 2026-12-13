@@ -1,10 +1,11 @@
 import { readdir } from "node:fs/promises"
 import { join, sep } from "node:path"
-import { DiagnosticError, diagnostic, presetFeatures, type HamurContext } from "hamur/kit"
+import { DiagnosticError, diagnostic, presetFeatures, useLogger, type HamurContext } from "hamur/kit"
 import { accessRuleOf } from "hamur/server/internal"
 import { hostSource, parseDomain, pathSource } from "../domains.ts"
 import type { ImageBuildOptions, ImageFormat } from "../types.ts"
 import { providersUsed } from "./endpoint.ts"
+import { usedQualities } from "./qualities.ts"
 
 const MIME: Partial<Record<ImageFormat, string>> = { avif: "image/avif", webp: "image/webp" }
 const IMAGE_FILE = /\.(?:png|jpe?g|gif|webp|avif|svg)$/i
@@ -51,24 +52,25 @@ export function remoteImages(sources: Sources): string[] {
   )
 }
 
-/** The qualities a `getImage` URL on Vercel can carry: the default, each preset's and the 75 sent when none is set. */
-export function qualities(options: Pick<ImageBuildOptions, "quality" | "presets">): number[] {
+/** The qualities a `getImage` URL on Vercel can carry: the default, each preset's, the 75 sent when none is set and the literals `used` in the app's source. */
+export function qualities(options: Pick<ImageBuildOptions, "quality" | "presets">, used: number[] = []): number[] {
   const found = [
     DEFAULT_QUALITY,
     options.quality,
+    ...used,
     ...Object.values(options.presets).map((preset) => preset.modifiers.quality),
   ]
   return [...new Set(found.filter((quality): quality is number => typeof quality === "number"))].sort((a, b) => a - b)
 }
 
 /** The `images` of `.vercel/output/config.json`. */
-export function vercelImages(options: ImageBuildOptions): Record<string, unknown> {
+export function vercelImages(options: ImageBuildOptions, used: number[] = []): Record<string, unknown> {
   return {
     sizes: options.widths,
     domains: [],
     remotePatterns: remotePatterns(options),
     formats: options.format.flatMap((format) => MIME[format] ?? []),
-    qualities: qualities(options),
+    qualities: qualities(options, used),
     minimumCacheTTL: MINIMUM_CACHE_TTL,
   }
 }
@@ -95,11 +97,19 @@ export function mergeImages(own: unknown, ours: Record<string, unknown>): Record
 }
 
 /** Puts the platform service's `images` into `vercel.config.images` or `netlify.config.images`, which the preset writes. */
-export function setupPlatform(options: ImageBuildOptions, hamur: HamurContext): void {
+export async function setupPlatform(options: ImageBuildOptions, hamur: HamurContext): Promise<void> {
   const service = presetFeatures(hamur.options.preset).imageService
   if (service === undefined || !providersUsed(options).has(service)) return
   const config = hamur.options[service].config
-  config.images = mergeImages(config.images, service === "vercel" ? vercelImages(options) : netlifyImages(options))
+  if (service === "vercel") {
+    const used = await usedQualities(
+      [hamur.options.srcDir, ...hamur.options.layers.map((layer) => layer.srcDir)],
+      hamur.options.rootDir,
+    )
+    for (const file of used.dynamic)
+      useLogger("image").warn(diagnostic("HAMUR_W6010", diagnostic("HAMUR_W6010", { file })))
+    config.images = mergeImages(config.images, vercelImages(options, used.qualities))
+  } else config.images = mergeImages(config.images, netlifyImages(options))
   hamur.hooks.hook("prerender:done", async () => {
     const files = await readdir(join(hamur.options.outputDir, "public"), { recursive: true }).catch(() => [])
     const ruleOf = accessRuleOf(hamur.routeRules)

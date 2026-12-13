@@ -59,4 +59,12 @@ export const DIAGNOSTICS = {
       "An image in `public/` has a `basicAuth` or `ipRestriction` route rule, and the image service of this platform reads it from the public files, where the rule does not run.",
     fix: 'Move the image out of `public/`, or set `image.provider` to `"none"`.',
   },
+  HAMUR_W6010: {
+    title: "An image quality is set from an expression on a Vercel build",
+    message:
+      "{file} sets the quality of an image from an expression; Vercel refuses a quality that is not in images.qualities, so name it in image.presets, image.quality or vercel.config.images.qualities",
+    cause:
+      "An `Img` or `Picture` takes its `quality` from an expression the build cannot read, so the quality is not in the `images.qualities` of the Vercel config and Vercel refuses the request.",
+    fix: "Write the quality as a number, or give it to a preset, to `image.quality` or to `vercel.config.images.qualities`.",
+  },
 } as const satisfies Record<string, DiagnosticRow>
