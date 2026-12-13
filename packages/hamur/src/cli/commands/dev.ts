@@ -9,6 +9,7 @@ import { DEV_LOG, isLive, liveDevLock, portOpen, readDevLock, removeDevLock } fr
 import type { DevInspector } from "../../dev/runner-protocol.ts"
 import { CliError, defineCommand, type OptionValues } from "../types.ts"
 import type { Output } from "../output.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const BIN = join(import.meta.dir, "../../../bin/hamur.ts")
 const START_MS = 60_000
@@ -98,14 +99,11 @@ async function subcommand(
     if (values.follow === true) out.stream()
     const lines = values.lines
     if (lines !== undefined && (!/^\d+$/.test(lines) || Number(lines) < 1))
-      throw new CliError("HAMUR_E0213", `-n must be a positive integer (got ${JSON.stringify(lines)})`)
+      throw new CliError("HAMUR_E0213", diagnostic("HAMUR_E0213", { value: JSON.stringify(lines) }))
     const file = join(buildDir, DEV_LOG)
     const log = Bun.file(file)
     if (!(await log.exists()))
-      throw new CliError(
-        "HAMUR_E0212",
-        `No dev log at ${shownPath(rootDir, file)}; start the server with hamur dev --background`,
-      )
+      throw new CliError("HAMUR_E0212", diagnostic("HAMUR_E0212", { log: shownPath(rootDir, file) }))
     const text = await log.text()
     for (const line of lastLines(text, lines === undefined ? LOG_LINES : Number(lines))) out.line(line)
     if (values.follow === true) await follow(file, Buffer.byteLength(text), out)
@@ -152,8 +150,7 @@ async function subcommand(
 
 /** `--background`: the same command, detached, its output in `<buildDir>/dev.log`; returns once the dev lock has its URL. */
 async function background(root: string, config: ConfigFlags, values: Values, out: Output): Promise<number> {
-  if (values["inspect-brk"] !== undefined)
-    throw new CliError("HAMUR_E0209", "--background cannot be combined with --inspect-brk")
+  if (values["inspect-brk"] !== undefined) throw new CliError("HAMUR_E0209", diagnostic("HAMUR_E0209", {}))
   const rootDir = resolve(root)
   // A config that does not load still starts the server, whose log then shows the error.
   const buildDir = await buildDirOf(root, config, values).then(
@@ -214,7 +211,7 @@ async function background(root: string, config: ConfigFlags, values: Values, out
       if (await heldByOther()) return 0
       place()
       for (const line of lastLines(await Bun.file(file).text(), FAILED_LINES)) out.line(line)
-      throw new CliError("HAMUR_E0210", `hamur dev exited with ${child.exitCode}; see ${shown}`)
+      throw new CliError("HAMUR_E0210", diagnostic("HAMUR_E0210", { code: String(child.exitCode), log: shown }))
     }
     const lock = await readDevLock(buildDir)
     if (lock?.pid === child.pid) {
@@ -232,33 +229,26 @@ async function background(root: string, config: ConfigFlags, values: Values, out
   await Promise.race([child.exited, Bun.sleep(STOP_MS)])
   if (child.exitCode === null) child.kill("SIGKILL")
   if (!(await heldByOther())) place()
-  throw new CliError("HAMUR_E0211", `hamur dev did not start within ${START_MS / 1000} s; see ${shown}`)
+  throw new CliError("HAMUR_E0211", diagnostic("HAMUR_E0211", { seconds: START_MS / 1000, log: shown }))
 }
 
 /** `--inspect[=<[host:]port>]` or `--inspect-brk[=<[host:]port>]`; the CLI turns a bare flag into `=127.0.0.1:9229`. */
 export function inspectFlag(values: Pick<Values, "inspect" | "inspect-brk">): DevInspector | undefined {
   const plain = values.inspect
   const brk = values["inspect-brk"]
-  if (plain !== undefined && brk !== undefined)
-    throw new CliError("HAMUR_E0187", "--inspect and --inspect-brk cannot be combined")
+  if (plain !== undefined && brk !== undefined) throw new CliError("HAMUR_E0187", diagnostic("HAMUR_E0187", {}))
   const value = plain ?? brk
   if (value === undefined) return undefined
   const flag = plain === undefined ? "--inspect-brk" : "--inspect"
   const bracketed = /^\[([^\]]*)\](?::(.*))?$/.exec(value)
   if (!bracketed && value.split(":").length > 2)
-    throw new CliError(
-      "HAMUR_E0188",
-      flag + " takes an IPv6 host in brackets, as [::1]:9229 (got " + JSON.stringify(value) + ")",
-    )
+    throw new CliError("HAMUR_E0188", diagnostic("HAMUR_E0188", { flag, value: JSON.stringify(value) }))
   const colon = value.lastIndexOf(":")
   const portText = bracketed ? (bracketed[2] ?? "") : colon < 0 ? value : value.slice(colon + 1)
   const host = bracketed ? bracketed[1]! : colon < 0 ? "" : value.slice(0, colon)
   const port = Number(portText)
   if (!/^\d+$/.test(portText) || port < 1 || port > 65535)
-    throw new CliError(
-      "HAMUR_E0189",
-      flag + " port must be an integer from 1 to 65535 (got " + JSON.stringify(portText) + ")",
-    )
+    throw new CliError("HAMUR_E0189", diagnostic("HAMUR_E0189", { flag, portText: JSON.stringify(portText) }))
   return { host: host || "127.0.0.1", port, brk: brk !== undefined }
 }
 

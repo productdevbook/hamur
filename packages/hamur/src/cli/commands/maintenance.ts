@@ -6,6 +6,7 @@ import { downProblem, type MaintenancePayload } from "../../server/maintenance.t
 import { TASKS_PATH } from "../../server/task-endpoint.ts"
 import { CliError, defineCommand, type CommandContext, type OptionValues } from "../types.ts"
 import { inProcess, printAnswer } from "./task.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const q = JSON.stringify
 
@@ -85,10 +86,7 @@ async function switchRun(
       if (!maintenance) throw new CliError("HAMUR_E0223", MISSING(name))
       const mount = hamur.options.storage[maintenance.storage]
       if (!mount || builtInName(mount) === "memory")
-        throw new CliError(
-          "HAMUR_E0227",
-          `hamur ${name} needs a shared storage mount: storage ${q(maintenance.storage)} is in memory, so the running server would not see the flag; set storage.${maintenance.storage} to a shared driver or pass --url`,
-        )
+        throw new CliError("HAMUR_E0227", diagnostic("HAMUR_E0227", { command: name, storage: maintenance.storage }))
       await printAnswer(task, await inProcess(hamur, task, payload), () => {})
     } finally {
       await hamur.hooks.callHook("close")

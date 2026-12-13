@@ -2,6 +2,7 @@ import { mkdir, readFile, stat } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 import { ADAPTER_NAMES } from "../adapter/load.ts"
 import { CliError } from "./types.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export const BEGIN = "<!-- hamur:begin -->"
 export const END = "<!-- hamur:end -->"
@@ -47,16 +48,14 @@ function applyBlock(text: string, block: string, name: string): { next: string }
     lines.flatMap((line, index) => (line.replace(/[\r\n]+$/, "").trim() === marker ? [index] : []))
   const begins = marks(BEGIN)
   const ends = marks(END)
-  if (begins.length > 1)
-    return { error: new CliError("HAMUR_E0219", "AGENTS.md has more than one hamur block; keep one") }
+  if (begins.length > 1) return { error: new CliError("HAMUR_E0219", diagnostic("HAMUR_E0219", {})) }
   if (begins.length === 0 && ends.length === 0) {
     if (text === "") return { next: `# ${name}${eol}${eol}${block.replaceAll("\n", eol)}${eol}` }
     const ended = /[\r\n]$/.test(text) ? "" : eol
     return { next: text + ended + eol + block.replaceAll("\n", eol) + eol }
   }
   if (begins.length === 0 || ends.length === 0) {
-    if (begins.length)
-      return { error: new CliError("HAMUR_E0217", `AGENTS.md has ${BEGIN} without ${END}; fix it by hand`) }
+    if (begins.length) return { error: new CliError("HAMUR_E0217", diagnostic("HAMUR_E0217", {})) }
     return { error: new CliError("HAMUR_E0218", `AGENTS.md has ${END} before ${BEGIN}; fix it by hand`) }
   }
   const begin = begins[0]!
