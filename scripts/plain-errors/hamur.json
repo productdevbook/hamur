@@ -1095,11 +1095,19 @@
   ],
   "packages/hamur/src/runtime/early-import.ts": [
     {
+      "message": "`[hamur] The chunk graph ${graph} did not load: ${reason instanceof Error ? reason.message : reason}`",
+      "reason": "protocol"
+    },
+    {
       "message": "`[hamur] The chunk ${specifier} is not in this build's chunk graph`",
       "reason": "protocol"
     }
   ],
   "packages/hamur/src/runtime/preload.ts": [
+    {
+      "message": "`[hamur] The chunk graph ${url} did not load: ${reason}`",
+      "reason": "protocol"
+    },
     {
       "message": "`[hamur] The chunk ${specifier} is not in this build's chunk graph`",
       "reason": "protocol"

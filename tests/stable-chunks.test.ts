@@ -37,8 +37,9 @@ async function buildOnce(root: string, minChunkSize = 0): Promise<Snapshot> {
   }
 }
 
-const js = (snapshot: Snapshot) => [...snapshot.files.keys()].filter((file) => file.endsWith(".js"))
-const others = (snapshot: Snapshot) => [...snapshot.files.keys()].filter((file) => !/\.js(\.map)?$/.test(file))
+const js = (snapshot: Snapshot) => [...snapshot.files.keys()].filter((file) => /\.(?:js|json)$/.test(file))
+const others = (snapshot: Snapshot) =>
+  [...snapshot.files.keys()].filter((file) => !/\.(?:js(?:\.map)?|json)$/.test(file))
 
 describe.each([0, 16384])(
   "one page edit renames one client chunk and the chunk graph's file (minChunkSize %d)",

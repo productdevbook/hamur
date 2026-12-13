@@ -322,7 +322,7 @@ export const islandPayloadOption = (hamur: HamurContext): string[] => {
 /**
  * `#hamur/islands`, the islands runtime: one custom element, the transport and the app's client plugins, no app entry and no
  * library: the island entry of each library, the app's own included, is a chunk loaded when the first island of that library starts.
- * The chunk graph is imported only for a chunk the page's island chunk table does not name.
+ * The chunk graph is imported only for a chunk the page's chunk table does not name.
  */
 export function islandsRuntimeModule(hamur: HamurContext): string {
   const libraries = [...ownIslandLibrary(hamur), ...usedIslandLibraries(hamur)]
@@ -332,7 +332,7 @@ export function islandsRuntimeModule(hamur: HamurContext): string {
     `appLibraries: ${q(islandAppLibraries(hamur))}`,
     "baseURL: app.baseURL",
     "buildAssetsDir: app.buildAssetsDir",
-    ...(hamur.options.dev ? [] : [`chunkGraph: () => import("#hamur/chunk-graph")`]),
+    ...(hamur.options.dev ? [] : [`chunkGraph: () => import("#hamur/chunk-graph")`, "crossOrigin: app.crossOrigin"]),
     ...serverIslandsOption(hamur),
     "viewTransition: app.viewTransition",
     ...(plugins ? ["plugins"] : []),

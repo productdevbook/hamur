@@ -18,6 +18,7 @@ import { reportLazyChunk } from "../app/lazy-chunk-report.ts"
 import { setLayoutTarget } from "../app/page-layout.ts"
 import { setOfflineRetry } from "../app/online.ts"
 import { cssURL, integrityOf } from "./preload.ts"
+import { setChunkTable } from "./chunk-table.ts"
 import type { AuthzDecisions } from "../shared/authz.ts"
 import type { CrossOrigin } from "../shared/csp.ts"
 import { createAppUpdate } from "../app/app-update.ts"
@@ -590,6 +591,7 @@ async function startApp(
   painted: Promise<void>,
 ): Promise<void> {
   const { payload, deferred, pending } = readPayload()
+  setChunkTable(payload.chunks as Record<string, string> | undefined)
   const loadErrorPage = resumes ? (errorPage as (() => Promise<PageModule>) | undefined) : undefined
   if (resumes) errorPage = undefined
   if (typeof payload.baseURL === "string") baseURL = payload.baseURL

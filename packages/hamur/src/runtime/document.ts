@@ -428,9 +428,15 @@ export function startTriggerText(
   return `(${source})(${jsonForScript(appGlobal("_start", appId))},${jsonForScript(entry)},${jsonForScript(baseURL)},${root},${jsonForScript(prefetch)}${cross}${chunks})`
 }
 
-/** The early importer's call: `source` is the minified `earlyImport` the build wrote, given its global, the chunk graph's URL and the chunk prefix. */
-export function earlyImportText(source: string, graph: string, appId = DEFAULT_APP_ID): string {
-  return `(${source})(${jsonForScript(appGlobal("_import", appId))},${jsonForScript(graph)},${jsonForScript(chunkPrefix(appId))})`
+/** The early importer's call: `source` is the minified `earlyImport` the build wrote, given its global, the chunk graph's URL, the chunk prefix and `app.crossOrigin`. */
+export function earlyImportText(
+  source: string,
+  graph: string,
+  appId = DEFAULT_APP_ID,
+  crossOrigin?: CrossOrigin | false,
+): string {
+  const cross = crossOrigin ? `,${jsonForScript(crossOrigin)}` : ""
+  return `(${source})(${jsonForScript(appGlobal("_import", appId))},${jsonForScript(graph)},${jsonForScript(chunkPrefix(appId))}${cross})`
 }
 
 /** An inline classic script of `text`: the start trigger's, with the render keys of the page on screen as `data-hamur-render`, or the early importer's. */

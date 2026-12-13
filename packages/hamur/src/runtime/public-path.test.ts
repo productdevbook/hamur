@@ -24,6 +24,7 @@ const built = (publicPath: string): Manifest => ({
   routes: { index: { js: [`${publicPath}page-d.js`], css: [] } },
   chunks: {
     urls: [`${publicPath}chunk-c.js`, `${publicPath}page-d.js`, `${publicPath}shared-e.js`],
+    keys: ["c", "", "e"],
     imports: [[], [2], []],
   },
   importMap: { "#hamur/entry": `${publicPath}client-entry-a.js`, "#hamur-css/app": `${publicPath}chunk-b.css` },
@@ -156,7 +157,8 @@ test("pinManifest adds ?dpl=<id> to every URL of the build's files, the keys of 
     routes: { index: { js: [`/_hamur/page-d.js${q}`], css: [] } },
     chunks: {
       urls: [`/_hamur/chunk-c.js${q}`, `/_hamur/page-d.js${q}`, `/_hamur/shared-e.js${q}`],
-      imports: [[], [2], []],
+      keys: ["c", "", "e"],
+    imports: [[], [2], []],
     },
     importMap: {
       "#hamur/entry": `/_hamur/client-entry-a.js${q}`,

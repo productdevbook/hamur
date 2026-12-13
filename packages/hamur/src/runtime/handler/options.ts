@@ -675,10 +675,7 @@ export function derivedOptions(options: HandlerOptions) {
   const importMapSource = importMapText(manifest.importMap, manifest.integrity)
   const importMap = importMapTag(importMapSource)
   const graphURL = manifest.importMap?.[graphSpecifier(appId)]
-  /** A document that loads the entry preloads the chunk graph right after it: the start imports the route's chunks through it. */
-  const withGraph = <T extends { js: string[] }>(assets: T): T =>
-    graphURL ? { ...assets, js: [graphURL, ...assets.js] } : assets
-  const earlyText = earlyImport && graphURL ? earlyImportText(earlyImport, graphURL, appId) : ""
+  const earlyText = earlyImport && graphURL ? earlyImportText(earlyImport, graphURL, appId, crossOrigin) : ""
   const earlyTag = earlyText ? startTriggerScript(earlyText) : ""
   const buildIntegrity = manifest.integrity
   const headSubresource =
@@ -706,7 +703,6 @@ export function derivedOptions(options: HandlerOptions) {
             manifest.entry,
             ...entryImports.flatMap((specifier) => manifest.importMap?.[specifier] ?? []),
             ...chunkClosure(manifest, [...(manifest.app?.js ?? []), ...(manifest.plugins?.js ?? [])]),
-            ...(graphURL ? [graphURL] : []),
           ]),
         ]
   const triggerText =
@@ -717,7 +713,12 @@ export function derivedOptions(options: HandlerOptions) {
       renderBase,
       appId,
       rootId,
-      prefetchURLs.map((url) => (buildIntegrity?.[url] ? { url, integrity: buildIntegrity[url] } : { url })),
+      [
+        ...prefetchURLs.map((url) => (buildIntegrity?.[url] ? { url, integrity: buildIntegrity[url] } : { url })),
+        ...(graphURL && prefetchURLs.length
+          ? [{ url: graphURL, as: "fetch" as const, ...(buildIntegrity?.[graphURL] ? { integrity: buildIntegrity[graphURL] } : {}) }]
+          : []),
+      ],
       crossOrigin,
       renderPreload && prefetchURLs.length ? graphURL : undefined,
     )
@@ -779,7 +780,6 @@ export function derivedOptions(options: HandlerOptions) {
     subresources,
     importMapSource,
     importMap,
-    withGraph,
     earlyText,
     earlyTag,
     headSubresource,

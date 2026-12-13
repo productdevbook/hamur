@@ -435,8 +435,7 @@ describe("Adapter.renderImports", () => {
     }
     const { manifest } = await buildClient(hamur)
     const url = manifest.importMap!["#hamur-chunk/graph"]!
-    const text = await Bun.file(join(app.root, ".output/public", url.slice(1))).text()
-    const graph = JSON.parse(JSON.parse(text.slice(text.indexOf("(") + 1, text.lastIndexOf(")")))) as {
+    const graph = (await Bun.file(join(app.root, ".output/public", url.slice(1))).json()) as {
       routes: Record<string, number>
     }
     expect(graph.routes.root).toBeNumber()

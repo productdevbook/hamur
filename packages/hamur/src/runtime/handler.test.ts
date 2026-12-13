@@ -59,6 +59,7 @@ import { getRequestFingerprint } from "../server/fingerprint.ts"
 import { csrf } from "../server/csrf.ts"
 import { useSession } from "../server/session.ts"
 import { parse } from "../shared/serialize.ts"
+import { chunkClosure } from "./chunk-closure.ts"
 import { configureAppKey, createAppKey } from "../server/crypto/app-key.ts"
 import { renderServerIsland } from "../app/server-island.ts"
 import { markIsland, renderIsland } from "../app/island.ts"
@@ -6946,6 +6947,8 @@ describe("a resumable adapter's document", () => {
       importMap: { ...resumedManifest.importMap, "#hamur-chunk/graph": "/_hamur/g.js" },
     }
     const early = `(${EARLY})("__hamur_import","/_hamur/g.js","#hamur-chunk/")`
+    const graphPrefetch = (integrity?: string) =>
+      JSON.stringify({ url: "/_hamur/g.js", as: "fetch", ...(integrity ? { integrity } : {}) })
     const graphHandler = (options: Partial<Parameters<typeof createAppHandler>[0]> = {}) =>
       resumedHandler({ manifest: graphManifest, earlyImport: EARLY, ...options })
 
@@ -6972,9 +6975,9 @@ describe("a resumable adapter's document", () => {
         return text.slice(start + `<script>(${TRIGGER})(`.length, text.indexOf(")</script>", start))
       }
 
-      test("are the entry, its static imports in order and the chunk graph, each with its integrity under build.sri", async () => {
+      test("are the entry, its static imports in order and the chunk graph's file as a fetch, each with its integrity under build.sri", async () => {
         expect(await triggerArgs()).toBe(
-          '"__hamur_start","/_hamur/e.js","/",null,[{"url":"/_hamur/e.js"},{"url":"/_hamur/b.js"},{"url":"/_hamur/a.js"},{"url":"/_hamur/g.js"}]',
+          `"__hamur_start","/_hamur/e.js","/",null,[{"url":"/_hamur/e.js"},{"url":"/_hamur/b.js"},{"url":"/_hamur/a.js"},${graphPrefetch()}]`,
         )
         expect(
           await triggerArgs({
@@ -6989,16 +6992,16 @@ describe("a resumable adapter's document", () => {
             crossOrigin: "anonymous",
           }),
         ).toBe(
-          '"__hamur_start","/_hamur/e.js","/",null,[{"url":"/_hamur/e.js","integrity":"sha384-ZQ=="},{"url":"/_hamur/b.js"},{"url":"/_hamur/a.js","integrity":"sha384-YQ=="},{"url":"/_hamur/g.js","integrity":"sha384-Zw=="}],"anonymous"',
+          `"__hamur_start","/_hamur/e.js","/",null,[{"url":"/_hamur/e.js","integrity":"sha384-ZQ=="},{"url":"/_hamur/b.js"},{"url":"/_hamur/a.js","integrity":"sha384-YQ=="},${graphPrefetch("sha384-Zw==")}],"anonymous"`,
         )
       })
 
       test("move with a run-time app.cdnURL and carry the Vercel deployment pin", async () => {
         expect(await triggerArgs({ siteEnv: { HAMUR_APP_CDN_URL: "https://cdn.test/" } })).toBe(
-          '"__hamur_start","https://cdn.test/_hamur/e.js","/",null,[{"url":"https://cdn.test/_hamur/e.js"},{"url":"https://cdn.test/_hamur/b.js"},{"url":"https://cdn.test/_hamur/a.js"},{"url":"https://cdn.test/_hamur/g.js"}]',
+          '"__hamur_start","https://cdn.test/_hamur/e.js","/",null,[{"url":"https://cdn.test/_hamur/e.js"},{"url":"https://cdn.test/_hamur/b.js"},{"url":"https://cdn.test/_hamur/a.js"},{"url":"https://cdn.test/_hamur/g.js","as":"fetch"}]',
         )
         expect(await triggerArgs({ manifest: { ...preloadManifest, deploymentId: "dpl_1" } })).toBe(
-          '"__hamur_start","/_hamur/e.js?dpl=dpl_1","/",null,[{"url":"/_hamur/e.js?dpl=dpl_1"},{"url":"/_hamur/b.js?dpl=dpl_1"},{"url":"/_hamur/a.js?dpl=dpl_1"},{"url":"/_hamur/g.js?dpl=dpl_1"}]',
+          '"__hamur_start","/_hamur/e.js?dpl=dpl_1","/",null,[{"url":"/_hamur/e.js?dpl=dpl_1"},{"url":"/_hamur/b.js?dpl=dpl_1"},{"url":"/_hamur/a.js?dpl=dpl_1"},{"url":"/_hamur/g.js?dpl=dpl_1","as":"fetch"}]',
         )
       })
 
@@ -7015,12 +7018,13 @@ describe("a resumable adapter's document", () => {
               plugins: { js: ["/_hamur/plugin.js"], css: [] },
               chunks: {
                 urls: ["/_hamur/a.js", "/_hamur/app.js", "/_hamur/plugin.js", "/_hamur/shared.js"],
+                keys: ["a", "", "", ""],
                 imports: [[], [3], [0], []],
               },
             },
           }),
         ).toBe(
-          '"__hamur_start","/_hamur/e.js","/",null,[{"url":"/_hamur/e.js"},{"url":"/_hamur/b.js"},{"url":"/_hamur/a.js"},{"url":"/_hamur/shared.js"},{"url":"/_hamur/app.js"},{"url":"/_hamur/plugin.js"},{"url":"/_hamur/g.js"}]',
+          `"__hamur_start","/_hamur/e.js","/",null,[{"url":"/_hamur/e.js"},{"url":"/_hamur/b.js"},{"url":"/_hamur/a.js"},{"url":"/_hamur/shared.js"},{"url":"/_hamur/app.js"},{"url":"/_hamur/plugin.js"},${graphPrefetch()}]`,
         )
       })
     })
@@ -7047,7 +7051,7 @@ describe("a resumable adapter's document", () => {
           }).fetch(html("/docs"))
         ).text()
         expect(keysOf(text)).toEqual(["docs", "app:root", "layout:guide"])
-        expect(text).toContain(`[{"url":"/_hamur/e.js"},{"url":"/_hamur/g.js"}],null,"/_hamur/g.js")</script>`)
+        expect(text).toContain(`[{"url":"/_hamur/e.js"},${graphPrefetch()}],null,"/_hamur/g.js")</script>`)
       })
 
       test("two pages' trigger scripts have one text and one hash", async () => {
@@ -7121,7 +7125,7 @@ describe("a resumable adapter's document", () => {
       expect(await (await resumedHandler({ earlyImport: EARLY }).fetch(html())).text()).not.toContain("earlyImport")
     })
 
-    test("a document that loads the entry preloads the graph right after it, with its integrity; one the trigger starts preloads neither", async () => {
+    test("a document that loads the entry preloads the entry and never the graph; one the trigger starts preloads neither", async () => {
       const scripted = await (
         await graphHandler({
           startTrigger: undefined,
@@ -7132,10 +7136,8 @@ describe("a resumable adapter's document", () => {
         }).fetch(html())
       ).text()
       const links = [...scripted.matchAll(/<link rel="modulepreload"[^>]*>/g)].map(([tag]) => tag)
-      expect(links.slice(0, 2)).toEqual([
-        '<link rel="modulepreload" href="/_hamur/e.js" integrity="sha384-ZW50cnk=">',
-        '<link rel="modulepreload" href="/_hamur/g.js" integrity="sha384-Zw==">',
-      ])
+      expect(links).toEqual(['<link rel="modulepreload" href="/_hamur/e.js" integrity="sha384-ZW50cnk=">'])
+      expect(scripted).not.toContain('href="/_hamur/g.js"')
       const triggered = await (await graphHandler().fetch(html())).text()
       expect(triggered).not.toContain("modulepreload")
     })
@@ -7273,33 +7275,52 @@ describe("preloads walked from manifest.chunks", () => {
     return order
   }
 
-  test("every route of basic-react preloads, in its document and its early hints, the entry, the chunk graph and the URLs and the order the closure lists gave", async () => {
+  test("every route of basic-react preloads, in its document and its early hints, the entry and the closure of its start's roots, never the chunk graph, and its payload's chunk table names each root the import map does not", async () => {
     const fixture = await buildFixture("basic-react", { config: { server: { earlyHints: true } } })
     try {
       const manifest = (await Bun.file(join(fixture.root, ".output/server/manifest.json")).json()) as Manifest
+      const graph = manifest.importMap!["#hamur-chunk/graph"]!
+      expect(graph).toMatch(/^\/_hamur\/[0-9a-f]{16}\.json$/)
       expect(manifest.chunks!.urls.length).toBeGreaterThan(Object.keys(manifest.routes).length)
       for (const [name, record] of Object.entries(manifest.routes)) expect(record.js, name).toHaveLength(1)
       for (const [name, path] of [
         ["index", "/"],
         ["about", "/about"],
       ] as const) {
-        const expected = [
-          ...new Set([
-            manifest.entry,
-            manifest.importMap!["#hamur-chunk/graph"]!,
-            ...listedOf(manifest, manifest.app!.js),
-            ...listedOf(manifest, manifest.root?.js ?? []),
-            ...listedOf(manifest, manifest.routes[name]!.js),
-          ]),
+        const roots = [...manifest.app!.js, ...(manifest.root?.js ?? []), ...manifest.routes[name]!.js]
+        const listed = [
+          ...listedOf(manifest, manifest.app!.js),
+          ...listedOf(manifest, manifest.root?.js ?? []),
+          ...listedOf(manifest, manifest.routes[name]!.js),
         ]
+        const expected = [...new Set([manifest.entry, ...listed])]
+        expect(expected).toEqual([manifest.entry, ...chunkClosure(manifest, roots)])
         expect(expected.length).toBeGreaterThan(2)
         const response = await fixture.fetch(path, { headers: { accept: "text/html" } })
         const hints = (response.headers.get("link") ?? "")
           .split(", ")
           .filter((link) => link.includes("rel=modulepreload"))
           .map((link) => link.slice(1, link.indexOf(">")))
-        expect(preloadsOf(await response.text())).toEqual(expected)
+        const html = await response.text()
+        const preloads = preloadsOf(html)
+        expect(preloads).toEqual(expected)
+        expect(preloads).toHaveLength(expected.length)
         expect(hints).toEqual(expected)
+        expect(html).not.toContain(`href="${graph}"`)
+        expect(response.headers.get("link") ?? "").not.toContain(graph)
+
+        const { chunks } = parse(html.match(/id="__hamur_payload">(.*?)<\/script>/)![1]!) as {
+          chunks?: Record<string, string>
+        }
+        const keyOf = (url: string) => manifest.chunks!.keys[manifest.chunks!.urls.indexOf(url)]
+        const wanted = Object.fromEntries(
+          roots.flatMap((url) => {
+            const key = keyOf(url)
+            return key && !(`#hamur-chunk/${key}` in manifest.importMap!) ? [[`#hamur-chunk/${key}`, url]] : []
+          }),
+        )
+        expect(Object.keys(wanted)).toContain(`#hamur-chunk/${keyOf(manifest.routes[name]!.js[0]!)}`)
+        expect(chunks).toEqual(wanted)
       }
     } finally {
       await fixture.close()
@@ -7316,7 +7337,11 @@ describe("preloads walked from manifest.chunks", () => {
         css: [],
         app: { js: ["/_hamur/app.js", "/extra.js"], css: [] },
         routes: { index: { js: ["/extra.js", "/_hamur/index.js"], css: [] } },
-        chunks: { urls: ["/_hamur/app.js", "/_hamur/index.js", "/_hamur/shared.js"], imports: [[2], [2], []] },
+        chunks: {
+          urls: ["/_hamur/app.js", "/_hamur/index.js", "/_hamur/shared.js"],
+          keys: ["", "", ""],
+          imports: [[2], [2], []],
+        },
       },
     })
     const html = await (
@@ -7519,7 +7544,7 @@ test("under caseSensitive false a file-only page reached in another case answers
   }
 })
 
-describe("the island chunk table of an island page's payload", () => {
+describe("the chunk table of an island page's payload", () => {
   const Counter = markIsland(() => "", "islands/Counter")
   const Shown = markIsland(() => "", "islands/vue/Shown", "vue", {
     renderComponent: async () => ({ html: "<p>vue</p>" }),
@@ -7594,7 +7619,7 @@ describe("the island chunk table of an island page's payload", () => {
     ).text()
   const payloadOf = (text: string) => {
     const found = text.match(/<script type="application\/json" id="__hamur_payload"[^>]*>(.*?)<\/script>/s)
-    return found ? (parse(found[1]!) as { islands?: boolean; islandChunks?: Record<string, string> }) : undefined
+    return found ? (parse(found[1]!) as { islands?: boolean; chunks?: Record<string, string> }) : undefined
   }
   const preloads = (text: string) =>
     [...text.matchAll(/<link rel="modulepreload" href="([^"]+)"/g)].map(([, href]) => href!)
@@ -7611,7 +7636,7 @@ describe("the island chunk table of an island page's payload", () => {
     const text = await page("/post")
     const payload = payloadOf(text)!
     expect(payload.islands).toBe(true)
-    expect(payload.islandChunks).toEqual(table("/_hamur/"))
+    expect(payload.chunks).toEqual(table("/_hamur/"))
     expect(preloads(text)).toContain("/_hamur/counter.js")
     expect(preloads(text)).not.toContain("/_hamur/g.js")
   })
@@ -7619,7 +7644,7 @@ describe("the island chunk table of an island page's payload", () => {
   test("the islands' app is preloaded beside an island that starts at load, and not on a page whose islands all wait for a directive", async () => {
     expect(preloads(await page("/post"))).toContain("/_hamur/island-app.js")
     const waiting = await page("/waiting")
-    expect(payloadOf(waiting)!.islandChunks!["#hamur-chunk/island-app"]).toBe("/_hamur/island-app.js")
+    expect(payloadOf(waiting)!.chunks!["#hamur-chunk/island-app"]).toBe("/_hamur/island-app.js")
     expect(preloads(waiting)).toContain("/_hamur/visible.js")
     expect(preloads(waiting)).not.toContain("/_hamur/island-app.js")
   })
@@ -7629,10 +7654,10 @@ describe("the island chunk table of an island page's payload", () => {
     expect(preloads(html)).toContain("/_hamur/clock.js")
     expect(preloads(html)).toContain("/_hamur/html.js")
     expect(preloads(html)).not.toContain("/_hamur/island-app.js")
-    expect(payloadOf(html)!.islandChunks!["#hamur-chunk/island-app"]).toBe("/_hamur/island-app.js")
+    expect(payloadOf(html)!.chunks!["#hamur-chunk/island-app"]).toBe("/_hamur/island-app.js")
     const react = await page("/post")
     expect(preloads(react)).toContain("/_hamur/island-app.js")
-    expect(payloadOf(react)!.islandChunks!["#hamur-chunk/island-app"]).toBe("/_hamur/island-app.js")
+    expect(payloadOf(react)!.chunks!["#hamur-chunk/island-app"]).toBe("/_hamur/island-app.js")
   })
 
   test("carries authz and the module payload keys of the client plugins, and no other module data", async () => {
@@ -7659,10 +7684,10 @@ describe("the island chunk table of an island page's payload", () => {
 
   test("its URLs follow HAMUR_APP_CDN_URL and the ?dpl= pin as the modulepreload links do", async () => {
     const moved = await page("/post", { siteEnv: { HAMUR_APP_CDN_URL: "https://cdn.test/" } })
-    expect(payloadOf(moved)!.islandChunks).toEqual(table("https://cdn.test/_hamur/"))
+    expect(payloadOf(moved)!.chunks).toEqual(table("https://cdn.test/_hamur/"))
     expect(preloads(moved)).toContain("https://cdn.test/_hamur/counter.js")
     const pinned = await page("/post", { manifest: { ...tableManifest, deploymentId: "dpl_1" } })
-    expect(payloadOf(pinned)!.islandChunks).toEqual(table("/_hamur/", "?dpl=dpl_1"))
+    expect(payloadOf(pinned)!.chunks).toEqual(table("/_hamur/", "?dpl=dpl_1"))
     expect(preloads(pinned)).toContain("/_hamur/counter.js?dpl=dpl_1")
   })
 
@@ -7708,7 +7733,7 @@ describe("the island chunk table of an island page's payload", () => {
       expect([accept, lost.status]).toEqual([accept, 404])
       expect(lost.text).toContain("<main>lost</main>")
       expect(payloadOf(lost.text)!.islands).toBe(true)
-      expect(payloadOf(lost.text)!.islandChunks?.["#hamur-chunk/islands/Counter"]).toBe("/_hamur/counter.js")
+      expect(payloadOf(lost.text)!.chunks?.["#hamur-chunk/islands/Counter"]).toBe("/_hamur/counter.js")
       expect(lost.text).toContain('<script type="module" src="/_hamur/islands.js"')
       expect(lost.text).not.toContain('src="/_hamur/e.js"')
       expect(preloads(lost.text)).not.toContain("/_hamur/e.js")
@@ -7772,7 +7797,7 @@ describe("the island chunk table of an island page's payload", () => {
       islands: true,
       error: { status: 500, message: "boom", url: "/bad" },
     })
-    expect(payloadOf(rendered.text)!.islandChunks?.["#hamur-chunk/islands/Counter"]).toBe("/_hamur/counter.js")
+    expect(payloadOf(rendered.text)!.chunks?.["#hamur-chunk/islands/Counter"]).toBe("/_hamur/counter.js")
     expect(rendered.text).toContain('<script type="module" src="/_hamur/islands.js"')
     expect(rendered.text).not.toContain('src="/_hamur/e.js"')
     expect(preloads(rendered.text)).not.toContain("/_hamur/e.js")
@@ -7808,15 +7833,21 @@ describe("the island chunk table of an island page's payload", () => {
     expect(text).not.toContain('src="/_hamur/e.js"')
   })
 
-  test("a fully hydrated page with a foreign island, a script-free island page and an island page with no island write none", async () => {
+  test("a fully hydrated page with a foreign island names its islands, islands-runtime, the islands' app and swap; a script-free island page and an island page with no island write none", async () => {
     const full = await page("/full")
     expect(full).toContain("<main>full</main>")
-    expect(payloadOf(full)).toBeDefined()
-    expect(payloadOf(full)!.islandChunks).toBeUndefined()
+    expect(payloadOf(full)!.chunks).toMatchObject({
+      "#hamur-chunk/islands/vue/Shown": "/_hamur/shown.js",
+      "#hamur-chunk/island-libraries/vue": "/_hamur/vue.js",
+      "#hamur-chunk/islands-runtime": "/_hamur/islands-runtime.js",
+      "#hamur-chunk/island-app": "/_hamur/island-app.js",
+      "#hamur-chunk/swap": "/_hamur/swap.js",
+    })
+    expect(full).not.toContain('href="/_hamur/g.js"')
     for (const path of ["/bare", "/empty"]) {
       const text = await page(path)
       expect(text, path).toContain(`<main>${path.slice(1)}</main>`)
-      expect(text, path).not.toContain("islandChunks")
+      expect(text, path).not.toContain('"chunks"')
     }
   })
 })
@@ -7836,7 +7867,11 @@ describe("the registration script of the service worker", () => {
       "#hamur-chunk/shared": "/_hamur/shared.js",
       "#hamur-chunk/other": "/_hamur/other.js",
     },
-    chunks: { urls: ["/_hamur/reg.js", "/_hamur/shared.js", "/_hamur/other.js"], imports: [[1], [], []] },
+    chunks: {
+      urls: ["/_hamur/reg.js", "/_hamur/shared.js", "/_hamur/other.js"],
+      keys: ["", "shared", "other"],
+      imports: [[1], [], []],
+    },
     islands: {
       runtime: "/_hamur/islands.js",
       js: [],
