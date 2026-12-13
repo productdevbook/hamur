@@ -15,7 +15,7 @@ import { createPostcss } from "./postcss.ts"
 import { createSass, type SassCompiler } from "./sass.ts"
 import { createStylus, type StylusCompiler } from "./stylus.ts"
 import type { CssCompilers } from "./types.ts"
-import { DiagnosticError, diagnostic } from "hamur/kit"
+import { DiagnosticError } from "hamur/kit"
 
 const COMPILERS = ["sass", "less", "stylus", "postcss"]
 const LANGUAGES = ["sass", "less", "stylus"] as const
