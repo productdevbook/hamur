@@ -20,6 +20,26 @@ import { invalidateRoutes } from "./cache.ts"
 import { closeHandler, inPlugin, ready, setup } from "./setup.ts"
 import { buildContexts } from "./contexts.ts"
 import { derivedOptions, handlerOptions, type AppHandlerOptions, type RenderPageOptions } from "./options.ts"
+import type { HandlerStep } from "./step.ts"
+import { entries } from "./entries.ts"
+import { notFoundMark } from "./not-found-mark.ts"
+import { errorMark } from "./error-mark.ts"
+import { redirectMark } from "./redirect-mark.ts"
+import { devTask } from "./dev-task.ts"
+import { cron } from "./cron.ts"
+import { mcpMetadata } from "./mcp-metadata.ts"
+import { requestHook } from "./request-hook.ts"
+
+const STEPS: readonly HandlerStep[] = [
+  entries,
+  notFoundMark,
+  errorMark,
+  redirectMark,
+  devTask,
+  cron,
+  mcpMetadata,
+  requestHook,
+]
 
 export function createAppHandler(options: AppHandlerOptions) {
   const start = handlerOptions(options)
@@ -27,22 +47,12 @@ export function createAppHandler(options: AppHandlerOptions) {
   setLinkProtocols(start.linkProtocols)
   setRouteMatching({ caseSensitive: start.caseSensitive, trailingSlash: start.trailingSlash })
   const values = derivedOptions(start)
-  const {
-    dev,
-    baseURL,
-    runtime,
-    server,
-    hooks,
-    tasks,
-    taskQueue,
-    routeRules,
-    rules,
-    prerenderServer,
-    devFetchLog,
-    devSlowWarning,
-  } = values
-  const { setupContext, log, fetch, matchContext, socketsContext, dispatchContext, invalidateContext } =
-    buildContexts(values)
+  const { dev, baseURL, runtime, server, hooks, tasks, taskQueue } = values
+  const { routeRules, rules, prerenderServer, devFetchLog, devSlowWarning } = values
+  const { setupContext, log, fetch, matchContext, socketsContext, dispatchContext, invalidateContext } = buildContexts(
+    values,
+    STEPS,
+  )
   setAppFetch(fetch, baseURL, hooks)
   setFetchCache(cacheFetch)
   setFetchLog(devFetchLog)
