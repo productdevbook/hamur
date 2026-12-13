@@ -5,6 +5,7 @@ import none from "./providers/none.ts"
 import { createHamurProvider } from "./providers/hamur-url.ts"
 import { createImage, type ImageApi, type ImageCallOptions } from "./runtime/image.ts"
 import type { ImageModifiers, ImageProvider, ImageRuntimeOptions, ImageSources } from "./types.ts"
+import { DiagnosticError } from "hamur/adapter"
 
 const env: ResolveEnvironment = { rootDir: "/app", publicDirs: ["/app/public"], exists: () => true }
 
@@ -63,7 +64,7 @@ function error(run: () => unknown): string {
   try {
     run()
   } catch (thrown) {
-    return (thrown as Error).message
+    return thrown instanceof DiagnosticError ? thrown.text : (thrown as Error).message
   }
   return ""
 }
@@ -302,4 +303,43 @@ test("a negotiating provider sends no format unless one is asked for", () => {
   })
   expect(url(b, "/a.jpg")).toBe("/a.jpg?f=")
   expect(url(b, "/a.jpg", { format: "webp" })).toBe("/a.jpg?f=webp")
+})
+
+function codeOf(run: () => unknown): string | undefined {
+  try {
+    run()
+  } catch (thrown) {
+    return (thrown as DiagnosticError).code
+  }
+  return undefined
+}
+
+test("every refusal of the url carries its code", () => {
+  const b = build({ presets: { avatar: { modifiers: {} } }, alias: { "/cms": "https://cms.example.com/uploads" } })
+  const broken = build({ provider: "mycdn", providers: { mycdn: { provider: "./p.ts" } } }, "/", {
+    mycdn: {} as ImageProvider,
+  })
+  expect([
+    codeOf(() => url(b, "/a.jpg", { quality: 101 })),
+    codeOf(() => url(b, "/_https/a.jpg")),
+    codeOf(() => url(b, "/a.jpg", { format: "heic" as never })),
+    codeOf(() => url(b, "/a.jpg", { fit: "inside" })),
+    codeOf(() => url(b, "/a.jpg", { width: 100, rotate: 45 as never })),
+    codeOf(() => url(b, "/cms/../x.png")),
+    codeOf(() => url(b, "/a.jpg", {}, { preset: "hero" })),
+    codeOf(() => url(b, "/a.jpg", {}, { provider: "imgix" })),
+    codeOf(() => url(broken, "/a.jpg")),
+    codeOf(() => url(b, "/a.jpg", { rotate: 90 }, { provider: "none" })),
+  ]).toEqual([
+    "HAMUR_E6010",
+    "HAMUR_E6011",
+    "HAMUR_E6012",
+    "HAMUR_E6013",
+    "HAMUR_E6014",
+    "HAMUR_E6016",
+    "HAMUR_E6017",
+    "HAMUR_E6018",
+    "HAMUR_E6019",
+    "HAMUR_E6020",
+  ])
 })

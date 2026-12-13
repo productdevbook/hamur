@@ -1,3 +1,6 @@
+import { DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E5383 } from "hamur/diagnostics/content/HAMUR_E5383"
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value)
 
@@ -8,7 +11,7 @@ export function parseRefreshBody(text: string): { collections?: string[] } {
   try {
     body = JSON.parse(text)
   } catch {
-    throw new TypeError("POST /_hamur/content/refresh: the body must be JSON { collections?: string[] }")
+    throw new DiagnosticError(HAMUR_E5383, {})
   }
   const collections = isObject(body) ? body.collections : undefined
   if (
@@ -16,7 +19,7 @@ export function parseRefreshBody(text: string): { collections?: string[] } {
     (collections !== undefined &&
       !(Array.isArray(collections) && collections.every((name) => typeof name === "string")))
   ) {
-    throw new TypeError("POST /_hamur/content/refresh: the body must be JSON { collections?: string[] }")
+    throw new DiagnosticError(HAMUR_E5383, {})
   }
   return collections === undefined ? {} : { collections: collections as string[] }
 }

@@ -10,6 +10,8 @@ import {
   routeBaseName,
   routeLoadOf,
 } from "./runtime/locale.ts"
+import { DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E5837 } from "hamur/diagnostics/i18n/HAMUR_E5837"
 
 /**
  * The translator of the locale a `load` renders in, on both sides. On the server `ctx.event.context.locale`, as
@@ -17,7 +19,7 @@ import {
  */
 export async function useTranslation(ctx: LoadContext): Promise<ServerTranslation> {
   const i18n = loadRuntime.current
-  if (!i18n) throw new Error('useTranslation(ctx) needs the "@hamur/i18n" module: its app plugin has not run')
+  if (!i18n) throw new DiagnosticError(HAMUR_E5837, {})
   const { event, route } = ctx
   const { code } =
     contextLocale(i18n, event?.context) ?? (readsRequestLocale(i18n) ? i18n.locale : i18n.localeOf(route.path))

@@ -27,5 +27,6 @@ test("a collection that content.search does not list throws in every adapter", a
   for (const adapter of ["./html.ts", "./react.ts", "./preact.ts", "./vue.ts", "./solid.ts", "./svelte-search.ts"]) {
     const { useSearchCollection } = (await import(adapter)) as { useSearchCollection(name: string): unknown }
     expect(() => useSearchCollection("blog")).toThrow(message)
+    expect(() => useSearchCollection("blog")).toThrow(expect.objectContaining({ code: "HAMUR_E5376" }))
   }
 })

@@ -80,6 +80,11 @@ test("buildPath fills a pattern and encodes params", () => {
   expect(routes.buildPath("user", "en")).toBe("/u")
   expect(() => routes.buildPath("blog-slug", "en", {})).toThrow('i18n: route "blog-slug" needs the param "slug"')
   expect(() => routes.buildPath("x", "en")).toThrow('i18n: no route named "x"')
+  expect(() => routes.buildPath("x", "en")).toThrow(expect.objectContaining({ code: "HAMUR_E5845" }))
+  expect(() => routes.buildPath("blog-slug", "en", {})).toThrow(expect.objectContaining({ code: "HAMUR_E5849" }))
+  expect(() => createMatcher({ copies: ["fr"], routes: { only: { en: "/only" } } }).buildPath("only", "fr")).toThrow(
+    expect.objectContaining({ code: "HAMUR_E5848" }),
+  )
 })
 
 test("parsePattern rejects what the core router rejects", () => {

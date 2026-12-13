@@ -254,6 +254,9 @@ test("unknown names throw: a live read of a name that is no live collection, a r
   await expect(content.refreshContent({ collections: "posts" as never })).rejects.toThrow(
     "refreshContent: collections must be an array of collection names",
   )
+  await expect(content.getLiveCollection("blog")).rejects.toMatchObject({ code: "HAMUR_E5379" })
+  await expect(content.refreshContent({ collections: ["nope"] })).rejects.toMatchObject({ code: "HAMUR_E5381" })
+  await expect(content.refreshContent({ collections: "posts" as never })).rejects.toMatchObject({ code: "HAMUR_E5380" })
 })
 
 test("the refresh body is empty or { collections?: string[] }", () => {
@@ -264,6 +267,7 @@ test("the refresh body is empty or { collections?: string[] }", () => {
     expect(() => parseRefreshBody(text)).toThrow(
       "POST /_hamur/content/refresh: the body must be JSON { collections?: string[] }",
     )
+    expect(() => parseRefreshBody(text)).toThrow(expect.objectContaining({ code: "HAMUR_E5383" }))
   }
 })
 
@@ -375,10 +379,12 @@ test("a filter that is not plain JSON gives error naming what and where; an unde
   for (const [filter, detail] of cases) {
     const result = await content.getLiveCollection("posts", filter)
     expect(result.entries).toBeUndefined()
-    expect(result.error?.message).toContain(`getLiveCollection("posts"): the filter must be plain JSON (${detail})`)
+    expect(result.error?.message).toContain(
+      `getLiveCollection("posts"): HAMUR_E5378 the filter must be plain JSON (${detail})`,
+    )
   }
-  expect((await content.getLiveEntry("posts", new Map())).error?.message).toBe(
-    'getLiveEntry("posts"): the filter must be plain JSON (got Map at filter)',
+  expect((await content.getLiveEntry("posts", new Map())).error?.message).toStartWith(
+    'getLiveEntry("posts"): HAMUR_E5378 the filter must be plain JSON (got Map at filter)',
   )
   expect(calls).toEqual([])
   expect(await liveKey("posts", "collection", { tag: "a", page: undefined })).toBe(
