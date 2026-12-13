@@ -21,6 +21,13 @@ const NAMES = [
   "imgproxy",
   "weserv",
   "ipx",
+  "sirv",
+  "strapi5",
+  "umbraco",
+  "unsplash",
+  "wagtail",
+  "edgeonePages",
+  "netlifyLargeMedia",
 ]
 const OTHER_HOSTS = [
   "ucarecdn.com",
