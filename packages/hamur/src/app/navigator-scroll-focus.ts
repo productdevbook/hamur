@@ -14,24 +14,22 @@ import {
   type ScrollPosition,
 } from "./scroll.ts"
 import type { TransitionLevel } from "./transition.ts"
+import type { NavigatorState } from "./navigator-state.ts"
 
-/** What scroll and focus read of `createNavigator`'s closure: `key`, `rendered`, `errorPageRendered` and `unpainted` through getters. */
+/** What scroll and focus read of `createNavigator`'s closure: `key`, `rendered`, `errorPageRendered` and `unpainted` on the navigator state. */
 export interface ScrollFocusState {
   readonly dom: boolean
   readonly root: Element
   readonly navigation: NavigatorOptions["navigation"]
   readonly focusMode: "heading" | "root" | "none"
   readonly scrollBehavior: NavigatorOptions["scrollBehavior"]
-  readonly key: string
-  readonly rendered: string
-  readonly errorPageRendered: boolean
-  readonly unpainted: boolean
+  readonly state: NavigatorState
   swapLevel(to: ResolvedRoute, from: ResolvedRoute): TransitionLevel | undefined
   devWarn(key: string, message: string): void
 }
 
-export function createScrollFocus(state: ScrollFocusState) {
-  const { dom, root, navigation, focusMode, scrollBehavior, swapLevel, devWarn } = state
+export function createScrollFocus(context: ScrollFocusState) {
+  const { dom, root, navigation, focusMode, scrollBehavior, swapLevel, devWarn, state } = context
   const scrolls = createScrollStore()
   const pathKeyed = navigation?.scrollKey === "path"
 

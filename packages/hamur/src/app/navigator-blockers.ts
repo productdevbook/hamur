@@ -1,16 +1,17 @@
 import { logClient } from "./client-log.ts"
 import { setBlockedNavigation, type BlockerArgs, type NavigationBlocker } from "./navigation.ts"
 import type { Attempt, NavigationState, PendingGate, PopControl } from "./navigator.ts"
+import type { NavigatorState } from "./navigator-state.ts"
 
-/** What navigation blockers read of `createNavigator`'s closure: `state` through a getter, written back through `setState`; the list of blockers is private. */
+/** What navigation blockers read of `createNavigator`'s closure: the navigation state on the navigator state, written back through `setState`; the list of blockers is private. */
 export interface BlockersState {
-  readonly state: NavigationState
+  readonly state: NavigatorState
   setState(next: Omit<NavigationState, "pending"> & { pending?: boolean }): void
   register(list: Array<{ fn: NavigationBlocker }>, fn: NavigationBlocker): () => void
 }
 
-export function createBlockers(state: BlockersState) {
-  const { setState, register } = state
+export function createBlockers(context: BlockersState) {
+  const { setState, register, state } = context
   const blockers: Array<{ fn: NavigationBlocker }> = []
 
   /** Asks each blocker in turn (none for a form's navigation); true when one blocked or the navigation went stale. A pop is undone before a blocker's promise is awaited and repeated once all let it go. */
@@ -35,7 +36,7 @@ export function createBlockers(state: BlockersState) {
       if (typeof answer !== "boolean") {
         pop?.undo()
         waited = true
-        const shown = state.state
+        const shown = state.navigationState
         if (shown.state === "loading") setState({ state: "idle" })
         gate?.pause()
         answer = await Promise.resolve(answer).catch((error) => (logClient("error", error), false))

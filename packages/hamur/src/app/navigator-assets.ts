@@ -15,6 +15,7 @@ import type { NavigatorOptions } from "./navigator.ts"
 import type { PrefetchResult } from "./prefetch.ts"
 import { createRouteContextValues } from "./route-context.ts"
 import { resolveSearch, toResolvedRoute, type LazyRoute, type PageModule, type TableMatch } from "./routes.ts"
+import type { NavigatorState } from "./navigator-state.ts"
 
 const PREFETCHED_MARK = "data-hamur-prefetched"
 /** A stylesheet is a link or an inlined `<style data-hamur-href>`; route CSS carries `data-hamur-css` on either. */
@@ -24,7 +25,7 @@ const sheetURL = (sheet: Element) => sheet.getAttribute("href") ?? sheet.getAttr
 
 /**
  * What the stylesheets, the render and island preloads, the prefetch links and the head of a navigation read of
- * `createNavigator`'s closure: `currentRoute` and `layoutRendered` through getters.
+ * `createNavigator`'s closure: `currentRoute` and `layoutRendered` on the navigator state.
  */
 export interface AssetsContext {
   readonly app: NavigatorOptions["app"]
@@ -35,8 +36,7 @@ export interface AssetsContext {
   readonly cssURL: NavigatorOptions["cssURL"]
   readonly subresource: NavigatorOptions["subresource"]
   readonly prefetchPreloadTags: boolean
-  readonly currentRoute: ResolvedRoute | undefined
-  readonly layoutRendered: boolean
+  readonly state: NavigatorState
   noop(): void
   layoutOf(route: ResolvedRoute): string | undefined
   appPathname(url: URL): string
@@ -57,6 +57,7 @@ export function createAssets(context: AssetsContext) {
     layoutOf,
     appPathname,
     loadModules,
+    state,
   } = context
 
   let errorTitle: HeadEntry | undefined
@@ -69,14 +70,14 @@ export function createAssets(context: AssetsContext) {
       appGlobal("_render", appId)
     ]
     if (!render) return
-    const shown = context.currentRoute && layoutOf(context.currentRoute)
+    const shown = state.currentRoute && layoutOf(state.currentRoute)
     if (chain)
       render([
         ...chain.map((record) => record.name),
         ROOT_RENDER_KEY,
-        ...(!context.layoutRendered && shown !== undefined ? [layoutRenderKey(shown)] : []),
+        ...(!state.layoutRendered && shown !== undefined ? [layoutRenderKey(shown)] : []),
       ])
-    if (layout !== undefined && (!context.layoutRendered || layout !== shown)) render([layoutRenderKey(layout)])
+    if (layout !== undefined && (!state.layoutRendered || layout !== shown)) render([layoutRenderKey(layout)])
   }
   /** Preloads the chunks of the islands a payload file names, each with its static closure, and prefetches their stylesheets; `__<appId>_preload` links each chunk once per document. */
   function preloadIslands(result: DataResult): void {

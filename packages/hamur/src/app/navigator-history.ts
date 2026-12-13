@@ -6,12 +6,12 @@ import { stripBase } from "../shared/url.ts"
 import { logClient } from "./client-log.ts"
 import type { History as SessionHistory } from "./history.ts"
 import type { createLinkMarks } from "./link-pending.ts"
-import type { GoOptions, NavigationState, NavigatorOptions } from "./navigator.ts"
-import type { NavigatorHost } from "./navigator-host.ts"
+import type { GoOptions, NavigatorOptions } from "./navigator.ts"
 import type { createScrollFocus } from "./navigator-scroll-focus.ts"
 import type { Shallow } from "./navigator-shallow.ts"
 import { errorRoute, type TableMatch } from "./routes.ts"
 import { restoreContainers, type ScrollPosition } from "./scroll.ts"
+import type { NavigatorState } from "./navigator-state.ts"
 
 export interface EntryState {
   hamurKey?: string
@@ -91,8 +91,8 @@ export function browserHistory(scoped: boolean): SessionHistory {
 type ScrollFocus = ReturnType<typeof createScrollFocus>
 
 /**
- * What the history handling reads of `createNavigator`'s closure: the state that changes through getters, the history
- * entry on screen (its key, index, type and the pops in flight), `currentRoute` and `interception` through setters too.
+ * What the history handling reads of `createNavigator`'s closure: the navigator state, whose history entry on screen
+ * (its key, index, type and the pops in flight), `currentRoute` and `interception` it writes too.
  */
 export interface HistoryContext {
   readonly app: NavigatorOptions["app"]
@@ -109,27 +109,11 @@ export interface HistoryContext {
   readonly shallowEntries: Map<string, string>
   readonly linkMarks: ReturnType<typeof createLinkMarks> | undefined
 
-  readonly state: NavigationState
-  readonly destroyed: boolean
-  readonly counter: number
-  readonly errorPageRendered: boolean
-  readonly rendered: string
-  readonly loadedPage: string
-  readonly shownPayload: Payload
+  readonly state: NavigatorState
   readonly scrolls: ScrollFocus["scrolls"]
   readonly scrollSlot: ScrollFocus["scrollSlot"]
   readonly saveScroll: ScrollFocus["saveScroll"]
   readonly scrollFor: ScrollFocus["scrollFor"]
-  key: string
-  index: number
-  at: number
-  screenKey: string
-  entryType: EntryType
-  restoring: number | undefined
-  restoreLanded: (() => void) | undefined
-  replaying: { index: number; landed: () => void; released?: true } | undefined
-  currentRoute: ResolvedRoute | undefined
-  interception: NavigatorHost["interception"]
 
   appLocation(): string
   pageOf(href: string): string
@@ -166,28 +150,29 @@ export function createHistory(context: HistoryContext) {
     shallow,
     cancelPending,
     repaint,
+    state,
   } = context
 
   if (dom && !scoped) history.scrollRestoration = "manual"
-  entries.replace(entries.location, { ...(entries.state as object), hamurKey: context.key, hamurIndex: context.index })
+  entries.replace(entries.location, { ...(entries.state as object), hamurKey: state.key, hamurIndex: state.index })
 
   function writeEntry(
     href: string,
     replace: boolean | undefined,
-    state?: Record<string, unknown>,
+    data?: Record<string, unknown>,
     extra?: EntryState,
   ): void {
     const nextKey = newKey()
-    const nextIndex = replace ? context.at : context.at + 1
+    const nextIndex = replace ? state.at : state.at + 1
     ;(replace ? entries.replace : entries.push)(href, {
       hamurKey: nextKey,
       hamurIndex: nextIndex,
-      ...(state ? { hamurState: state } : {}),
+      ...(data ? { hamurState: data } : {}),
       ...extra,
     })
-    context.key = context.screenKey = nextKey
-    context.index = context.at = nextIndex
-    context.entryType = replace ? "replace" : "push"
+    state.key = state.screenKey = nextKey
+    state.index = state.at = nextIndex
+    state.entryType = replace ? "replace" : "push"
   }
 
   /** `route` with the state, key, navigation type and mask of the history entry on screen. */
@@ -196,9 +181,9 @@ export function createHistory(context: HistoryContext) {
     return {
       ...route,
       state: entry.hamurState ?? {},
-      key: context.key,
-      navigationType: context.entryType,
-      mask: entry.hamurMask || rewrittenEntries.has(context.key) ? maskOf(new URL(appLocation())) : undefined,
+      key: state.key,
+      navigationType: state.entryType,
+      mask: entry.hamurMask || rewrittenEntries.has(state.key) ? maskOf(new URL(appLocation())) : undefined,
     }
   }
 
@@ -208,130 +193,127 @@ export function createHistory(context: HistoryContext) {
   }
 
   function pageURL(): URL {
-    return pageOf(appLocation()) === context.rendered
-      ? new URL(appLocation())
-      : new URL(context.rendered, appLocation())
+    return pageOf(appLocation()) === state.rendered ? new URL(appLocation()) : new URL(state.rendered, appLocation())
   }
 
   /** `pushState` and `replaceState`: a history entry marked as shallow over the page on screen, which repaints with the new state. */
-  function writeShallow(to: string, state: Record<string, unknown>, replace: boolean): void {
-    if (context.destroyed) return
-    checkedState(state)
+  function writeShallow(to: string, data: Record<string, unknown>, replace: boolean): void {
+    if (state.destroyed) return
+    checkedState(data)
     const href = to === "" ? appLocation() : new URL(checkedTarget(to), appLocation()).href
-    const nextKey = replace ? context.key : newKey()
-    const nextIndex = replace ? context.index : context.at + 1
+    const nextKey = replace ? state.key : newKey()
+    const nextIndex = replace ? state.index : state.at + 1
     context.saveScroll()
     ;(replace ? entries.replace : entries.push)(href, {
       hamurKey: nextKey,
       hamurIndex: nextIndex,
-      hamurState: state,
-      hamurShallow: context.screenKey,
-      hamurPage: context.rendered,
+      hamurState: data,
+      hamurShallow: state.screenKey,
+      hamurPage: state.rendered,
     })
-    context.key = nextKey
-    context.index = nextIndex
-    if (!replace) context.at = nextIndex
-    context.entryType = replace ? "replace" : "push"
+    state.key = nextKey
+    state.index = nextIndex
+    if (!replace) state.at = nextIndex
+    state.entryType = replace ? "replace" : "push"
     void showEntryState().catch((error) => logClient("error", error))
   }
 
   async function showEntryState(): Promise<void> {
-    if (!context.currentRoute || context.errorPageRendered) return
-    context.currentRoute = withEntry(context.currentRoute)
-    const id = context.counter
-    await repaint(() => id !== context.counter || context.destroyed, context.shownPayload)
+    if (!state.currentRoute || state.errorPageRendered) return
+    state.currentRoute = withEntry(state.currentRoute)
+    const id = state.counter
+    await repaint(() => id !== state.counter || state.destroyed, state.shownPayload)
   }
 
   /** Gives an entry the navigator did not write (a native `#hash` link) a history key; the scroll listener already kept the previous entry's position. */
   function stamp(): EntryState {
-    const stamped = { hamurKey: newKey(), hamurIndex: context.at + 1 }
+    const stamped = { hamurKey: newKey(), hamurIndex: state.at + 1 }
     entries.replace(entries.location, { ...(entries.state as object), ...stamped })
     return stamped
   }
 
-  const onPop = (state: unknown) => {
-    let popped = entryState(state)
-    const expected = context.restoring
-    context.restoring = undefined
-    context.restoreLanded?.()
-    context.restoreLanded = undefined
-    if (context.replaying && popped.hamurIndex === context.replaying.index) {
-      const { landed } = context.replaying
-      context.replaying = undefined
-      context.at = popped.hamurIndex
+  const onPop = (data: unknown) => {
+    let popped = entryState(data)
+    const expected = state.restoring
+    state.restoring = undefined
+    state.restoreLanded?.()
+    state.restoreLanded = undefined
+    if (state.replaying && popped.hamurIndex === state.replaying.index) {
+      const { landed } = state.replaying
+      state.replaying = undefined
+      state.at = popped.hamurIndex
       return landed()
     }
     // A history.go that leaves the session history fires nothing, so only the popstate landing on the rendered entry is ours.
-    if (expected !== undefined && popped.hamurIndex === expected && pageOf(appLocation()) === context.rendered)
-      return void (context.at = expected)
+    if (expected !== undefined && popped.hamurIndex === expected && pageOf(appLocation()) === state.rendered)
+      return void (state.at = expected)
     const fresh = !popped.hamurKey
     if (fresh) popped = stamp()
-    context.at = popped.hamurIndex ?? context.at
+    state.at = popped.hamurIndex ?? state.at
     if (
       popped.hamurShallow !== undefined &&
-      (popped.hamurShallow === context.screenKey || popped.hamurPage === context.rendered) &&
-      !context.errorPageRendered
+      (popped.hamurShallow === state.screenKey || popped.hamurPage === state.rendered) &&
+      !state.errorPageRendered
     ) {
       cancelPending()
       context.saveScroll()
-      context.key = popped.hamurKey!
-      context.index = popped.hamurIndex ?? context.index
-      context.entryType = "pop"
-      context.interception = undefined
+      state.key = popped.hamurKey!
+      state.index = popped.hamurIndex ?? state.index
+      state.entryType = "pop"
+      state.interception = undefined
       return void showEntryState()
     }
     const mask = popped.hamurMask && new URL(popped.hamurMask.to, appLocation())
-    if (mask && (pageOf(mask.href) !== context.rendered || context.errorPageRendered))
+    if (mask && (pageOf(mask.href) !== state.rendered || state.errorPageRendered))
       return void go(mask.href, {}, true, popped)
     if (
       popped.hamurBackground !== undefined &&
-      pageOf(new URL(popped.hamurBackground, appLocation()).href) !== context.rendered
+      pageOf(new URL(popped.hamurBackground, appLocation()).href) !== state.rendered
     )
       return void go(popped.hamurBackground, { intercept: appLocation() }, true, popped)
     const target = new URL(appLocation())
     const shown = mask ? undefined : onScreen(target)
     const same =
-      shown &&
-      (pageOf(target.href) === context.loadedPage || shallowEntries.get(popped.hamurKey!) === context.loadedPage)
+      shown && (pageOf(target.href) === state.loadedPage || shallowEntries.get(popped.hamurKey!) === state.loadedPage)
         ? shown
         : undefined
-    if (!same && !mask && (shown || pageOf(appLocation()) !== context.rendered))
+    if (!same && !mask && (shown || pageOf(appLocation()) !== state.rendered))
       return void go(appLocation(), {}, true, popped)
     cancelPending()
     if (!fresh) context.saveScroll()
-    const direction = popped.hamurIndex !== undefined && popped.hamurIndex < context.index ? "back" : "forward"
-    context.key = context.screenKey = popped.hamurKey!
-    context.index = popped.hamurIndex ?? context.index
-    context.entryType = "pop"
-    const stay = context.currentRoute
+    const direction = popped.hamurIndex !== undefined && popped.hamurIndex < state.index ? "back" : "forward"
+    state.key = state.screenKey = popped.hamurKey!
+    state.index = popped.hamurIndex ?? state.index
+    state.entryType = "pop"
+    const stay = state.currentRoute
     if (
       same &&
       stay &&
-      !context.errorPageRendered &&
-      !context.interception &&
-      pageOf(target.href) === context.rendered &&
+      !state.errorPageRendered &&
+      !state.interception &&
+      pageOf(target.href) === state.rendered &&
       target.hash !== stay.hash
     ) {
-      context.currentRoute = withEntry({
+      state.currentRoute = withEntry({
         ...stay,
         hash: target.hash,
         fullPath: `${stay.path}${target.search}${target.hash}`,
       })
-      if (!sameState(stay.state, context.currentRoute.state))
+      if (!sameState(stay.state, state.currentRoute.state))
         void showEntryState().catch((error) => logClient("error", error))
     } else if (same)
-      void shallow(context.counter, target, same, undefined, undefined, undefined, undefined, direction).catch(
-        (error) => logClient("error", error),
+      void shallow(state.counter, target, same, undefined, undefined, undefined, undefined, direction).catch((error) =>
+        logClient("error", error),
       )
     else if (mask) void showEntryState().catch((error) => logClient("error", error))
     if (fresh) return
-    const id = context.counter
-    const shownRoute = context.currentRoute ?? errorRoute(target)
+    const id = state.counter
+    const shownRoute = state.currentRoute ?? errorRoute(target)
     void context.scrollFor(
       { ...shownRoute, hash: target.hash, fullPath: `${shownRoute.path}${target.search}${target.hash}` },
       shownRoute,
       { hash: target.hash, saved: context.scrolls.get(context.scrollSlot(target.pathname)), popstate: true },
-      () => id === context.counter,
+      () => id === state.counter,
     )
   }
 
@@ -339,11 +321,11 @@ export function createHistory(context: HistoryContext) {
   const isNavigatorEntry = (state: unknown) =>
     typeof state === "object" && state !== null && historyField("Key", DEFAULT_APP_ID) in state
   const wrapHistory = (name: "pushState" | "replaceState", original: History["pushState"]) => {
-    const wrapped = function (this: History, state: unknown, unused: string, url?: string | URL | null) {
-      original.call(history, state, unused, url)
+    const wrapped = function (this: History, data: unknown, unused: string, url?: string | URL | null) {
+      original.call(history, data, unused, url)
       if (
-        context.destroyed ||
-        (scoped && (stripBase(new URL(location.href).pathname, baseURL) === undefined || isNavigatorEntry(state)))
+        state.destroyed ||
+        (scoped && (stripBase(new URL(location.href).pathname, baseURL) === undefined || isNavigatorEntry(data)))
       )
         return
       fromApp(name === "replaceState")
@@ -358,16 +340,16 @@ export function createHistory(context: HistoryContext) {
   function fromApp(replace: boolean): void {
     context.saveScroll()
     if (!replace) {
-      context.key = newKey()
-      context.index = context.at = context.at + 1
+      state.key = newKey()
+      state.index = state.at = state.at + 1
     }
-    context.screenKey = context.key
-    context.entryType = replace ? "replace" : "push"
-    const state = entries.state && typeof entries.state === "object" ? entries.state : {}
-    entries.replace(entries.location, { ...state, hamurKey: context.key, hamurIndex: context.index })
+    state.screenKey = state.key
+    state.entryType = replace ? "replace" : "push"
+    const current = entries.state && typeof entries.state === "object" ? entries.state : {}
+    entries.replace(entries.location, { ...current, hamurKey: state.key, hamurIndex: state.index })
     const url = new URL(appLocation())
     const same = onScreen(url)
-    if (same) return void shallow(context.counter, url, same).catch((error) => logClient("error", error))
+    if (same) return void shallow(state.counter, url, same).catch((error) => logClient("error", error))
     const path = stripBase(url.pathname, baseURL)
     if (path === undefined || matchPath(url.pathname) || discovery?.unread(path))
       void go(url.href, { replace: true, scroll: false }, false)
@@ -376,9 +358,9 @@ export function createHistory(context: HistoryContext) {
   const onHashChange = () => {
     if (entryState(entries.state).hamurKey) return
     const stamped = stamp()
-    context.key = context.screenKey = stamped.hamurKey!
-    context.index = context.at = stamped.hamurIndex!
-    context.entryType = "push"
+    state.key = state.screenKey = stamped.hamurKey!
+    state.index = state.at = stamped.hamurIndex!
+    state.entryType = "push"
   }
 
   function watchHistory(): void {
@@ -395,7 +377,7 @@ export function createHistory(context: HistoryContext) {
 
     if (first.hamurScroll && (loadType === "reload" || loadType === "back_forward")) {
       const { x, y } = first.hamurScroll
-      const slot = context.scrollSlot(context.rendered.split("?")[0]!)
+      const slot = context.scrollSlot(state.rendered.split("?")[0]!)
       context.scrolls.save(slot, { x, y, containers: first.hamurScroll.containers })
       const { containers } = context.scrolls.get(slot)!
       const restore = () => {
@@ -409,7 +391,7 @@ export function createHistory(context: HistoryContext) {
     if (dom && linkMarks) {
       const unmark = () => linkMarks.clear()
       const remark = (event: Event) => {
-        if ((event as PageTransitionEvent).persisted && !context.destroyed) linkMarks.sync(context.state)
+        if ((event as PageTransitionEvent).persisted && !state.destroyed) linkMarks.sync(state.navigationState)
       }
       addEventListener("pagehide", unmark)
       addEventListener("pageshow", remark)

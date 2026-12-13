@@ -55,10 +55,11 @@ export function createShallow(host: NavigatorHost): Shallow {
     logRenderFailure,
     showErrorPage,
     routeHooks,
+    state,
   } = host
 
   return async function shallow(id, url, match, commit, cancel, failed, done, direction, record) {
-    const stale = () => id !== host.counter
+    const stale = () => id !== state.counter
     const reload = (error: unknown) => {
       if (stale()) return
       logClient("error", error)
@@ -81,36 +82,36 @@ export function createShallow(host: NavigatorHost): Shallow {
         direction ? featuresFor(route, undefined) : undefined,
       ])
       extras = [layout, rootComponent, boundaries, templates, slots]
-      loadHeads = await screenHeads(match, route, url, (host.shownPayload.data ?? {}) as Record<string, unknown>)
+      loadHeads = await screenHeads(match, route, url, (state.shownPayload.data ?? {}) as Record<string, unknown>)
     } catch (error) {
       return reload(error)
     }
     if (stale() || (cancel && (await cancel(route))) || stale()) return
     commit?.()
-    shallowEntries.set(host.key, host.loadedPage)
+    shallowEntries.set(state.key, state.loadedPage)
     route = withEntry(route)
-    const previous = host.currentRoute
+    const previous = state.currentRoute
     if (
-      route.fullPath === host.currentRoute?.fullPath &&
-      sameState(route.state, host.currentRoute.state) &&
-      !host.interception
+      route.fullPath === state.currentRoute?.fullPath &&
+      sameState(route.state, state.currentRoute.state) &&
+      !state.interception
     ) {
-      host.currentRoute = route
+      state.currentRoute = route
       return done?.()
     }
-    host.currentRoute = route
-    if (pageOf(url.href) !== host.rendered) host.shownPayload = withoutFormState(host.shownPayload)
-    host.rendered = pageOf(url.href)
-    host.shownDuringUpdate = undefined
+    state.currentRoute = route
+    if (pageOf(url.href) !== state.rendered) state.shownPayload = withoutFormState(state.shownPayload)
+    state.rendered = pageOf(url.href)
+    state.shownDuringUpdate = undefined
     const headChanged = syncHead(url, [...metaHeads(route), ...loadHeads], false, match.chain.at(-1)?.files)
-    host.interception = undefined
+    state.interception = undefined
     try {
       const tree = outlets(
         renderTree(match, modules, extras[0], extras[1], extras[2], extras[3], route),
         match,
         extras[4],
         route,
-        (host.shownPayload.data ??= {}) as Record<string, unknown>,
+        (state.shownPayload.data ??= {}) as Record<string, unknown>,
       )
       const view = direction ? viewTransitionFor(route, previous, {}) : undefined
       let painting: Promise<void> | undefined
@@ -120,7 +121,7 @@ export function createShallow(host: NavigatorHost): Shallow {
             url,
             route,
             tree,
-            payload: host.shownPayload,
+            payload: state.shownPayload,
             head: app.head,
             app,
             navigator: host.navigator,
@@ -134,8 +135,8 @@ export function createShallow(host: NavigatorHost): Shallow {
       if (view) features.viewTransitions!.startViewTransition(document, paintOnce, view.types, direction!)
       await paintOnce()
     } catch (error) {
-      const deliberate = error === host.shownDuringUpdate
-      host.shownDuringUpdate = undefined
+      const deliberate = error === state.shownDuringUpdate
+      state.shownDuringUpdate = undefined
       failed?.(error)
       appError(error, "render")
       if (!deliberate) logRenderFailure(error)
