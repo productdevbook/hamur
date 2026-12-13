@@ -30,6 +30,7 @@ export default defineConfig({
       '/components',
       '/compare',
       '/llms.txt',
+      '/nuxt',
       '/ui',
       '/ui/cli',
       '/ui/components',

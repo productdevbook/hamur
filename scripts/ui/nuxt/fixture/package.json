@@ -1,0 +1,14 @@
+{
+  "name": "hamur-ui-nuxt-fixture",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hamur/emoji-data": "latest",
+    "@hamur/ui-core": "latest",
+    "@hamur/ui-nuxt": "latest",
+    "@hamur/ui-vue": "latest",
+    "nuxt": "4.7.1",
+    "vue": "^3.5.47",
+    "vue-router": "^5.5.3"
+  }
+}
