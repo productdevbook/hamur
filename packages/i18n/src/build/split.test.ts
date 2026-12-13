@@ -2,7 +2,8 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { createSplitReader, readKeys } from "./split.ts"
+import type { HamurContext, RouteRecord } from "hamur/kit"
+import { createSplitReader, islandPages, planIslands, readKeys } from "./split.ts"
 
 const keys = (source: string) => {
   const read = readKeys(source)
@@ -85,5 +86,40 @@ test("the static imports under the roots are read, a dynamic import is not", asy
   const reader = createSplitReader([dir])
   const read = await reader.read([join(dir, "app/page.tsx")])
   expect([...read.keys].sort()).toEqual(["card.title", "page.one"])
+  expect(read.dynamic).toEqual([])
+})
+
+const route = (name: string, file: string, extra: Partial<RouteRecord> = {}): RouteRecord => ({
+  name,
+  path: "/" + name,
+  file,
+  children: [],
+  ...extra,
+})
+
+test("the island pages are the routes whose chain has meta.hydrate islands, by base name, under experimental.islands", () => {
+  const routes = [
+    route("shop", "shop.tsx", { hydrate: "islands", children: [route("shop-cart", "cart.tsx")] }),
+    route("shop___fr", "shop.tsx", { hydrate: "islands" }),
+    route("about", "about.tsx"),
+    route("full", "full.tsx", { hydrate: "full" }),
+  ]
+  const hamur = (islands: boolean) => ({ options: { experimental: { islands } }, routes }) as unknown as HamurContext
+  expect(islandPages(hamur(true))).toEqual(["shop", "shop-cart"])
+  expect(islandPages(hamur(false))).toEqual([])
+})
+
+test("the islands' keys are those of the island files and what they import, never a page's", async () => {
+  await mkdir(join(dir, "app/islands"), { recursive: true })
+  await writeFile(
+    join(dir, "app/islands/Buy.tsx"),
+    'import { Card } from "../components/Card";\nconst { t } = useI18n();\nexport default () => t("buy.label") + Card;',
+  )
+  const hamur = {
+    options: { rootDir: dir, layers: [] },
+    islands: [{ name: "Buy", key: "islands/Buy", file: join(dir, "app/islands/Buy.tsx") }],
+  } as unknown as HamurContext
+  const read = await planIslands(hamur)
+  expect([...read.keys].sort()).toEqual(["buy.label", "card.title"])
   expect(read.dynamic).toEqual([])
 })

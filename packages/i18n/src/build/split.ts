@@ -238,3 +238,19 @@ export async function planSplit(hamur: HamurContext): Promise<SplitPlan> {
   }
   return { shared, routes }
 }
+
+/** The base names of the island pages: every route whose chain has `meta.hydrate: "islands"`, under `experimental.islands`. */
+export function islandPages(hamur: HamurContext): string[] {
+  if (!hamur.options.experimental.islands) return []
+  const pages = flatten(hamur.routes)
+    .filter(({ chain }) => chain.some((record) => record.hydrate === "islands"))
+    .map(({ record }) => baseOf(record.name))
+  return [...new Set(pages)]
+}
+
+/** What the islands read from the catalogs: the files of `app/islands/` of the app and its layers, and what they import. */
+export function planIslands(hamur: HamurContext): Promise<SplitKeys> {
+  const { options } = hamur
+  const reader = createSplitReader([options.rootDir, ...options.layers.map((layer) => layer.rootDir)])
+  return reader.read((hamur.islands ?? []).map((island) => island.file))
+}

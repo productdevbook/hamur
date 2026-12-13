@@ -8,6 +8,7 @@ import { scanIslands, type IslandEntry } from "../scan/islands.ts"
 import { BUILT_IN_DIRECTIVES, DIRECTIVE_CHUNKS, LIBRARY_CHUNKS } from "../app/island.ts"
 import { kitState } from "../kit/context.ts"
 import { ScanError } from "../scan/pages.ts"
+import { pluginsFor } from "../scan/plugins.ts"
 import { createRouteRules } from "../shared/route-rules.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
@@ -245,17 +246,19 @@ export function islandServerDir(hamur: HamurContext): string {
   return join(hamur.options.buildDir, "islands")
 }
 
-/** `#hamur/islands`, the islands runtime: one custom element, the adapter's island entry and the transport, no app entry. */
+/** `#hamur/islands`, the islands runtime: one custom element, the adapter's island entry, the transport and the app's client plugins, no app entry. */
 export function islandsRuntimeModule(hamur: HamurContext, islandEntry: string): string {
   const libraries = usedIslandLibraries(hamur)
+  const plugins = pluginsFor(hamur.plugins ?? [], "client").length > 0
   return [
     ...(hamur.options.dev ? [] : [`import "#hamur/chunk-graph";`]),
     `import "#hamur/transport";`,
     `import { app } from "#hamur/config";`,
     `import * as adapter from ${q(islandEntry)};`,
     `import { startIslands } from ${q(RUNTIME)};`,
+    ...(plugins ? [`import plugins from "#hamur/plugins";`] : []),
     ...serverIslandsImport(hamur),
-    `startIslands({ ${["adapter", ...(libraries.length ? [`libraries: ${q(libraries.map(({ name }) => name))}`] : []), "baseURL: app.baseURL", "buildAssetsDir: app.buildAssetsDir", ...serverIslandsOption(hamur), "viewTransition: app.viewTransition"].join(", ")} });`,
+    `startIslands({ ${["adapter", ...(libraries.length ? [`libraries: ${q(libraries.map(({ name }) => name))}`] : []), "baseURL: app.baseURL", "buildAssetsDir: app.buildAssetsDir", ...serverIslandsOption(hamur), "viewTransition: app.viewTransition", ...(plugins ? ["plugins"] : [])].join(", ")} });`,
     "",
   ].join("\n")
 }

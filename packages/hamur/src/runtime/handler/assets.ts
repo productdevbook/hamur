@@ -40,7 +40,7 @@ export function routeAssets(
   }
 }
 
-/** The islands runtime and the chunks an island page rendered, by chunk key; the JS of a `lazy` key waits for its directive. */
+/** The islands runtime, the app's client plugins it runs, and the chunks an island page rendered, by chunk key; the JS of a `lazy` key waits for its directive. */
 export function islandAssets(
   manifest: Manifest,
   islands: NonNullable<Manifest["islands"]>,
@@ -52,9 +52,12 @@ export function islandAssets(
   const { runtime = "" } = islands
   return {
     entry: runtime,
-    js: chunkClosure(manifest, [runtime, ...islands.js, ...eager.flatMap((chunk) => chunk.js)]).filter(
-      (url) => url !== runtime,
-    ),
+    js: chunkClosure(manifest, [
+      runtime,
+      ...islands.js,
+      ...(manifest.plugins?.js ?? []),
+      ...eager.flatMap((chunk) => chunk.js),
+    ]).filter((url) => url !== runtime),
     css: chunks.flatMap((chunk) => chunk.css),
   }
 }

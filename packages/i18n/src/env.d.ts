@@ -29,11 +29,17 @@ declare module "#hamur/i18n/loaders" {
   export default loaders
   /** The client's per-route chunk loaders under `split: "route"`; empty on the server and without it. */
   export const routes: import("./runtime/messages.ts").RouteMessageLoaders
+  /** The client's loader of each locale's islands chunk in a build with an island page; empty on the server and in dev. */
+  export const islands: import("./runtime/messages.ts").IslandMessages["loaders"]
+  /** The base names of the island pages in a build; empty in dev. */
+  export const islandPages: string[]
 }
 
 declare module "#hamur/i18n/chunks" {
   const chunks: import("./runtime/messages.ts").MessageChunks
   export default chunks
+  /** Each locale's islands chunk URL in a build with an island page. */
+  export const islands: Record<string, string>
 }
 
 declare module "#hamur/i18n/catalog" {

@@ -36,10 +36,12 @@ function provide(server: string[]) {
     localizeLinks: true,
   }))
   mock.module("#hamur/i18n/catalog", () => ({ default: undefined }))
-  mock.module("#hamur/i18n/chunks", () => ({ default: {} }))
+  mock.module("#hamur/i18n/chunks", () => ({ default: {}, islands: {} }))
   mock.module("#hamur/i18n/loaders", () => ({
     default: Object.fromEntries(options.locales.map((locale) => [locale.code, async () => ({ default: {} })])),
     routes: {},
+    islands: {},
+    islandPages: [],
   }))
   mock.module("#hamur/i18n/routes", () => ({
     copies: table.copies,

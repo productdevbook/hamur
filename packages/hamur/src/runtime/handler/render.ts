@@ -1121,7 +1121,7 @@ export async function pageResponse(
                   config: payload.config,
                   islands: true,
                   ...(islandChunks ? { islandChunks } : {}),
-                  ...(app?.modulePayload.authz ? { modules: { authz: app.modulePayload.authz } } : {}),
+                  ...(app && Object.keys(app.modulePayload).length ? { modules: app.modulePayload } : {}),
                   ...baseField,
                   ...originField(),
                 },

@@ -959,3 +959,77 @@ test("an island chunk that fails to load is the island's failure: app:error with
       }
     }),
   ))
+
+test("an island page's client plugins run once on the islands' app, with the payload's module data, before any island hydrates", () =>
+  onIslandPage(async ({ make, settle }) => {
+    islandDocument({ islands: true, modules: { greeting: "hej" } })
+    const order: string[] = []
+    const greetings: unknown[] = []
+    let release!: () => void
+    const held = new Promise<void>((resolve) => (release = resolve))
+    let runs = 0
+    startIslands(
+      {
+        adapter: {
+          hydrateIsland: (_el, _component, _props, ctx) => {
+            order.push("hydrate")
+            greetings.push((ctx.app as unknown as { greeting: unknown }).greeting)
+          },
+          mountIsland: () => {},
+          unmountIsland: () => {},
+        },
+        plugins: [
+          {
+            name: "greeting",
+            load: async () => ({
+              default: async (app: AppContext) => {
+                runs++
+                await held
+                order.push("plugin")
+                return { provide: { greeting: app.modulePayload.greeting } }
+              },
+            }),
+          },
+          { name: "server-side" },
+        ],
+      },
+      async () => ({ default: () => {} }),
+    )
+    make({ component: "#hamur-chunk/islands/Counter" })
+    make({ component: "#hamur-chunk/islands/Other", uid: "i1" })
+    await settle()
+    expect(order).toEqual([])
+    release()
+    await settle()
+    expect(order).toEqual(["plugin", "hydrate", "hydrate"])
+    expect(greetings).toEqual(["hej", "hej"])
+    expect(runs).toBe(1)
+  }))
+
+test("a client plugin that throws on an island page is one plugin report, and each island keeps its server nodes", () =>
+  onIslandPage(async ({ make, reports, settle }) => {
+    const { entry, calls } = failingEntry(() => {})
+    startIslands(
+      {
+        adapter: entry,
+        serverIslands: (app) => void app.hooks.hook("app:error", (_error, info) => void reports.infos.push(info)),
+        plugins: [
+          {
+            name: "broken",
+            load: async () => ({
+              default: () => {
+                throw new Error("plugin broke")
+              },
+            }),
+          },
+        ],
+      },
+      async () => ({ default: () => {} }),
+    )
+    const el = make({ component: "#hamur-chunk/islands/Counter" })
+    await settle()
+    expect(calls).toEqual([])
+    expect(reports.infos).toEqual([{ source: "plugin" }])
+    expect(reports.logged).toEqual(["Island Counter failed to hydrate (plugin broke)"])
+    expect(el.childNodes).toEqual([{ server: true }])
+  }))

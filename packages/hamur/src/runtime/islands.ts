@@ -5,7 +5,9 @@ import { islandHost, islandRouteOf } from "../app/island-host.ts"
 import { navigateToHref } from "../app/redirect.ts"
 import { cssURL, importChunk } from "./preload.ts"
 import { mergeDecisions } from "../app/authz.ts"
-import { islandFailed, noteIslandCall, reportIslandError } from "../app/client-error.ts"
+import { callAppError, islandFailed, noteIslandCall, reportIslandError } from "../app/client-error.ts"
+import { toPageError } from "../app/error.ts"
+import { runAppPlugins, type AppPluginRecord } from "../app/plugin.ts"
 import { logClient } from "../app/client-log.ts"
 import { setFetchBaseURL } from "../app/fetch.ts"
 import { setRouteBase } from "../app/route-paths.ts"
@@ -35,6 +37,8 @@ export interface IslandsOptions {
   serverIslands?: (app: AppContext) => void
   /** Config `app.viewTransition`, for swaps. */
   viewTransition?: ViewTransitionOption
+  /** The app's plugins (`#hamur/plugins`): those of the client run once on the islands' app, and every island hydrates after them. */
+  plugins?: AppPluginRecord[]
 }
 
 /** The chunk of the swap module `#hamur/swap` (`#<appId>-chunk/swap`), loaded when the document holds a `data-hamur-swap` element. */
@@ -70,14 +74,14 @@ export interface SwapHost {
 }
 
 /**
- * The payload of an island page, `{ route, state, config, islands: true }`, with `modules.authz` when it has decisions and
- * `islandChunks`, each chunk specifier of the page's islands, their libraries and directives and `swap`, and the URL of its file.
+ * The payload of an island page, `{ route, state, config, islands: true }`, with `modules` when the render put module data,
+ * `authz` among it when it has decisions, and `islandChunks`, each chunk specifier of the page's islands, their libraries and directives and `swap`, and the URL of its file.
  */
 interface IslandPayload {
   route?: Partial<ResolvedRoute>
   state?: Record<string, unknown>
   config?: AppConfigs
-  modules?: { authz?: AuthzDecisions }
+  modules?: { authz?: AuthzDecisions } & Record<string, unknown>
   islandChunks?: Record<string, string>
 }
 
@@ -95,7 +99,9 @@ export function islandContext(
   { baseURL = "/", buildAssetsDir, document }: { baseURL?: string; buildAssetsDir?: string; document?: HeadDocument },
 ): SharedIslandContext {
   const payload = (text ? parse(text) : {}) as IslandPayload
-  if (payload.modules?.authz) mergeDecisions(payload.modules.authz)
+  const modules: NonNullable<IslandPayload["modules"]> = payload.modules ?? {}
+  const { authz, ...modulePayload } = modules
+  if (authz) mergeDecisions(authz)
   const route = routeOf(payload)
   const app = createAppContext({
     state: createState(payload.state),
@@ -104,6 +110,7 @@ export function islandContext(
       runtimeApp: normalizeRuntimeApp({ baseURL, ...(buildAssetsDir ? { buildAssetsDir } : {}) }),
     },
     head: createHead({ ...(document ? { document } : {}), baseURL }),
+    modulePayload,
   })
   return { app, route, baseURL: `${baseURL.replace(/\/+$/, "")}/` }
 }
@@ -271,6 +278,7 @@ export function startIslands(
     buildAssetsDir,
     serverIslands,
     viewTransition,
+    plugins = [],
   }: IslandsOptions,
   load: LoadIsland = loadIslandChunk,
 ): void {
@@ -299,7 +307,8 @@ export function startIslands(
     const name = el.getAttribute("library")
     return name !== null && libraries.includes(name) ? name : undefined
   }
-  const entryOf = (el: Element): AdapterIslandEntry | (() => Promise<AdapterIslandEntry>) => {
+  let pluginsRan: Promise<void> | undefined
+  const libraryEntryOf = (el: Element): AdapterIslandEntry | (() => Promise<AdapterIslandEntry>) => {
     const name = libraryOf(el)
     if (name === undefined) return adapter
     return () => {
@@ -315,6 +324,12 @@ export function startIslands(
       }
       return entry
     }
+  }
+  const entryOf = (el: Element): AdapterIslandEntry | (() => Promise<AdapterIslandEntry>) => {
+    const entry = libraryEntryOf(el)
+    if (!pluginsRan) return entry
+    const ran = pluginsRan
+    return () => ran.then(() => (typeof entry === "function" ? entry() : entry))
   }
   class HamurIsland extends HTMLElement {
     connectedCallback(): void {
@@ -334,6 +349,15 @@ export function startIslands(
           emptied.add(this)
         })
     }
+  }
+  if (plugins.some((plugin) => plugin.load)) {
+    const { app } = contextOf()
+    pluginsRan = runAppPlugins(plugins, app).catch((raw: unknown) => {
+      callAppError(app, toPageError(raw), "plugin")
+      throw raw
+    })
+    // Each island that waits on the plugins fails with their error; a page whose islands never start has nothing to fail.
+    pluginsRan.catch(() => {})
   }
   if (!customElements.get(ISLAND_ELEMENT)) customElements.define(ISLAND_ELEMENT, HamurIsland)
   serverIslands?.(contextOf().app)

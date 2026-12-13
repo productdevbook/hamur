@@ -132,6 +132,20 @@ test("#hamur/islands starts the runtime with the adapter's island entry and no a
   )
 })
 
+test("#hamur/islands runs the app's plugins when one runs in the browser", () => {
+  const withPlugins = (plugins: HamurContext["plugins"]) =>
+    islandsRuntimeModule({ options: { dev: false }, plugins } as HamurContext, "/x/island.ts")
+  const client = withPlugins([
+    { src: "/app/app/plugins/a.server.ts", mode: "server" },
+    { src: "/app/app/plugins/b.ts" },
+  ])
+  expect(client).toContain(`import plugins from "#hamur/plugins";`)
+  expect(client).toContain("viewTransition: app.viewTransition, plugins });")
+  const server = withPlugins([{ src: "/app/app/plugins/a.server.ts", mode: "server" }])
+  expect(server).not.toContain("#hamur/plugins")
+  expect(server).not.toContain("plugins });")
+})
+
 test("the client build's island entries are each island file and each built-in directive module, only when islands are built", () => {
   const hamur = (islands: boolean) =>
     ({

@@ -109,6 +109,10 @@ export function missingCopyOf(
   return match && missing[match.name]?.includes(match.code) ? match : undefined
 }
 
+/** The base route name of the page at `path` (below `app.baseURL`). */
+export const routeNameAt = (runtime: I18nRuntime, path: string): string | undefined =>
+  matchers.get(runtime)?.matchPath(path)?.name
+
 /** Whether the copy of route `name` in `code` is `false`, so it has a path but no page. */
 export const copyMissing = (runtime: I18nRuntime, name: string, code: string): boolean =>
   configOf(runtime).missing?.[name]?.includes(code) === true
