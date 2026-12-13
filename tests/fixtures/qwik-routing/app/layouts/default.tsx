@@ -36,6 +36,9 @@ export default component$(() => {
         </Link>
         <Link to="/dash/a">Open A</Link>
         <Link to="/dash/settings">Open Settings</Link>
+        <Link to="." relative="route" id="here-link" prefetch={false}>
+          This page
+        </Link>
         <Link to={route.path === "/" ? "/about" : "/slow"} id="status-link">
           Status link <Status />
         </Link>
