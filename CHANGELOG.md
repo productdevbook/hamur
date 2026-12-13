@@ -1,5 +1,117 @@
 # Changelog
 
+## 0.0.7 (2026-12-13)
+
+<details>
+<summary>Packages (28)</summary>
+
+| Package               | Version |
+| --------------------- | ------- |
+| hamur                 | 0.0.7   |
+| @hamur/adapter-html   | 0.0.7   |
+| @hamur/adapter-qwik   | 0.0.6   |
+| @hamur/adapter-solid  | 0.0.7   |
+| @hamur/adapter-svelte | 0.0.7   |
+| @hamur/adapter-vue    | 0.0.7   |
+| @hamur/alpine         | 0.0.6   |
+| @hamur/auth           | 0.0.7   |
+| @hamur/blob           | 0.0.7   |
+| @hamur/content        | 0.0.7   |
+| @hamur/css            | 0.0.6   |
+| @hamur/db             | 0.0.7   |
+| @hamur/devtools       | 0.0.7   |
+| @hamur/fonts          | 0.0.6   |
+| @hamur/i18n           | 0.0.7   |
+| @hamur/icon           | 0.0.6   |
+| @hamur/image          | 0.0.7   |
+| @hamur/mail           | 0.0.7   |
+| @hamur/notifications  | 0.0.7   |
+| @hamur/og-image       | 0.0.7   |
+| @hamur/pwa            | 0.0.7   |
+| @hamur/scripts        | 0.0.6   |
+| @hamur/seo            | 0.0.7   |
+| @hamur/starters       | 0.0.7   |
+| @hamur/tailwind       | 0.0.6   |
+| @hamur/test-utils     | 0.0.7   |
+| @hamur/vite-compat    | 0.0.7   |
+| create-hamur          | 0.0.7   |
+
+</details>
+
+Unchanged, and still the versions to install with it: @hamur/adapter-angular 0.0.6, @hamur/adapter-preact 0.0.6, @hamur/adapter-react 0.0.6, @hamur/fumadocs 0.0.5.
+
+### 🚀 Features
+
+- **hamur**:
+  - Type route rules from one declaration and let a module declare the rule keys it owns - in [#387](https://github.com/productdevbook/hamur/pull/387) ([5938e81](https://github.com/productdevbook/hamur/commit/5938e81b156d7927cd68964940b61f28cb4a634f))
+  - A diagnostic row can carry its message, filled by diagnostic(code, values) - in [#343](https://github.com/productdevbook/hamur/pull/343) ([39d3233](https://github.com/productdevbook/hamur/commit/39d3233b0f2c2aeaa617186df1d79488238e13af))
+
+### 🐞 Bug Fixes
+
+- **hamur**:
+  - Let app/error read meta.hydrate and meta.scripts like _not-found - in [#401](https://github.com/productdevbook/hamur/pull/401) ([a6faa73](https://github.com/productdevbook/hamur/commit/a6faa73e13a082312e3f7356763df397cf0a5b9f))
+  - Leave hreflang and og:locale:alternate out of a noindex page - in [#396](https://github.com/productdevbook/hamur/pull/396) ([ffe2d46](https://github.com/productdevbook/hamur/commit/ffe2d460fa0998e241bb25de2acb7e31d024beca))
+  - Register the service worker on island pages too - in [#397](https://github.com/productdevbook/hamur/pull/397) ([8aee8c2](https://github.com/productdevbook/hamur/commit/8aee8c21e07998284b7de7eb0fca71f83226c730))
+  - Honour _not-found's own hydrate meta, and answer `*/*` with HTML on page URLs - in [#373](https://github.com/productdevbook/hamur/pull/373) ([f5656a5](https://github.com/productdevbook/hamur/commit/f5656a5f15ebe5b7fc37a2d566ce6ea3913784fd))
+  - Print a start error of the node server without the source line - in [#381](https://github.com/productdevbook/hamur/pull/381) ([dfa98c1](https://github.com/productdevbook/hamur/commit/dfa98c15b73a8e055e1d4aa53f28e50df57f627f))
+  - Include shared/ in the island tsconfig, keep a raw Response's body type, add $fetch maxBytes - in [#367](https://github.com/productdevbook/hamur/pull/367) ([ffc5fb1](https://github.com/productdevbook/hamur/commit/ffc5fb18e65c13e01cc3b5c649db0e71587f0b81))
+  - Answer a throw that escapes the handler on Bun with Hamur's 500 and a log line - in [#364](https://github.com/productdevbook/hamur/pull/364) ([a657426](https://github.com/productdevbook/hamur/commit/a6574268f74fae9e342d47094114d0a43a925ecf))
+  - Write no canonical or og:url on a not-found or error page - in [#349](https://github.com/productdevbook/hamur/pull/349) ([bb8c762](https://github.com/productdevbook/hamur/commit/bb8c762c7fd2d0643689bd9cdb2697d7da96d535))
+  - Write app/icon.svg in every init template so the first page load makes no favicon 404 - in [#352](https://github.com/productdevbook/hamur/pull/352) ([611791c](https://github.com/productdevbook/hamur/commit/611791c187053777acbb93ad20d426073633ad06))
+- **@hamur/adapter-qwik**: Write the qwikloader in the head, never inside the page's content - in [#354](https://github.com/productdevbook/hamur/pull/354) ([b56f090](https://github.com/productdevbook/hamur/commit/b56f09034ff7c1bedfa93390d3be09ddebb3b165))
+- **@hamur/i18n**: Run client plugins on island pages, so useI18n works inside an island - in [#372](https://github.com/productdevbook/hamur/pull/372) ([fac0529](https://github.com/productdevbook/hamur/commit/fac052971947b2b43825fd7f39df55ca1df20cf3))
+
+### 🏎 Performance
+
+- **hamur**:
+  - Load only what an html island page's islands read - in [#402](https://github.com/productdevbook/hamur/pull/402) ([a09c266](https://github.com/productdevbook/hamur/commit/a09c2667582f00255097f926c7326ae807543224))
+  - Skip the payload request for a page whose payload file holds nothing - in [#395](https://github.com/productdevbook/hamur/pull/395) ([4a5b059](https://github.com/productdevbook/hamur/commit/4a5b05984662a5339205e4c846944e2d90246107))
+  - Load the app adapter's island entry only for its own islands - in [#369](https://github.com/productdevbook/hamur/pull/369) ([cc5ff25](https://github.com/productdevbook/hamur/commit/cc5ff25a1af31732160321e98171a7bc414f2b96))
+  - Start the idle preload only after the page's own files have finished - in [#356](https://github.com/productdevbook/hamur/pull/356) ([d3e1524](https://github.com/productdevbook/hamur/commit/d3e1524eff124203ac0d64294e6d8af0f3c874c7))
+- **@hamur/adapter-html**: Load only the islands runtime on an island page - in [#380](https://github.com/productdevbook/hamur/pull/380) ([3449be4](https://github.com/productdevbook/hamur/commit/3449be445a2b0bb156142b512c4e00fd6b7b50b9))
+- **@hamur/adapter-qwik**:
+  - Render a Link again only when its match changes - in [#371](https://github.com/productdevbook/hamur/pull/371) ([aa2166d](https://github.com/productdevbook/hamur/commit/aa2166d50bbf74e9f3ab7f389ce85feada5cf691))
+  - Preload the app modules chunk and the Qwik update listener - in [#350](https://github.com/productdevbook/hamur/pull/350) ([6a32039](https://github.com/productdevbook/hamur/commit/6a3203904a92f6c70c1bb68702000b752bf68817))
+
+### 💅 Refactors
+
+- **hamur**:
+  - Write the last build diagnostic messages once, in their rows - in [#400](https://github.com/productdevbook/hamur/pull/400) ([9857844](https://github.com/productdevbook/hamur/commit/9857844995839837bc26d54039267ecb7e0ca85d))
+  - Write the rest of the config diagnostic messages once, in their rows - in [#398](https://github.com/productdevbook/hamur/pull/398) ([5a7485e](https://github.com/productdevbook/hamur/commit/5a7485e827da4b011363fa06b122af8c793505cb))
+  - Write the next build diagnostic messages once, in their rows - in [#399](https://github.com/productdevbook/hamur/pull/399) ([2a7aa29](https://github.com/productdevbook/hamur/commit/2a7aa29a3077e1500c6efcbe9b0bdb11e62f7e33))
+  - Write the first build diagnostic messages once, in their rows - in [#394](https://github.com/productdevbook/hamur/pull/394) ([33f0f44](https://github.com/productdevbook/hamur/commit/33f0f441f990db32942295e24c7373892757e02e))
+  - Write the first half of the config diagnostic messages once, in their rows - in [#392](https://github.com/productdevbook/hamur/pull/392) ([3e57256](https://github.com/productdevbook/hamur/commit/3e57256e8a26e5aafddc5b2327a71ee0094b1955))
+  - Write the server preset diagnostic messages once, in their rows - in [#393](https://github.com/productdevbook/hamur/pull/393) ([9a4c21b](https://github.com/productdevbook/hamur/commit/9a4c21bdc5b008e1804db628da50ee1e3bdebffc))
+  - Walk the handler's request steps from one list in createAppHandler - in [#384](https://github.com/productdevbook/hamur/pull/384) ([7965e12](https://github.com/productdevbook/hamur/commit/7965e1273c7dc7e33205509ad4db3c4276d35ffb))
+  - Write the icon, image, og-image, mail, notifications and blob diagnostic messages once, in their rows - in [#383](https://github.com/productdevbook/hamur/pull/383) ([dbc9763](https://github.com/productdevbook/hamur/commit/dbc9763dced748d7aa9e4c04761cfa0f1f2cf8b2))
+  - Move the navigator into app/navigator/ - in [#382](https://github.com/productdevbook/hamur/pull/382) ([9156239](https://github.com/productdevbook/hamur/commit/9156239c50efd4f63e2c93abc4a30673589a19c5))
+  - Split createAppHandler into an index, its options and its contexts - in [#376](https://github.com/productdevbook/hamur/pull/376) ([db6a3f6](https://github.com/productdevbook/hamur/commit/db6a3f6cc256bc0fb37855e39100647c08c433bc))
+  - Give the navigator parts one explicit state object - in [#379](https://github.com/productdevbook/hamur/pull/379) ([5ead86a](https://github.com/productdevbook/hamur/commit/5ead86a1ff595c1d0255c986c31bc4508069f700))
+  - Declare the top-level scalar and path config keys in the schema - in [#377](https://github.com/productdevbook/hamur/pull/377) ([9c6d4eb](https://github.com/productdevbook/hamur/commit/9c6d4ebff92baadf8ca5796f8b5df3b20625ea6a))
+  - Write the svelte, vue, solid, fonts, css, vite-compat, pwa, seo and scripts diagnostic messages once, in their rows - in [#378](https://github.com/productdevbook/hamur/pull/378) ([0b0897a](https://github.com/productdevbook/hamur/commit/0b0897ab042b1e06be7ac7b836577a9c08343e1a))
+  - Move the navigation state, repaint, slots, page prefetch and types out of createNavigator - in [#375](https://github.com/productdevbook/hamur/pull/375) ([7940a13](https://github.com/productdevbook/hamur/commit/7940a134bc941a7fa20d814d90810720670e13c5))
+  - Declare the tasks, dir, site, future and markdown config sections in the schema - in [#374](https://github.com/productdevbook/hamur/pull/374) ([e2a5856](https://github.com/productdevbook/hamur/commit/e2a5856f6e55bda15d8e7bc3c88453b744b63323))
+  - Move the request dispatch and the server start out of the app handler - in [#370](https://github.com/productdevbook/hamur/pull/370) ([cf4bf96](https://github.com/productdevbook/hamur/commit/cf4bf9602922dd64b084a3d1512598993d198fd8))
+  - Move the error page and link clicks out of createNavigator - in [#368](https://github.com/productdevbook/hamur/pull/368) ([ee3ecb0](https://github.com/productdevbook/hamur/commit/ee3ecb0f6135a69fee977af855a16f26aa40fd22))
+  - Declare the preset config sections in the schema - in [#361](https://github.com/productdevbook/hamur/pull/361) ([ecc80d1](https://github.com/productdevbook/hamur/commit/ecc80d1c5829d98077d3ccc3a98cbf860d9304c4))
+  - Move history, swap and asset handling out of createNavigator - in [#363](https://github.com/productdevbook/hamur/pull/363) ([9833d12](https://github.com/productdevbook/hamur/commit/9833d125783754ace3dd2800987bb69ed381a9dc))
+  - Move the form post, responses, tracing, sockets, matching and error answers out of the app handler - in [#362](https://github.com/productdevbook/hamur/pull/362) ([a61b327](https://github.com/productdevbook/hamur/commit/a61b3273fe13e022088958b13e5e774874213016))
+  - Move payload and data loading out of createNavigator - in [#360](https://github.com/productdevbook/hamur/pull/360) ([419009a](https://github.com/productdevbook/hamur/commit/419009aeae0209a78066544c336994b9418c9be8))
+  - Move the document assembly and the loads of createAppHandler into runtime/handler/ - in [#359](https://github.com/productdevbook/hamur/pull/359) ([477daf8](https://github.com/productdevbook/hamur/commit/477daf8da042b3a6d8e52a8669c3c2b27a1215f9))
+  - Declare the react, typescript, serviceWorker, skewProtection and debug config sections once - in [#358](https://github.com/productdevbook/hamur/pull/358) ([d6b5b16](https://github.com/productdevbook/hamur/commit/d6b5b165db3266be4aaaf5bbe1429f10aeccfb24))
+  - Move navigate out of createNavigator - in [#346](https://github.com/productdevbook/hamur/pull/346) ([b49301d](https://github.com/productdevbook/hamur/commit/b49301de4f370854f74580df153673651182eb02))
+  - Declare the devServer, prerender and experimental config sections once - in [#345](https://github.com/productdevbook/hamur/pull/345) ([3a94302](https://github.com/productdevbook/hamur/commit/3a943026792a3ea3560c7bb3d46e2e41bda511c3))
+  - Move the page render of createAppHandler into runtime/handler/render.ts - in [#347](https://github.com/productdevbook/hamur/pull/347) ([275cbf5](https://github.com/productdevbook/hamur/commit/275cbf556602ed2e43b78a79adcfe85d774d6a9c))
+- **@hamur/content**: Write the content and db diagnostic messages once, in their rows - in [#391](https://github.com/productdevbook/hamur/pull/391) ([400e244](https://github.com/productdevbook/hamur/commit/400e2449fa17bc9f3e109bdc9f48bdcaadef4da7))
+- **@hamur/devtools**: Write the devtools and tailwind diagnostic messages once, in their rows - in [#366](https://github.com/productdevbook/hamur/pull/366) ([4f7958e](https://github.com/productdevbook/hamur/commit/4f7958e1c107b73cbf22d71eaf594ec2534a64f6))
+- **@hamur/i18n**: Write the auth build and i18n diagnostic messages once, in their rows - in [#389](https://github.com/productdevbook/hamur/pull/389) ([80897e6](https://github.com/productdevbook/hamur/commit/80897e6335c007ad05872fee8828c4ab8f430bbe))
+
+### 📖 Documentation
+
+- Add the qwik-basic example - in [#353](https://github.com/productdevbook/hamur/pull/353) ([d87b363](https://github.com/productdevbook/hamur/commit/d87b363a9e7349dd220ae10c605dd5b571a7c300))
+
+##### [View changes on GitHub](https://github.com/productdevbook/hamur/compare/v0.0.6...v0.0.7)
+
 ## 0.0.6 (2026-12-12)
 
 <details>

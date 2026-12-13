@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@hamur/adapter-react": "^0.0.6",
-    "hamur": "^0.0.6"
+    "hamur": "^0.0.7"
   },
   "devDependencies": {
     "@tanstack/react-query": "^5.108.4",
