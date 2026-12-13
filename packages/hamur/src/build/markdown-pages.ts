@@ -25,7 +25,7 @@ import { matches } from "./transform-chain.ts"
 import { writeGenerated } from "./server-only-pages.ts"
 import { importPath, namespacePath, realPath } from "./paths.ts"
 import { scanLayeredMarkdownComponents } from "./layers.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const PROSE_FILE = /^Prose([A-Z][A-Za-z\d]*)$/
 const RENDER = join(import.meta.dir, "../markdown/render.ts")
@@ -239,7 +239,7 @@ async function proseFiles(hamur: HamurContext): Promise<{ prose: ComponentEntry[
     if (!MARKDOWN_TAGS.has(tag) || tag === "root" || tag === "span" || tag === "template") {
       throw new ScanError(
         "HAMUR_E1134",
-        `"${tag}" is not a Markdown element; a Markdown component is named in kebab case in Markdown and in PascalCase here (${match[1]}${extname(entry.file)})`,
+        diagnostic("HAMUR_E1134", { tag, match: String(match[1]), extension: extname(entry.file) }),
         { at: shownPath(hamur.options.rootDir, entry.file) },
       )
     }

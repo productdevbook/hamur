@@ -2,6 +2,7 @@ import { readdir, readFile } from "node:fs/promises"
 import { isAbsolute, join, relative, sep } from "node:path"
 import { closing, findCalls, jsxOf, mask, members } from "../build/source-scan.ts"
 import { ScanError } from "./pages.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 /** A task the build knows without importing it. */
 export interface TaskRecord {
@@ -64,19 +65,17 @@ export function readTaskDescription(code: string, shown: string): string | undef
   const open = call.open + 1 + at
   const close = at === -1 || masked[open] !== "{" ? -1 : closing(masked, open)
   if (close === -1 || !/^\s*,?\s*$/.test(masked.slice(close + 1, call.close)))
-    throw new ScanError("HAMUR_E1091", `defineTask needs an object literal`, { at: shown })
+    throw new ScanError("HAMUR_E1091", diagnostic("HAMUR_E1091", {}), { at: shown })
   let description: string | undefined
   for (const part of members(masked, open, close)) {
     const text = masked.slice(part.start, part.end)
-    if (/^\s*\.\.\./.test(text))
-      throw new ScanError("HAMUR_E1092", `the options of defineTask are written out, not spread`, { at: shown })
+    if (/^\s*\.\.\./.test(text)) throw new ScanError("HAMUR_E1092", diagnostic("HAMUR_E1092", {}), { at: shown })
     const key = part.start + text.search(/\S/)
     const field = FIELD.exec(code.slice(key, part.end))
     if ((field?.[1] ?? field?.[3]) !== "description") continue
     const colon = key + field![0].length
     const value = masked[colon] === ":" ? literal(code, masked, colon + 1, part.end) : undefined
-    if (value === undefined)
-      throw new ScanError("HAMUR_E1093", `description must be a string literal; the build reads it`, { at: shown })
+    if (value === undefined) throw new ScanError("HAMUR_E1093", diagnostic("HAMUR_E1093", {}), { at: shown })
     description = value
   }
   return description
@@ -109,11 +108,7 @@ export async function scanTasks({ tasksDir, rootDir }: { tasksDir: string; rootD
     const shown = shownTaskFile(rootDir, file)
     const bad = segments.find((segment) => !TASK_SEGMENT.test(segment))
     if (bad !== undefined)
-      throw new ScanError(
-        "HAMUR_E1094",
-        `a task name segment holds A-Z, a-z, 0-9, _ and - (got ${JSON.stringify(bad)})`,
-        { at: shown },
-      )
+      throw new ScanError("HAMUR_E1094", diagnostic("HAMUR_E1094", { bad: JSON.stringify(bad) }), { at: shown })
     const name = segments.join(":")
     checkTaskPrefix(name, shown)
     const clash = tasks.find((task) => task.name === name)
