@@ -55,7 +55,7 @@ export const cleanup = defineCommand({
   async run({ root, values, config: flags, out }) {
     const given = resolve(root)
     if (!(await stat(given).catch(() => undefined))?.isDirectory())
-      throw new CliError("HAMUR_E0016", "Root directory not found: " + given)
+      throw new CliError("HAMUR_E0016", diagnostic("HAMUR_E0016", { rootDir: given }))
     let rootDir = given
     let dirs: string[]
     let kept: string[]
@@ -69,16 +69,14 @@ export const cleanup = defineCommand({
       buildLogger("hamur").warn(
         diagnostic(
           "HAMUR_W0198",
-          "Config not loaded (" +
-            (error instanceof Error ? error.message : String(error)) +
-            "); cleaning the default directories",
+          diagnostic("HAMUR_W0198", { error: error instanceof Error ? error.message : String(error) }),
         ),
       )
       dirs = DEFAULTS.map((dir) => join(given, dir))
       kept = DEFAULT_KEPT.map((dir) => join(given, dir))
     }
     const realRoot = await realpath(rootDir).catch(() => undefined)
-    if (!realRoot) throw new CliError("HAMUR_E0016", "Root directory not found: " + rootDir)
+    if (!realRoot) throw new CliError("HAMUR_E0016", diagnostic("HAMUR_E0016", { rootDir }))
     const configFile = await configFileOf(given, flags.configFile).catch(() => undefined)
     kept.push(
       ...(configFile ? [configFile] : []),
@@ -93,27 +91,37 @@ export const cleanup = defineCommand({
     if (running)
       throw new CliError(
         "HAMUR_E0186",
-        "Refusing to remove " +
-          shown(buildDir) +
-          ": hamur dev runs there (pid " +
-          running.pid +
-          "); run hamur dev stop",
+        diagnostic("HAMUR_E0186", {
+          dir: shown(buildDir),
+          reason: `hamur dev runs there (pid ${running.pid}); run hamur dev stop`,
+        }),
       )
     const found: Array<{ dir: string; stats: Stats }> = []
     for (const dir of new Set(dirs)) {
-      if (dir === rootDir) throw new CliError("HAMUR_E0186", "Refusing to remove " + dir + ": it is the root directory")
+      if (dir === rootDir)
+        throw new CliError("HAMUR_E0186", diagnostic("HAMUR_E0186", { dir, reason: "it is the root directory" }))
       if (!isInside(rootDir, dir))
-        throw new CliError("HAMUR_E0186", "Refusing to remove " + dir + ": it is outside " + rootDir)
+        throw new CliError("HAMUR_E0186", diagnostic("HAMUR_E0186", { dir, reason: `it is outside ${rootDir}` }))
       const holds = kept.find((path) => path === dir || isInside(dir, path))
-      if (holds) throw new CliError("HAMUR_E0186", "Refusing to remove " + shown(dir) + ": it holds " + shown(holds))
+      if (holds)
+        throw new CliError(
+          "HAMUR_E0186",
+          diagnostic("HAMUR_E0186", { dir: shown(dir), reason: `it holds ${shown(holds)}` }),
+        )
       const stats = await lstat(dir).catch(ignoreMissing)
       if (!stats) continue
       if (stats.isSymbolicLink())
-        throw new CliError("HAMUR_E0186", "Refusing to remove " + shown(dir) + ": it is a symbolic link")
+        throw new CliError(
+          "HAMUR_E0186",
+          diagnostic("HAMUR_E0186", { dir: shown(dir), reason: "it is a symbolic link" }),
+        )
       const real = await realpath(dir).catch(ignoreMissing)
       if (!real) continue
       if (!isInside(realRoot, real))
-        throw new CliError("HAMUR_E0186", "Refusing to remove " + shown(dir) + ": it is outside " + rootDir)
+        throw new CliError(
+          "HAMUR_E0186",
+          diagnostic("HAMUR_E0186", { dir: shown(dir), reason: `it is outside ${rootDir}` }),
+        )
       found.push({ dir, stats })
     }
     const removed = found.filter(({ dir }) => !found.some((other) => isInside(other.dir, dir)))

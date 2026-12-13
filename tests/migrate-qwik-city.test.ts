@@ -68,7 +68,7 @@ test("a Qwik 1 app is refused with the migrate-v2 line before anything is read, 
   const refused = await hamur("migrate", "qwik-city", old)
   expect(refused.code).toBe(1)
   expect(refused.err[0]).toStartWith(
-    `error: HAMUR_E0201 ${old} is a Qwik 1 app (@builder.io/qwik-city); move it to Qwik 2 first with bunx @qwik.dev/core@2.0.0-rc.6 migrate-v2, then run hamur migrate qwik-city again\n`,
+    `error: HAMUR_E0260 ${old} is a Qwik 1 app (@builder.io/qwik-city); move it to Qwik 2 first with bunx @qwik.dev/core@2.0.0-rc.6 migrate-v2, then run hamur migrate qwik-city again\n`,
   )
   expect(await readdir(old)).toEqual(["package.json"])
   const empty = await mkdtemp(join(tmpdir(), "hamur-migrate-qwik-city-empty-"))

@@ -369,11 +369,11 @@ function archiveFailure(file: string, error: unknown): CliError {
   if (!(error instanceof ArchiveError))
     return new CliError(
       "HAMUR_E0093",
-      `Cannot read archive "${file}": ${error instanceof Error ? error.message : String(error)}`,
+      diagnostic("HAMUR_E0093", { file, reason: error instanceof Error ? error.message : String(error) }),
     )
   const { problem, value } = error
   if (problem === "unsafe")
-    return new CliError("HAMUR_E0094", `Archive "${file}" has an unsafe path ${JSON.stringify(value)}`)
+    return new CliError("HAMUR_E0094", diagnostic("HAMUR_E0094", { file, value: JSON.stringify(value) }))
   if (problem === "link")
     return new CliError("HAMUR_E0095", `Archive "${file}" has a symbolic or hard link ${JSON.stringify(value)}`)
   if (problem === "special")
@@ -383,7 +383,7 @@ function archiveFailure(file: string, error: unknown): CliError {
     )
   if (problem === "unpacked") return new CliError("HAMUR_E0097", diagnostic("HAMUR_E0097", { file, value }))
   if (problem === "files") return new CliError("HAMUR_E0098", diagnostic("HAMUR_E0098", { file, value }))
-  return new CliError("HAMUR_E0093", `Cannot read archive "${file}": ${value}`)
+  return new CliError("HAMUR_E0093", diagnostic("HAMUR_E0093", { file, reason: value }))
 }
 
 /** Reads every path of the archive before it writes any, then extracts into a fresh temporary folder and returns it. */
@@ -403,7 +403,7 @@ async function extractArchive(file: string): Promise<string> {
     for (const [name, { body, mode }] of files) {
       const target = join(dir, name)
       if (!target.startsWith(dir + sep))
-        throw new CliError("HAMUR_E0094", `Archive "${file}" has an unsafe path ${JSON.stringify(name)}`)
+        throw new CliError("HAMUR_E0094", diagnostic("HAMUR_E0094", { file, value: JSON.stringify(name) }))
       await mkdir(dirname(target), { recursive: true })
       await Bun.write(target, body)
       await chmod(target, mode || 0o644)
@@ -441,7 +441,7 @@ export const preview = defineCommand({
     if (config.logLevel !== undefined) process.env.HAMUR_LOG_LEVEL = config.logLevel
     const port = values.port === undefined ? undefined : Number(values.port)
     if (port !== undefined && !(Number.isInteger(port) && port >= 0 && port < 65536))
-      throw new CliError("HAMUR_E0101", `Invalid --port: ${values.port}`)
+      throw new CliError("HAMUR_E0101", diagnostic("HAMUR_E0101", { flag: "--port", value: String(values.port) }))
     const open = openPathFlag(values.open)
     const from = values.from
     if (from === undefined) return servePreview(root, values, config, out, port, undefined, open, cpuProf)
