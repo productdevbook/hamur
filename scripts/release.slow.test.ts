@@ -211,6 +211,7 @@ test("the published hamur has no runtime export but still ships the runtime file
       "preload",
       "public-path",
       "refresh",
+      "register-sw",
       "rule-request",
       "server-components",
       "server-islands",
