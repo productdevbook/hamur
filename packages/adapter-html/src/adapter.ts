@@ -11,6 +11,7 @@ export default defineAdapter({
   clientEntry: "@hamur/adapter-html/runtime/client",
   serverEntry: "@hamur/adapter-html/runtime/server",
   islandEntry: "@hamur/adapter-html/runtime/island",
+  islandApp: false,
   islandUses: (source, _file, bindings) =>
     onlyIslandUses(source, { adapter: "@hamur/adapter-html", syntax: "call", bindings }),
   transforms: (ctx) =>

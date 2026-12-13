@@ -7,12 +7,14 @@ import { navigateToHref } from "../app/redirect.ts"
 import { installPreload, type ChunkGraph } from "./preload.ts"
 import type { AdapterIslandEntry, IslandContext } from "../adapter/types.ts"
 import { can, mergeDecisions, noteCall } from "../app/authz.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { stringify } from "../shared/serialize.ts"
 import { createAppContext, type AppContext } from "../app/app.ts"
 import { createHead } from "../app/head.ts"
 import { createState } from "../app/state.ts"
 import { defineIslands } from "./define-islands.ts"
 import { islandContext, swappedIslandContext } from "./island-app.ts"
+import { swapHost } from "./swap-host.ts"
 import {
   adoptIslandChunks,
   hydrateElement,
@@ -679,7 +681,9 @@ test("updateIsland that throws for a swap is one island report, and the failed i
       withApp(async (specifier) =>
         specifier.includes("island-libraries/")
           ? (entry as never)
-          : { default: specifier.endsWith("/swap") ? (given: SwapHost) => void (host = given) : () => {} },
+          : specifier.endsWith("/swap")
+            ? { default: (given: SwapHost) => void (host = given), swapHost }
+            : { default: () => {} },
       ),
     )
     const el = make({ component: "#hamur-chunk/islands/Player", library: "react" })
@@ -904,7 +908,7 @@ async function withChunkFiles(
     const swap = join(dir, "swap.js")
     const entry = join(dir, "entry.js")
     await writeFile(counter, `export default "table counter";\n`)
-    await writeFile(swap, `export default () => {};\n`)
+    await writeFile(swap, `export default () => {};\nexport const swapHost = () => ({});\n`)
     await writeFile(
       entry,
       `export const hydrated = [];\nexport const hydrateIsland = (_el, component) => void hydrated.push(component);\nexport const mountIsland = () => {};\nexport const unmountIsland = () => {};\n`,
@@ -933,11 +937,13 @@ test("an island page imports a chunk its payload's table names by that URL and n
           "#hamur-chunk/swap": swap,
         },
       })
-      startIslands({ libraries: ["react"] })
+      let graphs = 0
+      startIslands({ libraries: ["react"], chunkGraph: async () => void graphs++ })
       make({ component: "#hamur-chunk/islands/Counter", library: "react" })
       await settle()
       expect(hydrated).toEqual(["table counter"])
       expect(requested).toEqual([])
+      expect(graphs).toBe(0)
     }),
   ))
 
@@ -957,13 +963,47 @@ test("an island element the page's table does not name, as a server island's ans
           "#hamur-chunk/swap": swap,
         },
       })
-      startIslands({ libraries: ["react"] })
+      let graphs = 0
+      startIslands({ libraries: ["react"], chunkGraph: async () => void graphs++ })
       make({ component: "#hamur-chunk/islands/Cart", library: "react" })
       await settle()
       expect(hydrated).toEqual(["from /_hamur/0123456789abcdef.js"])
       expect(requested).toEqual(["#hamur-chunk/graph", "/_hamur/0123456789abcdef.js"])
+      expect(graphs).toBe(1)
     }),
   ))
+
+test("before the chunk graph module loads, an island chunk's own import() resolves through the graph file the import map names", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "hamur-island-graph-"))
+  try {
+    const graph = join(dir, "graph.js")
+    await writeFile(graph, `export default { keys: ["islands/Cart"], files: ["0123456789abcdef"] };\n`)
+    await writeFile(join(dir, "0123456789abcdef.js"), `export default "cart";\n`)
+    await writeFile(join(dir, "swap.js"), `export default () => {};\nexport const swapHost = () => ({});\n`)
+    await onIslandPage(async () => {
+      const importer = globalThis.__hamur_import
+      globalThis.__hamur_import = undefined
+      try {
+        islandDocument({ islands: true, islandChunks: { "#hamur-chunk/swap": join(dir, "swap.js") } })
+        const doc = globalThis.document as unknown as Record<string, unknown>
+        doc.querySelectorAll = (selector: string) =>
+          selector === 'script[type="importmap"]'
+            ? [{ textContent: JSON.stringify({ imports: { "#hamur-chunk/graph": graph } }) }]
+            : []
+        let graphs = 0
+        startIslands({ libraries: ["react"], chunkGraph: async () => void graphs++ })
+        expect(await globalThis.__hamur_import!("#hamur-chunk/islands/Cart")).toEqual(
+          expect.objectContaining({ default: "cart" }),
+        )
+        expect(graphs).toBe(0)
+      } finally {
+        globalThis.__hamur_import = importer
+      }
+    })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
 
 test("an island chunk that fails to load is the island's failure: app:error with source island, its server HTML kept, no app:chunkError", () =>
   withChunkFiles(({ swap, entry, hydrated }) =>
@@ -1008,7 +1048,7 @@ const withEntry = (entry: AdapterIslandEntry, swap: (host: SwapHost) => void = (
     specifier.includes("island-libraries/")
       ? (entry as never)
       : specifier.endsWith("/swap")
-        ? { default: swap }
+        ? { default: swap, swapHost }
         : { default: () => {} },
   )
 
@@ -1160,4 +1200,130 @@ test("a swap adopts the new payload's module data, and its islands hydrate once 
       "hydrate #hamur-chunk/islands/Counter at /fr",
     ])
     expect(shown!.modulePayload).toEqual({ i18n: { locale: "fr" } })
+  }))
+
+/**
+ * A chunk loader of a page with `entries` as its libraries' island entries, `swap` as the swap module's default, and the islands'
+ * app from its source, handing each app it makes to `made`; `loads` lists each specifier it was asked for.
+ */
+function spiedLoad(
+  entries: Record<string, AdapterIslandEntry>,
+  { swap = () => {}, made }: { swap?: (host: SwapHost) => void; made?: (app: AppContext) => void } = {},
+) {
+  const loads: string[] = []
+  const load = async (specifier: string): Promise<{ default?: unknown }> => {
+    loads.push(specifier)
+    if (specifier === ISLAND_APP_SPECIFIER) {
+      const real = (await import(ISLAND_APP_FILE)) as typeof import("./island-app.ts")
+      return {
+        ...real,
+        islandContext: (...args: Parameters<typeof real.islandContext>) => {
+          const context = real.islandContext(...args)
+          made?.(context.app)
+          return context
+        },
+      } as never
+    }
+    const library = /island-libraries\/(.+)$/.exec(specifier)?.[1]
+    if (library) return entries[library] as never
+    return specifier.endsWith("/swap") ? ({ default: swap, swapHost } as never) : { default: () => {} }
+  }
+  return { load, loads }
+}
+
+const appLoads = (loads: string[]) => loads.filter((specifier) => specifier === ISLAND_APP_SPECIFIER).length
+
+test("an island of a library that does not read the islands' app hydrates without loading it, and the first island of one that reads it loads it once", () =>
+  onIslandPage(async ({ make, settle }) => {
+    const seen: string[] = []
+    const entry = (library: string): AdapterIslandEntry => ({
+      hydrateIsland: (el, _component, _props, ctx) =>
+        void seen.push(`${library} ${el.getAttribute("uid")}${library === "react" ? ` ${typeof ctx.app.state}` : ""}`),
+      mountIsland: () => {},
+      unmountIsland: () => {},
+    })
+    const { load, loads } = spiedLoad({ html: entry("html"), react: entry("react") })
+    startIslands({ libraries: ["react", "html"], appLibraries: ["react"] }, load)
+    make({ component: "#hamur-chunk/islands/html/Counter", library: "html" })
+    await settle()
+    expect(seen).toEqual(["html i0"])
+    expect(appLoads(loads)).toBe(0)
+    make({ component: "#hamur-chunk/islands/Like", library: "react", uid: "i1" })
+    make({ component: "#hamur-chunk/islands/Other", library: "react", uid: "i2" })
+    await settle()
+    expect(seen).toEqual(["html i0", "react i1 object", "react i2 object"])
+    expect(appLoads(loads)).toBe(1)
+  }))
+
+for (const page of ["an island page", "a fully hydrated page"] as const)
+  test(`on ${page} an island of a library that sets islandApp: false gets the route and baseURL, and an app that throws`, () =>
+    onIslandPage(async ({ make, reports, settle }) => {
+      islandDocument({ islands: true, route: { path: "/post" } })
+      const read: unknown[] = []
+      const html: AdapterIslandEntry = {
+        hydrateIsland: (_el, _component, _props, ctx) => {
+          read.push(ctx.route.path, ctx.baseURL, ctx.idPrefix)
+          try {
+            read.push(ctx.app)
+          } catch (error) {
+            read.push(error)
+          }
+        },
+        mountIsland: () => {},
+        unmountIsland: () => {},
+      }
+      const { load } = spiedLoad({ html })
+      if (page === "an island page") startIslands({ libraries: ["html"], appLibraries: [] }, load)
+      else defineIslands({ app: pageApp(reports), appLibraries: [] }, load)
+      make({ component: "#hamur-chunk/islands/html/Counter", library: "html", uid: "i3" })
+      await settle()
+      expect(read.slice(0, 3)).toEqual([page === "an island page" ? "/post" : "/", "/", "i3"])
+      const error = read[3] as DiagnosticError
+      expect(error).toBeInstanceOf(DiagnosticError)
+      expect(error.code).toBe("HAMUR_E3077")
+      expect(error.text).toBe(
+        "IslandContext.app is not given to html islands: @hamur/adapter-html sets islandApp: false",
+      )
+    }))
+
+test("a swap between two pages of html islands loads no islands' app, and the islands it brings read the new route", () =>
+  onIslandPage(async ({ make, settle }) => {
+    islandDocument({ islands: true, route: { path: "/a" } })
+    const routes: string[] = []
+    let host: SwapHost | undefined
+    const html: AdapterIslandEntry = {
+      hydrateIsland: (_el, _component, _props, ctx) => void routes.push(ctx.route.path),
+      mountIsland: () => {},
+      unmountIsland: () => {},
+    }
+    const { load, loads } = spiedLoad({ html }, { swap: (given) => void (host = given) })
+    startIslands({ libraries: ["html"], appLibraries: [] }, load)
+    make({ component: "#hamur-chunk/islands/html/Counter", library: "html" })
+    await settle()
+    host!.adopt(stringify({ islands: true, route: { path: "/b" } }, "payload"), 0)
+    make({ component: "#hamur-chunk/islands/html/Counter", library: "html", uid: "i1" })
+    await settle()
+    expect(routes).toEqual(["/a", "/b"])
+    expect(appLoads(loads)).toBe(0)
+  }))
+
+test("an island of a library that does not read the islands' app that fails is one island report through app:error, once the app loaded", () =>
+  onIslandPage(async ({ make, reports, settle }) => {
+    const html: AdapterIslandEntry = {
+      hydrateIsland: thrower("hydrate broke"),
+      mountIsland: () => {},
+      unmountIsland: () => {},
+    }
+    const { load, loads } = spiedLoad(
+      { html },
+      { made: (app) => void app.hooks.hook("app:error", (_error, info) => void reports.infos.push(info)) },
+    )
+    startIslands({ libraries: ["html"], appLibraries: [] }, load)
+    const el = make({ component: "#hamur-chunk/islands/html/Broken", library: "html" })
+    el.replaceChildren({ client: true })
+    await settle()
+    expect(reports.infos).toEqual([{ source: "island", island: "html/Broken" }])
+    expect(reports.logged).toEqual(["Island html/Broken failed to hydrate (hydrate broke)"])
+    expect(el.childNodes).toEqual([{ server: true }])
+    expect(appLoads(loads)).toBe(1)
   }))

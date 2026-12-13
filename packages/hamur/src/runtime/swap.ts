@@ -18,6 +18,8 @@ import { parse } from "../shared/serialize.ts"
 import { appGlobal, payloadId } from "../shared/app-id.ts"
 import { serverMarked, type SwapHost } from "./islands.ts"
 
+export { swapHost } from "./swap-host.ts"
+
 /** The key of a swap's history entries: `{ index, x, y }`, the entry's place in the session and its scroll position. */
 export const SWAP_STATE = appGlobal("Swap")
 

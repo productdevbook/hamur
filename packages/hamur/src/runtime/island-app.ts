@@ -9,21 +9,27 @@ import { runAppPlugins, type AppPluginRecord } from "../app/plugin.ts"
 import { setRouteBase } from "../app/route-paths.ts"
 import { createState } from "../app/state.ts"
 import { parse } from "../shared/serialize.ts"
-import { frozen, type IslandPayload, type SharedIslandContext } from "./islands.ts"
+import { islandRoute, type IslandPayload, type SharedIslandContext } from "./islands.ts"
 
 /**
  * The app context and the frozen route every island of the page reads, from the payload's text; the route is the one the server
- * rendered the islands with, so `hash` is `""`. `$fetch` and the route paths take `baseURL` from here.
+ * rendered the islands with, so `hash` is `""`. `$fetch` and the route paths take `baseURL` from here. `sent` is the call count a
+ * swap's request was sent with, when the text came from one.
  */
 export function islandContext(
   text: string | null | undefined,
-  { baseURL = "/", buildAssetsDir, document }: { baseURL?: string; buildAssetsDir?: string; document?: HeadDocument },
+  {
+    baseURL = "/",
+    buildAssetsDir,
+    document,
+    sent,
+  }: { baseURL?: string; buildAssetsDir?: string; document?: HeadDocument; sent?: number },
 ): SharedIslandContext {
   setFetchBaseURL(baseURL)
   setRouteBase(baseURL)
   const payload = (text ? parse(text) : {}) as IslandPayload
   const { authz, ...modulePayload } = payload.modules ?? {}
-  if (authz) mergeDecisions(authz)
+  if (authz) mergeDecisions(authz, sent)
   const app = createAppContext({
     state: createState(payload.state),
     config: {
@@ -33,22 +39,7 @@ export function islandContext(
     head: createHead({ ...(document ? { document } : {}), baseURL }),
     modulePayload,
   })
-  return { app, route: routeOf(payload), baseURL: `${baseURL.replace(/\/+$/, "")}/` }
-}
-
-function routeOf(payload: IslandPayload): ResolvedRoute {
-  return frozen({
-    name: "",
-    path: "/",
-    fullPath: "/",
-    params: {},
-    query: {},
-    search: {},
-    ...payload.route,
-    hash: "",
-    meta: {},
-    matched: [],
-  } as ResolvedRoute)
+  return { app, route: islandRoute(payload), baseURL: `${baseURL.replace(/\/+$/, "")}/` }
 }
 
 /**
@@ -68,7 +59,7 @@ export function swappedIslandContext(
   const held = shared.app.modulePayload
   for (const key of Object.keys(held)) delete held[key]
   Object.assign(held, modulePayload)
-  return { ...shared, route: routeOf(payload) }
+  return { ...shared, route: islandRoute(payload) }
 }
 
 /** Runs the client plugins on the islands' app; a plugin that throws is `app:error` with source `plugin`, and the islands still hydrate. */

@@ -12349,8 +12349,34 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(handle, 'aria-valuenow', '272', 'two ArrowRight')
     await trigger.click()
     await attributeIs(root, 'data-collapsed', 'rail', 'a press on the Trigger')
+    // The first frame that shows the sidebar after the reload, sampled before it is painted.
+    await page.addInitScript(`(() => {
+      const tick = () => {
+        const root = document.querySelector('hamur-island .sidebar')
+        const panel = document.querySelector('hamur-island .sidebar-panel')
+        if (!root || !panel) return requestAnimationFrame(tick)
+        window.__sidebarFirstFrame = {
+          collapsed: root.getAttribute('data-collapsed'),
+          width: Math.round(panel.getBoundingClientRect().width),
+        }
+      }
+      requestAnimationFrame(tick)
+    })()`)
     await page.reload()
     await attributeIs(sidebarOf(page).root, 'data-collapsed', 'rail', 'after a reload')
+    const first = (await page.evaluate('window.__sidebarFirstFrame')) as {
+      collapsed: string | null
+      width: number
+    } | null
+    const settled = Math.round(
+      await sidebarOf(page).panel.evaluate(
+        (el) => (el as HTMLElement).getBoundingClientRect().width,
+      ),
+    )
+    if (!first || first.collapsed !== 'rail' || first.width !== settled)
+      throw new Error(
+        `the first frame after a reload shows ${JSON.stringify(first)}, not the rail at ${settled}px`,
+      )
     await until(
       page,
       () =>
@@ -12363,7 +12389,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await sidebarOf(page).trigger.click()
     await attributeIs(sidebarOf(page).root, 'data-open', '', 'expanding after the reload')
     await page.evaluate(() => localStorage.removeItem('sidebar-persisted-example'))
-    return 'a width of 272 and the rail come back after a reload, from local storage'
+    return 'a width of 272 and the rail come back after a reload, from local storage, the rail already on the first frame'
   },
   async SidebarRailTooltips(page) {
     const { root, trigger } = sidebarOf(page)

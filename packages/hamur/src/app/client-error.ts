@@ -4,6 +4,7 @@ import type { AppErrorSource } from "../shared/client-reports.ts"
 import { logClient } from "./client-log.ts"
 import { isHamurError, toHamurError, toPageError, type ErrorStore, type HamurError } from "./error.ts"
 import type { AppHooks } from "./hooks.ts"
+import { islandRun } from "./island-run.ts"
 
 export interface ClientErrorApp {
   hooks?: Hooks<AppHooks>
@@ -84,41 +85,6 @@ export function reportClientError(
   if (handler) return handler(thrown)
   logRenderFailure(thrown)
   show(app, error)
-}
-
-/** The island call a failure is reported under: the last one the islands runtime made on the element. */
-export type IslandPhase = "hydrate" | "mount" | "update"
-
-interface IslandRun {
-  /** Written back when the island fails: the element's children as the runtime first met it, or as they were just before the last update. */
-  nodes: Node[]
-  phase: IslandPhase
-  unmount?: (el: Element) => void
-  failed?: boolean
-}
-
-const islandRuns = new WeakMap<Element, IslandRun>()
-
-function islandRun(el: Element): IslandRun {
-  let run = islandRuns.get(el)
-  if (!run) islandRuns.set(el, (run = { nodes: [...el.childNodes], phase: "hydrate" }))
-  return run
-}
-
-/**
- * Records the call the runtime is about to make, or is loading for; `unmount` is the `unmountIsland` of the entry that makes it.
- * The first record of an element takes the nodes it holds, and so does each update.
- */
-export function noteIslandCall(el: Element, phase: IslandPhase, unmount?: (el: Element) => void): void {
-  const run = islandRun(el)
-  if (phase === "update") run.nodes = [...el.childNodes]
-  run.phase = phase
-  if (unmount) run.unmount = unmount
-}
-
-/** True once the island of `el` failed: it is neither updated nor started again. */
-export function islandFailed(el: Element): boolean {
-  return islandRuns.get(el)?.failed === true
 }
 
 /** What follows `islands/` in the element's `component` attribute: `Counter`, `vue/Like`. */

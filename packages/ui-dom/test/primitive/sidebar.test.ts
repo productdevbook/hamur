@@ -138,6 +138,70 @@ describe('sidebarPrimitive', () => {
     expect(root.getAttribute('style')).toBe('--sidebar-width: 300px;')
   })
 
+  it('applies a stored `collapsedTo` in the client stage and keeps it in what it stores', () => {
+    document.cookie = `sb=${encodeURIComponent('{"open":false,"collapsedTo":"hidden"}')}; path=/`
+    const { instance, root, panel, trigger } = shell({ storageKey: 'sb' })
+    expect(root.hasAttribute('data-collapsed')).toBe(false)
+    instance.hydrated()
+    expect(root.getAttribute('data-collapsed')).toBe('hidden')
+    expect(panel.getAttribute('inert')).toBe('')
+    trigger.click()
+    trigger.click()
+    expect(decodeURIComponent(document.cookie)).toContain(
+      'sb={"open":false,"collapsedTo":"hidden","width":256}',
+    )
+  })
+
+  it('ignores a malformed stored `collapsedTo` and keeps the other values', () => {
+    document.cookie = `sb=${encodeURIComponent('{"open":false,"collapsedTo":"none"}')}; path=/`
+    const { instance, root, panel } = shell({ storageKey: 'sb', collapsedTo: 'hidden' })
+    instance.hydrated()
+    expect(instance.state.open).toBe(false)
+    expect(root.getAttribute('data-collapsed')).toBe('hidden')
+    expect(panel.getAttribute('inert')).toBe('')
+  })
+
+  it('stores a `collapsedTo` the app changes, over the stored one', () => {
+    document.cookie = `sb=${encodeURIComponent('{"open":false,"collapsedTo":"hidden"}')}; path=/`
+    const { instance, root } = shell({ storageKey: 'sb' })
+    instance.hydrated()
+    expect(root.getAttribute('data-collapsed')).toBe('hidden')
+    instance.update({ drawerQuery: null, storageKey: 'sb', collapsedTo: 'hidden' })
+    instance.update({ drawerQuery: null, storageKey: 'sb', collapsedTo: 'rail' })
+    expect(root.getAttribute('data-collapsed')).toBe('rail')
+    expect(decodeURIComponent(document.cookie)).toContain(
+      'sb={"open":false,"collapsedTo":"rail","width":256}',
+    )
+  })
+
+  it('drops the stored `collapsedTo` when the app changes the prop while the Root is detached', () => {
+    document.cookie = `sb=${encodeURIComponent('{"open":false,"collapsedTo":"rail"}')}; path=/`
+    const instance = create({ drawerQuery: null, storageKey: 'sb', collapsedTo: 'hidden' })
+    const root = mount(instance, 'root', { tag: 'div' })
+    render(instance, 'panel', { tag: 'div' })
+    instance.hydrated()
+    expect(root.element.getAttribute('data-collapsed')).toBe('rail')
+    root.unmount()
+    instance.update({ drawerQuery: null, storageKey: 'sb', collapsedTo: 'rail' })
+    render(instance, 'root', { tag: 'div' })
+    expect(instance.state.storedCollapsedTo).toBe(null)
+  })
+
+  it.each([
+    { name: 'open', options: { open: true } },
+    { name: 'width', options: { width: 300 } },
+  ])('neither stores nor reads the state while $name is controlled', ({ options }) => {
+    document.cookie = `sb=${encodeURIComponent('{"open":false,"width":320}')}; path=/`
+    const { instance, root, trigger, handle } = shell({ storageKey: 'sb', ...options })
+    instance.hydrated()
+    expect(root.hasAttribute('data-open')).toBe(true)
+    expect(root.getAttribute('style')).not.toBe('--sidebar-width: 320px;')
+    document.cookie = 'sb=; max-age=0; path=/'
+    key(handle, { key: 'ArrowRight' })
+    trigger.click()
+    expect(document.cookie).not.toContain('sb=')
+  })
+
   it('toggles on Mod+B and names the shortcut on the trigger', () => {
     const { instance, trigger } = shell()
     expect(trigger.getAttribute('aria-keyshortcuts')).toBe('Control+B')

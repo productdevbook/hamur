@@ -4,7 +4,7 @@
 
 An app's side panel of navigation. On wide screens it sits beside the page and collapses to a rail of icons or hides completely (`collapsedTo`); its edge resizes it by pointer or keyboard; under `drawerQuery` the same Panel is a modal drawer that a swipe, Escape or a link press closes. Mod+B toggles it from anywhere (`shortcut`).
 
-The Nav holds Groups and Menus of items. A `MenuButton` is a link marked `active` for the current page; an item may carry a `MenuBadge`, a `MenuAction`, and a `Submenu` behind a `SubmenuTrigger`, which opens inline when expanded and as a flyout beside the rail. With `storageKey` the state and width survive a reload: in a cookie a server reads with `readSidebarStorage`, or in local storage, applied by an inline script before the first paint.
+The Nav holds Groups and Menus of items. A `MenuButton` is a link marked `active` for the current page; an item may carry a `MenuBadge`, a `MenuAction`, and a `Submenu` behind a `SubmenuTrigger`, which opens inline when expanded and as a flyout beside the rail. With `storageKey` the open state, `collapsedTo` and the width survive a reload: in a cookie a server reads with `readSidebarStorage` and passes as `defaultOpen`, `collapsedTo` and `defaultWidth`, or in local storage, applied by an inline script before the first paint (a web page's server template writes it from `getSidebarPrehydrationScript`). A stored `collapsedTo` replaces the prop's first value until the app changes the prop. Nothing is stored while `open` or `width` is controlled, and a malformed stored value is ignored.
 
 ## Pattern
 

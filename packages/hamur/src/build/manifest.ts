@@ -40,6 +40,8 @@ export interface ManifestOptions {
   pageFile?: (route: RouteRecord) => string
   /** The island files, entries of the build beside `#hamur/islands`. */
   islands?: Array<{ key: string; file: string }>
+  /** The libraries whose islands read the islands' app (`islandAppLibraries`). */
+  islandAppLibraries?: string[]
   /** The registration script, a file entry of the build beside the client entry. */
   registration?: string
   /** The app plugin files that run in the browser before the app mounts. */
@@ -71,6 +73,7 @@ export function createManifest({
   stylesOnly = false,
   pageFile = (route) => route.file,
   islands = [],
+  islandAppLibraries = [],
   registration,
   plugins = [],
   chunkURLs = {},
@@ -187,7 +190,12 @@ export function createManifest({
       chunks[island.key] = assets(chunk)
     }
     if (runtime) named.add(runtime)
-    manifest.islands = { ...(runtime ? { runtime: url(runtime) } : {}), js: [], chunks }
+    manifest.islands = {
+      ...(runtime ? { runtime: url(runtime) } : {}),
+      js: [],
+      chunks,
+      appLibraries: islandAppLibraries,
+    }
   }
   if (registration) {
     const chunk = byEntry.get(realPath(registration))

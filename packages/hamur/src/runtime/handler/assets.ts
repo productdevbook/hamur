@@ -3,7 +3,7 @@ import type { Manifest } from "../../build/context.ts"
 import { type LazyRoute, ROOT_NOT_FOUND_ID } from "../../app/routes.ts"
 import { chunkClosure } from "../chunk-closure.ts"
 import { chunkPrefix } from "../../shared/app-id.ts"
-import { ISLAND_APP_CHUNK } from "../../app/island.ts"
+import { ISLAND_APP_CHUNK, LIBRARY_CHUNKS } from "../../app/island.ts"
 import { importMapText } from "../document.ts"
 
 /** `lost`: the URL matches no page, so the not-found component in the `Outlet` of the chain's last route, or the root one, shows too. `slots`: what the slots render. */
@@ -45,7 +45,8 @@ export function routeAssets(
 
 /**
  * The islands runtime, the app's client plugins it runs, and the chunks an island page rendered, by chunk key; the JS of a
- * `lazy` key waits for its directive, and the islands' app (`island-app`) is preloaded only beside an island that starts at load.
+ * `lazy` key waits for its directive, and the islands' app (`island-app`) is preloaded only beside an island that starts at load
+ * whose library reads it (`islands.appLibraries`).
  */
 export function islandAssets(
   manifest: Manifest,
@@ -55,10 +56,10 @@ export function islandAssets(
 ) {
   const chunks = keys.flatMap((key) => islands.chunks[key] ?? [])
   const eagerKeys = keys.filter((key) => !lazy.includes(key))
-  const eager = [
-    ...eagerKeys,
-    ...(eagerKeys.some((key) => key.startsWith("islands/")) ? [ISLAND_APP_CHUNK] : []),
-  ].flatMap((key) => islands.chunks[key] ?? [])
+  const readsApp = eagerKeys.some(
+    (key) => key.startsWith(LIBRARY_CHUNKS) && islands.appLibraries.includes(key.slice(LIBRARY_CHUNKS.length)),
+  )
+  const eager = [...eagerKeys, ...(readsApp ? [ISLAND_APP_CHUNK] : [])].flatMap((key) => islands.chunks[key] ?? [])
   const { runtime = "" } = islands
   return {
     entry: runtime,

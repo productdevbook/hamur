@@ -1241,3 +1241,9 @@ export function renderFragment(html: string): string {
     return out
   })
 }
+
+/**
+ * The inline script a server template writes as the last child of a `<hamur-sidebar>` with
+ * `storage="local"`: it applies the stored state before the first paint, as the five render it.
+ */
+export { getSidebarPrehydrationScript } from './sidebar-prehydration'

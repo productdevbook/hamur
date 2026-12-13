@@ -56,6 +56,11 @@ export function entryPoints(root: string): EntryPoint[] {
     { name: "hamur/adapter", indexes: ["packages/hamur/src/adapter/index.ts"], page: `${API_DIR}/adapter.md` },
     { name: "hamur/adapter/dev", indexes: ["packages/hamur/src/adapter/dev.ts"], page: `${API_DIR}/adapter.md` },
     { name: "hamur/adapter/build", indexes: ["packages/hamur/src/adapter/build.ts"], page: `${API_DIR}/adapter.md` },
+    {
+      name: "hamur/adapter/server-html",
+      indexes: ["packages/hamur/src/app/server-html.ts"],
+      page: `${API_DIR}/adapter.md`,
+    },
     { name: "hamur/test", indexes: ["packages/hamur/src/test/index.ts"], page: `${API_DIR}/test.md` },
     { name: "hamur/test/preload", indexes: [], page: `${API_DIR}/test.md` },
     { name: "hamur/test/internal", indexes: [], page: `${API_DIR}/test.md` },

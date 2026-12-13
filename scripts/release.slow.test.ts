@@ -159,6 +159,13 @@ test("the published hamur keeps src/test, the scripts hamur/test spawns, and an 
   expect(existsSync(join(dir("adapter-preact"), "src/test"))).toBe(false)
 })
 
+test("the published hamur exports hamur/adapter/server-html, its source and its Node build", () => {
+  const dir = publishDirs.find((path) => basename(path) === "hamur")!
+  const target = manifest("hamur").exports["./adapter/server-html"] as Record<string, string>
+  expect(target.default).toBe("./src/app/server-html.ts")
+  for (const file of Object.values(target)) expect(existsSync(join(dir, file)), file).toBe(true)
+})
+
 test("the published hamur exports transitions.css as a file that exists and holds the presets", () => {
   const dir = publishDirs.find((path) => basename(path) === "hamur")!
   const target = manifest("hamur").exports["./transitions.css"]
@@ -220,6 +227,7 @@ test("the published hamur has no runtime export but still ships the runtime file
       "skew",
       "ssr-mode",
       "start-trigger",
+      "swap-host",
       "swap",
     ].map((name) => `${name}.js`),
   )

@@ -238,6 +238,8 @@ export interface Adapter {
   clientComponent?: { module(component: ClientComponentSource): { contents: string; extension: string } }
   /** The module exporting `hydrateIsland`, `mountIsland`, `unmountIsland` and optionally `updateIsland` (`AdapterIslandEntry`); without it the adapter renders no island page. */
   islandEntry?: string
+  /** Whether the island entry reads `IslandContext.app`; absent means true. `false`: its islands start without the islands' app, and their `ctx.app` throws. */
+  islandApp?: boolean
   /** The module that renders kept units. The client entry imports it with the core's keep-alive feature (statically when `app.keepalive` is on, else when a page asks) and hands it to `installKeepAlive`; the server entry imports it itself. */
   keepAliveOutlet?: string
   /** Whether its `Await` writes a held value (`isHeld`) as its fallback and lets the render end without it; without it the build refuses a `prerender: "shell"` route. */

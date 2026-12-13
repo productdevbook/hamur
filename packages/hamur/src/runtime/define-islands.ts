@@ -1,14 +1,22 @@
 import type { AdapterIslandEntry } from "../adapter/types.ts"
 import type { AppContext } from "../app/app.ts"
-import { islandFailed, noteIslandCall, reportIslandError } from "../app/client-error.ts"
+import { reportIslandError } from "../app/client-error.ts"
 import { logClient } from "../app/client-log.ts"
 import { anchorLike, decideIntercept } from "../app/intercept.ts"
 import { islandHost, islandRouteOf } from "../app/island-host.ts"
 import { ISLAND_ELEMENT, LIBRARY_CHUNKS, SLOT_UID } from "../app/island.ts"
+import { islandFailed, noteIslandCall } from "../app/island-run.ts"
 import { navigateToHref } from "../app/redirect.ts"
 import { chunkPrefix } from "../shared/app-id.ts"
 import { parse } from "../shared/serialize.ts"
-import { frozen, hydrateElement, loadIslandChunk, type LoadIsland, type SharedIslandContext } from "./islands.ts"
+import {
+  contextWithoutApp,
+  frozen,
+  hydrateElement,
+  loadIslandChunk,
+  type LoadIsland,
+  type SharedIslandContext,
+} from "./islands.ts"
 import { cssURL } from "./preload.ts"
 
 export interface DefineIslandsOptions {
@@ -18,6 +26,8 @@ export interface DefineIslandsOptions {
   server?: readonly Element[]
   /** The island libraries with islands in the build; the island entry of one is its own chunk, loaded when its first island starts. */
   libraries?: readonly string[]
+  /** The libraries whose island entry reads `IslandContext.app` (`Adapter.islandApp`); absent means all. An island of any other gets a context whose `app` throws. */
+  appLibraries?: readonly string[]
   baseURL?: string
   buildAssetsDir?: string
 }
@@ -53,17 +63,16 @@ const SERVER_ATTRIBUTES = ["uid", "ssr", SLOT_UID] as const
  * island and props that left the document before any adapter took its nodes, and hydrates them.
  */
 export function defineIslands(
-  { app, baseURL = "/", server = [] }: DefineIslandsOptions,
+  { app, appLibraries, baseURL = "/", server = [] }: DefineIslandsOptions,
   load: LoadIsland = loadIslandChunk,
 ): void {
   if (customElements.get(ISLAND_ELEMENT)) return
   const base = `${baseURL.replace(/\/+$/, "")}/`
   const routeOf = () => islandRouteOf(islandHost()?.route())
-  const contextOf = (): SharedIslandContext => ({
-    app,
-    route: frozen(routeOf()),
-    baseURL: base,
-  })
+  const contextOf = (library: string) => (): SharedIslandContext =>
+    !appLibraries || appLibraries.includes(library)
+      ? { app, route: frozen(routeOf()), baseURL: base }
+      : contextWithoutApp(library, frozen(routeOf()), base)
   const served = routeOf().fullPath
   const spare = [...server]
   const taken = new WeakSet<Element>()
@@ -104,11 +113,13 @@ export function defineIslands(
   const start = (el: Element) => {
     // An element the page made after a navigation holds no server HTML, so it is mounted whatever its directive.
     const fresh = el.getAttribute("ssr") === null
-    const running = hydrateElement(el, entryOf(el), contextOf, load, {
+    const report = (error: unknown) => reportIslandError(app, el, error, { render: true })
+    const running = hydrateElement(el, entryOf(el), contextOf(el.getAttribute("library") ?? ""), load, {
       fresh,
       styles: linkStyles,
       taking: () => taken.add(el),
-    }).catch((error: unknown) => reportIslandError(app, el, error, { render: true }))
+      failed: report,
+    }).catch(report)
     started.set(el, running)
   }
   class HamurIsland extends HTMLElement {
