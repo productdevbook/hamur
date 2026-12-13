@@ -55,11 +55,11 @@ test("an unmatched path under /api answers the JSON 404 unless HTML is preferred
   }
   const json = "application/json; charset=utf-8"
   const page = "text/html; charset=utf-8"
-  for (const headers of [{}, { accept: "*/*" }, { accept: "application/json" }]) {
+  for (const headers of [{}, { accept: "*/*" }, { accept: "application/json" }] as Record<string, string>[]) {
     expect(await answers("/api/nope", headers)).toBe(json)
   }
   expect(await answers("/api/nope", HTML)).toBe(page)
-  for (const headers of [{}, { accept: "*/*" }, HTML]) {
+  for (const headers of [{}, { accept: "*/*" }, HTML] as Record<string, string>[]) {
     expect(await answers("/nope", headers)).toBe(page)
   }
   expect(await answers("/nope", { accept: "application/json" })).toBe(json)

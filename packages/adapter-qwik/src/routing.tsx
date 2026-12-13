@@ -8,6 +8,7 @@ import {
   type QRL,
   type Signal,
   Slot,
+  untrack,
   useComputed$,
   useContext,
   useContextProvider,
@@ -30,7 +31,6 @@ import {
   linkDefaultsOf,
   linkPending,
   linkPrefetchProps,
-  linkState,
   matchesOf,
   navigationBlocker,
   relativeTarget,
@@ -63,7 +63,7 @@ import type { HamurLinkProps, RouteLocation } from "hamur/app"
 import { clientContext, startedClientContext } from "./client-context.ts"
 import { HAMUR_LEVEL, HAMUR_LINK, HAMUR_OUTLET_CONTEXT, HAMUR_QWIK, HAMUR_ROUTER } from "./context.ts"
 import type { QwikRouter } from "./router-api.tsx"
-import { type HamurQwikStore, type StoreNavigation, routeAt, routeValue, treeAt } from "./store.ts"
+import { type HamurQwikStore, type StoreNavigation, linkMatch, routeAt, routeValue, treeAt } from "./store.ts"
 
 export { navigateTo } from "hamur/app"
 export type { QwikRouter } from "./router-api.tsx"
@@ -174,6 +174,18 @@ function detachedHref(to: string | RouteLocation, baseURL: string): string {
 /** The props a generic component takes in JSX: its own, a `key` and its content. */
 type JsxProps<P> = P & { key?: string | number | null; children?: JSXChildren }
 
+/**
+ * The match of `path` on the page's route, kept in `app.links` and read there: a navigation writes only the matches it changes,
+ * so it renders again only those links and not every link on screen.
+ */
+function sharedMatch(app: HamurQwikStore, path: string, route: RouteValue): number {
+  const match = untrack(() => linkMatch(path, route))
+  if (!path.startsWith("/")) return match
+  const links = untrack(() => app.links)
+  if (untrack(() => links[path]) !== match) links[path] = match
+  return links[path]!
+}
+
 const LinkComponent = component$((props: LinkProps) => {
   const ctx = contextOf(useServerData<Context>("hamur"))
   // Qwik waits for a promise a render throws and renders again, so the client has started by then and the reads below are tracked.
@@ -188,15 +200,20 @@ const LinkComponent = component$((props: LinkProps) => {
   ) as Record<string, unknown>
   const baseURL = app?.baseURL ?? ctx.baseURL ?? "/"
   const defaults = linkDefaultsOf(null, app?.link ?? ctx.app.config.link)
-  const route = app ? levelRoute(app, level) : undefined
+  const followsRoute =
+    !!app &&
+    ((props.relative === "route" && typeof props.to === "string") ||
+      untrack(() => levelRoute(app, level) !== app.route))
+  const route = app ? (followsRoute ? levelRoute(app, level) : untrack(() => levelRoute(app, level))) : undefined
   const given = route ? relativeTarget(props.to, route, props.relative) : props.to
   const href = (to: string | RouteLocation) => ("href" in ctx ? ctx.href(to) : detachedHref(to, baseURL))
   const resolved = resolveLinkTarget(ctx.app, given, rest, "href" in ctx ? ctx.href : undefined, props.external)
   const target = href(resolved.to)
-  const { active, exact } = route
-    ? linkState(typeof resolved.to === "string" ? resolved.to : withoutBase(target, baseURL), route)
-    : { active: false, exact: false }
   link.href = target
+  const path = typeof resolved.to === "string" ? resolved.to : withoutBase(target, baseURL)
+  const match = !route ? 0 : followsRoute ? linkMatch(path, route) : sharedMatch(app!, path, route)
+  const active = match > 0
+  const exact = match === 2
   const attributes = linkAttributes({
     href: target,
     external: props.external,

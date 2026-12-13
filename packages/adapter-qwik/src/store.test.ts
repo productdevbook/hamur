@@ -5,7 +5,9 @@ import {
   type StoreTree,
   inRoot,
   keepSlotRoutes,
+  linkMatch,
   navigationOf,
+  refreshLinks,
   routeAt,
   routeValue,
   slotOf,
@@ -187,4 +189,22 @@ test("the navigation store copies pending on every change, so a Qwik app always 
   })
   expect(navigationOf(state)).toEqual({ state: "loading", pending: false })
   expect(seen.read).toBe(true)
+})
+
+test("a navigation writes the match of each known link path that changed and leaves the others", () => {
+  const about = page("/docs/about", {
+    matched: [
+      { name: "docs", path: "/docs" },
+      { name: "docs-about", path: "/docs/about" },
+    ],
+  } as never)
+  const written: string[] = []
+  const links = new Proxy<Record<string, number>>(
+    { "/": 2, "/docs": 0, "/docs/about": 0, "/blog": 0 },
+    { set: (target, key, value) => (written.push(String(key)), (target[String(key)] = value), true) },
+  )
+  refreshLinks({ links, route: about as RouteValue })
+  expect({ ...links }).toEqual({ "/": 0, "/docs": 1, "/docs/about": 2, "/blog": 0 })
+  expect(written.sort()).toEqual(["/", "/docs", "/docs/about"])
+  expect(linkMatch("/docs/about?tab=1", about as RouteValue)).toBe(1)
 })

@@ -68,6 +68,21 @@ browserDescribe("qwik · routing", () => {
     },
   )
 
+  browserTest("a route-relative Link follows the route on screen", target, async (page) => {
+    await page.gotoScriptFree("/")
+    await page.waitForLines(["Home page", "Route: /"])
+    expect(await attribute(page, "#here-link", "href")).toBe("/")
+    await page.click("About")
+    await page.waitForLines(["About page", "Route: /about"], ["Home page"])
+    await page.waitFor(
+      () => attribute(page, "#here-link", "href"),
+      (value) => value === "/about",
+      "the route-relative link's href",
+    )
+    expect(await attribute(page, "#here-link", "aria-current")).toBe("page")
+    expect(page.problems()).toEqual([])
+  })
+
   browserTest("a handler that captured useRouter() navigates through the resumed client", target, async (page) => {
     await page.gotoScriptFree("/")
     await page.waitForLines(["Home page"])

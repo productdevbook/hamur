@@ -1,4 +1,4 @@
-import type { AdapterServerEntry, Payload } from "../adapter/types.ts"
+import type { AdapterServerEntry } from "../adapter/types.ts"
 import type { KeepAliveOption } from "../app/keepalive-key.ts"
 import type { Manifest } from "../build/context.ts"
 import type { HeadInput, RouteRule, SpeculationRules } from "../config/types.ts"
@@ -23,18 +23,7 @@ import type { AppHooks } from "../app/hooks.ts"
 import type { BaseLoaderContext, LoaderContext, LoaderModule, LoaderRoute } from "../app/loader.ts"
 import { fetchDependency } from "../app/fetch-dependency.ts"
 export { fetchDependency }
-import {
-  assertNotSelf,
-  assertSameOrigin,
-  isRedirect,
-  isRewrite,
-  MAX_REWRITES,
-  resolveRedirect,
-  rewriteAppPath,
-  rewriteLoopError,
-  type HamurRedirect,
-  type HamurRewrite,
-} from "../app/redirect.ts"
+import { assertNotSelf, assertSameOrigin, resolveRedirect, type HamurRedirect } from "../app/redirect.ts"
 import { createHref } from "../app/location.ts"
 import type { MiddlewareRecord } from "../app/middleware.ts"
 import type { RouteContext } from "../app/route-context.ts"
@@ -45,16 +34,9 @@ import { createAsyncData } from "../app/async-data.ts"
 import { createState } from "../app/state.ts"
 import { startPreviewMode } from "../app/preview.ts"
 import { MalformedPathError } from "../router/index.ts"
-import {
-  currentRequestContext,
-  noteNoContext,
-  sharedRequestContext,
-  type NoContextReason,
-  type RequestStore,
-} from "../server/context.ts"
+import type { RequestStore } from "../server/context.ts"
 import { once } from "../server/in-flight.ts"
 import { taintCheck } from "../server/taint.ts"
-import { healthResponse, isDraining } from "../server/health.ts"
 import {
   createEvent,
   eventInternals,
@@ -65,74 +47,22 @@ import {
   type EventTelemetry,
   type RequestIPOptions,
 } from "../server/event.ts"
-import {
-  freezeRuntimeConfig,
-  setServerRuntimeConfig,
-  tenantRequestHost,
-  useRuntimeConfig,
-  type ServerRuntimeConfig,
-} from "../server/config.ts"
-import { configureAppKey, DEV_KEY_ENV } from "../server/crypto/app-key.ts"
+import { freezeRuntimeConfig, tenantRequestHost, useRuntimeConfig, type ServerRuntimeConfig } from "../server/config.ts"
 import { createPayloadSecretCheck } from "../shared/payload-secrets.ts"
 import { DEFAULT_APP_ID, graphSpecifier, scopedApp } from "../shared/app-id.ts"
-import { resolveRuntimeConfig, stringEnv } from "./config.ts"
-import { rereadEnv } from "./env.ts"
+import { stringEnv } from "./config.ts"
 import { siteHeadInput } from "../app/head-defaults.ts"
-import { MANIFEST_FILE, MANIFEST_TYPE, manifestBody, type WebAppManifest } from "../shared/manifest.ts"
-import {
-  bindSite,
-  payloadSite,
-  resolveSite,
-  siteBase,
-  siteOfConfig,
-  tenantSites,
-  type SiteBase,
-  type SiteConfig,
-} from "../shared/site.ts"
+import type { WebAppManifest } from "../shared/manifest.ts"
+import { payloadSite, siteBase, siteOfConfig, type SiteBase, type SiteConfig } from "../shared/site.ts"
 import type { ErrorPhase } from "../server/error-context.ts"
-import { createSinkSwitch } from "../log/sink.ts"
-import {
-  createConsoleSink,
-  createLogger,
-  createRedactor,
-  formatRecord,
-  readLogEnv,
-  useColor,
-  type LogFormat,
-  type LogLevel,
-  type LogSink,
-  type LogSinkFactory,
-} from "../log/index.ts"
-import { DEFAULT_REQUEST_ID_HEADER, callerOf, peekRequestId } from "../server/telemetry/request-id.ts"
-import {
-  createRequestLog,
-  resolveRequestLog,
-  type RequestLog,
-  type RequestLogSetting,
-} from "../server/telemetry/request-log.ts"
-import { createOtlpExporter, OTLP_ENV } from "../server/telemetry/otlp.ts"
-import { createBatchProcessor, FLUSH_INTERVAL } from "../server/telemetry/processor.ts"
-import {
-  enableTracing,
-  inSpan,
-  isStreamBody,
-  startTrace,
-  tracingOptions,
-  type AsyncContext,
-  createResource,
-  type ResourceInfo,
-  type SpanExporter,
-  type TraceState,
-  type Tracer,
-  type TracingSetting,
-} from "../server/telemetry/trace.ts"
-import { addServerTiming, resolveServerTiming, startServerTiming } from "../server/telemetry/server-timing.ts"
+import type { LogFormat, LogLevel, LogSinkFactory } from "../log/index.ts"
+import { DEFAULT_REQUEST_ID_HEADER, callerOf } from "../server/telemetry/request-id.ts"
+import type { RequestLogSetting } from "../server/telemetry/request-log.ts"
+import type { AsyncContext, ResourceInfo, SpanExporter, TracingSetting } from "../server/telemetry/trace.ts"
 import type { createClientReports, ClientReports, ClientReportsSetting } from "../server/telemetry/client-reports.ts"
 import type { createOtlpLogSink, OtlpLogsOptions } from "../server/telemetry/otlp-logs.ts"
-import type { createServerMetrics, MetricExporter, MetricsSetting, ServerMetrics } from "../server/telemetry/metrics.ts"
+import type { createServerMetrics, MetricsSetting } from "../server/telemetry/metrics.ts"
 import {
-  calledNoStore,
-  withBypassStatus,
   invalidateCachedHandler,
   isCacheFork,
   setCacheConfig,
@@ -141,196 +71,121 @@ import {
   type CacheConfig,
   type CacheSeed,
 } from "../server/cache.ts"
-import { implicitTags } from "../server/cache-tag.ts"
-import { answerCors, corsHeaders, corsPlan } from "../server/cors.ts"
-import { requestNonce } from "../server/csp.ts"
 import type { CrossOrigin } from "../shared/csp.ts"
 import type { PubsubConfig, ResolvedCsp } from "../config/types.ts"
 import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "./csp.ts"
-import { originCheck as checkOrigin, SAFE_METHODS } from "../server/origin.ts"
 import { setAppRouteRules } from "../server/route-rules.ts"
 import { createFileAccess, setFileAccess } from "../server/file-access.ts"
-import { createFetch, markNetworkAnswer, setAppFetch, setFetchCache } from "../server/fetch.ts"
-import { hasFetchRecord, setFetchLog, type FetchLogOptions } from "../server/fetch-log.ts"
+import { createFetch, setAppFetch, setFetchCache } from "../server/fetch.ts"
+import { setFetchLog, type FetchLogOptions } from "../server/fetch-log.ts"
 import { cacheFetch } from "../server/fetch-cache.ts"
 import "../server/app-side.ts"
 import { createForwardedCookies, type ForwardedCookies } from "../server/cookie.ts"
-import { isDraftRequest, readDraftMode } from "../server/draft.ts"
-import { runHandler, toResponse } from "../server/handler.ts"
-import type { HamurServer, ServerHooks } from "../server/plugin.ts"
+import { isDraftRequest } from "../server/draft.ts"
+import type { ServerHooks } from "../server/plugin.ts"
 import { disposeStorage } from "../server/storage/index.ts"
-import { maintenanceAnswer, setMaintenanceStorage } from "../server/maintenance.ts"
+import { setMaintenanceStorage } from "../server/maintenance.ts"
 import { closeTasks, setTasks, type TaskEntry, type TaskQueueOptions } from "../server/task.ts"
-import { closeAfterTasks, holdAfterWork } from "../server/after.ts"
+import { closeAfterTasks } from "../server/after.ts"
 import { createCronEndpoint, type CronEndpointOptions } from "../server/cron-endpoint.ts"
 import { createTaskEndpoint, type TaskEndpointOptions } from "../server/task-endpoint.ts"
-import { createRevalidateEndpoint, revalidateToken, type RevalidateOptions } from "../server/revalidate-endpoint.ts"
-import { limitByRule } from "../server/rate-limit.ts"
-import { armDeadline, withinDeadline } from "../server/deadline.ts"
+import { createRevalidateEndpoint, type RevalidateOptions } from "../server/revalidate-endpoint.ts"
 import { getRequestURL } from "../server/utils.ts"
-import { serverComponentNameOf, type ServerComponentTable } from "./server-components.ts"
-import { sealServerIslandProps, serverIslandNameOf, type ServerIslandTable } from "./server-islands.ts"
+import type { ServerComponentTable } from "./server-components.ts"
+import { sealServerIslandProps, type ServerIslandTable } from "./server-islands.ts"
 import { skewAnswer } from "./skew.ts"
 import { beginServerIslands } from "../app/server-island.ts"
-import { CDN_CACHE_HEADERS, type ShellTable } from "../shared/shells.ts"
-import { createServerRouter, loadHandler, type LazyServerMiddleware, type LazyServerRoute } from "../server/routes.ts"
+import type { ShellTable } from "../shared/shells.ts"
+import { createServerRouter, type LazyServerMiddleware, type LazyServerRoute } from "../server/routes.ts"
 import type { McpMetadata } from "../server/mcp/metadata.ts"
 import {
   appRules,
-  cachesAnswers,
   createAccessRules,
   createRouteRules,
   matchAppRule,
-  rewriteQuery,
-  ruleRedirect,
-  ruleRewrite,
-  ruleTarget,
-  type RouteRuleMatch,
   type RouteRuleTable,
 } from "../shared/route-rules.ts"
 import { memoImport } from "../shared/memo-import.ts"
 import type { FixedParamsTable } from "../shared/fixed-params.ts"
-import { redirectKey, type ListedRedirect } from "../shared/redirects.ts"
-import { ruleRequest } from "./rule-request.ts"
-import { isWarmup } from "../shared/warmup.ts"
+import type { ListedRedirect } from "../shared/redirects.ts"
 import {
   addServerIslands,
-  carryMarks,
-  entriesAsk,
-  hasNonce,
-  isMarkedNotFound,
   isPrerender,
   isPrerenderServer,
-  markedErrorPage,
-  markedRedirectPage,
   markMiddlewareRedirect,
   sharedPrerenderRun,
 } from "../shared/prerender.ts"
 import type { DeferredWrite } from "../shared/serialize.ts"
 import type { StaticOptions } from "../shared/static.ts"
-import { staticStep, type StaticContext } from "./handler/static.ts"
-import { accessStep, type AccessContext } from "./handler/access.ts"
+import type { StaticContext } from "./handler/static.ts"
+import type { AccessContext } from "./handler/access.ts"
 import type { ShellContext } from "./handler/shell.ts"
-import { cdnCacheControl, keptFromCdn, withCdnTags, type CdnContext } from "./handler/cdn.ts"
-import { serverComponentRoute, serverIslandRoute, type ServerComponentContext } from "./handler/server-component.ts"
-import { errorResponse, type ErrorPageContext } from "./handler/error-page.ts"
-import {
-  redirectPageResponse,
-  renderIsolated,
-  standaloneResponse,
-  type StandaloneContext,
-} from "./handler/standalone.ts"
+import type { CdnContext } from "./handler/cdn.ts"
+import type { ServerComponentContext } from "./handler/server-component.ts"
+import type { ErrorPageContext } from "./handler/error-page.ts"
+import { renderIsolated, standaloneResponse, type StandaloneContext } from "./handler/standalone.ts"
 import { pageResponse, resolveScripts, type FormPost, type PageRenderContext } from "./handler/render.ts"
+import { documentMode, documentPolicy, documentTags, respond, type DocumentContext } from "./handler/document.ts"
+import { loadFileOf, loaderChain, loadersOf, type LoadersContext } from "./handler/loaders.ts"
+import { routeHandler, type ServerFunctionContext } from "./handler/server-function.ts"
+import { pageCache, routeCache, type CacheContext, type CachedHandler } from "./handler/cache.ts"
+import type { FormContext } from "./handler/form.ts"
 import {
-  documentMode,
-  documentPolicy,
-  documentTags,
-  NOINDEX_VALUE,
-  respond,
-  responseHooks,
-  type DocumentContext,
-} from "./handler/document.ts"
-import { entriesAnswer, loadFileOf, loaderChain, loadersOf, type LoadersContext } from "./handler/loaders.ts"
-import {
-  failInProcess,
-  functionReply,
-  routeHandler,
-  serverFunction,
-  type ServerFunctionContext,
-} from "./handler/server-function.ts"
-import {
-  answersPerCaller,
-  askedPath,
-  keptInFunction,
-  noteBypass,
-  pageCache,
-  routeCache,
-  routeName,
-  withSeedTags,
-  type CacheContext,
-  type CachedHandler,
-} from "./handler/cache.ts"
-import { post, type FormContext } from "./handler/form.ts"
-import {
-  actionCallOf,
-  allowedMethods,
   answersPage,
-  concretePageExists,
   findRoute,
   functionIdOf,
-  functionLabelOf,
-  lowerCased,
   matchRoute,
-  matchServerRoute,
-  pageMayAnswer,
   pageRouteOf,
   routeOf,
-  runsCode,
   serverPrefixesOf,
-  withoutTrailingSlash,
-  withTrailingSlash,
   type MatchContext,
 } from "./handler/match.ts"
+import { fallbackTarget, ruleHeaders, withHeaders, type Platform, type ResponseContext } from "./handler/response.ts"
 import {
-  afterSent,
-  fallbackTarget,
-  mergedVary,
-  prettyJson,
-  proxy,
-  ruleHeaders,
-  timedBody,
-  varyAccept,
-  withAddedHeaders,
-  withETag,
-  withHeaders,
-  withNoStore,
-  withoutBodyForHead,
-  withSecurityHeaders,
-  withSessionHeaderUse,
-  type Platform,
-  type ResponseContext,
-} from "./handler/response.ts"
-import {
-  endRequestSpan,
   notFailedByRedirect,
   sampledTrace,
   timed,
   tracedLoaders,
   tracedMiddleware,
-  withServerTiming,
   type TracingContext,
 } from "./handler/tracing.ts"
 import {
   callErrorHook,
-  failed,
-  FALL_THROUGH,
   leftOut,
   maskedValue,
   maskRendered,
   normalizeError,
   rendered,
   report,
-  withSessionsWritten,
   type ErrorsContext,
 } from "./handler/errors.ts"
 import { socketOptions, socketRoute, type SocketsContext } from "./handler/sockets.ts"
-import { rerouteInput } from "../shared/reroute.ts"
-import { rewriteTarget, setLinkProtocols, stripBase, type TrailingSlash } from "../shared/url.ts"
+import { dispatch, renderPage, type DispatchContext, type PageAsk } from "./handler/dispatch.ts"
+import {
+  createServerLog,
+  inPlugin,
+  ready,
+  setPayloadSite,
+  setup,
+  startPlugins,
+  startSetup,
+  type SetupContext,
+  type WriteLine,
+} from "./handler/setup.ts"
+import { setLinkProtocols, stripBase, type TrailingSlash } from "../shared/url.ts"
 import { SECURITY_HEADERS } from "../config/defaults.ts"
-import { errorChain, renderChain, requestSteps, runRequestList, type ServerRootEntry } from "./server-root.ts"
-import { defaultPipeline, notFound, pages, pipeline } from "../pipeline/index.ts"
-import { bindSteps, composedStages, type PipelineFetch, type StageName } from "../pipeline/stages.ts"
+import { errorChain, renderChain, requestSteps, type ServerRootEntry } from "./server-root.ts"
+import { defaultPipeline } from "../pipeline/index.ts"
+import { composedStages, type PipelineFetch, type StageName } from "../pipeline/stages.ts"
 import { pathSegment } from "../app/route-manifest.ts"
 import { buildIdOf } from "./build-id.ts"
 import { chunkClosure } from "./chunk-closure.ts"
-import { BUILD_HEADER } from "../app/app-update.ts"
-import { payloadDecisions, withPrincipal } from "../server/authz/expose.ts"
+import { payloadDecisions } from "../server/authz/expose.ts"
 import type { AuthzDecisions } from "../shared/authz.ts"
 import {
   pinManifest,
   relocateManifest,
   startBaseURL,
-  startOrigin,
   startPublicPath,
   withFilesOrigin,
   withHeadBase,
@@ -341,7 +196,7 @@ import { publicPathOf, withOrigin } from "../shared/public-url.ts"
 import { minifyHtml } from "../shared/minify-html.ts"
 import { parseDocumentTemplate, type DocumentTemplate } from "../shared/document-template.ts"
 import { HTML_LIMITED_BOTS } from "../shared/bots.ts"
-import { setFunctionFailure, type ServerFunctionEntry } from "./function.ts"
+import type { ServerFunctionEntry } from "./function.ts"
 import {
   MAX_SYNCED_KEYS,
   MAX_SYNCED_SUBSCRIPTIONS,
@@ -351,9 +206,9 @@ import {
   syncedStore,
   type SyncedStore,
 } from "../server/synced-state.ts"
-import { upgradeSocket, type WebSocketHooks, type WebSocketOptions } from "../server/websocket.ts"
+import type { WebSocketHooks, WebSocketOptions } from "../server/websocket.ts"
 import type { SsrMode } from "./ssr-mode.ts"
-import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import {
   type RootElement,
   type TeleportElement,
@@ -386,8 +241,6 @@ export interface RenderPageOptions {
   address?: string
 }
 
-/** The stages `renderPage` runs, the `pages()` stage alone, ending in `notFound()`. */
-const PAGES_ALONE = pipeline(pages(), notFound())
 const PAGE_STAGES: ReadonlySet<StageName> = new Set(["pages", "notFound"])
 /** The 404s the handler makes for a path no page matches: an answer nothing threw, so `renderPage` gives no `error` for them. */
 const unmatched = new WeakSet<object>()
@@ -629,106 +482,7 @@ export interface AppHandlerOptions {
   mcpMetadata?: McpMetadata
 }
 
-export type WriteLine = (level: LogLevel, line: string) => void
-
-type Env = Record<string, string | undefined>
-
-/** What a pipeline without `routeRules()` skips; cache, `swr`, `isr`, `ssr` and the other rules are still read by the stages that use them. */
-const ROUTE_RULES_IGNORED =
-  "redirects, rewrites, proxies, CORS, rate limits, body limits, timeouts and headers from route rules are ignored"
-const LOG_ENV = [
-  "HAMUR_LOG_LEVEL",
-  "HAMUR_LOG_FORMAT",
-  "HAMUR_REQUEST_LOG",
-  "HAMUR_TRACING",
-  "HAMUR_SERVER_TIMING",
-  "HAMUR_METRICS_TOKEN",
-  ...OTLP_ENV,
-]
-
-function logEnvOf(source: unknown): Env {
-  const env: Env = {}
-  if (typeof source !== "object" || source === null) return env
-  for (const name of LOG_ENV) {
-    const value = (source as Record<string, unknown>)[name]
-    if (typeof value === "string") env[name] = value
-  }
-  return env
-}
-
-type RuntimeProcess = { env?: Env; stdout?: { isTTY?: boolean }; stderr?: { isTTY?: boolean } }
-
-/** The server logger and its default sink, configured from the env once (at start, or at the first request on cloudflare). */
-function createServerLog(
-  server: NonNullable<AppHandlerOptions["server"]>,
-  options: {
-    dev: boolean
-    runtime: string
-    lifetime: "process" | "request"
-    baseURL: string
-    writeLine?: WriteLine
-    logSink?: { factory: LogSinkFactory; src: string }
-  },
-) {
-  const proc = (globalThis as unknown as { process?: RuntimeProcess }).process
-  let format: LogFormat | false = false
-  let color = { out: false, err: false }
-  const consoleSinks: Partial<Record<LogFormat, LogSink>> = {}
-  const toStderr = (level: LogLevel) => level === "warn" || level === "error" || level === "fatal"
-  const sink: LogSink = {
-    write(record) {
-      if (format === false) return
-      if (options.writeLine)
-        return options.writeLine(
-          record.level,
-          formatRecord(record, format, toStderr(record.level) ? color.err : color.out),
-        )
-      ;(consoleSinks[format] ??= createConsoleSink(format, color, options.runtime === "cloudflare")).write(record)
-    },
-  }
-  const route = createSinkSwitch(() => sink)
-  let customMade = false
-  const logger = createLogger({ level: server.logLevel ?? "info", sink: route.sink, redact: server.logRedact })
-  const own = createLogger({ level: server.logLevel ?? "info", sink: route.sink, bindings: { name: "hamur" } })
-  const redactor = createRedactor(server.logRedact)
-  const log = {
-    logger,
-    hamur: logger.child({ name: "hamur" }),
-    /** Writes to the default sink only, for the failures of a log sink that must not be queued again. */
-    own,
-    requestLog: undefined as RequestLog | undefined,
-    /** The names of `LOG_ENV` as `configure` read them. */
-    env: {} as Env,
-    /** Set by a record on a preset that flushes after each request. */
-    dirty: false,
-    /** Cloudflare's vars arrive with the first request's `env`. */
-    pending: options.runtime === "cloudflare",
-    configure(source: unknown) {
-      log.pending = false
-      const env = logEnvOf(source)
-      log.env = env
-      const read = readLogEnv(env)
-      logger.setLevel(read.level ?? server.logLevel ?? "info")
-      own.setLevel(logger.level)
-      format = read.format !== undefined ? read.format : (server.logFormat ?? (options.dev ? "pretty" : "json"))
-      const processEnv = proc?.env ?? {}
-      color = { out: useColor(proc?.stdout?.isTTY, processEnv), err: useColor(proc?.stderr?.isTTY, processEnv) }
-      if (options.logSink && !customMade) {
-        customMade = true
-        const { factory, src } = options.logSink
-        if (typeof factory !== "function")
-          throw new DiagnosticError("HAMUR_E1297", `${src} must default-export defineLogSink(…)`)
-        route.set(factory({ level: logger.level, format, defaultSink: format === false ? undefined : sink }))
-      }
-      const requestLog = resolveRequestLog(server.requestLog ?? options.dev, env.HAMUR_REQUEST_LOG)
-      log.requestLog = requestLog ? createRequestLog(requestLog, redactor, options.baseURL) : undefined
-      for (const warning of read.warnings) log.hamur.warn(warning)
-    },
-  }
-  if (options.lifetime === "request") logger.addSink({ write: () => void (log.dirty = true) })
-  if (!log.pending) log.configure(proc?.env)
-  return log
-}
+export type { WriteLine }
 
 export interface GraphQLEndpoint {
   path: string
@@ -881,8 +635,6 @@ export function createAppHandler({
   /** The cron and revalidation answers keep their own `cache-control: no-store`: a route rule must not let a CDN answer the next call. */
   const noStoreAnswers = new WeakSet<HamurEvent>()
   const revalidate = server.revalidate ? createRevalidateEndpoint(server.revalidate) : undefined
-  let revalidateSecret: string | undefined
-  let revalidateEnv: unknown
   const devTasks = taskEndpointOptions?.dev !== undefined
   const maintenance = server.maintenance || undefined
   if (maintenance) setMaintenanceStorage(maintenance.storage)
@@ -908,142 +660,87 @@ export function createAppHandler({
     requestIdHeader: server.requestIdHeader ?? DEFAULT_REQUEST_ID_HEADER,
     report: (...args) => report(errorsContext, ...args),
   }
-  let resolvedConfig =
-    startup === "request" && lifetime === "request" && !envAtLoad
-      ? undefined
-      : (freezeRuntimeConfig(runtimeConfig) as ServerRuntimeConfig)
-  setServerRuntimeConfig(resolvedConfig, runtime.name)
-  /** The site resolved with the run-time env, tied to `resolvedConfig` so `useSiteConfig(event)` finds it. */
-  let resolvedSite: SiteConfig | undefined
-  function resolveSiteFrom(source: Record<string, string | undefined>): void {
-    resolvedSite = resolveSite(siteDefaults, source, runtime.name)
-    bindSite(resolvedConfig!, resolvedSite, tenantSites(resolvedSite, siteDefaults.tenants))
+  const prerenderServer = isPrerenderServer()
+  const contextOn = server.asyncContext ?? true
+  const setupContext: SetupContext = {
+    dev,
+    baseURL,
+    runtime,
+    lifetime,
+    server,
+    hooks,
+    config,
+    siteDefaults,
+    siteEnv,
+    configOrigin,
+    runtimeDefaults,
+    asyncContext,
+    resourceInfo,
+    spanExporters,
+    createMetrics,
+    createLogOtlp,
+    serverRoot,
+    routes,
+    files,
+    assetsBinding,
+    routeRules,
+    redirects,
+    serverMiddleware,
+    serverFunctions,
+    openapi,
+    webManifest,
+    graphql,
+    cronEndpoint,
+    synced,
+    log,
+    prerenderServer,
+    contextOn,
+    noContext: contextOn ? "missing" : "off",
+    get appConfigs() {
+      return appConfigs
+    },
+    get steps() {
+      return steps
+    },
+    get appStages() {
+      return appStages
+    },
+    get serverRoutes() {
+      return serverRoutes
+    },
+    get reports() {
+      return reports
+    },
+    startPlugins: once(() => startPlugins(setupContext)),
+    runtimeConfig,
+    resolvedConfig:
+      startup === "request" && lifetime === "request" && !envAtLoad
+        ? undefined
+        : (freezeRuntimeConfig(runtimeConfig) as ServerRuntimeConfig),
+    resolvedSite: undefined,
+    appKeyRead: false,
+    publicOrigin: undefined,
+    originRead: false,
+    requestContext: undefined,
+    tracer: undefined,
+    serverTiming: false,
+    metrics: undefined,
+    logOtlp: false,
+    revalidateEnv: undefined,
+    revalidateSecret: undefined,
+    startFailure: undefined,
+    pluginsRunning: false,
+    pluginsDone: false,
   }
+  startSetup(setupContext)
   /** The request's site, the tenant its host names or the base. */
   const siteOf = (event: HamurEvent): SiteConfig | undefined =>
-    resolvedSite && siteOfConfig(resolvedConfig!, () => tenantRequestHost(event))
+    setupContext.resolvedSite && siteOfConfig(setupContext.resolvedConfig!, () => tenantRequestHost(event))
   /** A tenant's request never takes a prerendered file, payload or `isr` seed, which the build rendered with the base site. */
-  const forTenant = (event: HamurEvent): boolean => siteOf(event) !== resolvedSite
-  if (resolvedConfig) resolveSiteFrom(stringEnv(siteEnv ?? globalThis.process?.env))
-  /** `HAMUR_KEY` is read at start; on cloudflare from the first request's env, as the runtime config is. */
-  let appKeyRead = false
-  function readAppKey(env?: unknown): void {
-    const source =
-      runtime.name === "cloudflare" && typeof env === "object" && env !== null ? env : globalThis.process?.env
-    const { HAMUR_KEY: value, [DEV_KEY_ENV]: devKey } = (source ?? {}) as Record<string, unknown>
-    configureAppKey(typeof value === "string" ? value : undefined, {
-      dev,
-      devKey: typeof devKey === "string" ? devKey : undefined,
-      warn: (message) => log.hamur.warn(diagnostic("HAMUR_W2008", message)),
-    })
-    appKeyRead = true
-  }
-  if (runtime.name !== "cloudflare") readAppKey()
-  /** The public origin, read once at start; on cloudflare from the first request's env. */
-  let publicOrigin: string | undefined
-  let originRead = false
-  function readOrigin(env?: unknown): void {
-    const platform = runtime.name === "cloudflare" && typeof env === "object" && env !== null
-    publicOrigin = startOrigin(configOrigin, stringEnv(platform ? env : (siteEnv ?? globalThis.process?.env)))
-    originRead = runtime.name !== "cloudflare" || platform
-  }
-  if (runtime.name !== "cloudflare") readOrigin()
+  const forTenant = (event: HamurEvent): boolean => siteOf(event) !== setupContext.resolvedSite
   /** The payload carries the public origin, so `useRequestURL()` in the browser agrees with the server. */
-  const originField = () => (publicOrigin ? { origin: publicOrigin } : {})
+  const originField = () => (setupContext.publicOrigin ? { origin: setupContext.publicOrigin } : {})
 
-  /** Resolved once; on cloudflare from the first request's env, on vercel and netlify from the process env. */
-  function resolveConfig(env?: unknown): ServerRuntimeConfig {
-    if (resolvedConfig) return resolvedConfig
-    const platform = runtime.name === "cloudflare" && typeof env === "object" && env !== null
-    const source = stringEnv(platform ? env : globalThis.process?.env)
-    if (platform && runtimeDefaults) {
-      rereadEnv({ ...stringEnv(globalThis.process?.env), ...source })
-      runtimeConfig = resolveRuntimeConfig(runtimeDefaults)
-    }
-    resolvedConfig = freezeRuntimeConfig({ public: {}, ...runtimeConfig }) as ServerRuntimeConfig
-    config.public = appConfigs.public = resolvedConfig.public as Record<string, unknown>
-    resolveSiteFrom(source)
-    setPayloadSite(resolvedSite!)
-    setServerRuntimeConfig(resolvedConfig, runtime.name)
-    return resolvedConfig
-  }
-  let tracer: Tracer | undefined
-  let requestContext: AsyncContext<RequestStore> | undefined
-  const contextOn = server.asyncContext ?? true
-  let serverTiming = false
-  let metrics: ServerMetrics | undefined
-  const prerenderServer = isPrerenderServer()
-
-  const noContext: NoContextReason = contextOn ? "missing" : "off"
-
-  /** The module's request context, shared by every handler, made when it is first needed. */
-  function setupContext(): void {
-    requestContext ??= asyncContext && sharedRequestContext(asyncContext)
-    if (!requestContext) noteNoContext(noContext)
-  }
-  if (contextOn) setupContext()
-  else noteNoContext(noContext)
-  /** Runs `fn` outside any request, so what it starts never sees one request's event or trace. */
-  const detach = <R>(fn: () => R): R => (requestContext ? requestContext.run(undefined as never, fn) : fn())
-
-  /** Set up once with the env; off, nothing of it exists, and the build-time server never traces. */
-  function setupTracing(): void {
-    const options = prerenderServer ? undefined : tracingOptions(server.tracing, log.env.HAMUR_TRACING)
-    if (!options) return
-    const resource = createResource(options.serviceName, resourceInfo, log.env)
-    const processor = createBatchProcessor({
-      resource,
-      log: log.hamur,
-      interval: lifetime === "request" ? false : FLUSH_INTERVAL,
-      detach,
-    })
-    const otlp = createOtlpExporter(
-      typeof server.tracing === "object" ? server.tracing.otlp : undefined,
-      log.env,
-      log.hamur,
-    )
-    if (otlp) processor.addExporter(otlp)
-    for (const exporter of spanExporters) processor.addExporter(exporter)
-    tracer = { options, processor }
-    setupContext()
-    enableTracing()
-  }
-  /** Off, no `performance.now()` call is added anywhere. */
-  function setupServerTiming(): void {
-    serverTiming = !prerenderServer && resolveServerTiming(server.serverTiming ?? dev, log.env.HAMUR_SERVER_TIMING)
-  }
-  /** The registry, the request instruments and the Prometheus endpoint; set up once, never on the build-time server. */
-  function setupMetrics(): void {
-    if (metrics || !createMetrics || !server.metrics || prerenderServer) return
-    const serviceName = typeof server.tracing === "object" ? server.tracing.serviceName : undefined
-    metrics = createMetrics(server.metrics, {
-      baseURL,
-      env: log.env,
-      log: log.hamur,
-      detach,
-      resource: createResource(serviceName, resourceInfo, log.env),
-      delta: lifetime === "request",
-    })
-  }
-  let logOtlp = false
-  /** The sink is added once with the env; records written before it are not sent. */
-  function setupLogOtlp(): void {
-    if (logOtlp || !createLogOtlp || !server.logOtlp || prerenderServer) return
-    logOtlp = true
-    const serviceName = typeof server.tracing === "object" ? server.tracing.serviceName : undefined
-    const sink = createLogOtlp(server.logOtlp, log.env, log.own, {
-      resource: createResource(serviceName, resourceInfo, log.env),
-      detach,
-      timer: lifetime !== "request",
-    })
-    if (sink) log.logger.addSink(sink)
-  }
-  if (!log.pending) {
-    setupTracing()
-    setupServerTiming()
-    setupMetrics()
-    setupLogOtlp()
-  }
   const assetAnswers = new WeakSet<HamurEvent>()
   const steps = requestSteps(serverRoot)
   const errorLinks = errorChain(serverRoot)
@@ -1139,17 +836,13 @@ export function createAppHandler({
     ...(routeAnnouncer !== undefined ? { routeAnnouncer } : {}),
     ...(link !== undefined ? { link } : {}),
   }
-  if (resolvedSite) setPayloadSite(resolvedSite)
-  function setPayloadSite(site: SiteConfig): void {
-    const compact = payloadSite(site)
-    if (compact) config.site = appConfigs.site = compact
-  }
+  if (setupContext.resolvedSite) setPayloadSite(setupContext, setupContext.resolvedSite)
   const baseConfigs = { config, app: appConfigs }
   const tenantConfigs = new WeakMap<SiteConfig, typeof baseConfigs>()
   /** The payload config and the app context's config of the request's site, one pair per tenant. */
   function configsOf(event: HamurEvent): typeof baseConfigs {
     const site = siteOf(event)
-    if (!site || site === resolvedSite) return baseConfigs
+    if (!site || site === setupContext.resolvedSite) return baseConfigs
     let found = tenantConfigs.get(site)
     if (!found)
       tenantConfigs.set(
@@ -1192,11 +885,6 @@ export function createAppHandler({
   const proxied = new WeakSet<HamurEvent>()
   /** `server.fallbackProxy` without its query, hash and trailing slash; the request path and query follow it. */
   const fallbackPrefix = server.fallbackProxy === undefined ? undefined : fallbackTarget(server.fallbackProxy)
-  interface PageAsk {
-    context?: Record<string, unknown>
-    payload?: Payload
-    error?: { value: unknown }
-  }
 
   /** One per request, shared by `AppContext.fetch` and the loader's `ctx.fetch`. */
   function cookiesOf(event: HamurEvent): ForwardedCookies {
@@ -1335,8 +1023,8 @@ export function createAppHandler({
         for (const [name, value] of Object.entries(values)) headers.set(name, value)
       },
       runtimeConfig: (eventInternals(event).runtimeConfig ??
-        resolvedConfig ??
-        runtimeConfig) as unknown as BaseLoaderContext["runtimeConfig"],
+        setupContext.resolvedConfig ??
+        setupContext.runtimeConfig) as unknown as BaseLoaderContext["runtimeConfig"],
       context,
       draft: isDraftRequest(event),
     }
@@ -1382,7 +1070,7 @@ export function createAppHandler({
 
   /** The decisions made so far as `app.modulePayload.authz`; none without a request context, where the render's `can` answered `false`. */
   function writeDecisions(app: AppContext, event: HamurEvent): void {
-    const found = requestContext && payloadDecisions(event)
+    const found = setupContext.requestContext && payloadDecisions(event)
     const written = app.modulePayload.authz as AuthzDecisions | undefined
     if (found && (!written || written.principal === found.principal)) app.modulePayload.authz = found
   }
@@ -1430,7 +1118,7 @@ export function createAppHandler({
       cspReportOnly: dev || !!csp?.reportOnly,
       log: log.logger,
       routes: names,
-      tracer: () => tracer,
+      tracer: () => setupContext.tracer,
       hook: (clientReport, event) => hooks.callHook("client:report", clientReport, event),
       onHookError: (error, event) => void report(errorsContext, error, event, "hook", { handled: false }),
       event: (request, env) =>
@@ -1440,89 +1128,13 @@ export function createAppHandler({
           trustProxy: server.trustProxy,
           requestIP: server.requestIP,
           allowedHosts: server.allowedHosts,
-          origin: publicOrigin,
+          origin: setupContext.publicOrigin,
           maxBodySize: server.maxBodySize,
-          runtimeConfig: resolvedConfig,
+          runtimeConfig: setupContext.resolvedConfig,
           baseURL,
         }),
     })
   }
-
-  const plugins: HamurServer = {
-    hooks,
-    get runtimeConfig() {
-      return resolveConfig()
-    },
-    log: log.logger,
-    addLogSink: (sink) => log.logger.addSink(sink),
-    addSpanExporter: (exporter: SpanExporter) => (tracer ? tracer.processor.addExporter(exporter) : () => {}),
-    addMetricExporter: (exporter: MetricExporter) => (metrics ? metrics.addExporter(exporter) : () => {}),
-  }
-  /** A failed start stays failed, so every later request gets its error. */
-  let startFailure: { error: unknown } | undefined
-  const healthPath = server.health ? baseURL.replace(/\/+$/, "") + server.health.path : undefined
-
-  /** Runs the `plugins` of `defineServer` once, in order; `fetch` waits for it. */
-  let pluginsRunning = false
-  let pluginsDone = false
-  const startPlugins = once(async () => {
-    const run = async () => {
-      resolveConfig()
-      if (server.revalidate && !prerenderServer) {
-        const source =
-          runtime.name === "cloudflare" && typeof revalidateEnv === "object" && revalidateEnv !== null
-            ? revalidateEnv
-            : globalThis.process?.env
-        revalidateSecret = revalidateToken(server.revalidate, source as Record<string, unknown> | undefined)
-      }
-      pluginsRunning = true
-      try {
-        for (const { server: root } of serverRoot) for (const plugin of root.plugins ?? []) await plugin(plugins)
-      } finally {
-        pluginsRunning = false
-      }
-      pluginsDone = true
-      for (const line of unusedStages()) log.hamur.warn(diagnostic("HAMUR_W2023", line))
-    }
-    try {
-      await (requestContext ? requestContext.run({ plugins: true } as RequestStore, run) : run())
-    } catch (error) {
-      startFailure = { error }
-    }
-  })
-  function ready(): Promise<void> {
-    return startPlugins().then(() => {
-      if (startFailure) throw startFailure.error
-    })
-  }
-  /** One line per configured feature whose stage the composed `fetch` lacks; a `fetch` written by hand is not read. */
-  function unusedStages(): string[] {
-    const held = appStages
-    if (!held) return []
-    const features: Array<[StageName, boolean, string]> = [
-      ["staticFiles", files !== undefined || assetsBinding, "public files are ignored"],
-      ["routeRules", Object.keys(routeRules).length > 0 || (redirects?.size ?? 0) > 0, ROUTE_RULES_IGNORED],
-      ["middleware", steps.length > 0 || serverMiddleware.length > 0, "defineServer middleware is ignored"],
-      [
-        "serverRoutes",
-        serverRoutes.length > 0 ||
-          serverFunctions.size > 0 ||
-          openapi !== undefined ||
-          graphql !== undefined ||
-          cronEndpoint !== undefined ||
-          reports !== undefined ||
-          synced !== undefined ||
-          webManifest !== undefined,
-        "handlers, the /_hamur/ endpoints and the web manifest are ignored",
-      ],
-      ["pages", routes.length > 0, "pages are ignored"],
-    ]
-    return features
-      .filter(([name, configured]) => configured && !held.has(name))
-      .map(([name, , ignored]) => `defineServer fetch never calls ${name}(); ${ignored}`)
-  }
-  /** A plugin that awaits a task would wait for itself; a timer a plugin set inherits the mark, so the flag bounds it. */
-  const inPlugin = () => pluginsRunning && (requestContext ? requestContext.getStore()?.plugins === true : true)
 
   const buildId = builtId === undefined ? buildIdOf(builtManifest) : Promise.resolve(builtId)
   const buildIdField = async (): Promise<{ buildId?: string }> => (dev ? {} : { buildId: await buildId })
@@ -1556,700 +1168,14 @@ export function createAppHandler({
     runtime,
     lifetime,
     get tracer() {
-      return tracer
+      return setupContext.tracer
     },
     routeOf: (request) => routeOf(matchContext, request),
   }
 
-  function platformRuntime(platform: Pick<Platform, "env" | "ctx" | "caches">): RuntimeInfo {
-    if (platform.env === undefined) return runtime
-    return {
-      ...runtime,
-      env: platform.env as RuntimeInfo["env"],
-      ...(platform.ctx ? { ctx: platform.ctx } : {}),
-      ...(platform.caches ? { caches: platform.caches } : {}),
-    }
-  }
+  const fetch = (request: Request, platform: Platform = {}): Promise<Response> =>
+    dispatch(dispatchContext, request, platform)
 
-  function setup(env: unknown): void {
-    if (!appKeyRead) readAppKey(env)
-    if (!originRead) readOrigin(env)
-    revalidateEnv ??= env
-    resolveConfig(env)
-    if (log.pending) {
-      log.configure(env)
-      setupTracing()
-      setupServerTiming()
-      setupMetrics()
-      setupLogOtlp()
-    }
-  }
-
-  /** `AppHandler.fetch` with `fallthrough` resolves `undefined` where nothing matched; the type stays `Response` so no other caller changes. */
-  async function fetch(request: Request, platform: Platform = {}): Promise<Response> {
-    setup(platform.env)
-    const asked = askedPages.has(request)
-    if (healthPath !== undefined && !asked && !isPrerender(request) && new URL(request.url).pathname === healthPath) {
-      void ready().catch(() => {})
-      return healthResponse(request.method, isDraining() ? "draining" : pluginsDone ? "ok" : "starting")
-    }
-    if (metrics?.matches(request.url) && !asked) return metrics.scrape(request)
-    if (reports?.matches(request.url) && !isPrerender(request) && !asked && runsStage("serverRoutes")) {
-      await ready()
-      return reports.handle(request, platform.env)
-    }
-    const trace =
-      tracer && !isPrerender(request) && !(dev && isWarmup(request)) ? startTrace(tracer, request) : undefined
-    if (!requestContext) {
-      const shared = currentRequestContext()
-      return shared
-        ? shared.run({ reason: noContext } as RequestStore, () => serve(request, platform, trace, undefined))
-        : serve(request, platform, trace, undefined)
-    }
-    const store = (trace ? { trace } : {}) as RequestStore
-    return requestContext.run(store, () => serve(request, platform, trace, store))
-  }
-
-  async function serve(
-    request: Request,
-    platform: Platform,
-    trace: TraceState | undefined,
-    store: RequestStore | undefined,
-  ): Promise<Response> {
-    const warmup = dev && isWarmup(request)
-    const counted = warmup ? undefined : metrics
-    const start = log.requestLog || serverTiming || metrics ? performance.now() : 0
-    counted?.begin()
-    const event = createEvent(request, {
-      telemetry,
-      runtime: platformRuntime(platform),
-      trustProxy: server.trustProxy,
-      requestIP: server.requestIP,
-      allowedHosts: server.allowedHosts,
-      origin: publicOrigin,
-      maxBodySize: server.maxBodySize,
-      originAllow: originCheck ? originCheck.allow : undefined,
-      upgrade: platform.upgrade,
-      runtimeConfig: resolvedConfig,
-      baseURL,
-      waitUntil: platform.waitUntil,
-      address: platform.address,
-      globalCss: globalCss ?? (() => manifest.css),
-    })
-    if (store) store.event = event
-    if (htmlLimitedBots && htmlLimitedBots.test(request.headers.get("user-agent") ?? ""))
-      event.context.htmlLimitedBot = true
-    const pageAsk = askedPages.get(request)
-    if (pageAsk) {
-      pageAsks.set(event, pageAsk)
-      Object.assign(event.context, pageAsk.context)
-    }
-    if (platform.fallthrough) fallingThrough.add(event)
-    if (trace) eventInternals(event).trace = trace
-    if (platform.disableTimeout) eventInternals(event).disableTimeout = platform.disableTimeout
-    if (platform.earlyHints) eventInternals(event).earlyHints = platform.earlyHints
-    eventInternals(event).actionCall = () => actionCallOf(matchContext, request)
-    setFunctionFailure(event, failInProcess(serverFunctionContext, event))
-    if (serverTiming) startServerTiming(event)
-    const requestURL = new URL(request.url)
-    const { pathname } = requestURL
-    const path = stripBase(pathname, baseURL)
-    const matched =
-      path === undefined
-        ? { rule: {}, matches: [] }
-        : rules.match(
-            path,
-            ruleRequest(request, requestURL, () => getRequestURL(event).hostname),
-          )
-    eventInternals(event).routeRule = matched.rule
-    if (dev && cachesAnswers(matched.rule))
-      eventInternals(event).cachePattern = matched.matches.findLast((entry) => cachesAnswers(entry.rule))?.pattern
-    const state = { negotiated: false }
-    let routed: Response
-    try {
-      routed = await handle(request, event, matched, state)
-    } catch (error) {
-      if (error === FALL_THROUGH) {
-        counted?.cancel()
-        trace?.span?.end()
-        return undefined as unknown as Response
-      }
-      throw error
-    }
-    const settled = await withPrincipal(event, await withSessionsWritten(errorsContext, routed, request, event, state))
-    const written = withoutBodyForHead(request, settled)
-    const handled = dev ? await prettyJson(written, request) : written
-    sent.add(event)
-    const targetRule = targetRules.get(event)
-    let response = withBypassStatus(
-      cdnCacheControl(cdnContext, handled, event, request, targetRule ?? matched.rule),
-      event,
-    )
-    if (!dev && runsCode(path)) response = withHeaders(response, [[BUILD_HEADER, await buildId]])
-    if (state.negotiated) response = withHeaders(response, [["vary", varyAccept(response.headers.get("vary"))]])
-    response = withSecurityHeaders(responseContext, response)
-    if (mcpMetadata && response.status === 401 && !response.headers.has("www-authenticate")) {
-      const challenge = mcpMetadata.challenge(event, pathname, baseURL)
-      if (challenge) response = withHeaders(response, [["www-authenticate", challenge]])
-    }
-    if (
-      fileCsp &&
-      fileAnswers.has(event) &&
-      !response.headers.has("content-security-policy") &&
-      !response.headers.has(cspHeader!)
-    )
-      response = withHeaders(response, [[cspHeader!, fileCsp], ...reportingHeader])
-    if (!noStoreAnswers.has(event) && runsStage("routeRules", event))
-      response = withHeaders(
-        response,
-        mergedVary(response, [...ruleHeaders(matched.rule), ...(targetRule ? ruleHeaders(targetRule) : [])]),
-      )
-    if (siteOf(event)?.indexable === false && /^text\/html/i.test(response.headers.get("content-type") ?? ""))
-      response = withHeaders(response, [["x-robots-tag", NOINDEX_VALUE]])
-    response = withSessionHeaderUse(response, event)
-    if (hasNonce(response)) response = withNoStore(responseContext, response, targetRule ?? matched.rule, pathname)
-    if (shellAnswers.has(event))
-      response = withHeaders(response, [
-        ["cache-control", "private, no-store"],
-        ...[...new Set([...CDN_CACHE_HEADERS, ...(cdnCacheHeader ? [cdnCacheHeader.toLowerCase()] : [])])].map(
-          (name): [string, false] => [name, false],
-        ),
-      ])
-    if (isDraftRequest(event) || calledNoStore(event) || keptFromCdn(cdnContext, event))
-      response = withHeaders(response, [
-        ["cache-control", "private, no-store"],
-        ...[
-          ...new Set([
-            ...CDN_CACHE_HEADERS,
-            ...(cdnCacheHeader ? [cdnCacheHeader.toLowerCase()] : []),
-            ...(cdnTagHeader ? [cdnTagHeader] : []),
-          ]),
-        ].map((name): [string, false] => [name, false]),
-      ])
-    else response = withCdnTags(cdnContext, response, event, request)
-    response = await withETag(responseContext, response, event, request)
-    await hooks
-      .callHook("beforeResponse", event, response)
-      .catch((error) => report(errorsContext, error, event, "hook", { handled: false }))
-    const { requestLog } = log
-    if (!warmup && requestLog?.wants(pathname, assetAnswers.has(event)) && !(devFetchLog && hasFetchRecord(request)))
-      requestLog.write(event, response, start, routeOf(matchContext, request), functionLabelOf(matchContext, pathname))
-    if (serverTiming && response.status !== 101) response = withServerTiming(response, event, start)
-    counted?.end(request.method, eventStage(event).route, response.status, (performance.now() - start) / 1000)
-    if (counted && lifetime === "request") event.waitUntil(counted.flush())
-    if (trace?.span) response = endRequestSpan(tracingContext, trace.span, event, request, response, platform)
-    const id = peekRequestId(event)
-    if (id !== undefined && response.status !== 101 && !response.headers.has(telemetry.requestIdHeader))
-      response = withHeaders(response, [[telemetry.requestIdHeader, id]])
-    if (log.dirty) {
-      log.dirty = false
-      event.waitUntil(log.logger.flush())
-    }
-    const answered = response
-    event.waitUntil(
-      Promise.resolve()
-        .then(() => hooks.callHook("afterResponse", event, answered))
-        .catch((error) => report(errorsContext, error, event, "hook", { handled: false })),
-    )
-    if (eventInternals(event).deadline) response = timedBody(event, response)
-    if (holdAfterWork(event, response.body !== null && isStreamBody(response)))
-      response = afterSent(event, request, response, platform)
-    if (proxied.has(event)) markNetworkAnswer(response)
-    return response
-  }
-
-  /**
-   * The request runs the app's pipeline function, whose stages are the steps below: static files, route rules,
-   * request middleware, server routes, pages, the 404. `pass` is set for a **target pass**: the app paths the request
-   * was answered for so far and the request steps already entered, which it does not run again.
-   */
-  async function handle(
-    request: Request,
-    event: HamurEvent,
-    matched: RouteRuleMatch,
-    state: { negotiated: boolean },
-    pass?: TargetPass,
-  ): Promise<Response> {
-    const url = new URL(request.url)
-    const { rule } = matched
-    const entered = pass?.entered ?? new Set<object>()
-    const bodyLimit = pass?.bodyLimit ?? eventInternals(event).maxBodySize
-    let api = false
-    const rewriteTo = (to: string, status?: number): Promise<Response> => {
-      const visited = pass?.visited ?? [`${stripBase(url.pathname, baseURL) ?? url.pathname}${url.search}`]
-      const path = rewriteQuery(rewriteTarget(to), url.search)
-      if (visited.includes(path) || visited.length > MAX_REWRITES) {
-        const loop = rewriteLoopError([...visited, path], 508)
-        apiErrors.add(loop)
-        throw loop
-      }
-      const target = new URL(`${url.origin}${baseURL.replace(/\/+$/, "")}${path}`)
-      if (target.origin !== url.origin || stripBase(target.pathname, baseURL) === undefined)
-        throw new DiagnosticError("HAMUR_E2109", `rewrite target ${path} resolves outside app.baseURL ${baseURL}`)
-      const hasBody = request.method !== "GET" && request.method !== "HEAD" && request.body !== null
-      const next = carryMarks(
-        request,
-        new Request(target, {
-          method: request.method,
-          headers: request.headers,
-          signal: request.signal,
-          ...(hasBody ? { body: request.body, duplex: "half" } : {}),
-        } as RequestInit),
-      )
-      event.request = next
-      event.url = target
-      event.params = {}
-      if (status !== undefined) event.response.status = status
-      const ruled = rules.match(
-        stripBase(target.pathname, baseURL) ?? target.pathname,
-        ruleRequest(next, target, () => getRequestURL(event).hostname),
-      )
-      Object.assign(eventInternals(event), { routeRule: ruled.rule, frozenRouteRule: undefined })
-      targetRules.set(event, ruled.rule)
-      rewrittenPaths.set(event, { from: visited[0]!, to: path })
-      return handle(next, event, ruled, state, { visited: [...visited, path], entered, bodyLimit })
-    }
-    const rewritten = (value: HamurRewrite) => rewriteTo(rewriteAppPath(value, routes), value.status)
-    try {
-      at(event, "request")
-      await ready()
-      if (!pass && !isPrerender(request)) await readDraftMode(event, { buildId: await buildId, dev, path: baseURL })
-      const entriesAsked = entriesAsk(request)
-      if (entriesAsked) return await entriesAnswer(loadersContext, entriesAsked)
-      if (isMarkedNotFound(request)) {
-        if (!rootNotFound) throw noPage()
-        at(event, "render")
-        return await rendered(errorsContext, event, async () =>
-          responseHooks(documentContext, await render(event, rule, false, undefined, true), event),
-        )
-      }
-      const errorStatus = markedErrorPage(request)
-      if (errorStatus !== undefined)
-        return await rendered(errorsContext, event, async () =>
-          responseHooks(
-            documentContext,
-            await errorResponse(errorPageContext, url, createError({ status: errorStatus }), event, false),
-            event,
-          ),
-        )
-      const redirecting = markedRedirectPage(request)
-      if (redirecting && redirectPage !== undefined)
-        return await rendered(errorsContext, event, async () =>
-          responseHooks(documentContext, await redirectPageResponse(standaloneContext, url, event, redirecting), event),
-        )
-      // `hamur task run` reaches the dev endpoints, so no app middleware, hook or origin rule may refuse them.
-      const devTask = devTasks && !pass ? taskEndpoint(event, stripBase(url.pathname, baseURL) ?? "") : undefined
-      if (devTask) {
-        api = true
-        return await devTask
-      }
-      const cron =
-        pass || !runsStage("serverRoutes", event)
-          ? undefined
-          : cronEndpoint?.(event, stripBase(url.pathname, baseURL) ?? "")
-      if (cron) {
-        api = true
-        noStoreAnswers.add(event)
-        return await cron
-      }
-      // Discovery must reach a client that has no token yet, so no request step may refuse it.
-      if (mcpMetadata && !pass && runsStage("serverRoutes", event)) {
-        api = true
-        const metadata = mcpMetadata.serve(event, url.pathname, baseURL)
-        if (metadata) return metadata
-        api = false
-      }
-      if (!pass) await hooks.callHook("request", event)
-      const below = stripBase(url.pathname, baseURL)
-      const asked = ruleRequest(request, url, () => getRequestURL(event).hostname)
-      const access = accessStep(accessContext, request, event, rule, below, asked, (value) => {
-        api = value
-      })
-      let originChecked = false
-      let revalidateTried = false
-      const origin = () => {
-        if (originChecked) return
-        originChecked = true
-        if (originCheck) {
-          api = true
-          checkOrigin(event, rule, originCheck)
-          api = false
-        }
-      }
-      // Before the origin check, which it is exempt from: it reads no cookie
-      const revalidated = async (): Promise<Response | undefined> => {
-        if (revalidateTried) return undefined
-        revalidateTried = true
-        const answer =
-          pass || !runsStage("serverRoutes", event) ? undefined : revalidate?.(event, below, revalidateSecret)
-        if (!answer) return undefined
-        api = true
-        noStoreAnswers.add(event)
-        return await answer
-      }
-      const isData = functionIdOf(matchContext, url.pathname) !== undefined
-      const pageAnswer = async (): Promise<Response> => {
-        // A nonce page is rendered for its own request and never kept, so it neither reads nor refreshes an entry.
-        const cached = requestNonce(event) || pageAsks.has(event) ? undefined : pageCache(cacheContext, rule, request)
-        if (
-          !requestNonce(event) &&
-          !keptInFunction(cacheContext, rule) &&
-          !isDraftRequest(event) &&
-          !pageAsks.has(event)
-        )
-          cdnAnswers.add(event)
-        if (!cached) noteBypass(cacheContext, event, rule, request)
-        if (cached && metrics) notePageRoute(event, url)
-        return await rendered(errorsContext, event, async () =>
-          responseHooks(
-            documentContext,
-            await (cached
-              ? runHandler(cached, event)
-              : withSeedTags(
-                  cacheContext,
-                  event,
-                  () => render(event, rule),
-                  () =>
-                    implicitTags(askedPath(cacheContext, event), {
-                      route: routeName(cacheContext, event),
-                      layouts: true,
-                    }),
-                )),
-            event,
-          ),
-        )
-      }
-      // A rewrite's target pass, the prerender and renderPage answer here
-      const forwards = () => fallbackPrefix !== undefined && !pass && !isPrerender(request) && !pageAsks.has(event)
-      const stages: Record<StageName, (next: () => Promise<Response>) => Promise<Response>> = {
-        staticFiles: async (next) => {
-          const file = lookedUp ? lookedUp.file : await lookUpFile()
-          if (lookedUp) lookedUp.taken = true
-          if (file) {
-            if (log.requestLog) assetAnswers.add(event)
-            if (fileCsp) fileAnswers.add(event)
-            return file
-          }
-          return next()
-        },
-        routeRules: async (next) => {
-          if (maintenance && !pass && !isPrerender(request) && !pageAsks.has(event)) {
-            const answer = await maintenanceAnswer(event, below, baseURL)
-            if (answer) noStoreAnswers.add(event)
-            if (answer instanceof Response) return answer
-            if (answer) {
-              shownErrors.add(answer)
-              if (functionIdOf(matchContext, url.pathname) !== undefined)
-                return withHeaders(
-                  functionReply(serverFunctionContext, event, "error", { error: answer }, 503, event.response.headers),
-                  corsHeaders(event.response.headers),
-                )
-              api = true
-              throw answer
-            }
-          }
-          if (rule.cors && !pass) {
-            const preflight = answerCors(event, corsPlan(rule.cors === true ? {} : rule.cors))
-            if (preflight) return preflight
-          }
-          if (rule.rateLimit && !pass && !isPrerender(request)) {
-            api = true
-            await limitByRule(
-              event,
-              rule.rateLimit,
-              matched.matches.findLast((entry) => entry.rule.rateLimit !== undefined)!.pattern,
-            )
-            api = false
-          }
-          if (rule.bodyLimit !== undefined) eventInternals(event).maxBodySize = rule.bodyLimit
-          else if (pass) eventInternals(event).maxBodySize = bodyLimit
-          if (rule.timeout !== undefined && !pass) armDeadline(event, rule.timeout)
-          const routed = async (): Promise<Response> => {
-            const endpoint = await revalidated()
-            if (endpoint) return endpoint
-            origin()
-            const listed =
-              redirects?.size && below !== undefined && !isData && !pass
-                ? redirects.get(redirectKey(below, caseSensitive))
-                : undefined
-            if (listed) {
-              const headers = new Headers(corsHeaders(event.response.headers))
-              headers.set("location", listed.to)
-              return new Response(null, { status: listed.status, headers })
-            }
-            if (rule.redirect && !isData && !pass) {
-              const { to, status } = ruleRedirect(matched, url.search)!
-              const headers = new Headers(corsHeaders(event.response.headers))
-              headers.set("location", to)
-              return new Response(null, { status, headers })
-            }
-            if (!pass && !isData) {
-              const mapped = await rerouteInput(url, baseURL)
-              if (
-                mapped !== undefined &&
-                rewriteQuery(rewriteTarget(mapped), url.search) !== `${stripBase(url.pathname, baseURL)}${url.search}`
-              )
-                return await rewriteTo(mapped)
-            }
-            if (rule.rewrite && !isData) return await rewriteTo(ruleRewrite(matched)!)
-            if (rule.proxy && !isData) {
-              api = true
-              proxied.add(event)
-              return withHeaders(
-                await proxy(event, ruleTarget(rule.proxy, matched, "proxy"), url, rule.bodyLimit),
-                corsHeaders(event.response.headers),
-              )
-            }
-            return await next()
-          }
-          return await withinDeadline(event, routed())
-        },
-        middleware: async (next) => {
-          origin()
-          api = true
-          at(event, "middleware")
-          const trace = sampledTrace(event)
-          const middlewareStart = serverTiming ? performance.now() : 0
-          for (const entry of serverMiddleware) {
-            if (entered.has(entry)) continue
-            entered.add(entry)
-            const run = async () => {
-              try {
-                return await runHandler(await loadHandler(entry), event, "next")
-              } catch (error) {
-                if (isRedirect(error)) return redirectAnswer(error, event, url)
-                throw error
-              }
-            }
-            const response = trace
-              ? await inSpan(trace, `middleware ${entry.name}`, { "hamur.middleware": entry.name }, run)
-              : await run()
-            if (response) {
-              if (serverTiming) addServerTiming(event, "mw", performance.now() - middlewareStart)
-              return response
-            }
-          }
-          if (serverTiming) addServerTiming(event, "mw", performance.now() - middlewareStart)
-          if (!steps.length) return await next()
-          return await runRequestList(event, {
-            steps,
-            pathname: url.pathname,
-            baseURL,
-            entered,
-            rest: next,
-            answer: (value) =>
-              isRewrite(value)
-                ? rewritten(value)
-                : isRedirect(value)
-                  ? redirectAnswer(value, event, url)
-                  : toResponse(value, event),
-            after: (response, before) => withAddedHeaders(response, event, before),
-            run: (step, work) =>
-              trace
-                ? inSpan(trace, `middleware ${step.name}`, { "hamur.middleware": step.name }, work)
-                : Promise.resolve().then(work),
-          })
-        },
-        serverRoutes: async (next) => {
-          const endpoint = await revalidated()
-          if (endpoint) return endpoint
-          origin()
-          api = true
-          at(event, "route")
-          const trace = sampledTrace(event)
-          const component = serverComponentNameOf(stripBase(url.pathname, baseURL))
-          if (component !== undefined)
-            return await serverComponentRoute(serverComponentContext, event, request, component, rule)
-          const island = serverIslandNameOf(stripBase(url.pathname, baseURL))
-          if (island !== undefined) return await serverIslandRoute(serverComponentContext, event, request, island, rule)
-          if (
-            webManifest &&
-            (request.method === "GET" || request.method === "HEAD") &&
-            stripBase(url.pathname, baseURL) === `/${MANIFEST_FILE}`
-          ) {
-            const body = manifestBody(webManifest, siteOf(event) ?? siteDefaults, baseURL)
-            return new Response(request.method === "HEAD" ? null : body, { headers: { "content-type": MANIFEST_TYPE } })
-          }
-          if (
-            openapi &&
-            (request.method === "GET" || request.method === "HEAD") &&
-            stripBase(url.pathname, baseURL) === openapi.path
-          ) {
-            return await openapi.serve(event, serverRoutes, baseURL)
-          }
-          if (
-            openapi?.ui &&
-            (request.method === "GET" || request.method === "HEAD") &&
-            stripBase(url.pathname, baseURL) === openapi.ui.path
-          )
-            return openapi.ui.serve(event, baseURL)
-          if (graphql && stripBase(url.pathname, baseURL) === graphql.path) return await graphql.serve(event)
-          if (synced && request.method === "GET" && stripBase(url.pathname, baseURL) === synced.path) {
-            eventStage(event).route = synced.path
-            return await upgradeSocket(event, syncedHooks(), "same")
-          }
-          const taskAnswer = devTasks ? undefined : taskEndpoint(event, stripBase(url.pathname, baseURL) ?? "")
-          if (taskAnswer) return await taskAnswer
-          const match = matchServerRoute(matchContext, request, url, state)
-          if (match) {
-            event.params = match.params
-            if (metrics || match.route.fn.websocket) eventStage(event).route = match.route.path
-            const handler = routeHandler(serverFunctionContext, match.route)
-            let cached =
-              request.method === "GET" || request.method === "HEAD"
-                ? routeCache(cacheContext, match.route, handler, rule, request)
-                : handler
-            if (cached !== handler && (await answersPerCaller(match.route))) cached = handler
-            if (
-              cached === handler &&
-              (request.method === "GET" || request.method === "HEAD") &&
-              !match.route.fn.websocket
-            )
-              noteBypass(cacheContext, event, rule, request)
-            if (
-              (request.method === "GET" || request.method === "HEAD") &&
-              !keptInFunction(cacheContext, rule) &&
-              !isDraftRequest(event)
-            )
-              cdnAnswers.add(event)
-            const answer = () =>
-              withSeedTags(
-                cacheContext,
-                event,
-                () => runHandler(cached, event),
-                () => implicitTags(askedPath(cacheContext, event), { layouts: true }),
-              )
-            const run = serverTiming ? () => timed(event, "handler", answer) : answer
-            const answered = trace
-              ? await inSpan(trace, `handler ${match.route.path}`, { "http.route": match.route.path }, run)
-              : await run()
-            return eventInternals(event).passedOn ? await next() : answered
-          }
-          const allow = allowedMethods(matchContext, request, url, rule, state)
-          if (allow) {
-            event.response.headers.set("allow", allow)
-            if (request.method === "OPTIONS" && !rule.cors)
-              return new Response(null, { status: 204, headers: new Headers(event.response.headers) })
-            throw createError({ status: 405 })
-          }
-          api = false
-          at(event, "render")
-          const functionId = functionIdOf(matchContext, url.pathname)
-          if (functionId !== undefined) return await serverFunction(serverFunctionContext, event, functionId)
-          return await next()
-        },
-        pages: async (next) => {
-          origin()
-          api = false
-          at(event, "render")
-          const cased = caseSensitive || pass ? undefined : lowerCased(matchContext, url)
-          if (cased) {
-            const headers = new Headers(event.response.headers)
-            headers.set("location", cased)
-            return new Response(null, { status: 301, headers })
-          }
-          const canonical = pass
-            ? undefined
-            : trailingSlash === "redirect"
-              ? withoutTrailingSlash(matchContext, url)
-              : trailingSlash === "always"
-                ? withTrailingSlash(matchContext, url)
-                : undefined
-          if (canonical) {
-            const headers = new Headers(event.response.headers)
-            headers.set("location", canonical)
-            return new Response(null, { status: 308, headers })
-          }
-          if (
-            !concretePageExists(matchContext, url) &&
-            (fallingThrough.has(event) ||
-              (forwards() && !state.negotiated) ||
-              !pageMayAnswer(matchContext, request, url))
-          )
-            return await next()
-          if (!findRoute(matchContext, url)) return await next()
-          if (request.method !== "GET" && request.method !== "HEAD") return await post(formContext, event, rule)
-          return await pageAnswer()
-        },
-        notFound: async () => {
-          origin()
-          at(event, "render")
-          const concrete = runsStage("pages", event) && concretePageExists(matchContext, url)
-          if (forwards() && !concrete && !state.negotiated) {
-            api = true
-            proxied.add(event)
-            return withHeaders(
-              await proxy(event, `${fallbackPrefix}${url.pathname}${url.search}`, url, rule.bodyLimit),
-              corsHeaders(event.response.headers),
-            )
-          }
-          if (fallingThrough.has(event) && !concrete) throw FALL_THROUGH
-          if (!concrete && !pageMayAnswer(matchContext, request, url)) {
-            api = true
-            throw createError({ status: 404 })
-          }
-          if (request.method !== "GET" && request.method !== "HEAD") throw createError({ status: 404 })
-          if (runsStage("pages", event) || !findRoute(matchContext, url)) return await pageAnswer()
-          return await rendered(errorsContext, event, async () =>
-            responseHooks(documentContext, await render(event, rule, false, undefined, false, true), event),
-          )
-        },
-      }
-      const lookUpFile = () => staticStep(staticContext, request, event, url, rule, pass !== undefined)
-      let lookedUp: { file: Response | undefined; taken: boolean } | undefined
-      if (access.fileDecides && runsStage("staticFiles", event)) {
-        lookedUp = { file: await lookUpFile(), taken: false }
-        try {
-          await access.check(lookedUp.file !== undefined)
-        } catch (error) {
-          await lookedUp.file?.body?.cancel()
-          throw error
-        }
-      } else await access.check(false)
-      // The default pipeline checks the origin at its place in routeRules(); any other fetch may answer first, so it is checked here.
-      const run = pageAsks.has(event) ? PAGES_ALONE : appFetch
-      if (run !== defaultPipeline && !SAFE_METHODS.has(request.method)) {
-        const endpoint = await revalidated()
-        if (endpoint) return endpoint
-        origin()
-      }
-      const ranStages = new Set<StageName>()
-      const unbind = bindSteps(event, (name, next) => {
-        if (ranStages.has(name)) throw new DiagnosticError("HAMUR_E2110", `${name}() ran twice for one request`)
-        ranStages.add(name)
-        return stages[name](next)
-      })
-      try {
-        const answer = await run(request, { event, waitUntil: (promise) => event.waitUntil(promise) })
-        if (!(answer instanceof Response))
-          throw new DiagnosticError(
-            "HAMUR_E2111",
-            `defineServer fetch must answer a Response (got ${answer === null ? "null" : typeof answer})`,
-          )
-        return answer
-      } finally {
-        unbind()
-        if (lookedUp && !lookedUp.taken) await lookedUp.file?.body?.cancel().catch(() => {})
-      }
-    } catch (error) {
-      if (error === FALL_THROUGH) throw error
-      if (!isRewrite(error)) return failed(errorsContext, error, request, event, url, api, state)
-      try {
-        return await rewritten(error)
-      } catch (refused) {
-        return failed(errorsContext, refused, request, event, url, true, state)
-      }
-    }
-  }
-
-  /** What a target pass carries; `entered` holds the request steps and server middleware already run, `bodyLimit` the limit before any rule's. */
-  interface TargetPass {
-    visited: string[]
-    entered: Set<object>
-    bodyLimit: number
-  }
-  /** The merged rule of the last target pass: its `headers` go on after those of the URL asked for, its `swr`/`cache` stand. */
-  const targetRules = new WeakMap<HamurEvent, RouteRule>()
   /** The app path, with its query, asked for (`useRoute().mask`) and the one a rewrite rendered for (`payload.rewrite`). */
   const rewrittenPaths = new WeakMap<HamurEvent, { from: string; to: string }>()
   /** A route-rule cache renders on a fork of the event, so the mask and the key's source path come from the event it was made for. */
@@ -2259,16 +1185,6 @@ export function createAppHandler({
   }
 
   const at = (event: HamurEvent, phase: ErrorPhase) => void (eventStage(event).phase = phase)
-
-  /** A route-rule cache may answer without rendering, so the page's path is found here for `http.route`. */
-  function notePageRoute(event: HamurEvent, url: URL, dataPath?: string): void {
-    try {
-      const pathname = dataPath === undefined ? url.pathname : `${baseURL.replace(/\/+$/, "")}${dataPath}`
-      eventStage(event).route = table.match(pathname)?.chain.at(-1)?.path
-    } catch (error) {
-      if (!(error instanceof MalformedPathError)) throw error
-    }
-  }
 
   const documentContext: DocumentContext = {
     dev,
@@ -2314,7 +1230,7 @@ export function createAppHandler({
     dev,
     buildId,
     get serverTiming() {
-      return serverTiming
+      return setupContext.serverTiming
     },
     shownErrors,
     reportedErrors,
@@ -2338,10 +1254,10 @@ export function createAppHandler({
     routes,
     layoutRoutes,
     get requestContext() {
-      return requestContext
+      return setupContext.requestContext
     },
     get serverTiming() {
-      return serverTiming
+      return setupContext.serverTiming
     },
     log,
     serverFunctionContext,
@@ -2448,10 +1364,10 @@ export function createAppHandler({
     documentTemplates,
     log,
     get metrics() {
-      return metrics
+      return setupContext.metrics
     },
     get serverTiming() {
-      return serverTiming
+      return setupContext.serverTiming
     },
     pageAsks,
     sent,
@@ -2558,7 +1474,7 @@ export function createAppHandler({
     baseURL,
     serverFunctions,
     get metrics() {
-      return metrics
+      return setupContext.metrics
     },
     serverFunctionContext,
     documentContext,
@@ -2598,17 +1514,101 @@ export function createAppHandler({
     telemetry,
     server,
     get publicOrigin() {
-      return publicOrigin
+      return setupContext.publicOrigin
     },
     get resolvedConfig() {
-      return resolvedConfig
+      return setupContext.resolvedConfig
     },
     synced,
     serverRoutes,
     serverFunctionContext,
     syncedHooks,
-    setup,
-    ready,
+    setup: (env) => setup(setupContext, env),
+    ready: () => ready(setupContext),
+  }
+
+  const dispatchContext: DispatchContext = {
+    dev,
+    baseURL,
+    routes,
+    table,
+    runtime,
+    lifetime,
+    server,
+    hooks,
+    manifest,
+    globalCss,
+    htmlLimitedBots,
+    mcpMetadata,
+    cdnCacheHeader,
+    cdnTagHeader,
+    devFetchLog,
+    rootNotFound,
+    redirectPage,
+    redirects,
+    caseSensitive,
+    trailingSlash,
+    serverMiddleware,
+    webManifest,
+    siteDefaults,
+    openapi,
+    setupContext,
+    log,
+    telemetry,
+    healthPath: server.health ? baseURL.replace(/\/+$/, "") + server.health.path : undefined,
+    originCheck,
+    rules,
+    buildId,
+    fileCsp,
+    cspHeader,
+    reportingHeader,
+    devTasks,
+    taskEndpoint,
+    cronEndpoint,
+    revalidate,
+    fallbackPrefix,
+    maintenance,
+    steps,
+    serverRoutes,
+    graphql,
+    synced,
+    appFetch,
+    askedPages,
+    pageAsks,
+    sent,
+    fallingThrough,
+    noStoreAnswers,
+    fileAnswers,
+    shellAnswers,
+    assetAnswers,
+    cdnAnswers,
+    proxied,
+    apiErrors,
+    shownErrors,
+    targetRules: new WeakMap(),
+    rewrittenPaths,
+    staticContext,
+    accessContext,
+    matchContext,
+    cacheContext,
+    cdnContext,
+    responseContext,
+    tracingContext,
+    documentContext,
+    loadersContext,
+    errorPageContext,
+    standaloneContext,
+    serverFunctionContext,
+    serverComponentContext,
+    formContext,
+    errorsContext,
+    runsStage,
+    siteOf,
+    syncedHooks,
+    render,
+    at,
+    redirectAnswer,
+    noPage,
   }
 
   /** The drain runs the `close` hook, then flushes every log sink. */
@@ -2623,8 +1623,8 @@ export function createAppHandler({
       }
     } finally {
       await Promise.all([
-        tracer?.processor.close().then(() => log.logger.flush()),
-        metrics?.close().then(() => log.logger.flush()),
+        setupContext.tracer?.processor.close().then(() => log.logger.flush()),
+        setupContext.metrics?.close().then(() => log.logger.flush()),
         log.logger.flush(),
       ])
     }
@@ -2680,37 +1680,13 @@ export function createAppHandler({
     runtime: runtime.name,
     queue: taskQueue,
     prerender: prerenderServer,
-    ready,
-    inPlugin,
+    ready: () => ready(setupContext),
+    inPlugin: () => inPlugin(setupContext),
     hooks,
   })
   const readyWith = (env?: unknown): Promise<void> => {
-    if (env !== undefined) setup(env)
-    return ready()
-  }
-
-  /** The `pages()` stage alone for a `GET` of `request`, its HTML read whole and the payload object the render built. */
-  async function renderPage(request: Request, options: RenderPageOptions = {}): Promise<RenderedPage> {
-    const headers = new Headers(request.headers)
-    headers.set("accept", "text/html")
-    for (const name of ["if-none-match", "if-modified-since"]) headers.delete(name)
-    const asked = new Request(request.url, { method: "GET", headers, signal: request.signal })
-    const ask: PageAsk = options.context ? { context: options.context } : {}
-    askedPages.set(asked, ask)
-    const response = await fetch(asked, options.address === undefined ? {} : { address: options.address })
-    const location = response.headers.get("location")
-    if (response.status >= 300 && response.status < 400 && location !== null) {
-      await response.body?.cancel().catch(() => {})
-      return { status: response.status, headers: response.headers, html: "", payload: undefined, redirect: location }
-    }
-    const html = await response.text()
-    return {
-      status: response.status,
-      headers: response.headers,
-      html,
-      payload: ask.payload,
-      ...(ask.error ? { error: ask.error.value } : {}),
-    }
+    if (env !== undefined) setup(setupContext, env)
+    return ready(setupContext)
   }
 
   return {
@@ -2721,6 +1697,6 @@ export function createAppHandler({
     flush: () => log.logger.flush(),
     socketRoute: socketRoute.bind(undefined, socketsContext),
     socketOptions: () => socketOptions(socketsContext),
-    renderPage,
+    renderPage: (request: Request, options?: RenderPageOptions) => renderPage(dispatchContext, request, options),
   }
 }
