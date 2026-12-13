@@ -87,9 +87,15 @@ const FORM = /^HAMUR_[EW]\d{4}$/
 const LITERAL = /(["'`])(HAMUR_[EW]\d*)\1/g
 const NEW_CODED = new RegExp(`(?<![\\w$.])new\\s+(${CODED_CLASSES.join("|")})\\s*\\(`, "g")
 const REQUIRE_APP_CALL = /(?<![\w$.])(?<!function\s)requireApp\s*\(/g
-const REQUIRE_APP_CODE = /^\s*(?:(["'`])[^"'`]*\1|[\w$]+)\s*,\s*(["'`])(HAMUR_[^"'`\s]*)\2/
+const REQUIRE_APP_CODE =
+  /^\s*(?:(["'`])[^"'`]*\1|[\w$]+)\s*,\s*(?:(["'`])(HAMUR_[^"'`\s]*)\2|(HAMUR_[EW]\d{4})(?![\w$]))/
 const DIAGNOSTIC_CALL = /(?<![\w$.])diagnostic\s*\(/g
 const FIRST_LITERAL = /^\s*(["'`])(HAMUR_[^"'`\s]*)\1/
+/** A code's text constant, which a run-time file imports from its block file. */
+const CONSTANT = /(?<![\w$.])HAMUR_[EW]\d{4}(?![\w$])/g
+const FIRST_CONSTANT = /^\s*(HAMUR_[EW]\d{4})(?![\w$])/
+/** A second argument that passes values, or a text the table's `diagnostic(code, values)` filled in. */
+const VALUES_OR_FILLED = /^\s*,\s*(?:\{|diagnostic\s*\()/
 /** `diagnostic(code, { … })` builds a text from the row, for an error as well as a warning. */
 const VALUES_ARGUMENT = /^\s*,\s*\{/
 /** Where a row's `{name}` or a template's `${…}` stands. */
@@ -106,6 +112,9 @@ export interface Row {
   line: number
   title?: string
   message?: string
+  /** The identifier a row's `message` names, when it is not a string. */
+  constant?: string
+  messages: boolean
   cause?: string
   fix?: string
   retired: boolean
@@ -134,8 +143,15 @@ export const blockOf = (number: number) => BLOCKS.find((block) => number >= bloc
 const shownCode = (letter: string, number: number) => `HAMUR_${letter}${String(number).padStart(4, "0")}`
 export const digits = (number: number) => String(number).padStart(4, "0")
 
-/** The rows of every block file of the table's folder, in the order of the files, and the files that are no block. */
-export function readRows(root: string): { rows: Row[]; strays: string[] } {
+/** `message` with each `{name}` written as {@link HOLE} and `{{` and `}}` as one brace: the text a site's literal would hold. */
+const template = (message: string): string =>
+  message.replace(/\{\{|\}\}|\{\w+\}/g, (match) => (match.length === 2 ? match[0]! : HOLE))
+
+/**
+ * The rows of every block file of the table's folder, in the order of the files, the files that are no block, and what is
+ * wrong with a row's text constant.
+ */
+export function readRows(root: string): { rows: Row[]; strays: string[]; problems: Violation[] } {
   const dir = join(root, TABLE_DIR)
   const names = existsSync(dir)
     ? readdirSync(dir)
@@ -145,13 +161,38 @@ export function readRows(root: string): { rows: Row[]; strays: string[] } {
     : []
   const rows: Row[] = []
   const strays: string[] = []
+  const problems: Violation[] = []
   for (const name of names) {
     if (JOINS.has(name)) continue
     const file = `${TABLE_DIR}/${name}.ts`
     if (!BLOCKS.some((block) => block.file === name)) strays.push(file)
-    else rows.push(...readTable(readFileSync(join(dir, `${name}.ts`), "utf8"), file))
+    else rows.push(...readTable(readFileSync(join(dir, `${name}.ts`), "utf8"), file, problems))
   }
-  return { rows, strays }
+  return { rows, strays, problems }
+}
+
+interface TextConstant {
+  name: string
+  code?: string
+  message?: string
+  line: number
+}
+
+/** The `export const HAMUR_… = { code, message } as const` of a block file, by name. */
+function readConstants(kept: string, blank: string, before: number): Map<string, TextConstant> {
+  const constants = new Map<string, TextConstant>()
+  for (const match of blank.slice(0, before).matchAll(/\bexport\s+const\s+(HAMUR_\w+)\s*=\s*\{/g)) {
+    const body = match.index! + match[0].length
+    const end = blank.indexOf("}", body)
+    const fields = [kept.slice(body, end), blank.slice(body, end)] as const
+    constants.set(match[1]!, {
+      name: match[1]!,
+      code: field(...fields, "code"),
+      message: field(...fields, "message"),
+      line: lineOf(kept, match.index! + match[0].indexOf(match[1]!)),
+    })
+  }
+  return constants
 }
 
 /** A string field of a row, read where `blank` (strings blanked) shows it, so a word inside another field's text never matches. */
@@ -171,11 +212,13 @@ function field(kept: string, blank: string, name: string): string | undefined {
     : undefined
 }
 
-function readTable(text: string, file: string): Row[] {
+function readTable(text: string, file: string, problems: Violation[] = []): Row[] {
   const kept = mask(text, { jsx: false, keepStrings: true })
   const blank = mask(text, { jsx: false })
   const open = /\bDIAGNOSTICS\s*=\s*\{/.exec(blank)
   if (!open) return []
+  const constants = readConstants(kept, blank, open.index)
+  const named = new Set<string>()
   const rows: Row[] = []
   const start = open.index + open[0].length
   const end = blank.indexOf("} as const", start)
@@ -190,18 +233,44 @@ function readTable(text: string, file: string): Row[] {
       const key = /^\s*(["']?)(HAMUR_\w*)\1\s*:\s*\{$/.exec(kept.slice(entry, body))
       if (!key) continue
       const fields = [kept.slice(body, at), blank.slice(body, at)] as const
+      const code = key[2]!
+      const line = lineOf(kept, entry + key[0].indexOf(code))
+      const constant = /(?:^|[\s,{])message\s*:\s*([\w$]+)/.exec(fields[1])?.[1]
+      const own = constant === code ? constants.get(constant) : undefined
+      if (constant !== undefined) named.add(constant)
+      if (constant !== undefined && !own)
+        problems.push({
+          file,
+          line,
+          detail: `"${code}" has message: ${constant}; a row's message is a string or the constant named by its code`,
+        })
+      const messages = /(?:^|[\s,{])messages\s*:/.test(fields[1])
+      if (messages && (constant !== undefined || field(...fields, "message") !== undefined))
+        problems.push({ file, line, detail: `"${code}" has message and messages; drop messages` })
       rows.push({
-        code: key[2]!,
+        code,
         file,
-        line: lineOf(kept, entry + key[0].indexOf(key[2]!)),
+        line,
         title: field(...fields, "title"),
-        message: field(...fields, "message"),
+        message: own ? own.message : field(...fields, "message"),
+        ...(constant !== undefined ? { constant } : {}),
+        messages,
         cause: field(...fields, "cause"),
         fix: field(...fields, "fix"),
         retired: /\bretired\s*:\s*true\b/.test(fields[1]),
         usage: /\busage\s*:\s*true\b/.test(fields[1]),
       })
     }
+  }
+  for (const constant of constants.values()) {
+    if (constant.code !== constant.name)
+      problems.push({
+        file,
+        line: constant.line,
+        detail: `the constant ${constant.name} has code "${constant.code ?? ""}"; a constant has the code it is named by`,
+      })
+    if (!named.has(constant.name))
+      problems.push({ file, line: constant.line, detail: `the constant ${constant.name} is the message of no row` })
   }
   return rows
 }
@@ -387,8 +456,9 @@ export function plainCounts(list: PlainList): string[] {
 export function checkDiagnostics(root: string, pending: readonly string[] = PENDING, pages = true): Violation[] {
   const violations: Violation[] = []
   const add = (file: string, line: number, detail: string) => violations.push({ file, line, detail })
-  const { rows, strays } = readRows(root)
+  const { rows, strays, problems } = readRows(root)
   for (const stray of strays) add(stray, 1, "is no block of BLOCKS; name the file after its block")
+  violations.push(...problems)
   const byCode = new Map<string, Row>()
   for (const row of rows) {
     const first = byCode.get(row.code)
@@ -396,7 +466,12 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
     else byCode.set(row.code, row)
   }
   const texts = new Map<string, string>()
-  for (const row of rows) if (row.message !== undefined) texts.set(row.message.replace(/\{\w+\}/g, HOLE), row.code)
+  for (const row of rows) if (row.message !== undefined) texts.set(template(row.message), row.code)
+  const textFor = (path: string, line: number, code: string | undefined) => {
+    const row = code === undefined ? undefined : byCode.get(code)
+    if (row?.constant !== undefined)
+      add(path, line, `${code} has its message in ${row.file}; pass its values, not a text`)
+  }
   const uses: Use[] = []
   const seenPending = new Set<string>()
 
@@ -407,7 +482,8 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
       if (TEST_FILE.test(path) || path.startsWith(`${TABLE_DIR}/`) || path === FORMATTER) continue
       const source = readFileSync(file, "utf8")
       const masked = mask(source, { jsx: jsxOf(file), keepStrings: true })
-      for (const literal of stringLiterals(masked, mask(source, { jsx: jsxOf(file) }))) {
+      const blank = mask(source, { jsx: jsxOf(file) })
+      for (const literal of stringLiterals(masked, blank)) {
         const code = texts.get(literal.text)
         if (code)
           add(path, lineOf(masked, literal.at), `repeats the text of ${code}; call diagnostic("${code}", { … })`)
@@ -418,27 +494,43 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
         if (!FORM.test(code)) add(path, line, `"${code}" is not HAMUR_E or HAMUR_W and four digits`)
         else uses.push({ code, file: path, line, packageName })
       }
+      for (const match of blank.matchAll(CONSTANT))
+        uses.push({ code: match[0], file: path, line: lineOf(masked, match.index!), packageName })
       for (const match of path === REQUIRE_APP ? [] : masked.matchAll(NEW_CODED)) {
         const line = lineOf(masked, match.index!)
-        const first = FIRST_LITERAL.exec(masked.slice(match.index! + match[0].length))
-        if (!first)
+        const rest = masked.slice(match.index! + match[0].length)
+        const first = FIRST_LITERAL.exec(rest)
+        const constant = FIRST_CONSTANT.exec(rest)
+        const code = first?.[2] ?? constant?.[1]
+        if (!code)
           add(path, line, `new ${match[1]}() needs a code literal as its first argument, so this check can read it`)
-        else if (first[2]!.startsWith("HAMUR_W"))
-          add(path, line, `"${first[2]}" is a warning code; an error takes a HAMUR_E code`)
+        else if (code.startsWith("HAMUR_W"))
+          add(path, line, `"${code}" is a warning code; an error takes a HAMUR_E code`)
+        else if (first && !VALUES_OR_FILLED.test(rest.slice(first[0].length))) textFor(path, line, code)
       }
       for (const match of masked.matchAll(REQUIRE_APP_CALL)) {
         const line = lineOf(masked, match.index!)
-        const code = REQUIRE_APP_CODE.exec(masked.slice(match.index! + match[0].length))?.[3]
+        const argument = REQUIRE_APP_CODE.exec(masked.slice(match.index! + match[0].length))
+        const code = argument?.[3] ?? argument?.[4]
         if (!code)
           add(path, line, "requireApp() needs a code literal as its second argument, so this check can read it")
         else if (code.startsWith("HAMUR_W"))
           add(path, line, `"${code}" is a warning code; an error takes a HAMUR_E code`)
+        else if (argument?.[3]) textFor(path, line, code)
       }
       for (const match of masked.matchAll(DIAGNOSTIC_CALL)) {
         const line = lineOf(masked, match.index!)
         const rest = masked.slice(match.index! + match[0].length)
         const first = FIRST_LITERAL.exec(rest)
-        if (!first)
+        const constant = FIRST_CONSTANT.exec(rest)?.[1]
+        if (constant?.startsWith("HAMUR_E"))
+          add(
+            path,
+            line,
+            `diagnostic(${constant}, …) writes a warning; give it a HAMUR_W code, or throw new DiagnosticError(${constant}, { … })`,
+          )
+        else if (constant) continue
+        else if (!first)
           add(path, line, "diagnostic() needs a code literal as its first argument, so this check can read it")
         else if (first[2]!.startsWith("HAMUR_E") && !VALUES_ARGUMENT.test(rest.slice(first[0].length)))
           add(
@@ -446,6 +538,7 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
             line,
             `diagnostic("${first[2]}", …) writes a warning; give it a HAMUR_W code, or throw a DiagnosticError`,
           )
+        else if (!VALUES_OR_FILLED.test(rest.slice(first[0].length))) textFor(path, line, first[2])
       }
       if (packageName !== "hamur") continue
       const name = path.slice("packages/hamur/src/".length)
@@ -505,8 +598,12 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
     }
     if (row.usage && row.code.startsWith("HAMUR_W"))
       add(row.file, row.line, `"${row.code}" is a warning; usage is for errors`)
-    if (row.message !== undefined && /[{}]/.test(row.message.replace(/\{\w+\}/g, "")))
-      add(row.file, row.line, `"${row.code}" has a "{" or "}" in its message outside a {name} placeholder`)
+    if (row.message !== undefined && /[{}]/.test(row.message.replace(/\{\{|\}\}|\{\w+\}/g, "")))
+      add(
+        row.file,
+        row.line,
+        `"${row.code}" has a "{" or "}" in its message outside a {name} placeholder; write a literal one as {{ or }}`,
+      )
     if (!isLine(row.cause)) add(row.file, row.line, `"${row.code}" has no cause`)
     if (!isLine(row.fix)) add(row.file, row.line, `"${row.code}" has no fix`)
     if (row.fix !== undefined && row.cause !== undefined && bare(row.fix) === bare(row.cause))

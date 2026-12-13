@@ -4,6 +4,7 @@ import type { MiddlewareContext } from "./middleware.ts"
 import { logClient } from "./client-log.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3019, HAMUR_W3011, HAMUR_W3016 } from "../shared/diagnostics/client.ts"
 
 export interface LayoutChoice {
   name: string | false
@@ -54,29 +55,17 @@ export function setPageLayout(
   const run = runOf.get(second)
   if (run) {
     if (run.open) run.choice = { name, props: third.props ?? {} }
-    else if ((import.meta as { dev?: boolean }).dev)
-      logClient(
-        "warn",
-        `[hamur] ${diagnostic("HAMUR_W3016", "setPageLayout() after its route middleware ended changes nothing: the navigation has chosen its layout; await the call in the middleware")}`,
-      )
+    else if ((import.meta as { dev?: boolean }).dev) logClient("warn", `[hamur] ${diagnostic(HAMUR_W3016, {})}`)
     return
   }
   const options = second as { props?: Record<string, unknown>; app?: AppContext }
   const app = options.app ?? target?.app
-  if (!app)
-    throw new DiagnosticError(
-      "HAMUR_E3019",
-      "setPageLayout() needs { app } on the server; in route middleware pass ctx",
-    )
+  if (!app) throw new DiagnosticError(HAMUR_E3019, { name: "setPageLayout()" })
   const choice = { name, props: third.props ?? options.props ?? {} }
   const open = runs.get(app)
   if (open?.length) open.at(-1)!.choice = choice
   else if (target?.app === app) target.show?.(choice)
-  else if ((import.meta as { dev?: boolean }).dev)
-    logClient(
-      "warn",
-      `[hamur] ${diagnostic("HAMUR_W3011", "setPageLayout() during the server render changes nothing: the layout has rendered; call it in route middleware")}`,
-    )
+  else if ((import.meta as { dev?: boolean }).dev) logClient("warn", `[hamur] ${diagnostic(HAMUR_W3011, {})}`)
 }
 
 /** Runs the route middleware of one navigation with its `ctx`; the last `setPageLayout` call in it becomes `meta.layout`. */

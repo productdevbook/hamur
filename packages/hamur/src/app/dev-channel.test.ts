@@ -41,11 +41,11 @@ test("both functions do nothing without a dev channel", () => {
 test("a bad name or data throws a TypeError", () => {
   install()
   expect(() => sendDevEvent("update", 1)).toThrow(
-    diagnostic("HAMUR_E3022", 'dev event "update" must be named "<module>:<event>"'),
+    diagnostic("HAMUR_E3022", 'dev event "update" has a name that is not "<module>:<event>"'),
   )
   expect(() => onDevEvent("hamur:reload", () => {})).toThrow(
-    diagnostic("HAMUR_E3022", 'dev event "hamur:reload" is reserved'),
+    diagnostic("HAMUR_E3022", 'dev event "hamur:reload" has a reserved name'),
   )
   expect(() => sendDevEvent("notes:update", 1n)).toThrow(expect.objectContaining({ code: "HAMUR_E3022" }))
-  expect(() => sendDevEvent("notes:update", 1n)).toThrow('sendDevEvent("notes:update"): data is not JSON (')
+  expect(() => sendDevEvent("notes:update", 1n)).toThrow('dev event "notes:update" has data that is not JSON (')
 })

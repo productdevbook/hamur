@@ -25,6 +25,7 @@
     "./server": "./src/server/index.ts",
     "./server/http": "./src/server/http/index.ts",
     "./server/internal": "./src/server/internal.ts",
+    "./diagnostics/*": "./src/shared/diagnostics/*.ts",
     "./pipeline": "./src/pipeline/index.ts",
     "./kit": "./src/kit/index.ts",
     "./storage": "./src/storage/index.ts",

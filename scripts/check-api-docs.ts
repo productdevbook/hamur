@@ -44,6 +44,7 @@ export function entryPoints(root: string): EntryPoint[] {
     { name: "hamur/server", indexes: ["packages/hamur/src/server/index.ts"], page: `${API_DIR}/server.md` },
     { name: "hamur/server/http", indexes: ["packages/hamur/src/server/http/index.ts"], page: `${API_DIR}/server.md` },
     { name: "hamur/server/internal", indexes: [], page: `${API_DIR}/server.md` },
+    { name: "hamur/diagnostics/*", indexes: [], page: `${API_DIR}/server.md` },
     { name: "hamur/pipeline", indexes: ["packages/hamur/src/pipeline/index.ts"], page: `${API_DIR}/server.md` },
     { name: "hamur/kit", indexes: ["packages/hamur/src/kit/index.ts"], page: `${API_DIR}/kit.md` },
     { name: "hamur/storage", indexes: ["packages/hamur/src/storage/index.ts"], page: `${API_DIR}/hamur.md` },

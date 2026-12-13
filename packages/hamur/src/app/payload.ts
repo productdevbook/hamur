@@ -11,6 +11,7 @@ import {
 } from "../shared/serialize.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3047, HAMUR_E3048, HAMUR_W3008 } from "../shared/diagnostics/client.ts"
 
 const registered = new WeakMap<AppContext, PayloadTypes>()
 
@@ -42,9 +43,8 @@ function register<K extends "reducers" | "revivers">(
 ): void {
   assertPayloadTypeName(name)
   const own = payloadTypesOf(app)[kind] as Map<string, unknown>
-  if (own.has(name) || isTransportType(name))
-    throw new DiagnosticError("HAMUR_E3047", `payload type "${name}" is already registered`)
-  if (typeof fn !== "function") throw new DiagnosticError("HAMUR_E3048", `payload type "${name}" needs a function`)
+  if (own.has(name) || isTransportType(name)) throw new DiagnosticError(HAMUR_E3047, { name })
+  if (typeof fn !== "function") throw new DiagnosticError(HAMUR_E3048, { name })
   own.set(name, fn)
 }
 
@@ -62,8 +62,5 @@ export function definePayloadReviver(app: AppContext, name: string, revive: (dat
 export function warnMissingReviver(name: string): void {
   if (warned.has(name)) return
   warned.add(name)
-  logClient(
-    "warn",
-    `[hamur] ${diagnostic("HAMUR_W3008", `payload type "${name}" has no reviver; the value stays plain data`)}`,
-  )
+  logClient("warn", `[hamur] ${diagnostic(HAMUR_W3008, { name })}`)
 }

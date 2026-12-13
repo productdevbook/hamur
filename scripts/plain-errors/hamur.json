@@ -727,7 +727,7 @@
   ],
   "packages/hamur/src/build/typegen.ts": [
     {
-      "message": "`App plugin \"${pluginName(src)}\" provides \"${key}\", which the app context already has`",
+      "message": "diagnostic(\"HAMUR_E3053\", { name: pluginName(src), key })",
       "reason": "unreviewed"
     }
   ],

@@ -1,5 +1,6 @@
 import type { OfflineRetry } from "./offline-retry.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3044 } from "../shared/diagnostics/client.ts"
 
 /** The smallest `usePoll()` interval. */
 export const MIN_POLL_INTERVAL = 1000
@@ -33,7 +34,7 @@ export function subscribeOnline(listener: (online: boolean) => void): () => void
 /** `ms` when it is a number of at least 1000, else the `RangeError` `usePoll()` throws. */
 export function pollInterval(ms: number): number {
   if (typeof ms !== "number" || !(ms >= MIN_POLL_INTERVAL))
-    throw new DiagnosticError("HAMUR_E3044", `usePoll() needs at least ${MIN_POLL_INTERVAL} ms (got ${String(ms)})`)
+    throw new DiagnosticError(HAMUR_E3044, { minimum: MIN_POLL_INTERVAL, value: String(ms) })
   return ms
 }
 

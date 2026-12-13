@@ -314,11 +314,23 @@ function runtimeInputs(dir: string, pkg: Json): Entry[] {
     }))
 }
 
+/** A pattern key (`"./diagnostics/*"`) as one entry per source file its target matches, tests left out. */
+function patternEntries(dir: string, key: string, value: string): Entry[] {
+  const folder = resolve(dir, value.slice(0, value.lastIndexOf("/")))
+  const [head, tail] = value.slice(value.lastIndexOf("/") + 1).split("*") as [string, string]
+  return readdirSync(folder)
+    .filter((file) => file.startsWith(head) && file.endsWith(tail) && !/\.(?:test|spec)\.[jt]sx?$/.test(file))
+    .sort()
+    .map((file) => ({
+      key: key.replace("*", file.slice(head.length, file.length - tail.length)),
+      source: join(folder, file),
+    }))
+}
+
 function exportEntries(dir: string, pkg: Json): Entry[] {
-  const entries = Object.entries(pkg.exports as Record<string, string>).map(([key, value]): Entry => ({
-    key,
-    source: resolve(dir, value),
-  }))
+  const entries = Object.entries(pkg.exports as Record<string, string>).flatMap(([key, value]): Entry[] =>
+    key.includes("*") ? patternEntries(dir, key, value) : [{ key, source: resolve(dir, value) }],
+  )
   return [...entries, ...runtimeInputs(dir, pkg)]
 }
 

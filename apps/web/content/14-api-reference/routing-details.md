@@ -323,7 +323,7 @@ The scanner reads `path`, `alias`, `redirect`, `parents` and `rules` from the so
 - Both run before any middleware, on the server and in the browser.
 - A refusal is a 404 `Page Not Found: <path>`, shown by the not-found component or route boundary that covers the page. `data.issues` is set in development only.
 - A [param matcher](#param-matchers) is different: it decides which route a URL is, while these refuse a route that exists.
-- A wrong value fails with `The page app/pages/users/[id].tsx has meta.params.id, which is not a Standard Schema: ~standard.validate must be a function`, or `meta.validate of app/pages/users/[id].tsx must return a boolean or a HamurError (got string)`.
+- A wrong value fails with `The page app/pages/users/[id].tsx has meta.params.id, which is not a Standard Schema: ~standard.validate must be a function`, or `meta.validate of app/pages/users/[id].tsx must be a function that returns a boolean or a HamurError (got string)`.
 
 ## Remounting a page
 

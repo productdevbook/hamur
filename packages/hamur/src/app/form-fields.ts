@@ -4,6 +4,7 @@ import { pendingRuns, storeKey, subscribeRuns, type RunChange } from "./optimist
 import type { Handler } from "./server-function.ts"
 import { holds, textOf } from "./form-values.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3024 } from "../shared/diagnostics/client.ts"
 
 type Key = string | number
 
@@ -244,7 +245,7 @@ export function createForm<I, O>(fn: Handler<I, O>, options: HandlerFormOptions)
       enumerable: true,
       value(key: string | number) {
         const name = String(key)
-        if (name === "") throw new DiagnosticError("HAMUR_E3024", "form.for() key must not be empty")
+        if (name === "") throw new DiagnosticError(HAMUR_E3024, {})
         let found = instances.get(name)
         if (!found) instances.set(name, (found = instance(key)))
         return found

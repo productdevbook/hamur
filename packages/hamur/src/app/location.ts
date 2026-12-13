@@ -1,9 +1,10 @@
 import { fillMixed, parsePattern } from "../router/pattern.ts"
-import { blockedScheme, blockedTargetMessage, slashForm, stripBase } from "../shared/url.ts"
+import { blockedScheme, slashForm, stripBase } from "../shared/url.ts"
 import { rerouteOrigin, rerouteOutput } from "../shared/reroute.ts"
 import { logClient } from "./client-log.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3040, HAMUR_W3003 } from "../shared/diagnostics/client.ts"
 import type { HamurSearchKeys } from "./registry.ts"
 
 /**
@@ -211,7 +212,7 @@ function find(routes: NamedRoute[], name: string): NamedRoute | undefined {
 /** Builds the URL of a named route under `baseURL`; a missing required param throws. */
 export function locationHref(routes: NamedRoute[], to: RouteLocation, baseURL = "/"): string {
   const route = find(routes, to.name)
-  if (!route) throw new DiagnosticError("HAMUR_E3040", `No route named "${to.name}"`)
+  if (!route) throw new DiagnosticError(HAMUR_E3040, { name: to.name })
   const params = (to.params ?? {}) as Record<string, string | string[] | undefined>
   const literal = (text: string) => text.replace(/[%?#]/g, encodeURIComponent)
   const text = (value: string | string[]) => encodeURIComponent(Array.isArray(value) ? value.join("/") : value)
@@ -272,7 +273,7 @@ export function withBase(path: string, baseURL: string): string {
   if (scheme !== undefined) {
     if ((import.meta as { dev?: boolean }).dev && !warnedSchemes.has(scheme)) {
       warnedSchemes.add(scheme)
-      logClient("warn", `[hamur] ${diagnostic("HAMUR_W3003", blockedTargetMessage(scheme))}`)
+      logClient("warn", `[hamur] ${diagnostic(HAMUR_W3003, { scheme })}`)
     }
     return "#"
   }

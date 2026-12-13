@@ -3,6 +3,7 @@ import { createError } from "./error.ts"
 import type { ToolAnnotations } from "../shared/tool-annotations.ts"
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from "../server/standard-schema.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3074 } from "../shared/diagnostics/client.ts"
 
 type JsonType = "object" | "array" | "string" | "number" | "integer" | "boolean" | "null"
 
@@ -72,8 +73,7 @@ export function defineTool(
     (StandardJSONSchemaV1["~standard"] & Partial<StandardSchemaV1["~standard"]>) | undefined
   if (!standard) return tool as ToolDefinition<any, any>
   const label = tool.name === undefined ? "WebMCP tool" : `WebMCP tool "${tool.name}"`
-  if (typeof standard.jsonSchema?.input !== "function")
-    throw new DiagnosticError("HAMUR_E3074", `${label}: inputSchema has no ~standard.jsonSchema`)
+  if (typeof standard.jsonSchema?.input !== "function") throw new DiagnosticError(HAMUR_E3074, { label })
   const { validate } = standard
   const run = tool.execute as (input: unknown, context: ToolContext) => unknown
   return {

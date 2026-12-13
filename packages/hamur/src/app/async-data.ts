@@ -6,6 +6,7 @@ import { watchSlow } from "./dev-warn.ts"
 import { asPageCall, isRedirect, type HamurRedirect } from "./redirect.ts"
 import { isLiveQuery, type LiveQuery } from "./live-query.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { HAMUR_W3007 } from "../shared/diagnostics/client.ts"
 
 /** A handler as a key: its client stub, or the function on the server. */
 export type HandlerReference = ((...args: any[]) => unknown) & { readonly id: string }
@@ -608,10 +609,7 @@ export function createAsyncData({
       if (!(import.meta as { dev?: boolean }).dev || !seen.inside || !seen.outside || warnedMixed.has(key)) return
       if (warnedMixed.size >= 256) warnedMixed.clear()
       warnedMixed.add(key)
-      logClient(
-        "warn",
-        `[hamur] ${diagnostic("HAMUR_W3007", `async data "${key}" is used inside a never-hydrated component and outside one; it stays in the payload`)}`,
-      )
+      logClient("warn", `[hamur] ${diagnostic(HAMUR_W3007, { key })}`)
     },
     dump() {
       const out: Record<string, AsyncDataSaved> = {}

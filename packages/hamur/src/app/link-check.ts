@@ -1,6 +1,7 @@
 import { clientPathReason, hasRedirectRule, type ClientPaths, type PageProbe } from "./client-paths.ts"
 import { stripBase } from "../shared/url.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { HAMUR_W3014 } from "../shared/diagnostics/client.ts"
 
 export interface LinkCheckOptions {
   baseURL: string
@@ -54,10 +55,10 @@ export function createLinkCheck({
       if (clientPathReason(path, paths, matchPage) !== "no-page" || hasRedirectRule(path, paths)) return
       const file = rendered()
       report(
-        diagnostic(
-          "HAMUR_W3014",
-          `Link to ${JSON.stringify(path)} matches no page or server route${file ? ` (rendered by ${file})` : ""}`,
-        ),
+        diagnostic(HAMUR_W3014, {
+          path: JSON.stringify(path),
+          rendered: file ? ` (rendered by ${file})` : "",
+        }),
       )
     },
   }

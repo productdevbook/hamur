@@ -1,5 +1,6 @@
 import type { ParamMatcher } from "../router/index.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3045, HAMUR_E3046 } from "../shared/diagnostics/client.ts"
 
 let registered: Record<string, ParamMatcher> = {}
 
@@ -12,8 +13,7 @@ export function setParamMatchers(
       name,
       (value: string) => {
         const result = match(value)
-        if (typeof result !== "boolean")
-          throw new DiagnosticError("HAMUR_E3045", `${file}: match must return a boolean (got ${typeof result})`)
+        if (typeof result !== "boolean") throw new DiagnosticError(HAMUR_E3045, { file, type: typeof result })
         return result
       },
     ]),
@@ -29,11 +29,7 @@ export function matchersOf(
   return Object.fromEntries(
     Object.entries(names).map(([param, name]) => {
       const matcher = registered[name]
-      if (!matcher)
-        throw new DiagnosticError(
-          "HAMUR_E3046",
-          `Unknown param matcher "${name}" for the param "${param}": #hamur/params did not register it`,
-        )
+      if (!matcher) throw new DiagnosticError(HAMUR_E3046, { name, param })
       return [param, matcher]
     }),
   )

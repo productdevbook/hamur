@@ -1,6 +1,7 @@
 import type { Payload, ResolvedRoute } from "../../adapter/types.ts"
 import { DEFAULT_APP_ID, historyField } from "../../shared/app-id.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E3042 } from "../../shared/diagnostics/client.ts"
 import { stringify } from "../../shared/serialize.ts"
 import { stripBase } from "../../shared/url.ts"
 import { logClient } from "../client-log.ts"
@@ -38,16 +39,12 @@ export function checkedState<T extends Record<string, unknown> | undefined>(stat
     structuredClone(state)
     size = stringify(state).length
   } catch (error) {
-    throw new DiagnosticError(
-      "HAMUR_E3042",
-      `The history state is not serializable: ${error instanceof Error ? error.message : String(error)}`,
-    )
+    throw new DiagnosticError(HAMUR_E3042, {
+      reason: `not serializable: ${error instanceof Error ? error.message : String(error)}`,
+    })
   }
   if (size > MAX_STATE)
-    throw new DiagnosticError(
-      "HAMUR_E3042",
-      `The history state is ${size} characters serialized; at most ${MAX_STATE} are kept`,
-    )
+    throw new DiagnosticError(HAMUR_E3042, { reason: `${size} characters serialized, at most ${MAX_STATE}` })
   return state
 }
 

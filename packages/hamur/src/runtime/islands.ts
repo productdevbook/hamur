@@ -17,6 +17,7 @@ import { PARTIAL_ELEMENT, SWAP_ATTRIBUTE } from "../app/partial.ts"
 import type { ViewTransitionOption } from "../app/view-transition-option.ts"
 import type { AuthzDecisions } from "../shared/authz.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3077 } from "../shared/diagnostics/client.ts"
 import { parse } from "../shared/serialize.ts"
 import { appGlobal, chunkPrefix, graphSpecifier, payloadId } from "../shared/app-id.ts"
 import { earlyImport } from "./early-import.ts"
@@ -123,10 +124,7 @@ export function contextWithoutApp(library: string, route: ResolvedRoute, baseURL
   return Object.defineProperty({ route, baseURL }, "app", {
     enumerable: true,
     get(): never {
-      throw new DiagnosticError(
-        "HAMUR_E3077",
-        `IslandContext.app is not given to ${library} islands: @hamur/adapter-${library} sets islandApp: false`,
-      )
+      throw new DiagnosticError(HAMUR_E3077, { library })
     },
   }) as SharedIslandContext
 }

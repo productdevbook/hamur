@@ -23,6 +23,7 @@ import { isSkewAnswer, reloadForSkew } from "./reload.ts"
 import { hrefRedirect, madeByPage, navigateToHref, type RedirectFlags } from "./redirect.ts"
 import { sharedLiveQuery, signalledQuery, type LiveQuery } from "./live-query.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3066, HAMUR_E3067, HAMUR_E3068 } from "../shared/diagnostics/client.ts"
 
 export type HandlerCallMethod = "GET" | "POST"
 
@@ -51,10 +52,7 @@ export function asyncDataArguments(
     (typeof first === "function" && typeof second === "function")
   )
     return [first, second, options]
-  throw new DiagnosticError(
-    "HAMUR_E3066",
-    `${name}() needs a key when its first argument is not a handler: ${name}("name", fn)`,
-  )
+  throw new DiagnosticError(HAMUR_E3066, { name })
 }
 
 export interface HandlerInit {
@@ -105,8 +103,7 @@ export function functionFormAction(
   page: string,
   instance?: string | number,
 ): string {
-  if (fn.method === "GET")
-    throw new DiagnosticError("HAMUR_E3067", `Form action takes a POST handler; ${fn.label ?? fn.id} is GET`)
+  if (fn.method === "GET") throw new DiagnosticError(HAMUR_E3067, { got: `the GET handler ${fn.label ?? fn.id}` })
   const path = page.replace(/#.*$/, "")
   return `${path}${path.includes("?") ? "&" : "?"}${FORM_KEY}=${encodeURIComponent(fn.id)}${instance === undefined ? "" : `:${encodeURIComponent(instance)}`}`
 }
@@ -114,10 +111,7 @@ export function functionFormAction(
 /** `Form` posts through a handler; any other form navigates with GET. */
 export function assertFormMethod(action: unknown, method: string | undefined): void {
   if (typeof action !== "function" && method !== undefined && method.toLowerCase() !== "get")
-    throw new DiagnosticError(
-      "HAMUR_E3067",
-      "Form posts through a handler: Form action={fn}; use a plain <form> for another URL",
-    )
+    throw new DiagnosticError(HAMUR_E3067, { got: `method ${JSON.stringify(method)} without a handler` })
 }
 
 /** A request step or the `server` part of a middleware. `undefined` without `next` continues; a value answers; a throw is the error. */
@@ -426,10 +420,7 @@ function clientChain(
     if (sendContext) {
       const encoded = encodeSendContext(sendContext)
       if (encoded.length > MAX_SEND_CONTEXT)
-        throw new DiagnosticError(
-          "HAMUR_E3068",
-          `sendContext of ${options.label ?? options.url} is larger than ${MAX_SEND_CONTEXT} bytes`,
-        )
+        throw new DiagnosticError(HAMUR_E3068, { handler: options.label ?? options.url, limit: MAX_SEND_CONTEXT })
       headers.set(CONTEXT_HEADER, encoded)
     }
     if (options.method === "GET" && !options.live && hasPrimedReads()) {

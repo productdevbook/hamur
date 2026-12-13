@@ -4,6 +4,8 @@ import { eventInternals, type HamurEvent } from "../../server/event.ts"
 import { cachedHandler, sha256 } from "../../server/cache.ts"
 import { runHandler } from "../../server/handler.ts"
 import { getRequestURL } from "../../server/utils.ts"
+import { HAMUR_E3069 } from "../../shared/diagnostics/client.ts"
+import { fill } from "../../shared/diagnostics/row.ts"
 import { isPrerender } from "../../shared/prerender.ts"
 import {
   queryProps,
@@ -106,7 +108,7 @@ export async function serverIslandRoute(
   const load = serverIslands.get(name)
   if (!load) {
     if (fromOtherBuild(request, await buildId, dev)) return skewOf(event)
-    throw createError({ status: 404, message: `Unknown server island ${name}` })
+    throw createError({ status: 404, message: fill(HAMUR_E3069.code, HAMUR_E3069.message, { name }) })
   }
   const limit = eventInternals(event).maxBodySize
   if (request.method !== "POST") {

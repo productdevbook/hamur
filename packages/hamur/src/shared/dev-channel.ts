@@ -16,12 +16,18 @@ export const DEV_EVENT_MAX_BYTES = 1024 * 1024
 export const DEV_EVENT_NAME = /^[a-z][a-z0-9-]*(?::[a-z0-9-]+)+$/
 export const RESERVED_DEV_PREFIXES = ["hamur:", "bun:", "vite:"]
 
+/** Why `event` is no dev event name, or `undefined` for a valid one. */
+export function devEventNameFault(event: string): "reserved" | "unnamed" | undefined {
+  if (typeof event === "string" && RESERVED_DEV_PREFIXES.some((prefix) => event.startsWith(prefix))) return "reserved"
+  if (typeof event !== "string" || !DEV_EVENT_NAME.test(event)) return "unnamed"
+  return undefined
+}
+
 /** The message without its `hamur/kit: ` prefix, or `undefined` for a valid event name. */
 export function devEventNameProblem(event: string): string | undefined {
-  if (typeof event === "string" && RESERVED_DEV_PREFIXES.some((prefix) => event.startsWith(prefix)))
-    return `dev event ${JSON.stringify(event)} is reserved`
-  if (typeof event !== "string" || !DEV_EVENT_NAME.test(event))
-    return `dev event ${JSON.stringify(event)} must be named "<module>:<event>"`
+  const fault = devEventNameFault(event)
+  if (fault === "reserved") return `dev event ${JSON.stringify(event)} is reserved`
+  if (fault === "unnamed") return `dev event ${JSON.stringify(event)} must be named "<module>:<event>"`
   return undefined
 }
 
