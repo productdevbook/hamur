@@ -1,6 +1,6 @@
 import { cacheTagProblem } from "../server/cache-tag.ts"
 import { cookieVaryConflict, isCacheBase, isCookieAllowList, isQueryAllowList } from "../server/cache-key.ts"
-import type { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { corsPlan, type CorsOptions } from "../server/cors.ts"
 import { realmProblem } from "../server/crypto/basic-auth.ts"
 import { isTimeout } from "../server/deadline.ts"
@@ -8,6 +8,8 @@ import { ipRestrictionPlan, type IPRestrictionOptions } from "../server/ip-restr
 import { rateLimitProblems } from "../server/rate-limit.ts"
 import { checkBoolean, HEADER_NAME, isObject, isSecretOption, show } from "./checks.ts"
 import { unknownProfile, type ROUTE_RULE_KEYS, type RuleScope } from "./schema.ts"
+
+const bareText = (error: unknown): string => (error instanceof DiagnosticError ? error.text : (error as Error).message)
 
 /** A route rule check that needs server code, so the declaration in `schema.ts` stays out of client bundles. */
 type RuleCheck = (value: unknown, path: string, problems: string[], scope: RuleScope) => void
@@ -89,7 +91,7 @@ function ipRestrictionRuleProblems(path: string, ipRestriction: unknown, problem
   try {
     ipRestrictionPlan(ipRestriction as IPRestrictionOptions)
   } catch (error) {
-    problems.push(`${path.slice(0, -".ipRestriction".length)}.${(error as DiagnosticError).text}`)
+    problems.push(`${path.slice(0, -".ipRestriction".length)}.${bareText(error)}`)
   }
 }
 
@@ -103,7 +105,7 @@ export function corsRuleProblems(path: string, cors: unknown): string[] {
     corsPlan(cors as CorsOptions)
     return []
   } catch (error) {
-    return [`${path}: ${(error as DiagnosticError).text.replace(/^handleCors: /, "")}`]
+    return [`${path}: ${bareText(error).replace(/^handleCors: /, "")}`]
   }
 }
 
