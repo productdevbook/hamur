@@ -1,5 +1,7 @@
 import cluster from "node:cluster"
 import { availableParallelism } from "node:os"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2158 } from "../shared/diagnostics/server/HAMUR_E2158.ts"
 import { startSchedules, type ScheduledTask } from "../server/cron.ts"
 import { useLogger } from "../server/event.ts"
 import { runScheduled } from "../server/task.ts"
@@ -37,7 +39,7 @@ export function clusterSize(env: string | undefined, configured: number | "auto"
   if (value === "auto") return availableParallelism()
   const count = typeof value === "number" ? value : /^[0-9]+$/.test(value) ? Number(value) : Number.NaN
   if (Number.isInteger(count) && count > 0) return count
-  throw new Error(`HAMUR_CLUSTER_WORKERS must be a positive integer or "auto" (got ${JSON.stringify(value)})`)
+  throw new DiagnosticError(HAMUR_E2158, { value: JSON.stringify(value) })
 }
 
 /** The delay before a slot's next worker starts, given how long the one that exited lived; advances the slot's backoff. */

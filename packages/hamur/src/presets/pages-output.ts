@@ -2,6 +2,7 @@ import { cp, lstat, rm } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { buildLogger } from "../log/index.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { finalizeStatic } from "./static.ts"
 
 /** Written into the `public/` that `gitlabPages.publicDir` creates, so the next build knows Hamur wrote it. */
@@ -21,8 +22,12 @@ export async function finalizeGitlabPages(hamur: HamurContext): Promise<void> {
   const { rootDir, publicDir, outputDir, gitlabPages } = hamur.options
   const target = join(rootDir, "public")
   if (gitlabPages.publicDir && resolve(publicDir) === resolve(target)) {
-    throw new Error(
-      "gitlabPages.publicDir would overwrite the app's public/; set publicDir in hamur.config.ts to another folder",
+    throw new DiagnosticError(
+      "HAMUR_E2144",
+      diagnostic("HAMUR_E2144", {
+        what: "the app's public/",
+        advice: "set publicDir in hamur.config.ts to another folder",
+      }),
     )
   }
   await finalizeStatic(hamur)
@@ -34,7 +39,13 @@ export async function finalizeGitlabPages(hamur: HamurContext): Promise<void> {
     )
   ) {
     if (!(await Bun.file(join(target, MARKER)).exists()))
-      throw new Error(`gitlabPages.publicDir would overwrite ${target}, which Hamur did not write; move or remove it`)
+      throw new DiagnosticError(
+        "HAMUR_E2144",
+        diagnostic("HAMUR_E2144", {
+          what: `${target}, which Hamur did not write`,
+          advice: "move or remove it",
+        }),
+      )
     await rm(target, { recursive: true, force: true })
   }
   await cp(join(outputDir, "public"), target, { recursive: true })
