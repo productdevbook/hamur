@@ -104,7 +104,7 @@ import { publicPathOf } from "../shared/public-url.ts"
 import { createAttempts, register, runRouteHooks, stayChanged, type Registered } from "./navigator-attempts.ts"
 import type { NavigateState } from "./navigator-navigate-state.ts"
 import { createRepaint, type RepaintContext } from "./navigator-repaint.ts"
-import { createState } from "./navigator-state.ts"
+import { createNavigatorState } from "./navigator-state.ts"
 import { createSlots } from "./navigator-slots.ts"
 import type {
   Attempt,
@@ -277,7 +277,7 @@ export function createNavigator({
   const appLocation = (): string =>
     scoped && stripBase(new URL(entries.location).pathname, baseURL) === undefined ? base : entries.location
   const origin = new URL(base).origin
-  const state = createState({
+  const state = createNavigatorState({
     routes: discovery?.routes ?? entryRoutes,
     errorPage,
     shownPayload: payload,

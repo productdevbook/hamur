@@ -70,7 +70,7 @@ export interface NavigatorState {
   shownLoads: Record<string, string>
 }
 
-export function createState(
+export function createNavigatorState(
   initial: Pick<
     NavigatorState,
     "routes" | "errorPage" | "shownPayload" | "errorPageRendered" | "resumePending" | "layoutRendered"
