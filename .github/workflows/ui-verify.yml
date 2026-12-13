@@ -39,9 +39,11 @@ env:
 
 jobs:
   # A push to main of a pull request whose head passed this workflow on a commit of main, when main changed none of the
-  # push paths since, would test the same files again: its jobs are left out. The nightly run tests everything.
+  # push paths since, would test the same files again: its jobs are left out. So is a change whose only matches are the
+  # root package.json and bun.lock and neither changes what a UI package resolves (a release's version bumps). The
+  # nightly run tests everything.
   gate:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on:
       - nscloud-ubuntu-24.04-amd64-2x4
     timeout-minutes: 5
@@ -49,7 +51,7 @@ jobs:
       contents: read
       actions: read
     outputs:
-      skip: ${{ steps.reuse.outputs.skip }}
+      skip: ${{ steps.reuse.outputs.skip == 'true' || steps.inert.outputs.skip == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,8 +61,11 @@ jobs:
         with:
           bun-version: 1.4.5
           no-cache: true
+      - id: inert
+        run: echo "skip=$(bun scripts/ui-verify-inert.ts .github/workflows/ui-verify.yml HEAD^1 HEAD)" >> "$GITHUB_OUTPUT"
       # A pull request from a fork can upload an artifact of any name, so only this repository's own runs count.
       - id: reuse
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -174,7 +179,7 @@ jobs:
 
   # Every showcase example, server-rendered, hydrated with no warning, then driven (`showcase-check.ts --ssr` builds the
   # showcase with `hamur build --preset bun` and serves it with `hamur preview`). Desktop only; the mobile viewport runs
-  # the same examples again. One job per library, and html for the web examples.
+  # the same examples again. Two libraries to a job, each library's examples a few pages at a time.
   showcase-ssr:
     name: showcase ssr (${{ matrix.framework }})
     needs: gate
@@ -185,7 +190,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        framework: [react, vue, svelte, angular, solid, html]
+        framework: ["react,vue", "svelte,angular", "solid,html"]
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
       options: --ipc=host --init
@@ -203,8 +208,8 @@ jobs:
 
   # The base a pull request's head passed on, for the gate of its push to main.
   verified:
-    needs: [verify, showcase-ssr]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.verify.result == 'success' && needs.showcase-ssr.result == 'success' }}
+    needs: [gate, verify, showcase-ssr]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.gate.outputs.skip == 'true' || (needs.verify.result == 'success' && needs.showcase-ssr.result == 'success')) }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-2x4
     timeout-minutes: 5
