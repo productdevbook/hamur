@@ -166,23 +166,31 @@ export function payloadPatterns(rules: RouteRuleTable): string[] {
 }
 
 /**
- * `_payloads.json`'s paths: the payload keys of `written` (the app paths the prerender wrote a payload file for, `path?query` for
- * the file of a query) whose file a navigation reads and that no pattern of `payloadPatterns` covers, as `listedPath` writes their
- * path, sorted. A pattern never covers a query.
+ * `_payloads.json`'s keys: of `written` (the app paths the prerender wrote a payload file for, `path?query` for the file of a query),
+ * those whose file a navigation reads, as `listedPath` writes their path, sorted. A key of `empty` (its file holds nothing) is in
+ * `empty` only, also under a pattern of `payloadPatterns`; any other is in `paths` when no such pattern covers it. A pattern never
+ * covers a query.
  */
-export function payloadListPaths(rules: RouteRuleTable, written: Iterable<string>): string[] {
+export function payloadListPaths(
+  rules: RouteRuleTable,
+  written: Iterable<string>,
+  empty: Iterable<string> = [],
+): { paths: string[]; empty: string[] } {
   const table = createRouteRules(rules)
   const access = accessRules(rules)
   const covered = { ...emptyClientPaths(), prerender: payloadPatterns(rules) }
-  const out = new Set<string>()
+  const nothing = new Set(empty)
+  const paths = new Set<string>()
+  const listed = new Set<string>()
   for (const key of written) {
     const at = key.indexOf("?")
     const path = at < 0 ? key : key.slice(0, at)
     const query = at < 0 ? "" : key.slice(at + 1)
-    if ((query || !hasPayloadFile(path, covered)) && readsFile(table.match(path).rule, access, path))
-      out.add(payloadKey(listedPath(path), query))
+    if (!readsFile(table.match(path).rule, access, path)) continue
+    if (nothing.has(key)) listed.add(payloadKey(listedPath(path), query))
+    else if (query || !hasPayloadFile(path, covered)) paths.add(payloadKey(listedPath(path), query))
   }
-  return [...out].sort()
+  return { paths: [...paths].sort(), empty: [...listed].sort() }
 }
 
 /**

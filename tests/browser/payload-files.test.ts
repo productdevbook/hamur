@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect } from "bun:test"
-import { rm } from "node:fs/promises"
+import { readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { build } from "../../packages/hamur/src/build/build.ts"
 import { createContext } from "../../packages/hamur/src/build/context.ts"
@@ -321,3 +321,146 @@ browserDescribe("payload files on the cloudflare preset", () => {
     },
   )
 })
+
+const emptyFiles = {
+  "app/layouts/default.tsx": `export default function Layout({ children }) { return <main>{children}</main>; }`,
+  "app/layouts/side.tsx": `import { useAppUpdate } from "@hamur/adapter-react";
+export default function Side({ children }) {
+  const { available, check } = useAppUpdate();
+  return <><aside id="side">side one</aside><p id="update">{"available " + available}</p><button onClick={() => check()}>Check</button>{children}</>;
+}`,
+  "app/pages/index.tsx": `import { useRouter } from "@hamur/adapter-react";
+export default function Home() { const router = useRouter(); return <><h1>home</h1><button onClick={() => router.push("/about")}>Go about</button></>; }`,
+  "app/pages/links.tsx": `export default function Links() { return <><h1>links</h1><a href="/about">to /about</a><a href="/data">to /data</a></>; }`,
+  "app/pages/about.tsx": `export const meta = { layout: "side" };\nexport default function About() { return <h1>about</h1>; }`,
+  "app/pages/data.tsx": page("data"),
+  "app/pages/data.load.ts": load,
+  "app/pages/other.tsx": `export default function Other() { return <h1>other one</h1>; }`,
+}
+
+for (const preset of ["cloudflare", "static"] as const)
+  browserDescribe(`a page whose payload file holds nothing, on the ${preset} preset`, () => {
+    let app: FakeApp
+    let server: Bun.Server<undefined>
+    const output = () => join(app.root, ".output")
+    const publicFile = async (pathname: string) => {
+      for (const name of [pathname, `${pathname.replace(/\/$/, "")}/index.html`]) {
+        const file = Bun.file(join(output(), "public", decodeURIComponent(name)))
+        if (await file.exists()) return new Response(file)
+      }
+      return undefined
+    }
+    const redeploy = async (file: string, edit: (source: string) => string) => {
+      await writeFile(join(app.root, file), edit(await readFile(join(app.root, file), "utf8")))
+      await build(await createContext({ rootDir: app.root }))
+    }
+    beforeAll(async () => {
+      app = await createApp(
+        emptyFiles,
+        `export default { framework: "react", preset: "${preset}", app: { update: { pollInterval: false } }${
+          preset === "cloudflare"
+            ? `, routeRules: { ${["/", "/links", "/about", "/data", "/other"].map((path) => `"${path}": { prerender: true }`).join(", ")} }`
+            : ""
+        } };`,
+      )
+      await linkPackages(app.root)
+      await build(await createContext({ rootDir: app.root }))
+      if (preset === "static") {
+        server = Bun.serve({
+          port: 0,
+          hostname: "127.0.0.1",
+          fetch: async (request) =>
+            (await publicFile(new URL(request.url).pathname)) ?? new Response(null, { status: 404 }),
+        })
+        return
+      }
+      const worker = (await import(join(output(), "server/index.mjs"))).default
+      await app.write(".output/front.mjs", ASSETS_FRONT)
+      const front = (await import(join(output(), "front.mjs"))).default
+      const { assets } = await Bun.file(join(output(), "wrangler.json")).json()
+      const ASSETS = {
+        fetch: async (request: Request) =>
+          (await publicFile(new URL(request.url).pathname)) ?? new Response(null, { status: 404 }),
+      }
+      const context = { waitUntil: () => {}, passThroughOnException: () => {} }
+      server = Bun.serve({
+        port: 0,
+        hostname: "127.0.0.1",
+        fetch: (request) =>
+          front.fetch(request, {
+            FIRST: assets.run_worker_first,
+            ASSETS,
+            WORKER: { fetch: (inner: Request) => worker.fetch(inner, { ASSETS }, context) },
+          }),
+      })
+    }, SERVER_TIMEOUT)
+    afterAll(async () => {
+      await server?.stop(true)
+      await app?.cleanup()
+    })
+    const target = { label: `payload-files-empty-${preset}`, origin: () => server.url.origin }
+    const text = (page: Page, selector: string, value: string) =>
+      page.waitFor(
+        () => page.evaluate<string | undefined>(`document.querySelector(${JSON.stringify(selector)})?.textContent`),
+        (found) => found === value,
+        `${selector} ${value}`,
+      )
+    const listRead = (page: Page) =>
+      page.waitFor(
+        async () => page.requests.some((url) => new URL(url).pathname === "/_payloads.json"),
+        (asked) => asked,
+        "the payload list",
+      )
+    const payloadFiles = (page: Page) =>
+      page.requests.map((url) => new URL(url).pathname).filter((path) => path.endsWith("/_payload.json"))
+
+    browserTest(
+      "a page with no data navigates with its chunks only and asks for no payload file; a page with data reads its file",
+      target,
+      async (page) => {
+        await page.goto("/links")
+        await listRead(page)
+        await page.click("to /about")
+        await text(page, "h1", "about")
+        expect(payloadFiles(page)).toEqual([])
+        await page.goto("/links")
+        await listRead(page)
+        await page.click("to /data")
+        await text(page, "h1", "data build")
+        expect(payloadFiles(page)).toEqual(["/data/_payload.json"])
+        expect(page.documents).toHaveLength(2)
+      },
+    )
+
+    browserTest(
+      "after a deploy that changed only another page, the click shows the tab's build of the page and the next check finds the update",
+      target,
+      async (page) => {
+        await page.goto("/")
+        await listRead(page)
+        await redeploy("app/pages/other.tsx", (source) => source.replace("other one", "other two"))
+        await page.click("Go about")
+        await text(page, "h1", "about")
+        await text(page, "#side", "side one")
+        expect(payloadFiles(page)).toEqual([])
+        expect(page.documents).toHaveLength(1)
+        await text(page, "#update", "available false")
+        await page.click("Check")
+        await text(page, "#update", "available true")
+      },
+    )
+
+    browserTest(
+      "after a deploy that changed the layout chunk the page needs, the click reloads on the chunk error and shows the new build",
+      target,
+      async (page) => {
+        await page.goto("/")
+        await listRead(page)
+        await redeploy("app/layouts/side.tsx", (source) => source.replace("side one", "side two"))
+        await page.click("Go about")
+        await text(page, "#side", "side two")
+        await text(page, "h1", "about")
+        expect(page.documents).toHaveLength(2)
+      },
+    )
+  })

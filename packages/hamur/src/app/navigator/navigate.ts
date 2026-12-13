@@ -184,6 +184,7 @@ export function createNavigate(context: NavigateState) {
     otherFile,
     primesAsync,
     payloadSource,
+    staticSource,
     loadSource,
     readFile,
     localData,
@@ -815,7 +816,8 @@ export function createNavigate(context: NavigateState) {
       (error: unknown) => ({ ok: false as const, error }),
     )
     let file: DataResult | undefined
-    if (payloadPath !== undefined) {
+    if (typeof payloadPath === "object") file = payloadPath
+    else if (payloadPath !== undefined) {
       const fileStart = now()
       const prefetched = heldPayloads.has(payloadPath)
       const answer = await readFile(payloadPath)
@@ -863,12 +865,15 @@ export function createNavigate(context: NavigateState) {
         else if (!fromFile && allKept() && (sameChain || fromCache.size > 0))
           data = { type: "data", data: {}, ...keptStatus() }
         else if (fromFile) {
-          const source = await loadSource(loaders, match.path, url.search)
-          if (heldPayloads.has(source)) prefetchedData = true
-          const dataStart = now()
-          data = await readFile(source)
-          record.dataMs += now() - dataStart
-          preloadIslands(data)
+          const source = await staticSource(match.path)
+          if (typeof source === "object") data = source
+          else {
+            if (heldPayloads.has(source)) prefetchedData = true
+            const dataStart = now()
+            data = await readFile(source)
+            record.dataMs += now() - dataStart
+            preloadIslands(data)
+          }
         } else if (localRoutes(loaders, kept).size) {
           const source = await loadSource(loaders, match.path, url.search)
           const heldData = (state.shownPayload.data ?? {}) as Record<string, unknown>
