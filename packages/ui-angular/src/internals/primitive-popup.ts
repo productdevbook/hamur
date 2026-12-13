@@ -239,7 +239,8 @@ export function injectPopupPart(
   const part = injectPart(primitive, slot, owner, hooks)
   if (slot !== null) {
     const record = primitive.slots[slot]
-    if (record.press.length) usePopupDisabledGuard(element, inputs, part, slot)
+    if (record.press.length)
+      usePopupDisabledGuard(element, inputs, part, slot, 'focusableWhenDisabled' in record.props)
     if ('nativeButton' in record.props && process.env.NODE_ENV !== 'production')
       afterNextRender(() =>
         warnOnButtonMismatch(

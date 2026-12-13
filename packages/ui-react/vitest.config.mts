@@ -193,6 +193,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'media-player',
   'spotlight',
   'sidebar',
+  'lightbox',
 ])
 
 /** The public entries that are not components (no parts, no docs page of parts). */

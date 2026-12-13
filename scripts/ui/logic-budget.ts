@@ -203,6 +203,7 @@ const NEW_COMPONENTS = [
   'search-field',
   'segment-group',
   'sidebar',
+  'lightbox',
   'signature-pad',
   'sortable-list',
   'splitter',

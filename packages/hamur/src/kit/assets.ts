@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { statSync } from "node:fs"
 import { copyFile, mkdir, readdir } from "node:fs/promises"
 import { dirname, extname, join, relative, resolve, sep } from "node:path"
@@ -52,10 +52,7 @@ const AFTER_WRITE = new Set(["build:done", "dev:ready", "close"])
 function assertBeforeWrite(fn: string): void {
   const hook = runningHook()?.name
   if (hook && AFTER_WRITE.has(hook))
-    throw new DiagnosticError(
-      "HAMUR_E1269",
-      `hamur/kit: ${fn}() was called in the "${hook}" hook, after the public files were written; call it by prerender:done`,
-    )
+    throw new DiagnosticError("HAMUR_E1269", diagnostic("HAMUR_E1269", { function: fn, hook }))
 }
 
 /** Runs `fn` and drops what it emitted: the `--check-links` pass runs `prerender:done` again after the files are written. */

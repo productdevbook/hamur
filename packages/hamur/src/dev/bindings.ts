@@ -3,9 +3,6 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { HamurEvent } from "../server/event.ts"
 
-export const BINDINGS_UNAVAILABLE =
-  "Cloudflare bindings are not available in dev; install wrangler in the app to use them"
-
 const CONFIG_FILES = ["wrangler.json", "wrangler.jsonc", "wrangler.toml"]
 
 /** What `listen` needs to start the proxy: the resolved `wrangler` entry, the app's config file and the `cloudflare.env` environment. */

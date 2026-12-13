@@ -13,6 +13,7 @@ import Tree from '../upstream/fixtures/Tree.svelte'
 import { Carousel } from '../../src/carousel'
 import { Cascader } from '../../src/cascader'
 import { Combobox } from '../../src/combobox'
+import { Lightbox } from '../../src/lightbox'
 import { Spotlight } from '../../src/spotlight'
 import { MentionInput } from '../../src/mention-input'
 import { SortableList } from '../../src/sortable-list'
@@ -349,6 +350,15 @@ const adapter: NodeAdapter = {
         },
         [],
       )
+    }
+    // Upstream's function child of `Lightbox.Viewport` is the Svelte Viewport's `item` snippet.
+    if (
+      type === Lightbox.Viewport &&
+      typeof props.children === 'function' &&
+      !isSnippet(props.children)
+    ) {
+      const { children: template, ...rest } = props
+      return helpers.h(type as any, { ...rest, item: templateSnippet(template) }, [])
     }
     // The suite's `renderGroupHeader` and `trailing` are the Svelte Virtualizer's snippets.
     if (type === Virtualizer && ('renderGroupHeader' in props || isElement(props.trailing))) {

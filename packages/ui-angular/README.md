@@ -942,6 +942,15 @@ MenuItem stays `undefined` unless bound (`toOptionalBoolean`), so the default of
 `storage="local"` the Root appends the prehydration script on the server and keeps it while it
 hydrates.
 
+### Lightbox
+
+Not in upstream. `Lightbox` is the array of its 20 parts, generated over dom's `lightboxPrimitive`
+(`bun scripts/ui/gen-parts.ts lightbox --framework angular`; the hooks are
+`src/lightbox/lightboxParts.ts`). `hamurLightboxRoot` emits `openChange`, `valueChange`,
+`valueChangeComplete`, `zoomChange` and `playingChange`. The Viewport exports `window`
+(`#viewport="hamurLightboxViewport"`), the indexes it keeps rendered, for an `@for` of Slides; an
+empty Value shows "2 of 5".
+
 ### GridList
 
 Not in upstream: `docs/design/log/grid-list.md` and `tests/ui/src/grid-list` are the

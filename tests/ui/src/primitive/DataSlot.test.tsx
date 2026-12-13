@@ -351,6 +351,7 @@ const UNSHOWN: Record<string, string[]> = {
     'VolumeTrack',
   ],
   spotlight: ['Description', 'Group', 'GroupLabel', 'Separator', 'Viewport'],
+  lightbox: ['AutoplayControl', 'Caption', 'FullscreenButton'],
 }
 
 /** Props a tree needs beyond its defaults (a value to draw). */

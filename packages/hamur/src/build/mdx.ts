@@ -10,7 +10,7 @@ import { createSlugger } from "../markdown/slug.ts"
 import { toc, type TocLink } from "../markdown/toc.ts"
 import { isMdxPage, markdownPageMeta, metaExport } from "../scan/markdown-pages.ts"
 import type { RouteRecord } from "../scan/types.ts"
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import type { HamurContext } from "./context.ts"
 import { fromRealPath, realPath } from "./paths.ts"
 import { matches, type ChainStep, type StepContext, type TransformOptions } from "./transform-chain.ts"
@@ -234,13 +234,9 @@ async function compileMdx(hamur: HamurContext, file: string, source: string, dev
   const shown = shownPath(rootDir, file)
   const mdx = hamur.adapter.mdx
   if (!mdx)
-    throw new DiagnosticError(
-      "HAMUR_E1265",
-      `MDX needs an adapter that renders JSX; ${adapterLabelOf(hamur)} does not`,
-      {
-        at: shown,
-      },
-    )
+    throw new DiagnosticError("HAMUR_E1265", diagnostic("HAMUR_E1265", { label: adapterLabelOf(hamur) }), {
+      at: shown,
+    })
   const page = isPage(hamur, file)
   const { frontmatter, body } = splitFrontmatter(source, (text) => Bun.YAML.parse(text), shown)
   const meta = page ? markdownPageMeta(frontmatter, shown) : undefined

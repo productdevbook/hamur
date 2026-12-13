@@ -14,6 +14,7 @@ import { realPath } from "./paths.ts"
 import { closing, findCalls, jsxOf, mask, members } from "./source-scan.ts"
 import { typeImportPath } from "./typegen.ts"
 import { virtualId } from "./vfs.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export const RUNTIME_ENV = join(import.meta.dir, "../runtime/env.ts")
 const DEFINE_ENV = join(import.meta.dir, "../config/env.ts")
@@ -81,7 +82,7 @@ function stringLiteral(text: string): string | undefined {
 
 function flag(code: string, key: string, name: string, shown: string): boolean {
   if (code !== "true" && code !== "false")
-    throw new ConfigError("HAMUR_E1135", `${key} of ${name} must be true or false`, { at: shown })
+    throw new ConfigError("HAMUR_E1135", diagnostic("HAMUR_E1135", { key, name }), { at: shown })
   return code === "true"
 }
 
@@ -109,16 +110,15 @@ export function readEnvDeclarations(source: string, file: string, shown: string)
       throw literal
     }
     const { name } = key
-    if (!NAME.test(name)) throw new ConfigError("HAMUR_E1138", `${name} is not a valid variable name`, { at: shown })
+    if (!NAME.test(name)) throw new ConfigError("HAMUR_E1138", diagnostic("HAMUR_E1138", { name }), { at: shown })
     if (name.startsWith("HAMUR_"))
-      throw new ConfigError("HAMUR_E1139", `${name} is reserved for Hamur's own settings`, {
+      throw new ConfigError("HAMUR_E1139", diagnostic("HAMUR_E1139", { name }), {
         at: shown,
       })
-    if (name === "NODE_ENV")
-      throw new ConfigError("HAMUR_E1140", `NODE_ENV is set by hamur dev and hamur build`, { at: shown })
+    if (name === "NODE_ENV") throw new ConfigError("HAMUR_E1140", diagnostic("HAMUR_E1140", {}), { at: shown })
     // JavaScript keeps the last of two equal keys and the build would read the first, so `public` could differ.
     if (declarations.some((declared) => declared.name === name))
-      throw new ConfigError("HAMUR_E1141", `${name} is declared twice`, { at: shown })
+      throw new ConfigError("HAMUR_E1141", diagnostic("HAMUR_E1141", { name }), { at: shown })
     const value = masked.slice(key.value, part.end)
     const brace = value.search(/\S/)
     const entryOpen = key.value + brace
@@ -146,14 +146,10 @@ export function readEnvDeclarations(source: string, file: string, shown: string)
       }
     }
     if (declaration.static && !declaration.public) {
-      throw new ConfigError(
-        "HAMUR_E1142",
-        `${name} has static without public: a static value is written into the bundles, so only a public one may be`,
-        { at: shown },
-      )
+      throw new ConfigError("HAMUR_E1142", diagnostic("HAMUR_E1142", { name }), { at: shown })
     }
     if (declaration.static && BUILT_IN_KEYS.has(name))
-      throw new ConfigError("HAMUR_E1143", `${name} is set by the build as import.meta.env.${name}`, { at: shown })
+      throw new ConfigError("HAMUR_E1143", diagnostic("HAMUR_E1143", { name }), { at: shown })
     declarations.push(declaration)
   }
   return declarations
@@ -228,7 +224,7 @@ export async function loadEnv(
   }
   for (const [name, value] of Object.entries(staticValues)) {
     const found = notJson(value)
-    if (found) throw new ConfigError("HAMUR_E1146", `${name}: a static value must be JSON-serializable (got ${found})`)
+    if (found) throw new ConfigError("HAMUR_E1146", diagnostic("HAMUR_E1146", { name, found }))
   }
   return { declarations, staticValues }
 }

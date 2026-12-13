@@ -912,6 +912,11 @@ instance with the sidebar's (`sidebarParts.svelte.ts`), and the Root's content
 (`SidebarRootContent.svelte`) renders the local-storage prehydration script after its children
 while hydrating.
 
+`lightbox` is not in upstream. Its 20 parts are generated over dom's `lightboxPrimitive`
+(`bun scripts/ui/gen-parts.ts lightbox --framework svelte`); the Viewport
+(`LightboxViewport.svelte`) renders its `item` snippet `(item, index)` once per index it keeps
+rendered, and the Value (`LightboxValueContent.svelte`) renders "2 of 5" when it has no children.
+
 `data-table` is not in upstream; the spec is `docs/design/log/data-table.md` and the neutral suite
 `tests/ui/src/data-table/`. Its parts are generated over dom's `dataTablePrimitive`
 (`bun scripts/ui/gen-parts.ts data-table --framework svelte`) in `src/data-table/parts/`, one instance

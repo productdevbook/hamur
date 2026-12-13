@@ -4,6 +4,7 @@ import { createRouter } from "../router/router.ts"
 import { ScanError } from "./pages.ts"
 import type { RouteRecord } from "./types.ts"
 import { slashPath } from "../shared/slash-path.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export interface ServerRouteRecord {
   name: string
@@ -115,7 +116,11 @@ export function checkServerRoutes(routes: ServerRouteRecord[], describe: (route:
       if (error instanceof InvalidPatternError)
         throw new ScanError(
           "HAMUR_E1123",
-          `Server route ${JSON.stringify(route.path)} (${describe(route)}): ${error.message}`,
+          diagnostic("HAMUR_E1123", {
+            route: JSON.stringify(route.path),
+            file: describe(route),
+            reason: error.message,
+          }),
         )
       throw error
     }
@@ -126,10 +131,12 @@ export function checkServerRoutes(routes: ServerRouteRecord[], describe: (route:
       const b = routes[j]!
       if (shapeOf(a.path) !== shapeOf(b.path)) continue
       const clash = `Server route ${JSON.stringify(b.path)} (${describe(b)}) conflicts with ${JSON.stringify(a.path)} (${describe(a)})`
-      if (a.path !== b.path)
-        throw new ScanError("HAMUR_E1124", `${clash}: they match the same URLs with different param names`)
+      if (a.path !== b.path) throw new ScanError("HAMUR_E1124", diagnostic("HAMUR_E1124", { clash }))
       if (a.method === b.method)
-        throw new ScanError("HAMUR_E1125", `${clash}: duplicate ${a.method ? `${a.method} ` : ""}${a.path}`)
+        throw new ScanError(
+          "HAMUR_E1125",
+          diagnostic("HAMUR_E1125", { clash, method: a.method ? `${a.method} ` : "", path: a.path }),
+        )
     }
   }
 }
@@ -150,7 +157,11 @@ export function ambiguousRoutes(pages: RouteRecord[], serverRoutes: ServerRouteR
     const page = byShape.get(shapeOf(route.path))
     if (!page) continue
     warnings.push(
-      `Server route ${slashPath(relative(rootDir, route.file))} and page ${slashPath(relative(rootDir, page.file))} share the path ${route.path}: GET requests accepting text/html render the page`,
+      diagnostic("HAMUR_W1194", {
+        route: slashPath(relative(rootDir, route.file)),
+        page: slashPath(relative(rootDir, page.file)),
+        path: route.path,
+      }),
     )
   }
   return warnings
