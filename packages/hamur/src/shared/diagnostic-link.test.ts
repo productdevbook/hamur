@@ -99,7 +99,7 @@ describe("a client bundle that throws a DiagnosticError holds none of the table"
       const result = await Bun.build({ entrypoints: [entry], target: "browser", format: "esm" })
       expect(result.success).toBe(true)
       const text = await result.outputs[0]!.text()
-      const own = [HAMUR_E3040.message, HAMUR_W3008.message]
+      const own: string[] = [HAMUR_E3040.message, HAMUR_W3008.message]
       expect(own.filter((message) => !text.includes(message))).toEqual([])
       const others = Object.entries(DIAGNOSTICS as Record<string, DiagnosticRow>)
         .filter(([code]) => code !== HAMUR_E3040.code && code !== HAMUR_W3008.code)
