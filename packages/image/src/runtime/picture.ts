@@ -25,7 +25,8 @@ export function picturePreloadLink(parts: PictureParts): ImagePreloadLink {
   return imagePreloadLink(parts.img, parts.sources[0])
 }
 
-const PNG = /\.png$/i
+const TRANSPARENT = /\.(?:png|webp|gif)$/i
+const ALPHA_FORMATS = ["png", "webp", "gif"]
 
 /** The `<source>` attributes and the `<img>` attributes of a `<picture>`; every adapter only renders them. */
 export function createPictureAttributes(img: ImgAttributes, env: PictureEnvironment): PictureAttributes {
@@ -33,7 +34,8 @@ export function createPictureAttributes(img: ImgAttributes, env: PictureEnvironm
     const { format, legacyFormat, ...rest } = props as PictureOptions & Record<string, unknown>
     const src = (rest as { src?: string | ImageMeta }).src
     const path = (typeof src === "string" ? src : (src?.src ?? "")).split(/[?#]/)[0]!
-    const legacy: ImageFormat = legacyFormat ?? (PNG.test(path) ? "png" : "jpeg")
+    const alpha = typeof src === "object" && src !== null ? ALPHA_FORMATS.includes(src.format) : TRANSPARENT.test(path)
+    const legacy: ImageFormat = legacyFormat ?? (alpha ? "png" : "jpeg")
     const attributes = img({ ...rest, format: legacy })
 
     const preset =

@@ -33,8 +33,8 @@ export function createPicture(attributes: PictureAttributes): (props: PicturePro
       const image = element("img", {
         onLoad: events.load,
         onError: events.error,
-        ref: (value: HTMLImageElement) => (node = value),
         ...applyPlaceholder(img, rest, isLoaded()),
+        ref: [(value: HTMLImageElement) => (node = value), img.ref],
       })
       if (sources.length === 0) return image
       return element("picture", { children: [...sources.map((source) => element("source", source)), image] })
