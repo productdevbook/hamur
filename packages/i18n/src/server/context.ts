@@ -163,7 +163,11 @@ async function loadServer(): Promise<ServerI18n> {
     import("#hamur/i18n/chunks"),
     import("#hamur/i18n/catalog-server"),
   ])
-  messageStore.install(loaders.default, chunks.default)
+  messageStore.install(loaders.default, chunks.default, loaders.routes, {
+    pages: loaders.islandPages,
+    loaders: loaders.islands,
+    chunks: chunks.islands,
+  })
   const loader = catalog.default
   if (loader) installServerCatalog(loader)
   return createServerI18n({

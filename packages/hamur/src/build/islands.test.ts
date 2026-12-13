@@ -15,6 +15,7 @@ import {
   islandDirectivesOption,
   islandPageFile,
   islandServerFile,
+  islandPayloadOption,
   islandsRuntimeModule,
   ownIslandLibrary,
   writeIslandReferences,
@@ -136,6 +137,39 @@ test("#hamur/islands starts the runtime with the app's own library by name, and 
   expect(text).not.toContain(import.meta.path)
   expect(text).not.toContain("client-entry")
   expect(islandsRuntimeModule(hamur(true))).not.toContain("#hamur/chunk-graph")
+})
+
+test("#hamur/islands runs the app's plugins when one runs in the browser", () => {
+  const withPlugins = (plugins: HamurContext["plugins"]) =>
+    islandsRuntimeModule({
+      routes: [post],
+      islands: [{ name: "Counter", key: "islands/Counter", file: "/app/app/islands/Counter.tsx" }],
+      adapter: adapter("react", import.meta.path),
+      options: { dev: false, rootDir: "/app", experimental: { islands: true } },
+      plugins,
+    } as unknown as HamurContext)
+  const client = withPlugins([
+    { src: "/app/app/plugins/a.server.ts", mode: "server" },
+    { src: "/app/app/plugins/b.ts" },
+  ])
+  expect(client).toContain(`import plugins from "#hamur/plugins";`)
+  expect(client).toContain("viewTransition: app.viewTransition, plugins });")
+  const server = withPlugins([{ src: "/app/app/plugins/a.server.ts", mode: "server" }])
+  expect(server).not.toContain("#hamur/plugins")
+  expect(server).not.toContain("plugins });")
+})
+
+test("the server entry's islandPayload lists the module payload keys of the plugins that run in the browser, once each", () => {
+  const option = (plugins: HamurContext["plugins"]) => islandPayloadOption({ plugins } as HamurContext)
+  expect(
+    option([
+      { src: "/m/i18n.ts", mode: "all", payload: ["i18n", "i18nCatalog"] },
+      { src: "/m/auth.ts", mode: "server", payload: ["auth"] },
+      { src: "/m/other.ts", mode: "client", payload: ["i18n", "other"] },
+      { src: "/app/app/plugins/a.ts" },
+    ]),
+  ).toEqual(['islandPayload: ["i18n","i18nCatalog","other"]'])
+  expect(option([{ src: "/app/app/plugins/a.ts" }])).toEqual([])
 })
 
 test("the client build's island entries are each island file and each built-in directive module, only when islands are built", () => {

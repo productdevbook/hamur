@@ -161,7 +161,9 @@ export function addRouteMiddleware(entry: { path: string; global: true }): void 
   kitState(useHamur()).middleware.push({ path: entry.path })
 }
 
-export function addAppPlugin(plugin: string | { src: string; mode?: "client" | "server" | "all" }): void {
+export function addAppPlugin(
+  plugin: string | { src: string; mode?: "client" | "server" | "all"; payload?: string[] },
+): void {
   assertNotAfterRead("addAppPlugin")
   kitState(useHamur()).plugins.push(typeof plugin === "string" ? { src: plugin } : plugin)
 }
