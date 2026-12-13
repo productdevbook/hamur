@@ -33,7 +33,6 @@ import {
 } from "./source-scan.ts"
 import type { McpResourceMetadata } from "../server/mcp/protocol.ts"
 import { isDynamicRoute, metadataRouteError, parseUriTemplate, resourceMetadataError } from "../server/mcp/rules.ts"
-import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export type FunctionMethod = "GET" | "POST"
 
