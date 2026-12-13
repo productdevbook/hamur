@@ -1,5 +1,6 @@
 import type { ResolvedRoute } from "../../adapter/types.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2109 } from "../../shared/diagnostics/server/HAMUR_E2109.ts"
 import { rewriteQuery } from "../../shared/rewrite-query.ts"
 import { stripBase, rewriteTarget, appTarget } from "../../shared/url.ts"
 import { pageAnnouncement } from "../announcer.ts"
@@ -481,7 +482,7 @@ export function createNavigate(context: NavigateState) {
         next = `${withBase(path, baseURL)}${url.hash}`
         const resolved = new URL(next, url)
         if (resolved.origin !== url.origin || stripBase(resolved.pathname, baseURL) === undefined)
-          throw new DiagnosticError("HAMUR_E2109", `rewrite target ${path} resolves outside app.baseURL ${baseURL}`)
+          throw new DiagnosticError(HAMUR_E2109, { path, baseURL })
       } catch (error) {
         return failToErrorPage(error)
       }

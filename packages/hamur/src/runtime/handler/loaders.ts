@@ -18,6 +18,7 @@ import { requestMemo } from "../../server/memo.ts"
 import { staticReadMessage, watchRequest } from "../../server/static-guard.ts"
 import { addServerTiming } from "../../server/telemetry/server-timing.ts"
 import { diagnostic, DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_W2020 } from "../../shared/diagnostics/server/HAMUR_W2020.ts"
 import { keepsImports, memoImport } from "../../shared/memo-import.ts"
 import { addStaticRead, isPrerender, type EntriesAsk } from "../../shared/prerender.ts"
 import { stringify } from "../../shared/serialize.ts"
@@ -124,13 +125,7 @@ const detachedLoad =
       run: (start) => withEvent(view, start),
       end(redirected) {
         const wrote = response.status !== 200 || response.statusText !== undefined || [...response.headers].length > 0
-        if (dev && (redirected || wrote))
-          log.hamur.warn(
-            diagnostic(
-              "HAMUR_W2020",
-              `load of ${loadFileOf(route)} has blocking = false and cannot redirect or set the status`,
-            ),
-          )
+        if (dev && (redirected || wrote)) log.hamur.warn(diagnostic(HAMUR_W2020, { file: loadFileOf(route) }))
       },
     }
   }

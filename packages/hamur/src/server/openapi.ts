@@ -7,7 +7,10 @@ import type { StandardJSONSchemaV1 } from "./standard-schema.ts"
 import { createNonce, requestNonce } from "./csp.ts"
 import { markNonce } from "../shared/prerender.ts"
 import { openAPIUIPage, openAPIUIPolicy, type OpenAPIUIProvider } from "./openapi-ui.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_W2030 } from "../shared/diagnostics/server/HAMUR_W2030.ts"
+import { HAMUR_E2105 } from "../shared/diagnostics/server/HAMUR_E2105.ts"
+import { HAMUR_W2031 } from "../shared/diagnostics/server/HAMUR_W2031.ts"
 import { authzModules } from "./authz/define.ts"
 
 /** The resolved form of `server.openapi.ui`. */
@@ -436,10 +439,7 @@ function operationIds(
       if (count > 1) {
         warnOnce(
           `operationId ${id} ${route.path} ${method}`,
-          diagnostic(
-            "HAMUR_W2030",
-            `operationId "${id}" is used more than once; ${method} ${variant.path} gets "${id}_${count}"`,
-          ),
+          diagnostic(HAMUR_W2030, { id, method, path: variant.path, count }),
         )
         id = `${id}_${count}`
         used.set(id, (used.get(id) ?? 0) + 1)
@@ -452,10 +452,7 @@ function operationIds(
 
 function routeMethods(route: LazyServerRoute, documentPath: string): string[] {
   if (route.method) return [route.method.toUpperCase()]
-  warnOnce(
-    `methods ${documentPath}`,
-    diagnostic("HAMUR_W2031", `${documentPath} answers every method; documented as get, give it a method`),
-  )
+  warnOnce(`methods ${documentPath}`, diagnostic(HAMUR_W2031, { path: documentPath }))
   return ["GET"]
 }
 
@@ -479,7 +476,7 @@ interface Entry {
 
 async function loadEntry(route: LazyServerRoute): Promise<Entry> {
   const fn = (await route.handler()).default
-  if (!isServerFunction(fn)) throw new TypeError(`${route.file ?? route.path} is not defined with defineHandler`)
+  if (!isServerFunction(fn)) throw new DiagnosticError(HAMUR_E2105, { name: route.file ?? route.path })
   const options = functionInternals(fn).options as HandlerOptions<unknown, unknown>
   return { options, meta: options.meta ?? {} }
 }

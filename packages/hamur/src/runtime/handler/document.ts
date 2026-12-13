@@ -31,6 +31,7 @@ import {
   withImportMap,
 } from "../document.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { HAMUR_W2022 } from "../../shared/diagnostics/server/HAMUR_W2022.ts"
 import { HTML_HEADERS } from "./render.ts"
 
 const encoder = /* @__PURE__ */ new TextEncoder()
@@ -241,12 +242,7 @@ async function warnUnrecorded(context: DocumentContext, html: string, policy: Do
   if (!policy.recorded || scannedPaths.has(policy.path)) return
   if (!(await hasUnrecordedScript(html, policy.recorded))) return
   scannedPaths.add(policy.path)
-  log.hamur.warn(
-    diagnostic(
-      "HAMUR_W2022",
-      `${policy.path} has an inline <script> that the hash policy does not allow (Hamur and the adapter did not write it); move it to a file or into useHead`,
-    ),
-  )
+  log.hamur.warn(diagnostic(HAMUR_W2022, { path: policy.path }))
 }
 
 /** `transform`: the `render:stream` hooks; a document sent whole is read through them to its end. */

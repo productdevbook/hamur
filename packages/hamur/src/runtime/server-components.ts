@@ -3,6 +3,7 @@ import { createError } from "../app/error.ts"
 import type { Head, HeadInput } from "../app/head.ts"
 import { parseServerComponentProps, SERVER_COMPONENTS_PATH } from "../app/server-component.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2090 } from "../shared/diagnostics/server/HAMUR_E2090.ts"
 import { readBodyBytes, tooLarge } from "../server/body.ts"
 import { eventInternals, type HamurEvent } from "../server/event.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
@@ -76,7 +77,7 @@ export async function validatedProps(
   if (schema === undefined) return props
   const standard = (schema as StandardSchemaV1 | null)?.["~standard"]
   if (typeof standard?.validate !== "function")
-    throw new DiagnosticError("HAMUR_E2090", `propsSchema of ${owner} must be a Standard Schema`)
+    throw new DiagnosticError(HAMUR_E2090, { what: `propsSchema of ${owner}` })
   const result = await standard.validate(props)
   if (result.issues)
     throw invalid(

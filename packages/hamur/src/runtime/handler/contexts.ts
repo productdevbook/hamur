@@ -99,6 +99,9 @@ import { withOrigin } from "../../shared/public-url.ts"
 import { memoryStorage, syncedSocket, syncedStore, type SyncedStore } from "../../server/synced-state.ts"
 import type { WebSocketHooks, WebSocketOptions } from "../../server/websocket.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { HAMUR_W2009 } from "../../shared/diagnostics/server/HAMUR_W2009.ts"
+import { HAMUR_W2012 } from "../../shared/diagnostics/server/HAMUR_W2012.ts"
+import { HAMUR_W2013 } from "../../shared/diagnostics/server/HAMUR_W2013.ts"
 import { payloadScript } from "../document.ts"
 import type { HandlerValues } from "./options.ts"
 import type { HandlerShared, HandlerStep } from "./step.ts"
@@ -416,13 +419,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     if (!cookies) {
       cookies = createForwardedCookies(event, (url, method) => {
         if (!sent.has(event)) return true
-        if (dev)
-          log.hamur.warn(
-            diagnostic(
-              "HAMUR_W2009",
-              `set-cookie from ${method} ${url} arrived after the response was sent; it was dropped`,
-            ),
-          )
+        if (dev) log.hamur.warn(diagnostic(HAMUR_W2009, { method, url }))
         return false
       })
       forwarded.set(event, cookies)
@@ -513,18 +510,12 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
 
   /** A signed cookie a streamed component reads after the payload was made is not in it. */
   const lateSignedCookie = (url: URL) => (name: string) => {
-    if (dev)
-      log.hamur.warn(
-        diagnostic(
-          "HAMUR_W2012",
-          `useCookie(${JSON.stringify(name)}, { signed: true }) was read after the response started streaming on ${url.pathname}; its value is not in the payload, so the client reads it as absent`,
-        ),
-      )
+    if (dev) log.hamur.warn(diagnostic(HAMUR_W2012, { name: JSON.stringify(name), path: url.pathname }))
   }
 
   /** What a component's `setResponseStatus` or `useResponseHeader().set` after the document's headers are final does. */
   const ignoredWrite = (url: URL) => (message: string) => {
-    if (dev) log.hamur.warn(diagnostic("HAMUR_W2013", `${message} on ${url.pathname}; ignored`))
+    if (dev) log.hamur.warn(diagnostic(HAMUR_W2013, { message, path: url.pathname }))
   }
 
   function loaderContext(

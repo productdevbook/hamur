@@ -21,6 +21,10 @@ import type { DocumentPolicy, StandaloneContext } from "./standalone.ts"
 import type { createPayloadSecretCheck } from "../../shared/payload-secrets.ts"
 import { type DeferredWrite, type PayloadTypes, stringify } from "../../shared/serialize.ts"
 import { diagnostic, DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_W2016 } from "../../shared/diagnostics/server/HAMUR_W2016.ts"
+import { HAMUR_W2018 } from "../../shared/diagnostics/server/HAMUR_W2018.ts"
+import { HAMUR_W2019 } from "../../shared/diagnostics/server/HAMUR_W2019.ts"
+import { HAMUR_E2107 } from "../../shared/diagnostics/server/HAMUR_E2107.ts"
 import {
   type AppRootLoader,
   appRootOf,
@@ -839,10 +843,10 @@ export async function pageResponse(
       const cut = chosen.at !== undefined && (!failure || chosen.at < failure.index) ? chosen.at : undefined
       const dataOnlyAt = bare ? undefined : cut
       if (dev && bare && cut !== undefined) {
-        const line = diagnostic(
-          "HAMUR_W2016",
-          `${pageNameOf(modules[cut]!) ?? chain[cut]!.name} is "data-only" on the script-free page ${url.pathname}, where no client renders it; it renders in full`,
-        )
+        const line = diagnostic(HAMUR_W2016, {
+          name: pageNameOf(modules[cut]!) ?? chain[cut]!.name,
+          path: url.pathname,
+        })
         if (!warnedSsr.has(line)) {
           warnedSsr.add(line)
           log.hamur.warn(line)
@@ -1009,13 +1013,7 @@ export async function pageResponse(
             if (typeof result.body !== "string") void result.body.cancel().catch(() => {})
             return redirectResponse(redirected, ctx.event.response.headers)
           }
-          if (dev)
-            log.hamur.warn(
-              diagnostic(
-                "HAMUR_W2018",
-                `redirect(${JSON.stringify(redirected.to)}) from useAsyncData after the response started streaming on ${url.pathname}; the browser follows it after hydration`,
-              ),
-            )
+          if (dev) log.hamur.warn(diagnostic(HAMUR_W2018, { to: JSON.stringify(redirected.to), path: url.pathname }))
         }
         payload.state = app.state.dump()
         const signedCookies = app.cookies?.signedValues?.(lateSignedCookie(url)) ?? {}
@@ -1059,10 +1057,7 @@ export async function pageResponse(
       shipped && islands && manifest.islands ? islandChunkTable(manifest.islands, islands.keys, appId) : undefined
     const devIslands =
       dev && islands && islands.keys.length > 0 && !manifest.islands
-        ? diagnostic(
-            "HAMUR_W2019",
-            `island pages do not hydrate under hamur dev yet; ${url.pathname} shows its islands' server HTML`,
-          )
+        ? diagnostic(HAMUR_W2019, { path: url.pathname })
         : undefined
     if (devIslands && !warnedSsr.has(devIslands)) {
       warnedSsr.add(devIslands)
@@ -1464,11 +1459,7 @@ async function applyRouteHeaders(
         params,
       }),
     )
-    if (result.has("set-cookie"))
-      throw new DiagnosticError(
-        "HAMUR_E2107",
-        `headers() of ${loadFileOf(route)} returned set-cookie; set a cookie with setCookie in the handler`,
-      )
+    if (result.has("set-cookie")) throw new DiagnosticError(HAMUR_E2107, { file: loadFileOf(route) })
     for (const [name, value] of result) target.set(name, value)
     parentHeaders = result
   }

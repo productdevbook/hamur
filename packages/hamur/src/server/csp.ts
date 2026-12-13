@@ -1,5 +1,6 @@
 import { useLogger, type HamurEvent } from "./event.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { HAMUR_W2034 } from "../shared/diagnostics/server/HAMUR_W2034.ts"
 
 const NONCE = /^[A-Za-z0-9+/_-]{22,}={0,2}$/
 
@@ -20,14 +21,7 @@ export function requestNonce(event: HamurEvent): string | undefined {
   if (typeof value === "string" && NONCE.test(value)) return value
   if (!warned) {
     warned = true
-    useLogger(event)
-      .child({ name: "hamur" })
-      .warn(
-        diagnostic(
-          "HAMUR_W2034",
-          "event.context.nonce is not a base64 string of at least 22 characters; no nonce is written",
-        ),
-      )
+    useLogger(event).child({ name: "hamur" }).warn(diagnostic(HAMUR_W2034, {}))
   }
   return undefined
 }

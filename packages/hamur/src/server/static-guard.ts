@@ -1,4 +1,5 @@
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { HAMUR_W2088 } from "../shared/diagnostics/server/HAMUR_W2088.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
 
 const INTERNAL =
@@ -148,14 +149,7 @@ export function watchForkReads(fork: HamurEvent, reads: ForkReads): void {
     if (warnedForks.has(key)) return
     warnedForks.add(key)
     const rule = `routeRules[${JSON.stringify(reads.pattern)}].cache.varies`
-    fork.log
-      .child({ name: "hamur" })
-      .warn(
-        diagnostic(
-          "HAMUR_W2088",
-          `${reads.pattern} read ${what} in a cached render, which drops it; list it in ${rule} or read it outside the cached render`,
-        ),
-      )
+    fork.log.child({ name: "hamur" }).warn(diagnostic(HAMUR_W2088, { pattern: reads.pattern, what, rule }))
   }
   eventInternals(fork).staticGuard = (what, stack) => {
     const lines = (stack ?? "").split("\n")
