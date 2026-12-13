@@ -9,6 +9,7 @@ import { gtagOf } from "./consent-mode.ts"
 import { checkEntryInput, httpURL, shown, withQuery } from "./input-schema.ts"
 import { prepareEntry, scriptOf } from "./registry.ts"
 import { elementTrigger, type ElementTrigger } from "./triggers.ts"
+import { DiagnosticError } from "hamur/adapter"
 
 export type FacadeKind = "youtube" | "vimeo" | "maps" | "intercom" | "crisp"
 
@@ -83,13 +84,13 @@ const VIMEO_ID = /^\d{1,12}$/
 const ratioOf = (name: string, ratio: unknown): number => {
   if (ratio === undefined) return DEFAULT_RATIO
   if (typeof ratio !== "number" || !Number.isFinite(ratio) || ratio <= 0)
-    throw new Error(`scripts: ${name} ratio must be a positive number (got ${shown(ratio)})`)
+    throw new DiagnosticError("HAMUR_E6314", `scripts: ${name} ratio must be a positive number (got ${shown(ratio)})`)
   return ratio
 }
 
 const titleOf = (name: string, title: unknown): string | undefined => {
   if (title !== undefined && typeof title !== "string")
-    throw new Error(`scripts: ${name} title must be a string (got ${shown(title)})`)
+    throw new DiagnosticError("HAMUR_E6314", `scripts: ${name} title must be a string (got ${shown(title)})`)
   return title === "" ? undefined : title
 }
 
@@ -139,9 +140,12 @@ function youtube({
   host = "https://www.youtube-nocookie.com",
 }: YouTubeFacadeProps): FacadeModel {
   if (typeof videoId !== "string" || !YOUTUBE_ID.test(videoId))
-    throw new Error(`scripts: YouTubePlayer videoId must be an 11-character YouTube video id (got ${shown(videoId)})`)
+    throw new DiagnosticError(
+      "HAMUR_E6314",
+      `scripts: YouTubePlayer videoId must be an 11-character YouTube video id (got ${shown(videoId)})`,
+    )
   const hostProblem = httpURL(host)
-  if (hostProblem) throw new Error(`scripts: YouTubePlayer host ${hostProblem}`)
+  if (hostProblem) throw new DiagnosticError("HAMUR_E6314", `scripts: YouTubePlayer host ${hostProblem}`)
   const name = titleOf("YouTubePlayer", title)
   const origin = new URL(host).origin
   return {
@@ -179,7 +183,10 @@ function youtube({
 function vimeo({ videoId, title, ratio }: VimeoFacadeProps): FacadeModel {
   const id = String(videoId)
   if ((typeof videoId !== "string" && typeof videoId !== "number") || !VIMEO_ID.test(id))
-    throw new Error(`scripts: VimeoPlayer videoId must be a numeric Vimeo video id (got ${shown(videoId)})`)
+    throw new DiagnosticError(
+      "HAMUR_E6314",
+      `scripts: VimeoPlayer videoId must be a numeric Vimeo video id (got ${shown(videoId)})`,
+    )
   const name = titleOf("VimeoPlayer", title)
   return {
     kind: "vimeo",
@@ -211,9 +218,15 @@ function vimeo({ videoId, title, ratio }: VimeoFacadeProps): FacadeModel {
 const coordinate = (name: string, point: unknown): LatLng => {
   const { lat, lng } = (point ?? {}) as Partial<LatLng>
   if (typeof lat !== "number" || !Number.isFinite(lat) || lat < -90 || lat > 90)
-    throw new Error(`scripts: GoogleMaps ${name}.lat must be a number from -90 to 90 (got ${shown(lat)})`)
+    throw new DiagnosticError(
+      "HAMUR_E6314",
+      `scripts: GoogleMaps ${name}.lat must be a number from -90 to 90 (got ${shown(lat)})`,
+    )
   if (typeof lng !== "number" || !Number.isFinite(lng) || lng < -180 || lng > 180)
-    throw new Error(`scripts: GoogleMaps ${name}.lng must be a number from -180 to 180 (got ${shown(lng)})`)
+    throw new DiagnosticError(
+      "HAMUR_E6314",
+      `scripts: GoogleMaps ${name}.lng must be a number from -180 to 180 (got ${shown(lng)})`,
+    )
   return { lat, lng }
 }
 
@@ -221,11 +234,20 @@ const STATIC_WIDTH = 640
 
 function maps({ apiKey, center, zoom, markers = [], ratio }: MapsFacadeProps): FacadeModel {
   if (typeof apiKey !== "string" || apiKey === "")
-    throw new Error(`scripts: GoogleMaps apiKey must be a non-empty string (got ${shown(apiKey)})`)
+    throw new DiagnosticError(
+      "HAMUR_E6314",
+      `scripts: GoogleMaps apiKey must be a non-empty string (got ${shown(apiKey)})`,
+    )
   if (typeof zoom !== "number" || !Number.isInteger(zoom) || zoom < 0 || zoom > 21)
-    throw new Error(`scripts: GoogleMaps zoom must be an integer from 0 to 21 (got ${shown(zoom)})`)
+    throw new DiagnosticError(
+      "HAMUR_E6314",
+      `scripts: GoogleMaps zoom must be an integer from 0 to 21 (got ${shown(zoom)})`,
+    )
   if (!Array.isArray(markers))
-    throw new Error(`scripts: GoogleMaps markers must be a list of { lat, lng } (got ${shown(markers)})`)
+    throw new DiagnosticError(
+      "HAMUR_E6314",
+      `scripts: GoogleMaps markers must be a list of { lat, lng } (got ${shown(markers)})`,
+    )
   const middle = coordinate("center", center)
   const points = markers.map((marker, index) => coordinate(`markers[${index}]`, marker))
   const aspect = ratioOf("GoogleMaps", ratio)
@@ -325,7 +347,8 @@ export function checkFacadeTrigger(component: string, trigger: unknown): FacadeT
   if (trigger === undefined) return "click"
   if (trigger === "click" || trigger === "visible" || trigger === "mouseover") return trigger
   if (isThenable(trigger)) return trigger as Promise<void>
-  throw new Error(
+  throw new DiagnosticError(
+    "HAMUR_E6315",
     `scripts: ${component} trigger must be "click", "visible", "mouseover" or a Promise (got ${shown(trigger)})`,
   )
 }

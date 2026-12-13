@@ -11,6 +11,9 @@ import type {
 import { createProxy } from "./proxy.ts"
 import { addWarmup } from "./warmup.ts"
 import { createStatus, type StatusStore } from "./status.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6320 } from "hamur/diagnostics/scripts/HAMUR_E6320"
+import { HAMUR_E6321 } from "hamur/diagnostics/scripts/HAMUR_E6321"
 
 export interface ResolvedScript {
   key: string
@@ -54,9 +57,12 @@ export function resolveScript(
   const given: Partial<ScriptInput> = typeof input === "string" ? { src: input } : (input ?? {})
   const src = given.src
   if (typeof src !== "string" || src === "")
-    throw new Error(`scripts: src must be a non-empty string (got ${shown(src)})`)
+    throw new DiagnosticError("HAMUR_E6317", `scripts: src must be a non-empty string (got ${shown(src)})`)
   const invalid = () =>
-    new Error(`scripts: ${JSON.stringify(src)} must be an absolute http or https URL, or start with "/"`)
+    new DiagnosticError(
+      "HAMUR_E6317",
+      `scripts: ${JSON.stringify(src)} must be an absolute http or https URL, or start with "/"`,
+    )
   if (!/^https?:\/\/./i.test(src) && !src.startsWith("/")) throw invalid()
   let origin: string
   try {
@@ -76,9 +82,7 @@ export function resolveScript(
   if (copy && given.integrity && given.integrity !== copy.integrity) warnPinned(src, given.integrity, copy.integrity)
   if (integrity) attributes.integrity = integrity
   if (!copy && crossOrigin && integrity && given.crossorigin === false)
-    throw new Error(
-      `scripts: ${JSON.stringify(src)} has integrity and crossorigin: false; a cross-origin script is checked only with CORS`,
-    )
+    throw new DiagnosticError(HAMUR_E6320, { src: JSON.stringify(src) })
   const crossorigin = copy ? copy.crossorigin : (given.crossorigin ?? (crossOrigin ? "anonymous" : false))
   if (crossorigin) attributes.crossorigin = crossorigin
   const referrerpolicy = given.referrerpolicy ?? (crossOrigin ? "no-referrer" : undefined)
@@ -101,7 +105,7 @@ function explainFailure(src: string, attributes: ResolvedScript["attributes"], d
 export function checkTrigger(trigger: unknown): ScriptTrigger {
   if (trigger === undefined) return "client"
   if (trigger === "client" || trigger === "server" || trigger === "manual" || isThenable(trigger)) return trigger
-  throw new Error(`scripts: trigger must be "client", "server", "manual" or a Promise (got ${shown(trigger)})`)
+  throw new DiagnosticError(HAMUR_E6321, { shown: shown(trigger) })
 }
 
 /** The `"server"` tag, written by `useServerHead` before the entry script; one per key, which the browser adopts by `data-hamur-script`. */

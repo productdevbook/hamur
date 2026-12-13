@@ -114,6 +114,7 @@ test("a postConsentTrigger promise is waited for after consent; a rejected one n
   expect(() => createConsent(true, "later" as never)).toThrow(
     'scripts: postConsentTrigger must be "onIdle" or a Promise (got "later")',
   )
+  expect(() => createConsent(true, "later" as never)).toThrow(expect.objectContaining({ code: "HAMUR_E6324" }))
 })
 
 test("the consent input: true accepts, a later false revokes, a first false or undefined changes nothing; a promise is read once", async () => {
@@ -251,4 +252,8 @@ test("a layer other than dataLayer gets its own gtag shim: GA4 on dataLayer and 
   ;(window.gtag as (...args: unknown[]) => void)("event", "x")
   expect(window.dataLayer).toHaveLength(3)
   expect(window.gtmLayer).toHaveLength(2)
+})
+
+test("a consent object that useScriptTriggerConsent did not return throws HAMUR_E6325", () => {
+  expect(() => followConsent({} as never)).toThrow(expect.objectContaining({ code: "HAMUR_E6325" }))
 })

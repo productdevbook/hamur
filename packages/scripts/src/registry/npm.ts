@@ -1,5 +1,7 @@
 import { inputSchema, matching, oneOf } from "../runtime/input-schema.ts"
 import type { ScriptRegistryEntry } from "../types.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6326 } from "hamur/diagnostics/scripts/HAMUR_E6326"
 
 export interface NpmInput {
   /** The package: `lodash`, `@scope/name`. */
@@ -17,8 +19,7 @@ export type NpmApi = Record<string, unknown>
 function npmURL({ packageName, file, version, registry = "jsdelivr" }: NpmInput): string {
   const path = file === undefined ? "" : `/${file}`
   if (registry === "cdnjs") {
-    if (version === undefined || file === undefined)
-      throw new Error('scripts: npm needs version and file with registry "cdnjs"')
+    if (version === undefined || file === undefined) throw new DiagnosticError(HAMUR_E6326, {})
     return `https://cdnjs.cloudflare.com/ajax/libs/${packageName}/${version}/${file}`
   }
   const release = `${packageName}@${version ?? "latest"}${path}`

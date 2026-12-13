@@ -105,6 +105,7 @@ import tawk, { type TawkApi, type TawkInput } from "../registry/tawk.ts"
 import usercentrics, { type UsercentricsApi, type UsercentricsInput } from "../registry/usercentrics.ts"
 import xEmbed, { type XEmbedApi, type XEmbedInput } from "../registry/x-embed.ts"
 import xPixel, { type XPixelApi, type XPixelInput } from "../registry/x-pixel.ts"
+import { DiagnosticError } from "hamur/adapter"
 
 export type { ScriptProps }
 
@@ -628,7 +629,10 @@ export interface FacadeProps {
 function facade(name: string, source: FacadeSource, { trigger, placeholder, loading, error }: FacadeProps): string {
   const checked = checkFacadeTrigger(name, trigger)
   if (typeof checked !== "string")
-    throw new Error(`scripts: ${name} trigger must be "click", "visible" or "mouseover" in html (got a Promise)`)
+    throw new DiagnosticError(
+      "HAMUR_E6315",
+      `scripts: ${name} trigger must be "click", "visible" or "mouseover" in html (got a Promise)`,
+    )
   const model = facadeModel(source)
   if (checked !== "visible") useServerHead(facadeHead())
   const given = { placeholder: placeholder !== undefined, loading: loading !== undefined, error: error !== undefined }
