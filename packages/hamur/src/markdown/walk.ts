@@ -224,7 +224,7 @@ export function fenceMeta(meta: string, where = ""): FenceMeta {
     const from = Number(range?.[1])
     const to = range?.[2] === undefined ? from : Number(range[2])
     if (!range || from < 1 || to < from)
-      throw new DiagnosticError(HAMUR_E1324, { list, part: JSON.stringify(part.trim()) }, atOf(where))
+      throw new DiagnosticError(HAMUR_E1324, { list: String(list), part: JSON.stringify(part.trim()) }, atOf(where))
     ranges.push([from, to])
   }
   return { meta, ...(filename === undefined ? {} : { filename }), ranges }
