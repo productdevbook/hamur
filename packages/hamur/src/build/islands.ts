@@ -5,7 +5,7 @@ import type { Adapter } from "../adapter/types.ts"
 import { cssImportsOf, metaLiteralsOf } from "../scan/page-meta.ts"
 import { ignoreOf } from "../scan/ignore.ts"
 import { scanIslands, type IslandEntry } from "../scan/islands.ts"
-import { BUILT_IN_DIRECTIVES, DIRECTIVE_CHUNKS, LIBRARY_CHUNKS } from "../app/island.ts"
+import { BUILT_IN_DIRECTIVES, DIRECTIVE_CHUNKS, ISLAND_APP_CHUNK, LIBRARY_CHUNKS } from "../app/island.ts"
 import { kitState } from "../kit/context.ts"
 import { ScanError } from "../scan/pages.ts"
 import { pluginsFor } from "../scan/plugins.ts"
@@ -19,6 +19,8 @@ import { writeGenerated } from "./server-only-pages.ts"
 const q = JSON.stringify
 const ISLAND = join(import.meta.dir, "../app/island.ts")
 const RUNTIME = join(import.meta.dir, "../runtime/islands.ts")
+const DEFINE_ISLANDS = join(import.meta.dir, "../runtime/define-islands.ts")
+const ISLAND_APP = join(import.meta.dir, "../runtime/island-app.ts")
 const SERVER_ISLAND = join(import.meta.dir, "../app/server-island.ts")
 const SWAP = join(import.meta.dir, "../runtime/swap.ts")
 
@@ -191,8 +193,8 @@ export const islandDirectivesOption = (hamur: HamurContext): string[] => {
 /**
  * The client build's entries beside `#hamur/islands`, by chunk key: each island file, the island entry of the app's own library
  * (`ownIslandLibrary`) and of each second library, each
- * built-in directive module, the swap module, each module's directive and, with an island of a library folder, `islands-runtime`;
- * empty unless `buildsIslands`.
+ * built-in directive module, the swap module, each module's directive, with an island page `island-app` and, with an island of
+ * a library folder, `islands-runtime`; empty unless `buildsIslands`.
  */
 export function islandChunkEntries(hamur: HamurContext): Array<{ key: string; file: string }> {
   if (!buildsIslands(hamur)) return []
@@ -208,6 +210,7 @@ export function islandChunkEntries(hamur: HamurContext): Array<{ key: string; fi
       file: join(import.meta.dir, `../runtime/island-${name}.ts`),
     })),
     { key: "swap", file: SWAP },
+    ...(buildsIslandPages(hamur) ? [{ key: ISLAND_APP_CHUNK, file: ISLAND_APP }] : []),
     ...moduleDirectives(hamur).map(({ name, entry }) => ({ key: `${DIRECTIVE_CHUNKS}${name}`, file: entry })),
   ]
 }
@@ -248,7 +251,7 @@ export function islandsRuntimeFile(hamur: HamurContext): string {
     join(islandServerDir(hamur), "runtime-client.js"),
     [
       `import { app } from "#hamur/config";`,
-      `import { defineIslands as define } from ${q(RUNTIME)};`,
+      `import { defineIslands as define } from ${q(DEFINE_ISLANDS)};`,
       `export function defineIslands(options) {`,
       `  define({ ...options, libraries: ${q(libraries.map(({ name }) => name))}, baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir });`,
       `}`,

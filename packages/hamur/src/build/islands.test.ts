@@ -215,7 +215,7 @@ test("the server entry's islandPayload lists the module payload keys of the plug
   expect(option([{ src: "/app/app/plugins/a.ts" }])).toEqual([])
 })
 
-test("the client build's island entries are each island file and each built-in directive module, only when islands are built", () => {
+test("the client build's island entries are each island file, each built-in directive module, the swap module and the islands' app, only when islands are built", () => {
   const hamur = (islands: boolean) =>
     ({
       routes: [post],
@@ -233,6 +233,7 @@ test("the client build's island entries are each island file and each built-in d
     "island-directives/media",
     "island-directives/time",
     "swap",
+    "island-app",
   ])
   for (const entry of entries.slice(1)) expect(existsSync(entry.file), entry.file).toBe(true)
   expect(islandChunkEntries(hamur(false))).toEqual([])

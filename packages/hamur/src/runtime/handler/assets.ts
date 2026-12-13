@@ -2,6 +2,7 @@ import type { Manifest } from "../../build/context.ts"
 import { type LazyRoute, ROOT_NOT_FOUND_ID } from "../../app/routes.ts"
 import { chunkClosure } from "../chunk-closure.ts"
 import { chunkPrefix } from "../../shared/app-id.ts"
+import { ISLAND_APP_CHUNK } from "../../app/island.ts"
 
 /** `lost`: the URL matches no page, so the not-found component in the `Outlet` of the chain's last route, or the root one, shows too. `slots`: what the slots render. */
 export function routeAssets(
@@ -40,7 +41,10 @@ export function routeAssets(
   }
 }
 
-/** The islands runtime, the app's client plugins it runs, and the chunks an island page rendered, by chunk key; the JS of a `lazy` key waits for its directive. */
+/**
+ * The islands runtime, the app's client plugins it runs, and the chunks an island page rendered, by chunk key; the JS of a
+ * `lazy` key waits for its directive, and the islands' app (`island-app`) is preloaded only beside an island that starts at load.
+ */
 export function islandAssets(
   manifest: Manifest,
   islands: NonNullable<Manifest["islands"]>,
@@ -48,7 +52,11 @@ export function islandAssets(
   lazy: string[],
 ) {
   const chunks = keys.flatMap((key) => islands.chunks[key] ?? [])
-  const eager = keys.filter((key) => !lazy.includes(key)).flatMap((key) => islands.chunks[key] ?? [])
+  const eagerKeys = keys.filter((key) => !lazy.includes(key))
+  const eager = [
+    ...eagerKeys,
+    ...(eagerKeys.some((key) => key.startsWith("islands/")) ? [ISLAND_APP_CHUNK] : []),
+  ].flatMap((key) => islands.chunks[key] ?? [])
   const { runtime = "" } = islands
   return {
     entry: runtime,
@@ -62,7 +70,7 @@ export function islandAssets(
   }
 }
 
-/** An island page's island chunk table: the specifier of each chunk of `keys` and of `swap`, and the URL of its file; `undefined` when none has one. */
+/** An island page's island chunk table: the specifier of each chunk of `keys`, of `island-app` and of `swap`, and the URL of its file; `undefined` when none has one. */
 export function islandChunkTable(
   islands: NonNullable<Manifest["islands"]>,
   keys: string[],
@@ -70,7 +78,7 @@ export function islandChunkTable(
 ): Record<string, string> | undefined {
   const prefix = chunkPrefix(appId)
   const table: Record<string, string> = {}
-  for (const key of [...keys, "swap"]) {
+  for (const key of [...keys, ISLAND_APP_CHUNK, "swap"]) {
     const url = islands.chunks[key]?.js[0]
     if (url) table[`${prefix}${key}`] = url
   }

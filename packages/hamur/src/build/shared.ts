@@ -107,8 +107,11 @@ function dropList(hamur: HamurContext | undefined, label: string): string[] {
   return hamur.options.build.drop[label === "client" || label === "worker" ? "client" : "server"] ?? []
 }
 
-/** Every candidate of the list sets `"sideEffects": false` in its latest release, so Bun's automatic mode already covers it. */
-const BUILTIN_OPTIMIZE_IMPORTS: string[] = []
+/**
+ * The packages without `"sideEffects": false` whose entries are pure barrels: `hamur`, whose modules keep their import-time
+ * state, so a client chunk that imports one name of `hamur/adapter` loads that name's module, not every module the barrel names.
+ */
+const BUILTIN_OPTIMIZE_IMPORTS: string[] = ["hamur"]
 
 /** `plugins` with their import hooks merged into the fewest registrations, each `{ files }` written from the app's files. */
 export const placedHooks = (

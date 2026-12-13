@@ -21,6 +21,9 @@ export const DIRECTIVE_CHUNKS = "island-directives/"
 /** The chunk keys of the island entries of the second libraries, `island-libraries/<library>`. */
 export const LIBRARY_CHUNKS = "island-libraries/"
 
+/** The chunk key of the islands' app on an island page (`src/runtime/island-app.ts`), which its first island to start loads. */
+export const ISLAND_APP_CHUNK = "island-app"
+
 /** The built-in directives that have a module, `src/runtime/island-<name>.ts`; `media` and `time` take the text after `<name>:` as their options. */
 export const BUILT_IN_DIRECTIVES = ["idle", "visible", "interaction", "media", "time"] as const
 

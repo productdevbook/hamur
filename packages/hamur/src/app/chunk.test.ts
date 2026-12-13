@@ -15,7 +15,8 @@ import {
   type ChunkErrorInfo,
 } from "./chunk.ts"
 import type { AppHooks } from "./hooks.ts"
-import { observeLazyImport } from "./lazy-chunk.ts"
+import { observeLazyImport, setLazyChunkReport } from "./lazy-chunk.ts"
+import { reportLazyChunk } from "./lazy-chunk-report.ts"
 import { createError } from "./error.ts"
 
 const CHROME = "Failed to fetch dynamically imported module: http://localhost/_hamur/about-abc.js"
@@ -238,6 +239,7 @@ describe("a lazy chunk error, by app.chunkErrors", () => {
       },
     )
     setClientApp(app)
+    setLazyChunkReport(reportLazyChunk)
     savedLocation = Object.getOwnPropertyDescriptor(globalThis, "location")
     Object.defineProperty(globalThis, "location", {
       value: { href, reload: () => void reloads++, assign: () => undefined },
@@ -247,6 +249,7 @@ describe("a lazy chunk error, by app.chunkErrors", () => {
   })
   afterEach(() => {
     setClientApp(undefined)
+    setLazyChunkReport(undefined)
     setChunkErrors("reload")
     if (savedLocation) Object.defineProperty(globalThis, "location", savedLocation)
     else delete (globalThis as { location?: unknown }).location

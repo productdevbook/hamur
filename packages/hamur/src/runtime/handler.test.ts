@@ -7528,7 +7528,7 @@ describe("the island chunk table of an island page's payload", () => {
     publicPath: "/_hamur/",
     entry: "/_hamur/e.js",
     css: [],
-    routes: Object.fromEntries(["post", "empty", "bare", "full"].map((name) => [name, { js: [], css: [] }])),
+    routes: Object.fromEntries(["post", "waiting", "empty", "bare", "full"].map((name) => [name, { js: [], css: [] }])),
     importMap: { "#hamur-chunk/entry": "/_hamur/e.js", "#hamur-chunk/graph": "/_hamur/g.js" },
     foreignIslands: ["full"],
     islands: {
@@ -7543,6 +7543,7 @@ describe("the island chunk table of an island page's payload", () => {
         "island-directives/visible": { js: ["/_hamur/visible.js"], css: [] },
         "island-directives/idle": { js: ["/_hamur/idle.js"], css: [] },
         "islands-runtime": { js: ["/_hamur/islands-runtime.js"], css: [] },
+        "island-app": { js: ["/_hamur/island-app.js"], css: [] },
         swap: { js: ["/_hamur/swap.js"], css: [] },
       },
     },
@@ -7551,6 +7552,7 @@ describe("the island chunk table of an island page's payload", () => {
     createAppHandler({
       routes: [
         { ...route("post", "/post"), islands: true },
+        { ...route("waiting", "/waiting"), islands: true },
         { ...route("empty", "/empty"), islands: true },
         {
           ...route("bare", "/bare"),
@@ -7566,6 +7568,7 @@ describe("the island chunk table of an island page's payload", () => {
             renderIsland(ctx.app, ":r0:", Counter, { start: 1 })
             renderIsland(ctx.app, ":r1:", Shown, { start: 2 }, "visible")
           }
+          if (ctx.route.name === "waiting") renderIsland(ctx.app, ":r0:", Shown, { start: 2 }, "visible")
           if (ctx.route.name === "full") renderIsland(ctx.app, ":r0:", Shown, { start: 3 })
           return { body: `<main>${ctx.route.name}</main>` }
         },
@@ -7590,16 +7593,25 @@ describe("the island chunk table of an island page's payload", () => {
     "#hamur-chunk/islands/vue/Shown": `${base}shown.js${query}`,
     "#hamur-chunk/island-libraries/vue": `${base}vue.js${query}`,
     "#hamur-chunk/island-directives/visible": `${base}visible.js${query}`,
+    "#hamur-chunk/island-app": `${base}island-app.js${query}`,
     "#hamur-chunk/swap": `${base}swap.js${query}`,
   })
 
-  test("holds the rendered islands, their library entries, their directives and swap only, and the document preloads no chunk graph", async () => {
+  test("holds the rendered islands, their library entries, their directives, the islands' app and swap only, and the document preloads no chunk graph", async () => {
     const text = await page("/post")
     const payload = payloadOf(text)!
     expect(payload.islands).toBe(true)
     expect(payload.islandChunks).toEqual(table("/_hamur/"))
     expect(preloads(text)).toContain("/_hamur/counter.js")
     expect(preloads(text)).not.toContain("/_hamur/g.js")
+  })
+
+  test("the islands' app is preloaded beside an island that starts at load, and not on a page whose islands all wait for a directive", async () => {
+    expect(preloads(await page("/post"))).toContain("/_hamur/island-app.js")
+    const waiting = await page("/waiting")
+    expect(payloadOf(waiting)!.islandChunks!["#hamur-chunk/island-app"]).toBe("/_hamur/island-app.js")
+    expect(preloads(waiting)).toContain("/_hamur/visible.js")
+    expect(preloads(waiting)).not.toContain("/_hamur/island-app.js")
   })
 
   test("carries authz and the module payload keys of the client plugins, and no other module data", async () => {
