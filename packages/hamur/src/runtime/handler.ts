@@ -156,7 +156,7 @@ import { cacheFetch } from "../server/fetch-cache.ts"
 import "../server/app-side.ts"
 import { createForwardedCookies, type ForwardedCookies } from "../server/cookie.ts"
 import { isDraftRequest, readDraftMode } from "../server/draft.ts"
-import { prefersHtml, runHandler, toResponse } from "../server/handler.ts"
+import { acceptsPage, runHandler, toResponse } from "../server/handler.ts"
 import type { HamurServer, ServerHooks } from "../server/plugin.ts"
 import { disposeStorage } from "../server/storage/index.ts"
 import { maintenanceAnswer, setMaintenanceStorage } from "../server/maintenance.ts"
@@ -2156,7 +2156,7 @@ export function createAppHandler({
           }
           if (
             !concretePageExists(matchContext, url) &&
-            (fallingThrough.has(event) || (forwards() && !state.negotiated) || !prefersHtml(request))
+            (fallingThrough.has(event) || (forwards() && !state.negotiated) || !acceptsPage(request))
           )
             return await next()
           if (!findRoute(matchContext, url)) return await next()
@@ -2176,7 +2176,7 @@ export function createAppHandler({
             )
           }
           if (fallingThrough.has(event) && !concrete) throw FALL_THROUGH
-          if (!prefersHtml(request) && !concrete) {
+          if (!acceptsPage(request) && !concrete) {
             api = true
             throw createError({ status: 404 })
           }

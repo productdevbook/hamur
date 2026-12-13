@@ -9,6 +9,7 @@ import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
 import { kitState } from "../kit/context.ts"
 import {
+  buildsIslandPages,
   checkIslandPages,
   checkIslandRules,
   islandChunkEntries,
@@ -16,6 +17,7 @@ import {
   islandPageFile,
   islandServerFile,
   islandsRuntimeModule,
+  scanNotFoundHydrate,
   writeIslandReferences,
 } from "./islands.ts"
 import { pageComponentFile } from "./server-only-pages.ts"
@@ -76,6 +78,47 @@ test("an island page under a config or route rule ssr that is not true fails the
     `${shown}, but a route rule sets ssr: "data-only" on /post`,
   )
   expect(() => checkIslandRules(hamur(true, { "/about": { ssr: false } }))).not.toThrow()
+})
+
+test("the root not-found component's meta.hydrate is read and checked as a page's, and an island one builds the islands", async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), "hamur-island-not-found-"))
+  dirs.push(rootDir)
+  const file = join(rootDir, "app/pages/_not-found.tsx")
+  const write = (meta: string) =>
+    Bun.write(file, `export const meta = ${meta}\nexport default function NotFound() { return null }\n`)
+  const config = (islands: boolean, ssr: boolean | "data-only" = true) =>
+    ({ rootDir, ssr, experimental: { islands } }) as unknown as ResolvedConfig
+  await write(`{ hydrate: "islands" }`)
+  expect(await scanNotFoundHydrate(file, adapter("react", "x"), config(true))).toBe("islands")
+  await expect(scanNotFoundHydrate(file, adapter("react", "x"), config(false))).rejects.toThrow(
+    "meta.hydrate in app/pages/_not-found.tsx needs experimental.islands",
+  )
+  await expect(scanNotFoundHydrate(file, adapter("vue"), config(true))).rejects.toThrow(
+    `meta.hydrate: "islands" in app/pages/_not-found.tsx needs islands, which the vue adapter does not render yet`,
+  )
+  const hamur = (ssr: boolean | "data-only", islands = [{}]) =>
+    ({
+      routes: [about],
+      routeRules: {},
+      notFound: file,
+      notFoundHydrate: "islands",
+      islands,
+      adapter: adapter("react", "x"),
+      options: config(true, ssr),
+    }) as unknown as HamurContext
+  expect(() => checkIslandRules(hamur(false))).toThrow(
+    'meta.hydrate: "islands" in app/pages/_not-found.tsx needs ssr, but ssr is false',
+  )
+  expect(buildsIslandPages(hamur(true))).toBe(true)
+  expect(buildsIslandPages(hamur(true, []))).toBe(false)
+  expect(buildsIslandPages({ ...hamur(true), notFoundHydrate: undefined } as HamurContext)).toBe(false)
+  await write(`{ hydrate: someValue }`)
+  await expect(scanNotFoundHydrate(file, adapter("react", "x"), config(true))).rejects.toThrow(
+    'meta.hydrate in app/pages/_not-found.tsx must be the literal "full" or "islands"',
+  )
+  await write(`{ title: "Lost" }`)
+  expect(await scanNotFoundHydrate(file, adapter("react", "x"), config(false))).toBeUndefined()
+  expect(await scanNotFoundHydrate(undefined, adapter("react", "x"), config(true))).toBeUndefined()
 })
 
 async function appWith(page: string) {

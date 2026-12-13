@@ -84,7 +84,13 @@ import { loadEnv, type EnvState } from "./env.ts"
 import { registerVirtualModules } from "./register-modules.ts"
 import { checkServerOnlyPages, checkServerOnlyRules, prepareServerOnlyPages } from "./server-only-pages.ts"
 import { checkMarkdownPages, checkMdxPages } from "../scan/markdown-pages.ts"
-import { checkIslandPages, checkIslandRules, islandLibraryNames, scanIslandFiles } from "./islands.ts"
+import {
+  checkIslandPages,
+  checkIslandRules,
+  islandLibraryNames,
+  scanIslandFiles,
+  scanNotFoundHydrate,
+} from "./islands.ts"
 import type { IslandEntry } from "../scan/islands.ts"
 import { typegen } from "./typegen.ts"
 import { createVfs, unlistedGenerator, type Vfs, type VirtualModule } from "./vfs.ts"
@@ -232,6 +238,8 @@ export interface HamurContext {
   appRoot?: string
   /** `app/pages/_not-found.<ext>`, which answers a URL no page matches. */
   notFound?: string
+  /** The literal `meta.hydrate` of `notFound`. */
+  notFoundHydrate?: "full" | "islands"
   /** `app/components/**\/<Name>.server.<ext>`; absent or empty when the adapter has no `serverComponent`. */
   serverComponents?: ComponentEntry[]
   /** `app/components/**\/<Name>.client.<ext>`; absent or empty when the adapter has no `clientComponent`. */
@@ -425,6 +433,7 @@ async function scanAgain(hamur: HamurContext) {
   await checkRemovedMiddlewareNames(options)
   const appRoot = await scanLayeredAppRoot(options, adapter.extensions)
   const notFound = await scanLayeredRootNotFound(options, adapter.extensions)
+  const notFoundHydrate = await scanNotFoundHydrate(notFound, adapter, options)
   const serverComponents = await scanServerComponentFiles(options, adapter)
   const clientComponents = await scanClientComponentFiles(options, adapter, serverComponents)
   const serverIslands = await scanServerIslandFiles(options, adapter)
@@ -443,6 +452,7 @@ async function scanAgain(hamur: HamurContext) {
     documents,
     appRoot,
     notFound,
+    notFoundHydrate,
     serverComponents,
     clientComponents,
     serverIslands,
@@ -670,7 +680,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
       pageCounts,
     )
     const layoutCounts: TraceArgs = {}
-    const { layouts, documents, appRoot, notFound } = await trace.step(
+    const { layouts, documents, appRoot, notFound, notFoundHydrate } = await trace.step(
       "scan/layouts",
       async () => {
         const layouts = await scanLayeredLayouts(resolved, adapter.extensions)
@@ -679,8 +689,9 @@ export async function createContext(options: CreateContextOptions = {}): Promise
         await checkRemovedMiddlewareNames(resolved)
         const appRoot = await scanLayeredAppRoot(resolved, adapter.extensions)
         const notFound = await scanLayeredRootNotFound(resolved, adapter.extensions)
+        const notFoundHydrate = await scanNotFoundHydrate(notFound, adapter, resolved)
         layoutCounts.layouts = layouts.length
-        return { layouts, documents, appRoot, notFound }
+        return { layouts, documents, appRoot, notFound, notFoundHydrate }
       },
       layoutCounts,
     )
@@ -736,6 +747,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
       documents,
       appRoot,
       notFound,
+      notFoundHydrate,
       serverComponents,
       clientComponents,
       serverIslands,

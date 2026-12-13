@@ -2809,7 +2809,7 @@ test("a catch-all page does not answer a request that does not prefer HTML; a co
   expect((await handler.fetch(new Request("http://localhost/about", { headers: { accept: image } }))).status).toBe(404)
 })
 
-test("a catch-all page answers only a request that prefers HTML; a client gets the JSON 404 for GET and POST", async () => {
+test("a catch-all page answers a request that takes HTML; one that prefers JSON gets the JSON 404 for GET and POST", async () => {
   for (const path of ["/**:all", "/**:all?"]) {
     const catchAll: LazyRoute = {
       name: "all",
@@ -2835,9 +2835,50 @@ test("a catch-all page answers only a request that prefers HTML; a client gets t
     const concrete = await handler.fetch(new Request("http://localhost/about", { headers: json }))
     expect(concrete.status).toBe(200)
     expect(await concrete.text()).toContain("<h1>about</h1>")
-    const browser = await handler.fetch(new Request("http://localhost/api/nope", { headers: { accept: "text/html" } }))
-    expect(browser.status).toBe(200)
-    expect(await browser.text()).toContain("<h1>catch-all</h1>")
+    const asks: Record<string, string>[] = [
+      { accept: "text/html" },
+      { accept: "*/*" },
+      { accept: "application/json, text/html" },
+      {},
+    ]
+    for (const headers of asks) {
+      const browser = await handler.fetch(new Request("http://localhost/api/nope", { headers }))
+      expect([headers, browser.status]).toEqual([headers, 200])
+      expect(await browser.text()).toContain("<h1>catch-all</h1>")
+    }
+  }
+})
+
+test("a URL no page matches answers the not-found page to Accept */* and to no Accept, and JSON to a request that ranks another type above HTML", async () => {
+  const handler = createAppHandler({
+    routes: [route("index", "/")],
+    notFound: async () => ({ default: () => "<h1>lost</h1>" }),
+    adapter: throwingAdapter,
+    rootId: "r",
+  })
+  const asks: Record<string, string>[] = [
+    { accept: "*/*" },
+    {},
+    { accept: "text/html" },
+    { accept: "application/json;q=0.5, */*" },
+  ]
+  for (const headers of asks) {
+    const answer = await handler.fetch(new Request("http://localhost/nope", { headers }))
+    expect([headers, answer.status, answer.headers.get("content-type")]).toEqual([
+      headers,
+      404,
+      "text/html; charset=utf-8",
+    ])
+    expect(await answer.text()).toContain("<h1>lost</h1>")
+  }
+  for (const accept of ["application/json", "application/json, */*;q=0.1", "image/webp,*/*", "text/html;q=0"]) {
+    const answer = await handler.fetch(new Request("http://localhost/nope", { headers: { accept } }))
+    expect([accept, answer.status, answer.headers.get("content-type")]).toEqual([
+      accept,
+      404,
+      "application/json; charset=utf-8",
+    ])
+    expect(await answer.json()).toMatchObject({ status: 404 })
   }
 })
 
@@ -7541,6 +7582,57 @@ describe("the island chunk table of an island page's payload", () => {
     })
     expect(waiting.keys).toEqual(["island-directives/visible"])
     for (const path of ["/post", "/bare", "/empty"]) expect((await collected(path)).keys, path).toEqual([])
+  })
+
+  test('a URL no page matches renders the root not-found component as an island page when its meta.hydrate is "islands"', async () => {
+    const answer = async (meta: PageModule["meta"], island: boolean, accept: string) => {
+      const response = await tableHandler({
+        notFound: async () => ({ default: "lost", ...(meta ? { meta } : {}) }) as PageModule,
+        adapter: {
+          renderComponent: async () => ({ html: "<p>own</p>" }),
+          render: async (ctx: RenderContext) => {
+            if (island) renderIsland(ctx.app, ":r0:", Counter, { start: 1 })
+            return { body: "<main>lost</main>" }
+          },
+        },
+      }).fetch(new Request("http://localhost/nope", { headers: { accept } }))
+      return { status: response.status, text: await response.text() }
+    }
+    for (const accept of ["*/*", "text/html"]) {
+      const lost = await answer({ hydrate: "islands" }, true, accept)
+      expect([accept, lost.status]).toEqual([accept, 404])
+      expect(lost.text).toContain("<main>lost</main>")
+      expect(payloadOf(lost.text)!.islands).toBe(true)
+      expect(payloadOf(lost.text)!.islandChunks?.["#hamur-chunk/islands/Counter"]).toBe("/_hamur/counter.js")
+      expect(lost.text).toContain('<script type="module" src="/_hamur/islands.js"')
+      expect(lost.text).not.toContain('src="/_hamur/e.js"')
+      expect(preloads(lost.text)).not.toContain("/_hamur/e.js")
+    }
+    const plain = await answer({ hydrate: "islands" }, false, "*/*")
+    expect(plain.text).toContain("<main>lost</main>")
+    expect(plain.text).not.toContain("__hamur_payload")
+    expect(plain.text).not.toContain('src="/_hamur/e.js"')
+    const bare = await answer({ scripts: false }, false, "*/*")
+    expect(bare.text).not.toContain("__hamur_payload")
+    expect(bare.text).not.toContain('src="/_hamur/e.js"')
+    const full = await answer(undefined, false, "*/*")
+    expect(payloadOf(full.text)!.islands).toBeUndefined()
+    expect(full.text).toContain('src="/_hamur/e.js"')
+    const marked = await tableHandler({
+      notFound: async () => ({ default: "lost", meta: { hydrate: "islands" } }) as PageModule,
+      adapter: {
+        renderComponent: async () => ({ html: "<p>own</p>" }),
+        render: async (ctx: RenderContext) => {
+          renderIsland(ctx.app, ":r0:", Counter, { start: 1 })
+          return { body: "<main>lost</main>" }
+        },
+      },
+    }).fetch(
+      markNotFound(markPrerender(new Request("http://localhost/404.html", { headers: { accept: "text/html" } }))),
+    )
+    const page404 = await marked.text()
+    expect(payloadOf(page404)!.islands).toBe(true)
+    expect(page404).not.toContain('src="/_hamur/e.js"')
   })
 
   test("a fully hydrated page with a foreign island, a script-free island page and an island page with no island write none", async () => {

@@ -1106,6 +1106,11 @@ export async function loadNotFound(found: NotFoundMatch, retry = true): Promise<
   return module.default
 }
 
+/** The `meta` of a `NotFoundMatch`'s component module. */
+export async function notFoundMeta(found: NotFoundMatch, retry = true): Promise<PageModule["meta"]> {
+  return ((await loadChunk(found.component, retry)) as PageModule).meta
+}
+
 export function errorRoute(raw: URL): ResolvedRoute {
   const url = withoutFormKey(raw)
   const query = queryOf(url.searchParams)

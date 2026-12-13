@@ -22,7 +22,7 @@ The rules, options and build errors behind the [Routing](/routing) guide. `.tsx`
 | best match         | compared segment by segment: static, text mixed with params, a required param, an optional param, a catch-all, an optional catch-all |
 | ignored files      | a name that starts with `_` or `.`, except the [route conventions](#route-conventions); `*.test.*`, `*.spec.*` and `*.d.ts`          |
 | two pages, one URL | a build error that names both files ([HAMUR_E1043](/errors/HAMUR_E1043))                                                             |
-| not HTML           | a request that does not prefer HTML and matches no page gets a JSON 404                                                              |
+| not HTML           | a request whose `Accept` puts another type before HTML (`application/json`, `image/webp,*/*`) and matches no page gets a JSON 404    |
 
 @include samples/react/docs-page.tsx
 

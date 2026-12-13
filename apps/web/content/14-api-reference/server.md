@@ -2947,7 +2947,7 @@ Each returns the stage of the default pipeline's steps of the same name, in this
 | `middleware()`   | the `middleware` lists of `defineServer`, around the stages after it                                                                                                                                                     |
 | `serverRoutes()` | handler routes and the `/_hamur/` endpoints: handler calls, tasks, cron, client reports, revalidation, OpenAPI, GraphQL; a pipeline without it serves none of them                                                       |
 | `pages()`        | page routes, their form posts and the case and trailing-slash redirects                                                                                                                                                  |
-| `notFound()`     | the page 404 (the nearest not-found page, else the error page), or the JSON 404 for a request that does not prefer HTML; with `server.fallbackProxy`, the request forwarded there instead                                |
+| `notFound()`     | the page 404 (the nearest not-found page, else the error page), or the JSON 404 for a request whose `Accept` puts another type before HTML; with `server.fallbackProxy`, the request forwarded there instead             |
 
 ### `defaultPipeline`
 

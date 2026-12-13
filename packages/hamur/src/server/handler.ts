@@ -202,27 +202,52 @@ export async function runHandler(
   return (await handler.onBeforeResponse?.(event, response)) ?? response
 }
 
-function mediaQuality(accept: string, type: string): number {
-  const [major] = type.split("/")
-  let best = -1
-  let quality = 0
-  for (const part of accept.split(",")) {
+function mediaRanges(accept: string): Array<{ range: string; quality: number }> {
+  return accept.split(",").map((part) => {
     const [range = "", ...params] = part.trim().toLowerCase().split(";")
-    const specificity = range === type ? 2 : range === `${major}/*` ? 1 : range === "*/*" ? 0 : -1
-    if (specificity <= best) continue
     const q = params.map((param) => param.trim()).find((param) => param.startsWith("q="))
     const value = q ? Number(q.slice(2)) : 1
-    best = specificity
-    quality = Number.isFinite(value) ? value : 0
-  }
-  return quality
+    return { range: range.trim(), quality: Number.isFinite(value) ? value : 0 }
+  })
 }
+
+function mediaMatch(accept: string, type: string): { quality: number; specificity: number } {
+  const [major] = type.split("/")
+  let best = { quality: 0, specificity: -1 }
+  for (const { range, quality } of mediaRanges(accept)) {
+    const specificity = range === type ? 2 : range === `${major}/*` ? 1 : range === "*/*" ? 0 : -1
+    if (specificity > best.specificity) best = { quality, specificity }
+  }
+  return best
+}
+
+const mediaQuality = (accept: string, type: string): number => mediaMatch(accept, type).quality
 
 /** True when `Accept` ranks `text/html` above `application/json`; a missing header or `*\/*` means JSON. */
 export function prefersHtml(request: Request): boolean {
   const accept = request.headers.get("accept")
   if (!accept) return false
   return mediaQuality(accept, "text/html") > mediaQuality(accept, "application/json")
+}
+
+/**
+ * True when a page may answer the request: `Accept` is absent, or ranks no other type above HTML, and as high only when
+ * it names HTML (`text/html` or `text/*`) itself. `*\/*` alone means HTML; `image/webp,*\/*` and `application/json` do not.
+ */
+export function acceptsPage(request: Request): boolean {
+  const accept = request.headers.get("accept")
+  if (!accept) return true
+  const html = mediaMatch(accept, "text/html")
+  if (html.quality <= 0) return false
+  return mediaRanges(accept).every(
+    ({ range, quality }) =>
+      range === "" ||
+      range === "*/*" ||
+      range === "text/html" ||
+      range === "text/*" ||
+      quality < html.quality ||
+      (quality === html.quality && html.specificity > 0),
+  )
 }
 
 /** True when `Accept` names `text/html` with a non-zero quality. */
