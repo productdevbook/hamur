@@ -1,0 +1,220 @@
+
+.error {
+  color: var(--demo-error);
+  font-size: 13px;
+}
+
+.profile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--demo-hover);
+  color: var(--demo-text);
+  font-size: 14px;
+  font-weight: 500;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tabs {
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  max-width: 100%;
+  border: 1px solid var(--demo-border-strong);
+}/* Stepper: the steps in a row joined by lines, or stacked with the line under each indicator. The
+   indicator shows the step's number, a check once completed and a cross while invalid, so a state
+   is told by its mark and not by its color only. */
+.stepper {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 440px;
+  max-width: 100%;
+}
+.stepper-list {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stepper-item {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.stepper-item:last-child {
+  flex: none;
+}/* A step is a 32px target, past the 24px of WCAG 2.5.8. */
+.stepper-trigger {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px;
+  color: var(--demo-muted);
+  font-size: 14px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.stepper-trigger:hover,
+.stepper-trigger[data-current],
+.stepper-trigger[data-completed] {
+  color: var(--demo-text);
+}
+.stepper-trigger[data-invalid] {
+  color: var(--demo-error);
+}
+.stepper-trigger[aria-disabled='true'] {
+  color: var(--demo-muted);
+  cursor: not-allowed;
+}
+.stepper-trigger:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 0;
+}
+.stepper-indicator {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--demo-border-strong);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.stepper-indicator[data-current] {
+  border-color: var(--demo-accent);
+  box-shadow:
+    0 0 0 2px var(--demo-surface),
+    0 0 0 3px var(--demo-border-strong);
+}
+.stepper-indicator[data-completed],
+.stepper-indicator[data-invalid] {
+  font-size: 0;
+}
+.stepper-indicator[data-completed] {
+  border-color: var(--demo-accent);
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+}
+.stepper-indicator[data-completed]::after {
+  content: '';
+  width: 5px;
+  height: 9px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-1px) rotate(45deg);
+}
+.stepper-indicator[data-invalid] {
+  border-color: var(--demo-danger);
+  background: var(--demo-danger);
+  color: var(--demo-on-danger);
+}
+.stepper-indicator[data-invalid]::before,
+.stepper-indicator[data-invalid]::after {
+  content: '';
+  position: absolute;
+  width: 11px;
+  height: 2px;
+  border: 0;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.stepper-indicator[data-invalid]::after {
+  transform: rotate(-45deg);
+}
+.stepper-title {
+  font-weight: 500;
+}
+.stepper-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stepper-description {
+  color: var(--demo-muted);
+  font-size: 12px;
+}
+.stepper-separator {
+  flex: 1;
+  min-width: 12px;
+  height: 1px;
+  background: var(--demo-border-strong);
+}
+.stepper-separator[data-completed] {
+  background: var(--demo-accent);
+}
+.stepper-panel {
+  padding: 8px 0;
+  font-size: 14px;
+  outline: 0;
+}
+.stepper-panel:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 4px;
+}
+.stepper-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.stepper-value {
+  color: var(--demo-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.stepper-note {
+  margin: 0;
+  color: var(--demo-muted);
+  font-size: 14px;
+}/* Vertical: each step's line runs from under its indicator to the next step, beside its panel. */
+.stepper[data-orientation='vertical'] .stepper-list {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+.stepper-item[data-orientation='vertical'] {
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-bottom: 16px;
+}
+.stepper-item[data-orientation='vertical']:last-child {
+  padding-bottom: 0;
+}
+.stepper-separator[data-orientation='vertical'] {
+  position: absolute;
+  top: 36px;
+  bottom: 4px;
+  inset-inline-start: 15px;
+  width: 1px;
+  height: auto;
+  min-width: 0;
+}
+.stepper-item[data-orientation='vertical'] .stepper-panel {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 0 0;
+  padding-inline-start: 36px;
+}
+.stepper-item[data-orientation='vertical'] .stepper-nav {
+  justify-content: flex-start;
+  margin-top: 12px;
+}

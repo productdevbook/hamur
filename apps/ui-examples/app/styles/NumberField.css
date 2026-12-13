@@ -1,0 +1,19 @@
+
+
+.nf-group {
+  display: flex;
+  gap: 8px;
+}
+.nf-input {
+  width: 120px;
+  text-align: center;
+}
+.scrub {
+  display: inline-block;
+  width: fit-content;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: ew-resize;
+  user-select: none;
+  -webkit-user-select: none;
+}

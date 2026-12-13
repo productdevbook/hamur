@@ -1,6 +1,20 @@
-/** The modules made at build time: `ui-vite.ts`'s data of the `/ui` pages, from `packages/ui`, and `docs-vite.ts`'s map of the docs pages. */
+/** The modules made at build time: `ui-vite.ts`'s data of the `/ui` pages, from `packages/ui`, and `docs-vite.ts`'s map of the docs pages and the example modules of each. */
 declare module 'virtual:docs/hosts' {
   export const hosts: Record<string, string | null>
+}
+
+declare module 'virtual:docs/examples' {
+  export const registries: Record<
+    string,
+    () => Promise<{
+      examples: Record<string, Record<string, () => Promise<unknown>>>
+      styles: string | null
+    }>
+  >
+  export const sources: Record<
+    string,
+    () => Promise<{ default: Record<string, Record<string, string>> }>
+  >
 }
 
 declare module 'virtual:ui/index' {

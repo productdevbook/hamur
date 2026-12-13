@@ -5,6 +5,8 @@ import type { Share } from './lib/blog'
 import { NAME } from './lib/live'
 import { pageOf } from './lib/pages'
 import '@fontsource-variable/inter/opsz.css'
+import paperMono from './assets/paper-mono.woff2'
+import '../../ui-examples/app/styles/base.css'
 import './shell.css'
 import './ui.css'
 
@@ -168,7 +170,14 @@ function shareHead(path: string, own: Share | undefined): HeadInput {
       { name: 'twitter:description', content: share.text },
       { name: 'twitter:image', content: share.image },
     ]
-  return { link: [{ rel: 'canonical', href: url }], meta, jsonLd: structuredData(path, share) }
+  return {
+    link: [
+      { rel: 'canonical', href: url },
+      { rel: 'preload', href: paperMono, as: 'font', type: 'font/woff2', crossorigin: '' },
+    ],
+    meta,
+    jsonLd: structuredData(path, share),
+  }
 }
 
 export default function App() {

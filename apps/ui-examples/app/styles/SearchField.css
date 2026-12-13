@@ -1,0 +1,97 @@
+
+.output {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: var(--demo-hover);
+  font: 12px/1.5 var(--demo-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.dialog {
+  position: fixed;
+  z-index: 50;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--demo-border);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+.dialog[data-starting-style],
+.dialog[data-ending-style] {
+  opacity: 0;
+  transform: translate(-50%, -48%) scale(0.97);
+}
+
+.search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.search-field-icon {
+  position: absolute;
+  inset-inline-start: 12px;
+  display: inline-flex;
+  color: var(--demo-muted);
+  pointer-events: none;
+}
+.search-field-input {
+  padding-inline: 36px;
+}
+.search-field-clear {
+  position: absolute;
+  inset-inline-end: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--demo-muted);
+  cursor: pointer;
+}
+.search-field-clear:hover {
+  background: var(--demo-hover);
+  color: var(--demo-text);
+}
+.search-field-clear:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 0;
+}
+.search-field-clear[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.search-field-svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.search-field-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.search-field-list li {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--demo-border);
+}

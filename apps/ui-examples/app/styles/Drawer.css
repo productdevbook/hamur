@@ -1,0 +1,588 @@
+
+
+.backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  background: rgb(0 0 0 / 0.62);
+  transition: opacity 0.2s;
+}
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+.dialog-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}/* Drawer: slides in from the right edge and follows the swipe. */
+.drawer-backdrop {
+  opacity: calc(1 - var(--drawer-swipe-progress, 0));
+}
+.drawer-backdrop[data-swiping] {
+  transition: none;
+}
+.drawer-viewport {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.drawer {
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 48px));
+  height: 100%;
+  padding: 24px;
+  border-left: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  outline: 0;
+  pointer-events: auto;
+  touch-action: none;
+  transform: translateX(var(--drawer-swipe-movement-x, 0px));
+  transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.drawer[data-swiping] {
+  transition: none;
+}
+.drawer[data-starting-style],
+.drawer[data-ending-style] {
+  transform: translateX(100%);
+}
+.dialog-intro .dialog-title {
+  margin-bottom: 4px;
+}/* Drawer examples (BN-258): upstream's docs demos. A bottom sheet with a bleed below the edge. */
+.sheet-viewport {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.backdrop.contained,
+.sheet-viewport.contained,
+.drawer-viewport.contained {
+  position: absolute;
+  z-index: 2;
+}
+.sheet {
+  --bleed: 48px;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: calc(80vh + var(--bleed));
+  margin-bottom: calc(-1 * var(--bleed));
+  padding: 16px 24px 24px;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px) + var(--bleed));
+  border-top: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  outline: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transform: translateY(var(--drawer-swipe-movement-y, 0px));
+  transition: transform 0.45s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+}
+.sheet[data-swiping] {
+  transition-duration: 0ms;
+}
+.sheet[data-starting-style],
+.sheet[data-ending-style] {
+  transform: translateY(calc(100% - var(--bleed) + 2px));
+}
+.sheet[data-ending-style] {
+  transition-duration: calc(var(--drawer-swipe-strength, 1) * 400ms);
+}
+.sheet-content {
+  width: 100%;
+  max-width: 512px;
+  margin: 0 auto;
+}
+.sheet-handle {
+  width: 48px;
+  height: 4px;
+  margin: 0 auto 16px;
+  background: var(--demo-border-strong);
+}
+.sheet-title {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+}
+.sheet-description {
+  margin: 0 0 24px;
+  color: var(--demo-muted);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+.sheet-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.sheet-actions.end {
+  justify-content: flex-end;
+}
+.sheet-actions-left {
+  margin-right: auto;
+}/* Nested: the drawers behind shrink and peek above the front one. */
+.sheet-stack {
+  --peek: 16px;
+  --stack-progress: clamp(0, var(--drawer-swipe-progress, 0), 1);
+  --stack-step: 0.05;
+  --stack-peek-offset: max(
+    0px,
+    calc((var(--nested-drawers, 0) - var(--stack-progress)) * var(--peek))
+  );
+  --stack-scale-base: max(0, calc(1 - (var(--nested-drawers, 0) * var(--stack-step))));
+  --stack-scale: calc(var(--stack-scale-base) + (var(--stack-step) * var(--stack-progress)));
+  --stack-shrink: calc(1 - var(--stack-scale));
+  --stack-height: max(
+    0px,
+    calc(var(--drawer-frontmost-height, var(--drawer-height, 0px)) - var(--bleed))
+  );
+  --translate-y: calc(
+    var(--drawer-swipe-movement-y, 0px) - var(--stack-peek-offset) -
+      (var(--stack-shrink) * var(--stack-height))
+  );
+  position: relative;
+  width: calc(100% + 2px);
+  height: var(--drawer-height, auto);
+  margin-right: -1px;
+  margin-left: -1px;
+  border: 1px solid var(--demo-border);
+  border-bottom: 0;
+  transform-origin: 50% calc(100% - var(--bleed));
+  transform: translateY(var(--translate-y)) scale(var(--stack-scale));
+  transition:
+    transform 0.45s cubic-bezier(0.32, 0.72, 0, 1),
+    height 0.45s cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 0.45s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.sheet-stack[data-swiping],
+.sheet-stack[data-nested-drawer-swiping] {
+  transition-duration: 0ms;
+}
+.sheet-stack::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  pointer-events: none;
+  transition: background-color 0.45s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.sheet-stack[data-nested-drawer-open] {
+  height: calc(var(--stack-height) + var(--bleed));
+  overflow: hidden;
+}
+.sheet-stack[data-nested-drawer-open]::after {
+  background: rgb(0 0 0 / 0.2);
+}
+.sheet-stack[data-starting-style],
+.sheet-stack[data-ending-style] {
+  transform: translateY(calc(100% - var(--bleed) + 2px));
+}
+.sheet-stack[data-ending-style] {
+  opacity: 0.9999;
+}
+.sheet-stack .sheet-content,
+.sheet-stack .sheet-handle {
+  transition: opacity 0.3s cubic-bezier(0.45, 1.005, 0, 1.005);
+}
+.sheet-stack[data-nested-drawer-open] .sheet-content,
+.sheet-stack[data-nested-drawer-open] .sheet-handle {
+  opacity: 0;
+}
+.sheet-stack[data-nested-drawer-open][data-nested-drawer-swiping] .sheet-content,
+.sheet-stack[data-nested-drawer-open][data-nested-drawer-swiping] .sheet-handle {
+  opacity: 1;
+}
+.sheet-list {
+  margin: 0 0 24px;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.sheet-field {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.sheet-field label {
+  font-size: 14px;
+  font-weight: 500;
+}
+.textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 88px;
+  padding: 8px 12px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+  outline: 0;
+  resize: vertical;
+}
+.textarea::placeholder {
+  color: var(--demo-muted);
+}
+.textarea:focus-visible {
+  border-color: var(--demo-accent);
+}/* Indent: the page behind scales down while the drawer is open. */
+.indent-root {
+  --bleed: 48px;
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+.indent-background {
+  position: absolute;
+  inset: 0;
+  background: var(--demo-text);
+}
+.indent {
+  --indent-radius: calc(16px * (1 - var(--drawer-swipe-progress, 0)));
+  --indent-transition: calc(1 - clamp(0, calc(var(--drawer-swipe-progress, 0) * 100000), 1));
+  position: relative;
+  box-sizing: border-box;
+  min-height: 320px;
+  padding: 16px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  contain: layout;
+  transform-origin: center top;
+  transition:
+    transform 0.4s cubic-bezier(0.32, 0.72, 0, 1),
+    border-radius 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+  transition-duration:
+    calc(400ms * var(--indent-transition)), calc(250ms * var(--indent-transition));
+  will-change: transform;
+}
+.indent[data-active] {
+  transform: scale(calc(0.98 + (0.02 * var(--drawer-swipe-progress, 0))))
+    translateY(calc(8px * (1 - var(--drawer-swipe-progress, 0))));
+  border-top-left-radius: var(--indent-radius);
+  border-top-right-radius: var(--indent-radius);
+}
+.indent-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 286px;
+}/* Swipe area: a strip on the right edge opens the drawer with a swipe. */
+.swipe-root {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 320px;
+  overflow: hidden;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+}
+.swipe-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 318px;
+  padding: 16px;
+}
+.swipe-hint {
+  margin: 0;
+  padding-right: 48px;
+  color: var(--demo-muted);
+  font-size: 14px;
+  text-align: center;
+}
+.swipe-area {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  width: 40px;
+  border-left: 2px dashed var(--demo-muted);
+  background: color-mix(in oklab, var(--demo-muted), transparent 88%);
+}
+.swipe-label {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  margin-right: 8px;
+  color: var(--demo-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateY(-50%) rotate(-90deg);
+  transform-origin: center;
+}
+.swipe-root .drawer {
+  width: min(320px, calc(100% - 48px));
+}/* Snap points: the sheet stops at a peek height or near the top. */
+.snap-viewport {
+  --bleed: 48px;
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  touch-action: none;
+}
+.snap-viewport::after,
+.vk-viewport::after {
+  content: '';
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: var(--bleed);
+  background: var(--demo-surface);
+  pointer-events: none;
+}
+.snap-viewport[data-closed]::after,
+.snap-viewport:has([data-swiping])::after,
+.vk-viewport[data-closed]::after,
+.vk-viewport:has([data-swiping])::after {
+  opacity: 0;
+}
+.snap-sheet {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: calc(100dvh - var(--top-margin));
+  padding-bottom: max(
+    0px,
+    calc(var(--drawer-snap-point-offset, 0px) + var(--drawer-swipe-movement-y, 0px))
+  );
+  border-top: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  outline: 0;
+  overflow: visible;
+  touch-action: none;
+  transform: translateY(
+    calc(var(--drawer-snap-point-offset, 0px) + var(--drawer-swipe-movement-y, 0px))
+  );
+  transition: transform 0.45s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+}
+.snap-sheet[data-swiping] {
+  transition-duration: 0ms;
+}
+.snap-sheet::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 48px;
+  background: inherit;
+  pointer-events: none;
+}
+.snap-sheet[data-starting-style],
+.snap-sheet[data-ending-style] {
+  padding-bottom: 0;
+  transform: translateY(calc(100% + 2px));
+}
+.snap-sheet[data-ending-style] {
+  transition-duration: calc(var(--drawer-swipe-strength, 1) * 400ms);
+}
+.snap-drag {
+  flex-shrink: 0;
+  padding: 14px 24px 16px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.snap-drag .sheet-handle {
+  margin-bottom: 10px;
+}
+.snap-drag .sheet-title,
+.vk-header .sheet-title {
+  margin: 0;
+  cursor: default;
+}
+.snap-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px 24px calc(24px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: auto;
+}
+.snap-scroll .sheet-content {
+  max-width: 360px;
+}
+.snap-cards {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 24px;
+}
+.snap-card {
+  height: 48px;
+  background: var(--demo-hover);
+}/* Virtual keyboard: the sticky footer rises with the keyboard. */
+.vk-viewport {
+  --bleed: 48px;
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  touch-action: none;
+}
+.vk-sheet {
+  --footer-reserved-height: calc(84px + var(--bleed));
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  height: calc(100% - 16px + var(--bleed));
+  max-height: calc(100% - 16px + var(--bleed));
+  margin-bottom: calc(-1 * var(--bleed));
+  border-top: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  outline: 0;
+  overflow: visible;
+  touch-action: none;
+  transform: translateY(var(--drawer-swipe-movement-y, 0px));
+  transition: transform 0.45s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+}
+.vk-sheet[data-swiping] {
+  transition-duration: 0ms;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.vk-sheet[data-starting-style],
+.vk-sheet[data-ending-style] {
+  transform: translateY(calc(100% - var(--bleed) + 2px));
+}
+.vk-sheet[data-ending-style] {
+  transition-duration: calc(var(--drawer-swipe-strength, 1) * 400ms);
+}
+.vk-header {
+  position: relative;
+  flex-shrink: 0;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--demo-border);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.vk-header .sheet-handle {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  margin: 0;
+  transform: translateX(-50%);
+}
+.vk-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px 24px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: auto;
+}
+.vk-form {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+}
+.vk-field,
+.vk-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  font-size: 14px;
+  font-weight: 500;
+}
+.vk-composer {
+  max-width: 360px;
+  margin: 0 auto;
+}
+.vk-footer-slot {
+  position: relative;
+  flex-shrink: 0;
+  min-height: var(--footer-reserved-height);
+  transition: min-height 0.26s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.vk-footer-slot:focus-within {
+  min-height: calc(var(--footer-reserved-height) + var(--drawer-keyboard-inset, 0px));
+}
+.vk-footer {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 10px 24px calc(10px + env(safe-area-inset-bottom, 0px) + var(--bleed));
+  border-top: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  transition:
+    bottom 0.26s cubic-bezier(0.32, 0.72, 0, 1),
+    padding-bottom 0.26s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: bottom, padding-bottom;
+}
+.vk-footer:focus-within {
+  position: fixed;
+  z-index: 3;
+  bottom: 0;
+  padding-bottom: calc(
+    10px + env(safe-area-inset-bottom, 0px) + var(--bleed) + var(--drawer-keyboard-inset, 0px)
+  );
+  transform: translate3d(0, 0, 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .vk-footer-slot,
+  .vk-footer {
+    transition-duration: 0ms;
+  }
+}
+.code {
+  font-family: var(--demo-mono);
+  color: var(--demo-text);
+}
+.focus-trap-panel .dialog-title,
+.focus-trap-region .dialog-title {
+  margin: 0;
+}
+.focus-trap-panel .actions,
+.focus-trap-region .actions {
+  margin-top: 4px;
+}
+.la-dialog .actions {
+  margin-top: 16px;
+}

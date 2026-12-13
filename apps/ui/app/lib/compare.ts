@@ -21,7 +21,7 @@ import {
 } from './data'
 import type { MetricsInput } from './metrics'
 import { groups, pageOf } from './pages'
-import { readExample, type PartProps } from './examples'
+import { readExample, registryOf, type PartProps } from './examples'
 import { playableParts, shownSource } from './source'
 
 
@@ -69,6 +69,8 @@ export interface CompareData {
   names: NameRow[]
   /** This component's measurements, as the docs page reads them (`lib/metrics.ts`), any framework. */
   metrics: Omit<MetricsInput, 'fw'>
+  /** The stylesheet of the component's examples, or null. */
+  styles: string | null
 }
 
 /** The components the picker lists, in the pages' groups and order. */
@@ -139,7 +141,7 @@ export async function loadCompare(id: string): Promise<CompareData | null> {
   const ordered = frameworks.toSorted((a, b) => rank(a) - rank(b))
   for (const f of ordered) {
     const fw = f.id as Fw
-    const raw = await readExample(fw, file)
+    const raw = await readExample(id, fw, file)
     const channel = event.frameworks[fw] ?? { name: event.name, via: 'prop' }
     fws.push({
       id: fw,
@@ -184,6 +186,7 @@ export async function loadCompare(id: string): Promise<CompareData | null> {
       sizes: only(sizes, id),
       testsByComponent: tbc.components[id] ?? null,
     },
+    styles: (await registryOf(id))?.styles ?? null,
   }
 }
 

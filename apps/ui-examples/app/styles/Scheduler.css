@@ -1,0 +1,263 @@
+
+.toggle-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sheet-actions.end {
+  justify-content: flex-end;
+}
+
+.scheduler {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(640px, 100%);
+  color: var(--demo-text);
+  font-size: 13px;
+}
+.scheduler-toolbar .button-square {
+  width: 32px;
+  padding: 0;
+}
+.scheduler-toolbar svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.scheduler-heading {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.scheduler-grid {
+  border-block-end: 1px solid var(--demo-border);
+  border-inline-end: 1px solid var(--demo-border);
+  user-select: none;
+  -webkit-user-select: none;
+}/* One column for the RowHeaders, then one per day: `--scheduler-day-count` is set on the Root. */
+.scheduler-row {
+  display: grid;
+  grid-template-columns: 44px repeat(var(--scheduler-day-count, 7), minmax(0, 1fr));
+}
+.scheduler[data-view='month'] .scheduler-row {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}/* The inline padding widens the columns up to the stage; the tracks still shrink below it. */
+.scheduler-header-cell {
+  overflow: hidden;
+  padding: 6px 18px;
+  color: var(--demo-muted);
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.scheduler-header-cell[data-today] {
+  color: var(--demo-text);
+  font-weight: 600;
+}
+.scheduler-row-header {
+  padding-inline-end: 6px;
+  color: var(--demo-muted);
+  font-size: 11px;
+  line-height: 1;
+  text-align: end;
+  white-space: nowrap;
+}/* The lines are inset shadows, so a Slot's box is the whole row and the percentages line up. */
+.scheduler-slot,
+.scheduler-cell {
+  position: relative;
+  box-sizing: border-box;
+  box-shadow: inset 1px 1px 0 var(--demo-border);
+  outline: 0;
+}
+.scheduler-slot {
+  height: 24px;
+}
+.scheduler-all-day {
+  height: auto;
+  min-height: 24px;
+  padding: 2px 0;
+}
+.scheduler-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 72px;
+  padding: 2px;
+}
+.scheduler-cell-day {
+  padding: 2px 4px;
+  color: var(--demo-muted);
+  font-size: 12px;
+}
+.scheduler-cell[data-today] .scheduler-cell-day {
+  color: var(--demo-text);
+  font-weight: 600;
+}
+.scheduler-cell[data-outside-month] {
+  background: var(--demo-surface);
+}
+.scheduler-slot:focus-visible,
+.scheduler-cell:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.scheduler-slot[data-selected] {
+  background: var(--demo-hover);
+}
+.scheduler-slot[data-unavailable] {
+  background: repeating-linear-gradient(-45deg, transparent 0 4px, var(--demo-border) 4px 5px);
+  cursor: not-allowed;
+}/* An Event is placed in the Slot it starts in by the CSS variables the Grid's model gives it. */
+.scheduler-event {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: calc(var(--scheduler-event-offset) * 100%);
+  inset-inline-start: calc(var(--scheduler-event-column) / var(--scheduler-event-columns) * 100%);
+  box-sizing: border-box;
+  inline-size: calc(100% / var(--scheduler-event-columns));
+  block-size: calc(var(--scheduler-event-span) * 100%);
+  overflow: hidden;
+  padding: 2px 4px;
+  border: 1px solid var(--demo-surface);
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+  font-size: 11px;
+  line-height: 1.3;
+  cursor: default;
+  outline: 0;
+}
+.scheduler-event:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 1px;
+}
+.scheduler-event[data-past] {
+  opacity: 0.6;
+}
+.scheduler-event[data-moving],
+.scheduler-event[data-resizing] {
+  opacity: 0.4;
+}/* In the all-day row, a month cell and the agenda the Events stack instead. */
+.scheduler-all-day .scheduler-event,
+.scheduler-cell .scheduler-event,
+.scheduler-agenda .scheduler-event {
+  position: static;
+  inline-size: auto;
+  block-size: auto;
+}
+.scheduler-cell .scheduler-event {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}/* The handles lie over their Event's box, shown while it is hovered or focused. */
+.scheduler-handle {
+  position: absolute;
+  z-index: 2;
+  inset-inline-start: calc(var(--scheduler-event-column) / var(--scheduler-event-columns) * 100%);
+  box-sizing: border-box;
+  inline-size: calc(100% / var(--scheduler-event-columns));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+}
+.scheduler-handle[data-hovered],
+.scheduler-handle[data-focused],
+.scheduler-handle[data-grabbed] {
+  opacity: 1;
+}
+.scheduler-handle:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 1px;
+}
+.scheduler-move {
+  inset-block-start: calc(var(--scheduler-event-offset) * 100% + 2px);
+  inline-size: 14px;
+  block-size: 14px;
+  margin-inline-start: calc(100% / var(--scheduler-event-columns) - 16px);
+  background: var(--demo-on-accent);
+  cursor: grab;
+}
+.scheduler-resize {
+  block-size: 6px;
+  cursor: ns-resize;
+}
+.scheduler-resize[data-edge='start'] {
+  inset-block-start: calc(var(--scheduler-event-offset) * 100%);
+}
+.scheduler-resize[data-edge='end'] {
+  inset-block-start: calc(
+    (var(--scheduler-event-offset) + var(--scheduler-event-span)) * 100% - 6px
+  );
+}
+.scheduler-resize::after {
+  content: '';
+  position: absolute;
+  inset: 2px 30%;
+  background: var(--demo-on-accent);
+}
+.scheduler-placeholder {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  inset-block-start: calc(var(--scheduler-event-offset) * 100%);
+  block-size: calc(var(--scheduler-event-span) * 100%);
+  box-sizing: border-box;
+  border: 1px dashed var(--demo-accent);
+  pointer-events: none;
+}
+.scheduler-placeholder[data-invalid] {
+  border-color: var(--demo-error);
+}/* `--scheduler-now-offset` is a fraction of the day column, so it is scaled by the slot count. */
+.scheduler-now {
+  position: absolute;
+  z-index: 3;
+  inset-inline: 0;
+  inset-block-start: calc(var(--scheduler-now-offset) * var(--scheduler-slot-count) * 100%);
+  block-size: 2px;
+  background: var(--demo-error);
+  pointer-events: none;
+}
+.scheduler-more {
+  align-self: flex-start;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--demo-muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.scheduler-more:focus-visible {
+  outline: 2px solid var(--demo-ring);
+}
+.scheduler-agenda {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.scheduler-agenda-day {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.scheduler-agenda-heading {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.scheduler-agenda .scheduler-event {
+  display: flex;
+  gap: 12px;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+.scheduler-event-time {
+  min-width: 96px;
+  font-variant-numeric: tabular-nums;
+}

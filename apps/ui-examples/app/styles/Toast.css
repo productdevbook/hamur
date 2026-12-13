@@ -1,0 +1,367 @@
+
+.error {
+  color: var(--demo-error);
+  font-size: 13px;
+}/* Toast: a stack in the bottom right corner. */
+.toast-viewport {
+  position: fixed;
+  z-index: 60;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+  width: min(320px, calc(100vw - 32px));
+  outline: 0;
+}
+.toast {
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform: translate(var(--toast-swipe-movement-x, 0px), var(--toast-swipe-movement-y, 0px));
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.toast[data-swiping] {
+  transition: none;
+}
+.toast[data-starting-style],
+.toast[data-ending-style],
+.toast[data-limited] {
+  opacity: 0;
+}
+.toast[data-limited] {
+  display: none;
+}
+.toast-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.toast-close {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+  padding: 4px 8px;
+  border: 1px solid var(--demo-border-strong);
+  background: transparent;
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.toast-close:focus-visible,
+.toast:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}/*
+ * Upstream's docs demos for Toast, Tooltip, Popover and Slider (BN-258): upstream's CSS modules
+ * with the dark tokens above and square corners.
+ *//* Toast demos: a stack whose toasts peek out behind the front one and spread on hover. */
+.toast-stack-viewport {
+  position: fixed;
+  z-index: 60;
+  right: 16px;
+  bottom: 16px;
+  width: calc(100vw - 32px);
+  margin: 0 auto;
+  outline: 0;
+}
+@media (min-width: 500px) {
+  .toast-stack-viewport {
+    right: 32px;
+    bottom: 32px;
+    width: 360px;
+  }
+}
+.toast-stack {
+  --gap: 12px;
+  --peek: 12px;
+  --scale: calc(max(0, 1 - (var(--toast-index) * 0.1)));
+  --shrink: calc(1 - var(--scale));
+  --height: var(--toast-frontmost-height, var(--toast-height));
+  --offset-y: calc(
+    var(--toast-offset-y) * -1 + (var(--toast-index) * var(--gap) * -1) +
+      var(--toast-swipe-movement-y)
+  );
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: auto;
+  z-index: calc(1000 - var(--toast-index));
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--height);
+  margin: 0 0 0 auto;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform-origin: bottom center;
+  transform: translateX(var(--toast-swipe-movement-x))
+    translateY(
+      calc(
+        var(--toast-swipe-movement-y) - (var(--toast-index) * var(--peek)) -
+          (var(--shrink) * var(--height))
+      )
+    )
+    scale(var(--scale));
+  transition:
+    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.5s,
+    height 0.15s;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.toast-stack[data-expanded] {
+  height: var(--toast-height);
+  transform: translateX(var(--toast-swipe-movement-x)) translateY(var(--offset-y));
+}
+.toast-stack[data-starting-style],
+.toast-stack[data-ending-style] {
+  transform: translateY(150%);
+}
+.toast-stack[data-limited],
+.toast-stack[data-ending-style] {
+  opacity: 0;
+}
+.toast-stack[data-ending-style][data-swipe-direction='up'] {
+  transform: translateY(calc(var(--toast-swipe-movement-y) - 150%));
+}
+.toast-stack[data-ending-style][data-swipe-direction='left'] {
+  transform: translateX(calc(var(--toast-swipe-movement-x) - 150%)) translateY(var(--offset-y));
+}
+.toast-stack[data-ending-style][data-swipe-direction='right'] {
+  transform: translateX(calc(var(--toast-swipe-movement-x) + 150%)) translateY(var(--offset-y));
+}
+.toast-stack[data-ending-style][data-swipe-direction='down'] {
+  transform: translateY(calc(var(--toast-swipe-movement-y) + 150%));
+}/* Keeps the hover across the gap between two spread toasts. */
+.toast-stack::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  height: calc(var(--gap) + 1px);
+}
+.toast-stack[data-type='success'] .toast-stack-text {
+  color: #7ee2a1;
+}
+.toast-stack[data-type='error'] .toast-stack-text {
+  color: var(--demo-error);
+}
+.toast-stack:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -1px;
+}/* The stack at the top center (Toast Position). */
+.toast-stack-viewport.top {
+  top: 16px;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  max-width: 360px;
+}
+.toast-stack.top {
+  --offset-y: calc(
+    var(--toast-offset-y) + (var(--toast-index) * var(--gap)) + var(--toast-swipe-movement-y)
+  );
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  margin: 0 auto;
+  transform-origin: top center;
+  transform: translateX(var(--toast-swipe-movement-x))
+    translateY(
+      calc(
+        var(--toast-swipe-movement-y) + (var(--toast-index) * var(--peek)) +
+          (var(--shrink) * var(--height))
+      )
+    )
+    scale(var(--scale));
+}
+.toast-stack.top[data-expanded] {
+  transform: translateX(var(--toast-swipe-movement-x)) translateY(var(--offset-y));
+}
+.toast-stack.top[data-starting-style],
+.toast-stack.top[data-ending-style] {
+  transform: translateY(-150%);
+}
+.toast-stack.top[data-ending-style][data-swipe-direction='up'] {
+  transform: translateY(calc(var(--toast-swipe-movement-y) - 150%));
+}
+.toast-stack.top::after {
+  top: auto;
+  bottom: 100%;
+}/* Alternate animation names so repeated updates restart the same pulse (Toast Deduplicate). */
+.toast-stack.pulse-even {
+  animation: toast-pulse-even 0.28s ease;
+}
+.toast-stack.pulse-odd {
+  animation: toast-pulse-odd 0.28s ease;
+}
+@keyframes toast-pulse-even {
+  0%,
+  100% {
+    scale: 1;
+  }
+  50% {
+    scale: 1.04;
+  }
+}
+@keyframes toast-pulse-odd {
+  0%,
+  100% {
+    scale: 1;
+  }
+  50% {
+    scale: 1.04;
+  }
+}
+.toast-stack-content {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px;
+  overflow: hidden;
+  transition: opacity 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.toast-stack-content[data-behind] {
+  opacity: 0;
+}
+.toast-stack-content[data-expanded] {
+  opacity: 1;
+}
+.toast-stack-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.toast-stack-text.with-action {
+  align-items: start;
+  gap: 12px;
+}
+.toast-stack-message {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.toast-stack-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+}
+.toast-stack-description {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.toast-stack-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.toast-stack-button:hover {
+  background: var(--demo-hover);
+}
+.toast-stack-button:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -1px;
+}/* Toast Anchored: a small toast next to the button that made it. */
+.toast-anchored-viewport {
+  outline: 0;
+}
+.toast-anchored-positioner {
+  z-index: calc(1000 - var(--toast-index));
+}
+.toast-anchored {
+  box-sizing: border-box;
+  width: max-content;
+  padding: 4px 8px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font-size: 14px;
+  line-height: 20px;
+  box-shadow: var(--demo-shadow);
+  transform-origin: var(--transform-origin);
+  transition:
+    scale 100ms ease-out,
+    opacity 100ms ease-out;
+}
+.toast-anchored[data-starting-style],
+.toast-anchored[data-ending-style] {
+  opacity: 0;
+  scale: 0.98;
+}
+.toast-anchored:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -1px;
+}
+.toast-anchored p {
+  margin: 0;
+}/* Icon buttons (Toast Anchored, the Tooltip demos): 32px squares, a group shares its borders. */
+.icon-square {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-text);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.icon-square:hover:not([data-disabled]),
+.icon-square[data-popup-open] {
+  background: var(--demo-hover);
+}
+.icon-square[data-disabled] {
+  color: var(--demo-muted);
+  cursor: default;
+}
+.icon-square:focus-visible {
+  position: relative;
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -1px;
+}
+.icon-square-group > .icon-square:not(:first-child) {
+  border-left: none;
+}
+.clipboard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}

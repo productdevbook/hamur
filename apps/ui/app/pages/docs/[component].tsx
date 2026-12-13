@@ -76,6 +76,7 @@ export default function DocsPage() {
       : {
           title: `${pageOf(data.id)?.label ?? 'Component'}`,
           meta: [{ name: 'description', content: plain(data.content?.sections.get('Intro') ?? '') }],
+          link: data.styles ? [{ rel: 'stylesheet', href: data.styles }] : [],
         },
   )
   return <PageToasts>{'redirect' in data ? <Moved to={data} /> : <Docs page={data} />}</PageToasts>

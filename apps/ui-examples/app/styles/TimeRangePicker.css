@@ -1,0 +1,258 @@
+
+
+.popover,
+.tooltip {
+  position: relative;
+  z-index: 50;
+  box-sizing: border-box;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform-origin: var(--transform-origin);
+  outline: 0;
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+.popover {
+  width: 240px;
+  padding: 14px 16px;
+  border-radius: 0;
+}
+.popover[data-starting-style],
+.popover[data-ending-style],
+.tooltip[data-starting-style],
+.tooltip[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+.range {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 320px;
+}
+.sheet-actions.end {
+  justify-content: flex-end;
+}/*
+ * DateField, TimeField and DateTimeField. Each editable segment is a real input of at least 32 px
+ * high and 2ch + padding wide (WCAG 2.5.8 asks for 24 by 24) at 16 px, so iOS Safari does not zoom
+ * on focus. Every state has a cue that is not only a colour: the focused segment is filled and
+ * ringed, an empty one shows its dimmed placeholder (mm, dd, yyyy), an invalid field has a dashed
+ * border and a dashed line under each segment. Logical properties keep the layout right in RTL.
+ */
+.date-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+  min-height: 44px;
+  padding-block: 4px;
+  padding-inline: 6px 4px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+}
+.date-field[data-focused] {
+  border-color: var(--demo-accent);
+}
+.date-field[data-invalid] {
+  border-style: dashed;
+  border-color: var(--demo-error);
+}
+.date-field[data-disabled] {
+  opacity: 0.5;
+}
+.date-field-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.date-field-input input {
+  box-sizing: border-box;
+  width: calc(2ch + 10px);
+  min-width: 24px;
+  min-height: 32px;
+  margin: 0;
+  padding-block: 0;
+  padding-inline: 4px;
+  border: 0;
+  border-block-end: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: 16px var(--demo-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  caret-color: transparent;
+  outline: 0;
+}
+.date-field-input input[data-type='year'] {
+  width: calc(4ch + 10px);
+}
+.date-field-input input[data-type='millisecond'] {
+  width: calc(3ch + 10px);
+}
+.date-field-input input[data-type='dayPeriod'] {
+  width: calc(3ch + 10px);
+}
+.date-field-input input::placeholder {
+  color: var(--demo-muted);
+  opacity: 1;
+}
+.date-field-input input[data-placeholder] {
+  color: var(--demo-muted);
+}
+.date-field-input input::selection {
+  background: transparent;
+}
+.date-field-input input:focus-visible,
+.date-field-input input[data-focused] {
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 1px;
+}
+.date-field-input input:focus-visible::placeholder,
+.date-field-input input[data-focused]::placeholder {
+  color: var(--demo-on-accent);
+}
+.date-field-input input[data-invalid] {
+  border-block-end: 2px dashed var(--demo-error);
+}
+.date-field-input [data-type='literal'] {
+  padding-inline: 1px;
+  color: var(--demo-muted);
+  font: 16px var(--demo-mono);
+  white-space: pre;
+}
+.date-field-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  margin-inline-start: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-muted);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.date-field-clear:hover {
+  background: var(--demo-hover);
+  color: var(--demo-text);
+}
+.date-field-clear[data-empty] {
+  visibility: hidden;
+}/*
+ * DatePicker and DateRangePicker. The Control is the DateField box (.date-field) and the inputs
+ * hold DateField segments (.date-field-input); the range keeps its two inputs and the separator
+ * on one line and wraps before the trigger on a narrow screen. The trigger is a 32 by 32 px
+ * button (WCAG 2.5.8 asks for 24) that is filled while the popup is open; the popup is a Popover
+ * (.popover) as wide as its calendar. A preset that equals the value is filled and carries a check
+ * mark, so the state is not only a colour.
+ */
+.date-picker-control {
+  flex-wrap: wrap;
+}
+.date-range-picker-input {
+  display: flex;
+  align-items: center;
+}
+.date-range-picker-input > div {
+  display: flex;
+  align-items: center;
+}
+.date-range-picker-separator {
+  padding-inline: 2px;
+  color: var(--demo-muted);
+  font: 16px var(--demo-mono);
+}
+.date-picker-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  margin-inline-start: 4px;
+  padding: 0;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-text);
+  cursor: pointer;
+}
+.date-picker-trigger svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+}
+.date-picker-trigger:hover {
+  background: var(--demo-hover);
+}
+.date-picker-trigger:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.date-picker-trigger[data-popup-open] {
+  border-color: var(--demo-accent);
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+}
+.date-picker-trigger[data-disabled] {
+  border-style: dashed;
+  color: var(--demo-muted);
+  cursor: not-allowed;
+}/* Time Picker: a List of times, or a Column per segment, in a popover. */
+.time-picker-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: max-content;
+  padding: 5px;
+}
+.time-picker-list {
+  box-sizing: border-box;
+  width: 176px;
+  max-height: 240px;
+  overflow-y: auto;
+  outline: 0;
+}
+.time-picker-option {
+  padding: 7px 10px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: 0;
+}
+.time-picker-option:hover:not([data-unavailable], [data-selected]) {
+  background: var(--demo-hover);
+}
+.time-picker-option:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.time-picker-option[data-selected] {
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+}
+.time-picker-option[data-unavailable] {
+  color: var(--demo-muted);
+  text-decoration: line-through;
+  cursor: not-allowed;
+}

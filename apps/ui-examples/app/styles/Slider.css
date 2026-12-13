@@ -1,0 +1,97 @@
+
+.output {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: var(--demo-hover);
+  font: 12px/1.5 var(--demo-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.range {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 320px;
+}
+.slider {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 280px;
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 500;
+}
+.slider-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.slider-control {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.slider-track {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  border-radius: 0;
+  background: var(--demo-track);
+}
+.slider-indicator {
+  background: var(--demo-accent);
+}
+.slider-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--demo-text);
+  box-shadow: 0 0 0 1px var(--demo-border-strong);
+}
+.slider-thumb:has(:focus-visible) {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.slider-thumb[data-disabled] {
+  opacity: 0.5;
+}/* Slider demos: tick marks under the track, a vertical control. */
+.slider-mark {
+  position: absolute;
+  top: 50%;
+  width: 1px;
+  height: 10px;
+  background: var(--demo-muted);
+  transform: translate(-50%, -50%);
+}
+.slider-mark-labels {
+  position: relative;
+  height: 16px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.slider-mark-label {
+  position: absolute;
+  top: 0;
+  color: var(--demo-muted);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.slider-control[data-orientation='vertical'] {
+  justify-content: center;
+  width: 24px;
+  height: 128px;
+}
+.slider-track[data-orientation='vertical'] {
+  flex: none;
+  width: 6px;
+  height: 100%;
+}

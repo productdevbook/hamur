@@ -1,0 +1,215 @@
+
+.error {
+  color: var(--demo-error);
+  font-size: 13px;
+}
+.output {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: var(--demo-hover);
+  font: 12px/1.5 var(--demo-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.arrow {
+  width: 10px;
+  height: 10px;
+  border: inherit;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.arrow[data-side='bottom'] {
+  top: -6px;
+  border-right: 0;
+  border-bottom: 0;
+}
+.arrow[data-side='top'] {
+  bottom: -6px;
+  border-top: 0;
+  border-left: 0;
+}
+.arrow[data-side='left'] {
+  right: -6px;
+  border-bottom: 0;
+  border-left: 0;
+}
+.arrow[data-side='right'] {
+  left: -6px;
+  border-top: 0;
+  border-right: 0;
+}
+.keys {
+  margin: 0;
+  padding: 4px 0 4px 20px;
+  line-height: 1.8;
+}/* The stack at the top center (Toast Position). */
+.toast-stack-viewport.top {
+  top: 16px;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  max-width: 360px;
+}
+.toast-stack.top {
+  --offset-y: calc(
+    var(--toast-offset-y) + (var(--toast-index) * var(--gap)) + var(--toast-swipe-movement-y)
+  );
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  margin: 0 auto;
+  transform-origin: top center;
+  transform: translateX(var(--toast-swipe-movement-x))
+    translateY(
+      calc(
+        var(--toast-swipe-movement-y) + (var(--toast-index) * var(--peek)) +
+          (var(--shrink) * var(--height))
+      )
+    )
+    scale(var(--scale));
+}
+.toast-stack.top[data-expanded] {
+  transform: translateX(var(--toast-swipe-movement-x)) translateY(var(--offset-y));
+}
+.toast-stack.top[data-starting-style],
+.toast-stack.top[data-ending-style] {
+  transform: translateY(-150%);
+}
+.toast-stack.top[data-ending-style][data-swipe-direction='up'] {
+  transform: translateY(calc(var(--toast-swipe-movement-y) - 150%));
+}
+.toast-stack.top::after {
+  top: auto;
+  bottom: 100%;
+}
+.popup-morph .arrow {
+  transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.popup-morph .arrow[data-instant] {
+  transition: none;
+}/* Listbox: an always visible list; the focused option is highlighted, the selected ones checked. */
+.listbox-label {
+  font-size: 14px;
+  font-weight: 500;
+  cursor: default;
+}
+.listbox {
+  box-sizing: border-box;
+  width: 220px;
+  max-width: 100%;
+  padding: 5px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  outline: 0;
+}
+.listbox[data-disabled] {
+  opacity: 0.5;
+}
+.listbox-item {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 7px 8px;
+  font-size: 14px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: 0;
+}
+.listbox-item:hover:not([data-disabled]),
+.listbox-item[data-highlighted] {
+  background: var(--demo-hover);
+}
+.listbox-item:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.listbox-item[data-disabled] {
+  color: var(--demo-muted);
+}
+.listbox-item-indicator {
+  grid-column: 1;
+  font-size: 12px;
+}
+.listbox-item-text {
+  grid-column: 2;
+}
+.listbox-group-label {
+  padding: 8px 10px 4px 32px;
+  color: var(--demo-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: default;
+}
+.listbox-separator {
+  height: 1px;
+  margin: 5px 0;
+  background: var(--demo-border);
+}/* Listbox demos: a horizontal size picker, the empty message and a windowed list. */
+.listbox-horizontal {
+  display: flex;
+  gap: 4px;
+  width: auto;
+  align-self: flex-start;
+}
+.listbox-chip {
+  min-width: 36px;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  font-size: 14px;
+  text-align: center;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: 0;
+}
+.listbox-chip:hover,
+.listbox-chip[data-highlighted] {
+  background: var(--demo-hover);
+}
+.listbox-chip[data-selected] {
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+}
+.listbox-chip:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.listbox-empty {
+  padding: 7px 10px;
+  color: var(--demo-muted);
+  font-size: 14px;
+}
+.listbox-scroller {
+  box-sizing: border-box;
+  width: 220px;
+  max-width: 100%;
+  height: 260px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.listbox-virtual {
+  position: relative;
+  width: 100%;
+  padding: 0;
+  border: 0;
+}
+.listbox-virtual .listbox-item {
+  box-sizing: border-box;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 32px;
+  padding-block: 0;
+}
+.virtualizer-listbox .listbox-item {
+  box-sizing: border-box;
+  height: 32px;
+}

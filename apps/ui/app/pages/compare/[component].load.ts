@@ -2,7 +2,7 @@ import { notFound, type Entries, type Load } from 'hamur/app'
 import { isComparable } from '../../lib/comparable'
 import { loadCompare } from '../../lib/compare'
 import { loadComponent } from '../../lib/data'
-import { hasExample } from '../../lib/examples'
+import { registryOf } from '../../lib/examples'
 import { pages } from '../../lib/pages'
 
 export const searchKeys = []
@@ -11,7 +11,7 @@ export const searchKeys = []
 export const entries = (async () => {
   const out: { component: string }[] = []
   for (const page of pages) {
-    if (!page.file || !hasExample('react', page.file)) continue
+    if (!page.file || !(await registryOf(page.id))?.examples.react[page.file]) continue
     if (isComparable(await loadComponent(page.id))) out.push({ component: page.id })
   }
   return out

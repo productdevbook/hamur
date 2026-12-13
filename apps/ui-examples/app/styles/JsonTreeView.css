@@ -1,0 +1,206 @@
+
+
+.profile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--demo-hover);
+  color: var(--demo-text);
+  font-size: 14px;
+  font-weight: 500;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.keys {
+  margin: 0;
+  padding: 4px 0 4px 20px;
+  line-height: 1.8;
+}
+.nested {
+  padding-left: 28px;
+}
+.code {
+  font-family: var(--demo-mono);
+  color: var(--demo-text);
+}
+.clipboard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.json-tree {
+  --json-key: #9cc4ff;
+  --json-string: #a5d6a7;
+  --json-number: #ffcc80;
+  --json-boolean: #ce93d8;
+  --json-null: #8a8a90;
+  --json-bigint: #ffab91;
+  --json-date: #80deea;
+  --json-circular: #ff7a70;
+  --json-count: #8a8a90;
+  --json-mark: #5c4b00;
+  box-sizing: border-box;
+  width: 420px;
+  max-width: 100%;
+  padding: 5px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font-family: var(--demo-mono);
+  font-size: 13px;
+  outline: 0;
+}
+.json-tree-item {
+  outline: 0;
+}
+.json-tree-row {
+  position: relative;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 10px 0 calc((var(--tree-item-level, 1) - 1) * 16px + 4px);
+  line-height: 28px;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.json-tree-row:hover,
+.json-tree-row[data-highlighted] {
+  background: var(--demo-hover);
+}
+.json-tree-item:focus-visible > .json-tree-row {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.json-tree-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 4px;
+  vertical-align: middle;
+  color: var(--demo-muted);
+}
+.json-tree-toggle svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s;
+}
+.json-tree-toggle[data-expanded] svg {
+  transform: rotate(90deg);
+}
+.json-tree-toggle[data-leaf] {
+  visibility: hidden;
+}
+[dir='rtl'] .json-tree-toggle svg {
+  transform: scaleX(-1);
+}
+[dir='rtl'] .json-tree-toggle[data-expanded] svg {
+  transform: scaleX(-1) rotate(90deg);
+}
+.json-tree-key {
+  color: var(--json-key);
+}
+.json-tree-key[data-type='range'] {
+  color: var(--json-count);
+}
+.json-tree-value[data-type='string'] {
+  color: var(--json-string);
+}
+.json-tree-value[data-type='number'] {
+  color: var(--json-number);
+}
+.json-tree-value[data-type='boolean'] {
+  color: var(--json-boolean);
+}
+.json-tree-value[data-type='null'],
+.json-tree-value[data-type='undefined'] {
+  color: var(--json-null);
+  font-style: italic;
+}
+.json-tree-value[data-type='bigint'] {
+  color: var(--json-bigint);
+}
+.json-tree-value[data-type='date'] {
+  color: var(--json-date);
+}
+.json-tree-value[data-type='circular'] {
+  color: var(--json-circular);
+}
+.json-tree-value[data-type='object'],
+.json-tree-value[data-type='array'] {
+  color: var(--demo-muted);
+}
+.json-tree-count {
+  margin-left: 4px;
+  color: var(--json-count);
+  font-family: var(--demo-font);
+  font-size: 12px;
+}
+.json-tree mark {
+  background: var(--json-mark);
+  color: inherit;
+}
+.json-tree[data-empty] {
+  padding: 7px 10px;
+  color: var(--demo-muted);
+  font-family: var(--demo-font);
+  font-size: 14px;
+}
+.json-tree-scroll {
+  height: 320px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.json-tree-virtual .json-tree-item {
+  box-sizing: border-box;
+  height: 28px;
+}
+.json-tree-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.json-tree-readout {
+  margin: 0;
+  color: var(--demo-muted);
+  font-size: 13px;
+}
+.json-tree-readout code {
+  font-family: var(--demo-mono);
+  color: var(--demo-text);
+}
+@media (forced-colors: active) {
+  .json-tree-item:focus-visible > .json-tree-row {
+    outline-color: Highlight;
+  }
+  .json-tree mark {
+    background: Mark;
+    color: MarkText;
+  }
+}
+
+:root[data-theme='light'] .json-tree {
+  --json-key: #0b57b0;
+  --json-string: #1e6b2f;
+  --json-number: #9a4600;
+  --json-boolean: #8a2b9e;
+  --json-null: #686870;
+  --json-bigint: #a8381a;
+  --json-date: #006878;
+  --json-circular: #b3261e;
+  --json-count: #686870;
+  --json-mark: #ffe58a;
+}
