@@ -2385,35 +2385,11 @@
   ],
   "packages/hamur/src/shared/serialize.ts": [
     {
-      "message": "`payload type name ${JSON.stringify(name)} must match /^[A-Za-z_$][\\\\w$]*$/`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`transport \"${name}\" in ${file} needs encode and decode functions`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`payload type \"${value.name}\" could not revive its data: ${messageOf(error)}`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`Cannot serialize ${what} at ${where()}`",
       "reason": "unreviewed"
     },
     {
-      "message": "`payload type \"${name}\" could not reduce the value at ${where()}: ${messageOf(error)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`payload type \"${name}\" could not revive its data: ${messageOf(error)}`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`Invalid deferred value id ${JSON.stringify(id) ?? String(id)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Pending deferred value ${id as number} outside a page payload`",
       "reason": "unreviewed"
     },
     {
@@ -2425,20 +2401,48 @@
       "reason": "unreviewed"
     },
     {
-      "message": "`Unknown typed array \"${String(v[1])}\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Unknown serializer tag \"${tag}\"`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`Missing file part f${String(v[1])}`",
       "reason": "unreviewed"
     },
     {
+      "message": "`Pending deferred value ${id as number} outside a page payload`",
+      "reason": "unreviewed"
+    },
+    {
       "message": "`Unknown serializer tag \"${tag}\"`",
       "reason": "unreviewed"
+    },
+    {
+      "message": "`Unknown serializer tag \"${tag}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Unknown typed array \"${String(v[1])}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`payload type \"${name}\" could not reduce the value at ${where()}: ${messageOf(error)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`payload type \"${name}\" could not revive its data: ${messageOf(error)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`payload type \"${value.name}\" could not revive its data: ${messageOf(error)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`payload type name ${JSON.stringify(name)} must match /^[A-Za-z_$][\\\\w$]*$/`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`transport \"${name}\" in ${file} needs encode and decode functions`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`transport \"${name}\" is defined in ${files.get(name)} and in ${file}`",
+      "reason": "fault"
     }
   ]
 }

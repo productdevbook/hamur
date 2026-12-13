@@ -800,7 +800,9 @@ test(
       },
       "server",
     )
-    expect(staticImport).toContain(`server/auth.ts:1:33: ${INTERNAL_MESSAGE}: server/index.ts → server/auth.ts`)
+    expect(staticImport).toContain(
+      `server/auth.ts:1:33: HAMUR_E1369 ${INTERNAL_MESSAGE}: server/index.ts → server/auth.ts`,
+    )
     const dynamicImport = await refused(
       {
         "app/pages/index.ts": `export default async () => String(await (await import("../utils/a.ts")).a());`,

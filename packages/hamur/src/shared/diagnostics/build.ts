@@ -9,7 +9,6 @@ import { HAMUR_E1460 } from "./build/HAMUR_E1460.ts"
 import { HAMUR_E1461 } from "./build/HAMUR_E1461.ts"
 import { HAMUR_E1462 } from "./build/HAMUR_E1462.ts"
 import { HAMUR_E1463 } from "./build/HAMUR_E1463.ts"
-import { HAMUR_E1389 } from "./build/HAMUR_E1389.ts"
 import { HAMUR_E1301 } from "./build/HAMUR_E1301.ts"
 import { HAMUR_E1318 } from "./build/HAMUR_E1318.ts"
 import { HAMUR_E1319 } from "./build/HAMUR_E1319.ts"
@@ -43,7 +42,6 @@ export {
   HAMUR_E1461,
   HAMUR_E1462,
   HAMUR_E1463,
-  HAMUR_E1389,
   HAMUR_E1301,
   HAMUR_E1318,
   HAMUR_E1319,
@@ -2603,7 +2601,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1389: {
     title: "Two files define one transport",
-    message: HAMUR_E1389,
+    message: 'transport "{key}" is defined in {owner} and {shown}',
     cause: "Two files define a transport with the same key, so the build cannot tell which one the key names.",
     fix: "Rename the key in one of the files, or remove one definition.",
   },

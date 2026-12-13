@@ -62,7 +62,7 @@ test('build.clientBundle "single" fails on an app with islands, which each load 
   await expect(
     buildFixture("islands-html", {
       preset: "static",
-      config: { build: { clientBundle: "single" }, app: { history: "hash" } },
+      config: { build: { clientBundle: "single" } },
     }),
   ).rejects.toThrow('HAMUR_E1440 build.clientBundle "single" cannot build islands')
 }, 120_000)

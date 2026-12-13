@@ -684,7 +684,7 @@ test("the client build in dev refuses server/ code with the import chain, in the
       })
       const encoded = answer.text.match(/atob\("([^"]+)"\)/)?.[1] ?? ""
       expect(Buffer.from(encoded, "base64").toString("utf8")).toContain(chain)
-      expect(log()).toContain(`app/utils/a.ts:1:20: ${chain}`)
+      expect(log()).toContain(`app/utils/a.ts:1:20: HAMUR_E1371 ${chain}`)
     },
   )
 }, 40_000)
