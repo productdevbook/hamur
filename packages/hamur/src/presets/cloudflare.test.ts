@@ -24,7 +24,6 @@ import serve, {
   socketHeader,
   socketObject,
   topicMessageReader,
-  WORKER_TOPICS_ERROR,
   type WorkersHandler,
   type WorkersSocket,
 } from "./cloudflare.ts"
@@ -37,7 +36,10 @@ import {
   moduleRules,
   workerFirstPatterns,
 } from "./cloudflare-output.ts"
-import { diagnostic } from "../shared/diagnostics/index.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
+import { HAMUR_E2154 } from "../shared/diagnostics/server/HAMUR_E2154.ts"
+import { HAMUR_E2155 } from "../shared/diagnostics/server/HAMUR_E2155.ts"
+import { HAMUR_E2156 } from "../shared/diagnostics/server/HAMUR_E2156.ts"
 import { cloudflareKV, cloudflareR2 } from "../storage/index.ts"
 
 afterAll(() => setRequestScopedFlights(false))
@@ -529,7 +531,9 @@ describe("compatibility_date, cloudflare.env and the deploy config", () => {
 
   test("a value that is not a YYYY-MM-DD date fails the build", async () => {
     await app.write("wrangler.json", JSON.stringify({ compatibility_date: "next week" }))
-    await expect(rebuild()).rejects.toThrow(`compatibility_date "next week" in wrangler.json is not a YYYY-MM-DD date`)
+    await expect(rebuild()).rejects.toThrow(
+      `HAMUR_E2132 compatibility_date "next week" in wrangler.json is not a YYYY-MM-DD date`,
+    )
   })
 
   test("cloudflare.env: the block's keys go over the top level and env is dropped; an unknown name lists the envs", async () => {
@@ -784,7 +788,7 @@ describe("run_worker_first and the assets binding", () => {
       routeRules: { "/admin/**": { basicAuth: { username: "a", password: "a-literal-password" } } },
     }
     await expect(rebuild({ ...guarded, cloudflare: { runWorkerFirst: ["!/admin/static/*"] } })).rejects.toThrow(
-      'cloudflare.runWorkerFirst pattern "!/admin/static/*" excludes paths that route rule "/admin/**" protects with basicAuth, which Cloudflare would then serve without the worker; narrow the pattern, or set basicAuth: false on that path',
+      'HAMUR_E2139 cloudflare.runWorkerFirst pattern "!/admin/static/*" excludes paths that route rule "/admin/**" protects with basicAuth, which Cloudflare would then serve without the worker; narrow the pattern, or set basicAuth: false on that path',
     )
     await app.write("wrangler.json", JSON.stringify({ assets: { run_worker_first: ["!/admin/*"] } }))
     await expect(rebuild(guarded)).rejects.toThrow(
@@ -1067,7 +1071,7 @@ describe("tasks.queue on the cloudflare preset", () => {
       }),
     )
     await expect(build(await createContext({ rootDir: app.root }))).rejects.toThrow(
-      `tasks.queue.name is "jobs", but the app's wrangler config sends the TASKS_QUEUE producer to queue "jobs-staging"; set tasks.queue.name to the same queue, or remove that producer`,
+      `HAMUR_E2133 tasks.queue.name is "jobs", but the app's wrangler config sends the TASKS_QUEUE producer to queue "jobs-staging"; set tasks.queue.name to the same queue, or remove that producer`,
     )
     await app.write("wrangler.json", "{}")
   })
@@ -1075,7 +1079,7 @@ describe("tasks.queue on the cloudflare preset", () => {
   test("a binding of another type with the queue's binding name fails the build", async () => {
     await app.write("wrangler.json", JSON.stringify({ kv_namespaces: [{ binding: "TASKS_QUEUE", id: "1" }] }))
     await expect(build(await createContext({ rootDir: app.root }))).rejects.toThrow(
-      `tasks.queue.binding "TASKS_QUEUE" is already the kv_namespaces binding of the app's wrangler config; set tasks.queue.binding to another name`,
+      `HAMUR_E2134 tasks.queue.binding "TASKS_QUEUE" is already the kv_namespaces binding of the app's wrangler config; set tasks.queue.binding to another name`,
     )
     await app.write(
       "wrangler.json",
@@ -1360,7 +1364,7 @@ export default {
       const { ctx } = context()
       const own = message("a1", {})
       await expect(plain.queue(batch("app", [own.value]), {}, ctx)).rejects.toThrow(
-        'queue "app" has no cloudflare:queue hook',
+        'HAMUR_E2157 queue "app" has no cloudflare:queue hook',
       )
       expect(own.calls).toEqual([])
       const rejected: string[] = []
@@ -1552,15 +1556,15 @@ describe("Durable Object classes of defineServer exports in wrangler.json", () =
 
   test("a class with no migration fails, and Hamur writes none", () => {
     expect(() => durableObjects({ migrations: [{ tag: "v1", new_sqlite_classes: ["Other"] }] }, ["Counter"])).toThrow(
-      `defineServer exports "Counter" is a Durable Object with no migration in the app's wrangler config; add { "tag": "<tag>", "new_sqlite_classes": ["Counter"] } to migrations`,
+      `HAMUR_E2136 defineServer exports "Counter" is a Durable Object with no migration in the app's wrangler config; add { "tag": "<tag>", "new_sqlite_classes": ["Counter"] } to migrations`,
     )
     expect(() => durableObjects({}, ["Counter"])).toThrow(
-      `defineServer exports "Counter" is a Durable Object with no migration`,
+      `HAMUR_E2136 defineServer exports "Counter" is a Durable Object with no migration`,
     )
   })
 
   test("a binding name the app uses for another binding fails", () => {
-    const taken = `defineServer exports "Counter" needs the binding COUNTER, which the app's wrangler config uses for another binding; bind the class in durable_objects yourself`
+    const taken = `HAMUR_E2135 defineServer exports "Counter" needs the binding COUNTER, which the app's wrangler config uses for another binding; bind the class in durable_objects yourself`
     expect(() =>
       durableObjects({ ...migrated("Counter"), kv_namespaces: [{ binding: "COUNTER", id: "1" }] }, ["Counter"]),
     ).toThrow(taken)
@@ -1587,9 +1591,9 @@ describe("Durable Object classes of defineServer exports in wrangler.json", () =
 describe("the HamurWebSocket object in wrangler.json", () => {
   const OURS = { name: "HAMUR_WS", class_name: "HamurWebSocket" }
   const MIGRATION = { tag: "hamur-ws-v1", new_sqlite_classes: ["HamurWebSocket"] }
-  const NO_MIGRATION = `the HamurWebSocket object has no migration in the app's wrangler config, which declares its own; add { "tag": "hamur-ws-v1", "new_sqlite_classes": ["HamurWebSocket"] } to migrations in its deploy order`
+  const NO_MIGRATION = `HAMUR_E2138 the HamurWebSocket object has no migration in the app's wrangler config, which declares its own; add { "tag": "hamur-ws-v1", "new_sqlite_classes": ["HamurWebSocket"] } to migrations in its deploy order`
   const TAKEN =
-    "the binding HAMUR_WS of the HamurWebSocket object is taken by the app's wrangler config; rename the app's binding"
+    "HAMUR_E2137 the binding HAMUR_WS of the HamurWebSocket object is taken by the app's wrangler config; rename the app's binding"
 
   test("without migrations the build writes hamur-ws-v1, and HAMUR_WS goes after the app's own bindings", () => {
     expect(socketObjectConfig({})).toEqual({ durable_objects: { bindings: [OURS] }, migrations: [MIGRATION] })
@@ -1646,7 +1650,7 @@ describe("a WebSocket route in a cloudflare build", () => {
       expect(await entry(app)).toMatch(/export\s*\{[^}]*\bHamurWebSocket\b/)
       await app.write("wrangler.json", JSON.stringify({ migrations: [{ tag: "v1", new_sqlite_classes: ["Room"] }] }))
       await expect(build(await createContext({ rootDir: app.root }))).rejects.toThrow(
-        "the HamurWebSocket object has no migration in the app's wrangler config",
+        "HAMUR_E2138 the HamurWebSocket object has no migration in the app's wrangler config",
       )
       await app.write(
         "wrangler.json",
@@ -1656,7 +1660,7 @@ describe("a WebSocket route in a cloudflare build", () => {
         }),
       )
       await expect(build(await createContext({ rootDir: app.root }))).rejects.toThrow(
-        "the binding HAMUR_WS of the HamurWebSocket object is taken by the app's wrangler config; rename the app's binding",
+        "HAMUR_E2137 the binding HAMUR_WS of the HamurWebSocket object is taken by the app's wrangler config; rename the app's binding",
       )
     } finally {
       await app.cleanup()
@@ -1945,6 +1949,22 @@ describe("failures around the HamurWebSocket object are reported, never left sil
       globals.WebSocketPair = previous
     }
     expect((pair[1]!.attachment as { url: string; params: unknown }).url).toBe("http://x/_ws/lobby")
+  })
+
+  test("without WebSocketPair the upgrade is reported with its code", async () => {
+    const globals = globalThis as { WebSocketPair?: unknown }
+    const previous = globals.WebSocketPair
+    delete globals.WebSocketPair
+    try {
+      const text = await logged(async () => {
+        await objectOf(async () => binding()).fetch(
+          new Request("http://x/_ws/lobby", { headers: FORWARDED({ room: "lobby" }) }),
+        )
+      })
+      expect(text).toContain("HAMUR_E2154 WebSocketPair is not defined")
+    } finally {
+      globals.WebSocketPair = previous
+    }
   })
 
   async function accept(headers: Record<string, string>) {
@@ -2243,9 +2263,7 @@ describe("the HamurWebSocket object across hibernation", () => {
     }
     expect(results).toHaveLength(2)
     for (const [i, result] of results.entries()) {
-      expect(result.error).toBe(
-        `RangeError: WebSocket peer state of ${ROUTE} is above Cloudflare's 2048-byte socket attachment; subscribe to fewer topics`,
-      )
+      expect(result.error).toBe(String(new DiagnosticError(HAMUR_E2156, { route: ROUTE })))
       expect(result.failed).toBe(false)
       const attachment = sockets[i]!.attachment as { topics: string[]; context?: unknown }
       expect(attachment.topics).toHaveLength(result.size)
@@ -2270,9 +2288,7 @@ describe("the HamurWebSocket object across hibernation", () => {
       }
       await objectOver([socket], hooks).fresh().webSocketMessage(as(socket), "fill")
       expect(results).toHaveLength(1)
-      expect(results[0]!.error).toBe(
-        `RangeError: WebSocket peer state of ${ROUTE} is above Cloudflare's 2048-byte socket attachment; subscribe to fewer topics`,
-      )
+      expect(results[0]!.error).toBe(String(new DiagnosticError(HAMUR_E2156, { route: ROUTE })))
       expect(results[0]!.failed).toBe(false)
       expect((socket.attachment as { topics: string[] }).topics).toHaveLength(results[0]!.size)
     }
@@ -2515,7 +2531,9 @@ describe("subscribe on cloudflare reads the RPC subscribe of the HamurWebSocket 
   test('with cloudflare.websocket "worker" subscribe throws the refusal at the call', async () => {
     const worker = serve(handler, { websocket: "worker" })
     await worker.fetch(new Request("http://x/"), {})
-    expect(() => subscribe("doc:1", { signal: new AbortController().signal })).toThrow(new Error(WORKER_TOPICS_ERROR))
+    expect(() => subscribe("doc:1", { signal: new AbortController().signal })).toThrow(
+      new DiagnosticError(HAMUR_E2155, {}),
+    )
   })
 })
 
@@ -2645,7 +2663,7 @@ describe("presence on cloudflare joins the list the HamurWebSocket object holds"
     const worker = serve(handler, { websocket: "worker" })
     await worker.fetch(new Request("http://x/"), {})
     expect(() => presence("room", { id: "ada" }, { signal: new AbortController().signal })).toThrow(
-      new Error(WORKER_TOPICS_ERROR),
+      new DiagnosticError(HAMUR_E2155, {}),
     )
   })
 })

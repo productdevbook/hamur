@@ -360,6 +360,14 @@ describe("WebSockets on node:http", () => {
     },
     message(peer, message) {
       if (message === "bye") return peer.close(4000, "done")
+      if (message === "long") {
+        try {
+          peer.close(4000, "x".repeat(124))
+        } catch (error) {
+          peer.send((error as Error).message)
+        }
+        return
+      }
       peer.send(message as string | Uint8Array<ArrayBuffer>)
     },
     close(peer, code, reason) {
@@ -452,6 +460,15 @@ describe("WebSockets on node:http", () => {
     expect(new TextDecoder().decode(hello.payload)).toBe("hello lobby ada")
     client.socket.destroy()
     await client.ended
+  })
+
+  test("a close reason over 123 bytes throws with its code", async () => {
+    const client = await open("/ws/long-reason")
+    await client.next()
+    client.ws.send("long")
+    expect(String(await client.next())).toContain("HAMUR_E2162 WebSocket close reason must be 123 bytes or fewer")
+    client.ws.close()
+    await client.closed
   })
 
   test("a missing key, a bad key and a version other than 13 answer 400; another origin 403; a plain GET 426", async () => {

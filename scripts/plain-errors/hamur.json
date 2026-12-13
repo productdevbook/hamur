@@ -842,255 +842,39 @@
   "packages/hamur/src/presets/access-rules.ts": [
     {
       "message": "problems.join(\"\\n\")",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/presets/aws-lambda.ts": [
-    {
-      "message": "Unsupported Lambda event: expected an API Gateway REST (v1), API Gateway HTTP API (v2) or Function URL event",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "awsLambda.streaming needs the awslambda global of Lambda's Node.js runtime, which is not present",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/presets/azure-output.ts": [
-    {
-      "message": "`${join(dir, SWA_FILE)} is not valid JSON: ${(error as Error).message}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${join(dir, SWA_FILE)} must hold a JSON object`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${SWA_FILE} routes must be an array`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${SWA_FILE} ${key} must be an object`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${SWA_FILE} is ${size} bytes; Azure Static Web Apps allows at most ${SWA_LIMIT} (20 KB); drop route rules or routes of the app's own file`",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     }
   ],
   "packages/hamur/src/presets/check.ts": [
     {
       "message": "problem",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     },
     {
       "message": "problems.join(\"\\n\")",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/presets/cloudflare-output.ts": [
-    {
-      "message": "`compatibility_date ${JSON.stringify(given)} in wrangler.json is not a YYYY-MM-DD date`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`tasks.queue.name is ${JSON.stringify(queue.name)}, but the app's wrangler config sends the ${binding} producer to queue ${JSON.stringify(declared.queue)}; set tasks.queue.name to the same queue, or remove that producer`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`tasks.queue.binding ${JSON.stringify(binding)} is already the ${taken} binding of the app's wrangler config; set tasks.queue.binding to another name`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`defineServer exports ${JSON.stringify(name)} needs the binding ${binding}, which the app's wrangler config uses for another binding; bind the class in durable_objects yourself`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`defineServer exports ${JSON.stringify(name)} is a Durable Object with no migration in the app's wrangler config; add { \"tag\": \"<tag>\", \"new_sqlite_classes\": [${JSON.stringify(name)}] } to migrations`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`the binding ${SOCKET_BINDING} of the ${SOCKET_CLASS} object is taken by the app's wrangler config; rename the app's binding`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`the ${SOCKET_CLASS} object has no migration in the app's wrangler config, which declares its own; add { \"tag\": \"${SOCKET_MIGRATION}\", \"new_sqlite_classes\": [\"${SOCKET_CLASS}\"] } to migrations in its deploy order`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${source} pattern ${JSON.stringify(path)} excludes paths that route rule ${JSON.stringify(pattern)} protects with ${open.join(\" and \")}, which Cloudflare would then serve without the worker; narrow the pattern, or set ${open[0]}: false on that path`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/presets/cloudflare.ts": [
-    {
-      "message": "WebSocketPair is not defined: cloudflare WebSockets run in workerd only",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "WORKER_TOPICS_ERROR",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`WebSocket peer state of ${whole.route} is above Cloudflare's 2048-byte socket attachment; subscribe to fewer topics`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`queue ${JSON.stringify(batch.queue)} has no cloudflare:queue hook`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/presets/host-fetch.ts": [
-    {
-      "message": "resolves to no address",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`resolves to ${blocked.address}, a private, loopback or link-local address`",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     }
   ],
   "packages/hamur/src/presets/iis-output.ts": [
     {
-      "message": "`${FILE} has <${root.name}> as its root element; expected <configuration>`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${FILE} has ${servers.length} <system.webServer> elements in <configuration>; merge them into one`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`${FILE} cannot be merged: ${(error as Error).message}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/presets/index.ts": [
-    {
-      "message": "`Unknown preset \"${name}\". Known: ${[...PRESETS.map((candidate) => candidate.name), ...Object.keys(ALIASES)].join(\", \")}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/presets/lambda-edge.ts": [
-    {
-      "message": "Unsupported Lambda@Edge event: expected a CloudFront origin-request event with Records[0].cf.request",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/presets/listen.ts": [
-    {
-      "message": "`server.https.${field}: cannot read ${value}: ${error instanceof Error ? error.message : String(error)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`server.https needs both a key and a cert (${key ? \"cert\" : \"key\"} is missing; set HAMUR_SSL_${key ? \"CERT\" : \"KEY\"} or server.https.${key ? \"cert\" : \"key\"})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name} must be 1, true, 0 or false (got ${JSON.stringify(value)})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/presets/netlify-output.ts": [
-    {
-      "message": "`${relative(hamur.options.rootDir, path)} is not a JSON object; fix or remove it so the build can add its images settings`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/presets/netlify.ts": [
     {
       "message": "`scheduledTasks has no expression number ${index}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/presets/node-cluster.ts": [
-    {
-      "message": "`HAMUR_CLUSTER_WORKERS must be a positive integer or \"auto\" (got ${JSON.stringify(value)})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/presets/node-ws.ts": [
-    {
-      "message": "WebSocket close reason must be 123 bytes or fewer",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/presets/pages-output.ts": [
-    {
-      "message": "gitlabPages.publicDir would overwrite the app's public/; set publicDir in hamur.config.ts to another folder",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`gitlabPages.publicDir would overwrite ${target}, which Hamur did not write; move or remove it`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/presets/pages-routes.ts": [
-    {
-      "message": "`cloudflarePages.routes.${side} entry ${JSON.stringify(rule)} is ${rule.length} characters; Cloudflare allows ${ROUTE_LENGTH}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`cloudflarePages.routes.exclude entry ${JSON.stringify(rule)} excludes paths that route rules need the worker for; Pages would serve them without it; narrow the entry`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`cloudflarePages.routes.include does not cover ${JSON.stringify(pattern)}, which route rules need the worker for; Pages would serve it without the worker; add an entry that covers it`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`cloudflarePages.routes has ${include.length + exclude.length} rules; Cloudflare allows ${ROUTES_LIMIT} include and exclude rules together`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/presets/rule-files.ts": [
-    {
-      "message": "`Route rule ${what} ${JSON.stringify(text)} cannot contain a line break`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Route rule pattern ${JSON.stringify(pattern)} cannot contain whitespace for _headers/_redirects`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Route rule ${redirect.status === 200 ? \"rewrite\" : \"redirect\"} ${JSON.stringify(redirect.to)} cannot contain whitespace for _redirects`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`redirects: ${JSON.stringify(text)} cannot contain whitespace for _redirects`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/presets/vercel-isr.ts": [
-    {
-      "message": "`HAMUR_ISR_BYPASS_TOKEN must be at least 32 characters (got ${given.length})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/presets/vercel-output.ts": [
-    {
-      "message": "kind === \"Redirect\" ? `Redirect target ${JSON.stringify(to)} starts with **, so the request would choose the target; put a path or host before **` : `Proxy target ${JSON.stringify(to)} starts with **, so the request would choose the upstream; put a host before **`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/presets/vercel.ts": [
     {
-      "message": "`Vercel Queues region ${JSON.stringify(value)} is not a Vercel region code`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "Vercel Queues needs the OIDC token Vercel sends with each function invocation as the x-vercel-oidc-token header; call enqueue while a request, a cron or a queue message is handled, not at module load",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`Vercel Queues answered message ${target.messageId} without a receipt handle`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "ISR revalidation needs VERCEL_URL, which Vercel sets for every deployment",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`Vercel answered ${response.status} to the ISR revalidation of ${url}`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/hamur/src/runtime/early-import.ts": [

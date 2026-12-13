@@ -3,6 +3,7 @@ import type { LookupAddress } from "node:dns"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import type { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { createHostCheck, createHostFetch } from "./host-fetch.ts"
 
 test("on node, a handle resolving to 127.0.0.1 through a stub resolver is refused; a public answer gives its first address, and every address counts", async () => {
@@ -22,12 +23,16 @@ test("on node, a handle resolving to 127.0.0.1 through a stub resolver is refuse
   const outcome = (host: string) =>
     check(host).then(
       ({ address }) => address,
-      (error: Error) => error.message,
+      (error: DiagnosticError) => `${error.code} ${error.text}`,
     )
-  expect(await outcome("alice.bsky.social")).toBe("resolves to 127.0.0.1, a private, loopback or link-local address")
+  expect(await outcome("alice.bsky.social")).toBe(
+    "HAMUR_E2166 resolves to 127.0.0.1, a private, loopback or link-local address",
+  )
   expect(await outcome("public.example.com")).toBe("93.184.215.14")
-  expect(await outcome("mixed.example.com")).toBe("resolves to fd00::1, a private, loopback or link-local address")
-  expect(await outcome("none.example.com")).toBe("resolves to no address")
+  expect(await outcome("mixed.example.com")).toBe(
+    "HAMUR_E2166 resolves to fd00::1, a private, loopback or link-local address",
+  )
+  expect(await outcome("none.example.com")).toBe("HAMUR_E2166 resolves to no address")
 })
 
 test("a resolver that answers a public address first and 127.0.0.1 after is asked once, and the connection goes to the public address it checked", async () => {

@@ -12,7 +12,10 @@ import { stripBase } from "../shared/url.ts"
 import type { AppHandler } from "./bun.ts"
 import { postPurge, purgeSecret } from "./cdn-purge.ts"
 import { nodeListener } from "./node.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2163 } from "../shared/diagnostics/server/HAMUR_E2163.ts"
+import { HAMUR_E2164 } from "../shared/diagnostics/server/HAMUR_E2164.ts"
+import { HAMUR_E2165 } from "../shared/diagnostics/server/HAMUR_E2165.ts"
 import { HAMUR_W2042 } from "../shared/diagnostics/server/HAMUR_W2042.ts"
 import { HAMUR_W2043 } from "../shared/diagnostics/server/HAMUR_W2043.ts"
 
@@ -50,7 +53,7 @@ const LEASE_LOST = new Set([400, 401, 403, 404, 409])
 
 function region(given?: string): string {
   const value = given ?? env().VERCEL_REGION ?? "iad1"
-  if (!REGION.test(value)) throw new Error(`Vercel Queues region ${JSON.stringify(value)} is not a Vercel region code`)
+  if (!REGION.test(value)) throw new DiagnosticError(HAMUR_E2163, { value: JSON.stringify(value) })
   return value
 }
 
@@ -65,10 +68,7 @@ function queueHeaders(request?: Request): Headers {
     request?.headers.get("x-vercel-oidc-token") ??
     (Array.isArray(header) ? header[0] : header) ??
     env().VERCEL_OIDC_TOKEN
-  if (!token)
-    throw new Error(
-      "Vercel Queues needs the OIDC token Vercel sends with each function invocation as the x-vercel-oidc-token header; call enqueue while a request, a cron or a queue message is handled, not at module load",
-    )
+  if (!token) throw new DiagnosticError(HAMUR_E2164, {})
   const headers = new Headers({ authorization: `Bearer ${token}` })
   const deployment = env().VERCEL_DEPLOYMENT_ID
   if (deployment) headers.set("vqs-deployment-id", deployment)
@@ -372,7 +372,7 @@ export function isrRevalidator({
   let protectedWarned = false
   const send = async (path: string) => {
     const host = env().VERCEL_URL
-    if (!host) throw new Error("ISR revalidation needs VERCEL_URL, which Vercel sets for every deployment")
+    if (!host) throw new DiagnosticError(HAMUR_E2165, {})
     const url = `https://${host}${baseURL.replace(/\/+$/, "")}${path}`
     const headers = new Headers({ "x-prerender-revalidate": env().HAMUR_ISR_BYPASS_TOKEN || bypassToken })
     const bypass = env().VERCEL_AUTOMATION_BYPASS_SECRET
