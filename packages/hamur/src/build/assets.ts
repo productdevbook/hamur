@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import { basename, extname, join, relative } from "node:path"
 import { BUN_LOADER_EXTENSIONS } from "../shared/bun-loaders.ts"
 import { shownPath } from "../config/errors.ts"
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { mapImport } from "./imports.ts"
 import { clientOutDir } from "./client.ts"
 import type { HamurContext } from "./context.ts"
@@ -93,7 +93,7 @@ function publicCssUrl(hamur: HamurContext, path: string, importer: string, resol
   if (resolveAsset(hamur, path, resolveDir)) return undefined
   throw new DiagnosticError(
     "HAMUR_E1349",
-    `url(${path}) names no file of public/; put the file at public${path}, or write a path relative to the stylesheet`,
+    diagnostic("HAMUR_E1349", { path }),
     importer ? { at: shownPath(hamur.options.rootDir, importer) } : undefined,
   )
 }

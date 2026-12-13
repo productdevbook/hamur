@@ -32,7 +32,7 @@ browserDescribe("app/sw.ts", () => {
   )
 
   browserTest(
-    "the page registers the worker after hydration and navigator.serviceWorker.controller is set after one reload",
+    "the fully hydrated page registers the worker and navigator.serviceWorker.controller is set after one reload",
     target,
     async (page) => {
       await page.goto("/")
@@ -57,6 +57,36 @@ browserDescribe("app/sw.ts", () => {
       expect(page.problems()).toEqual([])
     },
   )
+
+  for (const path of ["/island", "/island-empty"])
+    browserTest(`${path}, an island page, registers the worker after the page's load`, target, async (page) => {
+      await page.gotoScriptFree(path)
+      await page.waitFor(
+        () =>
+          page.evaluate<boolean>(
+            `navigator.serviceWorker.getRegistration().then((registration) => registration !== undefined)`,
+          ),
+        Boolean,
+        "a service worker registration",
+      )
+      expect(
+        await page.evaluate<string>(
+          `navigator.serviceWorker.getRegistration().then((registration) => registration.scope)`,
+        ),
+      ).toBe(`${site!.origin}/`)
+      expect(page.problems()).toEqual([])
+    })
+
+  browserTest("a script-free page registers nothing", target, async (page) => {
+    await page.gotoScriptFree("/plain")
+    await Bun.sleep(1000)
+    expect(
+      await page.evaluate<boolean>(
+        `navigator.serviceWorker.getRegistration().then((registration) => registration === undefined)`,
+      ),
+    ).toBe(true)
+    expect(page.problems()).toEqual([])
+  })
 
   browserTest("serviceWorker.register: false leaves the registration to the app", unregistered, async (page) => {
     await page.goto("/")

@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { TEST_BUILD_ENV } from "./build-env.ts"
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs"
 import { readFile, rm } from "node:fs/promises"
@@ -580,11 +580,7 @@ let loading: TestApp | undefined
  */
 export function setup(options: SetupOptions = {}): void {
   // A file calls setup while it loads; a second call before the next turn of the event loop is the same file.
-  if (loading)
-    throw new DiagnosticError(
-      "HAMUR_E1328",
-      "hamur/test: setup was called twice in this file; use buildModuleFixture for a second app",
-    )
+  if (loading) throw new DiagnosticError("HAMUR_E1328", diagnostic("HAMUR_E1328", {}))
   const resolved = resolveSetup(options)
   const { beforeAll, afterAll } = hooksOf(resolved.runner)
   // An app still recorded here belongs to an earlier file whose afterAll never ran (every test filtered out, a throw at its top level).

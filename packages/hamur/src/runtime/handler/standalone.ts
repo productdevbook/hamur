@@ -19,12 +19,13 @@ import { isDraftRequest } from "../../server/draft.ts"
 import { taintCheck } from "../../server/taint.ts"
 import { isPrerender, type RedirectPageProps } from "../../shared/prerender.ts"
 import { chunkClosure } from "../chunk-closure.ts"
-import { islandAssets, islandChunkTable, islandModules, islandRoute } from "./assets.ts"
+import { islandAssets, islandChunkTable, islandModules, islandRoute, registrationOf } from "./assets.ts"
 import { withCspMeta } from "../csp.ts"
 import {
   assetTags,
   entryScript,
   envScript,
+  importMapTag,
   stylePreloads,
   withImportMap,
   type RenderHtmlParts,
@@ -82,6 +83,7 @@ export interface StandaloneContext {
     bare: boolean,
     path: string,
     assets: { entry: string; js: string[] },
+    registered?: boolean,
   ) => Promise<DocumentPolicy>
   documentTags: (event: HamurEvent, head: string[], nonce: string | undefined, bare?: boolean) => string[]
   withGraph: <T extends { js: string[] }>(assets: T) => T
@@ -304,11 +306,14 @@ export async function standaloneResponse(
       unscripted,
       url.pathname,
       island ? (shipped ?? { entry: "", js: [] }) : assets,
+      !bare,
     ))
+  const registration = bare ? undefined : registrationOf(manifest)
   const head = [
     ...withImportMap(
       documentTags(event, documentHead.head, nonce, unscripted),
       ...(scripted && importMap ? stylePreloads(assets, nonce, subresources) : []),
+      ...(registration && unscripted ? [importMapTag(registration.importMapSource, nonce)] : []),
     ),
     ...(result.head ? [result.head] : []),
     ...assetTags(assets, nonce, !scripted, subresources),
@@ -342,6 +347,7 @@ export async function standaloneResponse(
           ),
           envScript(env, nonce, taintCheck(event, dev), appId),
           entryScript(shipped.entry, nonce, subresources),
+          entryScript(manifest.registerSW ?? "", nonce, subresources),
           ...documentHead.bodyClose,
         ]
       : scripted
@@ -349,9 +355,18 @@ export async function standaloneResponse(
             payloadTag(event, url, payload, nonce, app),
             envScript(env, nonce, taintCheck(event, dev), appId),
             entryScript(manifest.entry, nonce, subresources),
+            entryScript(manifest.registerSW ?? "", nonce, subresources),
             ...documentHead.bodyClose,
           ]
-        : documentHead.bodyClose,
+        : [
+            ...(registration
+              ? [
+                  ...(baseField.baseURL === undefined ? [] : [payloadTag(event, url, baseField, nonce, app)]),
+                  entryScript(manifest.registerSW!, nonce, subresources),
+                ]
+              : []),
+            ...documentHead.bodyClose,
+          ],
     ...(nonce ? { nonce } : {}),
   }
   await hooks.callHook("render:html", parts)

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join, relative, sep } from "node:path"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import type { HamurContext } from "./context.ts"
 import { fileLibraries } from "./island-plugins.ts"
@@ -77,7 +78,7 @@ export function islandImportsStep(hamur: HamurContext): ChainStep {
           if (!island)
             throw new DiagnosticError(
               "HAMUR_E1354",
-              `${shown(path)} imports ${shown(file)}, which is not an island; from outside ${folder} only its islands are imported`,
+              diagnostic("HAMUR_E1354", { file: shown(path), module: shown(file), folder }),
             )
           if (/^[./]/.test(specifier) || EXTENSION.test(specifier)) {
             const layer = sourceDirs(hamur.options).find(({ srcDir }) => to.dir.startsWith(`${srcDir}${sep}`))
@@ -103,7 +104,7 @@ export function islandImportsStep(hamur: HamurContext): ChainStep {
         if (library !== undefined && library !== from.library)
           throw new DiagnosticError(
             "HAMUR_E1356",
-            `${shown(path)} imports ${shown(file)}, a ${library} file; a ${from.library} island imports its own folder, packages and files of no library`,
+            diagnostic("HAMUR_E1356", { file: shown(path), module: shown(file), library, own: from.library }),
           )
       }
       return undefined

@@ -635,6 +635,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1363](/errors/HAMUR_E1363) | Two modules declare the same route rule key |  |
 | [HAMUR_E1364](/errors/HAMUR_E1364) | A module's route rule key is not a camelCase name |  |
 | [HAMUR_E1365](/errors/HAMUR_E1365) | A row of a module's routeRuleKeys is not an object |  |
+| [HAMUR_E1366](/errors/HAMUR_E1366) | A service worker is built but no page registers it |  |
 
 ## Server (2001 – 2999)
 

@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../../shared/diagnostics/index.ts"
 import { buildLogger } from "../../log/index.ts"
 import { DEFAULT_APP_ID, defaultRootId, historyField } from "../../shared/app-id.ts"
 import { activeApp, activeServed, underBase } from "../app.ts"
@@ -53,8 +53,6 @@ const POLL_MS = 50
 const ROOT_ID = defaultRootId(DEFAULT_APP_ID)
 const MARK = "__hamurTestPage"
 const ABSOLUTE = /^[a-z][a-z\d+.-]*:/i
-const NO_BROWSER = "hamur/test: no browser found; set BUN_CHROME_PATH or install Chrome"
-const CLOSED = "hamur/test: the page is closed"
 const CONSOLE_TYPES = new Set(["log", "info", "warn", "error", "debug"])
 const RENAMED: Record<string, string> = { warning: "warn", assert: "error", verbose: "debug" }
 const PROBLEMS = new Set(["error", "warn", "exception"])
@@ -170,7 +168,7 @@ async function openDriver(
     return openWebView("webkit", { width, height })
   }
   const path = findChrome()
-  if (!path) throw new DiagnosticError("HAMUR_E1333", NO_BROWSER)
+  if (!path) throw new DiagnosticError("HAMUR_E1333", diagnostic("HAMUR_E1333", {}))
   if (backend === "chrome") {
     if (typeof Bun === "undefined" || typeof Bun.WebView !== "function")
       throw new DiagnosticError(
@@ -295,7 +293,7 @@ export function wrap(
   let closed = false
   let cleared = false
   const open = () => {
-    if (closed) throw new DiagnosticError("HAMUR_E1336", CLOSED)
+    if (closed) throw new DiagnosticError("HAMUR_E1336", diagnostic("HAMUR_E1336", {}))
   }
   const rootId = () => activeServed()?.rootId ?? ROOT_ID
   const resolve = (name: string, path: string) =>

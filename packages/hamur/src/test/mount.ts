@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { testRoot } from "./render-store.ts"
 import type { RouteStub } from "./route-stub.ts"
 
@@ -36,7 +36,7 @@ export async function mountServer(): Promise<MountServer> {
     if (registered.rootDir !== rootDir)
       throw new DiagnosticError(
         "HAMUR_E1345",
-        `hamur/test: the test preload serves ${registered.rootDir}; run the tests of ${rootDir} in their own bun test run`,
+        diagnostic("HAMUR_E1345", { served: registered.rootDir, directory: rootDir }),
       )
     return registered.server
   }

@@ -40,6 +40,8 @@ export interface ManifestOptions {
   pageFile?: (route: RouteRecord) => string
   /** The island files, entries of the build beside `#hamur/islands`. */
   islands?: Array<{ key: string; file: string }>
+  /** The registration script, a file entry of the build beside the client entry. */
+  registration?: string
   /** The app plugin files that run in the browser before the app mounts. */
   plugins?: string[]
   /** Every chunk specifier and the URL of its file; `chunks` lists files in specifier order, so a renamed file keeps its position. */
@@ -69,6 +71,7 @@ export function createManifest({
   stylesOnly = false,
   pageFile = (route) => route.file,
   islands = [],
+  registration,
   plugins = [],
   chunkURLs = {},
   reference,
@@ -185,6 +188,15 @@ export function createManifest({
     }
     if (runtime) named.add(runtime)
     manifest.islands = { ...(runtime ? { runtime: url(runtime) } : {}), js: [], chunks }
+  }
+  if (registration) {
+    const chunk = byEntry.get(realPath(registration))
+    if (!chunk)
+      throw new Error(
+        `The client build produced no chunk for the service worker registration script (${registration}).`,
+      )
+    named.add(chunk)
+    manifest.registerSW = url(chunk)
   }
   if (reference) {
     const components = [

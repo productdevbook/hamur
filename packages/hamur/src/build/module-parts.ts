@@ -8,7 +8,6 @@ import type { RouteRecord } from "../scan/types.ts"
 import { iconLinks } from "./icons.ts"
 import { headWithManifest } from "../shared/manifest.ts"
 import { doorFiles } from "./functions.ts"
-import { registersServiceWorker, unregistersServiceWorker } from "./service-worker.ts"
 import { findLayered } from "./layers.ts"
 import { pluginsFor } from "../scan/plugins.ts"
 import { serverIslandsImport } from "./islands.ts"
@@ -109,16 +108,6 @@ export const usesWebmcp = (hamur: HamurContext): boolean =>
 export const webmcpImport = (hamur: HamurContext): string[] =>
   usesWebmcp(hamur) ? [`import webmcp from "#hamur/webmcp";`] : []
 
-const SERVICE_WORKER_APP = join(import.meta.dir, "../app/service-worker.ts")
-
-/** The client entry registers `<baseURL>sw.js` on `app:mounted` only when the app has a worker and `serviceWorker.register` is not `false`; under `generate: "unregister"` it unregisters instead. */
-export const serviceWorkerImport = (hamur: HamurContext): string[] =>
-  registersServiceWorker(hamur)
-    ? [`import { registerServiceWorker } from ${q(SERVICE_WORKER_APP)};`]
-    : unregistersServiceWorker(hamur)
-      ? [`import { unregisterServiceWorker } from ${q(SERVICE_WORKER_APP)};`]
-      : []
-
 /** An object literal with one option per line, so a feature that adds an option to a generated call adds one line. */
 export const objectLines = (fields: readonly string[], indent = ""): string =>
   `{\n${fields.map((field) => `${indent}  ${field},\n`).join("")}${indent}}`
@@ -138,9 +127,9 @@ export function redirectPageFile(hamur: HamurContext): string | undefined {
 /** `Adapter.resumes` in `hamur build`; `hamur dev` loads the route's modules on load. */
 export const resumes = (hamur: HamurContext): boolean => hamur.adapter.resumes === true && !hamur.options.dev
 
-/** A resumed build whose client has nothing to run on load: no client plugin and no reports, WebMCP, service worker or server island, outside the hash history. Its entry loads on the first link event. */
+/** A resumed build whose client has nothing to run on load: no client plugin and no reports, WebMCP or server island, outside the hash history. Its entry loads on the first link event. */
 export const startsOnEvent = (hamur: HamurContext): boolean =>
   resumes(hamur) &&
   hamur.options.app.history !== "hash" &&
   pluginsFor(hamur.plugins, "client").length === 0 &&
-  [reportsImport, webmcpImport, serviceWorkerImport, serverIslandsImport].every((lines) => lines(hamur).length === 0)
+  [reportsImport, webmcpImport, serverIslandsImport].every((lines) => lines(hamur).length === 0)

@@ -1,1 +1,1 @@
-export default { framework: "html", preset: "static" }
+export default { framework: "html", preset: "static", experimental: { islands: true } }
