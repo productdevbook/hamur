@@ -4,7 +4,7 @@ import type { HamurContext } from "../build/context.ts"
 import { DEFINE } from "../build/door.ts"
 import { closing, findCalls, jsxOf, mask, members } from "../build/source-scan.ts"
 import { buildLogger } from "../log/index.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 /** The keys the cloudflare preset ignores, in the order its build line names them. */
 const IGNORED_ON_CLOUDFLARE = ["idleTimeout", "ping", "maxBackpressure", "compress"]
@@ -60,12 +60,7 @@ export function socketFraming(keys: Map<string, string> | undefined): "json" | "
 export function logUnreadSockets(routes: SocketRoute[]): void {
   for (const { path, label, keys } of routes) {
     if (socketFraming(keys) === undefined)
-      buildLogger("hamur").warn(
-        diagnostic(
-          "HAMUR_W2051",
-          `websocket of ${path} (${label}) is not an object literal the build can read; connectWebSocket treats it as raw frames: write schema in the literal`,
-        ),
-      )
+      buildLogger("hamur").warn(diagnostic("HAMUR_W2051", diagnostic("HAMUR_W2051", { path, label })))
   }
 }
 

@@ -132,10 +132,7 @@ export function compatibilityDate(own: Record<string, unknown>): string {
     throw new Error(`compatibility_date ${JSON.stringify(given)} in wrangler.json is not a YYYY-MM-DD date`)
   if (given >= COMPATIBILITY_DATE) return given
   buildLogger("hamur").warn(
-    diagnostic(
-      "HAMUR_W2058",
-      `compatibility_date ${given} is older than Hamur's minimum ${COMPATIBILITY_DATE}; using ${COMPATIBILITY_DATE}`,
-    ),
+    diagnostic("HAMUR_W2058", diagnostic("HAMUR_W2058", { given, minimum: COMPATIBILITY_DATE })),
   )
   return COMPATIBILITY_DATE
 }
@@ -379,7 +376,14 @@ function storageResources(hamur: HamurContext, own: Record<string, unknown>): Re
       buildLogger("hamur").warn(
         diagnostic(
           "HAMUR_W2059",
-          `storage mount ${JSON.stringify(mount)} uses the ${driver} binding ${JSON.stringify(binding)}, which has no id and is not in the app's wrangler config; set cloudflare.bindings.${binding}.id or env ${variable}, or add a ${resource.key} entry with binding ${JSON.stringify(binding)}`,
+          diagnostic("HAMUR_W2059", {
+            mount: JSON.stringify(mount),
+            driver,
+            binding: JSON.stringify(binding),
+            name: binding,
+            variable,
+            resource: resource.key,
+          }),
         ),
       )
     }

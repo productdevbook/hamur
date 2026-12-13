@@ -7,7 +7,7 @@ import { accessRuleOf, createRouteRules, everyRouteRule, type RouteRule } from "
 import { RATE_LIMIT_NEEDS } from "../server/rate-limit.ts"
 import { runtimeName } from "./index.ts"
 import { isEnvRef } from "../shared/env-ref.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { builtInName } from "../storage/built-in.ts"
 
 export async function prerenderedPaths(hamur: HamurContext): Promise<Set<string>> {
@@ -38,10 +38,7 @@ export function basicAuthProblems(hamur: HamurContext, preset: string): string[]
         )
     } else
       buildLogger("hamur").warn(
-        diagnostic(
-          "HAMUR_W2044",
-          `Route rule ${JSON.stringify(pattern)} basicAuth.password is a literal in the config file, which ends up in the repository; use env("NAME")`,
-        ),
+        diagnostic("HAMUR_W2044", diagnostic("HAMUR_W2044", { pattern: JSON.stringify(pattern) })),
       )
   }
   return problems
@@ -107,7 +104,7 @@ export function rateLimitIgnored(hamur: HamurContext, preset: string): void {
   if (runtimeName(preset) !== "static") return
   for (const pattern of rateLimitPatterns(hamur))
     buildLogger("hamur").warn(
-      diagnostic("HAMUR_W2046", `Route rule ${JSON.stringify(pattern)} rateLimit is ignored on the static preset`),
+      diagnostic("HAMUR_W2046", diagnostic("HAMUR_W2046", { pattern: JSON.stringify(pattern) })),
     )
 }
 
@@ -134,12 +131,7 @@ export async function rateLimitInMemory(hamur: HamurContext, platform: string): 
   if (mount && builtInName(mount) !== "memory") return
   if (!rateLimitPatterns(hamur).length && !(await bundleHasStep(join(hamur.options.outputDir, "server")))) return
   const alone = platform.startsWith("cloudflare") ? "each isolate counts alone" : "each instance counts alone"
-  buildLogger("hamur").warn(
-    diagnostic(
-      "HAMUR_W2048",
-      `rateLimit counts in memory on the ${platform} preset: ${alone}; mount storage.ratelimit on a shared driver`,
-    ),
-  )
+  buildLogger("hamur").warn(diagnostic("HAMUR_W2048", diagnostic("HAMUR_W2048", { platform, alone })))
 }
 
 /** What the platform ends or refuses before the function's own `bodyLimit` or `timeout` is reached. */
@@ -149,17 +141,14 @@ export function warnPlatformLimits(hamur: HamurContext, platform: "vercel" | "ne
   for (const [pattern, rule] of everyRouteRule(hamur.routeRules)) {
     if (platform === "vercel" && typeof rule.bodyLimit === "number" && rule.bodyLimit > 4_500_000) {
       buildLogger("hamur").warn(
-        diagnostic(
-          "HAMUR_W2049",
-          `bodyLimit on ${JSON.stringify(pattern)} is above Vercel's 4.5 MB request body limit`,
-        ),
+        diagnostic("HAMUR_W2049", diagnostic("HAMUR_W2049", { pattern: JSON.stringify(pattern) })),
       )
     }
     if (typeof rule.timeout === "number" && rule.timeout >= duration) {
       buildLogger("hamur").warn(
         diagnostic(
           "HAMUR_W2050",
-          `Route rule ${JSON.stringify(pattern)} timeout ${rule.timeout} is at or above the ${platform} function's ${duration} s duration; the platform ends the function first`,
+          diagnostic("HAMUR_W2050", { pattern: JSON.stringify(pattern), timeout: rule.timeout, platform, duration }),
         ),
       )
     }
