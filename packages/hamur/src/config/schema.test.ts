@@ -2,11 +2,19 @@ import { expect, test } from "bun:test"
 import { HTML_LIMITED_BOTS } from "../shared/bots.ts"
 import {
   APP_CONFIG,
+  AWS_LAMBDA_CONFIG,
   BUILD_CONFIG,
+  BUN_COMPILE_CONFIG,
   closedSectionProblems,
+  CLOUDFLARE_CONFIG,
+  CLOUDFLARE_PAGES_CONFIG,
   DEBUG_CONFIG,
   DEV_SERVER_CONFIG,
   EXPERIMENTAL_CONFIG,
+  FIREBASE_CONFIG,
+  GITLAB_PAGES_CONFIG,
+  NETLIFY_CONFIG,
+  NODE_CONFIG,
   PRERENDER_CONFIG,
   REACT_CONFIG,
   SERVER_CONFIG,
@@ -15,6 +23,7 @@ import {
   sectionDefaults,
   sectionProblems,
   TYPESCRIPT_CONFIG,
+  VERCEL_CONFIG,
 } from "./schema.ts"
 
 test("each call gets its own copy of the defaults", () => {
@@ -194,5 +203,78 @@ test("skewProtection.keep reads app.buildAssetsDir from the whole config", () =>
   )
   expect(problems).toEqual([
     'skewProtection.keep needs an app.buildAssetsDir below the root, such as "/_hamur/" (got "/")',
+  ])
+})
+
+test("the preset section defaults", () => {
+  expect(sectionDefaults(NODE_CONFIG)).toEqual({})
+  expect(sectionDefaults(VERCEL_CONFIG)).toEqual({ functions: {}, config: {}, runtime: "node" })
+  expect(sectionDefaults(NETLIFY_CONFIG)).toEqual({ functions: {}, config: {} })
+  expect(sectionDefaults(CLOUDFLARE_CONFIG)).toEqual({ websocket: "durable", devBindings: true, observability: false })
+  expect(sectionDefaults(CLOUDFLARE_PAGES_CONFIG)).toEqual({})
+  expect(sectionDefaults(BUN_COMPILE_CONFIG)).toEqual({ name: "app" })
+  expect(sectionDefaults(AWS_LAMBDA_CONFIG)).toEqual({ streaming: false })
+  expect(sectionDefaults(FIREBASE_CONFIG)).toEqual({})
+  expect(sectionDefaults(GITLAB_PAGES_CONFIG)).toEqual({ publicDir: false })
+})
+
+test("the node keys are checked in declaration order", () => {
+  const node = { cluster: 0, maxConnections: 0, headersTimeout: "10", requestTimeout: -1 }
+  const problems: string[] = []
+  sectionProblems("node", NODE_CONFIG, node, { node }, problems)
+  expect(problems).toEqual([
+    "node.requestTimeout must be a non-negative integer in ms (got -1)",
+    'node.headersTimeout must be a non-negative integer in ms (got "10")',
+    "node.maxConnections must be a positive integer (got 0)",
+    'node.cluster must be a positive integer or "auto" (got 0)',
+  ])
+})
+
+test("the cloudflare keys report a bad value and leave keys they do not declare", () => {
+  const cloudflare = {
+    env: "",
+    websocket: "pool",
+    devBindings: "no",
+    observability: 1,
+    runWorkerFirst: ["api/*"],
+    bindings: { DB: { id: "" }, KV: 1 },
+    extra: 1,
+  }
+  const problems: string[] = []
+  sectionProblems("cloudflare", CLOUDFLARE_CONFIG, cloudflare, { cloudflare }, problems)
+  expect(problems).toEqual([
+    'cloudflare.env must be a non-empty string (got "")',
+    'cloudflare.websocket must be "durable" or "worker" (got "pool")',
+    'cloudflare.devBindings must be a boolean (got "no")',
+    "cloudflare.observability must be a boolean (got 1)",
+    'cloudflare.runWorkerFirst must be true or an array of patterns that start with "/" or "!/" (got an array)',
+    'cloudflare.bindings.DB.id must be a non-empty string (got "")',
+    "cloudflare.bindings.KV must be an object (got 1)",
+  ])
+})
+
+test("bunCompile, awsLambda, gitlabPages and firebase are closed sections", () => {
+  const bunCompile = { target: "bun-linux", name: "a/b", extra: 1 }
+  const awsLambda = { streaming: "yes", stream: true }
+  const gitlabPages = { publicDir: "yes" }
+  const firebase = { appHosting: { runCommand: "x", "bad-key": 1 }, hosting: {} }
+  const config = { bunCompile, awsLambda, gitlabPages, firebase }
+  const problems: string[] = []
+  closedSectionProblems("bunCompile", BUN_COMPILE_CONFIG, bunCompile, config, problems)
+  closedSectionProblems("awsLambda", AWS_LAMBDA_CONFIG, awsLambda, config, problems)
+  closedSectionProblems("gitlabPages", GITLAB_PAGES_CONFIG, gitlabPages, config, problems)
+  closedSectionProblems("firebase", FIREBASE_CONFIG, firebase, config, problems)
+  closedSectionProblems("firebase", FIREBASE_CONFIG, { appHosting: [] }, config, problems)
+  expect(problems).toEqual([
+    "bunCompile.extra is not an option",
+    'bunCompile.target "bun-linux" is not a Bun compile target',
+    'bunCompile.name must be a file name without "/" or "\\" (got "a/b")',
+    "awsLambda.stream is not an option",
+    'awsLambda.streaming must be a boolean (got "yes")',
+    'gitlabPages.publicDir must be a boolean (got "yes")',
+    "firebase.hosting is not an option",
+    "firebase.appHosting.runCommand is not an option: the build writes it",
+    "firebase.appHosting.bad-key is not a key name (letters, digits and _)",
+    "firebase.appHosting must be an object (got an array)",
   ])
 })
