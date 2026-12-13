@@ -18,13 +18,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5503: {
     title: "hamur db new has no migration name",
-    messages: ["hamur db new needs a migration name (hamur db new add_users)"],
+    message: "hamur db new needs a migration name (hamur db new add_users)",
     cause: "`hamur db new` is run without a name.",
     fix: "Pass a name, for example `hamur db new add_users`.",
   },
   HAMUR_E5504: {
     title: "A migration name holds characters other than a-z, 0-9 and _",
-    messages: ['Migration name "<name>" may hold only a-z, 0-9 and _'],
+    message: "Migration name {name} may hold only a-z, 0-9 and _",
     cause: "A migration name has a character other than `a-z`, `0-9` and `_`.",
     fix: "Use only those.",
   },
@@ -35,44 +35,41 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5506: {
     title: "A migration file is not named <number>_<name>.sql",
-    messages: ["<shown>: a migration is named <number>_<name>.sql (0001_init.sql)"],
+    message: "{shown}: a migration is named <number>_<name>.sql (0001_init.sql)",
     cause: "A file in a migration folder is not named `<number>_<name>.sql`.",
     fix: "Rename it, for example `0001_init.sql`.",
   },
   HAMUR_E5507: {
     title: "A migration is in two migration directories",
-    messages: ["Migration <file> is in both <shown> and <shown>"],
+    message: "Migration {file} is in both {first} and {second}",
     cause: "One migration file name is in two migration folders.",
     fix: "Keep it in one.",
   },
   HAMUR_E5508: {
     title: "Two migrations share a number",
-    messages: ["Migrations <a> and <b> share the number <a>"],
+    message: "Migrations {a} and {b} share the number {number}",
     cause: "Two migrations have the same number.",
     fix: "Give one a new number.",
   },
   HAMUR_E5509: {
     title: "A db connection binding is already a binding of the wrangler config",
-    messages: [
-      'db.connections.<name>.binding "<binding>" is already the <taken> binding of the app\'s wrangler config; set db.connections.<name>.binding to another name',
-    ],
+    message:
+      "db.connections.{name}.binding {binding} is already the {taken} binding of the app's wrangler config; set db.connections.{name}.binding to another name",
     cause: "A `db.connections.<name>.binding` is the name of a binding the wrangler config already has.",
     fix: "Set it to another name.",
   },
   HAMUR_E5510: {
     title: "A d1 connection is set with db.migrate build or start",
-    messages: [
-      "db.connections.<d1> uses d1, whose migrations wrangler applies; build writes them to .output/migrations/<d1>",
-    ],
+    message:
+      "db.connections.{d1} uses d1, whose migrations wrangler applies; build writes them to .output/migrations/{d1}",
     cause:
       'A connection uses `d1`, whose migrations are applied by wrangler, and `db.migrate` is `"build"` or `"start"`.',
     fix: "Apply the migrations from `.output/migrations/<name>` with wrangler, as the message says.",
   },
   HAMUR_E5511: {
     title: "db.migrate start is set on a preset without a server start",
-    messages: [
-      'db.migrate "start" needs a server start, which the "<preset>" preset has not; use "build" or run hamur db migrate --prod in the deploy step',
-    ],
+    message:
+      'db.migrate "start" needs a server start, which the "{preset}" preset has not; use "build" or run hamur db migrate --prod in the deploy step',
     cause: '`db.migrate: "start"` is set and the preset has no server start.',
     fix: 'Use `"build"`, or run `hamur db migrate --prod` in the deploy step.',
   },
@@ -85,7 +82,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5513: {
     title: "The wrangler config is not a JSON object",
-    messages: ["<name> must contain a JSON object"],
+    message: "{name} must contain a JSON object",
     cause:
       "`@hamur/db` reads the D1 bindings from the top level of the wrangler file, and its top level is an array, a string or another value.",
     fix: "Make the file one object.",
@@ -114,27 +111,26 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5518: {
     title: "A database client cannot be built",
-    messages: ["Cannot build database client <relative>:\n<result>"],
+    message: "Cannot build database client {relative}:\n{result}",
     cause: "A database client file cannot be built. The message holds the bundler's errors.",
     fix: "Fix the errors.",
   },
   HAMUR_W5519: {
     title: "A schema statement is not read for the Row types",
-    messages: ['db "<name>": <warning>'],
+    message: 'db "{name}": {warning}',
     cause: "A statement of the migrations is not read for the `Row` types, so its tables may be typed wrongly.",
     fix: "Use statements the reader knows, or write the type by hand.",
   },
   HAMUR_W5520: {
     title: "A db connection URL holds a password",
-    messages: ['db.connections.<name>.url holds a password; read it from the env with env("NAME")'],
+    message: 'db.connections.{name}.url holds a password; read it from the env with env("NAME")',
     cause: "A `db.connections.<name>.url` holds a password.",
     fix: 'Declare the variable in `app/env.ts` and write `env("NAME")`.',
   },
   HAMUR_E5521: {
     title: "The db queue names a connection that db.connections does not have",
-    messages: [
-      'tasks.queue.connection "<connection>" is not in db.connections; set db.connections.<connection> in hamur.config.ts',
-    ],
+    message:
+      "tasks.queue.connection {connection} is not in db.connections; set db.connections.{name} in hamur.config.ts",
     cause:
       '`tasks.queue: { driver: "db" }` names a `connection` (default `"default"`) that `db.connections` does not have.',
     fix: "Fix `tasks.queue.connection`, or add the connection to `db.connections`.",
@@ -147,13 +143,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5523: {
     title: "hamur task retry names no failed run",
-    messages: ['No failed task run "<id>" in <table>'],
+    message: "No failed task run {id} in {table}",
     cause: "`hamur task retry` got an id that no failed row of the queue table has.",
     fix: "Pass an id that `hamur task failed` prints.",
   },
   HAMUR_E5524: {
     title: "hamur task retry names a run that still holds its lock",
-    messages: ['Task run "<id>" is still locked by a run until <time>; retry it after that'],
+    message: "Task run {id} is still locked by a run until {until}; retry it after that",
     cause:
       "`hamur task retry` got a failed row whose lock a worker still holds, so a run of it may still write the row.",
     fix: "Run `hamur task retry` again after the time the message gives.",

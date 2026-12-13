@@ -1,3 +1,4 @@
+import { diagnostic } from "hamur/kit"
 import { existsSync } from "node:fs"
 import { join, resolve, sep } from "node:path"
 import type { Logger } from "hamur/server"
@@ -76,7 +77,7 @@ export async function setupSources(
         : resolve(rootDir, "content", entry.cwd ?? "")
     if (!existsSync(cwd)) {
       if (entry.repository !== undefined)
-        throw new ContentError("HAMUR_E5368", `content: the cached copy of ${entry.repository} at ${cwd} is missing`)
+        throw new ContentError("HAMUR_E5368", diagnostic("HAMUR_E5368", { repository: entry.repository, cwd }))
       continue
     }
     const exclude = (entry.exclude ?? []).map((pattern) => new Bun.Glob(pattern))

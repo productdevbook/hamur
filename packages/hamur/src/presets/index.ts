@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url"
 import type { HamurContext } from "../build/context.ts"
 import type { PrerenderedPage } from "../build/prerender.ts"
 import { ConfigError } from "../config/errors.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import {
   definePreset,
   FEATURES,
@@ -299,7 +300,10 @@ export async function loadPreset(spec: string, rootDir: string): Promise<string>
     if (isPresetError(error)) throw new ConfigError("HAMUR_E2001", `Preset ${JSON.stringify(spec)} ${error.problem}`)
     throw new ConfigError(
       "HAMUR_E2002",
-      `Preset ${JSON.stringify(spec)} failed to load: ${error instanceof Error ? error.message : String(error)}`,
+      diagnostic("HAMUR_E2002", {
+        spec: JSON.stringify(spec),
+        error: error instanceof Error ? error.message : String(error),
+      }),
     )
   }
   const problem = presetProblem(mod.default)
@@ -308,7 +312,7 @@ export async function loadPreset(spec: string, rootDir: string): Promise<string>
   if (isBuiltIn(preset.name))
     throw new ConfigError(
       "HAMUR_E2003",
-      `Preset ${JSON.stringify(spec)} is named ${JSON.stringify(preset.name)}, which a built-in preset has; give it another name`,
+      diagnostic("HAMUR_E2003", { spec: JSON.stringify(spec), preset: JSON.stringify(preset.name) }),
     )
   LOADED.set(preset.name, { preset, spec })
   return preset.name

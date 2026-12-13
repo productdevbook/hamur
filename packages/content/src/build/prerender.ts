@@ -1,12 +1,12 @@
 import type { HamurContext } from "hamur/kit"
 import type { ContentConfig, ContentEntry, ContentOptions, PageEntry } from "../types.ts"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 
 /** `content.prerender`, `true` by default on the `static` preset. */
 export function resolvePrerender(value: unknown, preset: string): boolean {
   if (value === undefined) return preset === "static"
   if (typeof value !== "boolean")
-    throw new DiagnosticError("HAMUR_E5334", `content.prerender must be a boolean (got ${JSON.stringify(value)})`)
+    throw new DiagnosticError("HAMUR_E5334", diagnostic("HAMUR_E5334", { value: JSON.stringify(value) }))
   return value
 }
 

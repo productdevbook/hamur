@@ -1,3 +1,4 @@
+import { diagnostic } from "hamur/kit"
 import { join, relative, sep } from "node:path"
 import { ContentError } from "../error.ts"
 import { DATA_FORMATS, parseDataText } from "./data.ts"
@@ -62,7 +63,11 @@ async function parseWith(
   } catch (error) {
     throw new ContentError(
       "HAMUR_E5347",
-      `${shown}: transformer "${transformer.name}" failed: ${error instanceof Error ? error.message : String(error)}`,
+      diagnostic("HAMUR_E5347", {
+        shown,
+        transformer: transformer.name,
+        error: error instanceof Error ? error.message : String(error),
+      }),
     )
   }
   if (!isObject(value))
@@ -88,10 +93,7 @@ export function sourceLoader(source: CollectionSource, cacheDir?: string): Conte
           !FORMATS.has(file.extension) &&
           ctx.transformers.some((item) => item.parse !== undefined && item.extensions.includes(`.${file.extension}`))
         if (file.extension === "mdx" && !transformed)
-          throw new ContentError(
-            "HAMUR_E5370",
-            `content.config.ts: collection "${ctx.collection}" matched ${shown}; MDX is code, not data: make it a page or import it`,
-          )
+          throw new ContentError("HAMUR_E5370", diagnostic("HAMUR_E5370", { collection: ctx.collection, file: shown }))
         if (!FORMATS.has(file.extension) && !transformed)
           throw new ContentError(
             "HAMUR_E5355",
@@ -127,11 +129,7 @@ export function sourceLoader(source: CollectionSource, cacheDir?: string): Conte
           : parseDataText(text, file.extension, shown, ctx.csv)
         const options = file.extension === "csv" ? `\0${ctx.csv.delimiter}${ctx.csv.header}` : ""
         if (ctx.type === "page") {
-          if (Array.isArray(value))
-            throw new ContentError(
-              "HAMUR_E5356",
-              `${shown}: a page collection entry is one document; move the file to a data collection`,
-            )
+          if (Array.isArray(value)) throw new ContentError("HAMUR_E5356", diagnostic("HAMUR_E5356", { shown }))
           if (!isObject(value)) throw new ContentError("HAMUR_E5357", `${shown}: a page file holds an object`)
           const { body, ...data } = value
           const markdown = transformed && typeof body === "string"

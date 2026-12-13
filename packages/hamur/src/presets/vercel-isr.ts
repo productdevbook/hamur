@@ -17,7 +17,7 @@ import {
   type RuleKey,
 } from "../shared/route-rules.ts"
 import { isrSeedDir } from "./isr-seeds.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 /** The query parameter, and the named group of the route's `src`, that carries the request path to a prerender function. */
 export const ISR_ROUTE_PARAM = "__isr_route"
@@ -37,12 +37,7 @@ export function isrBypassToken(hamur: HamurContext): string | undefined {
     token = given
   } else {
     token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url")
-    buildLogger("hamur").warn(
-      diagnostic(
-        "HAMUR_W2053",
-        "HAMUR_ISR_BYPASS_TOKEN is not set; this build generated one, so only its own functions can revalidate its ISR pages",
-      ),
-    )
+    buildLogger("hamur").warn(diagnostic("HAMUR_W2053", diagnostic("HAMUR_W2053", {})))
   }
   tokens.set(hamur, token)
   return token

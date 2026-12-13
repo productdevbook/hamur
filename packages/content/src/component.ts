@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs"
 import { isAbsolute, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 import type { StandardSchemaV1 } from "hamur/server"
 
 const COMPONENT = Symbol.for("hamur.content.fromComponent")
@@ -13,15 +13,14 @@ export type PropsSchemaOf<M> = M extends { propsSchema: infer S extends Standard
 
 /** The `propsSchema` a component file exports, as a collection's schema; imported when `content.config.ts` loads. */
 export function fromComponent<M = unknown>(path: string): PropsSchemaOf<M> {
-  if (typeof path !== "string" || path === "")
-    throw new DiagnosticError("HAMUR_E5318", "fromComponent: the component path must be a non-empty string")
+  if (typeof path !== "string" || path === "") throw new DiagnosticError("HAMUR_E5318", diagnostic("HAMUR_E5318", {}))
   return {
     [COMPONENT]: path,
     "~standard": {
       version: 1,
       vendor: "hamur",
       validate() {
-        throw new DiagnosticError("HAMUR_E5319", `fromComponent: ${path} is read only through content.config.ts`)
+        throw new DiagnosticError("HAMUR_E5319", diagnostic("HAMUR_E5319", { path }))
       },
     },
   } as unknown as PropsSchemaOf<M>
@@ -72,7 +71,7 @@ function fileOf(path: string, rootDir: string): string {
       "HAMUR_E5320",
       `fromComponent: ${path}${sibling} is not importable at build; export propsSchema from ${path}.props.ts`,
     )
-  throw new DiagnosticError("HAMUR_E5321", `fromComponent: ${path} not found`)
+  throw new DiagnosticError("HAMUR_E5321", diagnostic("HAMUR_E5321", { path }))
 }
 
 /** Imports the component (or its `.props.ts` next to a `.vue` or `.svelte` file) and returns its `propsSchema`. */
@@ -81,6 +80,6 @@ export async function loadPropsSchema(path: string, rootDir: string): Promise<St
   const loaded = (await import(`${pathToFileURL(file).href}?t=${statSync(file).mtimeMs}`)) as { propsSchema?: unknown }
   const schema = loaded.propsSchema as Partial<StandardSchemaV1> | undefined
   if (typeof schema?.["~standard"]?.validate !== "function")
-    throw new DiagnosticError("HAMUR_E5322", `fromComponent: ${path} exports no propsSchema`)
+    throw new DiagnosticError("HAMUR_E5322", diagnostic("HAMUR_E5322", { path }))
   return schema as StandardSchemaV1
 }

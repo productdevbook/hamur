@@ -10,7 +10,7 @@ import type {
   LoadedContentConfig,
   Transformer,
 } from "./types.ts"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 
 export { defineCollection, defineContentConfig, defineLiveCollection, defineTransformer } from "./define.ts"
 
@@ -19,8 +19,7 @@ const NAME = /^[a-z][A-Za-z0-9]*$/
 /** Imports `<rootDir>/content.config.ts` and checks its collections. */
 export async function setupConfig(rootDir: string): Promise<LoadedContentConfig> {
   const file = join(rootDir, "content.config.ts")
-  if (!existsSync(file))
-    throw new DiagnosticError("HAMUR_E5301", `@hamur/content needs content.config.ts in ${rootDir}`)
+  if (!existsSync(file)) throw new DiagnosticError("HAMUR_E5301", diagnostic("HAMUR_E5301", { rootDir }))
   const loaded = (await import(`${pathToFileURL(file).href}?t=${statSync(file).mtimeMs}`)) as { default?: unknown }
   const config = checkConfig(loaded.default)
   for (const collection of Object.values(config.collections as Record<string, CollectionDefinition>)) {
@@ -42,11 +41,7 @@ export function checkConfig(value: unknown): LoadedContentConfig {
   const built: Record<string, CollectionDefinition> = {}
   const live: Record<string, LiveCollectionDefinition> = {}
   for (const [name, raw] of Object.entries(collections as Record<string, unknown>)) {
-    if (!NAME.test(name))
-      throw new DiagnosticError(
-        "HAMUR_E5303",
-        `content.config.ts: collection name "${name}" must match [a-z][A-Za-z0-9]*`,
-      )
+    if (!NAME.test(name)) throw new DiagnosticError("HAMUR_E5303", diagnostic("HAMUR_E5303", { name }))
     if ((raw as Partial<LiveCollectionDefinition> | null)?.live === true) {
       live[name] = checkLive(name, raw as LiveCollectionDefinition)
       continue
@@ -54,13 +49,8 @@ export function checkConfig(value: unknown): LoadedContentConfig {
     const collection = (raw ?? {}) as Partial<CollectionDefinition>
     const source = collection.source !== undefined
     const loader = collection.loader !== undefined
-    if (source && loader)
-      throw new DiagnosticError(
-        "HAMUR_E5304",
-        `content.config.ts: collection "${name}" sets source and loader; set one`,
-      )
-    if (!source && !loader)
-      throw new DiagnosticError("HAMUR_E5305", `content.config.ts: collection "${name}" sets neither source nor loader`)
+    if (source && loader) throw new DiagnosticError("HAMUR_E5304", diagnostic("HAMUR_E5304", { name }))
+    if (!source && !loader) throw new DiagnosticError("HAMUR_E5305", diagnostic("HAMUR_E5305", { name }))
     if (loader) {
       const { name: loaderName, load } = collection.loader as Partial<ContentLoader>
       if (typeof loaderName !== "string" || loaderName === "" || typeof load !== "function") {
@@ -73,7 +63,7 @@ export function checkConfig(value: unknown): LoadedContentConfig {
     if (collection.type !== "page" && collection.type !== "data") {
       throw new DiagnosticError(
         "HAMUR_E5307",
-        `content.config.ts: collection "${name}": type must be "page" or "data" (got ${JSON.stringify(collection.type)})`,
+        diagnostic("HAMUR_E5307", { name, type: JSON.stringify(collection.type) }),
       )
     }
     built[name] = collection as CollectionDefinition
@@ -95,16 +85,10 @@ function checkLive(name: string, collection: LiveCollectionDefinition): LiveColl
     )
   }
   if (componentPathOf(collection.schema) !== undefined)
-    throw new DiagnosticError(
-      "HAMUR_E5309",
-      `content.config.ts: live collection "${name}": fromComponent is build-time only; pass the component's propsSchema itself`,
-    )
+    throw new DiagnosticError("HAMUR_E5309", diagnostic("HAMUR_E5309", { name }))
   const schema = collection.schema as { "~standard"?: { validate?: unknown } } | undefined
   if (schema !== undefined && typeof schema?.["~standard"]?.validate !== "function")
-    throw new DiagnosticError(
-      "HAMUR_E5310",
-      `content.config.ts: live collection "${name}": schema must be a Standard Schema`,
-    )
+    throw new DiagnosticError("HAMUR_E5310", diagnostic("HAMUR_E5310", { name }))
   return collection
 }
 
@@ -123,33 +107,28 @@ function checkTransformers(value: unknown): void {
     const item = (raw ?? {}) as Partial<Transformer>
     const at = `content.config.ts: transformers[${index}]`
     if (typeof item.name !== "string" || item.name === "")
-      throw new DiagnosticError("HAMUR_E5312", `${at}: name must be a non-empty string`)
-    if (names.has(item.name)) throw new DiagnosticError("HAMUR_E5313", `${at}: name "${item.name}" is listed twice`)
+      throw new DiagnosticError("HAMUR_E5312", diagnostic("HAMUR_E5312", { at }))
+    if (names.has(item.name))
+      throw new DiagnosticError("HAMUR_E5313", diagnostic("HAMUR_E5313", { at, name: item.name }))
     names.add(item.name)
     if (
       !Array.isArray(item.extensions) ||
       item.extensions.some((extension) => typeof extension !== "string" || !/^\.[A-Za-z0-9]+$/.test(extension))
     ) {
-      throw new DiagnosticError(
-        "HAMUR_E5314",
-        `${at} "${item.name}": extensions must be an array of extensions with a dot, like [".adoc"]`,
-      )
+      throw new DiagnosticError("HAMUR_E5314", diagnostic("HAMUR_E5314", { at, name: item.name }))
     }
     for (const key of ["parse", "transform"] as const) {
       if (item[key] !== undefined && typeof item[key] !== "function")
-        throw new DiagnosticError("HAMUR_E5315", `${at} "${item.name}": ${key} must be a function`)
+        throw new DiagnosticError("HAMUR_E5315", diagnostic("HAMUR_E5315", { at, name: item.name, key }))
     }
     if (item.parse === undefined) continue
     for (const extension of item.extensions) {
       const bare = extension.slice(1)
       if (BUILT_IN.has(bare))
-        throw new DiagnosticError("HAMUR_E5316", `${at} "${item.name}": ${extension} is a built-in content format`)
+        throw new DiagnosticError("HAMUR_E5316", diagnostic("HAMUR_E5316", { at, name: item.name, extension }))
       const other = extensions.get(bare)
       if (other !== undefined)
-        throw new DiagnosticError(
-          "HAMUR_E5317",
-          `${at} "${item.name}": ${extension} is already parsed by transformer "${other}"`,
-        )
+        throw new DiagnosticError("HAMUR_E5317", diagnostic("HAMUR_E5317", { at, name: item.name, extension, other }))
       extensions.set(bare, item.name)
     }
   }
