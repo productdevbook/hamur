@@ -58,6 +58,7 @@ const anatomy = {
   listbox: [K.listboxCover, K.listboxDrawing],
   marquee: [K.marqueeCover, K.marqueeDrawing],
   'agent-avatar': [K.agentAvatarCover, K.agentAvatarDrawing],
+  lightbox: [K.lightboxCover, K.lightboxDrawing],
   'live-announcer': [K.liveAnnouncerCover, K.liveAnnouncerDrawing],
   'masked-input': [K.maskedInputCover, K.maskedInputDrawing],
   'media-player': [K.mediaPlayerCover, K.mediaPlayerDrawing],

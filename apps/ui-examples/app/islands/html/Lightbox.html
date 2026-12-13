@@ -1,0 +1,140 @@
+<hamur-lightbox id="lightbox-hero">
+  <div class="lightbox-gallery">
+    <hamur-lightbox-trigger index="0">
+      <button type="button" class="lightbox-trigger">
+        <img
+          src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800' viewBox='0 0 12 8' preserveAspectRatio='xMidYMid slice'%3E%3Crect x='-6' y='-6' width='24' height='20' fill='%23f4b27a'/%3E%3Ccircle cx='8.4' cy='2.4' r='1' fill='%23ffe9b0'/%3E%3Cpath d='M-6 5.6H0L3 4l2.4 1 3-1.6 3.6 2H18V14H-6Z' fill='%232f4f5f'/%3E%3C/svg%3E"
+          alt="Sunrise over a still lake"
+          data-caption="Lake at dawn"
+          data-width="1200"
+          data-height="800"
+        />
+      </button>
+    </hamur-lightbox-trigger>
+    <hamur-lightbox-trigger index="1">
+      <button type="button" class="lightbox-trigger">
+        <img
+          src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800' viewBox='0 0 12 8' preserveAspectRatio='xMidYMid slice'%3E%3Crect x='-6' y='-6' width='24' height='20' fill='%239cc6e8'/%3E%3Ccircle cx='8.4' cy='2.4' r='1' fill='%23fff6d5'/%3E%3Cpath d='M-6 5.6H0L3 4l2.4 1 3-1.6 3.6 2H18V14H-6Z' fill='%23d9a066'/%3E%3C/svg%3E"
+          alt="Sand dunes under a clear sky"
+          data-caption="Dunes at noon"
+          data-width="1200"
+          data-height="800"
+        />
+      </button>
+    </hamur-lightbox-trigger>
+    <hamur-lightbox-trigger index="2">
+      <button type="button" class="lightbox-trigger">
+        <img
+          src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='1200' viewBox='0 0 12 8' preserveAspectRatio='xMidYMid slice'%3E%3Crect x='-6' y='-6' width='24' height='20' fill='%23c9dcef'/%3E%3Ccircle cx='8.4' cy='2.4' r='1' fill='%23ffffff'/%3E%3Cpath d='M-6 5.6H0L3 4l2.4 1 3-1.6 3.6 2H18V14H-6Z' fill='%235c6b7a'/%3E%3C/svg%3E"
+          alt="A glacier between dark peaks"
+          data-caption="Glacier"
+          data-width="800"
+          data-height="1200"
+        />
+      </button>
+    </hamur-lightbox-trigger>
+    <hamur-lightbox-trigger index="3">
+      <button type="button" class="lightbox-trigger">
+        <img
+          src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800' viewBox='0 0 12 8' preserveAspectRatio='xMidYMid slice'%3E%3Crect x='-6' y='-6' width='24' height='20' fill='%233b2d5c'/%3E%3Ccircle cx='8.4' cy='2.4' r='1' fill='%23f7c873'/%3E%3Cpath d='M-6 5.6H0L3 4l2.4 1 3-1.6 3.6 2H18V14H-6Z' fill='%231d1a2b'/%3E%3C/svg%3E"
+          alt="Hills under a dusk sky"
+          data-caption="Hills at dusk"
+          data-width="1200"
+          data-height="800"
+        />
+      </button>
+    </hamur-lightbox-trigger>
+    <hamur-lightbox-trigger index="4">
+      <button type="button" class="lightbox-trigger">
+        <img
+          src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='900' viewBox='0 0 12 8' preserveAspectRatio='xMidYMid slice'%3E%3Crect x='-6' y='-6' width='24' height='20' fill='%23a9c4b0'/%3E%3Ccircle cx='8.4' cy='2.4' r='1' fill='%23e8f0e0'/%3E%3Cpath d='M-6 5.6H0L3 4l2.4 1 3-1.6 3.6 2H18V14H-6Z' fill='%232c4a35'/%3E%3C/svg%3E"
+          alt="A forest after rain"
+          data-caption="Forest"
+          data-width="1200"
+          data-height="900"
+        />
+      </button>
+    </hamur-lightbox-trigger>
+  </div>
+  <hamur-lightbox-portal>
+    <hamur-lightbox-backdrop class="lightbox-backdrop"></hamur-lightbox-backdrop>
+    <hamur-lightbox-popup class="lightbox">
+      <div class="lightbox-bar">
+        <hamur-lightbox-value class="lightbox-value"></hamur-lightbox-value>
+        <hamur-lightbox-zoom-out><button type="button" class="lightbox-button lightbox-zoom-out"></button></hamur-lightbox-zoom-out>
+        <hamur-lightbox-zoom-in><button type="button" class="lightbox-button lightbox-zoom-in"></button></hamur-lightbox-zoom-in>
+        <hamur-lightbox-close><button type="button" class="lightbox-button lightbox-close"></button></hamur-lightbox-close>
+      </div>
+      <div class="lightbox-stage">
+        <hamur-lightbox-viewport class="lightbox-viewport">
+          <template>
+            <hamur-lightbox-slide class="lightbox-slide">
+              <hamur-lightbox-image><img class="lightbox-image" /></hamur-lightbox-image>
+              <hamur-lightbox-caption class="lightbox-caption"></hamur-lightbox-caption>
+            </hamur-lightbox-slide>
+          </template>
+        </hamur-lightbox-viewport>
+        <hamur-lightbox-previous>
+          <button type="button" class="lightbox-button lightbox-arrow lightbox-previous"></button>
+        </hamur-lightbox-previous>
+        <hamur-lightbox-next>
+          <button type="button" class="lightbox-button lightbox-arrow lightbox-next"></button>
+        </hamur-lightbox-next>
+      </div>
+    <hamur-lightbox-thumbnails class="lightbox-thumbnails">
+      <hamur-lightbox-thumbnail index="0">
+        <button type="button" class="lightbox-thumbnail"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800' viewBox='0 0 12 8' preserveAspectRatio='xMidYMid slice'%3E%3Crect x='-6' y='-6' width='24' height='20' fill='%23f4b27a'/%3E%3Ccircle cx='8.4' cy='2.4' r='1' fill='%23ffe9b0'/%3E%3Cpath d='M-6 5.6H0L3 4l2.4 1 3-1.6 3.6 2H18V14H-6Z' fill='%232f4f5f'/%3E%3C/svg%3E" alt="" /></button>
+      </hamur-lightbox-thumbnail>
+      <hamur-lightbox-thumbnail index="1">
+        <button type="button" class="lightbox-thumbnail"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800' viewBox='0 0 12 8' preserveAspectRatio='xMidYMid slice'%3E%3Crect x='-6' y='-6' width='24' height='20' fill='%239cc6e8'/%3E%3Ccircle cx='8.4' cy='2.4' r='1' fill='%23fff6d5'/%3E%3Cpath d='M-6 5.6H0L3 4l2.4 1 3-1.6 3.6 2H18V14H-6Z' fill='%23d9a066'/%3E%3C/svg%3E" alt="" /></button>
+      </hamur-lightbox-thumbnail>
+      <hamur-lightbox-thumbnail index="2">
+        <button type="button" class="lightbox-thumbnail"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='1200' viewBox='0 0 12 8' preserveAspectRatio='xMidYMid slice'%3E%3Crect x='-6' y='-6' width='24' height='20' fill='%23c9dcef'/%3E%3Ccircle cx='8.4' cy='2.4' r='1' fill='%23ffffff'/%3E%3Cpath d='M-6 5.6H0L3 4l2.4 1 3-1.6 3.6 2H18V14H-6Z' fill='%235c6b7a'/%3E%3C/svg%3E" alt="" /></button>
+      </hamur-lightbox-thumbnail>
+      <hamur-lightbox-thumbnail index="3">
+        <button type="button" class="lightbox-thumbnail"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800' viewBox='0 0 12 8' preserveAspectRatio='xMidYMid slice'%3E%3Crect x='-6' y='-6' width='24' height='20' fill='%233b2d5c'/%3E%3Ccircle cx='8.4' cy='2.4' r='1' fill='%23f7c873'/%3E%3Cpath d='M-6 5.6H0L3 4l2.4 1 3-1.6 3.6 2H18V14H-6Z' fill='%231d1a2b'/%3E%3C/svg%3E" alt="" /></button>
+      </hamur-lightbox-thumbnail>
+      <hamur-lightbox-thumbnail index="4">
+        <button type="button" class="lightbox-thumbnail"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='900' viewBox='0 0 12 8' preserveAspectRatio='xMidYMid slice'%3E%3Crect x='-6' y='-6' width='24' height='20' fill='%23a9c4b0'/%3E%3Ccircle cx='8.4' cy='2.4' r='1' fill='%23e8f0e0'/%3E%3Cpath d='M-6 5.6H0L3 4l2.4 1 3-1.6 3.6 2H18V14H-6Z' fill='%232c4a35'/%3E%3C/svg%3E" alt="" /></button>
+      </hamur-lightbox-thumbnail>
+    </hamur-lightbox-thumbnails>
+    </hamur-lightbox-popup>
+  </hamur-lightbox-portal>
+</hamur-lightbox>
+
+<style>
+  hamur-lightbox,
+  hamur-lightbox-portal,
+  hamur-lightbox-viewport,
+  hamur-lightbox-slide,
+  hamur-lightbox-caption {
+    display: block;
+  }
+  hamur-lightbox-trigger,
+  hamur-lightbox-thumbnail,
+  hamur-lightbox-image,
+  hamur-lightbox-previous,
+  hamur-lightbox-next,
+  hamur-lightbox-close,
+  hamur-lightbox-zoom-in,
+  hamur-lightbox-zoom-out {
+    display: contents;
+  }
+  .lightbox-viewport hamur-lightbox-slide {
+    display: flex;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/lightbox'
+
+  // The items are data, so they are a property: here read from the thumbnails the markup shows.
+  const lightbox = document.querySelector('#lightbox-hero')
+  lightbox.items = [...lightbox.querySelectorAll('.lightbox-trigger img')].map((image) => ({
+    src: image.getAttribute('src'),
+    alt: image.alt,
+    caption: image.dataset.caption,
+    width: Number(image.dataset.width),
+    height: Number(image.dataset.height),
+  }))
+</script>

@@ -464,6 +464,7 @@ const COMPONENTS = [
   'sidebar',
   'sidebar-group',
   'sidebar-menu-item',
+  'lightbox',
 ] as const
 
 /**
@@ -624,6 +625,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'sidebar',
   'sidebar-group',
   'sidebar-menu-item',
+  'lightbox',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -985,6 +987,11 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     content: {
       root: { from: '../SidebarRootContent.svelte', name: 'SidebarRootContent' },
     },
+  },
+  lightbox: {
+    skip: ['viewport'],
+    content: { value: { from: '../LightboxValueContent.svelte', name: 'LightboxValueContent' } },
+    exports: ["export { default as Viewport } from '../LightboxViewport.svelte'"],
   },
   'sidebar-group': {
     component: 'Sidebar',
@@ -4495,6 +4502,24 @@ const ANGULAR_NAMES: Record<
           name: 'toIndex',
           input: 'number | string',
           type: 'number',
+        },
+      },
+    },
+  },
+  lightbox: {
+    root: {
+      payloads: { onValueChangeComplete: 'value' },
+      types: { onValueChangeComplete: 'number' },
+    },
+    value: {
+      hooks: { from: '../lightboxParts', name: 'injectLightboxValue' },
+    },
+    viewport: {
+      injected: {
+        window: {
+          from: '../lightboxParts',
+          name: 'injectLightboxWindow',
+          doc: 'The indexes of the items the Viewport keeps, the current one and `preload` on each side, in the order they sit.',
         },
       },
     },

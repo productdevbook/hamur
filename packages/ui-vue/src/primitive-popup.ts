@@ -698,8 +698,10 @@ export function createPopupParts(
       withSlotState,
     )
 
+  // A component's own Viewport part (its life) is the generic part, not the popup's wrapper.
   const Viewport =
     base.Viewport &&
+    !lives.viewport &&
     defineComponent({
       name: `${component}Viewport`,
       inheritAttrs: false,
