@@ -1403,7 +1403,11 @@ async function writeIslandTsconfigs(hamur: HamurContext, app: TsConfigFile): Pro
           ...Object.assign({}, ...hamur.options.layers.map((layer) => islandPaths(hamur, adapter.name, layer))),
         },
       },
-      include: [...roots.filter((dir) => existsSync(dir)).map(rel), "./types"],
+      include: [
+        ...roots.filter((dir) => existsSync(dir)).map(rel),
+        rel(join(hamur.options.rootDir, "shared")),
+        "./types",
+      ],
       exclude: ["hamur.d.ts", ...PAGE_TYPES, "pages", "layers"].map((name) => `./types/${name}`),
     }
     await Bun.write(

@@ -195,6 +195,10 @@ export function withAddedHeaders(
     added.filter(([name]) => name !== "set-cookie"),
   )
   if (!cookies.length) return answer
+  try {
+    for (const cookie of cookies) answer.headers.append("set-cookie", cookie)
+    return answer
+  } catch {}
   const copy = new Response(answer.body, answer)
   for (const cookie of cookies) copy.headers.append("set-cookie", cookie)
   if (isSerializedJson(answer)) markSerializedJson(copy)
@@ -288,9 +292,9 @@ export function withoutBodyForHead(request: Request, response: Response): Respon
 /** In `hamur dev`, a JSON answer to `?pretty` or an `Accept` naming `text/html` is indented 2 spaces; text that is not JSON is left as it is. */
 export async function prettyJson(response: Response, request: Request): Promise<Response> {
   if (
-    response.body === null ||
     !isSerializedJson(response) ||
-    !/^application\/json\b/i.test(response.headers.get("content-type") ?? "")
+    !/^application\/json\b/i.test(response.headers.get("content-type") ?? "") ||
+    response.body === null
   )
     return response
   if (!new URL(request.url).searchParams.has("pretty") && !acceptsHtml(request)) return response
@@ -326,7 +330,7 @@ export function afterSent(event: HamurEvent, request: Request, response: Respons
     platform.afterSend(ended)
     return response
   }
-  if (response.body !== null && response.status !== 101 && isStreamBody(response))
+  if (isStreamBody(response) && response.body !== null && response.status !== 101)
     return rebodied(response, watchedBody(response.body, ended, left))
   setTimeout(ended, 0)
   return response

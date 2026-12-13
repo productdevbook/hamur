@@ -186,6 +186,10 @@ export function directAnswer(
 ): Response | undefined {
   const { dev } = context
   if (value instanceof Response) {
+    try {
+      value.headers.set("x-hamur-fn", "response")
+      return value
+    } catch {}
     const headers = new Headers(value.headers)
     headers.set("x-hamur-fn", "response")
     return new Response(value.body, { status: value.status, statusText: value.statusText, headers })
