@@ -85,6 +85,7 @@ const anatomy = {
   'preview-card': [K.previewCardCover, K.previewCardDrawing],
   progress: [K.progressCover, K.progressDrawing],
   'progress-group': [K.progressGroupCover, K.progressGroupDrawing],
+  'prompt-input': [K.promptInputCover, K.promptInputDrawing],
   'qr-code': [K.qrCodeCover, K.qrCodeDrawing],
   radio: [K.radioCover, K.radioDrawing],
   'radio-group': [K.radioGroupCover, K.radioGroupDrawing],

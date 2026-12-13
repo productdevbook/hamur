@@ -1,0 +1,56 @@
+<div class="prompt-input-chat">
+  <ul class="prompt-input-log" aria-label="Conversation">
+    <li class="prompt-input-message" data-role="assistant">Ask me about the parts.</li>
+  </ul>
+  <hamur-prompt-input>
+    <form class="prompt-input">
+      <hamur-prompt-input-input max-rows="6">
+        <textarea class="prompt-input-field" aria-label="Message" placeholder="Ask anything"></textarea>
+      </hamur-prompt-input-input>
+      <hamur-prompt-input-submit>
+        <button class="prompt-input-submit">
+          <svg class="prompt-input-send" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" />
+          </svg>
+          <svg class="prompt-input-stop" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="4" y="4" width="8" height="8" rx="1" />
+          </svg>
+        </button>
+      </hamur-prompt-input-submit>
+    </form>
+  </hamur-prompt-input>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/prompt-input'
+
+  const REPLY = 'The parts render no styles of their own, so the reply streams into your markup.'
+  const root = document.querySelector('hamur-prompt-input')
+  const log = document.querySelector('.prompt-input-log')
+  const sent = []
+
+  function add(role, text) {
+    const item = document.createElement('li')
+    item.className = 'prompt-input-message'
+    item.dataset.role = role
+    item.textContent = text
+    log.append(item)
+    return item
+  }
+
+  // Functions and arrays are not attributes, so they are properties.
+  root.history = sent
+  root.submitAction = async (message, details) => {
+    sent.push(message.text)
+    root.history = [...sent]
+    add('user', message.text)
+    const reply = add('assistant', '…')
+    let text = ''
+    for (const word of REPLY.split(' ')) {
+      await new Promise((resolve) => setTimeout(resolve, 90))
+      if (details.signal.aborted) return
+      text = `${text} ${word}`.trim()
+      reply.textContent = text
+    }
+  }
+</script>

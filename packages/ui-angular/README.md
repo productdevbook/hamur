@@ -960,6 +960,16 @@ hooks are `src/calendar-heatmap/calendarHeatmapParts.ts`). `hamurCalendarHeatmap
 for the `@for` of its rows, and ActiveDay `day`; a MonthHeader, WeekdayHeader, LegendItem and
 ActiveDay without content show their default text.
 
+### Prompt Input
+
+Not in upstream. `PromptInput` is the array of Root, Input and Submit, generated over dom's
+`promptInputPrimitive` and `promptInputInputPrimitive` (`bun scripts/ui/gen-parts.ts prompt-input
+--framework angular`, and `prompt-input-input`; the hooks are `src/prompt-input/promptInputParts.ts`).
+`form[hamurPromptInputRoot]` takes `onSubmit`, `onStop` and `onActionError` as function inputs, not
+outputs: a form's own `submit` event has the first one's name, and whether the app gave `onStop` or
+`onActionError` changes what the Root does, which an always-subscribed output cannot say. `textarea[hamurPromptInputInput]` is a Textarea Autosize with
+`updateHeight()`; it places the key description after itself and points `aria-describedby` at it.
+
 ### GridList
 
 Not in upstream: `docs/design/log/grid-list.md` and `tests/ui/src/grid-list` are the
