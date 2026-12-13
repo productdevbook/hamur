@@ -12,7 +12,8 @@ import { pluginsFor } from "../scan/plugins.ts"
 import { createRouteRules } from "../shared/route-rules.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
-import { importPath, realPath } from "./paths.ts"
+import { importPath, metafilePath, realPath } from "./paths.ts"
+import { shownFile } from "./module-parts.ts"
 import { sourceDirs } from "./layers.ts"
 import { writeGenerated } from "./server-only-pages.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -313,20 +314,91 @@ export function islandServerDir(hamur: HamurContext): string {
   return join(hamur.options.buildDir, "islands")
 }
 
-/** The server entry's `islandPayload`: the `app.modulePayload` keys the client plugins read, which an island page's payload carries. */
-export const islandPayloadOption = (hamur: HamurContext): string[] => {
-  const keys = [...new Set(pluginsFor(hamur.plugins ?? [], "client").flatMap((plugin) => plugin.payload ?? []))]
-  return keys.length ? [`islandPayload: ${q(keys)}`] : []
+/** One client plugin of `#hamur/plugins`, as the server reads it to choose the plugins an island page runs. */
+export interface IslandPlugin {
+  /** The record's `file`, as `addAppPlugin` returns it. */
+  file: string
+  /** Its `payload` keys. */
+  payload: string[]
+  /** Its own chunk; `chunkClosure` adds the static imports when served. */
+  js: string[]
+  /** Absent: registered without `islands`, it runs on every island page; else the keys of the islands whose client graph reaches a file of `islands.files`. */
+  keys?: string[]
+  links?: true
+}
+
+/** The `file` of each client plugin registered with `islands.links`, known before the bundle. */
+export const linkPluginFiles = (hamur: HamurContext): string[] =>
+  pluginsFor(hamur.plugins ?? [], "client")
+    .filter((plugin) => plugin.islands?.links)
+    .map((plugin) => shownFile(hamur.options.rootDir, plugin.src))
+
+/**
+ * `manifest.islands.plugins`: each client plugin in `#hamur/plugins` order, with the islands that reach a file of its `islands.files`
+ * through the client metafile's input graph, static and dynamic imports, packages included. Only an island of a library that reads
+ * the islands' app counts: any other has no app to read.
+ */
+export function islandPluginTable(
+  hamur: HamurContext,
+  metafile: Bun.BuildMetafile,
+  publicPath: string,
+): IslandPlugin[] {
+  const plugins = pluginsFor(hamur.plugins ?? [], "client")
+  if (!plugins.length) return []
+  const inputs = metafile.inputs
+  const inputOf = new Map<string, string>()
+  for (const input of Object.keys(inputs))
+    if (!/^[\w-]+:/.test(input)) inputOf.set(realPath(metafilePath(input)), input)
+  const chunkOf = new Map<string, string>()
+  for (const [path, output] of Object.entries(metafile.outputs))
+    if (output.entryPoint && !output.entryPoint.startsWith("hamur-virtual:") && path.endsWith(".js"))
+      chunkOf.set(realPath(metafilePath(output.entryPoint)), `${publicPath}${path.replace(/^\.\//, "")}`)
+  const reading = islandAppLibraries(hamur)
+  const islands = (hamur.islands ?? []).filter((island) => reading.includes(island.library ?? hamur.adapter.name))
+  const reached = new Map<IslandEntry, Set<string>>()
+  const reachOf = (island: IslandEntry): Set<string> => {
+    let found = reached.get(island)
+    if (found) return found
+    found = new Set<string>()
+    const start = inputOf.get(realPath(island.file))
+    const queue = start === undefined ? [] : [start]
+    for (const input of queue) found.add(input)
+    for (let at = 0; at < queue.length; at++)
+      for (const dependency of inputs[queue[at]!]?.imports ?? []) {
+        const next = dependency.entryPoint ?? dependency.path
+        if (inputs[next] === undefined || found.has(next)) continue
+        found.add(next)
+        queue.push(next)
+      }
+    reached.set(island, found)
+    return found
+  }
+  return plugins.map((plugin) => {
+    const own = chunkOf.get(realPath(plugin.src))
+    const entry: IslandPlugin = {
+      file: shownFile(hamur.options.rootDir, plugin.src),
+      payload: plugin.payload ?? [],
+      js: own ? [own] : [],
+    }
+    if (!plugin.islands) return entry
+    const files = plugin.islands.files.flatMap((file) => inputOf.get(realPath(file)) ?? [])
+    entry.keys = files.length
+      ? islands.filter((island) => files.some((file) => reachOf(island).has(file))).map((island) => island.key)
+      : []
+    if (plugin.islands.links) entry.links = true
+    return entry
+  })
 }
 
 /**
- * `#hamur/islands`, the islands runtime: one custom element, the transport and the app's client plugins, no app entry and no
+ * `#hamur/islands`, the islands runtime: one custom element, the transport and the app's client plugins as records, no app entry and no
  * library: the island entry of each library, the app's own included, is a chunk loaded when the first island of that library starts.
  * The chunk graph is imported only for a chunk the page's island chunk table does not name.
  */
 export function islandsRuntimeModule(hamur: HamurContext): string {
   const libraries = [...ownIslandLibrary(hamur), ...usedIslandLibraries(hamur)]
   const plugins = pluginsFor(hamur.plugins ?? [], "client").length > 0
+  const links = linkPluginFiles(hamur)
   const options = [
     `libraries: ${q(libraries.map(({ name }) => name))}`,
     `appLibraries: ${q(islandAppLibraries(hamur))}`,
@@ -336,6 +408,7 @@ export function islandsRuntimeModule(hamur: HamurContext): string {
     ...serverIslandsOption(hamur),
     "viewTransition: app.viewTransition",
     ...(plugins ? ["plugins"] : []),
+    ...(links.length ? [`linkPlugins: ${q(links)}`] : []),
   ]
   return [
     `import "#hamur/transport";`,

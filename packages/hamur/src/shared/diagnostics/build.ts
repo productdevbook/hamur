@@ -2607,4 +2607,11 @@ export const DIAGNOSTICS = {
       "The app has `app/sw.ts` or `serviceWorker.generate`, `serviceWorker.register` is not `false`, and `app.scripts` is `false`. Hamur registers the worker with a script on the page, and no page ships one.",
     fix: "Set `serviceWorker.register: false` and register the worker from your own script or markup, or remove `app/sw.ts` or `serviceWorker.generate`.",
   },
+  HAMUR_E1367: {
+    title: "addAppPlugin is given islands for a plugin that runs only on the server",
+    message: 'hamur/kit: addAppPlugin islands is for a plugin that runs in the browser; {file} has mode: "server"',
+    cause:
+      '`islands` tells which island pages run a plugin in the browser, and the plugin is registered with `mode: "server"`, so it never runs there.',
+    fix: 'Drop `islands`, or register the plugin with `mode: "client"` or `"all"`.',
+  },
 } as const satisfies Record<string, DiagnosticRow>

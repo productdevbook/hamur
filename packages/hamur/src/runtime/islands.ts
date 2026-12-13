@@ -35,10 +35,12 @@ export interface IslandsOptions {
   /** Config `app.viewTransition`, for swaps. */
   viewTransition?: ViewTransitionOption
   /**
-   * The app's plugins (`#hamur/plugins`), only when it has client plugins: they run once on the islands' app, which then loads
-   * at start, and the islands hydrate once they ran or `pluginWait` passed.
+   * The app's plugins (`#hamur/plugins`), only when it has client plugins. Those the page's payload lists in `plugins` run once
+   * on the islands' app, which then loads at start, and the islands hydrate once they ran or `pluginWait` passed.
    */
   plugins?: AppPluginRecord[]
+  /** The `file` of each client plugin that adds a link resolver (`addAppPlugin`'s `islands.links`). */
+  linkPlugins?: readonly string[]
   /** The longest the islands wait on the plugins, and a swap's islands on its `page:start`, in ms; default `PLUGIN_WAIT`. */
   pluginWait?: number
 }
@@ -98,6 +100,8 @@ export interface IslandPayload {
   config?: AppConfigs
   modules?: { authz?: AuthzDecisions } & Record<string, unknown>
   islandChunks?: Record<string, string>
+  /** The page's island plugins, by `file`: the client plugins its islands can read, which run on the islands' app. */
+  plugins?: string[]
 }
 
 export type SharedIslandContext = Omit<IslandContext, "idPrefix" | "slots">
@@ -328,6 +332,10 @@ export interface SwapRuntime {
   app(): SharedIslandContext | Promise<SharedIslandContext> | undefined
   /** Makes `next` the islands' app context. */
   settle(next: Promise<SharedIslandContext>): Promise<SharedIslandContext>
+  /** The islands' app context, made from the last payload adopted when nothing made it yet. */
+  context(): SharedIslandContext | Promise<SharedIslandContext>
+  /** The app's client plugins, as `IslandsOptions.plugins`. */
+  plugins: AppPluginRecord[]
   loadIslandApp(): Promise<IslandAppModule>
   /** Islands that start after this call wait on what `next` returns from what they waited on until now. */
   hold(next: (waited: Promise<void>) => Promise<void>): void
@@ -348,6 +356,7 @@ export function startIslands(
     serverIslands,
     viewTransition,
     plugins = [],
+    linkPlugins = [],
     pluginWait = PLUGIN_WAIT,
   }: IslandsOptions,
   load: LoadIsland = loadIslandChunk,
@@ -388,6 +397,7 @@ export function startIslands(
           ...(buildAssetsDir ? { buildAssetsDir } : {}),
           document: document as unknown as HeadDocument,
           ...(sentCalls === undefined ? {} : { sent: sentCalls }),
+          linkPlugins,
         }),
       ),
     )
@@ -419,12 +429,13 @@ export function startIslands(
     const waited = ready
     return (): Promise<AdapterIslandEntry> => waited.then(() => libraryEntry(name))
   }
-  // The plugins and `app:mounted` wait on the islands' app, so a page without client plugins does not load it at start.
-  if (plugins.some((plugin) => plugin.load)) {
+  // The plugins and `app:mounted` wait on the islands' app, so a page that lists no island plugin does not load it at start.
+  const listed = plugins.length ? (payload.plugins ?? []) : []
+  if (listed.length) {
     const made = Promise.all([contextOf(), loadIslandApp()])
     // `app:mounted` is called before `ready` settles, so it runs before the islands that wait on `ready` hydrate.
     ready = bounded(
-      made.then(([{ app }, { runIslandPlugins }]) => runIslandPlugins(plugins, app)),
+      made.then(([{ app }, { runIslandPlugins }]) => runIslandPlugins(plugins, app, listed)),
       pluginWait,
     )
       .then(() => made)
@@ -473,6 +484,8 @@ export function startIslands(
     },
     app: () => current ?? shared,
     settle,
+    context: contextOf,
+    plugins,
     loadIslandApp,
     hold(next) {
       ready = next(ready)

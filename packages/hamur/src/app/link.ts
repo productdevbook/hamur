@@ -8,6 +8,7 @@ import { viewTransitionAttribute, type ViewTransitionCall } from "./view-transit
 import type { NavigateOptions } from "./navigator/index.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { warnOnce } from "../shared/deprecate.ts"
+import { noteIslandLink } from "./island-link.ts"
 
 export interface LinkState {
   active: boolean
@@ -432,6 +433,7 @@ export function resolveLinkTarget<T extends string | RouteLocation, P extends ob
   href?: unknown,
   external?: boolean,
 ): ResolvedLinkTarget<T, P> {
+  if (!external && (typeof to !== "string" || APP_PATH.test(to))) noteIslandLink(app, to)
   const resolve = app ? linkResolves.get(app) : undefined
   return (resolve ? resolve(to, props, href, external) : { to, props }) as ResolvedLinkTarget<T, P>
 }

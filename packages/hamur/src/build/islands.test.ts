@@ -17,7 +17,7 @@ import {
   islandDirectivesOption,
   islandPageFile,
   islandServerFile,
-  islandPayloadOption,
+  islandPluginTable,
   islandsRuntimeModule,
   ownIslandLibrary,
   scanStandaloneHydrate,
@@ -245,17 +245,97 @@ test("#hamur/islands runs the app's plugins when one runs in the browser", () =>
   expect(server).not.toContain("plugins });")
 })
 
-test("the server entry's islandPayload lists the module payload keys of the plugins that run in the browser, once each", () => {
-  const option = (plugins: HamurContext["plugins"]) => islandPayloadOption({ plugins } as HamurContext)
+test("#hamur/islands names the plugins that add a link resolver, by the file addAppPlugin returns", () => {
+  const text = islandsRuntimeModule({
+    routes: [post],
+    islands: [{ name: "Counter", key: "islands/Counter", file: "/app/app/islands/Counter.tsx" }],
+    adapter: adapter("react", import.meta.path),
+    options: { dev: false, rootDir: "/app", experimental: { islands: true } },
+    plugins: [
+      { src: "/app/modules/i18n/plugin.ts", mode: "all", islands: { files: [], links: true } },
+      { src: "/app/modules/seo/plugin.ts", mode: "all", islands: { files: [], links: false } },
+    ],
+  } as unknown as HamurContext)
+  expect(text).toContain(`plugins, linkPlugins: ["modules/i18n/plugin.ts"] });`)
+})
+
+test("the island plugin table gives each client plugin the islands whose input graph reaches one of its files", () => {
+  const hamur = {
+    routes: [post],
+    adapter: adapter("react", import.meta.path),
+    options: { dev: false, rootDir: "/app", experimental: { islands: true } },
+    islands: [
+      { name: "Static", key: "islands/Static", file: "/app/app/islands/Static.tsx" },
+      { name: "Lazy", key: "islands/Lazy", file: "/app/app/islands/Lazy.tsx" },
+      { name: "Plain", key: "islands/Plain", file: "/app/app/islands/Plain.tsx" },
+      { name: "html/Clock", key: "islands/html/Clock", file: "/app/app/islands/html/Clock.ts", library: "html" },
+    ],
+    islandLibraries: [{ ...adapter("html", import.meta.path), islandApp: false }],
+    plugins: [
+      { src: "/app/app/plugins/everywhere.ts" },
+      {
+        src: "/app/modules/i18n/plugin.ts",
+        mode: "all",
+        payload: ["i18n"],
+        islands: { files: ["/app/modules/i18n/bind.ts"], links: true },
+      },
+      {
+        src: "/app/modules/seo/plugin.ts",
+        mode: "all",
+        islands: { files: ["/app/modules/seo/store.ts"], links: false },
+      },
+      { src: "/app/modules/quiet/plugin.ts", mode: "client", islands: { files: [], links: false } },
+      { src: "/app/modules/auth/plugin.ts", mode: "server" },
+    ],
+  } as unknown as HamurContext
+  const input = (imports: Array<Record<string, unknown>> = []) => ({ bytes: 1, imports })
+  const output = (entryPoint: string) => ({ bytes: 1, inputs: {}, imports: [], exports: [], entryPoint })
+  const metafile = {
+    inputs: {
+      "/app/app/islands/Static.tsx": input([{ path: "/app/modules/i18n/react.ts", kind: "import-statement" }]),
+      "/app/modules/i18n/react.ts": input([{ path: "/app/modules/i18n/index.ts", kind: "import-statement" }]),
+      "/app/modules/i18n/index.ts": input([{ path: "/app/modules/i18n/bind.ts", kind: "import-statement" }]),
+      "/app/modules/i18n/bind.ts": input(),
+      "/app/app/islands/Lazy.tsx": input([
+        {
+          path: "./chunk-x.js",
+          kind: "dynamic-import",
+          external: true,
+          entryPoint: "/app/node_modules/schema/index.ts",
+        },
+      ]),
+      "/app/node_modules/schema/index.ts": input([{ path: "/app/modules/seo/store.ts", kind: "import-statement" }]),
+      "/app/modules/seo/store.ts": input(),
+      "/app/app/islands/Plain.tsx": input([{ path: "react", kind: "import-statement", external: true }]),
+      "/app/app/islands/html/Clock.ts": input([{ path: "/app/modules/seo/store.ts", kind: "import-statement" }]),
+      "/app/app/plugins/everywhere.ts": input(),
+      "/app/modules/i18n/plugin.ts": input([{ path: "/app/modules/i18n/bind.ts", kind: "import-statement" }]),
+      "/app/modules/seo/plugin.ts": input([{ path: "/app/modules/seo/store.ts", kind: "import-statement" }]),
+      "/app/modules/quiet/plugin.ts": input(),
+    },
+    outputs: {
+      "./a.js": output("/app/app/plugins/everywhere.ts"),
+      "./b.js": output("/app/modules/i18n/plugin.ts"),
+      "./c.js": output("/app/modules/seo/plugin.ts"),
+      "./d.js": output("/app/modules/quiet/plugin.ts"),
+      "./e.js": output("/app/app/islands/Static.tsx"),
+    },
+  } as unknown as Bun.BuildMetafile
+  expect(islandPluginTable(hamur, metafile, "/_hamur/")).toEqual([
+    { file: "app/plugins/everywhere.ts", payload: [], js: ["/_hamur/a.js"] },
+    {
+      file: "modules/i18n/plugin.ts",
+      payload: ["i18n"],
+      js: ["/_hamur/b.js"],
+      keys: ["islands/Static"],
+      links: true,
+    },
+    { file: "modules/seo/plugin.ts", payload: [], js: ["/_hamur/c.js"], keys: ["islands/Lazy"] },
+    { file: "modules/quiet/plugin.ts", payload: [], js: ["/_hamur/d.js"], keys: [] },
+  ])
   expect(
-    option([
-      { src: "/m/i18n.ts", mode: "all", payload: ["i18n", "i18nCatalog"] },
-      { src: "/m/auth.ts", mode: "server", payload: ["auth"] },
-      { src: "/m/other.ts", mode: "client", payload: ["i18n", "other"] },
-      { src: "/app/app/plugins/a.ts" },
-    ]),
-  ).toEqual(['islandPayload: ["i18n","i18nCatalog","other"]'])
-  expect(option([{ src: "/app/app/plugins/a.ts" }])).toEqual([])
+    islandPluginTable({ ...hamur, plugins: [{ src: "/app/modules/auth/plugin.ts", mode: "server" }] }, metafile, "/"),
+  ).toEqual([])
 })
 
 test("the client build's island entries are each island file, each built-in directive module, the swap module and the islands' app, only when islands are built", () => {

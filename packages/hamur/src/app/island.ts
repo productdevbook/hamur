@@ -5,6 +5,7 @@ import { parse, stringify, type TaintCheck } from "../shared/serialize.ts"
 import { appGlobal, chunkPrefix } from "../shared/app-id.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { logClient } from "./client-log.ts"
+import { islandScope } from "./island-link.ts"
 import { BUILT_IN_DIRECTIVES, DIRECTIVE_CHUNKS, ISLAND_ELEMENT, LIBRARY_CHUNKS, SLOT_UID } from "./island-keys.ts"
 
 export {
@@ -217,6 +218,8 @@ export interface IslandPageOptions {
 }
 
 interface IslandPage extends IslandPageOptions {
+  /** An island's own render resolved a `Link` target (`noteIslandLink`). */
+  linked?: boolean
   uids: Map<string, string>
   /** `persist` id → the `uid` of the island that holds it. */
   persisted: Map<string, string>
@@ -233,14 +236,18 @@ export function beginIslandPage(app: AppContext, page: IslandPageOptions): void 
 
 /**
  * The islands an island page's render wrote and the directive modules they use, as chunk keys in render order;
- * `lazy` the keys of islands whose every use waits for a directive, whose JS the document does not preload; and the head their
- * roots returned. `undefined` on any other page.
+ * `lazy` the keys of islands whose every use waits for a directive, whose JS the document does not preload; the head their
+ * roots returned; `only` the library of each `on="only"` island, whose markup the server never saw; and `linked`, whether an
+ * island's own render resolved a `Link`, always `true` where the server has no island scope. `undefined` on any other page.
  */
-export function renderedIslands(app: AppContext): { keys: string[]; lazy: string[]; head: string[] } | undefined {
+export function renderedIslands(
+  app: AppContext,
+): { keys: string[]; lazy: string[]; head: string[]; only: string[]; linked: boolean } | undefined {
   const page = pages.get(app)
   if (!page) return undefined
   const found = new Set<string>()
   const eager = new Set<string>()
+  const only = new Set<string>()
   for (const island of page.rendered.values()) {
     const key = island.attributes.component!.slice(chunkPrefix().length)
     const on = island.attributes.on!
@@ -248,6 +255,7 @@ export function renderedIslands(app: AppContext): { keys: string[]; lazy: string
     const library = island.attributes.library
     const libraryKey = library ? `${LIBRARY_CHUNKS}${library}` : undefined
     if (libraryKey) found.add(libraryKey)
+    if (on === "only" && library) only.add(library)
     if (on === "load" || on === "only") {
       eager.add(key)
       if (libraryKey) eager.add(libraryKey)
@@ -257,7 +265,13 @@ export function renderedIslands(app: AppContext): { keys: string[]; lazy: string
     found.add(directive)
     eager.add(directive)
   }
-  return { keys: [...found], lazy: [...found].filter((key) => !eager.has(key)), head: page.heads }
+  return {
+    keys: [...found],
+    lazy: [...found].filter((key) => !eager.has(key)),
+    head: page.heads,
+    only: [...only],
+    linked: page.linked === true,
+  }
 }
 
 const nameOf = (component: unknown): string => {
@@ -436,12 +450,16 @@ export function renderIsland(
     }
     // The children's root takes `s<uid>`, so none of its ids or hydration keys start with the island's own `uid`.
     const draw = render
-    const own = (slots?: { default: string }) =>
+    const scope = islandScope()
+    if (!scope) page.linked = true
+    const drawn = (slots?: { default: string }) =>
       draw(component, parse(text) as Record<string, unknown>, {
         ...page.context,
         idPrefix: uid,
         ...(slots ? { slots } : {}),
-      }).then(rendered)
+      })
+    const own = (slots?: { default: string }) =>
+      (scope ? scope.run(page, () => drawn(slots)) : drawn(slots)).then(rendered)
     const html = slot
       ? page
           .render(slot.component, slot.props ?? {}, { ...page.context, idPrefix: `s${uid}` })

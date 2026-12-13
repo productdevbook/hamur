@@ -14,6 +14,7 @@ import type { WebAppManifest } from "../../shared/manifest.ts"
 import type { StageName } from "../../pipeline/stages.ts"
 import type { ServerFunctionEntry } from "../function.ts"
 import type { RequestStep, ServerRootEntry } from "../server-root.ts"
+import { islandScope, setIslandScope } from "../../app/island-link.ts"
 import { noteNoContext, sharedRequestContext, type NoContextReason, type RequestStore } from "../../server/context.ts"
 import { freezeRuntimeConfig, setServerRuntimeConfig, type ServerRuntimeConfig } from "../../server/config.ts"
 import { configureAppKey, DEV_KEY_ENV } from "../../server/crypto/app-key.ts"
@@ -226,6 +227,8 @@ export function startSetup(context: SetupContext): void {
   if (runtime.name !== "cloudflare") readOrigin(context)
   if (contextOn) setupRequestContext(context)
   else noteNoContext(noContext)
+  if (contextOn && context.asyncContext && !islandScope())
+    setIslandScope(context.asyncContext() as unknown as AsyncContext<{ linked?: boolean }> | undefined)
   if (!log.pending) {
     setupTracing(context)
     setupServerTiming(context)

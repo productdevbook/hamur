@@ -19,7 +19,16 @@ import { isDraftRequest } from "../../server/draft.ts"
 import { taintCheck } from "../../server/taint.ts"
 import { isPrerender, type RedirectPageProps } from "../../shared/prerender.ts"
 import { chunkClosure } from "../chunk-closure.ts"
-import { islandAssets, islandChunkTable, islandModules, islandRoute, registrationOf } from "./assets.ts"
+import {
+  islandAssets,
+  islandChunkTable,
+  islandModules,
+  islandPageRender,
+  islandPayloadKeys,
+  islandPluginsOf,
+  islandRoute,
+  registrationOf,
+} from "./assets.ts"
 import { withCspMeta } from "../csp.ts"
 import {
   assetTags,
@@ -59,7 +68,6 @@ export interface StandaloneContext {
   adapter: AdapterServerEntry
   adapterName: string | undefined
   islandDirectives: readonly string[]
-  islandPayload: readonly string[]
   /** In dev, warns of a private runtime config value in `text`. */
   checkSecrets: (event: HamurEvent, url: URL, text: string) => void
   renderBase: string
@@ -180,7 +188,6 @@ export async function standaloneResponse(
     adapter,
     adapterName,
     islandDirectives,
-    islandPayload,
     checkSecrets,
     renderBase,
     href,
@@ -282,10 +289,13 @@ export async function standaloneResponse(
   if (Object.keys(signedCookies).length) payload.signedCookies = signedCookies
   writeDecisions(app, event)
   if (Object.keys(app.modulePayload).length) payload.modules = app.modulePayload
+  const islandRender = island && manifest.islands ? islandPageRender(app) : undefined
+  const islandPlugins = islandRender ? islandPluginsOf(manifest.islands!, islandRender) : undefined
   await app.hooks.callHook("app:rendered", {
     ...(typeof result.body === "string" ? { html: result.body } : {}),
     payload,
     route,
+    ...(islandPlugins ? { islandPlugins } : {}),
   })
   const documentHead = bare ? withoutPrehydrate(requestHead.render()) : requestHead.render()
   const assets = withGraph({
@@ -296,7 +306,7 @@ export async function standaloneResponse(
   const islands = island ? renderedIslands(app) : undefined
   const shipped =
     !bare && islands && (islands.keys.length > 0 || renderedServerIslands(app).length > 0) && manifest.islands
-      ? islandAssets(manifest, manifest.islands, islands.keys, islands.lazy)
+      ? islandAssets(manifest, manifest.islands, islands.keys, islands.lazy, islandPlugins)
       : undefined
   const islandChunks =
     shipped && islands && manifest.islands ? islandChunkTable(manifest.islands, islands.keys, appId) : undefined
@@ -344,7 +354,11 @@ export async function standaloneResponse(
               islands: true,
               ...(islandChunks ? { islandChunks } : {}),
               ...(page.props ? { error: page.props } : {}),
-              ...islandModules(app.modulePayload, islandPayload),
+              ...(islandPlugins?.length ? { plugins: islandPlugins } : {}),
+              ...islandModules(
+                app.modulePayload,
+                islandPlugins && manifest.islands ? islandPayloadKeys(manifest.islands, islandPlugins) : [],
+              ),
               ...baseField,
               ...originField(),
             },

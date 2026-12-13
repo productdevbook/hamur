@@ -8,7 +8,8 @@ import type { HamurContext, Template } from "../build/context.ts"
 import { doorTable, serverRootOrder } from "../build/functions.ts"
 import { sessionDefaultDriver } from "../build/storage-entry.ts"
 import { fromRealPath, importPath } from "../build/paths.ts"
-import type { RouteRecord, ToolEntry } from "../scan/types.ts"
+import { shownFile } from "../build/module-parts.ts"
+import type { AppPlugin, RouteRecord, ToolEntry } from "../scan/types.ts"
 import { TOOL_NAME, toolFromFile } from "../scan/tools.ts"
 import { isIgnoredPath } from "../scan/ignore.ts"
 import { pageRules } from "../scan/page-meta.ts"
@@ -167,11 +168,50 @@ export function addRouteMiddleware(entry: { path: string; global: true }): void 
   kitState(useHamur()).middleware.push({ path: entry.path })
 }
 
+/** Registers an app plugin and returns its `file`, the name an island page's payload lists it by. */
 export function addAppPlugin(
-  plugin: string | { src: string; mode?: "client" | "server" | "all"; payload?: string[] },
-): void {
+  plugin:
+    | string
+    | {
+        src: string
+        mode?: "client" | "server" | "all"
+        payload?: string[]
+        islands?: { files?: string[]; links?: boolean }
+      },
+): string {
   assertNotAfterRead("addAppPlugin")
-  kitState(useHamur()).plugins.push(typeof plugin === "string" ? { src: plugin } : plugin)
+  const hamur = useHamur()
+  const { islands, ...rest } = typeof plugin === "string" ? { src: plugin, islands: undefined } : plugin
+  const entry: AppPlugin = islands === undefined ? rest : { ...rest, islands: pluginIslands(hamur, rest, islands) }
+  kitState(hamur).plugins.push(entry)
+  return shownFile(hamur.options.rootDir, entry.src)
+}
+
+function pluginIslands(
+  hamur: HamurContext,
+  { src, mode }: { src: string; mode?: string },
+  islands: unknown,
+): NonNullable<AppPlugin["islands"]> {
+  if (!isPlainObject(islands) || (islands.files !== undefined && !Array.isArray(islands.files)))
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      `hamur/kit: addAppPlugin islands must be { files?, links? } (got ${show(islands)})`,
+    )
+  if (mode === "server")
+    throw new DiagnosticError("HAMUR_E1367", diagnostic("HAMUR_E1367", { file: shownFile(hamur.options.rootDir, src) }))
+  const files = (islands.files ?? []) as unknown[]
+  for (const file of files)
+    if (typeof file !== "string" || !isAbsolute(file) || !statSync(file, { throwIfNoEntry: false })?.isFile())
+      throw new DiagnosticError(
+        "HAMUR_E1279",
+        `hamur/kit: addAppPlugin islands.files entry ${show(file)} must be the absolute path of a file`,
+      )
+  if (islands.links !== undefined && typeof islands.links !== "boolean")
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      `hamur/kit: addAppPlugin islands.links must be a boolean (got ${show(islands.links)})`,
+    )
+  return { files: files as string[], links: islands.links === true }
 }
 
 /** A module's WebMCP tool file; `name` defaults as an `app/tools` file's does. Does nothing while `experimental.webmcp` is off. */

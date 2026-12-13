@@ -512,6 +512,58 @@ test("the kit addRouteMiddleware refuses a name and a call without global: true"
   }
 })
 
+test("addAppPlugin returns the plugin's file as #hamur/plugins names it, and keeps islands normalised", async () => {
+  let files: string[] = []
+  let read = ""
+  const hamur = await withModule((hamur) => {
+    read = join(hamur.options.rootDir, "app/pages/index.ts")
+    files = [
+      kit.addAppPlugin(join(hamur.options.rootDir, "modules/plain.ts")),
+      kit.addAppPlugin({
+        src: join(hamur.options.rootDir, "modules/read.ts"),
+        mode: "all",
+        payload: ["read"],
+        islands: { files: [read], links: true },
+      }),
+      kit.addAppPlugin({ src: join(hamur.options.rootDir, "modules/quiet.ts"), islands: {} }),
+    ]
+  })
+  expect(files).toEqual(["modules/plain.ts", "modules/read.ts", "modules/quiet.ts"])
+  expect(hamur.plugins.slice(0, 3)).toEqual([
+    { src: join(hamur.options.rootDir, "modules/plain.ts") },
+    {
+      src: join(hamur.options.rootDir, "modules/read.ts"),
+      mode: "all",
+      payload: ["read"],
+      islands: { files: [read], links: true },
+    },
+    { src: join(hamur.options.rootDir, "modules/quiet.ts"), islands: { files: [], links: false } },
+  ])
+})
+
+test("addAppPlugin refuses islands of the wrong shape, a file that is not an absolute file path, and a server plugin", async () => {
+  const add = (islands: unknown, mode?: "server") =>
+    withModule((hamur) => {
+      kit.addAppPlugin({ src: join(hamur.options.rootDir, "p.ts"), ...(mode ? { mode } : {}), islands } as never)
+    })
+  await expect(add([])).rejects.toThrow("hamur/kit: addAppPlugin islands must be { files?, links? } (got an array)")
+  await expect(add({ files: "a.ts" })).rejects.toThrow(
+    "hamur/kit: addAppPlugin islands must be { files?, links? } (got an object)",
+  )
+  await expect(add({ files: ["a.ts"] })).rejects.toThrow(
+    'hamur/kit: addAppPlugin islands.files entry "a.ts" must be the absolute path of a file',
+  )
+  await expect(add({ files: ["/no/such/file.ts"] })).rejects.toThrow(
+    'hamur/kit: addAppPlugin islands.files entry "/no/such/file.ts" must be the absolute path of a file',
+  )
+  await expect(add({ links: "yes" })).rejects.toThrow(
+    'hamur/kit: addAppPlugin islands.links must be a boolean (got "yes")',
+  )
+  await expect(add({}, "server")).rejects.toThrow(
+    'hamur/kit: addAppPlugin islands is for a plugin that runs in the browser; p.ts has mode: "server"',
+  )
+})
+
 test("addBunPlugin goes to both builds by default, else to one build config hook", async () => {
   const both = { name: "both", setup() {} }
   const client = { name: "client", setup() {} }

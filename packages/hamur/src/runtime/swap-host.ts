@@ -5,7 +5,8 @@ import { bounded, type SwapHost, type SwapRuntime } from "./islands.ts"
 /**
  * The swap module's host on an island page, loaded with the swap module. A swap's payload becomes the page's; when the islands'
  * app was made, it takes the payload's route, module data and new state keys, and the islands that start after the swap wait on
- * its `page:start` (at most `pluginWait`) and `page:finish`.
+ * the island plugins the payload adds and its `page:start` (at most `pluginWait`), and `page:finish`. A payload that lists an
+ * island plugin makes the app when nothing made it yet.
  */
 export function swapHost(runtime: SwapRuntime): SwapHost {
   const { marked, baseURL, viewTransition, pluginWait, loadIslandApp } = runtime
@@ -16,21 +17,26 @@ export function swapHost(runtime: SwapRuntime): SwapHost {
     adopt(text, sent) {
       const payload = runtime.adopt(text, sent)
       const before = runtime.app()
-      if (!before) return
+      const listed = runtime.plugins.length ? (payload.plugins ?? []) : []
+      if (!before && !listed.length) return
       const swapped = Promise.all([
-        runtime.settle(
-          Promise.all([before, loadIslandApp()]).then(([context, { swappedIslandContext }]) =>
-            swappedIslandContext(context, payload, sent),
-          ),
-        ),
+        before
+          ? runtime.settle(
+              Promise.all([before, loadIslandApp()]).then(([context, { swappedIslandContext }]) =>
+                swappedIslandContext(context, payload, sent),
+              ),
+            )
+          : runtime.context(),
         loadIslandApp(),
       ])
-      // `page:finish` is called before the islands' wait settles, so it runs before the islands that wait on it hydrate.
+      // The plugins the page adds run before its `page:start`, and `page:finish` is called before the islands' wait settles, so
+      // both run before the islands that wait on it hydrate.
       runtime.hold((waited) =>
         bounded(
-          Promise.all([waited, swapped]).then(([, [{ app, route }, { callIslandHook }]]) =>
-            callIslandHook(app, "page:start", route),
-          ),
+          Promise.all([waited, swapped]).then(async ([, [{ app, route }, { callIslandHook, runIslandPlugins }]]) => {
+            if (listed.length) await runIslandPlugins(runtime.plugins, app, listed)
+            return callIslandHook(app, "page:start", route)
+          }),
           pluginWait,
         )
           .then(() => swapped)

@@ -83,11 +83,18 @@ export default definePlugin(async (app) => {
     applyLocaleHead(app, shown, true)
     commitLocaleHead(app)
   })
+  const codeOf = (route: ResolvedRoute) => (readsRequestLocale(i18n) ? runtime.locale : i18n.localeOf(route.path)).code
+  const baseOf = (route: ResolvedRoute) => (route.name ? routeBaseName(route.name) : undefined)
+  const onIslandPage = (route: ResolvedRoute) => {
+    const base = baseOf(route)
+    return base !== undefined && islandPages.includes(base)
+  }
   app.hooks.hook("page:start", async (route) => {
     if (!server) failed = false
     shown = route
-    const { code } = readsRequestLocale(i18n) ? runtime.locale : i18n.localeOf(route.path)
-    preloadMessages(app, code, route.name ? routeBaseName(route.name) : undefined)
+    const code = codeOf(route)
+    // An island page's islands load their messages only where it runs this plugin, which the server knows once it rendered.
+    if (!server || !onIslandPage(route)) preloadMessages(app, code, baseOf(route))
     if (server && loadCatalog) {
       await loadCatalog(code)
       preloadCatalog(app, baseURL, code, versions()?.[code])
@@ -97,6 +104,11 @@ export default definePlugin(async (app) => {
     if (!server && islandPage) await runtime.load(code)
   })
   app.hooks.hook("page:finish", () => commitLocaleHead(app))
+  if (server)
+    app.hooks.hook("app:rendered", ({ route, islandPlugins }) => {
+      if (onIslandPage(route) && islandPlugins?.includes(options.pluginFile))
+        preloadMessages(app, codeOf(route), baseOf(route))
+    })
   if (options.localizeLinks) addLinkResolver(app, i18nLinkResolver(runtime, serverMatcher))
   return { provide: { i18n: runtime } }
 })

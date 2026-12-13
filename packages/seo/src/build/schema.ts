@@ -19,5 +19,10 @@ export function setupSchemaOrg(value: SeoConfig["schemaOrg"], hamur: HamurContex
     getContents: (ctx) =>
       `export default ${JSON.stringify({ enabled, identity: identity ?? null, baseURL, trailingSlash, titles: titlesOf(ctx.routes) })};\n`,
   })
-  addAppPlugin({ src: createResolver(import.meta.url).resolve("../runtime/schema-plugin.ts"), mode: "all" })
+  const r = createResolver(import.meta.url)
+  addAppPlugin({
+    src: r.resolve("../runtime/schema-plugin.ts"),
+    mode: "all",
+    islands: { files: [r.resolve("../runtime/schema-store.ts")] },
+  })
 }

@@ -56,8 +56,16 @@ export interface AppHooks {
   /** Client only: the model context's `toolchange` event, after this page or another script registered or unregistered a WebMCP tool. */
   "tools:change": () => void | Promise<void>
   "page:error": (error: HamurError) => void | Promise<void>
-  /** Server only: after the adapter render, before the document is joined; `html` is absent for a streamed body. */
-  "app:rendered": (ctx: { html?: string; payload: Payload; route: ResolvedRoute }) => void | Promise<void>
+  /**
+   * Server only: after the adapter render, before the document is joined; `html` is absent for a streamed body. On an island
+   * page, `islandPlugins` lists the `file` of each client plugin the page runs, as `addAppPlugin` returns it.
+   */
+  "app:rendered": (ctx: {
+    html?: string
+    payload: Payload
+    route: ResolvedRoute
+    islandPlugins?: readonly string[]
+  }) => void | Promise<void>
   /** Client only: every client error that reaches the navigator or an adapter's root error hook; `island` names the island of source `island`. */
   "app:error": (error: HamurError, info: { source: AppErrorSource; island?: string }) => void | Promise<void>
   /** Client only, `hamur dev`: the server log records of this document request, before the `[ssr]` group prints (`devServer.ssrLogs`). */

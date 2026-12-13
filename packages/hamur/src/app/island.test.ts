@@ -13,6 +13,9 @@ import {
   renderIsland,
 } from "./island.ts"
 import { createState } from "./state.ts"
+import { AsyncLocalStorage } from "node:async_hooks"
+import { islandScope, setIslandScope } from "./island-link.ts"
+import { resolveLinkTarget } from "./link.ts"
 import { parse } from "../shared/serialize.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
@@ -69,6 +72,8 @@ test("an island renders as its own root with the props the browser parses, under
     keys: ["islands/Counter", "island-libraries/react", "island-directives/visible"],
     lazy: [],
     head: ['<link rel="stylesheet" href="/x.css">'],
+    only: [],
+    linked: expect.any(Boolean),
   })
   expect(renderedIslands(appContext())).toBeUndefined()
 })
@@ -379,6 +384,8 @@ test("an island marked with its library's server entry renders through it, and i
     ],
     lazy: ["islands/Like", "island-libraries/svelte"],
     head: [],
+    only: [],
+    linked: expect.any(Boolean),
   })
   expect(own.attributes.library).toBe("html")
 })
@@ -510,4 +517,41 @@ test("a reference module called as a component fails", () => {
   expect(() => (reference as () => unknown)()).toThrow(
     diagnostic("HAMUR_E3075", `${NO_CODE} as a component. ${RENDER_IT}`),
   )
+})
+
+test("a Link an island's own render resolves marks the page linked; one the page renders, or an external one, does not", async () => {
+  const before = islandScope()
+  setIslandScope(new AsyncLocalStorage())
+  try {
+    const linking = (where: "island" | "page" | "external") => {
+      const app = appContext()
+      beginIslandPage(app, {
+        file: "app/pages/index.tsx",
+        library: "react",
+        render: async () => {
+          await Promise.resolve()
+          if (where === "island") resolveLinkTarget(app, "/about", {})
+          if (where === "external") resolveLinkTarget(app, "https://example.com/", {}, undefined, true)
+          return { html: "<a>about</a>" }
+        },
+        context: { app, url: new URL("http://localhost/"), route: {} as never, baseURL: "/" },
+      })
+      return app
+    }
+    for (const [where, linked] of [
+      ["island", true],
+      ["page", false],
+      ["external", false],
+    ] as const) {
+      const app = linking(where)
+      if (where === "page") resolveLinkTarget(app, "/about", {})
+      await renderIsland(app, ":r0:", Counter, {}).html
+      expect(renderedIslands(app)?.linked, where).toBe(linked)
+    }
+    const only = linking("island")
+    renderIsland(only, ":r0:", Counter, {}, "only")
+    expect(renderedIslands(only)).toMatchObject({ only: ["react"], linked: false })
+  } finally {
+    setIslandScope(before)
+  }
 })
