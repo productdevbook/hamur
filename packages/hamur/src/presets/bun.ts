@@ -13,6 +13,7 @@ import {
   type SocketBinding,
   type WebSocketOptions,
 } from "../server/websocket.ts"
+import { noting, serveError } from "./bun-error.ts"
 import { drainOnSignal, isMain, SHUTDOWN_TIMEOUT } from "./drain.ts"
 import { compressing } from "./encode.ts"
 import {
@@ -253,7 +254,7 @@ export function unpublishServer(server: Bun.Server<SocketBinding>): void {
   servers.delete(server)
 }
 
-/** `fetch` and `websocket` for `Bun.serve` (or a default export Bun serves): upgrades go through the platform server. */
+/** `fetch`, `websocket` and `error` for `Bun.serve` (or a default export Bun serves): upgrades go through the platform server, and a throw that escapes the handler is logged and answered with Hamur's 500. */
 export function bunServe(handler: AppHandler, options: { maxPayloadLength: number } & Partial<SocketSettings>) {
   const sockets = socketHandlers()
   // Bun's idle timeout is per server and rounds 1 – 7 s up to 8, so each peer runs Hamur's timer instead.
@@ -271,27 +272,29 @@ export function bunServe(handler: AppHandler, options: { maxPayloadLength: numbe
     closeOnBackpressureLimit: true,
     perMessageDeflate: options.perMessageDeflate ?? false,
   }
+  async function serve(request: Request, server?: Bun.Server<SocketBinding>): Promise<Response | undefined> {
+    if (server && !servers.has(server))
+      servers.set(
+        server,
+        addPublisher((topic, data, json) => server.publish(topic, hasJsonSubscriber(topic) ? json() : data)),
+      )
+    let upgraded = false
+    const upgrade: Upgrade | undefined = server
+      ? (data, headers) => (upgraded = server.upgrade(request, { data: data as SocketBinding, headers }))
+      : undefined
+    const response = await handler.fetch(request, {
+      upgrade,
+      address: server?.requestIP(request)?.address,
+      ...(server ? { disableTimeout: () => server.timeout(request, 0) } : {}),
+    })
+    if (upgraded) return undefined
+    if (server && response.headers.get("content-type")?.startsWith("text/event-stream")) server.timeout(request, 0)
+    return response
+  }
   return {
-    async fetch(request: Request, server?: Bun.Server<SocketBinding>): Promise<Response | undefined> {
-      if (server && !servers.has(server))
-        servers.set(
-          server,
-          addPublisher((topic, data, json) => server.publish(topic, hasJsonSubscriber(topic) ? json() : data)),
-        )
-      let upgraded = false
-      const upgrade: Upgrade | undefined = server
-        ? (data, headers) => (upgraded = server.upgrade(request, { data: data as SocketBinding, headers }))
-        : undefined
-      const response = await handler.fetch(request, {
-        upgrade,
-        address: server?.requestIP(request)?.address,
-        ...(server ? { disableTimeout: () => server.timeout(request, 0) } : {}),
-      })
-      if (upgraded) return undefined
-      if (server && response.headers.get("content-type")?.startsWith("text/event-stream")) server.timeout(request, 0)
-      return response
-    },
+    fetch: (request: Request, server?: Bun.Server<SocketBinding>) => noting(request, () => serve(request, server)),
     websocket,
+    error: serveError(),
   }
 }
 
