@@ -14,6 +14,7 @@ import {
   diagnostic as tableDiagnostic,
   type DiagnosticRow,
 } from "./diagnostics/index.ts"
+import { fill } from "./diagnostics/row.ts"
 
 test("DOCS_URL is hamur.docsURL of the core's package.json", () => {
   expect(DOCS_URL).toBe(pkg.hamur.docsURL)
@@ -34,7 +35,7 @@ test("the table's diagnostic fills a row's message from its values, and writes t
 
 test("the table's diagnostic names a value its row's message needs and was not given", () => {
   expect(() => tableDiagnostic("HAMUR_E5001", {} as never)).toThrow('diagnostic HAMUR_E5001 needs "show"')
-  expect(() => tableDiagnostic("HAMUR_E0016", {} as never)).toThrow("diagnostic HAMUR_E0016 has no message")
+  expect(() => fill("HAMUR_E0016", undefined, {})).toThrow("diagnostic HAMUR_E0016 has no message")
 })
 
 test("the client's formatter imports neither the table nor package.json at run time", async () => {
