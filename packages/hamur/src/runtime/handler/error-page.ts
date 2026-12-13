@@ -6,7 +6,7 @@ import type { ErrorPhase, ErrorReporter } from "../../server/error-context.ts"
 import type { HamurEvent } from "../../server/event.ts"
 import type { Hooks } from "../../hooks/index.ts"
 import { createError, type ErrorPageProps, type HamurError } from "../../app/error.ts"
-import { errorTree, matchedRouteName, type PageModule, type RouteTable } from "../../app/routes.ts"
+import { errorTree, matchedRouteName, type RouteTable, type StandaloneMeta } from "../../app/routes.ts"
 import { wireStatusText } from "../../server/handler.ts"
 import { isPrerender } from "../../shared/prerender.ts"
 import { stripBase } from "../../shared/url.ts"
@@ -24,7 +24,7 @@ export interface ErrorPageContext {
   dev: boolean
   hooks: Hooks<ServerHooks & AppHooks>
   errorPage: unknown
-  errorPageMeta: PageModule["meta"]
+  errorPageMeta: StandaloneMeta | undefined
   loadErrorPage: (() => Promise<ErrorPageModule>) | undefined
   loadedErrorPage?: Promise<ErrorPageModule>
   csp: ResolvedCsp | undefined
@@ -53,7 +53,7 @@ export interface ErrorPageContext {
 
 interface ErrorPageModule {
   default?: unknown
-  meta?: PageModule["meta"]
+  meta?: StandaloneMeta
 }
 
 /** Adapters read `tree.error` itself, so in production it must not carry the throw's stack. */

@@ -5,7 +5,7 @@ import { buildFixture, type Fixture } from "./utils/app.ts"
 
 const MARKER = "HAMUR_ERROR_PAGE_ISLAND_MARKER"
 
-const ERROR_PAGE = (meta: string) => `import { Island } from "@hamur/adapter-react"
+const ERROR_PAGE = (meta: string, island = true) => `import { Island } from "@hamur/adapter-react"
 import type { PageMeta } from "hamur/app"
 import Counter from "./islands/Counter.tsx"
 
@@ -15,7 +15,7 @@ export default function ErrorPage() {
   return (
     <main>
       <h1>${MARKER}</h1>
-      <Island component={Counter} props={{ start: 1, label: "Broken" }} on="visible" />
+      ${island ? `<Island component={Counter} props={{ start: 1, label: "Broken" }} on="visible" />` : ""}
     </main>
   )
 }
@@ -33,11 +33,13 @@ export const load = () => {
 }
 `
 
-const prepare = (meta: string) => async (root: string) => {
-  await Bun.write(join(root, "app/error.tsx"), ERROR_PAGE(meta))
-  await Bun.write(join(root, "app/pages/boom.tsx"), BOOM)
-  await Bun.write(join(root, "app/pages/boom.load.ts"), BOOM_LOAD)
-}
+const prepare =
+  (meta: string, island = true) =>
+  async (root: string) => {
+    await Bun.write(join(root, "app/error.tsx"), ERROR_PAGE(meta, island))
+    await Bun.write(join(root, "app/pages/boom.tsx"), BOOM)
+    await Bun.write(join(root, "app/pages/boom.load.ts"), BOOM_LOAD)
+  }
 
 const payloadOf = (html: string) =>
   /<script type="application\/json" id="__hamur_payload"[^>]*>([^<]*)<\/script>/.exec(html)?.[1]
@@ -73,7 +75,7 @@ describe("an app error page with meta.scripts false", () => {
   let app: Fixture
 
   beforeAll(async () => {
-    app = await buildFixture("islands-react", { prepare: prepare(`{ scripts: false }`) })
+    app = await buildFixture("islands-react", { prepare: prepare(`{ scripts: false }`, false) })
   }, 120_000)
   afterAll(() => app?.close())
 

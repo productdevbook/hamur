@@ -118,6 +118,7 @@ import {
   notFoundTree,
   outletNotFoundId,
   type PageModule,
+  type StandaloneMeta,
   renderTree,
   ROOT_NOT_FOUND_ID,
   toResolvedRoute,
@@ -176,7 +177,7 @@ export interface ClientOptions {
   plugins?: AppPluginRecord[]
   errorPage?: unknown
   /** The `meta` of the error page module. */
-  errorPageMeta?: PageModule["meta"]
+  errorPageMeta?: StandaloneMeta
   adapter: AdapterClientEntry
   rootId: string
   baseURL?: string

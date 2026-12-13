@@ -11,7 +11,7 @@ import {
   type LayoutMap,
   type LayoutModule,
   type LazyRoute,
-  type PageModule,
+  type StandaloneMeta,
   type FixedSource,
   type RouteTable,
 } from "../../app/routes.ts"
@@ -175,9 +175,9 @@ export interface AppHandlerOptions {
   assetsBinding?: boolean
   errorPage?: unknown
   /** The `meta` of the error page's module: `hydrate: "islands"` makes it an island page and `scripts: false` a page with no scripts. */
-  errorPageMeta?: PageModule["meta"]
+  errorPageMeta?: StandaloneMeta
   /** Imports the module of `errorPage` on the first error page instead, so a server starts without it; its `meta` is `errorPageMeta`. */
-  loadErrorPage?: () => Promise<{ default?: unknown; meta?: PageModule["meta"] }>
+  loadErrorPage?: () => Promise<{ default?: unknown; meta?: StandaloneMeta }>
   /** `app/redirect.<ext>`, rendered for the redirect pages the prerender writes. */
   redirectPage?: unknown
   serverRoutes?: LazyServerRoute[]
