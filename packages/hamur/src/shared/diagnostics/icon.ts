@@ -28,7 +28,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5905: {
     title: "A custom icon file is not an SVG",
-    messages: ["not an SVG file (no <svg> element)"],
+    message: "not an SVG file (no <svg> element)",
     cause: "A custom icon file has no `<svg>` element.",
     fix: "Use an SVG file.",
   },
@@ -40,7 +40,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5907: {
     title: "Two custom icons have one name",
-    messages: ['icon name "<name>" is also the name of <origin>'],
+    message: "icon name {name} is also the name of {origin}",
     cause: "Two custom icon files give one icon name.",
     fix: "Rename one.",
   },

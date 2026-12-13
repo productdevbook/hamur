@@ -8,37 +8,34 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5202: {
     title: "blob.binding is already a binding of the wrangler config",
-    messages: [
-      'blob.binding "<binding>" is already the <taken> binding of the app\'s wrangler config; set blob.binding to another name',
-    ],
+    message:
+      "blob.binding {binding} is already the {taken} binding of the app's wrangler config; set blob.binding to another name",
     cause: "`blob.binding` is the name of a binding the app's wrangler config already has.",
     fix: "Set `blob.binding` to another name.",
   },
   HAMUR_E5203: {
     title: "The preset has a file system that does not keep files, and blob.driver is not set",
-    messages: ['@hamur/blob needs blob.driver on the <preset> preset: its file system does not keep files; use "s3"'],
+    message: '@hamur/blob needs blob.driver on the {preset} preset: its file system does not keep files; use "s3"',
     cause: "The preset's file system does not keep files (Vercel, Netlify and the like) and `blob.driver` is not set.",
     fix: 'Set `blob.driver` to `"s3"`.',
   },
   HAMUR_E5204: {
     title: "The cloudflare-r2 blob driver is used under hamur dev",
-    messages: [
+    message:
       '@hamur/blob: the "cloudflare-r2" driver cannot run under hamur dev (it runs on: cloudflare); set blob.dev',
-    ],
     cause: '`blob.driver` is `"cloudflare-r2"` and the app runs under `hamur dev`, where it cannot run.',
     fix: "Set `blob.dev` to a driver that runs in dev.",
   },
   HAMUR_E5205: {
     title: "A blob driver cannot run on the preset",
-    messages: ['@hamur/blob: the "<main>" driver cannot run on the "<preset>" preset (it runs on: <presets>)'],
+    message: '@hamur/blob: the "{driver}" driver cannot run on the "{preset}" preset (it runs on: {presets})',
     cause: "The blob driver cannot run on the preset. The message lists the presets it runs on.",
     fix: "Use another driver, or a preset the message lists.",
   },
   HAMUR_E5206: {
     title: "The wrangler config does not declare the R2 binding of the blob driver",
-    messages: [
-      'blob uses the cloudflare-r2 binding "<main>", which the app\'s wrangler config does not declare; add an r2_buckets entry with binding "<main>"',
-    ],
+    message:
+      'blob uses the cloudflare-r2 binding "{binding}", which the app\'s wrangler config does not declare; add an r2_buckets entry with binding "{binding}"',
     cause: "The blob driver is `cloudflare-r2` and the wrangler config has no `r2_buckets` entry for its binding.",
     fix: "Add an `r2_buckets` entry with that `binding`.",
   },
