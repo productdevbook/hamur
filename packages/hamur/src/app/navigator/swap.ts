@@ -1,5 +1,7 @@
 import type { ResolvedRoute } from "../../adapter/types.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { HAMUR_W3001 } from "../../shared/diagnostics/client/HAMUR_W3001.ts"
+import { HAMUR_W3002 } from "../../shared/diagnostics/client/HAMUR_W3002.ts"
 import { logClient } from "../client-log.ts"
 import {
   asksKeepAlive,
@@ -115,10 +117,7 @@ export function createSwap(context: SwapContext) {
     const config = { pageTransition, layoutTransition }
     for (const key of ["pageTransition", "layoutTransition"] as const) {
       if ((import.meta as { dev?: boolean }).dev && !feature.isTransitionMeta(to.meta[key]))
-        devWarn(
-          `${key}:${to.name}`,
-          diagnostic("HAMUR_W3001", `meta.${key} of ${to.name} is not false or { name, … }; ignored`),
-        )
+        devWarn(`${key}:${to.name}`, diagnostic(HAMUR_W3001, { key, to: to.name, forms: "false or { name, … }" }))
     }
     const level = swapLevel(to, from)
     if (!level) return undefined
@@ -180,13 +179,7 @@ export function createSwap(context: SwapContext) {
     if (!targets) return undefined
     if (!targets.leaving.length && !targets.entering.length) {
       if ((import.meta as { dev?: boolean }).dev)
-        devWarn(
-          `none:${plan.level}:${route.name}`,
-          diagnostic(
-            "HAMUR_W3002",
-            `${plan.level}Transition on ${route.path} needs an element: the update added or removed none`,
-          ),
-        )
+        devWarn(`none:${plan.level}:${route.name}`, diagnostic(HAMUR_W3002, { plan: plan.level, route: route.path }))
       return undefined
     }
     return (swapping = features.transitions!.startSwap(plan.transition, targets, SWAP_BASE))

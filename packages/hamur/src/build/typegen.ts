@@ -1089,8 +1089,7 @@ async function pluginsDts(hamur: HamurContext): Promise<string> {
     names.add(declaredPluginName(text) ?? pluginName(src))
     if (!readable) continue
     for (const key of providedKeys(text)) {
-      if (APP_CONTEXT_KEYS.has(key))
-        throw new Error(`App plugin "${pluginName(src)}" provides "${key}", which the app context already has`)
+      if (APP_CONTEXT_KEYS.has(key)) throw new Error(diagnostic("HAMUR_E3053", { name: pluginName(src), key }))
     }
     imports.push(`import type plugin_${provides.length} from ${q(typeImportPath(dir, src))};`)
     provides.push(`ProvidesOf<typeof plugin_${provides.length}>`)

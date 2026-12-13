@@ -1,4 +1,6 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3057 } from "../shared/diagnostics/client/HAMUR_E3057.ts"
+import { HAMUR_E3058 } from "../shared/diagnostics/client/HAMUR_E3058.ts"
 declare const routeContextValue: unique symbol
 
 /** A typed key of the route context, made by `createRouteContext`. */
@@ -50,7 +52,7 @@ export function claimName(
 ): void {
   if (!dev || file === undefined) return
   if (sites.has(name) && sites.get(name) !== file)
-    throw new DiagnosticError("HAMUR_E3057", `Route context ${JSON.stringify(name)} is created twice`)
+    throw new DiagnosticError(HAMUR_E3057, { name: JSON.stringify(name) })
   sites.set(name, file)
 }
 
@@ -81,7 +83,7 @@ export function createRouteContextValues(gap?: RouteContextGap): RouteContextVal
       }
       const fallback = defaults.get(key)
       if (fallback) return fallback.value as T
-      throw new DiagnosticError("HAMUR_E3058", `No value for route context ${JSON.stringify(key.name)}`)
+      throw new DiagnosticError(HAMUR_E3058, { name: JSON.stringify(key.name) })
     },
     set<T>(key: RouteContextKey<T>, value: NoInfer<T>): void {
       values.set(key.name, value)

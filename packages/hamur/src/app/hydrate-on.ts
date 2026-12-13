@@ -5,6 +5,7 @@ import { whenMedia } from "./triggers/media.ts"
 import { whenTime } from "./triggers/time.ts"
 import { whenVisible } from "./triggers/visible.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3028 } from "../shared/diagnostics/client/HAMUR_E3028.ts"
 
 export { replayInteraction } from "./triggers/interaction.ts"
 
@@ -37,10 +38,10 @@ function unknownTrigger(on: unknown): TypeError {
 
 function checkTime(time: unknown): number {
   if (typeof time !== "number" || !Number.isFinite(time) || time < 0) {
-    throw new DiagnosticError(
-      "HAMUR_E3028",
-      `defineLazyHydrationComponent: time must be a number of milliseconds (got ${typeof time === "number" ? time : shown(time)})`,
-    )
+    throw new DiagnosticError(HAMUR_E3028, {
+      name: "defineLazyHydrationComponent",
+      value: typeof time === "number" ? time : shown(time),
+    })
   }
   return time
 }

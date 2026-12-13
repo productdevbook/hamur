@@ -2,6 +2,7 @@ import type { AppContext } from "./app.ts"
 import { logClient } from "./client-log.ts"
 import { appGlobal } from "../shared/app-id.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { HAMUR_W3004 } from "../shared/diagnostics/client/HAMUR_W3004.ts"
 
 export type AnnouncerPoliteness = "polite" | "assertive"
 export type RouteAnnouncerPoliteness = AnnouncerPoliteness | "off"
@@ -210,10 +211,7 @@ export function createRouteAnnouncer(app: AppContext): RouteAnnouncerStore {
       const first = claimed.keys().next().value === key
       if (!first && !warned && (import.meta as { dev?: boolean }).dev === true) {
         warned = true
-        logClient(
-          "warn",
-          `[hamur] ${diagnostic("HAMUR_W3004", "RouteAnnouncer is rendered more than once; only the first announces")}`,
-        )
+        logClient("warn", `[hamur] ${diagnostic(HAMUR_W3004, {})}`)
       }
       return first
     },

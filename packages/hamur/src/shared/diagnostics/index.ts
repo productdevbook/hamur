@@ -19,6 +19,6 @@ export function diagnostic<Code extends DiagnosticCode>(
 export function diagnostic(code: DiagnosticCode, text: string): string
 export function diagnostic(code: DiagnosticCode, value: string | Readonly<Record<string, string | number>>): string {
   if (typeof value === "string") return line(code, value)
-  const row: DiagnosticRow = DIAGNOSTICS[code]
-  return fill(code, row.message, value)
+  const { message }: DiagnosticRow = DIAGNOSTICS[code]
+  return fill(code, typeof message === "object" ? message.message : message, value)
 }

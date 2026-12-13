@@ -5,6 +5,7 @@ import type { HeadEntry, HeadInput } from "./head.ts"
 import { PROPS_URL_LIMIT, readablePropsText, serverViewOf, type ServerComponentView } from "./server-component.ts"
 import { setServerHTML } from "./server-html.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3069 } from "../shared/diagnostics/client/HAMUR_E3069.ts"
 
 /** The element around a server island's fallback, whose children the core replaces with the island's HTML. */
 export const SERVER_ISLAND_ELEMENT = "hamur-server-island"
@@ -100,7 +101,7 @@ export function renderServerIsland(
   props: Record<string, unknown> = {},
 ): ServerIslandRender {
   const page = pages.get(app)
-  if (!page?.names.has(name)) throw new DiagnosticError("HAMUR_E3069", `Unknown server island ${name}`)
+  if (!page?.names.has(name)) throw new DiagnosticError(HAMUR_E3069, { name })
   const text = Object.keys(props).length ? serverIslandProps(name, props) : undefined
   const uid = page.uids.get(id) ?? `s${page.uids.size}`
   page.uids.set(id, uid)

@@ -18,6 +18,10 @@ import {
 import { checkStandalone, functionSource } from "../shared/prehydrate.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3026 } from "../shared/diagnostics/client/HAMUR_E3026.ts"
+import { HAMUR_E3027 } from "../shared/diagnostics/client/HAMUR_E3027.ts"
+import { HAMUR_W3005 } from "../shared/diagnostics/client/HAMUR_W3005.ts"
+import { HAMUR_W3006 } from "../shared/diagnostics/client/HAMUR_W3006.ts"
 
 type Attrs = Record<string, string>
 
@@ -153,8 +157,7 @@ const ATTR_NAME = /^[A-Za-z_:][-A-Za-z0-9_:.]*$/
 /** A head attribute name outside `[A-Za-z_:][-A-Za-z0-9_:.]*` throws in dev and is dropped in production. */
 function validName(name: string): boolean {
   if (ATTR_NAME.test(name)) return true
-  if ((import.meta as { dev?: boolean }).dev)
-    throw new DiagnosticError("HAMUR_E3026", `Invalid head attribute name ${JSON.stringify(name)}`)
+  if ((import.meta as { dev?: boolean }).dev) throw new DiagnosticError(HAMUR_E3026, { name: JSON.stringify(name) })
   return false
 }
 
@@ -229,7 +232,7 @@ const ignoredStructured = new Set<string>()
 function ignoreStructured(name: string, root: string): void {
   if (!(import.meta as { dev?: boolean }).dev || ignoredStructured.has(name)) return
   ignoredStructured.add(name)
-  logClient("warn", `[hamur] ${diagnostic("HAMUR_W3005", `${name} without ${root} in the same head entry is ignored`)}`)
+  logClient("warn", `[hamur] ${diagnostic(HAMUR_W3005, { name, root })}`)
 }
 
 function linkKey(attrs: Attrs): string | undefined {
@@ -938,8 +941,7 @@ export function createHead({
     },
 
     apply() {
-      if (!document)
-        throw new DiagnosticError("HAMUR_E3027", "head.apply() needs a document: pass createHead({ document })")
+      if (!document) throw new DiagnosticError(HAMUR_E3027, {})
       const all = clientInputs()
 
       const title = resolveTitle(all, site)
@@ -1249,7 +1251,7 @@ const droppedLines = new Set<string>()
 
 function drop(where: string, reason: string): void {
   if (!(import.meta as { dev?: boolean }).dev) return
-  const line = `[hamur] ${diagnostic("HAMUR_W3006", `useHeadSafe dropped ${where}: ${reason}`)}`
+  const line = `[hamur] ${diagnostic(HAMUR_W3006, { where, reason })}`
   if (droppedLines.has(line)) return
   if (droppedLines.size >= 256) droppedLines.clear()
   droppedLines.add(line)

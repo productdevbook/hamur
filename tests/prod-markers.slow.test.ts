@@ -10,11 +10,13 @@ import { addDevtoolsApp, addDevtoolsTab, defineModule, extendDevtoolsRpc } from 
 import { CLIENT_ENTRY_INPUT } from "../packages/hamur/src/build/manifest.ts"
 import { linkPackages, serveOutput } from "./utils/app.ts"
 import devtools from "../packages/devtools/src/index.ts"
+import { readRows } from "../scripts/check-diagnostics.ts"
 
 const FIXTURES = join(import.meta.dir, "fixtures")
 const STORE = join(import.meta.dir, "../node_modules/.bun")
 
 const ENV_READ = "globalThis.process?.env?.NODE_ENV"
+const CAUSES = readRows(join(import.meta.dir, "..")).rows.flatMap(({ code, cause }) => (cause ? [{ code, cause }] : []))
 const MARKERS: Record<string, Array<{ marker: string; glob: string }>> = {
   react: [
     { marker: 'unique "key" prop', glob: "react-dom@*/node_modules/react-dom/cjs/react-dom-client.development.js" },
@@ -266,6 +268,9 @@ const devtoolsUser = defineModule({
   },
 })
 
+const causesIn = (text: string, file: string) =>
+  CAUSES.filter(({ cause }) => text.includes(cause)).map(({ code }) => `the cause of ${code} in ${file}`)
+
 describe("dev-only code and the devtools are absent from production clients and servers", () => {
   const roots: string[] = []
   afterAll(async () => {
@@ -315,6 +320,7 @@ describe("dev-only code and the devtools are absent from production clients and 
           const text = await readFile(join(dir, name), "utf8")
           for (const marker of [...DEV_ONLY_MARKERS, ...DEVTOOLS_MARKERS, ...DEV_MCP_MARKERS, VIEW_MARKER])
             expect({ name, marker, found: text.includes(marker) }).toEqual({ name, marker, found: false })
+          expect(causesIn(text, name)).toEqual([])
         }
         const serverFiles = [
           ...new Glob("**/*.{js,mjs,cjs}").scanSync({ cwd: join(root, ".output"), absolute: true }),
@@ -324,6 +330,7 @@ describe("dev-only code and the devtools are absent from production clients and 
           const text = await readFile(file, "utf8")
           for (const marker of [...DEVTOOLS_MARKERS, ...DEV_MCP_MARKERS, VIEW_MARKER])
             expect({ file, marker, found: text.includes(marker) }).toEqual({ file, marker, found: false })
+          expect(causesIn(text, file)).toEqual([])
         }
         const server = await serveOutput(root, "bun")
         try {

@@ -1209,7 +1209,7 @@ describe("forms and handler calls", () => {
     const error = await failure("form-post")
     expect(error).toMatchObject({ code: "HAMUR_E3067" })
     expect((error as Error).message).toContain(
-      "Form posts through a handler: Form action={fn}; use a plain <form> for another URL",
+      'Form posts through a POST handler in action={fn}, not method "post" without a handler',
     )
   })
 

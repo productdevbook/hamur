@@ -173,12 +173,20 @@ test("each directive writes its on attribute, and never, an unknown name and a b
   expect(() => on("never")).toThrow(
     diagnostic(
       "HAMUR_E3031",
-      'Island Counter has on="never", which ships no code; render the component without Island',
+      'Island Counter has on="never"; use load, idle, visible, interaction, only, { media } or { time }',
     ),
   )
-  expect(() => on("hover")).toThrow(diagnostic("HAMUR_E3031", 'Island Counter has on="hover", which no module adds'))
+  expect(() => on("hover")).toThrow(
+    diagnostic(
+      "HAMUR_E3031",
+      'Island Counter has on="hover"; use load, idle, visible, interaction, only, { media } or { time }',
+    ),
+  )
   expect(() => on({ hover: { delay: 1 } })).toThrow(
-    diagnostic("HAMUR_E3031", 'Island Counter has on="hover", which no module adds'),
+    diagnostic(
+      "HAMUR_E3031",
+      'Island Counter has on="hover"; use load, idle, visible, interaction, only, { media } or { time }',
+    ),
   )
   expect(() => on({ time: -1 })).toThrow(
     diagnostic("HAMUR_E3028", "Island Counter: time must be a number of milliseconds (got -1)"),
@@ -265,10 +273,13 @@ test("a module's directive is taken as a name or as the one key of an object, it
     lazy: ["islands/Counter", "island-libraries/react", "islands/Other"],
   })
   expect(() => renderIsland(app, ":r3:", Counter, {}, "swipe" as "load")).toThrow(
-    diagnostic("HAMUR_E3031", 'Island Counter has on="swipe", which no module adds'),
+    diagnostic(
+      "HAMUR_E3031",
+      'Island Counter has on="swipe"; use load, idle, visible, interaction, only, hover, { media } or { time }',
+    ),
   )
   expect(() => renderIsland(app, ":r4:", Counter, {}, { hover: () => {} } as unknown as "load")).toThrow(
-    diagnostic("HAMUR_E3030", "Island Counter: the options of on.hover cannot be serialized"),
+    diagnostic("HAMUR_E3030", "Island on.hover options of Counter cannot be serialized"),
   )
 })
 
@@ -316,7 +327,7 @@ test("a render pass that runs an island again keeps its persist id; a second isl
     diagnostic("HAMUR_E3033", "Island Other: persist must be a non-empty string (got 3)"),
   )
   expect(() => renderIsland(app, ":r4:", Other, {}, "load", undefined, { persistProps: true })).toThrow(
-    diagnostic("HAMUR_E3033", "Island Other has persistProps but no persist id"),
+    diagnostic("HAMUR_E3033", "Island Other: persist must be a non-empty string (persistProps needs it)"),
   )
 })
 

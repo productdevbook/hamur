@@ -62,7 +62,7 @@ describe("setPageLayout", () => {
 
   test("on the server it needs app, and after the middleware it changes nothing", async () => {
     expect(() => setPageLayout("guest")).toThrow(
-      diagnostic("HAMUR_E3019", "setPageLayout() needs { app } on the server; in route middleware pass ctx"),
+      diagnostic("HAMUR_E3019", "setPageLayout() needs the app context on the server"),
     )
     const app = appContext()
     const to = routeTo()

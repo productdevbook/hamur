@@ -28,6 +28,10 @@ import type { HeadInput } from "./head.ts"
 import type { AppRule } from "../shared/route-rules.ts"
 import { isListed, type FixedParams } from "../shared/fixed-params.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3060 } from "../shared/diagnostics/client/HAMUR_E3060.ts"
+import { HAMUR_E3061 } from "../shared/diagnostics/client/HAMUR_E3061.ts"
+import { HAMUR_E3062 } from "../shared/diagnostics/client/HAMUR_E3062.ts"
+import { HAMUR_E3063 } from "../shared/diagnostics/client/HAMUR_E3063.ts"
 import { FILE_ONLY } from "../shared/file-only.ts"
 
 export interface LazyRoute {
@@ -364,11 +368,7 @@ export function loadModules(chain: LazyRoute[], retry = true): Promise<PageModul
     chain.map(async (route) => {
       const module = await loadChunk(route.component, retry, (loaded) => {
         if (loaded.default === FILE_ONLY) return
-        if (loaded.default === undefined)
-          throw new DiagnosticError(
-            "HAMUR_E3060",
-            `The page ${pageName(route)} has no default export; export its component as default`,
-          )
+        if (loaded.default === undefined) throw new DiagnosticError(HAMUR_E3060, { module: `page ${pageName(route)}` })
         if ((loaded.meta?.parents === false) !== (route.parents === false)) {
           throw createError({
             status: 500,
@@ -527,18 +527,20 @@ export async function resolveParams(
     }
     if (meta.params !== undefined) {
       if (!isRecord(meta.params))
-        throw new DiagnosticError(
-          "HAMUR_E3061",
-          `The page ${pageNameOf(mod) ?? "module"} has meta.params, which is not an object of Standard Schemas`,
-        )
+        throw new DiagnosticError(HAMUR_E3061, {
+          name: pageNameOf(mod) ?? "module",
+          part: "meta.params",
+          expected: "an object of Standard Schemas",
+        })
       const params: Record<string, unknown> = { ...current.params }
       for (const [name, schema] of Object.entries(meta.params)) {
         const standard = (schema as StandardSchemaV1 | null)?.["~standard"]
         if (!standard || typeof standard.validate !== "function") {
-          throw new DiagnosticError(
-            "HAMUR_E3061",
-            `The page ${pageNameOf(mod) ?? "module"} has meta.params.${name}, which is not a Standard Schema: ~standard.validate must be a function`,
-          )
+          throw new DiagnosticError(HAMUR_E3061, {
+            name: pageNameOf(mod) ?? "module",
+            part: `meta.params.${name}`,
+            expected: "a Standard Schema: ~standard.validate must be a function",
+          })
         }
         const result = await standard.validate(params[name])
         if (result.issues) {
@@ -560,7 +562,7 @@ export async function resolveParams(
     }
     if (meta.validate !== undefined) {
       if (typeof meta.validate !== "function")
-        throw new DiagnosticError("HAMUR_E3063", `meta.validate of ${pageNameOf(mod) ?? "module"} must be a function`)
+        throw new DiagnosticError(HAMUR_E3063, { name: pageNameOf(mod) ?? "module", type: typeof meta.validate })
       let value: unknown
       try {
         value = await (meta.validate as (route: ResolvedRoute) => unknown)(current)
@@ -573,10 +575,10 @@ export async function resolveParams(
         )
       if (isHamurError(value)) return refuse(value)
       if (value !== true)
-        throw new DiagnosticError(
-          "HAMUR_E3063",
-          `meta.validate of ${pageNameOf(mod) ?? "module"} must return a boolean or a HamurError (got ${value === null ? "null" : typeof value})`,
-        )
+        throw new DiagnosticError(HAMUR_E3063, {
+          name: pageNameOf(mod) ?? "module",
+          type: value === null ? "null" : typeof value,
+        })
     }
   }
   return { route: current, failed: false }
@@ -637,10 +639,11 @@ export async function resolveSearch(
     if (mod.search === undefined) continue
     const standard = (mod.search as StandardSchemaV1 | null)?.["~standard"]
     if (!standard || typeof standard.validate !== "function") {
-      throw new DiagnosticError(
-        "HAMUR_E3061",
-        `The page ${pageNameOf(mod) ?? "module"} exports search, which is not a Standard Schema: ~standard.validate must be a function`,
-      )
+      throw new DiagnosticError(HAMUR_E3061, {
+        name: pageNameOf(mod) ?? "module",
+        part: "the export search",
+        expected: "a Standard Schema: ~standard.validate must be a function",
+      })
     }
     let result = await standard.validate(input)
     if (result.issues && strip) {
@@ -655,11 +658,7 @@ export async function resolveSearch(
       if (caught?.take(index, error)) return { ...route, search }
       throw error
     }
-    if (!isRecord(result.value))
-      throw new DiagnosticError(
-        "HAMUR_E3062",
-        `The search schema of the page ${pageNameOf(mod) ?? "module"} must output an object`,
-      )
+    if (!isRecord(result.value)) throw new DiagnosticError(HAMUR_E3062, { name: pageNameOf(mod) ?? "module" })
     for (const key of Object.keys(result.value)) own(search, key, result.value[key])
   }
   return { ...route, search }
@@ -709,10 +708,7 @@ async function loadCovering(
   if (!load) return undefined
   const module = await loadChunk(load, retry, (loaded) => {
     if (loaded.default === undefined)
-      throw new DiagnosticError(
-        "HAMUR_E3060",
-        `The ${kind} of ${pageName(route)} has no default export; export its component as default`,
-      )
+      throw new DiagnosticError(HAMUR_E3060, { module: `${kind} of ${pageName(route)}` })
   })
   return module.default
 }
@@ -746,10 +742,7 @@ export function loadTemplates(chain: LazyRoute[], retry = true): Promise<unknown
       if (!load) return undefined
       const module = await loadChunk(load, retry, (loaded) => {
         if (loaded.default === undefined)
-          throw new DiagnosticError(
-            "HAMUR_E3060",
-            `The route template of ${pageName(route)} has no default export; export its component as default`,
-          )
+          throw new DiagnosticError(HAMUR_E3060, { module: `route template of ${pageName(route)}` })
       })
       return module.default
     }),
@@ -1099,10 +1092,9 @@ export function createNotFoundTable(
 export async function loadNotFound(found: NotFoundMatch, retry = true): Promise<unknown> {
   const module = await loadChunk(found.component, retry)
   if (module.default === undefined)
-    throw new DiagnosticError(
-      "HAMUR_E3060",
-      `The not-found component of ${found.match.chain.length ? pageName(found.match.chain.at(-1)!) : "app/pages"} has no default export; export its component as default`,
-    )
+    throw new DiagnosticError(HAMUR_E3060, {
+      module: `not-found component of ${found.match.chain.length ? pageName(found.match.chain.at(-1)!) : "app/pages"}`,
+    })
   return module.default
 }
 

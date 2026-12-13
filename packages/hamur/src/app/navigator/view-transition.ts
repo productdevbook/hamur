@@ -1,5 +1,6 @@
 import type { ResolvedRoute } from "../../adapter/types.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { HAMUR_W3001 } from "../../shared/diagnostics/client/HAMUR_W3001.ts"
 import type { AppContext } from "../app.ts"
 import { logClient } from "../client-log.ts"
 import type { ClientFeatures } from "../features.ts"
@@ -47,10 +48,11 @@ export function createViewTransitions(context: ViewTransitionState) {
     if ((import.meta as { dev?: boolean }).dev && !isViewTransitionOption(to.meta.viewTransition))
       devWarn(
         `viewTransition:${to.name}`,
-        diagnostic(
-          "HAMUR_W3001",
-          `meta.viewTransition of ${to.name} is not true, false, "always" or { enabled, types? }; ignored`,
-        ),
+        diagnostic(HAMUR_W3001, {
+          key: "viewTransition",
+          to: to.name,
+          forms: 'true, false, "always" or { enabled, types? }',
+        }),
       )
     const plan = resolveViewTransition(viewTransition, to.meta.viewTransition, options.viewTransition)
     return plan && (plan.always || !reducedMotion()) ? plan : undefined
