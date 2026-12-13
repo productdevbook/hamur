@@ -118,12 +118,20 @@ export function scheduledTaskTable(hamur: HamurContext): ScheduledTask[] {
     }
     for (const name of tasks)
       if (!names.includes(name))
-        problems.push(`scheduledTasks[${q(cron)}]: no task named ${q(name)} (tasks: ${names.join(", ") || "none"})`)
+        problems.push(
+          diagnostic("HAMUR_E1098", {
+            setting: `scheduledTasks[${q(cron)}]`,
+            name: q(name),
+            names: names.join(", ") || "none",
+          }),
+        )
     if (schedule !== undefined) table.push({ cron, schedule, tasks })
   }
   for (const name of hamur.options.tasks.runOnStart)
     if (!names.includes(name))
-      problems.push(`tasks.runOnStart: no task named ${q(name)} (tasks: ${names.join(", ") || "none"})`)
+      problems.push(
+        diagnostic("HAMUR_E1098", { setting: "tasks.runOnStart", name: q(name), names: names.join(", ") || "none" }),
+      )
   if (problems.length) throw new ScanError("HAMUR_E1098", problems.join("\n"))
   return table
 }

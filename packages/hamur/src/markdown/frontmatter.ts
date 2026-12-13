@@ -1,4 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E1301 } from "../shared/diagnostics/build/HAMUR_E1301.ts"
 export interface SplitFrontmatter {
   frontmatter: Record<string, unknown>
   /** The source with the frontmatter lines blanked, so line numbers stay those of the file. */
@@ -34,11 +35,7 @@ export function splitFrontmatter(
   } catch (error) {
     const line = errorLine(yaml, parseYaml)
     const where = line === undefined ? file : at(file, line + 1).slice(0, -2)
-    throw new DiagnosticError(
-      "HAMUR_E1301",
-      `frontmatter: ${(error as Error).message}`,
-      where ? { at: where } : undefined,
-    )
+    throw new DiagnosticError(HAMUR_E1301, { message: (error as Error).message }, where ? { at: where } : undefined)
   }
   if (value === null || value === undefined) value = {}
   if (typeof value !== "object" || Array.isArray(value)) {

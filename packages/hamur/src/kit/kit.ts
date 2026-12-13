@@ -159,11 +159,7 @@ export function addLayout(layout: { name: string; file: string }): void {
 /** A module's route middleware for every route; one for some pages is exported from the module's package and imported by the page. */
 export function addRouteMiddleware(entry: { path: string; global: true }): void {
   assertNotAfterRead("addRouteMiddleware")
-  if (entry.global !== true || "name" in entry)
-    throw new DiagnosticError(
-      "HAMUR_E1281",
-      "hamur/kit: addRouteMiddleware takes { path, global: true }; export a middleware for some pages from the module's package and import it in the page",
-    )
+  if (entry.global !== true || "name" in entry) throw new DiagnosticError("HAMUR_E1281", diagnostic("HAMUR_E1281", {}))
   kitState(useHamur()).middleware.push({ path: entry.path })
 }
 
@@ -706,10 +702,7 @@ export function setGlobalHead(input: ConfigHead): void {
   if (!isPlainObject(input))
     throw new DiagnosticError("HAMUR_E1279", `${prefix}head must be an object (got ${show(input)})`)
   if (typeof (input as { titleTemplate?: unknown }).titleTemplate === "function")
-    throw new DiagnosticError(
-      "HAMUR_E1285",
-      `${prefix}app.head.titleTemplate must be a string in hamur.config.ts; use useHead({ titleTemplate }) for a function`,
-    )
+    throw new DiagnosticError("HAMUR_E1285", diagnostic("HAMUR_E1285", { prefix }))
   options.app = {
     ...options.app,
     head: mergeHead(input as Record<string, unknown>, options.app.head as Record<string, unknown>) as ConfigHead,
@@ -810,7 +803,13 @@ export function routeRuleTable(hamur: HamurContext, routes: RouteRecord[] = hamu
       if (access) {
         throw new DiagnosticError(
           "HAMUR_E1287",
-          `routeRules[${JSON.stringify(pattern)}] is an entry list in ${kept.from()}, which replaces the ${access} that ${other.from()} sets on the same key; a list does not merge, so put the conditional entries under a method key such as ${JSON.stringify(`GET ${pattern}`)}`,
+          diagnostic("HAMUR_E1287", {
+            pattern: JSON.stringify(pattern),
+            kept: kept.from(),
+            access,
+            other: other.from(),
+            example: JSON.stringify(`GET ${pattern}`),
+          }),
         )
       }
     }

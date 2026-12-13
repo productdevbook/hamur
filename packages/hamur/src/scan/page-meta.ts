@@ -272,9 +272,11 @@ function rulesError(rest: string, shown: string): ScanError {
   const path = rest.startsWith(":") && rest[at] === "{" ? nonLiteralPath(rest, at, []) : []
   return new ScanError(
     "HAMUR_E1050",
-    path.length
-      ? `meta.rules.${path.join(".")} in ${shown} must be a literal`
-      : `meta.rules in ${shown} must be a literal object`,
+    diagnostic("HAMUR_E1050", {
+      key: path.length ? `meta.rules.${path.join(".")}` : "meta.rules",
+      file: shown,
+      form: path.length ? "literal" : "literal object",
+    }),
   )
 }
 
@@ -293,22 +295,26 @@ export function metaLiteralsOf(file: string, source: string, shown: string): Met
       if (entry.key === "prerender")
         throw new ScanError(
           "HAMUR_E1051",
-          `meta.prerender in ${shown} is not a page meta key; write meta.rules: { prerender: ${value === "shell" ? '"shell"' : "true"} }`,
+          diagnostic("HAMUR_E1051", {
+            key: "prerender",
+            file: shown,
+            value: value === "shell" ? '"shell"' : "true",
+          }),
         )
       if (entry.key === "speculation")
         throw new ScanError(
           "HAMUR_E1051",
-          `meta.speculation in ${shown} is not a page meta key; write meta.rules: { speculation: false }`,
+          diagnostic("HAMUR_E1051", { key: "speculation", file: shown, value: "false" }),
         )
       if (entry.key === "ensureStatic")
         throw new ScanError(
           "HAMUR_E1051",
-          `meta.ensureStatic in ${shown} is not a page meta key; write meta.rules: { ensureStatic: true }`,
+          diagnostic("HAMUR_E1051", { key: "ensureStatic", file: shown, value: "true" }),
         )
       if (entry.key === "stream")
         throw new ScanError(
           "HAMUR_E1051",
-          `meta.stream in ${shown} is not a page meta key; write meta.rules: { stream: ${value === false ? "false" : "true"} }`,
+          diagnostic("HAMUR_E1051", { key: "stream", file: shown, value: value === false ? "false" : "true" }),
         )
       if (entry.key === "path") {
         seen.add("path")
@@ -367,7 +373,10 @@ export function metaLiteralsOf(file: string, source: string, shown: string): Met
     if (off)
       throw new ScanError(
         "HAMUR_E1059",
-        `meta.hydrate: "islands" in ${shown} needs ssr, but ${off[0]} is ${off[1] === undefined ? "not the literal true" : JSON.stringify(off[1])}`,
+        diagnostic("HAMUR_E1059", {
+          file: shown,
+          reason: `${off[0]} is ${off[1] === undefined ? "not the literal true" : JSON.stringify(off[1])}`,
+        }),
       )
   }
   if (found.serverOnly && found.hydrate === "islands")
@@ -412,11 +421,17 @@ export function serverPageOf(
       const path = nonLiteralPath(code, start - 1, [])
       throw new ScanError(
         "HAMUR_E1064",
-        path[0] === "middleware"
-          ? `meta.middleware of the server-only page ${shown} must be a literal; the client build holds its meta as written, so put the page's middleware in a _meta.ts of its folder`
-          : path.length
-            ? `meta.${path.join(".")} of the server-only page ${shown} must be a literal; the client build holds its meta as written`
-            : `meta of the server-only page ${shown} must be a literal object; the client build holds it as written`,
+        diagnostic("HAMUR_E1064", {
+          key: path[0] === "middleware" ? "meta.middleware" : path.length ? `meta.${path.join(".")}` : "meta",
+          file: shown,
+          form: path.length ? "literal" : "literal object",
+          held:
+            path[0] === "middleware"
+              ? "its meta as written, so put the page's middleware in a _meta.ts of its folder"
+              : path.length
+                ? "its meta as written"
+                : "it as written",
+        }),
       )
     }
     meta = found.value
@@ -429,7 +444,7 @@ export function serverPageOf(
     if (value === false || value === "data-only")
       throw new ScanError(
         "HAMUR_E1065",
-        `${shown} sets meta.serverOnly and ${key}: ${JSON.stringify(value)}; a server-only page is its server render`,
+        diagnostic("HAMUR_E1065", { file: shown, reason: ` and ${key}: ${JSON.stringify(value)}` }),
       )
   }
   return { meta: meta ?? {}, css }
