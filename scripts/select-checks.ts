@@ -39,6 +39,7 @@ const RULES: Rule[] = [
       "apps/ui/**",
       "apps/ui-showcase/**",
       "apps/ui-examples/**",
+      "apps/ui-nuxt-starter/**",
       "tests/ui/**",
       "tests/ui-upstream/**",
       "tsconfig/ui-base.json",
