@@ -3,7 +3,7 @@ import { collectionCandidates, locateCollection } from "./locate.ts"
 import { NAME_PATTERN } from "./name.ts"
 import { addServerCollection } from "./runtime/icons.ts"
 import type { IconifyJSON } from "./types.ts"
-import { DiagnosticError } from "hamur/server/internal"
+import { DiagnosticError } from "hamur/kit"
 import { HAMUR_E5908 } from "hamur/diagnostics/icon/HAMUR_E5908"
 import { HAMUR_E5909 } from "hamur/diagnostics/icon/HAMUR_E5909"
 

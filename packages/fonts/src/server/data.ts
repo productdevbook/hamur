@@ -1,4 +1,4 @@
-import { DiagnosticError } from "hamur/server/internal"
+import { DiagnosticError } from "hamur/adapter"
 import { HAMUR_E5706 } from "hamur/diagnostics/fonts/HAMUR_E5706"
 
 export interface FontData {

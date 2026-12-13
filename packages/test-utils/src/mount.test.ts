@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { mount } from "./mount.ts"
-import { DiagnosticError } from "hamur/server/internal"
+import { DiagnosticError } from "hamur/kit"
 import { HAMUR_E6502 } from "hamur/diagnostics/test-utils/HAMUR_E6502"
 import { HAMUR_E6504 } from "hamur/diagnostics/test-utils/HAMUR_E6504"
 

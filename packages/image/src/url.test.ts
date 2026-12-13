@@ -322,7 +322,9 @@ test("every refusal of the url carries its code", () => {
   expect([
     codeOf(() => url(b, "/a.jpg", { quality: 101 })),
     codeOf(() => url(b, "/_https/a.jpg")),
-    codeOf(() => url(b, "/a.jpg", { format: "heic" as never })),
+    codeOf(() =>
+      createHamurProvider(SOURCES).getImage("/a.jpg", { modifiers: { format: "avif" }, baseURL: "/" } as never),
+    ),
     codeOf(() => url(b, "/a.jpg", { fit: "inside" })),
     codeOf(() => url(b, "/a.jpg", { width: 100, rotate: 45 as never })),
     codeOf(() => url(b, "/cms/../x.png")),

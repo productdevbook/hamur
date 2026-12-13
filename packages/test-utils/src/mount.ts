@@ -6,7 +6,7 @@ import {
   type TestPage,
 } from "hamur/test"
 import { componentMocks, firstValue, isRouteStub, mockComponentFile, mountServer } from "hamur/test/internal"
-import { DiagnosticError } from "hamur/server/internal"
+import { DiagnosticError } from "hamur/kit"
 import { HAMUR_E6501 } from "hamur/diagnostics/test-utils/HAMUR_E6501"
 import { HAMUR_E6502 } from "hamur/diagnostics/test-utils/HAMUR_E6502"
 import { HAMUR_E6503 } from "hamur/diagnostics/test-utils/HAMUR_E6503"

@@ -23,6 +23,7 @@ test("useContentPage on a data collection throws before any query", () => {
 })
 
 test("pageSource throws HAMUR_E5382 until a source is set", async () => {
+  // @ts-expect-error a query string gives the module a fresh state, which TypeScript cannot resolve
   const fresh = await import("../runtime/page-source.ts?unset")
   expect(() => fresh.pageSource()).toThrow(expect.objectContaining({ code: "HAMUR_E5382" }))
 })
