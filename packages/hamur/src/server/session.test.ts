@@ -163,14 +163,27 @@ test("cookie options override the defaults; name picks the cookie", async () => 
   expect(header).not.toContain("Secure")
 })
 
-test("a password under 32 characters throws", () => {
-  expect(() => useSession(event(), { password: "x".repeat(31) })).toThrow("at least 32 characters")
+test("a password under 32 characters throws, and the message does not hold the password", () => {
+  const secret = "short-secret-never-in-a-message"
+  let message = ""
+  try {
+    useSession(event(), { password: secret })
+  } catch (error) {
+    message = (error as Error).message
+  }
+  expect(message).toContain("HAMUR_E2429 useSession needs a password of at least 32 characters")
+  expect(message).not.toContain(secret)
+  expect(() => useSession(event(), { password: "x".repeat(31) })).toThrow(
+    "HAMUR_E2429 useSession needs a password of at least 32 characters",
+  )
   configureAppKey(undefined, { dev: false, warn: () => {} })
   expect(() => useSession(event(), {})).toThrow(
     "HAMUR_KEY is not set; run hamur create-key --env, or set it in the deployment",
   )
-  expect(() => useSession(event(), { password, maxAge: 0 })).toThrow("maxAge")
-  expect(() => useSession(event(), { password, maxAge: 0.5 })).toThrow("at least 1 second")
+  expect(() => useSession(event(), { password, maxAge: 0 })).toThrow(
+    "HAMUR_E2437 useSession maxAge must be at least 1 second",
+  )
+  expect(() => useSession(event(), { password, maxAge: 0.5 })).toThrow("HAMUR_E2437")
 })
 
 test("keys like __proto__ in data stay plain data", async () => {
@@ -182,7 +195,7 @@ test("keys like __proto__ in data stay plain data", async () => {
   const next = await useSession(event(`__Host-hamur-session=${cookieValue(e)}`), { password })
   expect(Object.getOwnPropertyDescriptor(next.data, "__proto__")?.value).toEqual({ admin: true })
   expect(({} as { admin?: unknown }).admin).toBeUndefined()
-  await expect(session.update("x" as never)).rejects.toThrow("takes an object")
+  await expect(session.update("x" as never)).rejects.toThrow("HAMUR_E2444 session.update takes an object")
 })
 
 test("data too large for two chunks throws instead of being dropped by the browser", async () => {
@@ -314,7 +327,9 @@ test("regenerate({ data }) replaces the data; a near-expiry planted cookie does 
   expect((await useSession(event(`__Host-hamur-session=${cookieValue(e)}`), { password, maxAge: 60 })).data).toEqual({
     user: "ada",
   })
-  await expect(session.regenerate({ data: "x" as never })).rejects.toThrow("must be an object")
+  await expect(session.regenerate({ data: "x" as never })).rejects.toThrow(
+    "HAMUR_E2445 session.regenerate data must be an object",
+  )
 })
 
 test("a write after the session expired mid-request deletes the cookie like clear", async () => {
@@ -432,11 +447,15 @@ test("a cookie sealed with a password that is no longer listed reads as a new em
 test("a list needs one to eight passwords of at least 32 characters", () => {
   const list = (count: number) =>
     Array.from({ length: count }, (_, i) => `${String(i).padStart(2, "0")}-${"p".repeat(40)}`)
-  expect(() => useSession(event(), { password: list(9) })).toThrow(TypeError)
-  expect(() => useSession(event(), { password: [] })).toThrow(TypeError)
+  expect(() => useSession(event(), { password: list(9) })).toThrow(expect.objectContaining({ code: "HAMUR_E2431" }))
+  expect(() => useSession(event(), { password: [] })).toThrow(expect.objectContaining({ code: "HAMUR_E2429" }))
   expect(() => useSession(event(), { password: [passwordA, "x".repeat(31)] })).toThrow("at least 32 characters")
-  expect(() => useSession(event(), { password: [passwordA, "x".repeat(31)] })).toThrow(TypeError)
-  expect(() => useSession(event(), { password: [passwordA, 5 as never] })).toThrow(TypeError)
+  expect(() => useSession(event(), { password: [passwordA, "x".repeat(31)] })).toThrow(
+    expect.objectContaining({ code: "HAMUR_E2429" }),
+  )
+  expect(() => useSession(event(), { password: [passwordA, 5 as never] })).toThrow(
+    expect.objectContaining({ code: "HAMUR_E2429" }),
+  )
   expect(useSession(event(), { password: list(8) })).toBeInstanceOf(Promise)
 })
 
@@ -469,16 +488,24 @@ test("PBKDF2 runs once per listed password per process", async () => {
 test("a sparse list, new Array(3) and an undefined entry are refused", () => {
   const sparse: string[] = []
   sparse[1] = passwordA
-  expect(() => useSession(event(), { password: sparse })).toThrow(TypeError)
-  expect(() => useSession(event(), { password: new Array(3) as string[] })).toThrow(TypeError)
-  expect(() => useSession(event(), { password: [undefined as never, passwordA] })).toThrow(TypeError)
+  expect(() => useSession(event(), { password: sparse })).toThrow(expect.objectContaining({ code: "HAMUR_E2429" }))
+  expect(() => useSession(event(), { password: new Array(3) as string[] })).toThrow(
+    expect.objectContaining({ code: "HAMUR_E2429" }),
+  )
+  expect(() => useSession(event(), { password: [undefined as never, passwordA] })).toThrow(
+    expect.objectContaining({ code: "HAMUR_E2429" }),
+  )
 })
 
 test("seal and unseal never use an empty or short key", async () => {
   const sparse: string[] = []
   sparse[1] = passwordA
-  await expect(seal({ a: 1 }, sparse, "__Host-hamur-session")).rejects.toThrow(TypeError)
-  await expect(seal({ a: 1 }, [""], "__Host-hamur-session")).rejects.toThrow(TypeError)
+  await expect(seal({ a: 1 }, sparse, "__Host-hamur-session")).rejects.toThrow(
+    expect.objectContaining({ code: "HAMUR_E2430" }),
+  )
+  await expect(seal({ a: 1 }, [""], "__Host-hamur-session")).rejects.toThrow(
+    expect.objectContaining({ code: "HAMUR_E2430" }),
+  )
   const sealed = await seal({ a: 1 }, passwordA, "__Host-hamur-session")
   expect(await unseal(sealed, "", "__Host-hamur-session")).toBeUndefined()
   expect(await unseal(sealed, sparse, "__Host-hamur-session")).toBeUndefined()
@@ -824,14 +851,14 @@ test("a write after the answer throws; storage needs maxAge and a mounted store"
   await flushSessions(e)
   await expect(session.update({ late: true })).rejects.toThrow("session.update after the response started")
   expect(() => useSession(event(), { password, storage: STORE })).toThrow(
-    new TypeError("useSession with storage needs maxAge or idleTimeout; a stored session without one is never removed"),
+    "HAMUR_E2441 useSession with storage needs maxAge or idleTimeout; a stored session without one is never removed",
   )
   expect(() => useSession(event(), { password, maxAge: 60, storage: "nowhere" })).toThrow(
-    'useSession storage "nowhere" is not mounted',
+    'HAMUR_E2442 useSession storage "nowhere" is not mounted',
   )
   noDefaultStorage("nowhere", "set storage.session (the vercel preset has no default)")
   expect(() => useSession(event(), { password, maxAge: 60, storage: "nowhere" })).toThrow(
-    'useSession storage "nowhere" is not mounted; set storage.session (the vercel preset has no default)',
+    'HAMUR_E2442 useSession storage "nowhere" is not mounted; set storage.session (the vercel preset has no default)',
   )
   defaultStorage("nowhere", () => memoryDriver())
   expect(() => useSession(event(), { password, maxAge: 60, storage: "nowhere" })).not.toThrow()
@@ -1250,7 +1277,7 @@ describe("idle timeout", () => {
   test("idleTimeout must be a whole number of at least 1 second, and the options must agree within a request", () => {
     for (const bad of [0, 0.5, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "60" as never]) {
       expect(() => useSession(event(), { password, idleTimeout: bad })).toThrow(
-        new TypeError("useSession idleTimeout must be at least 1 second"),
+        "HAMUR_E2438 useSession idleTimeout must be at least 1 second",
       )
     }
     expect(() => useSession(event(), { password, idleTimeout: 1 })).not.toThrow()
@@ -1357,7 +1384,7 @@ describe("header sessions", () => {
   test("the header name must be a header token", () => {
     for (const bad of ["", "two words", "colon:", "line\nbreak", "é", 7 as never]) {
       expect(() => useSession(withHeader(), { password, header: bad })).toThrow(
-        new TypeError("useSession header must be a header name"),
+        "HAMUR_E2439 useSession header must be a header name",
       )
     }
     const e = withHeader()
@@ -1413,9 +1440,7 @@ describe("header sessions", () => {
     ]
     for (const bad of reserved) {
       expect(() => useSession(withHeader(), { password, header: bad })).toThrow(
-        new TypeError(
-          `useSession header "${bad.toLowerCase()}" is reserved; use a name of your own such as "x-hamur-session"`,
-        ),
+        `HAMUR_E2440 useSession header "${bad.toLowerCase()}" is reserved; use a name of your own such as "x-hamur-session"`,
       )
     }
     for (const fine of ["x-hamur-session", "x-auth", "session", "X-Token", "contents"])
@@ -2049,14 +2074,12 @@ describe("flash values", () => {
         store()
         const e = event()
         const session = await useSession(e, options)
-        await expect(session.flash(1 as never, "x")).rejects.toThrow(
-          new TypeError("session.flash key must be a string"),
-        )
+        await expect(session.flash(1 as never, "x")).rejects.toThrow("HAMUR_E2435 session.flash key must be a string")
         await expect(session.consumeFlash(Symbol("k") as never)).rejects.toThrow(
-          new TypeError("session.consumeFlash key must be a string"),
+          "HAMUR_E2435 session.consumeFlash key must be a string",
         )
         await expect(session.flash("k", undefined as never)).rejects.toThrow(
-          new TypeError("session.flash needs a value; undefined cannot be stored"),
+          "HAMUR_E2436 session.flash needs a value; undefined cannot be stored",
         )
         expect(await session.consumeFlash("k")).toBeUndefined()
         await flushSessions(e)
@@ -2419,15 +2442,13 @@ describe("the default session cookie is __Host-hamur-session", () => {
     const e = event()
     useSession(e, { password })
     expect(() => useSession(e, { password, cookie: { secure: false } })).toThrow(
-      new TypeError(
-        'useSession was already called for the cookie "__Host-hamur-session" in this request with other options',
-      ),
+      'HAMUR_E2443 useSession was already called for the cookie "__Host-hamur-session" in this request with other options',
     )
     expect(() => useSession(e, { password, cookie: { path: "/" } })).not.toThrow()
     const plain = event()
     useSession(plain, { password, cookie: { domain: ".example.com" } })
     expect(() => useSession(plain, { password })).toThrow(
-      new TypeError('useSession was already called for the cookie "hamur-session" in this request with other options'),
+      'HAMUR_E2443 useSession was already called for the cookie "hamur-session" in this request with other options',
     )
     const named = event()
     useSession(named, { password })

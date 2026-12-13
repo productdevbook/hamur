@@ -187,14 +187,14 @@ describe("setCookie signed and getSignedCookie", () => {
   })
 
   test("secrets: at least 32 characters, at most 8, strings only", async () => {
-    const short = new TypeError("signed cookie needs a secret of at least 32 characters")
+    const short = "HAMUR_E2434 signed cookie needs a secret of at least 32 characters"
     for (const signed of ["short", [], [secret, "short"], [1 as never], 7 as never, false as never, ""]) {
       expect(() => setCookie(request(), "sid", "v", { signed })).toThrow(short)
       await expect(read("", "sid", signed as never)).rejects.toThrow(short)
     }
     const nine = Array.from({ length: 9 }, (_, i) => `${i}${secret}`)
     expect(() => setCookie(request(), "sid", "v", { signed: nine })).toThrow(
-      new TypeError("signed cookie takes at most 8 secrets"),
+      "HAMUR_E2433 signed cookie takes at most 8 secrets",
     )
     expect(await read(await issue("sid", "ada", nine.slice(0, 8)), "sid", nine.slice(0, 8))).toBe("ada")
   })

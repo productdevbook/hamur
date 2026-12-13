@@ -1,10 +1,13 @@
-import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { diagnostic, DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2400 } from "../../shared/diagnostics/server/HAMUR_E2400.ts"
+import { HAMUR_E2401 } from "../../shared/diagnostics/server/HAMUR_E2401.ts"
+import { HAMUR_E2402 } from "../../shared/diagnostics/server/HAMUR_E2402.ts"
 import { HAMUR_W2008 } from "../../shared/diagnostics/server/HAMUR_W2008.ts"
 import { toBase64Url } from "./base64url.ts"
 
 const MAX_KEYS = 8
 const KEY_BYTES = 32
-export const APP_KEY_NOT_SET = "HAMUR_KEY is not set; run hamur create-key --env, or set it in the deployment"
+export const APP_KEY_NOT_SET = HAMUR_E2402.message
 
 /** The variable `hamur dev` hands its runner: one key for the whole `hamur dev`, used where `HAMUR_KEY` is unset. */
 export const DEV_KEY_ENV = "HAMUR_DEV_KEY"
@@ -30,8 +33,8 @@ function decode(entry: string): Uint8Array | undefined {
 export function parseAppKey(value: string): string[] {
   const entries = value.split(",")
   const parsed = entries.map(decode)
-  if (parsed.some((bytes) => bytes === undefined)) throw new Error("HAMUR_KEY must be 32 bytes of base64")
-  if (entries.length > MAX_KEYS) throw new Error(`HAMUR_KEY holds at most ${MAX_KEYS} keys`)
+  if (parsed.some((bytes) => bytes === undefined)) throw new DiagnosticError(HAMUR_E2400, {})
+  if (entries.length > MAX_KEYS) throw new DiagnosticError(HAMUR_E2401, { max: MAX_KEYS })
   return parsed.map((bytes) => toBase64Url(bytes!))
 }
 
@@ -65,7 +68,7 @@ export function configureAppKey(
 
 /** The app key's entries as the secrets for the master key; throws when the server has none. */
 export function useAppKey(): readonly string[] {
-  if (!keys) throw new Error(APP_KEY_NOT_SET)
+  if (!keys) throw new DiagnosticError(HAMUR_E2402, {})
   if (pendingWarning) {
     const warn = pendingWarning
     pendingWarning = undefined

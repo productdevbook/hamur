@@ -92,6 +92,58 @@ import { HAMUR_E2164 } from "./server/HAMUR_E2164.ts"
 import { HAMUR_E2165 } from "./server/HAMUR_E2165.ts"
 import { HAMUR_E2166 } from "./server/HAMUR_E2166.ts"
 import { HAMUR_E2169 } from "./server/HAMUR_E2169.ts"
+import { HAMUR_E2400 } from "./server/HAMUR_E2400.ts"
+import { HAMUR_E2401 } from "./server/HAMUR_E2401.ts"
+import { HAMUR_E2402 } from "./server/HAMUR_E2402.ts"
+import { HAMUR_E2403 } from "./server/HAMUR_E2403.ts"
+import { HAMUR_E2404 } from "./server/HAMUR_E2404.ts"
+import { HAMUR_E2405 } from "./server/HAMUR_E2405.ts"
+import { HAMUR_E2406 } from "./server/HAMUR_E2406.ts"
+import { HAMUR_E2407 } from "./server/HAMUR_E2407.ts"
+import { HAMUR_E2408 } from "./server/HAMUR_E2408.ts"
+import { HAMUR_E2409 } from "./server/HAMUR_E2409.ts"
+import { HAMUR_E2410 } from "./server/HAMUR_E2410.ts"
+import { HAMUR_E2411 } from "./server/HAMUR_E2411.ts"
+import { HAMUR_E2412 } from "./server/HAMUR_E2412.ts"
+import { HAMUR_E2413 } from "./server/HAMUR_E2413.ts"
+import { HAMUR_E2414 } from "./server/HAMUR_E2414.ts"
+import { HAMUR_E2415 } from "./server/HAMUR_E2415.ts"
+import { HAMUR_E2416 } from "./server/HAMUR_E2416.ts"
+import { HAMUR_E2417 } from "./server/HAMUR_E2417.ts"
+import { HAMUR_E2418 } from "./server/HAMUR_E2418.ts"
+import { HAMUR_E2419 } from "./server/HAMUR_E2419.ts"
+import { HAMUR_E2420 } from "./server/HAMUR_E2420.ts"
+import { HAMUR_E2421 } from "./server/HAMUR_E2421.ts"
+import { HAMUR_E2422 } from "./server/HAMUR_E2422.ts"
+import { HAMUR_E2423 } from "./server/HAMUR_E2423.ts"
+import { HAMUR_E2424 } from "./server/HAMUR_E2424.ts"
+import { HAMUR_E2425 } from "./server/HAMUR_E2425.ts"
+import { HAMUR_E2426 } from "./server/HAMUR_E2426.ts"
+import { HAMUR_E2427 } from "./server/HAMUR_E2427.ts"
+import { HAMUR_E2428 } from "./server/HAMUR_E2428.ts"
+import { HAMUR_E2429 } from "./server/HAMUR_E2429.ts"
+import { HAMUR_E2430 } from "./server/HAMUR_E2430.ts"
+import { HAMUR_E2431 } from "./server/HAMUR_E2431.ts"
+import { HAMUR_E2432 } from "./server/HAMUR_E2432.ts"
+import { HAMUR_E2433 } from "./server/HAMUR_E2433.ts"
+import { HAMUR_E2434 } from "./server/HAMUR_E2434.ts"
+import { HAMUR_E2435 } from "./server/HAMUR_E2435.ts"
+import { HAMUR_E2436 } from "./server/HAMUR_E2436.ts"
+import { HAMUR_E2437 } from "./server/HAMUR_E2437.ts"
+import { HAMUR_E2438 } from "./server/HAMUR_E2438.ts"
+import { HAMUR_E2439 } from "./server/HAMUR_E2439.ts"
+import { HAMUR_E2440 } from "./server/HAMUR_E2440.ts"
+import { HAMUR_E2441 } from "./server/HAMUR_E2441.ts"
+import { HAMUR_E2442 } from "./server/HAMUR_E2442.ts"
+import { HAMUR_E2443 } from "./server/HAMUR_E2443.ts"
+import { HAMUR_E2444 } from "./server/HAMUR_E2444.ts"
+import { HAMUR_E2445 } from "./server/HAMUR_E2445.ts"
+import { HAMUR_E2446 } from "./server/HAMUR_E2446.ts"
+import { HAMUR_E2447 } from "./server/HAMUR_E2447.ts"
+import { HAMUR_E2448 } from "./server/HAMUR_E2448.ts"
+import { HAMUR_E2449 } from "./server/HAMUR_E2449.ts"
+import { HAMUR_E2450 } from "./server/HAMUR_E2450.ts"
+import { HAMUR_E2451 } from "./server/HAMUR_E2451.ts"
 
 export {
   HAMUR_E2004,
@@ -187,6 +239,58 @@ export {
   HAMUR_E2165,
   HAMUR_E2166,
   HAMUR_E2169,
+  HAMUR_E2400,
+  HAMUR_E2401,
+  HAMUR_E2402,
+  HAMUR_E2403,
+  HAMUR_E2404,
+  HAMUR_E2405,
+  HAMUR_E2406,
+  HAMUR_E2407,
+  HAMUR_E2408,
+  HAMUR_E2409,
+  HAMUR_E2410,
+  HAMUR_E2411,
+  HAMUR_E2412,
+  HAMUR_E2413,
+  HAMUR_E2414,
+  HAMUR_E2415,
+  HAMUR_E2416,
+  HAMUR_E2417,
+  HAMUR_E2418,
+  HAMUR_E2419,
+  HAMUR_E2420,
+  HAMUR_E2421,
+  HAMUR_E2422,
+  HAMUR_E2423,
+  HAMUR_E2424,
+  HAMUR_E2425,
+  HAMUR_E2426,
+  HAMUR_E2427,
+  HAMUR_E2428,
+  HAMUR_E2429,
+  HAMUR_E2430,
+  HAMUR_E2431,
+  HAMUR_E2432,
+  HAMUR_E2433,
+  HAMUR_E2434,
+  HAMUR_E2435,
+  HAMUR_E2436,
+  HAMUR_E2437,
+  HAMUR_E2438,
+  HAMUR_E2439,
+  HAMUR_E2440,
+  HAMUR_E2441,
+  HAMUR_E2442,
+  HAMUR_E2443,
+  HAMUR_E2444,
+  HAMUR_E2445,
+  HAMUR_E2446,
+  HAMUR_E2447,
+  HAMUR_E2448,
+  HAMUR_E2449,
+  HAMUR_E2450,
+  HAMUR_E2451,
 }
 
 export const DIAGNOSTICS = {
@@ -1301,5 +1405,325 @@ export const DIAGNOSTICS = {
     cause:
       "The target of a redirect or a proxy route rule has `**` directly after the host, so the request's own path could extend the host and send it elsewhere.",
     fix: "Put a `/` before `**`.",
+  },
+  HAMUR_E2400: {
+    title: "HAMUR_KEY is not 32 bytes of base64",
+    message: HAMUR_E2400,
+    cause:
+      "An entry of `HAMUR_KEY`, or of `HAMUR_DEV_KEY`, is not base64 or base64url text of 32 bytes. The message never shows the value.",
+    fix: "Make a key with `hamur create-key` and set it as `HAMUR_KEY`.",
+  },
+  HAMUR_E2401: {
+    title: "HAMUR_KEY holds more keys than the limit",
+    message: HAMUR_E2401,
+    cause: "`HAMUR_KEY` lists more comma-separated keys than the limit.",
+    fix: "Keep the current key and the keys still needed to open older values, and remove the rest.",
+  },
+  HAMUR_E2402: {
+    title: "A call needs the app key and HAMUR_KEY is not set",
+    message: HAMUR_E2402,
+    cause: "A call that needs the app key ran where `HAMUR_KEY` is not set: a built server, or a production prerender.",
+    fix: "Run `hamur create-key --env`, or set `HAMUR_KEY` in the deployment.",
+  },
+  HAMUR_E2403: {
+    title: "A basic auth realm is not a valid quoted string",
+    message: HAMUR_E2403,
+    cause:
+      "The `realm` option of `requireBasicAuth` or `basicAuth` is not a string, or holds a character a quoted header value cannot carry.",
+    fix: 'Give a `realm` of printable Latin-1 characters without `"` or `\\`.',
+  },
+  HAMUR_E2404: {
+    title: "The verify option of an auth check is not a function",
+    message: HAMUR_E2404,
+    cause: "The `verify` option of `requireBasicAuth`, `basicAuth` or `requireBearerToken` is not a function.",
+    fix: "Give `verify` a function, or use the credentials option.",
+  },
+  HAMUR_E2405: {
+    title: "An auth check is given credentials and verify",
+    message: HAMUR_E2405,
+    cause:
+      "The options of `requireBasicAuth`, `basicAuth` or `requireBearerToken` hold both the credentials and `verify`.",
+    fix: "Keep one of the two.",
+  },
+  HAMUR_E2406: {
+    title: "An auth check is given neither credentials nor verify",
+    message: HAMUR_E2406,
+    cause:
+      "The options of `requireBasicAuth`, `basicAuth` or `requireBearerToken` hold neither the credentials nor `verify`, or the credentials are empty.",
+    fix: "Give the credentials, not empty, or a `verify` function.",
+  },
+  HAMUR_E2407: {
+    title: "A basic auth username contains a colon",
+    message: HAMUR_E2407,
+    cause:
+      "The `username` of `requireBasicAuth` or `basicAuth` holds a `:`, which the header cannot tell from the end of the name.",
+    fix: "Use a username without `:`.",
+  },
+  HAMUR_E2408: {
+    title: "A bearer token is empty",
+    message: HAMUR_E2408,
+    cause: "A `token` of `requireBearerToken` is an empty string.",
+    fix: "Give a token of at least one character.",
+  },
+  HAMUR_E2409: {
+    title: "jwksUri is not an https URL",
+    message: HAMUR_E2409,
+    cause: "The `jwksUri` of a JWT key set is not a URL, or is not https; `http` is allowed for a local host only.",
+    fix: "Give an `https:` URL.",
+  },
+  HAMUR_E2410: {
+    title: "cacheTtl is not a positive number",
+    message: HAMUR_E2410,
+    cause: "The `cacheTtl` of a JWT key set is not a finite number above zero.",
+    fix: "Give a number of seconds above zero.",
+  },
+  HAMUR_E2411: {
+    title: "A JWT algorithm is not supported",
+    message: HAMUR_E2411,
+    cause: "`signJWT` or `verifyJWT` is given an `alg` that is not one of the supported algorithms, such as `none`.",
+    fix: "Use one of the algorithms the JWT page lists.",
+  },
+  HAMUR_E2412: {
+    title: "A JWK lacks a member the algorithm needs",
+    message: HAMUR_E2412,
+    cause: "A JsonWebKey of an `oct` or RSA key has no `k` or `n`, or it is not base64url.",
+    fix: "Give the JWK its `k` or `n` as base64url.",
+  },
+  HAMUR_E2413: {
+    title: "A JWT key lacks the usage of the call",
+    message: HAMUR_E2413,
+    cause: "A `CryptoKey` given to `signJWT` or `verifyJWT` was not made for signing or verifying.",
+    fix: "Import the key with the `sign` usage for `signJWT` and `verify` for `verifyJWT`.",
+  },
+  HAMUR_E2414: {
+    title: "A JWT key is a PEM string",
+    message: HAMUR_E2414,
+    cause:
+      "A string key that starts with `-----BEGIN` is given to `signJWT` or `verifyJWT`, which read a string as an HMAC secret.",
+    fix: "Import the PEM key as a `CryptoKey`, or give it as a JsonWebKey.",
+  },
+  HAMUR_E2415: {
+    title: "A JWT key is of a type the calls do not take",
+    message: HAMUR_E2415,
+    cause: "The key given to `signJWT` or `verifyJWT` is not a `CryptoKey`, a JsonWebKey, a string or bytes.",
+    fix: "Give one of the key forms the message lists.",
+  },
+  HAMUR_E2416: {
+    title: "A JWK given to signJWT has no private part",
+    message: HAMUR_E2416,
+    cause: "The JsonWebKey given to `signJWT` for an RSA or EC key is a public key.",
+    fix: "Give the private JWK, with `d`.",
+  },
+  HAMUR_E2417: {
+    title: "A JWK cannot be imported",
+    message: HAMUR_E2417,
+    cause: "The runtime refused to import the JsonWebKey for the algorithm; `reason` is its message.",
+    fix: "Give a well-formed JWK of the type the algorithm needs.",
+  },
+  HAMUR_E2418: {
+    title: "A JWT option is not a finite number of seconds",
+    message: HAMUR_E2418,
+    cause: "`expiresIn` or `notBefore` of `signJWT` is not a finite number.",
+    fix: "Give a number of seconds.",
+  },
+  HAMUR_E2419: {
+    title: "signJWT is not given a payload object",
+    message: HAMUR_E2419,
+    cause: "The payload given to `signJWT` is not an object.",
+    fix: "Give an object of claims.",
+  },
+  HAMUR_E2420: {
+    title: "A JWT claim is set in the payload and as an option",
+    message: HAMUR_E2420,
+    cause: "`signJWT` is given a claim in the payload and the option that sets the same claim.",
+    fix: "Set the claim in one place.",
+  },
+  HAMUR_E2421: {
+    title: "A JWT key does not fit the algorithm",
+    message: HAMUR_E2421,
+    cause: "The key given to `signJWT` is of another type than the algorithm needs.",
+    fix: "Give a key of the type of `alg`.",
+  },
+  HAMUR_E2422: {
+    title: "verifyJWT is not given algorithms",
+    message: HAMUR_E2422,
+    cause: "`verifyJWT` is called without `options.algorithms`, or with an empty list.",
+    fix: "Give the algorithms to accept; never take the one the token names.",
+  },
+  HAMUR_E2423: {
+    title: "A verifyJWT time option is not a number of seconds",
+    message: HAMUR_E2423,
+    cause: "`clockTolerance` or `maxAge` of `verifyJWT` is not a finite number of zero or more.",
+    fix: "Give a number of seconds of zero or more.",
+  },
+  HAMUR_E2424: {
+    title: "A seal purpose is not visible ASCII",
+    message: HAMUR_E2424,
+    cause:
+      "The `purpose` of a seal call is empty, longer than 128 characters or holds a character that is not visible ASCII.",
+    fix: "Give a purpose of 1 to 128 visible ASCII characters.",
+  },
+  HAMUR_E2425: {
+    title: "A seal purpose is reserved for Hamur",
+    message: HAMUR_E2425,
+    cause: "The `purpose` of `seal` or `unseal` starts with `hamur-`, which Hamur's own sealed values use.",
+    fix: "Use a purpose of your own.",
+  },
+  HAMUR_E2426: {
+    title: "sealFor is not given a hamur purpose",
+    message: HAMUR_E2426,
+    cause: "`sealFor` or `unsealFor` is called without a `purpose`, or with one that is not a string.",
+    fix: "Give a purpose that starts with `hamur-`.",
+  },
+  HAMUR_E2427: {
+    title: "sealFor is given a purpose that is not Hamur's",
+    message: HAMUR_E2427,
+    cause: "The `purpose` of `sealFor` or `unsealFor` does not start with `hamur-`, or is the default purpose.",
+    fix: "Use `seal` and `unseal` for the app's own values.",
+  },
+  HAMUR_E2428: {
+    title: "A ttl is not a positive integer of seconds",
+    message: HAMUR_E2428,
+    cause:
+      "The `ttl` of `seal` or `signURL` is not a positive integer, or reaches past the last date a timestamp holds.",
+    fix: "Give a whole number of seconds above zero.",
+  },
+  HAMUR_E2429: {
+    title: "A password is shorter than the limit",
+    message: HAMUR_E2429,
+    cause: "The password of `seal` or `useSession` is missing, is not a string, or is shorter than the limit.",
+    fix: "Give a password of at least the length the message names, or leave it out to use `HAMUR_KEY`.",
+  },
+  HAMUR_E2430: {
+    title: "A session password is shorter than the limit",
+    message: HAMUR_E2430,
+    cause: "The password given to the session `seal` is missing, is not a string, or is shorter than the limit.",
+    fix: "Give a password of at least the length the message names.",
+  },
+  HAMUR_E2431: {
+    title: "More passwords than the limit",
+    message: HAMUR_E2431,
+    cause: "The password list of `seal` or `useSession` is longer than the limit.",
+    fix: "Keep the current password and the ones still needed to open older values.",
+  },
+  HAMUR_E2432: {
+    title: "A sealed value is too large",
+    message: HAMUR_E2432,
+    cause: "The value given to `seal` would be longer than 1 MiB sealed.",
+    fix: "Seal less data, and keep the rest in a store.",
+  },
+  HAMUR_E2433: {
+    title: "More cookie secrets than the limit",
+    message: HAMUR_E2433,
+    cause: "The `secret` list of a signed cookie is longer than the limit.",
+    fix: "Keep the current secret and the ones still needed to read older cookies.",
+  },
+  HAMUR_E2434: {
+    title: "A cookie secret is shorter than the limit",
+    message: HAMUR_E2434,
+    cause: "The `secret` of a signed cookie is missing, is not a string, or is shorter than the limit.",
+    fix: "Give a secret of at least the length the message names, or leave it out to use `HAMUR_KEY`.",
+  },
+  HAMUR_E2435: {
+    title: "A session flash key is not a string",
+    message: HAMUR_E2435,
+    cause: "A `session.flash` call is given a key that is not a string.",
+    fix: "Give a string key.",
+  },
+  HAMUR_E2436: {
+    title: "A session flash value is undefined",
+    message: HAMUR_E2436,
+    cause: "`session.flash` is called with `undefined`, which the payload cannot hold.",
+    fix: "Give a value, or leave the call out.",
+  },
+  HAMUR_E2437: {
+    title: "A session maxAge is below one second",
+    message: HAMUR_E2437,
+    cause: "The `maxAge` of `useSession` is not a finite number of 1 or more.",
+    fix: "Give a number of seconds of 1 or more.",
+  },
+  HAMUR_E2438: {
+    title: "A session idleTimeout is below one second",
+    message: HAMUR_E2438,
+    cause: "The `idleTimeout` of `useSession` is not an integer of 1 or more.",
+    fix: "Give a whole number of seconds of 1 or more.",
+  },
+  HAMUR_E2439: {
+    title: "A session header is not a header name",
+    message: HAMUR_E2439,
+    cause: "The `header` option of `useSession` is not a valid header name.",
+    fix: "Give a name of letters, digits and `-`.",
+  },
+  HAMUR_E2440: {
+    title: "A session header name is reserved",
+    message: HAMUR_E2440,
+    cause: "The `header` option of `useSession` names a header the server uses itself.",
+    fix: "Use a name of your own, such as `x-hamur-session`.",
+  },
+  HAMUR_E2441: {
+    title: "A stored session has no expiry",
+    message: HAMUR_E2441,
+    cause: "`useSession` is given `storage` and neither `maxAge` nor `idleTimeout`.",
+    fix: "Give one of them.",
+  },
+  HAMUR_E2442: {
+    title: "A session storage is not mounted",
+    message: HAMUR_E2442,
+    cause: "The `storage` option of `useSession` names a storage that no mount provides.",
+    fix: "Mount the storage as the message says, or name one that is mounted.",
+  },
+  HAMUR_E2443: {
+    title: "useSession is called twice with other options",
+    message: HAMUR_E2443,
+    cause: "`useSession` ran twice in one request for one cookie with different options.",
+    fix: "Call it with the same options, or give each session its own `name`.",
+  },
+  HAMUR_E2444: {
+    title: "session.update is not given an object",
+    message: HAMUR_E2444,
+    cause: "`session.update` is called with something that is not an object, or with an array.",
+    fix: "Give an object of the keys to change.",
+  },
+  HAMUR_E2445: {
+    title: "session.regenerate is not given an object",
+    message: HAMUR_E2445,
+    cause: "The `data` option of `session.regenerate` is not an object, or is an array.",
+    fix: "Give an object.",
+  },
+  HAMUR_E2446: {
+    title: "A chunked cookie is signed",
+    message: HAMUR_E2446,
+    cause: "`setChunkedCookie` is given the `signed` option.",
+    fix: "Leave `signed` out; seal the value first with `seal`.",
+  },
+  HAMUR_E2447: {
+    title: "An access token needs the request context",
+    message: HAMUR_E2447,
+    cause: "A call that runs as one caller ran where Hamur keeps no request context.",
+    fix: "Set `server.asyncContext: true` in `hamur.config.ts`, and on cloudflare the `nodejs_compat` compatibility flag.",
+  },
+  HAMUR_E2448: {
+    title: "Password hashing needs a server",
+    message: HAMUR_E2448,
+    cause: "`hashPassword` or `verifyPassword` ran in a build whose preset has no server.",
+    fix: "Use a preset with a server.",
+  },
+  HAMUR_E2449: {
+    title: "An argon2id hash is used off the bun preset",
+    message: HAMUR_E2449,
+    cause: "`server.passwordHash` is `argon2id`, or a stored hash is argon2id, and the preset is not bun.",
+    fix: "Use the bun preset, or `pbkdf2-sha256`.",
+  },
+  HAMUR_E2450: {
+    title: "signURL is not given an app path",
+    message: HAMUR_E2450,
+    cause: "The path given to `signURL` does not start with `/`, or is a URL of another origin.",
+    fix: "Give a path of the app that starts with `/`.",
+  },
+  HAMUR_E2451: {
+    title: "taint is given a short string",
+    message: HAMUR_E2451,
+    cause: "`taint` is given a string of fewer than 8 characters, which would match too much.",
+    fix: "Taint a longer string, or an object.",
   },
 } as const satisfies Record<string, DiagnosticRow>

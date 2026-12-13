@@ -1,3 +1,7 @@
+import { createError } from "../../app/error.ts"
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2448 } from "../../shared/diagnostics/server/HAMUR_E2448.ts"
+import { HAMUR_E2449 } from "../../shared/diagnostics/server/HAMUR_E2449.ts"
 import { decodePhcB64, encodePhcB64 } from "../crypto/phc.ts"
 import { timingSafeEqual } from "../crypto/timing-safe-equal.ts"
 import { useLogger } from "../event.ts"
@@ -27,8 +31,6 @@ export interface PasswordBackend {
 const MAX_BYTES = 4096
 const SALT_BYTES = 16
 const KEY_BYTES = 32
-const NO_SERVER = "hashPassword and verifyPassword need a server; the static preset has none"
-const ARGON2_ELSEWHERE = "argon2id hashes verify only on the bun preset"
 
 const PBKDF2 = /^\$pbkdf2-sha256\$i=([1-9]\d{0,7})\$([A-Za-z0-9+/]+)\$([A-Za-z0-9+/]+)$/
 const SCRYPT = /^\$scrypt\$n=([1-9]\d{0,6}),r=([1-9]\d{0,2}),p=([1-9]\d{0,2})\$([A-Za-z0-9+/]+)\$([A-Za-z0-9+/]+)$/
@@ -52,7 +54,7 @@ export function configurePasswordHash(next: PasswordHashConfig, given: PasswordB
 }
 
 function computes(): PasswordBackend {
-  if (!backend) throw new Error(NO_SERVER)
+  if (!backend) throw new DiagnosticError(HAMUR_E2448, {})
   return backend
 }
 
@@ -126,13 +128,14 @@ function unreadable(text: unknown): false {
 
 /** The PHC string of `password` (NFC, UTF-8) under `server.passwordHash`: PBKDF2-SHA-256 by default, argon2id on bun when configured. */
 export async function hashPassword(password: string): Promise<string> {
-  if (typeof password !== "string" || password === "") throw new TypeError("hashPassword needs a non-empty password")
+  if (typeof password !== "string" || password === "")
+    throw createError({ status: 400, message: "hashPassword needs a non-empty password" })
   const normalized = password.normalize("NFC")
   const bytes = encoder.encode(normalized)
-  if (bytes.length > MAX_BYTES) throw new TypeError("hashPassword takes at most 4096 bytes")
+  if (bytes.length > MAX_BYTES) throw createError({ status: 400, message: "hashPassword takes at most 4096 bytes" })
   const impl = computes()
   if (config.algorithm === "argon2id") {
-    if (!impl.argon2id) throw new Error(ARGON2_ELSEWHERE)
+    if (!impl.argon2id) throw new DiagnosticError(HAMUR_E2449, {})
     return impl.argon2id.hash(normalized)
   }
   const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES))
@@ -145,7 +148,7 @@ export async function verifyPassword(hash: string, password: string): Promise<bo
   const impl = computes()
   if (typeof hash !== "string") return unreadable(hash)
   if (hash.startsWith("$argon2id$")) {
-    if (!impl.argon2id) throw new Error(ARGON2_ELSEWHERE)
+    if (!impl.argon2id) throw new DiagnosticError(HAMUR_E2449, {})
     if (!readArgon2id(hash)) return unreadable(hash)
     if (!passwordBytes(password, true)) return false
     try {

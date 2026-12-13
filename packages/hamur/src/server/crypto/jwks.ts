@@ -1,3 +1,6 @@
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2409 } from "../../shared/diagnostics/server/HAMUR_E2409.ts"
+import { HAMUR_E2410 } from "../../shared/diagnostics/server/HAMUR_E2410.ts"
 import { perOwner } from "../in-flight.ts"
 import { useStorage } from "../storage/index.ts"
 import { byKid, JWTError, jwkFits, keyFor, type JWK, type JWTAlgorithm } from "./jws.ts"
@@ -54,10 +57,9 @@ export function jwksSource(options: JWKSOptions): { uri: string; ttl: number } {
     url = new URL(options.jwksUri)
   } catch {}
   if (!url || !(url.protocol === "https:" || (url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname))))
-    throw new TypeError("jwksUri must be an https URL")
+    throw new DiagnosticError(HAMUR_E2409, {})
   const ttl = options.cacheTtl ?? 600
-  if (typeof ttl !== "number" || !(ttl > 0) || !Number.isFinite(ttl))
-    throw new TypeError("cacheTtl must be a positive number of seconds")
+  if (typeof ttl !== "number" || !(ttl > 0) || !Number.isFinite(ttl)) throw new DiagnosticError(HAMUR_E2410, {})
   return { uri: url.href, ttl }
 }
 

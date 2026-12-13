@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2447 } from "../shared/diagnostics/server/HAMUR_E2447.ts"
 import { currentRequestContext, requestStore, type RequestStore } from "./context.ts"
 import type { HamurEvent } from "./event.ts"
 
@@ -57,10 +59,7 @@ function scope(context: Record<string, unknown>, key: string): void {
 /** Runs `fn` with `values` on `event.context`, seen by `fn` and what it calls in process and by nothing else on the request or its socket; a write to one of them stays with the call too. */
 export function withIdentity<R>(event: HamurEvent, values: Record<string, unknown>, fn: () => R): R {
   const context = currentRequestContext()
-  if (!context)
-    throw new Error(
-      "an access token needs the request context: server.asyncContext: true in hamur.config.ts, and on cloudflare the nodejs_compat compatibility flag",
-    )
+  if (!context) throw new DiagnosticError(HAMUR_E2447, {})
   for (const key of Object.keys(values)) scope(event.context, key)
   const identity: CallIdentity = { id: ++count, context: event.context, values }
   return context.run({ event, ...context.getStore(), identity }, fn)

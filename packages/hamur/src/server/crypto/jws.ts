@@ -1,3 +1,11 @@
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2411 } from "../../shared/diagnostics/server/HAMUR_E2411.ts"
+import { HAMUR_E2412 } from "../../shared/diagnostics/server/HAMUR_E2412.ts"
+import { HAMUR_E2413 } from "../../shared/diagnostics/server/HAMUR_E2413.ts"
+import { HAMUR_E2414 } from "../../shared/diagnostics/server/HAMUR_E2414.ts"
+import { HAMUR_E2415 } from "../../shared/diagnostics/server/HAMUR_E2415.ts"
+import { HAMUR_E2416 } from "../../shared/diagnostics/server/HAMUR_E2416.ts"
+import { HAMUR_E2417 } from "../../shared/diagnostics/server/HAMUR_E2417.ts"
 import { fromBase64Url, toBase64Url } from "./base64url.ts"
 
 export type JWTAlgorithm =
@@ -86,7 +94,7 @@ export const isJWTAlgorithm = (value: unknown): value is JWTAlgorithm =>
 /** `alg` checked as an option of `caller`: one of the algorithms above, never `none`. */
 export function algorithmOption(value: unknown, caller: string): JWTAlgorithm {
   if (isJWTAlgorithm(value)) return value
-  throw new TypeError(`${caller} does not support the algorithm ${JSON.stringify(value)}`)
+  throw new DiagnosticError(HAMUR_E2411, { caller, algorithm: String(JSON.stringify(value)) })
 }
 
 const IMPORT: Record<
@@ -185,11 +193,11 @@ function badExponent(alg: JWTAlgorithm): TypeError {
 function checkJwkSize(jwk: JsonWebKey, alg: JWTAlgorithm, s: Spec): void {
   if (s.family === "HS") {
     const k = bytesOf(jwk.k)
-    if (!k) throw new TypeError("JWT key: an oct JWK needs k in base64url")
+    if (!k) throw new DiagnosticError(HAMUR_E2412, { kind: "oct", member: "k" })
     if (k.length < s.size) throw secretTooShort(alg, s)
   } else if (s.family === "RS" || s.family === "PS") {
     const n = bytesOf(jwk.n)
-    if (!n) throw new TypeError("JWT key: an RSA JWK needs n in base64url")
+    if (!n) throw new DiagnosticError(HAMUR_E2412, { kind: "RSA", member: "n" })
     if (integerBits(n) < MIN_RSA_BITS) throw rsaTooSmall(alg)
     if (!isF4(bytesOf(jwk.e))) throw badExponent(alg)
   }
@@ -213,7 +221,7 @@ function cryptoKeyFits(key: CryptoKey, s: Spec): boolean {
 
 function checkCryptoKey(key: CryptoKey, alg: JWTAlgorithm, s: Spec, use: KeyUse): void {
   if (!key.usages.includes(use))
-    throw new TypeError(`JWT key: a ${use === "sign" ? "signJWT" : "verifyJWT"} key needs the "${use}" usage`)
+    throw new DiagnosticError(HAMUR_E2413, { caller: use === "sign" ? "signJWT" : "verifyJWT", use })
   if (s.family === "HS" && ((key.algorithm as HmacKeyAlgorithm).length ?? 0) < s.size * 8) throw secretTooShort(alg, s)
   if (s.family === "RS" || s.family === "PS") {
     const rsa = key.algorithm as RsaHashedKeyAlgorithm
@@ -225,14 +233,10 @@ function checkCryptoKey(key: CryptoKey, alg: JWTAlgorithm, s: Spec, use: KeyUse)
 /** What any key must be whatever the token's algorithm: a CryptoKey, a JWK object, or an HMAC secret that is not a PEM key. */
 export function checkKeyForm(key: unknown): asserts key is JWTKey {
   if (typeof key === "string") {
-    if (/^\s*-----BEGIN /.test(key))
-      throw new TypeError(
-        "JWT key: a string key is an HMAC secret; give a public or private key as a JsonWebKey or CryptoKey",
-      )
+    if (/^\s*-----BEGIN /.test(key)) throw new DiagnosticError(HAMUR_E2414, {})
     return
   }
-  if (typeof key !== "object" || key === null || Array.isArray(key))
-    throw new TypeError("JWT key must be a CryptoKey, a JsonWebKey, or an HMAC secret string or bytes")
+  if (typeof key !== "object" || key === null || Array.isArray(key)) throw new DiagnosticError(HAMUR_E2415, {})
 }
 
 function secretBytes(key: string | Uint8Array, alg: JWTAlgorithm, s: Spec): Uint8Array<ArrayBuffer> {
@@ -281,14 +285,13 @@ export async function keyFor(key: JWTKey, alg: JWTAlgorithm, use: KeyUse): Promi
   const jwk = key as JsonWebKey
   if (!jwkFits(jwk, alg, use)) return undefined
   checkJwkSize(jwk, alg, s)
-  if (use === "sign" && s.family !== "HS" && jwk.d === undefined)
-    throw new TypeError("signJWT needs a private key: the JWK has no d")
+  if (use === "sign" && s.family !== "HS" && jwk.d === undefined) throw new DiagnosticError(HAMUR_E2416, {})
   const own = material(jwk, s, use)
   return memo(`${alg}:${use}:jwk:${JSON.stringify(own)}`, async () => {
     try {
       return await crypto.subtle.importKey("jwk", own, IMPORT[s.family](s), false, [use])
     } catch (error) {
-      throw new TypeError(`JWT key: the ${jwk.kty} JWK could not be imported for ${alg}: ${(error as Error).message}`)
+      throw new DiagnosticError(HAMUR_E2417, { kty: String(jwk.kty), alg, reason: (error as Error).message })
     }
   })
 }

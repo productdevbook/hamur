@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2446 } from "../shared/diagnostics/server/HAMUR_E2446.ts"
 import { deleteCookie, setCookie } from "./cookie.ts"
 import { parseCookies, serializeCookie, type CookieOptions } from "../shared/cookie.ts"
 import type { HamurEvent } from "./event.ts"
@@ -40,7 +42,7 @@ function splitEncoded(encoded: string, capacity: number): string[] {
  */
 export function setChunkedCookie(event: HamurEvent, name: string, value: string, options?: CookieOptions): void {
   if (options && "signed" in options && (options as { signed?: unknown }).signed !== undefined)
-    throw new TypeError(`setChunkedCookie cannot sign cookie "${name}": signed cookies cannot be chunked`)
+    throw new DiagnosticError(HAMUR_E2446, { name })
   const encoded = encodeURIComponent(value)
   const tooBig = () =>
     new TypeError(`cookie "${name}" would need more than ${CHUNKED_LIMIT} bytes; keep the data in a session store`)

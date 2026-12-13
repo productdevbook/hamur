@@ -1,3 +1,18 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2429 } from "../shared/diagnostics/server/HAMUR_E2429.ts"
+import { HAMUR_E2430 } from "../shared/diagnostics/server/HAMUR_E2430.ts"
+import { HAMUR_E2431 } from "../shared/diagnostics/server/HAMUR_E2431.ts"
+import { HAMUR_E2435 } from "../shared/diagnostics/server/HAMUR_E2435.ts"
+import { HAMUR_E2436 } from "../shared/diagnostics/server/HAMUR_E2436.ts"
+import { HAMUR_E2437 } from "../shared/diagnostics/server/HAMUR_E2437.ts"
+import { HAMUR_E2438 } from "../shared/diagnostics/server/HAMUR_E2438.ts"
+import { HAMUR_E2439 } from "../shared/diagnostics/server/HAMUR_E2439.ts"
+import { HAMUR_E2440 } from "../shared/diagnostics/server/HAMUR_E2440.ts"
+import { HAMUR_E2441 } from "../shared/diagnostics/server/HAMUR_E2441.ts"
+import { HAMUR_E2442 } from "../shared/diagnostics/server/HAMUR_E2442.ts"
+import { HAMUR_E2443 } from "../shared/diagnostics/server/HAMUR_E2443.ts"
+import { HAMUR_E2444 } from "../shared/diagnostics/server/HAMUR_E2444.ts"
+import { HAMUR_E2445 } from "../shared/diagnostics/server/HAMUR_E2445.ts"
 import { deleteChunkedCookie, getChunkedCookie, setChunkedCookie } from "./chunked-cookie.ts"
 import { replaceSetCookie } from "./cookie.ts"
 import { serializeCookie, TOKEN, type CookieOptions } from "../shared/cookie.ts"
@@ -77,7 +92,7 @@ const validPasswords = (list: readonly unknown[]): boolean =>
 /** `1.<salt>.<iv>.<AES-GCM ciphertext and tag>`, base64url; the cookie name is the additional data. */
 export async function seal(value: unknown, password: string | readonly string[], name: string): Promise<string> {
   const list = typeof password === "string" ? [password] : Array.from(password)
-  if (!validPasswords(list)) throw new TypeError(`A session password must be at least ${MIN_PASSWORD} characters`)
+  if (!validPasswords(list)) throw new DiagnosticError(HAMUR_E2430, { min: MIN_PASSWORD })
   return sealText(JSON.stringify(value), list[0]!, VERSION, HKDF_INFO, encoder.encode(name))
 }
 
@@ -200,15 +215,13 @@ function openFlash(value: unknown): Flash {
   }
 }
 
-const FLASH_UNDEFINED = "session.flash needs a value; undefined cannot be stored"
-
 function checkFlashKey(method: string, key: unknown): asserts key is string {
-  if (typeof key !== "string") throw new TypeError(`session.${method} key must be a string`)
+  if (typeof key !== "string") throw new DiagnosticError(HAMUR_E2435, { method })
 }
 
 /** A value the serializer refuses throws at the call, naming `flash.<key>`, whichever kind of session it is. What is kept is the serialized copy, so later changes to the caller's object change nothing. */
 function copyFlashValue(key: string, value: unknown): unknown {
-  if (value === undefined) throw new TypeError(FLASH_UNDEFINED)
+  if (value === undefined) throw new DiagnosticError(HAMUR_E2436, {})
   return (parse(stringify(Object.fromEntries([[key, value]]), "flash")) as Flash)[key]
 }
 
@@ -463,28 +476,26 @@ export function useSession<
   const { password, maxAge, idleTimeout, storage } = options
   const given: unknown = password === undefined ? useAppKey() : typeof password === "string" ? [password] : password
   if (!Array.isArray(given) || given.length === 0)
-    throw new TypeError(`useSession needs a password of at least ${MIN_PASSWORD} characters`)
-  if (given.length > MAX_PASSWORDS) throw new TypeError(`useSession takes at most ${MAX_PASSWORDS} passwords`)
+    throw new DiagnosticError(HAMUR_E2429, { name: "useSession", min: MIN_PASSWORD })
+  if (given.length > MAX_PASSWORDS) throw new DiagnosticError(HAMUR_E2431, { name: "useSession", max: MAX_PASSWORDS })
   const list: string[] = Array.from(given as unknown[]) as string[]
-  if (!validPasswords(list)) throw new TypeError(`useSession needs a password of at least ${MIN_PASSWORD} characters`)
+  if (!validPasswords(list)) throw new DiagnosticError(HAMUR_E2429, { name: "useSession", min: MIN_PASSWORD })
   const listKey = JSON.stringify(list)
-  if (maxAge !== undefined && !(maxAge >= 1 && Number.isFinite(maxAge)))
-    throw new TypeError("useSession maxAge must be at least 1 second")
+  if (maxAge !== undefined && !(maxAge >= 1 && Number.isFinite(maxAge))) throw new DiagnosticError(HAMUR_E2437, {})
   if (idleTimeout !== undefined && !(Number.isInteger(idleTimeout) && idleTimeout >= 1))
-    throw new TypeError("useSession idleTimeout must be at least 1 second")
+    throw new DiagnosticError(HAMUR_E2438, {})
   if (options.header !== undefined && !(typeof options.header === "string" && TOKEN.test(options.header)))
-    throw new TypeError("useSession header must be a header name")
+    throw new DiagnosticError(HAMUR_E2439, {})
   const header = options.header?.toLowerCase()
-  if (header !== undefined && reservedHeader(header))
-    throw new TypeError(`useSession header "${header}" is reserved; use a name of your own such as "x-hamur-session"`)
+  if (header !== undefined && reservedHeader(header)) throw new DiagnosticError(HAMUR_E2440, { header })
   if (storage !== undefined) {
-    if (maxAge === undefined && idleTimeout === undefined)
-      throw new TypeError(
-        "useSession with storage needs maxAge or idleTimeout; a stored session without one is never removed",
-      )
+    if (maxAge === undefined && idleTimeout === undefined) throw new DiagnosticError(HAMUR_E2441, {})
     const hint = unmountedHint(storage)
     if (hint !== undefined)
-      throw new Error(`useSession storage ${JSON.stringify(storage)} is not mounted${hint ? `; ${hint}` : ""}`)
+      throw new DiagnosticError(HAMUR_E2442, {
+        storage: JSON.stringify(storage),
+        hint: hint ? `; ${hint}` : "",
+      })
   }
   const cookie: CookieOptions = { ...COOKIE_DEFAULTS, ...options.cookie }
   const name =
@@ -494,8 +505,7 @@ export function useSession<
       : "hamur-session")
   if (options.name === undefined) {
     const first = defaultNames.get(event)
-    if (first !== undefined && first !== name)
-      throw new TypeError(`useSession was already called for the cookie "${first}" in this request with other options`)
+    if (first !== undefined && first !== name) throw new DiagnosticError(HAMUR_E2443, { cookie: first })
     defaultNames.set(event, name)
   }
   let byName = sessions.get(event)
@@ -510,7 +520,7 @@ export function useSession<
       cached.cookie !== cookieKey(cookie) ||
       cached.storage !== storage
     ) {
-      throw new TypeError(`useSession was already called for the cookie "${name}" in this request with other options`)
+      throw new DiagnosticError(HAMUR_E2443, { cookie: name })
     }
     return cached.session as Promise<Session<T, F>>
   }
@@ -566,14 +576,14 @@ async function load<T extends SessionData, F extends Flash>(
     },
     async update(patch) {
       if (typeof patch !== "object" || patch === null || Array.isArray(patch))
-        throw new TypeError("session.update takes an object")
+        throw new DiagnosticError(HAMUR_E2444, {})
       const copy = merge({}, patch)
       return serial(() => write({ ...state, data: merge(state.data, copy) }))
     },
     async regenerate(options) {
       const replace = options?.data
       if (replace !== undefined && (typeof replace !== "object" || replace === null || Array.isArray(replace)))
-        throw new TypeError("session.regenerate data must be an object")
+        throw new DiagnosticError(HAMUR_E2445, {})
       const copy = replace === undefined ? undefined : merge({}, replace)
       return serial(() => {
         const now = Date.now()
@@ -744,14 +754,14 @@ async function loadStored<T extends SessionData, F extends Flash>(
     },
     async update(patch) {
       if (typeof patch !== "object" || patch === null || Array.isArray(patch))
-        throw new TypeError("session.update takes an object")
+        throw new DiagnosticError(HAMUR_E2444, {})
       const copy = merge({}, patch)
       return serial("update", () => write({ ...state, data: merge(state.data, copy) }))
     },
     async regenerate(options) {
       const replace = options?.data
       if (replace !== undefined && (typeof replace !== "object" || replace === null || Array.isArray(replace)))
-        throw new TypeError("session.regenerate data must be an object")
+        throw new DiagnosticError(HAMUR_E2445, {})
       const copy = replace === undefined ? undefined : merge({}, replace)
       return serial("regenerate", () => {
         const now = Date.now()

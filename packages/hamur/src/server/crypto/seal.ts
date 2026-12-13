@@ -1,3 +1,12 @@
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2424 } from "../../shared/diagnostics/server/HAMUR_E2424.ts"
+import { HAMUR_E2425 } from "../../shared/diagnostics/server/HAMUR_E2425.ts"
+import { HAMUR_E2426 } from "../../shared/diagnostics/server/HAMUR_E2426.ts"
+import { HAMUR_E2427 } from "../../shared/diagnostics/server/HAMUR_E2427.ts"
+import { HAMUR_E2428 } from "../../shared/diagnostics/server/HAMUR_E2428.ts"
+import { HAMUR_E2429 } from "../../shared/diagnostics/server/HAMUR_E2429.ts"
+import { HAMUR_E2431 } from "../../shared/diagnostics/server/HAMUR_E2431.ts"
+import { HAMUR_E2432 } from "../../shared/diagnostics/server/HAMUR_E2432.ts"
 import { parse, stringify } from "../../shared/serialize.ts"
 import { useAppKey } from "./app-key.ts"
 import { fromBase64Url, toBase64Url } from "./base64url.ts"
@@ -94,10 +103,9 @@ export async function openText(
 
 function checkPurpose(purpose: unknown, reserved: boolean): string {
   if (purpose === undefined) return DEFAULT_PURPOSE
-  if (typeof purpose !== "string" || !PURPOSE.test(purpose))
-    throw new TypeError("seal purpose must be 1 to 128 visible ASCII characters")
+  if (typeof purpose !== "string" || !PURPOSE.test(purpose)) throw new DiagnosticError(HAMUR_E2424, {})
   if (reserved && purpose !== DEFAULT_PURPOSE && purpose.toLowerCase().startsWith("hamur-"))
-    throw new TypeError(`seal purpose "${purpose}" is reserved for Hamur`)
+    throw new DiagnosticError(HAMUR_E2425, { purpose })
   return purpose
 }
 
@@ -116,10 +124,10 @@ function passwordsOf(password: unknown): readonly string[] | "few" | "many" {
 export type HamurPurpose = `hamur-${string}`
 
 function checkHamurPurpose(purpose: unknown, name: "sealFor" | "unsealFor"): HamurPurpose {
-  if (typeof purpose !== "string") throw new TypeError(`${name} needs a purpose, a string starting with "hamur-"`)
-  if (!PURPOSE.test(purpose)) throw new TypeError("seal purpose must be 1 to 128 visible ASCII characters")
+  if (typeof purpose !== "string") throw new DiagnosticError(HAMUR_E2426, { name })
+  if (!PURPOSE.test(purpose)) throw new DiagnosticError(HAMUR_E2424, {})
   if (purpose === DEFAULT_PURPOSE || !purpose.startsWith("hamur-"))
-    throw new TypeError(`${name} purpose "${purpose}" is not reserved for Hamur; app values use seal`)
+    throw new DiagnosticError(HAMUR_E2427, { name, purpose })
   return purpose as HamurPurpose
 }
 
@@ -143,16 +151,15 @@ async function sealWith(value: unknown, options: SealOptions, reserved: boolean)
   const purpose = checkPurpose(options.purpose, reserved)
   const { ttl } = options
   if (ttl !== undefined && !(Number.isSafeInteger(ttl) && ttl > 0 && Number.isSafeInteger(Date.now() + ttl * 1000)))
-    throw new TypeError("seal ttl must be a positive integer of seconds")
+    throw new DiagnosticError(HAMUR_E2428, { name: "seal" })
   const passwords = passwordsOf(options.password)
-  if (passwords === "few") throw new TypeError(`seal needs a password of at least ${MIN_PASSWORD} characters`)
-  if (passwords === "many") throw new TypeError(`seal takes at most ${MAX_PASSWORDS} passwords`)
+  if (passwords === "few") throw new DiagnosticError(HAMUR_E2429, { name: "seal", min: MIN_PASSWORD })
+  if (passwords === "many") throw new DiagnosticError(HAMUR_E2431, { name: "seal", max: MAX_PASSWORDS })
   const expiresAt = ttl === undefined ? 0 : Date.now() + ttl * 1000
   // the value is serialized on its own so a refused value's path starts at `value`
   const text = `[${expiresAt},${stringify(value, "value")}]`
   const sealed = await sealText(text, passwords[0]!, VERSION, SEAL_INFO, encoder.encode(purpose))
-  if (sealed.length > MAX_SEALED)
-    throw new TypeError("seal value is too large: sealed it would be over 1 MiB, which unseal refuses")
+  if (sealed.length > MAX_SEALED) throw new DiagnosticError(HAMUR_E2432, {})
   return sealed
 }
 
