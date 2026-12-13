@@ -1,4 +1,5 @@
 import { ConfigError } from "./errors.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 /** `server.graphql`. */
 export interface GraphQLConfig {
   path?: string
@@ -63,16 +64,10 @@ export function resolveGraphQL(
 
   const path = config.path ?? DEFAULT_GRAPHQL_PATH
   if (typeof path !== "string" || !path.startsWith("/") || /[?#]/.test(path)) {
-    throw new ConfigError(
-      "HAMUR_E0253",
-      `server.graphql.path must start with "/", hold no "?" or "#"; got ${JSON.stringify(path)}`,
-    )
+    throw new ConfigError("HAMUR_E0253", diagnostic("HAMUR_E0253", { value: JSON.stringify(path) }))
   }
   if (path === openapiPath)
-    throw new ConfigError(
-      "HAMUR_E0254",
-      `server.graphql.path and server.openapi.path are both ${JSON.stringify(path)}; they must differ`,
-    )
+    throw new ConfigError("HAMUR_E0254", diagnostic("HAMUR_E0254", { path: JSON.stringify(path) }))
 
   const documents = config.documents ?? "any"
   if (documents !== "any" && documents !== "trusted")
@@ -117,10 +112,7 @@ export function resolveGraphQL(
     listSize: size("listSize", 10),
   }
   if (limits.documentBytes > maxBodySize) {
-    throw new ConfigError(
-      "HAMUR_E0256",
-      `server.graphql.limits.documentBytes (${limits.documentBytes}) is above server.maxBodySize (${maxBodySize})`,
-    )
+    throw new ConfigError("HAMUR_E0256", diagnostic("HAMUR_E0256", { bytes: limits.documentBytes, maxBodySize }))
   }
 
   const cost = config.cost ?? {}
@@ -128,10 +120,7 @@ export function resolveGraphQL(
     throw new ConfigError("HAMUR_E0252", "server.graphql.cost must be an object of schema coordinate to cost")
   for (const [key, entry] of Object.entries(cost)) {
     if (!COORDINATE.test(key))
-      throw new ConfigError(
-        "HAMUR_E0257",
-        `server.graphql.cost key ${JSON.stringify(key)} is not a schema coordinate; use "Type" or "Type.field"`,
-      )
+      throw new ConfigError("HAMUR_E0257", diagnostic("HAMUR_E0257", { key: JSON.stringify(key) }))
     if (typeof entry !== "number" || !Number.isFinite(entry) || entry < 0)
       throw new ConfigError(
         "HAMUR_E0255",
