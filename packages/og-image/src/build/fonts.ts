@@ -10,7 +10,7 @@ import {
   type OgEmojiFace,
   type OgFontData,
 } from "../fonts.ts"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 
 export type FontFormat = "woff2" | "woff" | "ttf" | "otf"
 
@@ -65,8 +65,7 @@ export function parseFont(entry: string): { family: string; weight: string } {
   return { family: entry.slice(0, at), weight: entry.slice(at + 1) }
 }
 
-export const fontNotFound = (entry: string): string =>
-  `og-image: font ${JSON.stringify(entry)} not found in @hamur/fonts providers or public/fonts/`
+export const fontNotFound = (entry: string): string => diagnostic("HAMUR_E6109", { name: JSON.stringify(entry) })
 
 /** `@hamur/fonts` is an optional peer, loaded when it is there. */
 export async function loadProviders(): Promise<Record<string, FontProvider> | undefined> {
@@ -153,7 +152,7 @@ export function createFontSource(entries: string[], emoji: "noto" | false, scope
     if (!response.ok)
       throw new DiagnosticError(
         "HAMUR_E6108",
-        `og-image: font ${JSON.stringify(entry)}: could not download ${url}: ${response.status}`,
+        diagnostic("HAMUR_E6108", { entry: JSON.stringify(entry), url, response: response.status }),
       )
     const bytes = new Uint8Array(await response.arrayBuffer())
     const part = `${target}.${process.pid}.part`

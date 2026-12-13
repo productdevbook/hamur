@@ -41,12 +41,7 @@ export function providersUsed(options: ImageBuildOptions): Set<string> {
 /** The door with `/_hamur/image/**` where transforms run at run time; the 404 route on a build-variants preset with a server, none on `static`. */
 export function setupEndpoint(options: ImageBuildOptions, hamur: HamurContext): void {
   if (blobsUntransformed(options, hamur)) {
-    useLogger("image").warn(
-      diagnostic(
-        "HAMUR_W6005",
-        `image.sources.blob needs run-time transforms; the ${hamur.options.preset} preset transforms at build, so blob sources are served untransformed`,
-      ),
-    )
+    useLogger("image").warn(diagnostic("HAMUR_W6005", diagnostic("HAMUR_W6005", { preset: hamur.options.preset })))
   }
   if (!providersUsed(options).has("hamur")) return
   if (!transformsAtRunTime(hamur)) {

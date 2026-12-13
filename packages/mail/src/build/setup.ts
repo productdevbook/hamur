@@ -75,19 +75,11 @@ export function checkBuild(
   siteUrl: string | undefined,
   sendEmailBindings: readonly string[] = [],
 ): string | undefined {
-  if (!transport)
-    throw new DiagnosticError(
-      "HAMUR_E6702",
-      `@hamur/mail needs mail.transport on the ${preset} preset; outbox is for hamur dev and tests`,
-    )
-  if (siteUrl === undefined)
-    throw new DiagnosticError("HAMUR_E6703", "@hamur/mail needs site.url: a mail holds absolute links")
+  if (!transport) throw new DiagnosticError("HAMUR_E6702", diagnostic("HAMUR_E6702", { preset }))
+  if (siteUrl === undefined) throw new DiagnosticError("HAMUR_E6703", diagnostic("HAMUR_E6703", {}))
   if (transport.type === "cloudflare") {
     if (preset !== "cloudflare")
-      throw new DiagnosticError(
-        "HAMUR_E6708",
-        `mail.transport cloudflare runs on the cloudflare preset only (got ${JSON.stringify(preset)})`,
-      )
+      throw new DiagnosticError("HAMUR_E6708", diagnostic("HAMUR_E6708", { preset: JSON.stringify(preset) }))
     if (!sendEmailBindings.includes(transport.binding))
       throw new DiagnosticError(
         "HAMUR_E6709",
@@ -96,21 +88,10 @@ export function checkBuild(
   }
   if (WORKERS.has(preset)) {
     if (transport.type === "smtp" && transport.port !== undefined && !WORKERS_PORTS.includes(transport.port))
-      throw new DiagnosticError(
-        "HAMUR_E6705",
-        `mail.transport smtp on the ${preset} preset uses ports 465 or 587; Workers refuse port 25 (got ${transport.port})`,
-      )
-    if (transport.type === "outbox")
-      throw new DiagnosticError(
-        "HAMUR_E6706",
-        `mail.transport outbox writes files, which the ${preset} preset has none of`,
-      )
+      throw new DiagnosticError("HAMUR_E6705", diagnostic("HAMUR_E6705", { preset, port: transport.port }))
+    if (transport.type === "outbox") throw new DiagnosticError("HAMUR_E6706", diagnostic("HAMUR_E6706", { preset }))
   }
-  if (transport.type === "outbox")
-    return diagnostic(
-      "HAMUR_W6704",
-      `mail.transport is outbox in a build: messages are written to ${transport.dir} and never sent`,
-    )
+  if (transport.type === "outbox") return diagnostic("HAMUR_W6704", diagnostic("HAMUR_W6704", { dir: transport.dir }))
   return undefined
 }
 
@@ -119,9 +100,7 @@ export function dkimWarning(
   dkim: MailDkim | undefined,
   transport: ResolvedMailTransport | undefined,
 ): string | undefined {
-  return dkim && transport?.type !== "smtp"
-    ? diagnostic("HAMUR_W6710", "mail.dkim is read by the smtp transport only")
-    : undefined
+  return dkim && transport?.type !== "smtp" ? diagnostic("HAMUR_W6710", diagnostic("HAMUR_W6710", {})) : undefined
 }
 
 /** The `lang` of a template's document. */

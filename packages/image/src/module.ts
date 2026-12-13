@@ -7,7 +7,7 @@ import { setupTypes } from "./build/types.ts"
 import { setupVariants } from "./build/variants.ts"
 import { resolveOptions } from "./options.ts"
 import type { ImageBuildOptions, ImageOptions } from "./types.ts"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 
 export default defineModule<ImageOptions>({
   meta: { name: "image", configKey: "image" },
@@ -19,7 +19,7 @@ export default defineModule<ImageOptions>({
     })
     const options: ImageBuildOptions = { ...resolved, provider: resolveProvider(resolved.provider, hamur) }
     if (options.sources.blob && !hasModule("@hamur/blob"))
-      throw new DiagnosticError("HAMUR_E6002", 'image.sources.blob needs "@hamur/blob" in modules')
+      throw new DiagnosticError("HAMUR_E6002", diagnostic("HAMUR_E6002", {}))
     setupRuntime(options, hamur)
     setupEndpoint(options, hamur)
     setupVariants(options, hamur)

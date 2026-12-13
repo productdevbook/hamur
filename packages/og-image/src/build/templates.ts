@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, extname, join, relative, sep } from "node:path"
 import { TEMPLATE_NAME, type ResolvedOgImageOptions } from "../options.ts"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 
 /** What `#hamur/og-image/config` holds; the plugin and the door read it, and it carries no secret. */
 export interface OgImageRuntime {
@@ -96,11 +96,10 @@ function scanFolder(
       continue
     const name = basename(entry, ext)
     const path = shown(rootDir, file)
-    if (!TEMPLATE_NAME.test(name))
-      throw new DiagnosticError("HAMUR_E6102", `og-image: ${path}: a template name starts with an upper-case letter`)
+    if (!TEMPLATE_NAME.test(name)) throw new DiagnosticError("HAMUR_E6102", diagnostic("HAMUR_E6102", { path }))
     const earlier = found.get(name)
     if (earlier)
-      throw new DiagnosticError("HAMUR_E6103", `og-image: two templates named "${name}": ${earlier.shown}, ${path}`)
+      throw new DiagnosticError("HAMUR_E6103", diagnostic("HAMUR_E6103", { name, earlier: earlier.shown, path }))
     const bytes = readFileSync(file)
     const kind = ext === ".ts" ? "html" : "component"
     const scanner = scanners[ext]
@@ -152,7 +151,10 @@ export function checkDefaultTemplate(options: ResolvedOgImageOptions, templates:
   if (templates.some((template) => template.name === options.template)) return
   throw new DiagnosticError(
     "HAMUR_E6105",
-    `ogImage.template ${JSON.stringify(options.template)} is not a template in app/og/ (have: ${templates.map((template) => template.name).join(", ")})`,
+    diagnostic("HAMUR_E6105", {
+      options: JSON.stringify(options.template),
+      templates: templates.map((template) => template.name).join(", "),
+    }),
   )
 }
 

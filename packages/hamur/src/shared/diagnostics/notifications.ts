@@ -14,7 +14,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6803: {
     title: "A notification without a channel",
-    messages: ["<file> has no channel: give it mail, database, broadcast or webhook"],
+    message: "{file} has no channel: give it mail, database, broadcast or webhook",
     cause: "The options of `defineNotification` hold none of the channels, so the notification would reach nobody.",
     fix: "Add a channel function, such as `mail: (input) => ({ subject, template, props })`.",
   },
@@ -26,9 +26,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6805: {
     title: "A database channel without its table",
-    messages: [
-      '<file>: the database channel needs @hamur/db and the table "notifications" in db "default"; add a migration that creates it',
-    ],
+    message:
+      "{file}: the database channel needs @hamur/db and the table {table} in db {connection}; add a migration that creates it",
     cause: "The notification has a `database` channel and the app has no table to keep it in.",
     fix: "Add `@hamur/db` to `modules` and the table `notifications` to a migration, or remove the `database` channel.",
   },
@@ -44,14 +43,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6807: {
     title: "A notification name with other characters",
-    messages: ['<file>: a notification name segment holds A-Z, a-z, 0-9, _ and - (got "<segment>")'],
+    message: "{file}: a notification name segment holds A-Z, a-z, 0-9, _ and - (got {segment})",
     cause:
       "A notification is named by its path below `server/notifications/`, and a folder or file there has a character that a name cannot have.",
     fix: "Rename the folder or file.",
   },
   HAMUR_E6808: {
     title: "Notification options the build cannot read",
-    messages: ["<file>: the options of defineNotification are written out (the build reads them)"],
+    message: "{file}: the options of defineNotification are written out (the build reads them)",
     cause:
       "The build reads a notification's channels from the keys of its options without running the file, and a spread or a computed key hides them.",
     fix: "Write each channel as a key of the object.",

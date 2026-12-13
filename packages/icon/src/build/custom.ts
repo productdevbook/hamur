@@ -5,7 +5,7 @@ import { NAME_PATTERN } from "../name.ts"
 import type { ResolvedIconOptions } from "../options.ts"
 import { svgMarkup } from "../render.ts"
 import type { IconifyIcon, IconifyJSON } from "../types.ts"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 
 type CustomCollection = ResolvedIconOptions["customCollections"][number]
 
@@ -69,7 +69,7 @@ export function readSvgIcon(source: string, shown: string): IconifyIcon {
     (node): node is Exclude<SvgNode, SvgValue> =>
       typeof node === "object" && !Array.isArray(node) && node.tag === "svg",
   )
-  if (!root) throw new DiagnosticError("HAMUR_E5905", "not an SVG file (no <svg> element)", { at: shown })
+  if (!root) throw new DiagnosticError("HAMUR_E5905", diagnostic("HAMUR_E5905", {}), { at: shown })
   const { left, top, width, height } = box(root.attrs)
   const paint = Object.entries(root.attrs).filter(([name]) => PAINT.has(name))
   const children = paint.length
@@ -104,7 +104,7 @@ export function readCustomCollection(rootDir: string, entry: CustomCollection): 
     if (Object.hasOwn(icons, name))
       throw new DiagnosticError(
         "HAMUR_E5907",
-        `icon name ${JSON.stringify(name)} is also the name of ${origin[name]}`,
+        diagnostic("HAMUR_E5907", { name: JSON.stringify(name), origin: origin[name]! }),
         { at: shown },
       )
     icons[name] = readSvgIcon(readFileSync(file, "utf8"), shown)

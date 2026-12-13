@@ -8,13 +8,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6002: {
     title: "image.sources.blob is set without @hamur/blob",
-    messages: ['image.sources.blob needs "@hamur/blob" in modules'],
+    message: 'image.sources.blob needs "@hamur/blob" in modules',
     cause: "`image.sources.blob` is set and `@hamur/blob` is not in `modules`.",
     fix: "Install `@hamur/blob` and add it to `modules`.",
   },
   HAMUR_E6003: {
     title: "An image.prerender source is not found",
-    messages: ['image: image.prerender "<entry>": source "<entry>" not found'],
+    message: "image: image.prerender {entry}: source {entry} not found",
     cause: "A source listed in `image.prerender` is not found.",
     fix: "Fix the source, or add the file.",
   },
@@ -25,16 +25,15 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W6005: {
     title: "image.sources.blob is set on a preset that transforms at build",
-    messages: [
-      "image.sources.blob needs run-time transforms; the <hamur> preset transforms at build, so blob sources are served untransformed",
-    ],
+    message:
+      "image.sources.blob needs run-time transforms; the {preset} preset transforms at build, so blob sources are served untransformed",
     cause:
       "`image.sources.blob` is set on a preset that transforms images at build, so blob sources are served untransformed.",
     fix: "Use a preset that transforms at run time, or remove the source.",
   },
   HAMUR_W6006: {
     title: 'image.format "avif" is set with the hamur provider',
-    messages: ['the hamur provider makes no AVIF; image.format "avif" is used by the other providers only'],
+    message: 'the hamur provider makes no AVIF; image.format "avif" is used by the other providers only',
     cause: '`image.format: "avif"` is set with the `hamur` provider, which makes no AVIF.',
     fix: "Use another provider, or another format.",
   },
