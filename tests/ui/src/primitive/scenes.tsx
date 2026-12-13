@@ -9,6 +9,7 @@ import { Select } from '@base-ui/react/select'
 import { FileUpload } from '@base-ui/react/file-upload'
 import { ImageCropper } from '@base-ui/react/image-cropper'
 import { Lightbox } from '@base-ui/react/lightbox'
+import { CalendarHeatmap } from '@base-ui/react/calendar-heatmap'
 import { MediaPlayer } from '@base-ui/react/media-player'
 import { ScrollArea } from '@base-ui/react/scroll-area'
 import { act, fireEvent } from '@mui/internal-test-utils'
@@ -733,6 +734,18 @@ export const scenes: Record<string, Scene[]> = {
             </Lightbox.Popup>
           </Lightbox.Portal>
         </Lightbox.Root>
+      ),
+    },
+  ],
+  'calendar-heatmap': [
+    {
+      parts: ['Caption'],
+      tree: () => (
+        <CalendarHeatmap.Root start="2026-03-01" end="2026-03-07" today="2026-03-03">
+          <CalendarHeatmap.Grid>
+            <CalendarHeatmap.Caption>Activity</CalendarHeatmap.Caption>
+          </CalendarHeatmap.Grid>
+        </CalendarHeatmap.Root>
       ),
     },
   ],

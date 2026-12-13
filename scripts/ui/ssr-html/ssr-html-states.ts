@@ -888,6 +888,22 @@ expectedLogs.lightbox.push(
       "the Image reads its loading status from the `img` when it binds, which the five do in their effects after hydrating",
   },
 )
+knownDivergences['calendar-heatmap'] = [
+  {
+    framework: 'web',
+    attribute: 'id',
+    reason:
+      "a LegendItem's id is generated, and the Cells name their level's item by it (`aria-describedby`) on the client: the elements write it when they upgrade; the server template has none",
+  },
+]
+expectedLogs['calendar-heatmap'] = [
+  {
+    match: /^hamur-calendar-heatmap-status: the upgrade wrote data-starting-style again$/,
+    states: (state) => state.props.selectionMode === 'range',
+    reason:
+      "a range heatmap's status region starts its transition when it binds, which the five do in their effects after hydrating",
+  },
+]
 expectedLogs.spotlight.push({
   match: /^input: the upgrade wrote id again$/,
   states: () => true,
@@ -2527,6 +2543,9 @@ export const residues: Record<string, Residue> = {
       'orientation',
     ],
   },
+  // A Caption, the month header row, one row per weekday with its header and its days over three
+  // months, the Legend with five items and the ActiveDay (`calendarHeatmapTree`).
+  'calendar-heatmap': {},
   // An open panel with a position and a size, every part, and a closed one for its Trigger.
   'floating-panel': {
     fixed: { defaultPosition: { x: 40, y: 30 }, defaultSize: { width: 320, height: 240 } },

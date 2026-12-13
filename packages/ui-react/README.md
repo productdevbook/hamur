@@ -437,7 +437,10 @@ adds the local-storage prehydration script as its last child; its tests are the 
 `src/sidebar/`. `lightbox` (not upstream; spec: the decision of the lightbox research note) is
 `popupParts` over dom's `lightboxPrimitive` (`src/lightbox/`); the Viewport calls its function
 child `(item, index)` once per index it keeps rendered; its tests are the neutral suite in
-`src/lightbox/`. Nothing else here differs from upstream's exports.
+`src/lightbox/`. `calendar-heatmap` (not upstream; spec: the decision of the calendar heatmap research
+note) is `createParts` over dom's `calendarHeatmapPrimitive` (`src/calendar-heatmap/`); the Grid
+calls its function child with the layout and ActiveDay with the day it shows; its tests are the
+neutral suite in `src/calendar-heatmap/`. Nothing else here differs from upstream's exports.
 
 ## Generic renderer
 

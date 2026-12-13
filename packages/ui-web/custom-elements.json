@@ -60271,6 +60271,585 @@
           }
         }
       ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/calendar-heatmap/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-calendar-heatmap",
+          "attributes": [
+            {
+              "name": "start",
+              "fieldName": "start",
+              "type": {
+                "text": "string"
+              },
+              "description": "The first day shown. The day after `end` one year earlier when not given."
+            },
+            {
+              "name": "end",
+              "fieldName": "end",
+              "type": {
+                "text": "string"
+              },
+              "description": "The last day shown. Today when not given."
+            },
+            {
+              "name": "today",
+              "fieldName": "today",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of today."
+            },
+            {
+              "name": "time-zone",
+              "fieldName": "timeZone",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time zone that decides what today is, when `today` is not given."
+            },
+            {
+              "name": "locale",
+              "fieldName": "locale",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"en-US\"",
+              "description": "The BCP 47 locale of the names, the numbers and the first day of the week."
+            },
+            {
+              "name": "first-day-of-week",
+              "fieldName": "firstDayOfWeek",
+              "type": {
+                "text": "number"
+              },
+              "description": "The first day of the week, 0 (Sunday) to 6 (Saturday). The locale's when not given."
+            },
+            {
+              "name": "orientation",
+              "fieldName": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "description": "Weeks as columns (`horizontal`) or as rows (`vertical`)."
+            },
+            {
+              "name": "levels",
+              "fieldName": "levels",
+              "type": {
+                "text": "number"
+              },
+              "default": "5",
+              "description": "The number of levels the values map to, level 0 included. At least 2."
+            },
+            {
+              "name": "selection-mode",
+              "fieldName": "selectionMode",
+              "type": {
+                "text": "\"none\" | \"single\" | \"range\""
+              },
+              "default": "\"none\"",
+              "description": "Whether a day or a range of days can be selected."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "data",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The value of each day, keyed by its date `YYYY-MM-DD`."
+            },
+            {
+              "kind": "field",
+              "name": "start",
+              "type": {
+                "text": "string"
+              },
+              "description": "The first day shown. The day after `end` one year earlier when not given.",
+              "attribute": "start",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "end",
+              "type": {
+                "text": "string"
+              },
+              "description": "The last day shown. Today when not given.",
+              "attribute": "end",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "today",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of today.",
+              "attribute": "today",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "timeZone",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time zone that decides what today is, when `today` is not given.",
+              "attribute": "time-zone",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"en-US\"",
+              "description": "The BCP 47 locale of the names, the numbers and the first day of the week.",
+              "attribute": "locale",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "firstDayOfWeek",
+              "type": {
+                "text": "number"
+              },
+              "description": "The first day of the week, 0 (Sunday) to 6 (Saturday). The locale's when not given.",
+              "attribute": "first-day-of-week",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "description": "Weeks as columns (`horizontal`) or as rows (`vertical`).",
+              "attribute": "orientation",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "levels",
+              "type": {
+                "text": "number"
+              },
+              "default": "5",
+              "description": "The number of levels the values map to, level 0 included. At least 2.",
+              "attribute": "levels",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "getLevel",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Maps a day's value to its level, replacing the linear mapping to the largest value."
+            },
+            {
+              "kind": "field",
+              "name": "getAriaValueText",
+              "type": {
+                "text": "Function"
+              },
+              "description": "The text of a day's value in its name. The value in the locale's format when not given."
+            },
+            {
+              "kind": "field",
+              "name": "selectionMode",
+              "type": {
+                "text": "\"none\" | \"single\" | \"range\""
+              },
+              "default": "\"none\"",
+              "description": "Whether a day or a range of days can be selected.",
+              "attribute": "selection-mode",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The selected day, or the selected range with `selectionMode=\"range\"`. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "highlightedDate",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The day that holds the tab stop, and focus while focus is in the grid."
+            },
+            {
+              "kind": "field",
+              "name": "onHighlightChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the focused day changes; `null` when focus leaves the grid."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts the heatmap adds."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Viewport",
+          "tagName": "hamur-calendar-heatmap-viewport",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Grid",
+          "tagName": "hamur-calendar-heatmap-grid",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Caption",
+          "tagName": "hamur-calendar-heatmap-caption",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "GridHeader",
+          "tagName": "hamur-calendar-heatmap-grid-header",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "GridBody",
+          "tagName": "hamur-calendar-heatmap-grid-body",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "GridRow",
+          "tagName": "hamur-calendar-heatmap-grid-row",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "MonthHeader",
+          "tagName": "hamur-calendar-heatmap-month-header",
+          "attributes": [
+            {
+              "name": "month",
+              "fieldName": "month",
+              "type": {
+                "text": "string"
+              },
+              "description": "The month of the header, `YYYY-MM`: a month of the grid data's `months`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "month",
+              "type": {
+                "text": "string"
+              },
+              "description": "The month of the header, `YYYY-MM`: a month of the grid data's `months`.",
+              "attribute": "month",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "WeekdayHeader",
+          "tagName": "hamur-calendar-heatmap-weekday-header",
+          "attributes": [
+            {
+              "name": "weekday",
+              "fieldName": "weekday",
+              "type": {
+                "text": "number"
+              },
+              "description": "The weekday of the header: 0 is Sunday, 6 is Saturday."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "weekday",
+              "type": {
+                "text": "number"
+              },
+              "description": "The weekday of the header: 0 is Sunday, 6 is Saturday.",
+              "attribute": "weekday",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "CornerCell",
+          "tagName": "hamur-calendar-heatmap-corner-cell",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Cell",
+          "tagName": "hamur-calendar-heatmap-cell",
+          "attributes": [
+            {
+              "name": "date",
+              "fieldName": "date",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of the cell, `YYYY-MM-DD`: a day of the grid data's `rows`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "date",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of the cell, `YYYY-MM-DD`: a day of the grid data's `rows`.",
+              "attribute": "date",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Legend",
+          "tagName": "hamur-calendar-heatmap-legend",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "LegendItem",
+          "tagName": "hamur-calendar-heatmap-legend-item",
+          "attributes": [
+            {
+              "name": "level",
+              "fieldName": "level",
+              "type": {
+                "text": "number"
+              },
+              "description": "The level of the item, 0 to `levels - 1`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "level",
+              "type": {
+                "text": "number"
+              },
+              "description": "The level of the item, 0 to `levels - 1`.",
+              "attribute": "level",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ActiveDay",
+          "tagName": "hamur-calendar-heatmap-active-day",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-calendar-heatmap-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-calendar-heatmap",
+          "declaration": {
+            "name": "Root",
+            "module": "src/calendar-heatmap/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-calendar-heatmap-viewport",
+          "declaration": {
+            "name": "Viewport",
+            "module": "src/calendar-heatmap/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-calendar-heatmap-grid",
+          "declaration": {
+            "name": "Grid",
+            "module": "src/calendar-heatmap/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-calendar-heatmap-caption",
+          "declaration": {
+            "name": "Caption",
+            "module": "src/calendar-heatmap/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-calendar-heatmap-grid-header",
+          "declaration": {
+            "name": "GridHeader",
+            "module": "src/calendar-heatmap/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-calendar-heatmap-grid-body",
+          "declaration": {
+            "name": "GridBody",
+            "module": "src/calendar-heatmap/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-calendar-heatmap-grid-row",
+          "declaration": {
+            "name": "GridRow",
+            "module": "src/calendar-heatmap/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-calendar-heatmap-month-header",
+          "declaration": {
+            "name": "MonthHeader",
+            "module": "src/calendar-heatmap/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-calendar-heatmap-weekday-header",
+          "declaration": {
+            "name": "WeekdayHeader",
+            "module": "src/calendar-heatmap/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-calendar-heatmap-corner-cell",
+          "declaration": {
+            "name": "CornerCell",
+            "module": "src/calendar-heatmap/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-calendar-heatmap-cell",
+          "declaration": {
+            "name": "Cell",
+            "module": "src/calendar-heatmap/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-calendar-heatmap-legend",
+          "declaration": {
+            "name": "Legend",
+            "module": "src/calendar-heatmap/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-calendar-heatmap-legend-item",
+          "declaration": {
+            "name": "LegendItem",
+            "module": "src/calendar-heatmap/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-calendar-heatmap-active-day",
+          "declaration": {
+            "name": "ActiveDay",
+            "module": "src/calendar-heatmap/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-calendar-heatmap-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/calendar-heatmap/index.ts"
+          }
+        }
+      ]
     }
   ]
 }

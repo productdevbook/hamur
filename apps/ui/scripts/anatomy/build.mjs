@@ -20,6 +20,7 @@ const anatomy = {
   breadcrumb: [K.breadcrumbCover, K.breadcrumbDrawing],
   button: [K.buttonCover, K.buttonDrawing],
   calendar: [K.calendarCover, K.calendarDrawing],
+  'calendar-heatmap': [K.calendarHeatmapCover, K.calendarHeatmapDrawing],
   carousel: [K.carouselCover, K.carouselDrawing],
   cascader: [K.cascaderCover, K.cascaderDrawing],
   checkbox: [K.checkboxCover, K.checkboxDrawing],
