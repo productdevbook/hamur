@@ -1,12 +1,14 @@
 import type { RenderTree, ResolvedRoute } from "../adapter/types.ts"
 import { slotEntryNames, withOutlets, type LoadedSlot, type TableMatch } from "./routes.ts"
+import type { NavigatorState } from "./navigator-state.ts"
 
-/** What the slots read of `createNavigator`'s closure: `interception` through a getter. */
+/** What the slots read of `createNavigator`'s closure: `interception` on the navigator state. */
 export interface SlotsContext {
-  readonly interception: { owner: string; slot: string; tree: RenderTree; data: Record<string, unknown> } | undefined
+  readonly state: NavigatorState
 }
 
 export function createSlots(parent: SlotsContext) {
+  const { state } = parent
   /** The tree each slot on screen shows, by `<owner>@<slot>`, with its routes' data; a slot with no page for the next URL keeps it. */
   let shownSlots = new Map<string, { tree: RenderTree; data: Record<string, unknown> }>()
   const slotKey = (match: TableMatch, owner: number, name: string) => `${match.chain[owner]!.name}@${name}`
@@ -46,7 +48,7 @@ export function createSlots(parent: SlotsContext) {
       next.set(key, { tree: outlet, data: own })
     }
     shownSlots = next
-    const over = parent.interception
+    const over = state.interception
     const owner = over && tree.components.find((entry) => entry.id === over.owner)
     if (owner) {
       owner.outlets = { ...owner.outlets, [over.slot]: over.tree }

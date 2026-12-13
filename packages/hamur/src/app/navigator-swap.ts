@@ -23,13 +23,14 @@ import {
   type SwapTargets,
 } from "./swap-targets.ts"
 import type { PageTransition, Swap, TransitionLevel } from "./transition.ts"
+import type { NavigatorState } from "./navigator-state.ts"
 
 export const sameParams = (a: ResolvedRoute["params"], b: ResolvedRoute["params"]) =>
   JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
 
 /**
  * What the page and layout swap and the features a navigation loads read of `createNavigator`'s closure:
- * `errorPageRendered`, `counter` and `destroyed` through getters; the kept units are read back through a getter on what it returns.
+ * `errorPageRendered`, `counter` and `destroyed` on the navigator state; the kept units are read back through a getter on what it returns.
  */
 export interface SwapContext {
   readonly app: NavigatorOptions["app"]
@@ -46,9 +47,7 @@ export interface SwapContext {
   readonly loadKeepAliveOutlet: NavigatorOptions["loadKeepAliveOutlet"]
   readonly hydrated: boolean
   readonly initialError: NavigatorOptions["error"]
-  readonly errorPageRendered: boolean
-  readonly counter: number
-  readonly destroyed: boolean
+  readonly state: NavigatorState
   layoutOf(route: ResolvedRoute): string | undefined
 }
 
@@ -69,6 +68,7 @@ export function createSwap(context: SwapContext) {
     hydrated,
     initialError,
     layoutOf,
+    state,
   } = context
 
   let swapping: Swap | undefined
@@ -111,7 +111,7 @@ export function createSwap(context: SwapContext) {
     from: ResolvedRoute | null | undefined,
   ): { transition: PageTransition; level: TransitionLevel } | undefined {
     const feature = features.transitions
-    if (!dom || !from || context.errorPageRendered || !feature) return undefined
+    if (!dom || !from || state.errorPageRendered || !feature) return undefined
     const config = { pageTransition, layoutTransition }
     for (const key of ["pageTransition", "layoutTransition"] as const) {
       if ((import.meta as { dev?: boolean }).dev && !feature.isTransitionMeta(to.meta[key]))
@@ -213,19 +213,19 @@ export function createSwap(context: SwapContext) {
     if (
       !dom ||
       hydrated ||
-      context.errorPageRendered ||
+      state.errorPageRendered ||
       initialError !== undefined ||
       !asksTransition(config, route.meta)
     )
       return
-    const mark = context.counter
+    const mark = state.counter
     void featureOf(features, "transitions", FEATURE_CHUNKS.transitions)
       .then((feature) => {
         const transition = feature.resolveTransition(config, route.meta, "page")
         if (!transition?.appear || reducedMotion()) return
         return feature.whenChildren(root).then((children) => {
           const entering = outermost(children)
-          if (context.destroyed || context.counter !== mark || swapping || !entering.length) return
+          if (state.destroyed || state.counter !== mark || swapping || !entering.length) return
           const started = (swapping = feature.startSwap(
             { ...transition, mode: "default" },
             { leaving: [], entering },

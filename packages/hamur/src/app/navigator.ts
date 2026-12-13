@@ -1,7 +1,7 @@
-import type { Payload, RenderTree, ResolvedRoute } from "../adapter/types.ts"
+import type { Payload, ResolvedRoute } from "../adapter/types.ts"
 import { fetchData, getCacheDropper, isPrerenderedData, payloadURL, setCacheDropper, type DataResult } from "./data.ts"
 import { dropPrimedReads, getFunctionPage, setFunctionPage, type FunctionPage } from "./function-page.ts"
-import { toPageError, type HamurError } from "./error.ts"
+import { toPageError } from "./error.ts"
 import { logClient } from "./client-log.ts"
 import { reloadApp } from "./reload.ts"
 import { callAppError, logRenderFailure, logShownError, setRenderFailureHandler } from "./client-error.ts"
@@ -88,7 +88,6 @@ import {
   newKey,
   sameState,
   type EntryState,
-  type EntryType,
 } from "./navigator-history.ts"
 import { createSwap, sameParams } from "./navigator-swap.ts"
 import { createAssets } from "./navigator-assets.ts"
@@ -105,6 +104,7 @@ import { publicPathOf } from "../shared/public-url.ts"
 import { createAttempts, register, runRouteHooks, stayChanged, type Registered } from "./navigator-attempts.ts"
 import type { NavigateState } from "./navigator-navigate-state.ts"
 import { createRepaint, type RepaintContext } from "./navigator-repaint.ts"
+import { createState } from "./navigator-state.ts"
 import { createSlots } from "./navigator-slots.ts"
 import type {
   Attempt,
@@ -112,10 +112,8 @@ import type {
   HookChain,
   Intercepted,
   NavigateOptions,
-  NavigationState,
   Navigator,
   NavigatorOptions,
-  PaintedPage,
 } from "./navigator-types.ts"
 
 export type {
@@ -279,10 +277,17 @@ export function createNavigator({
   const appLocation = (): string =>
     scoped && stripBase(new URL(entries.location).pathname, baseURL) === undefined ? base : entries.location
   const origin = new URL(base).origin
-  let routes = discovery?.routes ?? entryRoutes
+  const state = createState({
+    routes: discovery?.routes ?? entryRoutes,
+    errorPage,
+    shownPayload: payload,
+    errorPageRendered: initialBoundary,
+    resumePending: resumed,
+    layoutRendered: !resumed,
+  })
   const named = discovery?.names ?? entryRoutes
   const appRule = (path: string) => features.routeRules?.matchAppRule(paths.rules, path) ?? {}
-  let routeTable = createRouteTable(routes, baseURL, appRule)
+  let routeTable = createRouteTable(state.routes, baseURL, appRule)
   const table: RouteTable = { match: (pathname) => routeTable.match(pathname) }
   const layoutRecords = new Map<string, LazyRoute>(
     layoutLoaders
@@ -353,7 +358,7 @@ export function createNavigator({
                   ? { pattern: path, sameShapeAsServer: false }
                   : undefined)),
           rendered: () => {
-            const name = currentRoute?.matched.at(-1)?.name
+            const name = state.currentRoute?.matched.at(-1)?.name
             const find = (list: LazyRoute[]): string | undefined => {
               for (const record of list) {
                 if (record.name === name) return record.file
@@ -362,7 +367,7 @@ export function createNavigator({
               }
               return undefined
             }
-            return name === undefined ? undefined : find(routes)
+            return name === undefined ? undefined : find(state.routes)
           },
           report: (message) => logClient("warn", message),
           active: false,
@@ -374,10 +379,8 @@ export function createNavigator({
   /** The kept routes' data each prefetched shared run read; it is used only while the navigation holds the same. */
   /** The data load each navigation runs now, by source; a prefetch of the same source joins it instead of running `load` again. */
   const inFlight = new Map<string, Promise<DataResult>>()
-  /** The payload files visible and render links asked for since the page on screen was shown. */
-  let visibleFiles = 0
   const sharedPrefetches = new Map<string, { page: string; held: Record<string, unknown>; run: AbortController }>()
-  let dropped: Element[] = []
+  const dropped: Element[] = []
   const cleanups: Array<() => void> = []
   const roots = scoped && dom ? appRoots() : undefined
   if (roots) {
@@ -398,21 +401,10 @@ export function createNavigator({
       listen,
       anchorOf,
       speculated,
-      get destroyed() {
-        return destroyed
-      },
+      state,
     })
 
-  let state: NavigationState = { state: "idle", pending: false }
   const linkMarks = dom ? createLinkMarks(document, baseURL) : undefined
-  let counter = 0
-  let navigations = 0
-  let committedId = 0
-  /** The last tree `update` got is a pending tree. */
-  let pendingShown = false
-  /** Undefined while the error page or a boundary is on screen. */
-  let paintedPage: PaintedPage | undefined
-  let controller: AbortController | undefined
   const guards: Array<Registered<NavigationGuard>> = []
   const afterHooks: Array<Registered<AfterEachHook>> = []
   const errorHandlers: Array<Registered<RouterErrorHandler>> = []
@@ -436,87 +428,7 @@ export function createNavigator({
     afterNavigateHooks,
     errorHandlers,
     prefetchChunkGraph,
-    get destroyed() {
-      return destroyed
-    },
-    get currentRoute() {
-      return currentRoute
-    },
-    get index() {
-      return index
-    },
-    get unloading() {
-      return unloading
-    },
-    get shownPayload() {
-      return shownPayload
-    },
-    get paintedPage() {
-      return paintedPage
-    },
-    get pendingShown() {
-      return pendingShown
-    },
-    get errorPageRendered() {
-      return errorPageRendered
-    },
-    get controller() {
-      return controller
-    },
-    get state() {
-      return state
-    },
-    set state(value) {
-      state = value
-    },
-    get counter() {
-      return counter
-    },
-    set counter(value) {
-      counter = value
-    },
-    get navigations() {
-      return navigations
-    },
-    set navigations(value) {
-      navigations = value
-    },
-    get restoreLanded() {
-      return restoreLanded
-    },
-    set restoreLanded(value) {
-      restoreLanded = value
-    },
-    get replaying() {
-      return replaying
-    },
-    set replaying(value) {
-      replaying = value
-    },
-    get attempt() {
-      return attempt
-    },
-    set attempt(value) {
-      attempt = value
-    },
-    get hookChain() {
-      return hookChain
-    },
-    set hookChain(value) {
-      hookChain = value
-    },
-    get guardChain() {
-      return guardChain
-    },
-    set guardChain(value) {
-      guardChain = value
-    },
-    get unpainted() {
-      return unpainted
-    },
-    set unpainted(value) {
-      unpainted = value
-    },
+    state,
     now,
     noop,
     appLocation,
@@ -547,17 +459,10 @@ export function createNavigator({
   const unmask = first.hamurMask?.unmaskOnReload === false || loadType === "back_forward" ? first.hamurMask : undefined
   if (first.hamurMask || first.hamurBackground !== undefined)
     entries.replace(entries.location, { ...first, hamurMask: undefined, hamurBackground: undefined })
-  let key = first.hamurKey ?? newKey()
-  let index = first.hamurIndex ?? 0
-  let at = index
-  /** The key of the entry the page on screen was committed at; `pushState` entries point to it. */
-  let screenKey = key
-  let entryType: EntryType = "initial"
-  let restoring: number | undefined
-  /** Resolves once the popstate of a `restoring` history.go landed (or another popstate came first). */
-  let restoreLanded: (() => void) | undefined
-  /** A pop the blockers let go after it was undone, and the index it lands on. */
-  let replaying: { index: number; landed: () => void; released?: true } | undefined
+  state.key = first.hamurKey ?? newKey()
+  state.index = first.hamurIndex ?? 0
+  state.at = state.index
+  state.screenKey = state.key
   /** The entries whose page is a rewrite of their URL, so `useRoute().mask` is the address bar's path. */
   const rewrittenEntries = new Set<string>()
   /** The URL the server rendered: `payload.rewrite` under the base when it rewrote the request, else the location. */
@@ -565,10 +470,9 @@ export function createNavigator({
     typeof payload.rewrite === "string"
       ? new URL(withBase(payload.rewrite, baseURL), appLocation())
       : new URL(appLocation())
-  if (typeof payload.rewrite === "string") rewrittenEntries.add(key)
-  let rendered = pageOf(startURL.href)
-  /** The path and query the data on screen was loaded for: a shallow update moves `rendered` and leaves this. */
-  let loadedPage = rendered
+  if (typeof payload.rewrite === "string") rewrittenEntries.add(state.key)
+  state.rendered = pageOf(startURL.href)
+  state.loadedPage = state.rendered
   /** The entries a shallow update painted, with the `loadedPage` they show. */
   const shallowEntries = new Map<string, string>()
   const { writeEntry, withEntry, pageURL, writeShallow, showEntryState, watchHistory } = createHistory({
@@ -585,27 +489,7 @@ export function createNavigator({
     rewrittenEntries,
     shallowEntries,
     linkMarks,
-    get state() {
-      return state
-    },
-    get destroyed() {
-      return destroyed
-    },
-    get counter() {
-      return counter
-    },
-    get errorPageRendered() {
-      return errorPageRendered
-    },
-    get rendered() {
-      return rendered
-    },
-    get loadedPage() {
-      return loadedPage
-    },
-    get shownPayload() {
-      return shownPayload
-    },
+    state,
     get scrolls() {
       return scrolls
     },
@@ -618,66 +502,6 @@ export function createNavigator({
     get scrollFor() {
       return scrollFor
     },
-    get key() {
-      return key
-    },
-    set key(value) {
-      key = value
-    },
-    get index() {
-      return index
-    },
-    set index(value) {
-      index = value
-    },
-    get at() {
-      return at
-    },
-    set at(value) {
-      at = value
-    },
-    get screenKey() {
-      return screenKey
-    },
-    set screenKey(value) {
-      screenKey = value
-    },
-    get entryType() {
-      return entryType
-    },
-    set entryType(value) {
-      entryType = value
-    },
-    get restoring() {
-      return restoring
-    },
-    set restoring(value) {
-      restoring = value
-    },
-    get restoreLanded() {
-      return restoreLanded
-    },
-    set restoreLanded(value) {
-      restoreLanded = value
-    },
-    get replaying() {
-      return replaying
-    },
-    set replaying(value) {
-      replaying = value
-    },
-    get currentRoute() {
-      return currentRoute
-    },
-    set currentRoute(value) {
-      currentRoute = value
-    },
-    get interception() {
-      return interception
-    },
-    set interception(value) {
-      interception = value
-    },
     appLocation,
     pageOf,
     checkedTarget,
@@ -688,22 +512,17 @@ export function createNavigator({
     cancelPending,
     repaint,
   })
-  let currentRoute: ResolvedRoute | undefined = initialRoute && withEntry(initialRoute)
-  let attempt: Attempt | undefined
-  let unloading = false
+  state.currentRoute = initialRoute && withEntry(initialRoute)
   let markReady: () => void = () => {}
   const ready = new Promise<void>((resolve) => (markReady = resolve))
   let entered = false
-  let hookChain: HookChain | undefined
-  /** The chain the guards ask, switched when a page commits, before the route hooks wait for the scroll frame. */
-  let guardChain: HookChain | undefined
   const enter = (mounted: boolean) => {
     takingClicks = true
     markReady()
-    if (!mounted || entered || destroyed || !currentRoute) return
+    if (!mounted || entered || state.destroyed || !state.currentRoute) return
     entered = true
     linkCheck?.start()
-    const route = currentRoute
+    const route = state.currentRoute
     appear(route)
     afterNavigate({
       type: "enter",
@@ -714,42 +533,58 @@ export function createNavigator({
       cancel: noop,
     })
     if (unmask) void go(unmask.to, { replace: true, mask: appLocation(), unmaskOnReload: unmask.unmaskOnReload }, false)
-    const initial = hookChain
+    const initial = state.hookChain
     if (!initial) return
     void Promise.resolve(initial.loading).then(() => {
-      if (!destroyed && hookChain === initial) runRouteHooks(undefined, initial)
+      if (!state.destroyed && state.hookChain === initial) runRouteHooks(undefined, initial)
     })
   }
   if (!app.hooks) markReady()
-  let shownPayload = payload
   const marks = new Map<string, number>()
-  let markCount = 0
   const initialMatch = initialError || initialBoundary ? undefined : matchPath(startURL.pathname)
-  /** The resumed page's hook chain until its modules loaded. */
-  let resumedChain: HookChain | undefined
-  let resumePending = resumed
-  let layoutRendered = !resumed
-  if (initialMatch && currentRoute) {
-    paintedPage = {
+  if (initialMatch && state.currentRoute) {
+    state.paintedPage = {
       names: initialMatch.chain.map((record) => record.name),
-      params: currentRoute.params,
-      meta: currentRoute.meta,
+      params: state.currentRoute.params,
+      meta: state.currentRoute.meta,
     }
     const initial: HookChain = {
       records: initialMatch.chain,
       modules: [],
-      route: currentRoute,
+      route: state.currentRoute,
       search: startURL.search,
     }
-    if (resumed) resumedChain = initial
+    if (resumed) state.resumedChain = initial
     else {
       initial.loading = loadModules(initial.records, false).then((modules) => void (initial.modules = modules), noop)
       void initial.loading.then(() => (initial.loading = undefined))
     }
-    hookChain = initial
-    guardChain = initial
+    state.hookChain = initial
+    state.guardChain = initial
   }
-  const payloadPart = createPayload({
+  const shownPages = new WeakMap<LazyRoute, PageModule>()
+  const {
+    readPart,
+    readPayloadList,
+    localData,
+    loadSource,
+    primesAsync,
+    otherFile,
+    payloadSource,
+    readFile,
+    heldPayloads,
+    loaderCache,
+    markDirty,
+    clearDirty,
+    dropAll,
+    cacheTimes,
+    cacheKey,
+    commitRoutes,
+    keptRoutes,
+    markChanged,
+    heldModules,
+    heldData,
+  } = createPayload({
     app,
     named,
     baseURL,
@@ -773,30 +608,8 @@ export function createNavigator({
     initialRoute,
     initialMatch,
     startURL,
-    get shownPages() {
-      return shownPages
-    },
-    get key() {
-      return key
-    },
-    get rendered() {
-      return rendered
-    },
-    get screenKey() {
-      return screenKey
-    },
-    get errorPageRendered() {
-      return errorPageRendered
-    },
-    get shownPayload() {
-      return shownPayload
-    },
-    get markCount() {
-      return markCount
-    },
-    set markCount(value) {
-      markCount = value
-    },
+    shownPages,
+    state,
     now,
     noop,
     askPage,
@@ -806,41 +619,8 @@ export function createNavigator({
     pageModules,
     loaderChain,
   })
-  const {
-    readPart,
-    readPayloadList,
-    localData,
-    loadSource,
-    primesAsync,
-    otherFile,
-    payloadSource,
-    readFile,
-    heldPayloads,
-    loaderCache,
-    markDirty,
-    clearDirty,
-    dropAll,
-    cacheTimes,
-    cacheKey,
-    commitRoutes,
-    keptRoutes,
-    markChanged,
-    heldModules,
-    heldData,
-  } = payloadPart
-  let destroyed = false
   /** A click while the first page hydrates stays a document load until `start` hands the clicks over or the page settled. */
   let takingClicks = !hydrated
-  /** The error page or a route boundary is on screen: nothing of it is kept, refreshed or repainted. */
-  let errorPageRendered = initialBoundary
-  let navigated = false
-  let updating = false
-  let renders = 0
-  // From the history commit to the end of the navigation the entry is not the page on screen, so scrolling is not saved under it.
-  let unpainted = false
-  let shownDuringUpdate: HamurError | undefined
-  /** The navigation (its id) or revalidation whose `restore` made the store hydrate; only it ends that hydration. */
-  let hydratingFor: number | object | undefined
   const appPathname = (url: URL): string => stripBase(url.pathname, baseURL) ?? url.pathname
   const {
     preloadRender,
@@ -867,12 +647,7 @@ export function createNavigator({
     cssURL,
     subresource,
     prefetchPreloadTags,
-    get currentRoute() {
-      return currentRoute
-    },
-    get layoutRendered() {
-      return layoutRendered
-    },
+    state,
     noop,
     layoutOf,
     appPathname,
@@ -883,7 +658,7 @@ export function createNavigator({
 
   function href(to: string | RouteLocation, relative?: "route"): string {
     if (typeof to !== "string") return locationHref(named, to, baseURL)
-    const resolved = relative === "route" && currentRoute ? resolveRelative(to, currentRoute, "route") : to
+    const resolved = relative === "route" && state.currentRoute ? resolveRelative(to, state.currentRoute, "route") : to
     return resolved === to ? to : withBase(resolved, baseURL)
   }
 
@@ -901,26 +676,14 @@ export function createNavigator({
     return `${url.pathname}${url.search}`
   }
 
-  const { blocked, block } = createBlockers({
-    setState,
-    register,
-    get state() {
-      return state
-    },
-  })
+  const { blocked, block } = createBlockers({ setState, register, state })
 
-  const { routeGuardSteps, routeGuard } = createRouteGuards({
-    isLocation,
-    stayChanged,
-    get guardChain() {
-      return guardChain
-    },
-  })
+  const { routeGuardSteps, routeGuard } = createRouteGuards({ isLocation, stayChanged, state })
 
   /** The navigations that announce nothing: a shallow or refreshing one, and one that keeps the page on screen with another query or hash only. */
   function announceSkipped(options: GoOptions, to: ResolvedRoute, from: ResolvedRoute): boolean {
     if (options.shallow || options.refreshAll || options.refresh?.length) return true
-    return !errorPageRendered && swapLevel(to, from) === undefined
+    return !state.errorPageRendered && swapLevel(to, from) === undefined
   }
 
   function frame(): Promise<void> {
@@ -954,15 +717,7 @@ export function createNavigator({
     loadKeepAliveOutlet,
     hydrated,
     initialError,
-    get errorPageRendered() {
-      return errorPageRendered
-    },
-    get counter() {
-      return counter
-    },
-    get destroyed() {
-      return destroyed
-    },
+    state,
     layoutOf,
   })
   const {
@@ -987,9 +742,7 @@ export function createNavigator({
     viewTransition,
     reducedMotion,
     devWarn,
-    get errorPageRendered() {
-      return errorPageRendered
-    },
+    state,
   })
 
   const { scrolls, pathKeyed, scrollSlot, scrollSnapshot, saveScroll, focusSkipped, moveFocus, scrollFor, onScroll } =
@@ -1001,18 +754,7 @@ export function createNavigator({
       scrollBehavior,
       swapLevel,
       devWarn,
-      get key() {
-        return key
-      },
-      get rendered() {
-        return rendered
-      },
-      get errorPageRendered() {
-        return errorPageRendered
-      },
-      get unpainted() {
-        return unpainted
-      },
+      state,
     })
 
   /** A document load of `href`; under a history other than the browser's an app URL's entry is written and loaded again with `go(0)`. */
@@ -1029,13 +771,13 @@ export function createNavigator({
    */
   function runUpdate(context: Parameters<typeof adapter.update>[0]): ReturnType<typeof adapter.update> {
     abortSwap()
-    const outer = updating
-    updating = true
-    renders++
+    const outer = state.updating
+    state.updating = true
+    state.renders++
     const last = context.tree.components.at(-1)
-    pendingShown = last?.pending === true
-    if (!pendingShown)
-      paintedPage =
+    state.pendingShown = last?.pending === true
+    if (!state.pendingShown)
+      state.paintedPage =
         context.tree.error || last?.caught
           ? undefined
           : {
@@ -1051,13 +793,16 @@ export function createNavigator({
         const settled = () => kept.settled()
         void Promise.resolve(painted).then(settled, settled)
       }
-      if (linkMarks && state.state === "loading") {
-        linkMarks.sync(state)
-        void Promise.resolve(painted).then(() => (destroyed ? undefined : linkMarks.sync(state)), noop)
+      if (linkMarks && state.navigationState.state === "loading") {
+        linkMarks.sync(state.navigationState)
+        void Promise.resolve(painted).then(
+          () => (state.destroyed ? undefined : linkMarks.sync(state.navigationState)),
+          noop,
+        )
       }
       return painted
     } finally {
-      updating = outer
+      state.updating = outer
     }
   }
 
@@ -1076,63 +821,7 @@ export function createNavigator({
     get navigator() {
       return navigator
     },
-    get renders() {
-      return renders
-    },
-    get counter() {
-      return counter
-    },
-    get navigated() {
-      return navigated
-    },
-    get updating() {
-      return updating
-    },
-    get resumePending() {
-      return resumePending
-    },
-    get errorPage() {
-      return errorPage
-    },
-    set errorPage(value) {
-      errorPage = value
-    },
-    get interception() {
-      return interception
-    },
-    set interception(value) {
-      interception = value
-    },
-    get currentRoute() {
-      return currentRoute
-    },
-    set currentRoute(value) {
-      currentRoute = value
-    },
-    get rendered() {
-      return rendered
-    },
-    set rendered(value) {
-      rendered = value
-    },
-    get errorPageRendered() {
-      return errorPageRendered
-    },
-    set errorPageRendered(value) {
-      errorPageRendered = value
-    },
-    get shownPayload() {
-      return shownPayload
-    },
-    set shownPayload(value) {
-      shownPayload = value
-    },
-    get shownDuringUpdate() {
-      return shownDuringUpdate
-    },
-    set shownDuringUpdate(value) {
-      shownDuringUpdate = value
-    },
+    state,
     appPathname,
     syncHead,
     pushErrorTitle,
@@ -1153,9 +842,9 @@ export function createNavigator({
   function discover(pathname: string): Promise<void> | undefined {
     if (!discovery) return undefined
     const adopt = () => {
-      if (discovery.routes === routes) return
-      routes = discovery.routes
-      routeTable = createRouteTable(routes, baseURL, appRule)
+      if (discovery.routes === state.routes) return
+      state.routes = discovery.routes
+      routeTable = createRouteTable(state.routes, baseURL, appRule)
     }
     const path = stripBase(pathname, baseURL)
     const reading = path === undefined ? undefined : discovery.read(path)
@@ -1190,7 +879,7 @@ export function createNavigator({
     pop?: EntryState,
     steps = new Set<string>(),
   ): Promise<void> {
-    navigations++
+    state.navigations++
     const id = nextId()
     skipView()
     dropPrimedReads()
@@ -1199,24 +888,24 @@ export function createNavigator({
       ended: new AbortController(),
     }
     if (options.linkBefore) run.attempt.linkBefore = options.linkBefore
-    attempt = run.attempt
+    state.attempt = run.attempt
     try {
       await navigate(id, to, options, popstate, pop, steps, run)
     } finally {
       run.ended.abort()
       settle(run.attempt, run.attempt.error !== undefined ? { error: run.attempt.error } : { quiet: true })
       endHydration(id)
-      if (id === counter && !settled()) setState({ state: "idle" })
-      if (id === counter) restoreScreen()
-      if (id === counter) unpainted = false
+      if (id === state.counter && !settled()) setState({ state: "idle" })
+      if (id === state.counter) restoreScreen()
+      if (id === state.counter) state.unpainted = false
       stopWatching(id)
-      if (id === counter) observeAgain(dropped.splice(0))
+      if (id === state.counter) observeAgain(dropped.splice(0))
     }
   }
 
   function endHydration(id: number | object): void {
-    if (hydratingFor !== id) return
-    hydratingFor = undefined
+    if (state.hydratingFor !== id) return
+    state.hydratingFor = undefined
     app.asyncData?.endHydration()
   }
 
@@ -1235,30 +924,23 @@ export function createNavigator({
     if (matchPath(canonical)) url.pathname = canonical
   }
 
-  /** The intercepting route on screen in slot `slot` of the page `owner` of the page kept, with its data; any other commit clears it. */
-  let interception: { owner: string; slot: string; tree: RenderTree; data: Record<string, unknown> } | undefined
-  const { slotNames, outlets } = createSlots({
-    get interception() {
-      return interception
-    },
-  })
+  const { slotNames, outlets } = createSlots({ state })
   /** The slots of the page the entry painted, so the first navigation keeps a slot as later ones do. */
-  let seedingSlots: Promise<void> | undefined =
-    initialMatch?.slots && currentRoute
+  state.seedingSlots =
+    initialMatch?.slots && state.currentRoute
       ? loadSlots(initialMatch).then(
           (slots) =>
             void outlets(
               { components: initialMatch.chain.map((record) => ({ id: record.name, component: undefined })) },
               initialMatch,
               slots,
-              currentRoute!,
+              state.currentRoute!,
               (payload.data ?? {}) as Record<string, unknown>,
             ),
           () => {},
         )
       : undefined
 
-  const shownPages = new WeakMap<LazyRoute, PageModule>()
   async function loadModules(chain: LazyRoute[], retry?: boolean): Promise<PageModule[]> {
     const modules = await importModules(chain, retry)
     chain.forEach((record, at) => shownPages.set(record, modules[at]!))
@@ -1295,9 +977,11 @@ export function createNavigator({
 
   /** The route of `url` when it is the page on screen: the same record and params, so only the query or hash can differ. */
   function onScreen(url: URL): ReturnType<typeof matchPath> {
-    if (url.origin !== origin || errorPageRendered || !currentRoute) return undefined
+    if (url.origin !== origin || state.errorPageRendered || !state.currentRoute) return undefined
     const match = matchPath(url.pathname)
-    return match && match.chain.at(-1)!.name === currentRoute.name && sameParams(match.params, currentRoute.params)
+    return match &&
+      match.chain.at(-1)!.name === state.currentRoute.name &&
+      sameParams(match.params, state.currentRoute.params)
       ? match
       : undefined
   }
@@ -1309,12 +993,7 @@ export function createNavigator({
     setRootHTML,
     payload,
     baseURL,
-    get errorPage() {
-      return errorPage
-    },
-    set errorPage(value) {
-      errorPage = value
-    },
+    state,
     fixedParams,
     fetcher,
     paths,
@@ -1357,186 +1036,7 @@ export function createNavigator({
     scrollFor,
     focusSkipped,
     moveFocus,
-    get counter() {
-      return counter
-    },
-    get destroyed() {
-      return destroyed
-    },
-    get state() {
-      return state
-    },
-    get dropped() {
-      return dropped
-    },
-    get renders() {
-      return renders
-    },
-    get shownEntries() {
-      return payloadPart.shownEntries
-    },
-    get shownChain() {
-      return payloadPart.shownChain
-    },
-    get hookChain() {
-      return hookChain
-    },
-    get restoreLanded() {
-      return restoreLanded
-    },
-    set restoreLanded(value) {
-      restoreLanded = value
-    },
-    get restoring() {
-      return restoring
-    },
-    set restoring(value) {
-      restoring = value
-    },
-    get replaying() {
-      return replaying
-    },
-    set replaying(value) {
-      replaying = value
-    },
-    get unloading() {
-      return unloading
-    },
-    set unloading(value) {
-      unloading = value
-    },
-    get navigated() {
-      return navigated
-    },
-    set navigated(value) {
-      navigated = value
-    },
-    get attempt() {
-      return attempt
-    },
-    set attempt(value) {
-      attempt = value
-    },
-    get controller() {
-      return controller
-    },
-    set controller(value) {
-      controller = value
-    },
-    get currentRoute() {
-      return currentRoute
-    },
-    set currentRoute(value) {
-      currentRoute = value
-    },
-    get visibleFiles() {
-      return visibleFiles
-    },
-    set visibleFiles(value) {
-      visibleFiles = value
-    },
-    get committedId() {
-      return committedId
-    },
-    set committedId(value) {
-      committedId = value
-    },
-    get unpainted() {
-      return unpainted
-    },
-    set unpainted(value) {
-      unpainted = value
-    },
-    get interception() {
-      return interception
-    },
-    set interception(value) {
-      interception = value
-    },
-    get key() {
-      return key
-    },
-    set key(value) {
-      key = value
-    },
-    get screenKey() {
-      return screenKey
-    },
-    set screenKey(value) {
-      screenKey = value
-    },
-    get index() {
-      return index
-    },
-    set index(value) {
-      index = value
-    },
-    get entryType() {
-      return entryType
-    },
-    set entryType(value) {
-      entryType = value
-    },
-    get seedingSlots() {
-      return seedingSlots
-    },
-    set seedingSlots(value) {
-      seedingSlots = value
-    },
-    get layoutRendered() {
-      return layoutRendered
-    },
-    set layoutRendered(value) {
-      layoutRendered = value
-    },
-    get markCount() {
-      return markCount
-    },
-    set markCount(value) {
-      markCount = value
-    },
-    get hydratingFor() {
-      return hydratingFor
-    },
-    set hydratingFor(value) {
-      hydratingFor = value
-    },
-    get shownDuringUpdate() {
-      return shownDuringUpdate
-    },
-    set shownDuringUpdate(value) {
-      shownDuringUpdate = value
-    },
-    get shownPayload() {
-      return shownPayload
-    },
-    set shownPayload(value) {
-      shownPayload = value
-    },
-    get rendered() {
-      return rendered
-    },
-    set rendered(value) {
-      rendered = value
-    },
-    get loadedPage() {
-      return loadedPage
-    },
-    set loadedPage(value) {
-      loadedPage = value
-    },
-    get errorPageRendered() {
-      return errorPageRendered
-    },
-    set errorPageRendered(value) {
-      errorPageRendered = value
-    },
-    get guardChain() {
-      return guardChain
-    },
-    set guardChain(value) {
-      guardChain = value
-    },
+    dropped,
     features,
     cssURL,
     readPart,
@@ -1547,30 +1047,6 @@ export function createNavigator({
     loadErrorPage,
     startURL,
     prefetchPreloadTags,
-    get shownDeps() {
-      return payloadPart.shownDeps
-    },
-    get shownLoads() {
-      return payloadPart.shownLoads
-    },
-    get resumedChain() {
-      return resumedChain
-    },
-    get listed() {
-      return payloadPart.listed
-    },
-    get paintedPage() {
-      return paintedPage
-    },
-    set paintedPage(value) {
-      paintedPage = value
-    },
-    get resumePending() {
-      return resumePending
-    },
-    set resumePending(value) {
-      resumePending = value
-    },
     now,
     noop,
     isLocation,
@@ -1706,7 +1182,7 @@ export function createNavigator({
 
   /** The intercepting route of `match` from the page on screen, whose chain holds the route's owner; `undefined` without the intercepts feature. */
   function interceptOf(match: TableMatch): Intercepted | undefined {
-    if (!features.intercepts || errorPageRendered || !currentRoute) return undefined
+    if (!features.intercepts || state.errorPageRendered || !state.currentRoute) return undefined
     const screen = matchPath(pageURL().pathname)
     const found = screen && matchIntercept(screen.chain, match.path)
     return found && { owner: screen.chain[found.owner]!.name, slot: found.name, match: found.match }
@@ -1750,7 +1226,7 @@ export function createNavigator({
   }
 
   function refresh(target?: string | readonly string[] | HandlerReference, input?: unknown): Promise<void> {
-    if (!destroyed && typeof target !== "function")
+    if (!state.destroyed && typeof target !== "function")
       void app.hooks
         ?.callHook("app:data:refresh", target === undefined ? undefined : [target as string | readonly string[]].flat())
         .catch((error) => logClient("error", error))
@@ -1799,7 +1275,7 @@ export function createNavigator({
     return featureOf(features, "shallow", FEATURE_CHUNKS.shallow).then(
       (module) => (shallowPart ??= module.createShallow(host))(...args),
       (error: unknown) => {
-        if (id !== counter) return
+        if (id !== state.counter) return
         logClient("error", error)
         loadDocument(url.href)
       },
@@ -1830,18 +1306,7 @@ export function createNavigator({
     appRoot,
     navigation,
     hoverTimers,
-    get routes() {
-      return routes
-    },
-    get counter() {
-      return counter
-    },
-    get navigations() {
-      return navigations
-    },
-    get destroyed() {
-      return destroyed
-    },
+    state,
     anchorOf,
     appLocation,
     pageURL,
@@ -1884,13 +1349,7 @@ export function createNavigator({
     submitUnload,
     openAttempt,
     beforeNavigate,
-    get unloading() {
-      return unloading
-    },
-    setUnloading: (value) => void (unloading = value),
-    get currentRoute() {
-      return currentRoute
-    },
+    state,
   })
   if (dom) {
     addEventListener("beforeunload", onBeforeUnload)
@@ -1961,11 +1420,11 @@ export function createNavigator({
     isReady: () => ready,
     getRoutes: () => lookup.getRoutes(),
     hasRoute: (name) => lookup.hasRoute(name),
-    canGoBack: () => index > 0,
+    canGoBack: () => state.index > 0,
     pushState: (url, state) => writeShallow(url, state, false),
     replaceState: (url, state) => writeShallow(url, state, true),
     get currentRoute() {
-      return currentRoute ?? errorRoute(new URL(appLocation()))
+      return state.currentRoute ?? errorRoute(new URL(appLocation()))
     },
     onBeforeNavigate: (fn) => register(beforeHooks, fn),
     onNavigate: (fn) => register(navigateHooks, fn),
@@ -1974,28 +1433,28 @@ export function createNavigator({
     unloadLetGo,
     routeGuard,
     disableScrollHandling: () => {
-      if (!attempt || attempt.done) return false
-      attempt.keepScroll = true
+      if (!state.attempt || state.attempt.done) return false
+      state.attempt.keepScroll = true
       return true
     },
     refresh,
     searchQuery: (next) => trimSearchSync(searchSchemas(), next),
     searchQueryAsync: async (next) => trimSearch(await currentSchemas(), next),
-    navigationId: () => counter,
+    navigationId: () => state.counter,
     get: () => attemptsPart.exposed,
-    peek: () => state,
+    peek: () => state.navigationState,
     subscribe(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
     destroy() {
-      destroyed = true
+      state.destroyed = true
       if (linkCheck) setLinkCheck(undefined)
       if (navigationHookTarget() === navigator) setNavigationHookTarget(undefined)
       if (getFunctionPage() === functionPage) setFunctionPage(undefined)
       if (getCacheDropper() === dropAll) setCacheDropper(undefined)
       loaderCache.drop()
-      controller?.abort()
+      state.controller?.abort()
       abortSwap()
       stopWatching()
       linkMarks?.clear()
@@ -2014,19 +1473,21 @@ export function createNavigator({
   readiness.set(navigator, enter)
   clickTakers.set(navigator, (held) => {
     takingClicks = true
-    return held !== undefined && !destroyed && dom && takeClick(held)
+    return held !== undefined && !state.destroyed && dom && takeClick(held)
   })
   setNavigationHookTarget(navigator)
   setLayoutTarget({
     app,
     show(layout) {
-      if (!currentRoute || errorPageRendered || destroyed) return
-      currentRoute = {
-        ...currentRoute,
-        meta: { ...currentRoute.meta, layout: layout as ResolvedRoute["meta"]["layout"] },
+      if (!state.currentRoute || state.errorPageRendered || state.destroyed) return
+      state.currentRoute = {
+        ...state.currentRoute,
+        meta: { ...state.currentRoute.meta, layout: layout as ResolvedRoute["meta"]["layout"] },
       }
-      const id = counter
-      void repaint(() => id !== counter || destroyed, shownPayload).catch((error) => logClient("error", error))
+      const id = state.counter
+      void repaint(() => id !== state.counter || state.destroyed, state.shownPayload).catch((error) =>
+        logClient("error", error),
+      )
     },
   })
   return navigator

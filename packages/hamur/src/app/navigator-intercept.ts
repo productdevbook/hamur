@@ -54,10 +54,11 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     withEntry,
     repaint,
     afterNavigate,
+    state,
   } = host
 
   return async function showIntercept(id, url, target, record, options, pop, current) {
-    const stale = () => current.signal.aborted || id !== host.counter || host.destroyed
+    const stale = () => current.signal.aborted || id !== state.counter || state.destroyed
     const { match } = target
     const context = createRouteContextValues()
     const leave = (error?: unknown) => {
@@ -67,12 +68,12 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
         navigationError(error, "navigation", record.to)
         logShownError(error)
       }
-      host.unloading = true
+      state.unloading = true
       return pop ? loadDocument(entries.location, "reload") : loadDocument(url.href)
     }
     const follow = (next: string) => {
       record.done = true
-      if (host.attempt === record) host.attempt = undefined
+      if (state.attempt === record) state.attempt = undefined
       return void go(next, { replace: pop !== undefined || options.replace, type: "goto", parent: record }, false)
     }
     setState({
@@ -90,7 +91,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       if (stale()) return
       if (!pop && (beforeNavigate(record) || (await blocked(record, stale, undefined))))
         return void (stale() || settle(record, { failure: { type: "cancelled" } }))
-      let redirect = await runMiddleware(middleware, modules, route, host.currentRoute, {
+      let redirect = await runMiddleware(middleware, modules, route, state.currentRoute, {
         state: app.state,
         app,
         context,
@@ -116,15 +117,15 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       return leave(error)
     }
     if (stale()) return
-    host.navigated = true
+    state.navigated = true
     if (pop) {
-      host.key = pop.hamurKey ?? host.key
-      host.index = pop.hamurIndex ?? host.index
-      host.entryType = "pop"
-    } else writeEntry(url.href, options.replace, options.state, { hamurBackground: host.rendered })
-    host.interception = { owner: target.owner, slot: target.slot, tree, data: loaded }
-    host.currentRoute = withEntry(host.currentRoute!)
-    if (!(await repaint(stale, host.shownPayload))) return
+      state.key = pop.hamurKey ?? state.key
+      state.index = pop.hamurIndex ?? state.index
+      state.entryType = "pop"
+    } else writeEntry(url.href, options.replace, options.state, { hamurBackground: state.rendered })
+    state.interception = { owner: target.owner, slot: target.slot, tree, data: loaded }
+    state.currentRoute = withEntry(state.currentRoute!)
+    if (!(await repaint(stale, state.shownPayload))) return
     record.committed = true
     setState({ state: "idle" })
     afterNavigate(record.nav)

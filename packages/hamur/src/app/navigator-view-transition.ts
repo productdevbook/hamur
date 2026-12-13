@@ -10,20 +10,21 @@ import {
   type ViewTransitionHandle,
   type ViewTransitionOption,
 } from "./view-transition-option.ts"
+import type { NavigatorState } from "./navigator-state.ts"
 
-/** What view transitions read of `createNavigator`'s closure: `errorPageRendered` through a getter. */
+/** What view transitions read of `createNavigator`'s closure: `errorPageRendered` on the navigator state. */
 export interface ViewTransitionState {
   readonly dom: boolean
   readonly app: AppContext
   readonly features: ClientFeatures
   readonly viewTransition: ViewTransitionOption
-  readonly errorPageRendered: boolean
+  readonly state: NavigatorState
   reducedMotion(): boolean
   devWarn(key: string, message: string): void
 }
 
-export function createViewTransitions(state: ViewTransitionState) {
-  const { dom, app, features, viewTransition, reducedMotion, devWarn } = state
+export function createViewTransitions(context: ViewTransitionState) {
+  const { dom, app, features, viewTransition, reducedMotion, devWarn, state } = context
   let viewRunning: ViewTransitionHandle | undefined
 
   function skipView(): void {

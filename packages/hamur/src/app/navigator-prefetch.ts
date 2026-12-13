@@ -1,4 +1,4 @@
-import type { Payload, ResolvedRoute } from "../adapter/types.ts"
+import type { ResolvedRoute } from "../adapter/types.ts"
 import { appGlobal, nearestRoot, nodePath } from "../shared/app-id.ts"
 import { loadChunk } from "./chunk.ts"
 import { localRoutes } from "./client-loader.ts"
@@ -10,6 +10,7 @@ import { withBase } from "./location.ts"
 import type { createAssets } from "./navigator-assets.ts"
 import type { NavigatorHost } from "./navigator-host.ts"
 import type { NavigateState } from "./navigator-navigate-state.ts"
+import type { NavigatorState } from "./navigator-state.ts"
 import type { NavigatorOptions } from "./navigator-types.ts"
 import {
   canAutoPrefetch,
@@ -33,7 +34,7 @@ import {
   type TableMatch,
 } from "./routes.ts"
 
-/** What link prefetch reads of `createNavigator`'s closure: `destroyed` through a getter. */
+/** What link prefetch reads of `createNavigator`'s closure: `destroyed` on the navigator state. */
 export interface PrefetchState {
   readonly dom: boolean
   readonly hashed: boolean
@@ -43,16 +44,29 @@ export interface PrefetchState {
   readonly appId: string
   readonly dataPrefetch: boolean
   readonly cleanups: Array<() => void>
-  readonly destroyed: boolean
+  readonly state: NavigatorState
   prefetch(to: string, options?: PrefetchOptions, asDocument?: boolean, visible?: boolean): Promise<PrefetchResult>
   listen<K extends keyof DocumentEventMap>(type: K, handler: (event: DocumentEventMap[K]) => void): void
   anchorOf(event: Event): HTMLAnchorElement | undefined
   speculated(anchor: Element): boolean
 }
 
-export function createPrefetch(state: PrefetchState) {
-  const { dom, hashed, baseURL, root, roots, appId, dataPrefetch, cleanups, prefetch, listen, anchorOf, speculated } =
-    state
+export function createPrefetch(context: PrefetchState) {
+  const {
+    dom,
+    hashed,
+    baseURL,
+    root,
+    roots,
+    appId,
+    dataPrefetch,
+    cleanups,
+    prefetch,
+    listen,
+    anchorOf,
+    speculated,
+    state,
+  } = context
   /** The target of an anchor's `href`; under the hash history `#/about` is the app path `/about`. */
   const anchorTarget = (href: string) => (hashed && href.startsWith("#/") ? withBase(href.slice(1), baseURL) : href)
   const prefetchedMarks = new WeakMap<Element, { href: string; classes: string[] }>()
@@ -246,7 +260,7 @@ export function createPrefetch(state: PrefetchState) {
   }
 }
 
-/** What a page prefetch reads of `createNavigator`'s closure: its state through getters, `visibleFiles` written through a setter. */
+/** What a page prefetch reads of `createNavigator`'s closure: the navigator state, which takes `visibleFiles` back. */
 export interface PagePrefetchContext {
   readonly origin: string
   readonly baseURL: string
@@ -260,10 +274,7 @@ export interface PagePrefetchContext {
   readonly dataCache: DataCache
   readonly sharedPrefetches: NavigateState["sharedPrefetches"]
 
-  readonly shownPayload: Payload
-  readonly shownChain: LazyRoute[]
-  readonly listed: ReadonlySet<string> | undefined
-  visibleFiles: number
+  readonly state: NavigatorState
 
   noop(): void
   appLocation(): string
@@ -322,6 +333,7 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
     announcePrefetch,
     prefetchStyles,
     forwardPreloads,
+    state,
   } = parent
 
   /** `visible` is a visible or render link's prefetch: the chunks and, within the page's count, the payload file; never a `load`. */
@@ -354,12 +366,12 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
     if (fixedParams && !visible) for (const record of match.chain) Promise.resolve(fixedParams(record)).catch(noop)
     if (!visible) preloadRender(match.chain)
     announcePrefetch(url)
-    const shownLayout = parent.shownChain.find(isLayoutRecord)
+    const shownLayout = state.shownChain.find(isLayoutRecord)
     const loaders = shownLayout ? [shownLayout, ...match.chain] : match.chain
     let held: Promise<DataResult> | undefined
     let run: AbortController | undefined
-    const reading = data || (visible && parent.visibleFiles < VISIBLE_DATA_LIMIT)
-    const listing = reading && parent.listed === undefined && readPayloadList() !== undefined
+    const reading = data || (visible && state.visibleFiles < VISIBLE_DATA_LIMIT)
+    const listing = reading && state.listed === undefined && readPayloadList() !== undefined
     if (listing) loadModules(match.chain, false).catch(noop)
     const source = !reading
       ? undefined
@@ -368,7 +380,7 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
         : payloadSource(url, match)
     let payloadPath = source instanceof Promise ? await source : source
     if (payloadPath !== undefined && visible && !heldPayloads.has(payloadPath)) {
-      if (parent.visibleFiles < VISIBLE_DATA_LIMIT) parent.visibleFiles++
+      if (state.visibleFiles < VISIBLE_DATA_LIMIT) state.visibleFiles++
       else payloadPath = undefined
     }
     if (payloadPath !== undefined) {
@@ -383,7 +395,7 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
       const source = await loadSource(loaders, match.path, url.search)
       if (inFlight.has(source)) held = inFlight.get(source)
       else if (localRoutes(loaders, kept).size) {
-        const shown = (parent.shownPayload.data ?? {}) as Record<string, unknown>
+        const shown = (state.shownPayload.data ?? {}) as Record<string, unknown>
         const heldRoutes = Object.fromEntries([...kept].map((name) => [name, shown[name]]))
         held = dataCache.prefetch(source, async () => {
           run = new AbortController()

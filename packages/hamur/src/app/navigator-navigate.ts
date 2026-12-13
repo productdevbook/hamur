@@ -90,7 +90,7 @@ function unrewritten(options: GoOptions): GoOptions {
   return kept
 }
 
-export function createNavigate(state: NavigateState) {
+export function createNavigate(context: NavigateState) {
   const {
     app,
     adapter,
@@ -219,7 +219,9 @@ export function createNavigate(state: NavigateState) {
     watchRoot,
     stopWatching,
     frame,
-  } = state
+    dropped,
+    state,
+  } = context
 
   return async function navigate(
     id: number,
@@ -534,7 +536,7 @@ export function createNavigate(state: NavigateState) {
       }
       if (stale()) return
     }
-    state.dropped.push(...visibleQueue.clear())
+    dropped.push(...visibleQueue.clear())
     clearHoverTimers()
     const below = stripBase(url.pathname, baseURL)
     if (hasReroute && !options.rewrite && below !== undefined) {
@@ -597,7 +599,7 @@ export function createNavigate(state: NavigateState) {
       type: record.nav.type,
       from,
       complete: record.nav.complete,
-      pending: state.state.pending,
+      pending: state.navigationState.pending,
     })
     const marked = state.markCount
     const waitStart = now()
@@ -1127,7 +1129,7 @@ export function createNavigate(state: NavigateState) {
       payload: state.shownPayload,
       head: app.head,
       app,
-      navigator: state.navigator,
+      navigator: context.navigator,
       baseURL: contextBase,
       href: contextHref,
       root,

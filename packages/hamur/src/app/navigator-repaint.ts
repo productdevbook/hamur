@@ -3,11 +3,11 @@ import type { AppErrorSource } from "../shared/client-reports.ts"
 import { runtimeConfigOf } from "./app.ts"
 import { logRenderFailure, logShownError } from "./client-error.ts"
 import { chainHeads, setRouteHeads } from "./client-loader.ts"
-import { toPageError, type HamurError } from "./error.ts"
+import { toPageError } from "./error.ts"
 import { $fetch } from "./fetch.ts"
 import type { Head, HeadInput } from "./head.ts"
 import type { NavigatorHost } from "./navigator-host.ts"
-import type { Attempt, HookChain, Navigator, NavigatorOptions, PaintedPage } from "./navigator-types.ts"
+import type { Attempt, Navigator, NavigatorOptions } from "./navigator-types.ts"
 import { createRouteContextValues } from "./route-context.ts"
 import {
   appRootOf,
@@ -28,8 +28,9 @@ import {
   type ResolvedLayout,
   type TableMatch,
 } from "./routes.ts"
+import type { NavigatorState } from "./navigator-state.ts"
 
-/** What repainting the page on screen and rebuilding a resumed one read of `createNavigator`'s closure: its state through getters, the state they write through setters. */
+/** What repainting the page on screen and rebuilding a resumed one read of `createNavigator`'s closure: the navigator state, which they read and write. */
 export interface RepaintContext {
   readonly app: NavigatorOptions["app"]
   readonly navigator: Navigator
@@ -42,15 +43,7 @@ export interface RepaintContext {
   readonly loadErrorPage: NavigatorOptions["loadErrorPage"]
   readonly startURL: URL
 
-  readonly resumedChain: HookChain | undefined
-  readonly errorPageRendered: boolean
-  readonly hookChain: HookChain | undefined
-  resumePending: boolean
-  errorPage: unknown
-  currentRoute: ResolvedRoute | undefined
-  shownPayload: Payload
-  shownDuringUpdate: HamurError | undefined
-  paintedPage: PaintedPage | undefined
+  readonly state: NavigatorState
 
   noop(): void
   pageURL(): URL
@@ -89,13 +82,14 @@ export function createRepaint(parent: RepaintContext) {
     showErrorPage,
     loadDocument,
     navigationError,
+    state,
   } = parent
   /** The rebuild of the resumed page's route every caller of `resumeShown` awaits; `undefined` in it when no route was rebuilt. */
   let resuming: Promise<{ shown: ResolvedRoute; route: ResolvedRoute } | undefined> | undefined
 
   /** Loads the resumed page's modules and the error page, then sets the route, hook chain and route heads a hydrating start would have set; `record`'s `from` becomes that route. */
   async function resumeShown(record?: Attempt): Promise<void> {
-    if (!parent.resumePending) return
+    if (!state.resumePending) return
     resuming ??= rebuildShown().catch((error: unknown) => {
       resuming = undefined
       throw error
@@ -107,13 +101,13 @@ export function createRepaint(parent: RepaintContext) {
     }
   }
   async function rebuildShown(): Promise<{ shown: ResolvedRoute; route: ResolvedRoute } | undefined> {
-    const chain = parent.resumedChain
+    const chain = state.resumedChain
     const [modules, page] = await Promise.all([chain ? loadModules(chain.records) : [], loadErrorPage?.()])
-    if (loadErrorPage) parent.errorPage ??= (page as { default?: unknown } | undefined)?.default
-    const shown = parent.currentRoute
+    if (loadErrorPage) state.errorPage ??= (page as { default?: unknown } | undefined)?.default
+    const shown = state.currentRoute
     const match = matchPath(startURL.pathname)
-    if (!chain || !shown || !match || parent.errorPageRendered || chain !== parent.hookChain) {
-      parent.resumePending = false
+    if (!chain || !shown || !match || state.errorPageRendered || chain !== state.hookChain) {
+      state.resumePending = false
       return undefined
     }
     const built = await resolveSearch(toResolvedRoute(startURL, match, modules), modules)
@@ -121,14 +115,14 @@ export function createRepaint(parent: RepaintContext) {
     const route: ResolvedRoute = { ...shown, params: built.params, search: built.search, meta, matched: built.matched }
     const heads = [
       ...metaHeads(route),
-      ...(await screenHeads(match, route, startURL, (parent.shownPayload.data ?? {}) as Record<string, unknown>)),
+      ...(await screenHeads(match, route, startURL, (state.shownPayload.data ?? {}) as Record<string, unknown>)),
     ]
-    parent.resumePending = false
-    if (parent.currentRoute !== shown || parent.errorPageRendered) return undefined
-    parent.currentRoute = route
+    state.resumePending = false
+    if (state.currentRoute !== shown || state.errorPageRendered) return undefined
+    state.currentRoute = route
     chain.modules = modules
     chain.route = route
-    if (parent.paintedPage) parent.paintedPage = { ...parent.paintedPage, meta: route.meta }
+    if (state.paintedPage) state.paintedPage = { ...state.paintedPage, meta: route.meta }
     setRouteHeads(app.head as Partial<Head> | undefined, heads)
     return { shown, route }
   }
@@ -137,7 +131,7 @@ export function createRepaint(parent: RepaintContext) {
   async function repaint(stale: () => boolean, next: Payload, committed?: () => void): Promise<boolean> {
     const url = pageURL()
     const match = matchPath(url.pathname)
-    const route = parent.currentRoute
+    const route = state.currentRoute
     if (!match || !route) return false
     let modules: PageModule[]
     let extras: [ResolvedLayout | undefined, unknown, (Covering | undefined)[], unknown[], LoadedSlot[]]
@@ -157,7 +151,7 @@ export function createRepaint(parent: RepaintContext) {
       return false
     }
     if (stale()) return false
-    parent.shownPayload = next
+    state.shownPayload = next
     committed?.()
     const headChanged = syncHead(
       url,
@@ -165,7 +159,7 @@ export function createRepaint(parent: RepaintContext) {
       next.boundary !== undefined,
       match.chain.at(-1)?.files,
     )
-    parent.shownDuringUpdate = undefined
+    state.shownDuringUpdate = undefined
     try {
       const tree = outlets(
         renderTree(match, modules, extras[0], extras[1], extras[2], extras[3], route),
@@ -187,11 +181,11 @@ export function createRepaint(parent: RepaintContext) {
         root,
         setRootHTML,
       })
-      if (parent.shownDuringUpdate) throw parent.shownDuringUpdate
+      if (state.shownDuringUpdate) throw state.shownDuringUpdate
       if (painted) await painted
     } catch (error) {
-      const deliberate = error === parent.shownDuringUpdate
-      parent.shownDuringUpdate = undefined
+      const deliberate = error === state.shownDuringUpdate
+      state.shownDuringUpdate = undefined
       appError(error, "render")
       if (!deliberate) logRenderFailure(error)
       if (!showErrorPage(error, url)) loadDocument(url.href)

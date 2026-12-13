@@ -23,12 +23,12 @@ import type {
   NavigationState,
   NavigatorOptions,
   Outcome,
-  PaintedPage,
   PendingGate,
   PendingStart,
 } from "./navigator-types.ts"
 import type { AfterEachHook, RouterErrorHandler } from "./router-api.ts"
 import { errorRoute, loadPending, type LazyRoute, type PageModule, type TableMatch } from "./routes.ts"
+import type { NavigatorState } from "./navigator-state.ts"
 
 const DEFAULT_PENDING_MS = 1000
 const DEFAULT_PENDING_MIN_MS = 500
@@ -86,7 +86,7 @@ export function runRouteHooks(previous: HookChain | undefined, next: HookChain |
   })
 }
 
-/** What the navigation state, its attempts, its hooks and its pending timer read of `createNavigator`'s closure: its state through getters, the state they write through setters. */
+/** What the navigation state, its attempts, its hooks and its pending timer read of `createNavigator`'s closure: the navigator state, which they read and write. */
 export interface AttemptsContext {
   readonly app: NavigatorOptions["app"]
   readonly features: ClientFeatures
@@ -104,24 +104,7 @@ export interface AttemptsContext {
   readonly errorHandlers: Array<Registered<RouterErrorHandler>>
   readonly prefetchChunkGraph: ReturnType<typeof createPrefetch>["prefetchChunkGraph"]
 
-  readonly destroyed: boolean
-  readonly currentRoute: ResolvedRoute | undefined
-  readonly index: number
-  readonly unloading: boolean
-  readonly shownPayload: Payload
-  readonly paintedPage: PaintedPage | undefined
-  readonly pendingShown: boolean
-  readonly errorPageRendered: boolean
-  readonly controller: AbortController | undefined
-  state: NavigationState
-  counter: number
-  navigations: number
-  restoreLanded: (() => void) | undefined
-  replaying: { index: number; landed: () => void; released?: true } | undefined
-  attempt: Attempt | undefined
-  hookChain: HookChain | undefined
-  guardChain: HookChain | undefined
-  unpainted: boolean
+  readonly state: NavigatorState
 
   now(): number
   noop(): void
@@ -150,23 +133,24 @@ export function createAttempts(context: AttemptsContext) {
     noop,
     appLocation,
     repaint,
+    state,
   } = context
   /** `pending` was read through `get()`; never reset, as a page that read it once may show it again. */
   let pendingRead = false
-  let exposed = expose(context.state)
+  let exposed = expose(state.navigationState)
   let pendingSince: number | undefined
 
-  const settled = () => context.state.state === "idle" && context.state.revalidation === undefined
+  const settled = () => state.navigationState.state === "idle" && state.navigationState.revalidation === undefined
 
   function setState(next: Omit<NavigationState, "pending"> & { pending?: boolean }): void {
-    const was = context.state.state
-    context.state = { ...next, pending: next.state === "loading" && next.pending === true }
-    exposed = expose(context.state)
-    pendingSince = context.state.pending ? (pendingSince ?? Date.now()) : undefined
-    if (!context.destroyed) linkMarks?.sync(context.state)
+    const was = state.navigationState.state
+    state.navigationState = { ...next, pending: next.state === "loading" && next.pending === true }
+    exposed = expose(state.navigationState)
+    pendingSince = state.navigationState.pending ? (pendingSince ?? Date.now()) : undefined
+    if (!state.destroyed) linkMarks?.sync(state.navigationState)
     for (const listener of [...listeners]) listener()
     for (const waiter of [...waiters]) waiter()
-    if (was !== next.state && !context.destroyed)
+    if (was !== next.state && !state.destroyed)
       void app.hooks
         ?.callHook(next.state === "loading" ? "page:loading:start" : "page:loading:end")
         .catch((error) => logClient("error", error))
@@ -187,15 +171,15 @@ export function createAttempts(context: AttemptsContext) {
 
   /** A navigation or refresh takes the next id; it also ends the navigation that runs. */
   function nextId(): number {
-    context.restoreLanded?.()
-    context.restoreLanded = undefined
-    if (context.replaying && !context.replaying.released) {
-      context.replaying.landed()
-      context.replaying = { index: context.replaying.index, landed: noop, released: true }
+    state.restoreLanded?.()
+    state.restoreLanded = undefined
+    if (state.replaying && !state.replaying.released) {
+      state.replaying.landed()
+      state.replaying = { index: state.replaying.index, landed: noop, released: true }
     }
-    if (context.attempt)
-      settle(context.attempt, context.attempt.committed ? { commit: true } : { failure: { type: "superseded" } })
-    return ++context.counter
+    if (state.attempt)
+      settle(state.attempt, state.attempt.committed ? { commit: true } : { failure: { type: "superseded" } })
+    return ++state.counter
   }
 
   function openAttempt(type: NavigationType, pop: EntryState | undefined, parent: Attempt | undefined): Attempt {
@@ -206,7 +190,7 @@ export function createAttempts(context: AttemptsContext) {
       reject = fail
     })
     complete.catch(noop)
-    const from = context.currentRoute ?? errorRoute(new URL(appLocation()))
+    const from = state.currentRoute ?? errorRoute(new URL(appLocation()))
     const record: Attempt = {
       from,
       done: false,
@@ -227,7 +211,7 @@ export function createAttempts(context: AttemptsContext) {
       type,
       from,
       to: null,
-      ...(type === "popstate" && pop?.hamurIndex !== undefined ? { delta: pop.hamurIndex - context.index } : {}),
+      ...(type === "popstate" && pop?.hamurIndex !== undefined ? { delta: pop.hamurIndex - state.index } : {}),
       willUnload: false,
       complete,
       cancel() {
@@ -242,7 +226,7 @@ export function createAttempts(context: AttemptsContext) {
     if (nav.done) return
     nav.done = true
     if (nav.announcing !== undefined && !nav.committed) routeAnnouncer?.abort(nav.announcing)
-    if (context.attempt === nav) context.attempt = undefined
+    if (state.attempt === nav) state.attempt = undefined
     for (let at: Attempt | undefined = nav; at; at = at.parent) {
       if ("commit" in outcome) at.resolve()
       else if ("failure" in outcome) at.reject(outcome.failure)
@@ -329,9 +313,9 @@ export function createAttempts(context: AttemptsContext) {
   }
 
   function routeHooks(next: HookChain | undefined): void {
-    const previous = context.hookChain
-    context.hookChain = next
-    context.guardChain = next
+    const previous = state.hookChain
+    state.hookChain = next
+    state.guardChain = next
     if (previous?.loading) void previous.loading.then(() => runRouteHooks(previous, next))
     else runRouteHooks(previous, next)
   }
@@ -351,17 +335,17 @@ export function createAttempts(context: AttemptsContext) {
 
   /** The navigation that left its pending tree on screen ended without painting, so the page on screen paints again. */
   function restoreScreen(): void {
-    if (!context.pendingShown || context.unloading || context.destroyed) return
-    const id = context.counter
-    void repaint(() => id !== context.counter || context.destroyed, context.shownPayload).catch((error) =>
+    if (!state.pendingShown || state.unloading || state.destroyed) return
+    const id = state.counter
+    void repaint(() => id !== state.counter || state.destroyed, state.shownPayload).catch((error) =>
       logClient("error", error),
     )
   }
 
   /** Started with a navigation to `match`; `undefined` without the pending-components feature, when its first page not on the painted page has no pending component, or the screen shows an error. */
   function startPending(match: TableMatch, gate: PendingGate): PendingStart | undefined {
-    const screen = context.paintedPage
-    if (!features.pendingComponents || !screen || context.errorPageRendered) return undefined
+    const screen = state.paintedPage
+    if (!features.pendingComponents || !screen || state.errorPageRendered) return undefined
     const value = (params: ResolvedRoute["params"], name: string) => JSON.stringify(params[name] ?? null)
     const at = match.chain.findIndex(
       (record, index) =>
@@ -384,8 +368,8 @@ export function createAttempts(context: AttemptsContext) {
     const turned = new Promise<void>((resolve) => (turn = resolve))
     const fire = () => {
       timer = undefined
-      if (!live() || paused || context.state.state !== "loading") return
-      if (!context.state.pending) setState({ ...context.state, pending: true })
+      if (!live() || paused || state.navigationState.state !== "loading") return
+      if (!state.navigationState.pending) setState({ ...state.navigationState, pending: true })
       turn()
     }
     const arm = () => {
@@ -421,10 +405,10 @@ export function createAttempts(context: AttemptsContext) {
   /** Resolves once `minMs` passed since `pending` turned true, or at once when it did not turn true, nothing shows the pending state or `signal` aborts. */
   function holdPending(minMs: unknown, signal: AbortSignal): Promise<void> | undefined {
     if (
-      !context.state.pending ||
+      !state.navigationState.pending ||
       pendingSince === undefined ||
       signal.aborted ||
-      !(context.pendingShown || pendingRead)
+      !(state.pendingShown || pendingRead)
     )
       return undefined
     const wait =
@@ -442,11 +426,11 @@ export function createAttempts(context: AttemptsContext) {
   }
 
   function cancelPending(): void {
-    context.navigations++
+    state.navigations++
     nextId()
     restoreScreen()
-    context.unpainted = false
-    context.controller?.abort()
+    state.unpainted = false
+    state.controller?.abort()
     if (!settled()) setState({ state: "idle" })
   }
 
