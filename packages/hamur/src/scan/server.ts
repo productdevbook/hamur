@@ -75,6 +75,8 @@ export function checkServerMethods(method: string | string[], field: (key: "meth
   return [...new Set(names)]
 }
 
+const scopeOf = (field: (key: "route") => string): string => field("route").replace(/route$/, "")
+
 /** A last segment `**` becomes the optional catch-all `**:_?`; any other `*` or `**` segment has no meaning in Hamur's syntax. */
 function toPattern(route: string, field: (key: "route") => string): string {
   const segments = route.split("/")
@@ -86,8 +88,8 @@ function toPattern(route: string, field: (key: "route") => string): string {
       throw new ScanError(
         "HAMUR_E1326",
         diagnostic("HAMUR_E1326", {
-          field: field("route"),
-          problem: `${JSON.stringify(route)} uses "${segment}"; name the segment (":id") or end the route with "/**"`,
+          scope: scopeOf(field),
+          problem: ` ${JSON.stringify(route)} uses "${segment}"; name the segment (":id") or end the route with "/**"`,
         }),
       )
   })
@@ -104,8 +106,8 @@ export function toServerRouteRecords(
     throw new ScanError(
       "HAMUR_E1326",
       diagnostic("HAMUR_E1326", {
-        field: field("route"),
-        problem: `it must start with "/" (got ${JSON.stringify(route)})`,
+        scope: scopeOf(field),
+        problem: ` must start with "/" (got ${JSON.stringify(route)})`,
       }),
     )
   const path = toPattern(route, field)
@@ -113,7 +115,10 @@ export function toServerRouteRecords(
     parsePattern(path, { escapes: false })
   } catch (error) {
     if (error instanceof InvalidPatternError)
-      throw new ScanError("HAMUR_E1326", diagnostic("HAMUR_E1326", { field: field("route"), problem: error.message }))
+      throw new ScanError(
+        "HAMUR_E1326",
+        diagnostic("HAMUR_E1326", { scope: scopeOf(field), problem: `: ${error.message}` }),
+      )
     throw error
   }
   const named = method === undefined ? [] : checkServerMethods(method, field)

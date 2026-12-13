@@ -47,7 +47,7 @@ export function addHighlightLanguage({
       diagnostic("HAMUR_E1272", {
         fn: "addHighlightLanguage",
         name: JSON.stringify(name),
-        rule: "be a non-empty string",
+        rule: "must be a non-empty string",
       }),
     )
   if (!Array.isArray(aliases) || aliases.some((alias) => typeof alias !== "string" || alias === ""))

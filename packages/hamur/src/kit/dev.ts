@@ -133,7 +133,11 @@ export function startDevProcess(spec: {
   if (typeof name !== "string" || !PROCESS_NAME.test(name))
     throw new DiagnosticError(
       "HAMUR_E1272",
-      diagnostic("HAMUR_E1272", { fn: "startDevProcess", name: JSON.stringify(name), rule: `match ${PROCESS_NAME}` }),
+      diagnostic("HAMUR_E1272", {
+        fn: "startDevProcess",
+        name: JSON.stringify(name),
+        rule: `must match ${PROCESS_NAME}`,
+      }),
     )
   const other = state.devProcesses.find((entry) => entry.name === name)
   if (other)

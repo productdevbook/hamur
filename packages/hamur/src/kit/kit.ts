@@ -195,7 +195,7 @@ export function addTool({ name, src }: { name?: string; src: string }): void {
       diagnostic("HAMUR_E1272", {
         fn: "addTool",
         name: show(name),
-        rule: 'be 1 to 128 characters of A-Z, a-z, 0-9, "_", "-", "."',
+        rule: 'must be 1 to 128 characters of A-Z, a-z, 0-9, "_", "-", "."',
       }),
     )
   if (!hamur.options.experimental.webmcp) return
@@ -460,7 +460,7 @@ export function addAdapter(options: { name: string; from: string }): void {
   if (typeof name !== "string" || name === "")
     throw new DiagnosticError(
       "HAMUR_E1272",
-      diagnostic("HAMUR_E1272", { fn: "addAdapter", name: show(name), rule: "be a non-empty string" }),
+      diagnostic("HAMUR_E1272", { fn: "addAdapter", name: show(name), rule: "must be a non-empty string" }),
     )
   if (typeof from !== "string" || from === "" || from.startsWith("."))
     throw new DiagnosticError(
@@ -505,7 +505,7 @@ export function addTransform(options: TransformOptions): void {
   if (typeof name !== "string" || !TRANSFORM_NAME.test(name))
     throw new DiagnosticError(
       "HAMUR_E1272",
-      diagnostic("HAMUR_E1272", { fn: "addTransform", name: show(name), rule: `match /${TRANSFORM_PATTERN}/` }),
+      diagnostic("HAMUR_E1272", { fn: "addTransform", name: show(name), rule: `must match /${TRANSFORM_PATTERN}/` }),
     )
   if (name.startsWith("hamur:"))
     throw new DiagnosticError(
@@ -633,7 +633,7 @@ export function addTask({ name, file }: { name: string; file: string }): void {
       diagnostic("HAMUR_E1272", {
         fn: "addTask",
         name: JSON.stringify(name),
-        rule: `have segments of A-Z, a-z, 0-9, _ and - only (got ${JSON.stringify(bad)})`,
+        rule: `must have segments of A-Z, a-z, 0-9, _ and - only (got ${JSON.stringify(bad)})`,
       }),
     )
   if (!isAbsolute(file) || !file.endsWith(".ts"))
@@ -701,7 +701,11 @@ export function addServerAssets({ name, dir }: { name: string; dir: string }): v
   if (typeof name !== "string" || !ASSET_NAME.test(name))
     throw new DiagnosticError(
       "HAMUR_E1272",
-      diagnostic("HAMUR_E1272", { fn: "addServerAssets", name: JSON.stringify(name), rule: `match ${ASSET_NAME}` }),
+      diagnostic("HAMUR_E1272", {
+        fn: "addServerAssets",
+        name: JSON.stringify(name),
+        rule: `must match ${ASSET_NAME}`,
+      }),
     )
   if (name === "server")
     throw new DiagnosticError(
@@ -754,7 +758,7 @@ export function addIslandDirective({ name, entry }: { name: string; entry: strin
       diagnostic("HAMUR_E1272", {
         fn: "addIslandDirective",
         name: JSON.stringify(name),
-        rule: `match ${DIRECTIVE_NAME}`,
+        rule: `must match ${DIRECTIVE_NAME}`,
       }),
     )
   if (RESERVED_DIRECTIVES.has(name))

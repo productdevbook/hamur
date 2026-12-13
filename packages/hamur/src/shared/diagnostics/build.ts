@@ -1786,7 +1786,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1272: {
     title: "A kit function is given a name of the wrong form",
-    message: "hamur/kit: {fn} name {name} must {rule}",
+    message: "hamur/kit: {fn} name {name} {rule}",
     cause:
       "A name a kit function registers (a tool, transform, server assets, island directive, task, devtools entry, dev process, adapter or highlight language) is empty or not in the form that function takes.",
     fix: "Write the name in the form the message gives.",
@@ -2150,7 +2150,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1326: {
     title: "A server file's route is not a route",
-    message: "Cannot use {field}: {problem}",
+    message: "{scope}route{problem}",
     cause:
       "The `route` a server file exports does not start with `/`, has an unnamed wildcard segment or is not a valid pattern.",
     fix: 'Write the route from `/`, with named segments (`":id"`) and `"/**"` at the end for the rest of the path.',

@@ -67,7 +67,7 @@ function checkCommon(
   if (typeof name !== "string" || !NAME.test(name))
     throw new DiagnosticError(
       "HAMUR_E1272",
-      diagnostic("HAMUR_E1272", { fn, name: JSON.stringify(name), rule: `match ${NAME}` }),
+      diagnostic("HAMUR_E1272", { fn, name: JSON.stringify(name), rule: `must match ${NAME}` }),
     )
   const other = taken.find((entry) => entry.name === name)
   if (other)
@@ -184,7 +184,7 @@ export function extendDevtoolsRpc<A = unknown, R = unknown>(name: string, fn: (a
       diagnostic("HAMUR_E1272", {
         fn: "extendDevtoolsRpc",
         name: JSON.stringify(name),
-        rule: 'be named "<module>:<function>"',
+        rule: 'must be named "<module>:<function>"',
       }),
     )
   const other = registry.rpc.get(name)

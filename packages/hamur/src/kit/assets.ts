@@ -175,7 +175,7 @@ export async function emitFile({ name, source }: { name: string; source: string 
   if (typeof name !== "string" || name === "" || extname(name) === "")
     throw new DiagnosticError(
       "HAMUR_E1272",
-      diagnostic("HAMUR_E1272", { fn: "emitFile", name: JSON.stringify(name), rule: "have an extension" }),
+      diagnostic("HAMUR_E1272", { fn: "emitFile", name: JSON.stringify(name), rule: "needs an extension" }),
     )
   const hamur = useHamur()
   const bytes = toBytes(source)
