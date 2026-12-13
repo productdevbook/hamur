@@ -9,7 +9,7 @@ import { aliases, copies, domains, missing, routes, server as serverRoutes } fro
 import { serverCatalog } from "./catalog-loader.ts"
 import { applyLocaleHead, commitLocaleHead } from "./head.ts"
 import { i18nLinkResolver, serverRouteMatcher } from "./link.ts"
-import { createI18nRuntime, forApp, loadRuntime, readsRequestLocale, routeBaseName, routeNameAt } from "./locale.ts"
+import { createI18nRuntime, forApp, loadRuntime, readsRequestLocale, routeAt, routeBaseName } from "./locale.ts"
 import { loadAllMessages, messageStore, preloadCatalog, preloadMessages } from "./messages.ts"
 
 const i18n = createI18nRuntime({
@@ -50,8 +50,9 @@ export default definePlugin(async (app) => {
         if (server && version !== undefined) app.modulePayload.i18nCatalog = { ...versions(), [code]: version }
       }
     : undefined
-  // An island page has no navigator: a locale change there loads the document of the new locale.
-  const islandPage = path !== undefined && islandPages.includes(routeNameAt(i18n, path) ?? "")
+  // An island page has no navigator and no page:start before its islands: its route is the one its path matches.
+  const matched = path === undefined ? undefined : routeAt(i18n, path)
+  const islandPage = matched !== undefined && islandPages.includes(matched.name)
   const loadDocument = (to: string) => {
     location.assign(/^https?:\/\//.test(to) ? to : withBase(to, baseURL))
     return Promise.resolve()
@@ -63,6 +64,12 @@ export default definePlugin(async (app) => {
       ? loadDocument
       : (to) => (/^https?:\/\//.test(to) ? navigateTo(to, { external: true }) : navigateTo(to)),
     refresh: islandPage ? () => Promise.resolve(location.reload()) : () => refreshData(),
+    ...(islandPage
+      ? {
+          route: { path: path!, ...matched, query: queryOf(location.search), hash: location.hash },
+          keepTexts: true,
+        }
+      : {}),
     ...(loadCatalog ? { catalog: loadCatalog } : {}),
   })
   loadRuntime.current = server ? i18n : runtime
@@ -86,8 +93,19 @@ export default definePlugin(async (app) => {
       preloadCatalog(app, baseURL, code, versions()?.[code])
     }
     applyLocaleHead(app, route, failed)
+    // A swap on an island page: its islands hydrate after this, so they need the new page's messages.
+    if (!server && islandPage) await runtime.load(code)
   })
   app.hooks.hook("page:finish", () => commitLocaleHead(app))
   if (options.localizeLinks) addLinkResolver(app, i18nLinkResolver(runtime, serverMatcher))
   return { provide: { i18n: runtime } }
 })
+
+function queryOf(search: string): Record<string, string | string[]> {
+  const query: Record<string, string | string[]> = {}
+  for (const [key, value] of new URLSearchParams(search)) {
+    const held = query[key]
+    query[key] = held === undefined ? value : Array.isArray(held) ? [...held, value] : [held, value]
+  }
+  return query
+}

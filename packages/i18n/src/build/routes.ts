@@ -262,7 +262,7 @@ export function setupRoutes(options: ResolvedI18nOptions, hamur: HamurContext): 
         baseURL: hamur.options.app.baseURL.endsWith("/") ? hamur.options.app.baseURL : `${hamur.options.app.baseURL}/`,
       }),
   })
-  addAppPlugin({ src: r.resolve("../runtime/plugin.ts"), mode: "all" })
+  addAppPlugin({ src: r.resolve("../runtime/plugin.ts"), mode: "all", payload: ["i18n", "i18nCatalog"] })
   addRouteMiddleware({ path: r.resolve("../runtime/middleware.ts"), global: true })
   if (options.detect.redirect !== "root" || options.strategy === "no_prefix") return
   const { preset, routeRules, prerender } = hamur.options

@@ -15,6 +15,7 @@ const SCRIPT_LOADERS: Record<string, Bun.JavaScriptLoader> = {
 }
 export const SOURCE = /\.(?:[cm]?[jt]sx?|vue|svelte|md|mdx|html)$/
 const IMPORT_TEXT = /\b(?:import|export)\s+(?:[^'"`;]*?\bfrom\s*)?(["'])([^"'\n]+)\1/g
+const DYNAMIC_IMPORT_TEXT = /\bimport\s*\(\s*(["'])([^"'\n]+)\1\s*\)/g
 const INLINE_OBJECT = "useTranslation\\s*\\([^()]*\\)\\s*\\)?\\s*\\.\\s*t\\s*"
 const BINDING =
   /\b(?:const|let|var)\s+(\{[^}]*\}|[A-Za-z_$][\w$]*)\s*=\s*(?:await\s+)?[\w$.]*?(?:useI18n|useTranslation|translator)\s*\(/g
@@ -101,7 +102,7 @@ export function readKeys(source: string, withDynamic = true): KeyRead {
   return { keys, dynamic, positions, ...(at === undefined ? {} : { at }) }
 }
 
-function importsOf(source: string, file: string): string[] {
+function importsOf(source: string, file: string, dynamic = false): string[] {
   const loader = SCRIPT_LOADERS[file.slice(file.lastIndexOf("."))]
   if (loader) {
     let transpiler = transpilers.get(loader)
@@ -109,13 +110,15 @@ function importsOf(source: string, file: string): string[] {
     try {
       return transpiler
         .scan(source)
-        .imports.filter((entry) => entry.kind === "import-statement")
+        .imports.filter((entry) => entry.kind === "import-statement" || (dynamic && entry.kind === "dynamic-import"))
         .map((entry) => entry.path)
     } catch {
       // A file the scanner cannot parse is read by its import lines instead.
     }
   }
-  return [...source.matchAll(IMPORT_TEXT)].map((found) => found[2]!)
+  return [...source.matchAll(IMPORT_TEXT), ...(dynamic ? source.matchAll(DYNAMIC_IMPORT_TEXT) : [])].map(
+    (found) => found[2]!,
+  )
 }
 
 export interface SplitReader {
@@ -123,8 +126,8 @@ export interface SplitReader {
   read(entries: string[]): Promise<{ keys: Set<string>; dynamic: string[] }>
 }
 
-/** Reads each file once; only files under `roots` (the app and its layers, not `node_modules`) are followed. */
-export function createSplitReader(roots: string[]): SplitReader {
+/** Reads each file once; only files under `roots` (the app and its layers, not `node_modules`) are followed, and with `dynamic` the targets of `import()` too. */
+export function createSplitReader(roots: string[], { dynamic = false }: { dynamic?: boolean } = {}): SplitReader {
   const files = new Map<string, Promise<{ read: KeyRead; imports: string[] } | undefined>>()
   const inside = (file: string) =>
     !file.includes(sep + "node_modules" + sep) && roots.some((root) => file.startsWith(root + sep)) && SOURCE.test(file)
@@ -142,7 +145,7 @@ export function createSplitReader(roots: string[]): SplitReader {
       held = readFile(file, "utf8").then(
         (source) => ({
           read: readKeys(source),
-          imports: importsOf(source, file).flatMap((specifier) => resolve(specifier, file) ?? []),
+          imports: importsOf(source, file, dynamic).flatMap((specifier) => resolve(specifier, file) ?? []),
         }),
         () => undefined,
       )
@@ -248,9 +251,15 @@ export function islandPages(hamur: HamurContext): string[] {
   return [...new Set(pages)]
 }
 
-/** What the islands read from the catalogs: the files of `app/islands/` of the app and its layers, and what they import. */
+/**
+ * What an island page reads from the catalogs in the browser: the files of `app/islands/` of the app and its layers, the app
+ * plugins that run in the browser, and what they import, with `import()` or statically.
+ */
 export function planIslands(hamur: HamurContext): Promise<SplitKeys> {
   const { options } = hamur
-  const reader = createSplitReader([options.rootDir, ...options.layers.map((layer) => layer.rootDir)])
-  return reader.read((hamur.islands ?? []).map((island) => island.file))
+  const reader = createSplitReader([options.rootDir, ...options.layers.map((layer) => layer.rootDir)], {
+    dynamic: true,
+  })
+  const plugins = (hamur.plugins ?? []).filter((plugin) => plugin.mode !== "server")
+  return reader.read([...(hamur.islands ?? []).map((island) => island.file), ...plugins.map((plugin) => plugin.src)])
 }

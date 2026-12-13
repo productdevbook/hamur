@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setClientApp } from "../app/client-app.ts"
+import { navigateToHref } from "../app/redirect.ts"
 import { installPreload, type ChunkGraph } from "./preload.ts"
 import type { AdapterIslandEntry, IslandContext } from "../adapter/types.ts"
 import { can, mergeDecisions, noteCall } from "../app/authz.ts"
@@ -1006,7 +1007,7 @@ test("an island page's client plugins run once on the islands' app, with the pay
     expect(runs).toBe(1)
   }))
 
-test("a client plugin that throws on an island page is one plugin report, and each island keeps its server nodes", () =>
+test("a client plugin that throws on an island page is one plugin report, and the islands hydrate all the same", () =>
   onIslandPage(async ({ make, reports, settle }) => {
     const { entry, calls } = failingEntry(() => {})
     startIslands(
@@ -1017,8 +1018,9 @@ test("a client plugin that throws on an island page is one plugin report, and ea
           {
             name: "broken",
             load: async () => ({
-              default: () => {
-                throw new Error("plugin broke")
+              default: (app: AppContext) => {
+                navigateToHref("/elsewhere")
+                return { provide: { never: app } }
               },
             }),
           },
@@ -1026,10 +1028,86 @@ test("a client plugin that throws on an island page is one plugin report, and ea
       },
       async () => ({ default: () => {} }),
     )
-    const el = make({ component: "#hamur-chunk/islands/Counter" })
+    make({ component: "#hamur-chunk/islands/Counter" })
+    make({ component: "#hamur-chunk/islands/Other", uid: "i1" })
     await settle()
-    expect(calls).toEqual([])
+    expect(calls).toEqual(["hydrate #hamur-chunk/islands/Counter", "hydrate #hamur-chunk/islands/Other"])
     expect(reports.infos).toEqual([{ source: "plugin" }])
-    expect(reports.logged).toEqual(["Island Counter failed to hydrate (plugin broke)"])
-    expect(el.childNodes).toEqual([{ server: true }])
+    expect(reports.logged).toEqual([])
+  }))
+
+test("a plugin that waits on app:mounted holds the islands no longer than the wait, and app:mounted fires once", () =>
+  onIslandPage(async ({ make, settle }) => {
+    const order: string[] = []
+    startIslands(
+      {
+        adapter: {
+          hydrateIsland: () => void order.push("hydrate"),
+          mountIsland: () => {},
+          unmountIsland: () => {},
+        },
+        pluginWait: 20,
+        plugins: [
+          {
+            name: "after-mount",
+            load: async () => ({
+              default: async (app: AppContext) => {
+                app.hooks.hook("app:mounted", () => void order.push("mounted"))
+                await new Promise<void>((resolve) => app.hooks.hook("app:mounted", () => resolve()))
+                order.push("plugin done")
+              },
+            }),
+          },
+        ],
+      },
+      async () => ({ default: () => {} }),
+    )
+    make({ component: "#hamur-chunk/islands/Counter" })
+    await settle()
+    expect(order).toEqual([])
+    await Bun.sleep(40)
+    expect([...order].sort()).toEqual(["hydrate", "mounted", "plugin done"])
+  }))
+
+test("a swap adopts the new payload's module data, and its islands hydrate once its page:start and page:finish ran", () =>
+  onIslandPage(async ({ make, settle }) => {
+    islandDocument({ islands: true, route: { path: "/" }, modules: { i18n: { locale: "en" }, old: 1 } })
+    const order: string[] = []
+    let host: SwapHost | undefined
+    let release!: () => void
+    const held = new Promise<void>((resolve) => (release = resolve))
+    let shown: AppContext | undefined
+    startIslands(
+      {
+        adapter: {
+          hydrateIsland: (el, _component, _props, ctx) => {
+            shown = ctx.app
+            order.push(`hydrate ${el.getAttribute("component")} at ${ctx.route.path}`)
+          },
+          mountIsland: () => {},
+          unmountIsland: () => {},
+        },
+        serverIslands: (app) => {
+          app.hooks.hook("page:start", async (route) => {
+            order.push(`start ${route.path} ${JSON.stringify(app.modulePayload)}`)
+            await held
+          })
+          app.hooks.hook("page:finish", (route) => void order.push(`finish ${route.path}`))
+        },
+      },
+      async () => ({ default: (given: SwapHost) => void (host = given) }),
+    )
+    await settle()
+    host!.adopt(stringify({ islands: true, route: { path: "/fr" }, modules: { i18n: { locale: "fr" } } }, "payload"), 0)
+    make({ component: "#hamur-chunk/islands/Counter" })
+    await settle()
+    expect(order).toEqual([`start /fr {"i18n":{"locale":"fr"}}`])
+    release()
+    await settle()
+    expect(order).toEqual([
+      `start /fr {"i18n":{"locale":"fr"}}`,
+      "finish /fr",
+      "hydrate #hamur-chunk/islands/Counter at /fr",
+    ])
+    expect(shown!.modulePayload).toEqual({ i18n: { locale: "fr" } })
   }))

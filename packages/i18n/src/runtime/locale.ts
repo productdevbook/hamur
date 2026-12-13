@@ -109,9 +109,14 @@ export function missingCopyOf(
   return match && missing[match.name]?.includes(match.code) ? match : undefined
 }
 
-/** The base route name of the page at `path` (below `app.baseURL`). */
-export const routeNameAt = (runtime: I18nRuntime, path: string): string | undefined =>
-  matchers.get(runtime)?.matchPath(path)?.name
+/** The base route name and params of the page at `path` (below `app.baseURL`). */
+export const routeAt = (
+  runtime: I18nRuntime,
+  path: string,
+): { name: string; params: Record<string, string | string[]> } | undefined => {
+  const match = matchers.get(runtime)?.matchPath(path)
+  return match && { name: match.name, params: match.params }
+}
 
 /** Whether the copy of route `name` in `code` is `false`, so it has a path but no page. */
 export const copyMissing = (runtime: I18nRuntime, name: string, code: string): boolean =>
@@ -242,6 +247,10 @@ export interface AppLocaleOptions {
   refresh?: () => Promise<void>
   /** Loads the run-time catalog of a locale beside its chunks, when `i18n.catalog` is set. */
   catalog?: (code: string) => Promise<void>
+  /** On the client, the route shown before any `page:start`: an island page's, which has no navigator. */
+  route?: LocaleRoute
+  /** On an island page every `page:start` (a swap) brings the formatted texts of its own payload, so none drops them. */
+  keepTexts?: boolean
 }
 
 /**
@@ -292,7 +301,7 @@ export function forApp(
     const files = loadRouteMessages(code, base)
     return options.catalog ? Promise.all([files, options.catalog(code)]).then(() => undefined) : files
   }
-  let route: LocaleRoute | undefined
+  let route: LocaleRoute | undefined = options.route
   let chosen = fromRequest && !server ? known(payload()?.locale) : undefined
   const startPath = options.path ?? "/"
   if (single && chosen && config.cookie && options.queryLocale === chosen.code)
@@ -389,7 +398,7 @@ export function forApp(
       mounted = true
     })
     app.hooks.hook("page:start", (_route, info) => {
-      if (mounted && !info?.refresh) dropTexts()
+      if (mounted && !info?.refresh && !options.keepTexts) dropTexts()
     })
   }
   return runtime

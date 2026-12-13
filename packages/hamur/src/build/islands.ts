@@ -246,6 +246,12 @@ export function islandServerDir(hamur: HamurContext): string {
   return join(hamur.options.buildDir, "islands")
 }
 
+/** The server entry's `islandPayload`: the `app.modulePayload` keys the client plugins read, which an island page's payload carries. */
+export const islandPayloadOption = (hamur: HamurContext): string[] => {
+  const keys = [...new Set(pluginsFor(hamur.plugins ?? [], "client").flatMap((plugin) => plugin.payload ?? []))]
+  return keys.length ? [`islandPayload: ${q(keys)}`] : []
+}
+
 /** `#hamur/islands`, the islands runtime: one custom element, the adapter's island entry, the transport and the app's client plugins, no app entry. */
 export function islandsRuntimeModule(hamur: HamurContext, islandEntry: string): string {
   const libraries = usedIslandLibraries(hamur)

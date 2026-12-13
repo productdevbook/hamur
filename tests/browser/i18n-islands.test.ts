@@ -59,6 +59,47 @@ for (const library of ["react", "vue"])
     )
 
     browserTest(
+      "the locale switch of an island on a localized page keeps its params, query and hash",
+      target,
+      async (page) => {
+        await page.gotoScriptFree("/products/42?ref=mail#top")
+        await clickedCount(page)
+        await page.click("Francais")
+        await page.waitFor(
+          () => page.evaluate<string>("location.pathname + location.search + location.hash"),
+          (url) => url === "/fr/produits/42?ref=mail#top",
+          "the document of /fr/produits/42?ref=mail#top",
+        )
+        await page.waitFor(
+          () => textOf(page, "greeting"),
+          (text) => text === "Bonjour depuis une ile",
+          "the French greeting",
+        )
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
+      "a swap to the other locale hydrates its island with that locale's messages, with no document load",
+      target,
+      async (page) => {
+        await page.gotoScriptFree("/")
+        await clickedCount(page)
+        await page.click("Swap to French")
+        await page.waitFor(
+          () => textOf(page, "switch"),
+          (text) => text === "English",
+          "the French island",
+        )
+        expect(await page.path()).toBe("/fr")
+        expect(await clickedCount(page)).toMatch(/^[1-9]\d* clics?$/)
+        expect(page.documents.map((url) => new URL(url).pathname)).toEqual(["/"])
+        expect(page.console.filter((entry) => /mismatch|hydrat/i.test(entry.text))).toEqual([])
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
       "an island page loads its islands' messages, never the page's or the whole catalog",
       target,
       async (page) => {

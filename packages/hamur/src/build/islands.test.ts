@@ -15,6 +15,7 @@ import {
   islandDirectivesOption,
   islandPageFile,
   islandServerFile,
+  islandPayloadOption,
   islandsRuntimeModule,
   writeIslandReferences,
 } from "./islands.ts"
@@ -144,6 +145,19 @@ test("#hamur/islands runs the app's plugins when one runs in the browser", () =>
   const server = withPlugins([{ src: "/app/app/plugins/a.server.ts", mode: "server" }])
   expect(server).not.toContain("#hamur/plugins")
   expect(server).not.toContain("plugins });")
+})
+
+test("the server entry's islandPayload lists the module payload keys of the plugins that run in the browser, once each", () => {
+  const option = (plugins: HamurContext["plugins"]) => islandPayloadOption({ plugins } as HamurContext)
+  expect(
+    option([
+      { src: "/m/i18n.ts", mode: "all", payload: ["i18n", "i18nCatalog"] },
+      { src: "/m/auth.ts", mode: "server", payload: ["auth"] },
+      { src: "/m/other.ts", mode: "client", payload: ["i18n", "other"] },
+      { src: "/app/app/plugins/a.ts" },
+    ]),
+  ).toEqual(['islandPayload: ["i18n","i18nCatalog","other"]'])
+  expect(option([{ src: "/app/app/plugins/a.ts" }])).toEqual([])
 })
 
 test("the client build's island entries are each island file and each built-in directive module, only when islands are built", () => {

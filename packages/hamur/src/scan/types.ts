@@ -104,6 +104,8 @@ export interface MiddlewareEntry {
 export interface AppPlugin {
   src: string
   mode?: "client" | "server" | "all"
+  /** The `app.modulePayload` keys the plugin reads in the browser: an island page's payload carries only its plugins' keys. */
+  payload?: string[]
 }
 
 export interface ToolEntry {

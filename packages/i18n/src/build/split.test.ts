@@ -109,17 +109,24 @@ test("the island pages are the routes whose chain has meta.hydrate islands, by b
   expect(islandPages(hamur(false))).toEqual([])
 })
 
-test("the islands' keys are those of the island files and what they import, never a page's", async () => {
+test("the islands' keys are those of the island files, the browser's plugins and what they import, import() too, never a page's", async () => {
   await mkdir(join(dir, "app/islands"), { recursive: true })
+  await mkdir(join(dir, "app/plugins"), { recursive: true })
   await writeFile(
     join(dir, "app/islands/Buy.tsx"),
-    'import { Card } from "../components/Card";\nconst { t } = useI18n();\nexport default () => t("buy.label") + Card;',
+    'import { Card } from "../components/Card";\nconst later = () => import("../components/Later");\nconst { t } = useI18n();\nexport default () => t("buy.label") + Card;',
   )
+  await writeFile(join(dir, "app/plugins/toast.client.ts"), 'const { t } = useI18n();\nt("toast.saved");')
+  await writeFile(join(dir, "app/plugins/audit.server.ts"), 'const { t } = useI18n();\nt("audit.line");')
   const hamur = {
     options: { rootDir: dir, layers: [] },
     islands: [{ name: "Buy", key: "islands/Buy", file: join(dir, "app/islands/Buy.tsx") }],
+    plugins: [
+      { src: join(dir, "app/plugins/toast.client.ts"), mode: "client" },
+      { src: join(dir, "app/plugins/audit.server.ts"), mode: "server" },
+    ],
   } as unknown as HamurContext
   const read = await planIslands(hamur)
-  expect([...read.keys].sort()).toEqual(["buy.label", "card.title"])
+  expect([...read.keys].sort()).toEqual(["buy.label", "card.title", "later.title", "toast.saved"])
   expect(read.dynamic).toEqual([])
 })
