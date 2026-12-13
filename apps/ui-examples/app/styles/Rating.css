@@ -1,0 +1,136 @@
+
+.error {
+  color: var(--demo-error);
+  font-size: 13px;
+}
+.output {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: var(--demo-hover);
+  font: 12px/1.5 var(--demo-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}/*
+ * Rating. Every star is 32 by 32 px (WCAG 2.5.8 asks for 24). An empty star is an outline and a
+ * filled one is solid, clipped at `--rating-item-fill` from the inline start, so the value is a
+ * shape, not a colour. A preview italicises the Value; a read-only group has no pointer cursor; a
+ * disabled one is dimmed inside a dashed frame. The faces are rows of 40 px with their text; the
+ * checked one has a thick frame and bold text.
+ */
+.rating-label {
+  font-size: 14px;
+  font-weight: 500;
+}
+.rating {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  font-size: 14px;
+}
+.rating-item {
+  position: relative;
+  box-sizing: border-box;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  color: var(--demo-text);
+  cursor: pointer;
+}
+.rating-item::before,
+.rating-item::after {
+  position: absolute;
+  inset: 3px;
+  background: currentColor;
+  content: '';
+  -webkit-mask: var(--rating-star) center / contain no-repeat;
+  mask: var(--rating-star) center / contain no-repeat;
+}
+.rating-item::before {
+  --rating-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.8l2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.36l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93z' fill='none' stroke='%23000' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.rating-item::after {
+  --rating-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.8l2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.36l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93z' stroke='%23000' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E");
+  clip-path: inset(0 calc(100% - var(--rating-item-fill, 0%)) 0 0);
+}
+[dir='rtl'] .rating-item::after {
+  clip-path: inset(0 0 0 calc(100% - var(--rating-item-fill, 0%)));
+}
+.rating-item:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 0;
+}
+.rating[data-readonly] .rating-item,
+.rating-summary .rating-item {
+  cursor: default;
+}
+.rating[data-disabled] {
+  padding: 4px;
+  border: 1px dashed var(--demo-border-strong);
+  opacity: 0.55;
+}
+.rating[data-disabled] .rating-item {
+  cursor: not-allowed;
+}
+.rating[data-invalid] .rating-item {
+  color: var(--demo-error);
+}
+.rating-value {
+  min-width: 80px;
+  padding-inline-start: 8px;
+  color: var(--demo-muted);
+  font-variant-numeric: tabular-nums;
+}
+.rating-value[data-previewing] {
+  color: var(--demo-text);
+  font-style: italic;
+}
+.rating-clear {
+  margin-inline-start: 4px;
+}
+.rating-clear[data-disabled] {
+  border-style: dashed;
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.rating-faces {
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 200px;
+}
+.rating-face {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--demo-border-strong);
+  color: var(--demo-text);
+  cursor: pointer;
+}
+.rating-face svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.rating-face .rating-face-eye {
+  fill: currentColor;
+  stroke: none;
+}
+.rating-face:hover {
+  background: var(--demo-hover);
+}
+.rating-face:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.rating-face[data-checked] {
+  border-width: 3px;
+  border-color: var(--demo-accent);
+  font-weight: 600;
+}

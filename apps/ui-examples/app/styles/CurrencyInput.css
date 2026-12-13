@@ -1,0 +1,102 @@
+
+.error {
+  color: var(--demo-error);
+  font-size: 13px;
+}
+.output {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: var(--demo-hover);
+  font: 12px/1.5 var(--demo-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.select {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 180px;
+  height: 40px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: 0;
+}
+.select:hover,
+.select[data-popup-open] {
+  background: var(--demo-hover);
+}
+.select:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.code {
+  font-family: var(--demo-mono);
+  color: var(--demo-text);
+}
+
+.currency-input {
+  width: min(280px, 100vw - 48px);
+}
+.currency-input-input {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.currency-input-input[data-negative] {
+  color: var(--demo-error);
+}
+.currency-input-outside {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 40px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  transition: border-color 0.15s;
+}
+.currency-input-outside:has(.currency-input-input:focus-visible) {
+  border-color: var(--demo-accent);
+}
+.currency-input-outside[data-invalid] {
+  border-color: var(--demo-error);
+}
+.currency-input-outside .currency-input-input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  border: 0;
+  background: transparent;
+}
+.currency-input-symbol {
+  flex: none;
+  color: var(--demo-muted);
+  font-size: 14px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.currency-input-symbol[data-side='inline-start'] {
+  order: -1;
+  padding-inline-start: 12px;
+}
+.currency-input-symbol[data-side='inline-end'] {
+  order: 1;
+  padding-inline-end: 12px;
+}
+@media (forced-colors: active) {
+  .currency-input-input[data-negative] {
+    color: CanvasText;
+  }
+  .currency-input-symbol {
+    color: CanvasText;
+  }
+}

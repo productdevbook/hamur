@@ -1,0 +1,275 @@
+
+
+.tabs {
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  max-width: 100%;
+  border: 1px solid var(--demo-border-strong);
+}
+.tab {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 10px;
+  color: var(--demo-muted);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tab:hover,
+.tab[data-active] {
+  color: var(--demo-text);
+}
+.tab[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.tab:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -6px;
+}/* Carousel: the Viewport is the scroll-snap container and holds the slides; Previous and Next sit
+   above it, the tabs under it. Previous, Next, AutoplayControl and the dot tabs have no text, so
+   they keep the component's names; their icons are drawn here. */
+.carousel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 340px;
+  max-width: 100%;
+}
+.carousel-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.carousel-value {
+  margin-right: auto;
+  color: var(--demo-muted);
+  font: 12px/1 var(--demo-mono);
+}/* The slides' widths do not size the example. */
+.carousel-viewport {
+  display: flex;
+  gap: 8px;
+  contain: inline-size;
+  outline: 0;
+  scrollbar-color: var(--demo-border-strong) transparent;
+  scrollbar-width: thin;
+}
+.carousel-viewport:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.carousel-slide {
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 0 100%;
+  flex-direction: column;
+  gap: 4px;
+  height: 176px;
+  padding: 12px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+}/* A drawn picture per slide, standing in for an image. */
+.carousel-slide::before,
+.carousel-thumb::before {
+  content: '';
+  flex: 1;
+  margin-bottom: 8px;
+  background: repeating-linear-gradient(
+    var(--carousel-angle, 135deg),
+    var(--demo-hover) 0 10px,
+    var(--demo-surface) 10px 20px
+  );
+}
+.carousel-slide:nth-child(5n + 2),
+.carousel-thumb:nth-child(5n + 2) {
+  --carousel-angle: 45deg;
+}
+.carousel-slide:nth-child(5n + 3),
+.carousel-thumb:nth-child(5n + 3) {
+  --carousel-angle: 90deg;
+}
+.carousel-slide:nth-child(5n + 4),
+.carousel-thumb:nth-child(5n + 4) {
+  --carousel-angle: 0deg;
+}
+.carousel-slide:nth-child(5n + 5),
+.carousel-thumb:nth-child(5n + 5) {
+  --carousel-angle: 160deg;
+}
+.carousel-slide-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.carousel-arrow::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-top: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  transform: translateX(-2px) rotate(45deg);
+}
+.carousel-prev::before {
+  transform: translateX(2px) rotate(-135deg);
+}
+.carousel[data-orientation='vertical'] .carousel-prev::before {
+  transform: translateY(2px) rotate(-45deg);
+}
+.carousel[data-orientation='vertical'] .carousel-next::before {
+  transform: translateY(-2px) rotate(135deg);
+}
+.carousel-play::before {
+  content: '';
+  border-block: 6px solid transparent;
+  border-left: 10px solid currentColor;
+  transform: translateX(1px);
+}
+.carousel-play[data-playing]::before {
+  width: 3px;
+  height: 12px;
+  border: 0;
+  border-inline: 3px solid currentColor;
+  transform: none;
+}/* Dot tabs: an 8px dot in a 24px target; the current page's dot is a bar, not only a color. */
+.carousel-tabs {
+  display: flex;
+  justify-content: center;
+}
+.carousel-tabs[data-orientation='vertical'] {
+  flex-direction: column;
+}
+.carousel-tab {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  outline: 0;
+}
+.carousel-tab::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--demo-thumb);
+  transition:
+    width 0.2s,
+    height 0.2s;
+}
+.carousel-tab[data-active]::before {
+  width: 20px;
+  background: var(--demo-text);
+}
+.carousel-tabs[data-orientation='vertical'] .carousel-tab[data-active]::before {
+  width: 8px;
+  height: 20px;
+}
+.carousel-tab:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.carousel-thumbs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.carousel-thumb {
+  display: flex;
+  flex-direction: column;
+  height: 56px;
+  padding: 4px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  outline: 0;
+}
+.carousel-thumb::before {
+  margin-bottom: 4px;
+}
+.carousel-thumb[data-active] {
+  border-color: var(--demo-text);
+  box-shadow: inset 0 -2px 0 var(--demo-text);
+  color: var(--demo-text);
+}
+.carousel-thumb:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.carousel-multiple .carousel-slide {
+  flex-basis: 29%;
+  height: 128px;
+}
+.carousel-vertical {
+  flex-direction: row;
+  align-items: center;
+}
+.carousel-vertical .carousel-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.carousel-vertical .carousel-viewport {
+  flex: 1;
+  flex-direction: column;
+  height: 200px;
+}
+.carousel-vertical .carousel-slide {
+  height: auto;
+}
+.carousel-cards .carousel-viewport {
+  cursor: grab;
+}
+.carousel-cards .carousel-viewport[data-dragging] {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.carousel-cards .carousel-slide {
+  flex-basis: 45%;
+  height: 152px;
+  padding: 0;
+}
+.carousel-cards .carousel-slide::before {
+  display: none;
+}
+.carousel-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 12px;
+  color: var(--demo-text);
+  text-decoration: none;
+  outline: 0;
+}
+.carousel-card:hover .carousel-slide-title {
+  text-decoration: underline;
+}
+.carousel-card:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .carousel-tab::before {
+    transition: none;
+  }
+}
+.scheduler-toolbar .button-square {
+  width: 32px;
+  padding: 0;
+}

@@ -1,0 +1,250 @@
+
+
+.switch {
+  all: unset;
+  box-shadow: inset 0 0 0 1px var(--demo-border-strong);
+  box-sizing: border-box;
+  flex: none;
+  display: inline-flex;
+  width: 42px;
+  height: 24px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--demo-track);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.switch[data-checked] {
+  background: var(--demo-accent);
+}
+.switch[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.switch:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+
+.popover,
+.tooltip {
+  position: relative;
+  z-index: 50;
+  box-sizing: border-box;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform-origin: var(--transform-origin);
+  outline: 0;
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+.popover {
+  width: 240px;
+  padding: 14px 16px;
+  border-radius: 0;
+}
+.popover[data-starting-style],
+.popover[data-ending-style],
+.tooltip[data-starting-style],
+.tooltip[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.arrow {
+  width: 10px;
+  height: 10px;
+  border: inherit;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.arrow[data-side='bottom'] {
+  top: -6px;
+  border-right: 0;
+  border-bottom: 0;
+}
+.arrow[data-side='top'] {
+  bottom: -6px;
+  border-top: 0;
+  border-left: 0;
+}
+.arrow[data-side='left'] {
+  right: -6px;
+  border-bottom: 0;
+  border-left: 0;
+}
+.arrow[data-side='right'] {
+  left: -6px;
+  border-top: 0;
+  border-right: 0;
+}
+
+.profile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--demo-hover);
+  color: var(--demo-text);
+  font-size: 14px;
+  font-weight: 500;
+  user-select: none;
+  -webkit-user-select: none;
+}/* The stack at the top center (Toast Position). */
+.toast-stack-viewport.top {
+  top: 16px;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  max-width: 360px;
+}
+.toast-stack.top {
+  --offset-y: calc(
+    var(--toast-offset-y) + (var(--toast-index) * var(--gap)) + var(--toast-swipe-movement-y)
+  );
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  margin: 0 auto;
+  transform-origin: top center;
+  transform: translateX(var(--toast-swipe-movement-x))
+    translateY(
+      calc(
+        var(--toast-swipe-movement-y) + (var(--toast-index) * var(--peek)) +
+          (var(--shrink) * var(--height))
+      )
+    )
+    scale(var(--scale));
+}
+.toast-stack.top[data-expanded] {
+  transform: translateX(var(--toast-swipe-movement-x)) translateY(var(--offset-y));
+}
+.toast-stack.top[data-starting-style],
+.toast-stack.top[data-ending-style] {
+  transform: translateY(-150%);
+}
+.toast-stack.top[data-ending-style][data-swipe-direction='up'] {
+  transform: translateY(calc(var(--toast-swipe-movement-y) - 150%));
+}
+.toast-stack.top::after {
+  top: auto;
+  bottom: 100%;
+}/* A popup that moves and resizes between detached triggers (the `detached-triggers-full` demos). */
+.popup-morph-positioner {
+  width: var(--positioner-width);
+  height: var(--positioner-height);
+  max-width: var(--available-width);
+  transition-property: top, left, right, bottom, transform;
+  transition-duration: 0.35s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.popup-morph-positioner[data-instant] {
+  transition: none;
+}
+.popup-morph {
+  width: var(--popup-width, auto);
+  height: var(--popup-height, auto);
+  max-width: 500px;
+  padding: 0;
+  transition-property: width, height, opacity, transform;
+  transition-duration: 0.35s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.popup-morph[data-instant] {
+  transition: none;
+}
+.popup-morph .arrow {
+  transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.popup-morph .arrow[data-instant] {
+  transition: none;
+}
+.popup-morph-viewport {
+  --viewport-inline-padding: 16px;
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 14px var(--viewport-inline-padding);
+  overflow: clip;
+}
+.tooltip .popup-morph-viewport {
+  --viewport-inline-padding: 9px;
+  padding: 5px var(--viewport-inline-padding);
+}
+.popup-morph-viewport [data-previous],
+.popup-morph-viewport [data-current] {
+  width: calc(var(--popup-width) - 2 * var(--viewport-inline-padding) - 2px);
+  translate: 0;
+  opacity: 1;
+  transition:
+    translate 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.175s cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-instant] .popup-morph-viewport [data-previous],
+[data-instant] .popup-morph-viewport [data-current] {
+  transition: none;
+}
+.popup-morph-viewport[data-activation-direction~='right'] [data-current][data-starting-style] {
+  translate: 50% 0;
+  opacity: 0;
+}
+.popup-morph-viewport[data-activation-direction~='right'] [data-previous][data-ending-style] {
+  translate: -50% 0;
+  opacity: 0;
+}
+.popup-morph-viewport[data-activation-direction~='left'] [data-current][data-starting-style] {
+  translate: -50% 0;
+  opacity: 0;
+}
+.popup-morph-viewport[data-activation-direction~='left'] [data-previous][data-ending-style] {
+  translate: 50% 0;
+  opacity: 0;
+}
+.popover-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.popover-profile-avatar {
+  grid-row: 1 / span 2;
+  grid-column: 1;
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  background: var(--demo-hover);
+}
+.popover-profile-actions {
+  display: flex;
+  grid-row: 3;
+  grid-column: 1 / span 2;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  font-size: 14px;
+}
+.popover-profile-actions a {
+  color: var(--demo-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
+}
+.popover-profile-actions a:hover {
+  text-decoration: none;
+}
+.popover-profile-actions a:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.cascader-columns.inline {
+  box-sizing: border-box;
+  width: fit-content;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+}

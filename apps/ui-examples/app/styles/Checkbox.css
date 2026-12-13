@@ -1,0 +1,41 @@
+
+
+.checkbox,
+.radio {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-on-accent);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.checkbox[data-checked],
+.checkbox[data-indeterminate],
+.radio[data-checked] {
+  border-color: var(--demo-accent);
+  background: var(--demo-accent);
+}
+.checkbox[data-disabled],
+.radio[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.checkbox:focus-visible,
+.radio:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.checkbox-indicator[data-indeterminate] .checkbox-check,
+.checkbox-indicator:not([data-indeterminate]) .checkbox-dash {
+  display: none;
+}

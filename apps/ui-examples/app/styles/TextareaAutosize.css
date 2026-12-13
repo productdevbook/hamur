@@ -1,0 +1,111 @@
+
+.error {
+  color: var(--demo-error);
+  font-size: 13px;
+}
+.output {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: var(--demo-hover);
+  font: 12px/1.5 var(--demo-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}/* The stack at the top center (Toast Position). */
+.toast-stack-viewport.top {
+  top: 16px;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  max-width: 360px;
+}
+.toast-stack.top {
+  --offset-y: calc(
+    var(--toast-offset-y) + (var(--toast-index) * var(--gap)) + var(--toast-swipe-movement-y)
+  );
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  margin: 0 auto;
+  transform-origin: top center;
+  transform: translateX(var(--toast-swipe-movement-x))
+    translateY(
+      calc(
+        var(--toast-swipe-movement-y) + (var(--toast-index) * var(--peek)) +
+          (var(--shrink) * var(--height))
+      )
+    )
+    scale(var(--scale));
+}
+.toast-stack.top[data-expanded] {
+  transform: translateX(var(--toast-swipe-movement-x)) translateY(var(--offset-y));
+}
+.toast-stack.top[data-starting-style],
+.toast-stack.top[data-ending-style] {
+  transform: translateY(-150%);
+}
+.toast-stack.top[data-ending-style][data-swipe-direction='up'] {
+  transform: translateY(calc(var(--toast-swipe-movement-y) - 150%));
+}
+.toast-stack.top::after {
+  top: auto;
+  bottom: 100%;
+}
+.textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 88px;
+  padding: 8px 12px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+  outline: 0;
+  resize: vertical;
+}
+.textarea::placeholder {
+  color: var(--demo-muted);
+}
+.textarea:focus-visible {
+  border-color: var(--demo-accent);
+}
+.focus-trap-panel .actions,
+.focus-trap-region .actions {
+  margin-top: 4px;
+}
+.textarea-autosize-chat {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(440px, 100vw - 48px);
+  height: 280px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+}
+.textarea-autosize-chat-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 0;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  list-style: none;
+}
+.textarea-autosize-chat-message {
+  max-width: 80%;
+  padding: 6px 10px;
+  background: var(--demo-hover);
+  font-size: 14px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.la-dialog .actions {
+  margin-top: 16px;
+}

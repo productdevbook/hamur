@@ -1,0 +1,78 @@
+
+.focus-trap-panel .actions,
+.focus-trap-region .actions {
+  margin-top: 4px;
+}
+
+.timer {
+  display: inline-grid;
+  justify-items: start;
+  gap: 8px;
+  min-width: 200px;
+}
+.timer-label {
+  color: var(--demo-muted);
+  font-size: 14px;
+}
+.timer-value {
+  font-family: var(--demo-mono);
+  font-size: 40px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.timer-value[data-completed] {
+  color: var(--demo-muted);
+}
+.timer-fraction {
+  font-size: 24px;
+}
+.timer-units > [aria-hidden] {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.timer-unit {
+  margin-right: 8px;
+  color: var(--demo-muted);
+  font-family: var(--demo-font);
+  font-size: 14px;
+}
+.timer-bar {
+  justify-self: stretch;
+  height: 4px;
+  background: var(--demo-track);
+}
+.timer-bar::before {
+  display: block;
+  width: calc(var(--timer-progress, 0) * 100%);
+  height: 100%;
+  background: var(--demo-accent);
+  content: '';
+}
+.timer-controls {
+  display: flex;
+  gap: 8px;
+}
+.timer-controls svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.timer-toggle[data-running] .timer-icon-play,
+.timer-toggle:not([data-running]) .timer-icon-pause {
+  display: none;
+}
+.timer-laps {
+  margin: 0;
+  padding-left: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.scheduler-toolbar .button-square {
+  width: 32px;
+  padding: 0;
+}
+.la-dialog .actions {
+  margin-top: 16px;
+}

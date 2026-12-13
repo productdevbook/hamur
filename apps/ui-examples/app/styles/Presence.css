@@ -1,0 +1,36 @@
+
+.focus-trap-panel .actions,
+.focus-trap-region .actions {
+  margin-top: 4px;
+}
+.la-dialog .actions {
+  margin-top: 16px;
+}
+.presence-panel {
+  box-sizing: border-box;
+  max-width: 320px;
+  padding: 12px 14px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font-size: 14px;
+  transition: opacity 0.2s;
+}
+.presence-panel p {
+  margin: 0;
+}
+.presence-panel[data-starting-style],
+.presence-panel[data-ending-style] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .presence-panel {
+    transition:
+      opacity 0.2s,
+      scale 0.2s;
+  }
+  .presence-panel[data-starting-style],
+  .presence-panel[data-ending-style] {
+    scale: 0.96;
+  }
+}

@@ -1,0 +1,84 @@
+
+
+.separator {
+  flex: none;
+  background: var(--demo-border-strong);
+}
+.separator[data-orientation='horizontal'] {
+  width: 100%;
+  height: 1px;
+}
+.separator[data-orientation='vertical'] {
+  width: 1px;
+  align-self: stretch;
+}
+.otp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.otp-input {
+  width: 40px;
+  padding: 0;
+  text-align: center;
+}
+.otp-separator {
+  width: 10px;
+  height: 2px;
+  background: var(--demo-border-strong);
+}/* OTP Field demos: grouped slots, a code sample and a rejected character's shake. */
+.otp-group {
+  display: flex;
+  gap: 8px;
+}
+.code {
+  font-family: var(--demo-mono);
+  color: var(--demo-text);
+}
+.otp-invalid-a,
+.otp-invalid-b {
+  border-color: var(--demo-error);
+  outline: 2px solid var(--demo-error);
+  outline-offset: -1px;
+}
+.otp-invalid-a {
+  animation: otp-shake-a 180ms ease-in-out;
+}
+.otp-invalid-b {
+  animation: otp-shake-b 180ms ease-in-out;
+}
+@keyframes otp-shake-a {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+@keyframes otp-shake-b {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

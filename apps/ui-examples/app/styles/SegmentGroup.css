@@ -1,0 +1,118 @@
+
+.output {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: var(--demo-hover);
+  font: 12px/1.5 var(--demo-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.segment-group {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+}
+.segment-group[data-orientation='vertical'] {
+  flex-direction: column;
+  align-items: stretch;
+}
+.segment-group-heading {
+  margin: 0 0 8px;
+  color: var(--demo-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+.segment-group-label {
+  font-size: 14px;
+  font-weight: 500;
+}
+.segment-group-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: var(--active-segment-width);
+  height: var(--active-segment-height);
+  translate: var(--active-segment-left) var(--active-segment-top);
+  background: var(--demo-accent);
+  pointer-events: none;
+  transition:
+    translate 0.2s ease-out,
+    width 0.2s ease-out,
+    height 0.2s ease-out;
+}
+.segment-group-indicator[data-resizing] {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .segment-group-indicator {
+    transition: none;
+  }
+}
+.segment-group-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 6px 14px;
+  color: var(--demo-muted);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: 0;
+  transition: color 0.2s;
+}
+.segment-group[data-orientation='vertical'] .segment-group-item {
+  justify-content: flex-start;
+}
+.segment-group-item:hover {
+  color: var(--demo-text);
+}
+.segment-group-item[data-checked] {
+  color: var(--demo-on-accent);
+}
+.segment-group-item:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.segment-group-item[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.segment-group-icon {
+  padding: 6px 10px;
+}
+.segment-group-icon svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.segment-group-preview {
+  width: 280px;
+  max-width: 100%;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+@media (forced-colors: active) {
+  .segment-group-indicator {
+    background: Highlight;
+  }
+  .segment-group-item[data-checked] {
+    color: HighlightText;
+  }
+}

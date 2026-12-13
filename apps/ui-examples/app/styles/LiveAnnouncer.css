@@ -1,0 +1,68 @@
+
+.error {
+  color: var(--demo-error);
+  font-size: 13px;
+}
+.dialog {
+  position: fixed;
+  z-index: 50;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--demo-border);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+.dialog[data-starting-style],
+.dialog[data-ending-style] {
+  opacity: 0;
+  transform: translate(-50%, -48%) scale(0.97);
+}
+.dialog-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.dialog-intro .dialog-title {
+  margin-bottom: 4px;
+}
+.focus-trap-panel .dialog-title,
+.focus-trap-region .dialog-title {
+  margin: 0;
+}
+.focus-trap-panel .actions,
+.focus-trap-region .actions {
+  margin-top: 4px;
+}
+.la-list {
+  margin: 0;
+  padding-inline-start: 20px;
+  font-size: 14px;
+  min-height: 20px;
+}
+.la-said {
+  color: var(--demo-text);
+}
+.la-dialog {
+  min-width: 280px;
+  padding: 20px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 10px;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+}
+.la-dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+.la-dialog .actions {
+  margin-top: 16px;
+}
