@@ -857,9 +857,15 @@ export function unknownKeyWarnings(userKeys: Iterable<string>, moduleKeys: Itera
 export const RESERVED_RULE_KEYS: readonly string[] = [...Object.keys(ROUTE_RULE_KEYS), "when", "appMiddleware"]
 
 /** Each rule of `rules` with the path its messages start with, an entry of a list as `routeRules["/x"][1]`. */
-function listedRules(rules: unknown): Array<{ at: string; rule: Record<string, unknown>; entry: boolean }> {
+interface ListedRule {
+  at: string
+  rule: Record<string, unknown>
+  entry: boolean
+}
+
+function listedRules(rules: unknown): ListedRule[] {
   if (!isObject(rules)) return []
-  return Object.entries(rules).flatMap(([pattern, value]) => {
+  return Object.entries(rules).flatMap(([pattern, value]): ListedRule[] => {
     const at = `routeRules[${JSON.stringify(pattern)}]`
     if (Array.isArray(value))
       return value.flatMap((rule, index) => (isObject(rule) ? [{ at: `${at}[${index}]`, rule, entry: true }] : []))

@@ -14,7 +14,7 @@ const SERVER_KEYS = [
   "bodyLimit",
   "timeout",
   "originCheck",
-]
+] as const
 
 const OPEN_PATH = /^https:\/\/[^/?#\\@\s$*]+(\/(?:\*\*)?)?$/
 
