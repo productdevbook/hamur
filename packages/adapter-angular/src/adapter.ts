@@ -33,7 +33,7 @@ const manifestOf = (name: string, from: string): { file: string; manifest: Manif
 export function assertAngular(rootDir: string): void {
   const core = manifestOf("@angular/core", rootDir).manifest.version
   if (core.split(".")[0] !== "22")
-    new DiagnosticError(
+    throw new DiagnosticError(
       "HAMUR_E4601",
       diagnostic("HAMUR_E4601", {
         version: core,
@@ -44,7 +44,7 @@ export function assertAngular(rootDir: string): void {
   for (const name of ANGULAR.slice(1)) {
     const { version } = manifestOf(name, rootDir).manifest
     if (version !== core)
-      new DiagnosticError("HAMUR_E4602", diagnostic("HAMUR_E4602", { core, name, version, rootDir }))
+      throw new DiagnosticError("HAMUR_E4602", diagnostic("HAMUR_E4602", { core, name, version, rootDir }))
   }
   const cli = manifestOf("@angular/compiler-cli", rootDir)
   const range = cli.manifest.peerDependencies?.typescript ?? ">=6.0 <6.1"
@@ -55,7 +55,7 @@ export function assertAngular(rootDir: string): void {
     typescript = manifestOf("typescript", rootDir).manifest.version
   }
   if (!Bun.semver.satisfies(typescript, range))
-    new DiagnosticError("HAMUR_E4603", diagnostic("HAMUR_E4603", { range, version: typescript, rootDir }))
+    throw new DiagnosticError("HAMUR_E4603", diagnostic("HAMUR_E4603", { range, version: typescript, rootDir }))
 }
 
 /** A build drops Angular's dev-mode and JIT branches; `hamur dev` sets none, Bun.serve's dev bundler ignores them. */
