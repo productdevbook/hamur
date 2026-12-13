@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { diagnostic } from "./diagnostic-link.ts"
 import { stringify } from "./serialize.ts"
 import { createPayloadSecretCheck } from "./payload-secrets.ts"
 
@@ -26,14 +27,23 @@ test("a payload holding a private string of 8 or more characters warns once per 
       ["/other", { x: "sk_live_abcdef" }],
     ]),
   ).toEqual([
-    "the payload of /secret holds the value of runtimeConfig.apiKey: load returns what the browser may see",
-    "the payload of /other holds the value of runtimeConfig.apiKey: load returns what the browser may see",
+    diagnostic(
+      "HAMUR_W2011",
+      "the payload of /secret holds the value of runtimeConfig.apiKey: load returns what the browser may see",
+    ),
+    diagnostic(
+      "HAMUR_W2011",
+      "the payload of /other holds the value of runtimeConfig.apiKey: load returns what the browser may see",
+    ),
   ])
 })
 
 test("a nested key names its path, and a value that JSON escapes is still found", () => {
   expect(run([["/a", { password: 'p"ss\\word-1234' }]])).toEqual([
-    "the payload of /a holds the value of runtimeConfig.db.password: load returns what the browser may see",
+    diagnostic(
+      "HAMUR_W2011",
+      "the payload of /a holds the value of runtimeConfig.db.password: load returns what the browser may see",
+    ),
   ])
 })
 

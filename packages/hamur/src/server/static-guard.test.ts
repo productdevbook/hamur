@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test"
-import { calledFromInternals, staticReadMessage } from "./static-guard.ts"
+import { fill } from "../shared/diagnostics/row.ts"
+import { HAMUR_E2108 } from "../shared/diagnostics/server/HAMUR_E2108.ts"
+import { calledFromInternals, staticReadValues } from "./static-guard.ts"
+
+const staticReadMessage = (...args: Parameters<typeof staticReadValues>) =>
+  fill(HAMUR_E2108.code, HAMUR_E2108.message, staticReadValues(...args))
 
 const stack = (frames: string[]) => ["Error", ...frames.map((frame) => `    at ${frame}`)].join("\n")
 

@@ -16,6 +16,7 @@ import {
 import { cdnTagValue } from "../../server/cache-tag.ts"
 import { sessionHeaderUse } from "../../server/session.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { HAMUR_W2024 } from "../../shared/diagnostics/server/HAMUR_W2024.ts"
 import { cacheOptions } from "./cache.ts"
 
 /** What the CDN headers of an answer read; the step adds the routes whose tags it cut to `cutTagRoutes`. */
@@ -115,10 +116,7 @@ export function withCdnTags(context: CdnContext, response: Response, event: Hamu
     if (!cutTagRoutes.has(route)) {
       cutTagRoutes.add(route)
       log.hamur.warn(
-        diagnostic(
-          "HAMUR_W2024",
-          `Cache tags of ${appPath(event)} pass the ${runtime.name} limit of ${limit}; the last ${cut} are not sent`,
-        ),
+        diagnostic(HAMUR_W2024, { path: appPath(event), runtime: runtime.name, limit: String(limit), cut }),
       )
     }
   }

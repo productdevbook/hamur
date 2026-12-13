@@ -10,6 +10,7 @@ import {
   type RootLogger,
 } from "./logger.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { HAMUR_W2007 } from "../shared/diagnostics/server/HAMUR_W2007.ts"
 
 export { createLogger, isLogLevel, LOG_LEVELS } from "./logger.ts"
 export type { Logger, LoggerOptions, LogFields, LogLevel, LogMethod, LogRecord, LogSink, RootLogger } from "./logger.ts"
@@ -35,10 +36,12 @@ export function readLogEnv(env: Env): { level?: LogLevel | "silent"; format?: Lo
     if (isLogLevel(level)) out.level = level
     else
       warnings.push(
-        diagnostic(
-          "HAMUR_W2007",
-          `HAMUR_LOG_LEVEL ${JSON.stringify(env.HAMUR_LOG_LEVEL)} is not a level; use ${LEVEL_NAMES}`,
-        ),
+        diagnostic(HAMUR_W2007, {
+          name: "HAMUR_LOG_LEVEL",
+          value: JSON.stringify(env.HAMUR_LOG_LEVEL),
+          kind: "level",
+          allowed: LEVEL_NAMES,
+        }),
       )
   }
   const format = env.HAMUR_LOG_FORMAT?.trim().toLowerCase()
@@ -47,10 +50,12 @@ export function readLogEnv(env: Env): { level?: LogLevel | "silent"; format?: Lo
     else if (format === "false") out.format = false
     else
       warnings.push(
-        diagnostic(
-          "HAMUR_W2007",
-          `HAMUR_LOG_FORMAT ${JSON.stringify(env.HAMUR_LOG_FORMAT)} is not a format; use json, pretty or false`,
-        ),
+        diagnostic(HAMUR_W2007, {
+          name: "HAMUR_LOG_FORMAT",
+          value: JSON.stringify(env.HAMUR_LOG_FORMAT),
+          kind: "format",
+          allowed: "json, pretty or false",
+        }),
       )
   }
   return out

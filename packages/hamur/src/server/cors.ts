@@ -1,5 +1,6 @@
 import { useLogger, type HamurEvent } from "./event.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { HAMUR_W2005 } from "../shared/diagnostics/server/HAMUR_W2005.ts"
 
 export interface CorsOptions {
   /**
@@ -149,9 +150,6 @@ export function corsPlan(options: CorsOptions = {}): CorsPlan {
   return { match, credentials, methods, allowHeaders, maxAge, expose, status, loose }
 }
 
-export const looseOriginWarning = (pattern: RegExp): string =>
-  `origin ${pattern} with credentials also matches http: origins; start it with ^https:`
-
 const warned = new WeakSet<CorsOptions>()
 
 /**
@@ -163,7 +161,8 @@ export function handleCors(event: HamurEvent, options: CorsOptions = {}): Respon
   if (plan.loose.length && !warned.has(options)) {
     warned.add(options)
     const log = useLogger(event).child({ name: "hamur" })
-    for (const pattern of plan.loose) log.warn(`handleCors: ${diagnostic("HAMUR_W2005", looseOriginWarning(pattern))}`)
+    for (const pattern of plan.loose)
+      log.warn(diagnostic(HAMUR_W2005, { place: "handleCors", pattern: String(pattern) }))
   }
   return answerCors(event, plan)
 }

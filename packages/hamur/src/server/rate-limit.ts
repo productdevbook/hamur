@@ -6,6 +6,7 @@ import { useStorage } from "./storage/index.ts"
 import { sha256Hex } from "./storage/sigv4.ts"
 import { getRequestIP } from "./utils.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { HAMUR_W2026 } from "../shared/diagnostics/server/HAMUR_W2026.ts"
 
 export type RateLimitKey =
   "ip" | "fingerprint" | ((args: { event: HamurEvent; input: unknown }) => string | Promise<string>)
@@ -49,14 +50,7 @@ function ipKey(event: HamurEvent): string {
   if (address !== undefined) return `ip:${address}`
   if (!warnedUnknown) {
     warnedUnknown = true
-    event.log
-      .child({ name: "hamur" })
-      .warn(
-        diagnostic(
-          "HAMUR_W2026",
-          'rateLimit: a request has no client address; counting it under "unknown" (set server.requestIP)',
-        ),
-      )
+    event.log.child({ name: "hamur" }).warn(diagnostic(HAMUR_W2026, {}))
   }
   return "ip:unknown"
 }

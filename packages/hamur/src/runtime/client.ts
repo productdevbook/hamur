@@ -3,6 +3,7 @@ import { connectIslands, ISLAND_ELEMENT, readServerIslands } from "../app/island
 import { setIslandHost } from "../app/island-host.ts"
 import { createAppContext, normalizeRuntimeApp, type AppConfigs, type AppContext } from "../app/app.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2116 } from "../shared/diagnostics/server/HAMUR_E2116.ts"
 import { setPublicOrigin } from "../app/request.ts"
 import { createDocumentCookieJar, setCookieJar, type CookieChangeSource } from "../app/cookie.ts"
 import { readServerHTML } from "../app/server-component.ts"
@@ -641,7 +642,7 @@ async function startApp(
     history.go(0)
   }
   const root = document.getElementById(rootId)
-  if (!root) throw new DiagnosticError("HAMUR_E2116", `Hamur root element #${rootId} not found; check app.rootId`)
+  if (!root) throw new DiagnosticError(HAMUR_E2116, { id: rootId })
   const setRootHTML = rootHTMLWriter(root)
   const removeSpaLoader = () => document.getElementById(spaLoaderId())?.remove()
   const hydrating = payload.serverRendered === undefined ? root.hasChildNodes() : payload.serverRendered === true

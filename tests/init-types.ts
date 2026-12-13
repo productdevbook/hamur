@@ -70,6 +70,12 @@ function sharedStarter(library: string) {
   return {
     library,
     add: (part: Part) => void parts.push(part),
+    /** Starts the type checks the tests below ask for, so that they run beside the tests that build a starter of their own. */
+    warm() {
+      const kinds = new Set<Kind>(["valid"])
+      for (const part of parts) if (part.wrong) kinds.add(part.template ? "template" : "wrong")
+      for (const kind of kinds) check(kind).catch(() => {})
+    },
     async expectValid() {
       const { output, code } = await check("valid")
       // svelte-check ends a clean human-format run with "found 0 errors"; it prints machine format only under CLAUDECODE=1.
@@ -393,6 +399,7 @@ function routeTypes(app: SharedStarter) {
 export function initTypes(library: string): SharedStarter {
   beforeAll(async () => {
     parent = await mkdtemp(join(tmpdir(), "hamur-init-types-"))
+    app.warm()
   })
   afterAll(() => rm(parent, { recursive: true, force: true }))
 

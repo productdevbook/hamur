@@ -27,7 +27,8 @@ import { withoutFormKey } from "./form.ts"
 import type { HeadInput } from "./head.ts"
 import type { AppRule } from "../shared/route-rules.ts"
 import { isListed, type FixedParams } from "../shared/fixed-params.ts"
-import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_W2014 } from "../shared/diagnostics/server/HAMUR_W2014.ts"
 import { HAMUR_E3060 } from "../shared/diagnostics/client/HAMUR_E3060.ts"
 import { HAMUR_E3061 } from "../shared/diagnostics/client/HAMUR_E3061.ts"
 import { HAMUR_E3062 } from "../shared/diagnostics/client/HAMUR_E3062.ts"
@@ -882,14 +883,12 @@ export async function slotInput(
   return { params, search }
 }
 
-/** The `hamur dev` line of each slot of `match` that renders nothing. */
+/** The `hamur dev` warning of each slot of `match` that renders nothing. */
 export function emptySlots(match: TableMatch): string[] {
   return (match.slots ?? []).flatMap((slot) => {
     const owner = match.chain[slot.owner]!
     if (slot.match || owner.slots![slot.name]!.default) return []
-    return [
-      `slot @${slot.name} of ${pageName(owner)} has no page for ${match.path} and no default.<ext>; it renders nothing`,
-    ]
+    return [diagnostic(HAMUR_W2014, { name: slot.name, page: pageName(owner), path: match.path })]
   })
 }
 

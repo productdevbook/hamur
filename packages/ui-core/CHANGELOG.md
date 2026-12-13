@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+New components: Sidebar, an app shell that collapses to an icon rail or hides, resizes, becomes a drawer on narrow screens and remembers its state, applied before the first paint; TimePicker and TimeRangePicker; Lightbox, a modal image and video viewer with zoom, pan, swipe and a slideshow; and CalendarHeatmap, a grid of days with levels, a legend and single or range selection. EmojiPicker shows the group a category jumps to while an emoji far away has focus.
+
 ## 0.3.0
 
 EmojiPicker search matches the start of a word. Every word typed has to start a word of the emoji's name, tags or shortcodes, so "cat" no longer finds "telephone" through "communication". Text in a script written without spaces (Han, Hiragana, Katakana, Thai, Lao, Khmer, Myanmar, Tibetan, Bopomofo) still matches anywhere, decided by the typed word's characters. Migration: an app that relied on matching the middle of a word passes `filter` to the Root.

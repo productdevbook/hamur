@@ -13,6 +13,8 @@ import type { AppHandler } from "./bun.ts"
 import { postPurge, purgeSecret } from "./cdn-purge.ts"
 import { nodeListener } from "./node.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { HAMUR_W2042 } from "../shared/diagnostics/server/HAMUR_W2042.ts"
+import { HAMUR_W2043 } from "../shared/diagnostics/server/HAMUR_W2043.ts"
 
 type VercelContext = {
   waitUntil?: (promise: Promise<unknown>) => void
@@ -380,12 +382,7 @@ export function isrRevalidator({
     if (response.status === 401 && !bypass) {
       if (protectedWarned) return
       protectedWarned = true
-      hamurLog().warn(
-        diagnostic(
-          "HAMUR_W2042",
-          `the ISR revalidation of ${url} answered 401: Vercel Deployment Protection blocks VERCEL_URL; enable Protection Bypass for Automation so Vercel sets VERCEL_AUTOMATION_BYPASS_SECRET`,
-        ),
-      )
+      hamurLog().warn(diagnostic(HAMUR_W2042, { url }))
       return
     }
     if (!response.ok) throw new Error(`Vercel answered ${response.status} to the ISR revalidation of ${url}`)
@@ -394,12 +391,7 @@ export function isrRevalidator({
     if ("type" in target && target.type !== undefined) {
       if (warned) return
       warned = true
-      hamurLog().warn(
-        diagnostic(
-          "HAMUR_W2043",
-          `revalidatePath(${JSON.stringify(target.path)}, ${JSON.stringify(target.type)}) reaches Vercel's ISR cache only with server.cdnPurge.vercel`,
-        ),
-      )
+      hamurLog().warn(diagnostic(HAMUR_W2043, { path: JSON.stringify(target.path), type: JSON.stringify(target.type) }))
       return
     }
     const path = "url" in target ? stripBase(target.url.pathname, baseURL) : target.path

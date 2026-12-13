@@ -19,6 +19,7 @@ import {
 import { sessionHeaderUse } from "../../server/session.ts"
 import { isStreamBody, markStreamBody } from "../../server/telemetry/trace.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { HAMUR_W2025 } from "../../shared/diagnostics/server/HAMUR_W2025.ts"
 import { hasNonce, isMiddlewareRedirect, markMiddlewareRedirect, markNonce } from "../../shared/prerender.ts"
 
 /**
@@ -220,12 +221,7 @@ export function withNoStore(context: ResponseContext, response: Response, rule: 
   const { dev, log, cdnCacheHeader } = context
   if (dev && !context.warnedNonceCache && typeof rule.headers?.["cache-control"] === "string") {
     context.warnedNonceCache = true
-    log.hamur.warn(
-      diagnostic(
-        "HAMUR_W2025",
-        `Route rule headers.cache-control is ignored on ${pathname}: the page carries a CSP nonce and answers cache-control: no-store`,
-      ),
-    )
+    log.hamur.warn(diagnostic(HAMUR_W2025, { path: pathname }))
   }
   return markNonce(
     withHeaders(response, [

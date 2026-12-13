@@ -14,6 +14,7 @@ import { clearMemo } from "../../server/memo.ts"
 import { taintCheck } from "../../server/taint.ts"
 import { getRequestURL } from "../../server/utils.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2105 } from "../../shared/diagnostics/server/HAMUR_E2105.ts"
 import { stringify } from "../../shared/serialize.ts"
 import {
   FORM_TYPES,
@@ -99,8 +100,7 @@ async function formCall(
   }
   at(event, "function")
   const fn = await entry.load()
-  if (!isServerFunction(fn))
-    throw new DiagnosticError("HAMUR_E2105", `${entry.label} is not defined with defineHandler`)
+  if (!isServerFunction(fn)) throw new DiagnosticError(HAMUR_E2105, { name: entry.label })
   const { options } = functionInternals(fn)
   try {
     assertBodyType(event, FORM_TYPES)
