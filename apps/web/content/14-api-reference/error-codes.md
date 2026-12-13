@@ -844,6 +844,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E3073](/errors/HAMUR_E3073) | transitionName() is given something that is not a CSS identifier |  |
 | [HAMUR_E3074](/errors/HAMUR_E3074) | A WebMCP tool's inputSchema has no JSON Schema |  |
 | [HAMUR_E3075](/errors/HAMUR_E3075) | An island the server bundle holds only for on="only" is rendered otherwise |  |
+| [HAMUR_E3076](/errors/HAMUR_E3076) | A $fetch response is over maxBytes |  |
 
 ## @hamur/adapter-react (4001 – 4100)
 
