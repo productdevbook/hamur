@@ -59,7 +59,7 @@ export async function scanIslands({
       if (!library && folder !== undefined && folder !== framework && LIBRARY_NAMES.includes(folder))
         throw new ScanError(
           "HAMUR_E1352",
-          `${shown(join(islandsDir, folder))}/ holds ${folder} islands, but experimental.islandLibraries does not list ${folder}`,
+          diagnostic("HAMUR_E1352", { directory: shown(join(islandsDir, folder)), library: folder }),
         )
       const extension = (library ? library.extensions : (own ?? []))
         .toSorted((a, b) => b.length - a.length)
@@ -69,7 +69,7 @@ export async function scanIslands({
         if (foreign)
           throw new ScanError(
             "HAMUR_E1353",
-            `${shown(file)} is a ${foreign} file in the ${library.name} folder; ${library.name} does not compile ${foreign}`,
+            diagnostic("HAMUR_E1353", { file: shown(file), extension: foreign, library: library.name }),
           )
       }
       if (!extension) continue

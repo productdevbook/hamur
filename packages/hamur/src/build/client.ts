@@ -104,10 +104,7 @@ function renderImportsOf(hamur: HamurContext, metafile: Bun.BuildMetafile): Rend
   if (!adapter.renderImports) return undefined
   const label = adapterLabelOf(hamur)
   const shape = (value: unknown) =>
-    new DiagnosticError(
-      "HAMUR_E1350",
-      `${label} renderImports() must return an object of string arrays (got ${shownType(value)})`,
-    )
+    new DiagnosticError("HAMUR_E1350", diagnostic("HAMUR_E1350", { adapter: label, kind: shownType(value) }))
   const result: unknown = adapter.renderImports({ metafile, cwd: process.cwd() })
   if (!isPlainObject(result)) throw shape(result)
   const imports: Record<string, string[]> = {}
@@ -117,7 +114,7 @@ function renderImportsOf(hamur: HamurContext, metafile: Bun.BuildMetafile): Rend
       if (!Object.hasOwn(metafile.inputs, key))
         throw new DiagnosticError(
           "HAMUR_E1351",
-          `${label} renderImports(): ${JSON.stringify(key)} is not a module of the client build`,
+          diagnostic("HAMUR_E1351", { adapter: label, module: JSON.stringify(key) }),
         )
     if (targets.length) imports[module] = targets as string[]
   }
@@ -202,7 +199,7 @@ function warnStreamedIslands(hamur: HamurContext, held: Map<string, string[]>): 
     buildLogger("hamur").warn(
       diagnostic(
         "HAMUR_W1359",
-        `${route.path} renders islands of another library (${libraries}), so it is buffered; routeRules[${JSON.stringify(streamed.pattern)}].stream: true does not apply to it`,
+        diagnostic("HAMUR_W1359", { route: route.path, library: libraries, pattern: JSON.stringify(streamed.pattern) }),
       ),
     )
   }

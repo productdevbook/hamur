@@ -98,7 +98,10 @@ export function addPublicAssets({
     isDirectory = statSync(path).isDirectory()
   } catch {}
   if (!isDirectory)
-    throw new DiagnosticError("HAMUR_E1278", `hamur/kit: addPublicAssets dir ${JSON.stringify(dir)} does not exist`)
+    throw new DiagnosticError(
+      "HAMUR_E1278",
+      diagnostic("HAMUR_E1278", { function: "addPublicAssets", dir: JSON.stringify(dir) }),
+    )
   const module = kitState(hamur).currentModule
   assetState(hamur).dirs.push({ dir: path, baseURL, ...(module ? { module } : {}) })
   if (maxAge !== undefined)
@@ -128,10 +131,7 @@ function emit(fn: "emitPublicAsset" | "emitFile", path: string, data: string | U
   const known = emitted.get(path)
   if (known) {
     if (!sameBytes(known.bytes, bytes))
-      throw new DiagnosticError(
-        "HAMUR_E1283",
-        `hamur/kit: ${fn} ${JSON.stringify(path)} was emitted twice with different bytes`,
-      )
+      throw new DiagnosticError("HAMUR_E1283", diagnostic("HAMUR_E1283", { function: fn, path: JSON.stringify(path) }))
     return
   }
   const module = kitState(hamur).currentModule
@@ -185,7 +185,10 @@ export async function publicSources(hamur: HamurContext): Promise<Map<string, Pu
   const add = (path: string, source: PublicSource) => {
     const other = table.get(path)
     if (other)
-      throw new DiagnosticError("HAMUR_E1284", `public file ${path} comes from ${other.label} and from ${source.label}`)
+      throw new DiagnosticError(
+        "HAMUR_E1284",
+        diagnostic("HAMUR_E1284", { path, first: other.label, second: source.label }),
+      )
     table.set(path, source)
   }
   for (const publicDir of publicDirs(hamur.options)) {

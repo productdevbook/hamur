@@ -1795,7 +1795,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1271: {
     title: "A dev-only kit function is called outside hamur dev",
-    messages: ["hamur/kit: <function> works in hamur dev only"],
+    message: "hamur/kit: {function} works in hamur dev only",
     cause:
       "`setDevRuntimeConfig` or `resetDevRuntimeConfig` runs in a build, a preview or a test, where no dev server holds the runtime config.",
     fix: "Call it only when `hamur.options.dev` is true.",
@@ -1847,7 +1847,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1278: {
     title: "A directory a kit function names does not exist",
-    messages: ["hamur/kit: <function> dir <dir> does not exist"],
+    message: "hamur/kit: {function} dir {dir} does not exist",
     cause:
       "The `dir` given to `addPublicAssets` or `addServerAssets` is not a directory, counting from the app's root.",
     fix: "Create the directory, or fix the path.",
@@ -1861,7 +1861,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1280: {
     title: "addAdapter names a first-party adapter",
-    messages: ["hamur/kit: addAdapter name <name> is a first-party adapter; install @hamur/adapter-<name>"],
+    message: "hamur/kit: addAdapter name {quoted} is a first-party adapter; install @hamur/adapter-{name}",
     cause: "A module registers an adapter under the name of one Hamur ships.",
     fix: "Install the first-party adapter, or give the adapter another name.",
   },
@@ -1886,13 +1886,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1283: {
     title: "A public file is emitted twice with different bytes",
-    messages: ["hamur/kit: <function> <path> was emitted twice with different bytes"],
+    message: "hamur/kit: {function} {path} was emitted twice with different bytes",
     cause: "`emitPublicAsset` or `emitFile` writes the same path twice, and the data differs.",
     fix: "Emit the file once, or give the two files different names.",
   },
   HAMUR_E1284: {
     title: "A public file comes from two sources",
-    messages: ["public file <path> comes from <source> and from <source>"],
+    message: "public file {path} comes from {first} and from {second}",
     cause: "The same public path is written by two of `public/`, an `addPublicAssets` directory and an emitted file.",
     fix: "Remove one source or rename its file.",
   },
@@ -1948,16 +1948,15 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1291: {
     title: "A module is exported by no file",
-    messages: [
-      "<path>[<index>] is a module no file exports; export it from a file of its own for a build in another process",
-    ],
+    message:
+      "{path}[{index}] is a module no file exports; export it from a file of its own for a build in another process",
     cause:
       "A module in `modules` is defined inline in a file that does not export it, so a build in another process cannot import it again.",
     fix: "Export the module from a file of its own and import it in the config.",
   },
   HAMUR_E1292: {
     title: "A module needs a module that is not listed",
-    messages: ["Module <name> needs <key>; add it to modules in hamur.config.ts"],
+    message: 'Module "{name}" needs "{key}"; add it to modules in hamur.config.ts',
     cause:
       "A module lists a dependency in `moduleDependencies` that has no `module` to install and is not in `modules`.",
     fix: "Add the dependency to `modules` in `hamur.config.ts`, or have the dependency give its `module`.",
@@ -1986,7 +1985,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1296: {
     title: "A module's options do not pass its schema",
-    messages: ["Invalid options for module <name>: <path>: <issue>"],
+    message: 'Invalid options for module "{name}": {path}: {issue}',
     cause: "The options in the config, inline or from a dependent do not pass the `schema` of the module.",
     fix: "Fix the option at the path the message names.",
   },
@@ -2002,16 +2001,15 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1298: {
     title: "A highlight language's tokens do not join to the code",
-    messages: [
-      "addHighlightLanguage: the tokens of <name> must join, with a newline between lines, to the code of the block",
-    ],
+    message:
+      'addHighlightLanguage: the tokens of "{name}" must join, with a newline between lines, to the code of the block',
     cause:
       "The `tokenize` function of a language returned tokens whose text, with a newline between lines, differs from the code it was given.",
     fix: "Return every character of the code in a token.",
   },
   HAMUR_E1299: {
     title: "addServer is called by a module without a name",
-    messages: ["addServer(file) needs meta.name in defineModule"],
+    message: "addServer(file) needs meta.name in defineModule",
     cause: "A module calls `addServer` and its `defineModule` has no `meta.name`, which names the door.",
     fix: "Set `meta.name` in `defineModule`.",
   },
@@ -2061,15 +2059,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1305: {
     title: "An adapter is not the one the config selects",
-    messages: ['<specifier> declares name "<name>" but the config selects framework "<framework>"'],
+    message: '{specifier} declares name "{name}" but the config selects framework "{framework}"',
     cause: "The adapter that loads under `framework` declares another `name`.",
     fix: "Set `framework` to the adapter's name, or point it at the adapter of that framework.",
   },
   HAMUR_E1306: {
     title: "The packages an adapter needs are not installed",
-    messages: [
-      "<adapter> needs packages that are not installed in <directory>: <packages>. Install them with: bun add <packages>",
-    ],
+    message:
+      "{adapter} needs packages that are not installed in {directory}: {packages}. Install them with: bun add {install}",
     cause: "The adapter lists peer packages (the UI library and its compiler) that do not resolve from the app.",
     fix: "Install the packages the message lists.",
   },
@@ -2102,14 +2099,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1310: {
     title: "The dev certificate is being written by another process",
-    messages: ["Another hamur dev is writing the dev certificate (<file>); remove the file if none runs"],
+    message: "Another hamur dev is writing the dev certificate ({file}); remove the file if none runs",
     cause:
       "A lock file next to the dev certificate exists, left by a `hamur dev` that is writing it, or by one that stopped before it finished.",
     fix: "Wait for the other `hamur dev`, or remove the file the message names when none runs.",
   },
   HAMUR_E1311: {
     title: "A dev handler returned something that is not a response",
-    messages: ["it returned neither a Response nor undefined"],
+    message: "it returned neither a Response nor undefined",
     cause: "A handler a module added for `hamur dev` returned a value other than a `Response` or `undefined`.",
     fix: "Return a `Response`, or `undefined` to let the next handler answer.",
   },
@@ -2253,7 +2250,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1328: {
     title: "setup is called twice in one test file",
-    messages: ["hamur/test: setup was called twice in this file; use buildModuleFixture for a second app"],
+    message: "hamur/test: setup was called twice in this file; use buildModuleFixture for a second app",
     cause: "A test file holds one test app, and `setup()` ran a second time in it.",
     fix: "Call `setup()` once per file, and use `buildModuleFixture` for a second app.",
   },
@@ -2302,7 +2299,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1333: {
     title: "No browser is installed for the browser tests",
-    messages: ["hamur/test: no browser found; set BUN_CHROME_PATH or install Chrome"],
+    message: "hamur/test: no browser found; set BUN_CHROME_PATH or install Chrome",
     cause: "The browser tests found no Chrome or Chromium on the machine.",
     fix: "Install Chrome, or set `BUN_CHROME_PATH` to its binary.",
   },
@@ -2334,7 +2331,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1336: {
     title: "A page is used after it was closed",
-    messages: ["hamur/test: the page is closed"],
+    message: "hamur/test: the page is closed",
     cause: "A test calls a method of a page after the page or the test app closed.",
     fix: "Open a new page, or finish the calls before the test ends.",
   },
@@ -2437,9 +2434,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1345: {
     title: "The test preload serves another app",
-    messages: [
-      "hamur/test: the test preload serves <directory>; run the tests of <directory> in their own bun test run",
-    ],
+    message: "hamur/test: the test preload serves {served}; run the tests of {directory} in their own bun test run",
     cause: "One `bun test` process loads the preload for two apps, and the preload serves only the first.",
     fix: "Run the tests of each app in their own `bun test` run.",
   },
@@ -2473,50 +2468,43 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1349: {
     title: "A CSS url() names no file of public/",
-    messages: [
-      "url(<path>) names no file of public/; put the file at public<path>, or write a path relative to the stylesheet",
-    ],
+    message:
+      "url({path}) names no file of public/; put the file at public{path}, or write a path relative to the stylesheet",
     cause:
       "A stylesheet's `url()` starts with one `/`, so it names a file served from `public/`, a layer's `public/` or a `publicAssets` entry, and no such file is at that path.",
     fix: "Put the file at that path in `public/`, or write the path relative to the stylesheet.",
   },
   HAMUR_E1350: {
     title: "An adapter's renderImports() returned the wrong shape",
-    messages: ["<adapter> renderImports() must return an object of string arrays (got <kind>)"],
+    message: "{adapter} renderImports() must return an object of string arrays (got {kind})",
     cause:
       "The adapter's `renderImports` returned something other than a plain object, or one of its values is not an array of strings.",
     fix: "Return an object whose keys are modules of the client build and whose values are arrays of the modules each one's render imports. The adapter's author fixes this; update the adapter.",
   },
   HAMUR_E1351: {
     title: "An adapter's renderImports() names a module the client build does not have",
-    messages: ['<adapter> renderImports(): "<module>" is not a module of the client build'],
+    message: "{adapter} renderImports(): {module} is not a module of the client build",
     cause:
       "A key or a value of what the adapter's `renderImports` returned is not an `inputs` key of the client build's metafile.",
     fix: "Name modules as the metafile's `inputs` keys, and only modules of the client build. The adapter's author fixes this; update the adapter.",
   },
   HAMUR_E1352: {
     title: "A folder of app/islands/ is named after a library the app does not list",
-    messages: [
-      "app/islands/<library>/ holds <library> islands, but experimental.islandLibraries does not list <library>",
-    ],
+    message: "{directory}/ holds {library} islands, but experimental.islandLibraries does not list {library}",
     cause:
       "A top-level folder of `app/islands/` is named after a UI library that is neither the app's framework nor in `experimental.islandLibraries`, so no adapter compiles its files.",
     fix: "Add the library to `experimental.islandLibraries`, or rename the folder.",
   },
   HAMUR_E1353: {
     title: "A library folder holds a file its library does not compile",
-    messages: [
-      "app/islands/<library>/<file> is a <extension> file in the <library> folder; <library> does not compile <extension>",
-    ],
+    message: "{file} is a {extension} file in the {library} folder; {library} does not compile {extension}",
     cause:
       "A file of `app/islands/<library>/` has an extension the library's compiler does not take, such as a `.tsx` file in the vue folder.",
     fix: "Move the file to the folder of the library it is written for, or give it the library's extension.",
   },
   HAMUR_E1354: {
     title: "A file imports a module of a library folder that is not an island",
-    messages: [
-      "<file> imports <module>, which is not an island; from outside app/islands/<library>/ only its islands are imported",
-    ],
+    message: "{file} imports {module}, which is not an island; from outside {folder} only its islands are imported",
     cause:
       "A file outside `app/islands/<library>/` imports a file of that folder that is not one of its islands, such as a `_` file, which only the folder's own islands may import.",
     fix: "Import the island instead, or move the shared code out of the library folder.",
@@ -2533,18 +2521,16 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1356: {
     title: "A file of a library folder imports an app file of another library",
-    messages: [
-      "app/islands/<library>/<file> imports <module>, a <library> file; a <library> island imports its own folder, packages and files of no library",
-    ],
+    message:
+      "{file} imports {module}, a {library} file; a {own} island imports its own folder, packages and files of no library",
     cause:
       "A file of `app/islands/<library>/` imports a component file of the app that another library compiles, such as a React component of `app/components/`.",
     fix: "Import the other library's island by its specifier, or move a component of this library into the folder.",
   },
   HAMUR_E1357: {
     title: "A package's JSX file could belong to two libraries",
-    messages: [
-      "<file>: <package> depends on <library> and <library>, so Hamur cannot tell which library compiles its .tsx files",
-    ],
+    message:
+      "{file}: {package} depends on {libraries}, so Hamur cannot tell which library compiles its {extension} files",
     cause:
       "A package's `.tsx` or `.jsx` file outside a folder named `react`, `preact` or `solid` is imported, and its `package.json` names two of react, preact and solid-js that the app uses, so Hamur cannot pick the compiler.",
     fix: "Put each library's files of the package in a folder named after it (`react/Button.tsx`, `solid/Button.tsx`), import the package's built JavaScript instead, or split the package by library.",
@@ -2560,9 +2546,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W1359: {
     title: "A stream rule matches a page that holds a foreign island",
-    messages: [
-      "<route> renders islands of another library (<library>), so it is buffered; routeRules[<pattern>].stream: true does not apply to it",
-    ],
+    message:
+      "{route} renders islands of another library ({library}), so it is buffered; routeRules[{pattern}].stream: true does not apply to it",
     cause:
       "A route rule sets `stream: true` on a page that renders islands of another library; such a page is sent whole, since its islands' heads, stylesheets and chunks are known only when the render ends.",
     fix: "Remove `stream: true` from the rule, or narrow the rule's pattern so it does not match the page.",
@@ -2581,35 +2566,35 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1361: {
     title: "A searchKeys key is also a param of the page",
-    messages: ['<rootDir>: "<key>" is a param of <page> and a key of searchKeys; entries cannot list it as a query'],
+    message: '{file}: "{key}" is a param of {page} and a key of searchKeys; entries cannot list it as a query',
     cause:
       "A load file exports `entries` and `searchKeys`, and a key of `searchKeys` has the name of a param of the page's path, so an entry that names it could be either.",
     fix: "Rename the query key or the param.",
   },
   HAMUR_E1362: {
     title: "A module declares a route rule key Hamur owns",
-    messages: ['Module "<module>" declares route rule key "<key>", which Hamur owns'],
+    message: 'Module "{module}" declares route rule key "{key}", which Hamur owns',
     cause:
       "A key of a module's `routeRuleKeys` is one of Hamur's own route rule keys, `when` (the condition of a list entry) or a removed key such as `appMiddleware`.",
     fix: "Give the module's rule key a name of its own.",
   },
   HAMUR_E1363: {
     title: "Two modules declare the same route rule key",
-    messages: ['Route rule key "<key>" is declared by modules "<first>" and "<second>"'],
+    message: 'Route rule key "{key}" is declared by modules "{first}" and "{second}"',
     cause:
       "Two installed modules list the same key in their `routeRuleKeys`, so the build cannot tell whose check reads it.",
     fix: "Rename the key in one of the modules, or install only one of them.",
   },
   HAMUR_E1364: {
     title: "A module's route rule key is not a camelCase name",
-    messages: ['Module "<module>" declares route rule key "<key>"; a rule key is a camelCase name'],
+    message: 'Module "{module}" declares route rule key "{key}"; a rule key is a camelCase name',
     cause:
       'A key of a module\'s `routeRuleKeys` does not start with a lower-case letter followed by letters and digits. Every message writes a rule key after a dot, as in `routeRules["/x"].audit`.',
     fix: "Rename the key to a camelCase name, such as `auditLog`.",
   },
   HAMUR_E1365: {
     title: "A row of a module's routeRuleKeys is not an object",
-    messages: ['Module "<module>" routeRuleKeys.<key> must be an object with an optional check function (got <value>)'],
+    message: 'Module "{module}" routeRuleKeys.{key} must be an object with an optional check function (got {value})',
     cause: "A value of a module's `routeRuleKeys` is not an object, or its `check` is not a function.",
     fix: "Write each row as `{}` or `{ check(value, path, problems) { … } }`.",
   },

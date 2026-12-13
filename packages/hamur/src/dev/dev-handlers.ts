@@ -69,8 +69,7 @@ export async function serveDevHandler(
         request.method === "GET" || request.method === "HEAD" || request.body === null ? request : request.clone(),
       )
       if (response === undefined) continue
-      if (!(response instanceof Response))
-        throw new DiagnosticError("HAMUR_E1311", "it returned neither a Response nor undefined")
+      if (!(response instanceof Response)) throw new DiagnosticError("HAMUR_E1311", diagnostic("HAMUR_E1311", {}))
       return response
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
