@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { buildIdOf } from "../runtime/build-id.ts"
@@ -11,7 +12,7 @@ export const VERSION_FILE = "_version.json"
 /** A `public/_version.json` of the app would be overwritten by the one Hamur writes. */
 export function checkVersionFile(hamur: HamurContext): void {
   if (findPublicFile(hamur.options, VERSION_FILE) !== undefined)
-    throw new Error("public/_version.json is the version file Hamur writes; rename it")
+    throw new DiagnosticError("HAMUR_E1380", diagnostic("HAMUR_E1380", {}))
 }
 
 const TIMES_FILE = "version-times.json"

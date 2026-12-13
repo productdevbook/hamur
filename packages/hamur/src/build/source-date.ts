@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 /** The last second a `Date` holds. */
 const MAX_EPOCH = 8_640_000_000_000
 
@@ -6,8 +7,9 @@ export function sourceDateEpoch(env: Record<string, string | undefined>): number
   const value = env.SOURCE_DATE_EPOCH
   if (value === undefined || value === "") return undefined
   if (!/^\d+$/.test(value) || Number(value) > MAX_EPOCH)
-    throw new Error(
-      `SOURCE_DATE_EPOCH must be a whole number of seconds since 1970, at most ${MAX_EPOCH} (got ${JSON.stringify(value)})`,
+    throw new DiagnosticError(
+      "HAMUR_E1385",
+      diagnostic("HAMUR_E1385", { max: MAX_EPOCH, value: JSON.stringify(value) }),
     )
   return Number(value)
 }

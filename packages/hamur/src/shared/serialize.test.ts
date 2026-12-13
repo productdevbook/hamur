@@ -422,7 +422,7 @@ test("transport names must match the identifier pattern, a key in two files thro
       ["app/transport.ts", moneyTransport],
       ["layers/base/app/transport.ts", moneyTransport],
     ]),
-  ).toThrow('transport "Money" is defined in app/transport.ts and layers/base/app/transport.ts')
+  ).toThrow('HAMUR_E1388 transport "Money" is defined in app/transport.ts and layers/base/app/transport.ts')
   setTransport([])
   const wire = { a: ["$P", "Money", { c: 1, a: "EUR" }], again: ["$R", 1] }
   const kept = parse(JSON.stringify(wire), undefined, KEEP_PAYLOAD_TYPES) as { a: ReducedValue; again: unknown }

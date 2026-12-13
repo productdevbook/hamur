@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { extname, join } from "node:path"
 import { shownPath } from "../config/errors.ts"
@@ -46,7 +47,7 @@ export function scanIcons(hamur: HamurContext): IconFile[] {
     return []
   }
   if (names.includes("favicon.ico") && findPublicFile(hamur.options, "favicon.ico") !== undefined)
-    throw new Error("public/favicon.ico and app/favicon.ico both exist; keep one")
+    throw new DiagnosticError("HAMUR_E1378", diagnostic("HAMUR_E1378", {}))
   const order = (name: string) => {
     const [, base, digits] = ICON_FILE.exec(name)! as unknown as [string, keyof typeof RANK, string]
     return [RANK[base], digits === "" ? -1 : Number(digits)] as const

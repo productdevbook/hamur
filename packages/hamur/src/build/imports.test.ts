@@ -153,6 +153,6 @@ test("a bare CSS @import resolves from the importing file", () => {
 
 test("~pkg fails only for @import", () => {
   const { resolve } = rules(project())
-  expect(() => resolve("~pkg/x.css", "import-rule")).toThrow('app/main.css: remove the ~ from "~pkg/x.css"')
+  expect(() => resolve("~pkg/x.css", "import-rule")).toThrow('app/main.css: HAMUR_E1387 remove the ~ from "~pkg/x.css"')
   expect(resolve("~pkg/x.css", "import-statement")).toBeUndefined()
 })

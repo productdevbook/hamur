@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { dirname, join } from "node:path"
 import type { BunPlugin } from "bun"
 import type { AdapterTransform } from "../adapter/types.ts"
@@ -76,8 +77,13 @@ function userStep({ name, filter = {}, version, transform }: TransformOptions, i
       try {
         return await transform(code, { id: module, loader, target, dev })
       } catch (error) {
-        throw new Error(
-          `transform ${JSON.stringify(name)} failed on ${shownPath(rootDir, module)}: ${error instanceof Error ? error.message : String(error)}`,
+        throw new DiagnosticError(
+          "HAMUR_E1394",
+          diagnostic("HAMUR_E1394", {
+            name: JSON.stringify(name),
+            file: shownPath(rootDir, module),
+            message: error instanceof Error ? error.message : String(error),
+          }),
           { cause: error },
         )
       }
@@ -92,8 +98,13 @@ export function adapterStep(
   scope?: (path: string, namespace: string) => boolean,
 ): ChainStep {
   if (version !== undefined && typeof version !== "function")
-    throw new Error(
-      `${label} transforms(): ${JSON.stringify(name)} version must be a function (got ${version === null ? "null" : typeof version})`,
+    throw new DiagnosticError(
+      "HAMUR_E1395",
+      diagnostic("HAMUR_E1395", {
+        label,
+        name: JSON.stringify(name),
+        got: version === null ? "null" : typeof version,
+      }),
     )
   return {
     name,

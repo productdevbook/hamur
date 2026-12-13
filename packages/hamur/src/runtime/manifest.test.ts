@@ -107,7 +107,7 @@ test("public/manifest.webmanifest together with app.manifest fails the build and
   await writeFile(join(created.root, "public/manifest.webmanifest"), "{}")
   const hamur = await createContext({ rootDir: created.root })
   await expect(build(hamur)).rejects.toThrow(
-    "public/manifest.webmanifest and app.manifest both define the manifest; keep one",
+    "HAMUR_E1379 public/manifest.webmanifest and app.manifest both define the manifest; keep one",
   )
 })
 

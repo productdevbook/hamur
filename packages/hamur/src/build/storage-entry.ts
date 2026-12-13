@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { join, isAbsolute, dirname, relative, sep } from "node:path"
 import { mkdirSync, writeFileSync, existsSync } from "node:fs"
 import type { HamurContext } from "./context.ts"
@@ -39,7 +40,7 @@ function driverSourceFile(hamur: HamurContext, mount: string, label: string, dri
     const resolved = Bun.resolveSync(driver, hamur.options.rootDir)
     return isAbsolute(driver) ? resolved : packageDriverFile(hamur.options.buildDir, driver)
   } catch {
-    throw new Error(`Cannot find storage driver ${q(label)} for mount ${q(mount)}`)
+    throw new DiagnosticError("HAMUR_E1389", diagnostic("HAMUR_E1389", { label: q(label), mount: q(mount) }))
   }
 }
 
@@ -60,7 +61,7 @@ function entryMount(mount: StorageMount, rootDir: string, specifiers: Map<string
     name === undefined ? { specifier: mount.driver, builtIn: false } : { specifier: driverFile(name), builtIn: true }
   const known = specifiers.get(label)
   if (known && known.builtIn !== source.builtIn)
-    throw new Error(`Storage driver ${q(label)} names both the built-in driver and the package ${q(label)}`)
+    throw new DiagnosticError("HAMUR_E1390", diagnostic("HAMUR_E1390", { label: q(label) }))
   specifiers.set(label, source)
   const options = isPlainObject(mount.options) ? mount.options : {}
   const layers = mountLayers(mount).map((layer) =>

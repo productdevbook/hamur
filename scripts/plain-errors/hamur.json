@@ -209,18 +209,6 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/build/css-rules.ts": [
-    {
-      "message": "`${shownPath(rootDir, path)}:${code.slice(0, entry.start).split(\"\\n\").length}: remove the ~ from \"${specifier}\"`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/features.ts": [
-    {
-      "message": "`feature() takes one string literal, the name of a flag (got ${code.slice(call.start, call.close + 1)})`",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/build/fixed-params.ts": [
     {
       "message": "The server build lost the fixed params placeholder.",
@@ -230,12 +218,6 @@
   "packages/hamur/src/build/graphql.ts": [
     {
       "message": "report",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/icons.ts": [
-    {
-      "message": "public/favicon.ico and app/favicon.ico both exist; keep one",
       "reason": "unreviewed"
     }
   ],
@@ -306,12 +288,6 @@
     },
     {
       "message": "`${shown}: no size reader for .${extension}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/imports.ts": [
-    {
-      "message": "`${from}: remove the ~ from \"${path}\"`",
       "reason": "unreviewed"
     }
   ],
@@ -569,79 +545,15 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/build/service-worker.ts": [
-    {
-      "message": "serviceWorker.generate and app/sw.ts both define the service worker; keep one",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`public/sw.js and ${app ? \"app/sw.ts\" : \"serviceWorker.generate\"} both define the service worker; keep one`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`app/sw.ts may import only #hamur/service-worker, files in app/sw/ and shared/, and packages other than hamur and its adapters; ${shownPath(hamur.options.rootDir, importer)} imports \"${specifier}\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`app/sw.ts: a service worker cannot load code with import(); ${shownPath(hamur.options.rootDir, path)} imports \"${specifier}\" dynamically`",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/build/shells.ts": [
     {
       "message": "The server build lost the shells placeholder.",
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/build/source-date.ts": [
-    {
-      "message": "`SOURCE_DATE_EPOCH must be a whole number of seconds since 1970, at most ${MAX_EPOCH} (got ${JSON.stringify(value)})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/storage-entry.ts": [
-    {
-      "message": "`Cannot find storage driver ${q(label)} for mount ${q(mount)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Storage driver ${q(label)} names both the built-in driver and the package ${q(label)}`",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/build/svg.ts": [
     {
       "message": "`${shown}: not an SVG file (no <svg> element)`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/transform-chain.ts": [
-    {
-      "message": "`hamur: chain check ${JSON.stringify(check.name)} returned a result; a check never changes code`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`transform ${JSON.stringify(step.name)} returned no code for ${ctx.id}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`transform ${JSON.stringify(step.name)} returned loader ${JSON.stringify(next.loader)}; use one of Bun's loaders (${LOADERS.join(\", \")})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/transforms.ts": [
-    {
-      "message": "`transform ${JSON.stringify(name)} failed on ${shownPath(rootDir, module)}: ${error instanceof Error ? error.message : String(error)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label} transforms(): ${JSON.stringify(name)} version must be a function (got ${version === null ? \"null\" : typeof version})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/transport.ts": [
-    {
-      "message": "`transport \"${key}\" is defined in ${owner} and ${shown}`",
       "reason": "unreviewed"
     }
   ],
@@ -689,12 +601,6 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/build/version-file.ts": [
-    {
-      "message": "public/_version.json is the version file Hamur writes; rename it",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/build/vfs.ts": [
     {
       "message": "`Virtual module ids start with \"${PREFIX}\": got \"${id}\"`",
@@ -720,12 +626,6 @@
     },
     {
       "message": "`${shownPath(rootDir, file)}: the server build has no outdir to copy the WebAssembly file to`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/web-manifest.ts": [
-    {
-      "message": "public/manifest.webmanifest and app.manifest both define the manifest; keep one",
       "reason": "unreviewed"
     }
   ],
@@ -3016,10 +2916,6 @@
   "packages/hamur/src/shared/serialize.ts": [
     {
       "message": "`payload type name ${JSON.stringify(name)} must match /^[A-Za-z_$][\\\\w$]*$/`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`transport \"${name}\" is defined in ${files.get(name)} and ${file}`",
       "reason": "unreviewed"
     },
     {

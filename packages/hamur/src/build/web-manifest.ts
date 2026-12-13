@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { stat } from "node:fs/promises"
 import { MANIFEST_FILE } from "../shared/manifest.ts"
 import type { HamurContext } from "./context.ts"
@@ -13,5 +14,5 @@ export async function checkManifest({ options }: HamurContext): Promise<void> {
       (info) => info.isFile(),
       () => false,
     ))
-  if (file) throw new Error("public/manifest.webmanifest and app.manifest both define the manifest; keep one")
+  if (file) throw new DiagnosticError("HAMUR_E1379", diagnostic("HAMUR_E1379", {}))
 }

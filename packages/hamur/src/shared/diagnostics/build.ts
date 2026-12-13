@@ -1,5 +1,6 @@
 import type { DiagnosticRow } from "./row.ts"
 import { HAMUR_E1300 } from "./build/HAMUR_E1300.ts"
+import { HAMUR_E1388 } from "./build/HAMUR_E1388.ts"
 import { HAMUR_E1301 } from "./build/HAMUR_E1301.ts"
 import { HAMUR_E1318 } from "./build/HAMUR_E1318.ts"
 import { HAMUR_E1319 } from "./build/HAMUR_E1319.ts"
@@ -24,6 +25,7 @@ import { HAMUR_W1241 } from "./build/HAMUR_W1241.ts"
 
 export {
   HAMUR_E1300,
+  HAMUR_E1388,
   HAMUR_E1301,
   HAMUR_E1318,
   HAMUR_E1319,
@@ -2505,5 +2507,121 @@ export const DIAGNOSTICS = {
     cause:
       "A function middleware file that client code imports has a statement other than imports and `defineMiddleware` exports, which would ship server code to the browser.",
     fix: "Move the server code into `server/utils` and import it from the middleware file.",
+  },
+  HAMUR_E1378: {
+    title: "public and app both hold a favicon",
+    message: "public/favicon.ico and app/favicon.ico both exist; keep one",
+    cause: "Both `public/favicon.ico` and `app/favicon.ico` exist, so the build cannot tell which one the page links.",
+    fix: "Keep one of the two files.",
+  },
+  HAMUR_E1379: {
+    title: "public and app both define the web manifest",
+    message: "public/manifest.webmanifest and app.manifest both define the manifest; keep one",
+    cause:
+      "The app has a `public/manifest.webmanifest` and also sets `app.manifest`, so two manifests would be served at one URL.",
+    fix: "Remove the file or the `app.manifest` option.",
+  },
+  HAMUR_E1380: {
+    title: "The app holds the version file Hamur writes",
+    message: "public/_version.json is the version file Hamur writes; rename it",
+    cause: "`public/_version.json` would be overwritten by the version file the build writes.",
+    fix: "Rename or remove the file.",
+  },
+  HAMUR_E1381: {
+    title: "serviceWorker.generate and app/sw.ts both define the service worker",
+    message: "serviceWorker.generate and app/sw.ts both define the service worker; keep one",
+    cause:
+      "The app has an `app/sw.ts` and does not set `serviceWorker.generate: false`, so two workers would be written to `sw.js`.",
+    fix: "Set `serviceWorker.generate: false` or remove `app/sw.ts`.",
+  },
+  HAMUR_E1382: {
+    title: "public/sw.js and another service worker both define the service worker",
+    message: "public/sw.js and {other} both define the service worker; keep one",
+    cause:
+      "`public/sw.js` exists next to an `app/sw.ts` or a generated worker, and the build writes its worker to the same URL.",
+    fix: "Remove `public/sw.js`, or set `serviceWorker.generate: false` and remove `app/sw.ts`.",
+  },
+  HAMUR_E1383: {
+    title: "The service worker imports a module it may not",
+    message:
+      'app/sw.ts may import only #hamur/service-worker, files in app/sw/ and shared/, and packages other than hamur and its adapters; {importer} imports "{specifier}"',
+    cause:
+      "A file of the service worker imports app code, `hamur` or an adapter, which would pull the page runtime into a worker.",
+    fix: "Import only `#hamur/service-worker`, files in `app/sw/` and `shared/`, and packages other than `hamur` and its adapters.",
+  },
+  HAMUR_E1384: {
+    title: "The service worker loads code with import()",
+    message: 'app/sw.ts: a service worker cannot load code with import(); {file} imports "{specifier}" dynamically',
+    cause: "A file of the service worker calls `import()`, which the service worker specification refuses.",
+    fix: "Import the module statically.",
+  },
+  HAMUR_E1385: {
+    title: "SOURCE_DATE_EPOCH is not a valid time",
+    message: "SOURCE_DATE_EPOCH must be a whole number of seconds since 1970, at most {max} (got {value})",
+    cause:
+      "The environment variable `SOURCE_DATE_EPOCH` is not a whole number of seconds, or is beyond the largest time the build accepts.",
+    fix: "Set it to a whole number of seconds since 1970, or unset it.",
+  },
+  HAMUR_E1386: {
+    title: "feature() is called with something other than a string literal",
+    message: "feature() takes one string literal, the name of a flag (got {got})",
+    cause:
+      "A call of `feature()` has no argument or one that is not a string literal, so the build cannot replace it with the flag.",
+    fix: 'Call `feature("name")` with the name written out as a string literal.',
+  },
+  HAMUR_E1387: {
+    title: "A CSS import starts with ~",
+    message: 'remove the ~ from "{specifier}"',
+    cause:
+      "A stylesheet imports a specifier that starts with `~`, the prefix of other bundlers that Hamur does not take.",
+    fix: "Remove the `~` so the specifier names the package.",
+  },
+  HAMUR_E1388: {
+    title: "Two files define one transport",
+    message: HAMUR_E1388,
+    cause: "Two files define a transport with the same key, so the build cannot tell which one the key names.",
+    fix: "Rename the key in one of the files, or remove one definition.",
+  },
+  HAMUR_E1389: {
+    title: "A storage driver cannot be found",
+    message: "Cannot find storage driver {label} for mount {mount}",
+    cause: "A mount of `storage` names a driver that is neither a built-in driver nor a package the app can resolve.",
+    fix: "Install the package, or use the name of a built-in driver.",
+  },
+  HAMUR_E1390: {
+    title: "A storage driver names both a built-in driver and a package",
+    message: "Storage driver {label} names both the built-in driver and the package {label}",
+    cause: "Two mounts use the same driver name, one as the built-in driver and one as a package of that name.",
+    fix: "Give the mounts a driver that is one or the other.",
+  },
+  HAMUR_E1391: {
+    title: "A chain check returned a result",
+    message: "hamur: chain check {name} returned a result; a check never changes code",
+    cause: "A transform registered as a check returned code or a result, but a check only reads.",
+    fix: "Return nothing from the check, or register it as a transform.",
+  },
+  HAMUR_E1392: {
+    title: "A transform returned no code",
+    message: "transform {name} returned no code for {id}",
+    cause: "A transform returned an object without a string `code`.",
+    fix: "Return the new code as a string, or `undefined` to leave it as it is.",
+  },
+  HAMUR_E1393: {
+    title: "A transform returned a loader Bun does not have",
+    message: "transform {name} returned loader {loader}; use one of Bun's loaders ({loaders})",
+    cause: "A transform returned a `loader` that is not one of Bun's loaders.",
+    fix: "Return one of the loaders the message lists.",
+  },
+  HAMUR_E1394: {
+    title: "A transform failed on a module",
+    message: "transform {name} failed on {file}: {message}",
+    cause: "A transform threw while it ran on a module of the app. The message ends with the error it threw.",
+    fix: "Fix the error the message ends with.",
+  },
+  HAMUR_E1395: {
+    title: "The version of a transform is not a function",
+    message: "{label} transforms(): {name} version must be a function (got {got})",
+    cause: "A transform of `transforms()` has a `version` that is not a function.",
+    fix: "Make `version` a function that returns the version of the transform's inputs.",
   },
 } as const satisfies Record<string, DiagnosticRow>

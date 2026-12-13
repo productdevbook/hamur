@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import type { HamurContext } from "./context.ts"
 import { applyEdits, findCalls, mask, parseImports, type Edit } from "./source-scan.ts"
 import type { ChainStep } from "./transform-chain.ts"
@@ -28,8 +29,9 @@ export function foldFeatures(code: string, flags: ReadonlySet<string>, jsx: bool
     : []) {
     const flag = FLAG.exec(code.slice(call.open + 1, call.close))?.[2]
     if (flag === undefined)
-      throw new Error(
-        `feature() takes one string literal, the name of a flag (got ${code.slice(call.start, call.close + 1)})`,
+      throw new DiagnosticError(
+        "HAMUR_E1386",
+        diagnostic("HAMUR_E1386", { got: code.slice(call.start, call.close + 1) }),
       )
     edits.push({ start: call.start, end: call.close + 1, text: String(flags.has(flag)) })
   }

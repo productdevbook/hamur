@@ -185,7 +185,7 @@ describe("icon files", () => {
       await writeFile(join(root, "public/favicon.ico"), icoBytes)
     }
     await expect(build({ prepare: prepareBoth })).rejects.toThrow(
-      "public/favicon.ico and app/favicon.ico both exist; keep one",
+      "HAMUR_E1378 public/favicon.ico and app/favicon.ico both exist; keep one",
     )
   })
 })

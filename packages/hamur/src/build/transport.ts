@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { join, relative, sep } from "node:path"
 import type { HamurContext } from "./context.ts"
 import { sourceDirs } from "./layers.ts"
@@ -37,7 +38,7 @@ export async function transportFiles(hamur: HamurContext): Promise<TransportFile
   for (const { shown, keys } of files) {
     for (const key of keys) {
       const owner = owners.get(key)
-      if (owner) throw new Error(`transport "${key}" is defined in ${owner} and ${shown}`)
+      if (owner) throw new DiagnosticError("HAMUR_E1388", diagnostic("HAMUR_E1388", { key, owner, shown }))
       owners.set(key, shown)
     }
   }
