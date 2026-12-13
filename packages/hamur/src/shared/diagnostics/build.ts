@@ -2624,4 +2624,142 @@ export const DIAGNOSTICS = {
     cause: "A transform of `transforms()` has a `version` that is not a function.",
     fix: "Make `version` a function that returns the version of the transform's inputs.",
   },
+  HAMUR_E1396: {
+    title: "A prerender entries function throws",
+    message: "entries of {route} threw: {threw}",
+    cause: "The `entries` export of a dynamic page threw while the build listed the pages to prerender.",
+    fix: "Fix the error the message ends with.",
+  },
+  HAMUR_E1397: {
+    title: "A prerender entries function does not return an array of params",
+    message: "entries of {route} must return an array of params (got {got})",
+    cause: "The `entries` export of a dynamic page returned something other than an array of param objects.",
+    fix: 'Return an array of objects, one per page, such as `[{ id: "1" }]`.',
+  },
+  HAMUR_E1398: {
+    title: "A prerender entry holds a key next to params",
+    message: 'entries of {route} returned "{name}" next to params; an entry is {{ params, cacheKey }}',
+    cause: "An entry that has a `params` key also has a key other than `cacheKey`.",
+    fix: "Write the entry as `{ params, cacheKey }`, or as the params alone.",
+  },
+  HAMUR_E1399: {
+    title: "A prerender entry has a cacheKey that is not a string",
+    message: "entries of {route} returned cacheKey: {key}; a cacheKey is a string",
+    cause: "An entry of `entries` has a `cacheKey` that is not a string.",
+    fix: "Return a string as the cacheKey.",
+  },
+  HAMUR_E1400: {
+    title: "A prerender entry lacks a param of the page",
+    message: 'entries of {route} returned an entry without "{name}"',
+    cause: "An entry of `entries` does not name a param the page's path has.",
+    fix: "Add the param to the entry.",
+  },
+  HAMUR_E1401: {
+    title: "A prerender entry names a param the page does not have",
+    message: 'entries of {route} returned "{name}", which {path} does not have',
+    cause: "An entry of `entries` holds a key that is not a param of the page's path.",
+    fix: "Remove the key from the entry.",
+  },
+  HAMUR_E1402: {
+    title: "A prerender entry holds a param of the wrong type",
+    message: 'entries of {route} returned "{name}": {value}; a param is a string{array}',
+    cause: "A param of an entry is not a string (or an array of strings for a catch-all param).",
+    fix: "Return the param as a string.",
+  },
+  HAMUR_E1403: {
+    title: "A prerender entry holds a param its matcher refuses",
+    message: 'entries of {route} returned "{name}": {value}, which the matcher "{matcher}" refuses',
+    cause: "A param of an entry does not pass the matcher that the page's path names for it.",
+    fix: "Return a value the matcher accepts, or change the matcher.",
+  },
+  HAMUR_E1404: {
+    title: "A prerender entry holds a key that is neither a param nor a search key",
+    message:
+      'entries of {route} returned "{name}", which is neither a param of {path} nor a key of its searchKeys ({keys})',
+    cause: "An entry lists a query key that the page's `searchKeys` does not name.",
+    fix: "Add the key to `searchKeys`, or remove it from the entry.",
+  },
+  HAMUR_E1405: {
+    title: "A prerender entry holds a query value of the wrong type",
+    message: 'entries of {route} returned "{name}": {value}; a query value is a string or an array of strings',
+    cause: "A query value of an entry is neither a string nor an array of strings.",
+    fix: "Return a string or an array of strings.",
+  },
+  HAMUR_E1406: {
+    title: "A prerender entry lists a query for a page that declares no searchKeys",
+    message:
+      "entries of {route} lists a query, but {file} declares no searchKeys, so a URL with a query still runs load; export searchKeys = [] there if it reads none",
+    cause:
+      "An entry carries a query, and a load file of the page does not export `searchKeys`, so the build cannot tell which keys `load` reads.",
+    fix: "Export `searchKeys` from the load file; `export const searchKeys = []` when it reads none.",
+  },
+  HAMUR_E1407: {
+    title: "A prerender path holds the segment _search",
+    message: "Prerender path {path} holds the segment _search, which names the folder of a page's query files",
+    cause:
+      "A path to prerender has a `_search` segment, the name of the folder where a page's query payload files are written.",
+    fix: "Rename the segment.",
+  },
+  HAMUR_E1408: {
+    title: "A prerender query is too long for a file name",
+    message:
+      "entries of {route} returned a query of {length} characters for {path}; a payload file's name is at most {max}",
+    cause: "The query of an entry is longer than a file name of the output may be.",
+    fix: "Shorten the query.",
+  },
+  HAMUR_E1409: {
+    title: "prerender.routes() throws",
+    message: "prerender.routes() threw: {message}",
+    cause: "The `prerender.routes` function threw while the build listed the paths to prerender.",
+    fix: "Fix the error the message ends with.",
+  },
+  HAMUR_E1410: {
+    title: "prerender.routes() does not return an array",
+    message: 'prerender.routes() must return an array of paths starting with "/" (got {got})',
+    cause: "The `prerender.routes` function returned something other than an array.",
+    fix: "Return an array of paths that start with `/`.",
+  },
+  HAMUR_E1411: {
+    title: "prerender.routes() returns a path that does not start with /",
+    message: 'prerender.routes() returned {got}; each path starts with "/"',
+    cause: "The array `prerender.routes` returned holds a value that is not a string starting with `/`.",
+    fix: "Return only paths that start with `/`.",
+  },
+  HAMUR_E1412: {
+    title: "A prerendered file would sit below a file",
+    message: "cannot write {name} because {parent} is a file",
+    cause: "Two prerendered paths clash: one is written as a file that the other needs as a folder.",
+    fix: "Rename or remove one of the paths.",
+  },
+  HAMUR_E1413: {
+    title: "A prerendered file would sit above other files",
+    message: "cannot write {name} because {inner} is written below it",
+    cause: "Two prerendered paths clash: one is written as a folder that the other needs as a file.",
+    fix: "Rename or remove one of the paths.",
+  },
+  HAMUR_E1414: {
+    title: "A prerendered file would be written outside the output",
+    message: "cannot write {name} outside the output",
+    cause: "A path the build writes resolves outside the output folder.",
+    fix: "Rename the path so it stays inside the output.",
+  },
+  HAMUR_E1415: {
+    title: "A prerendered page has no payload script",
+    message: "the prerendered page has no {id} script",
+    cause:
+      "A page the build rendered holds no script with the payload of the app, so the browser could not hydrate it.",
+    fix: "Do not drop the payload script from the document in a hook.",
+  },
+  HAMUR_E1416: {
+    title: "prerender.cacheKey returns something other than a string",
+    message: "prerender.cacheKey must return a string or undefined (got {got})",
+    cause: "The `prerender.cacheKey` function returned a value that is neither a string nor `undefined`.",
+    fix: "Return a string, or `undefined` for no key.",
+  },
+  HAMUR_E1417: {
+    title: "The inputs() listing answered with an error",
+    message: "inputs() answered {status}",
+    cause: "The request that lists the inputs of a function for the prerender did not answer with a list.",
+    fix: "Fix the function's `inputs` so the request succeeds.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

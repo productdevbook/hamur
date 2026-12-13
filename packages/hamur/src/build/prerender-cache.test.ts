@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { afterEach, expect, test } from "bun:test"
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -224,10 +225,13 @@ test("an entry's cacheKey must be a string, and an entry with params has no othe
     }
   }
   expect(await failure(`[{ params: { slug: "a" }, cacheKey: 1 }]`)).toBe(
-    `entries of app/pages/blog/[slug].load.ts returned cacheKey: 1; a cacheKey is a string`,
+    diagnostic("HAMUR_E1399", `entries of app/pages/blog/[slug].load.ts returned cacheKey: 1; a cacheKey is a string`),
   )
   expect(await failure(`[{ params: { slug: "a" }, extra: "x" }]`)).toBe(
-    `entries of app/pages/blog/[slug].load.ts returned "extra" next to params; an entry is { params, cacheKey }`,
+    diagnostic(
+      "HAMUR_E1398",
+      `entries of app/pages/blog/[slug].load.ts returned "extra" next to params; an entry is { params, cacheKey }`,
+    ),
   )
 })
 

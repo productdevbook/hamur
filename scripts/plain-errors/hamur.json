@@ -393,116 +393,6 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/build/prerender.ts": [
-    {
-      "message": "`entries of ${shown(route)} threw: ${answer.threw}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} must return an array of params (got ${describe(given)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} must return an array of params (got ${describe(entry)} in the array)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} returned \"${name}\" next to params; an entry is { params, cacheKey }`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} returned cacheKey: ${show(key)}; a cacheKey is a string`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} returned an entry without \"${info.name}\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} returned \"${name}\", which ${route.path} does not have`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} returned \"${info.name}\": ${JSON.stringify(value)}; a param is a string${info.array ? \" array\" : \"\"}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} returned \"${info.name}\": ${JSON.stringify(item)}, which the matcher \"${route.matchers![info.name]}\" refuses`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} returned \"${name}\", which is neither a param of ${route.path} nor a key of its searchKeys (${route.searchKeys.join(\", \")})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} returned \"${name}\": ${JSON.stringify(value)}; a query value is a string or an array of strings`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} lists a query, but ${shownFile(missing.file)} declares no searchKeys, so a URL with a query still runs load; export searchKeys = [] there if it reads none`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Prerender path ${path} holds the segment _search, which names the folder of a page's query files`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} returned a query of ${length} characters for ${paths[index]}; a payload file's name is at most ${QUERY_FOLDER_MAX}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`prerender.routes() threw: ${error instanceof Error ? error.message : String(error)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`prerender.routes() must return an array of paths starting with \"/\" (got ${show(result)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`prerender.routes() returned ${show(path)}; each path starts with \"/\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "problems.join(\"\\n\")",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "lines.join(\"\\n\")",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`cannot write ${name} because ${parent} is a file`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`cannot write ${name} because ${inner} is written below it`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`cannot write ${name} outside the output`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`the prerendered page has no ${payloadId(options.appId)} script`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`prerender.cacheKey must return a string or undefined (got ${show(key)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`inputs() answered ${listed.status}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "[message, ...problems].join(\"\\n\")",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "problems.join(\"\\n\")",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/build/query.ts": [
     {
       "message": "`${shown}: ${answer.error ?? (errors.trim() || `the ${script ? \"script\" : \"CSS\"} build exited with ${code}`)}`",
@@ -3047,6 +2937,24 @@
     {
       "message": "`hamur/test: the mount build of ${component} wrote no script`",
       "reason": "fault"
+    }
+  ],
+  "packages/hamur/src/build/prerender.ts": [
+    {
+      "message": "[message, ...problems].join(\"\\n\")",
+      "reason": "rethrow"
+    },
+    {
+      "message": "lines.join(\"\\n\")",
+      "reason": "rethrow"
+    },
+    {
+      "message": "problems.join(\"\\n\")",
+      "reason": "rethrow"
+    },
+    {
+      "message": "problems.join(\"\\n\")",
+      "reason": "rethrow"
     }
   ]
 }
