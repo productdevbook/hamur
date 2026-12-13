@@ -14,11 +14,10 @@ import type { LoaderCacheEntry } from "./loader-cache.ts"
 import type { createHref, RouteLocation } from "./location.ts"
 import type { MiddlewareRecord, runMiddleware } from "./middleware.ts"
 import type { Navigation } from "./navigation.ts"
+import type { EntryState, EntryType } from "./navigator-history.ts"
 import type {
   Attempt,
   DataCacheOptions,
-  EntryState,
-  EntryType,
   GoOptions,
   HookChain,
   NavigationState,
@@ -52,7 +51,8 @@ import type {
 } from "./routes.ts"
 import type { UrlReads } from "./url-reads.ts"
 
-export type { Attempt, EntryState, GoOptions, Intercepted, PendingStart } from "./navigator.ts"
+export type { EntryState } from "./navigator-history.ts"
+export type { Attempt, GoOptions, Intercepted, PendingStart } from "./navigator.ts"
 
 /**
  * What a part of the navigator in a chunk of its own (`app/navigator-*.ts`) reads of `createNavigator`'s closure: its

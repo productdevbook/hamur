@@ -1,7 +1,8 @@
 import type { ResolvedRoute } from "../adapter/types.ts"
 import type { History as SessionHistory } from "./history.ts"
 import type { NavigationType } from "./navigation.ts"
-import type { Attempt, EntryState } from "./navigator.ts"
+import type { EntryState } from "./navigator-history.ts"
+import type { Attempt } from "./navigator.ts"
 import type { ScrollPosition } from "./scroll.ts"
 
 /** What `beforeunload` reads of `createNavigator`'s closure: `unloading` and `currentRoute` through getters, `unloading` written back through `setUnloading`; whether the unload was let go is private. */
