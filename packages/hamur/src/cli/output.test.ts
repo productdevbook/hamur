@@ -2,6 +2,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import pkg from "../../package.json" with { type: "json" }
+import { PlacedError } from "../build/error-place.ts"
 import { buildLogger } from "../log/index.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { AGENT_BUDGET, createOutput, type Io } from "./output.ts"
@@ -438,4 +439,29 @@ describe("progress", () => {
       logged.mockRestore()
     }
   }, 10_000)
+})
+
+describe("an import guard refusal in json", () => {
+  test("keeps its code, row and place, with the source line in the message", () => {
+    const { out, stdout } = capture("json")
+    const refusal = new PlacedError(
+      "HAMUR_E1370",
+      "server/utils/db.ts is server-only code and cannot be imported by app code",
+      {
+        at: "app/pages/index.ts:1:20",
+        frame: '1 | import { db } from "../../server/utils/db.ts";\n  |                    ^',
+      },
+    )
+    expect(out.fail(refusal)).toBe(1)
+    out.end(1)
+    const [found] = JSON.parse(stdout.join("\n")).diagnostics
+    expect(found).toMatchObject({
+      severity: "error",
+      code: "HAMUR_E1370",
+      file: "app/pages/index.ts",
+      line: 1,
+      column: 20,
+    })
+    expect(found.docs).toEndWith("/errors/HAMUR_E1370")
+  })
 })

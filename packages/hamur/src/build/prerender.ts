@@ -1711,7 +1711,7 @@ async function prerenderRoutes(
             const listed = await call(fn.id, { [PRERENDER_INPUTS_HEADER]: "inputs" })
             const body = parse(answerText(listed), undefined, KEEP_PAYLOAD_TYPES) as { value?: unknown }
             if (new Headers(listed.headers).get("x-hamur-fn") !== "value" || !Array.isArray(body.value))
-              throw new Error(`inputs() answered ${listed.status}`)
+              throw new DiagnosticError("HAMUR_E1472", diagnostic("HAMUR_E1472", { status: listed.status }))
             for (const input of body.value) {
               try {
                 add(stringify(input, "input"))

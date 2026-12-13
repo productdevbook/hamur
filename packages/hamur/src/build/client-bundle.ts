@@ -165,8 +165,9 @@ export async function inlineDocuments(hamur: HamurContext): Promise<void> {
           .join("/"),
       )
       .sort()
-    throw new Error(
-      `build.clientBundle "inline" left files under ${hamur.options.app.buildAssetsDir} that no document inlines: ${shown.join(", ")}`,
+    throw new DiagnosticError(
+      "HAMUR_E1473",
+      diagnostic("HAMUR_E1473", { dir: hamur.options.app.buildAssetsDir, files: shown.join(", ") }),
     )
   }
   await rm(outdir, { recursive: true, force: true })

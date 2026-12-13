@@ -99,8 +99,6 @@ function serverMember(
   return found
 }
 
-const MIDDLEWARE_RULE = "move server code into server/utils"
-
 interface Bindings {
   /** Local names bound to one helper of `hamur/app`. */
   names: Map<string, Helper>

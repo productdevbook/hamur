@@ -115,10 +115,6 @@
       "reason": "fault"
     },
     {
-      "message": "`build.clientBundle \"inline\" left files under ${hamur.options.app.buildAssetsDir} that no document inlines: ${shown.join(\", \")}`",
-      "reason": "fault"
-    },
-    {
       "message": "noVirtualOutput(metafile, CLIENT_ENTRY_INPUT)",
       "reason": "fault"
     }
@@ -2644,10 +2640,6 @@
     },
     {
       "message": "`cannot write ${name} outside the output`",
-      "reason": "fault"
-    },
-    {
-      "message": "`inputs() answered ${listed.status}`",
       "reason": "fault"
     },
     {

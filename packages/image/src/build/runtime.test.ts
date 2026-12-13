@@ -52,14 +52,7 @@ test("a file whose header cannot be read or whose path holds a colon is left out
   expect(warnings.sort()).toEqual([
     "[image] " + diagnostic("HAMUR_W6007", '/a:b.jpg is not an image source: a path with ":" cannot be a storage key'),
     "[image] " +
-      diagnostic(
-        "HAMUR_W6007",
-        `/plain.svg is not an image source: ${diagnostic("HAMUR_E1461", "SVG has no size in pixels and no viewBox")}`,
-      ),
-    "[image] " +
-      diagnostic(
-        "HAMUR_W6007",
-        `/truncated.png is not an image source: ${diagnostic("HAMUR_E1454", "not a PNG file (no IHDR chunk)")}`,
-      ),
+      diagnostic("HAMUR_W6007", "/plain.svg is not an image source: SVG has no size in pixels and no viewBox"),
+    "[image] " + diagnostic("HAMUR_W6007", "/truncated.png is not an image source: not a PNG file (no IHDR chunk)"),
   ])
 })

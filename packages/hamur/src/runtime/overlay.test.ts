@@ -264,6 +264,16 @@ test("the overlay links the code's page above the message, which it shows withou
   expect(overlayMarkup({ message: "Error: boom" })).not.toContain('hamur-code"')
 })
 
+test("a message with a source frame loses its link from the heading and keeps the frame", () => {
+  const frame = '1 | import x from "./x.ts"\n  |          ^'
+  const html = overlayMarkup({
+    message: `app/a.ts:1:10: HAMUR_E1370 not allowed; see https://server.hamur.dev/errors/HAMUR_E1370\n${frame}`,
+    code: "HAMUR_E1370",
+  })
+  expect(html).not.toContain("; see")
+  expect(html).toContain("app/a.ts:1:10: not allowed\n1 | import x")
+})
+
 test("diagnosticCodeOf reads a code of the diagnostic form from the thrown value, else from its cause", () => {
   expect(diagnosticCodeOf(Object.assign(new Error("x"), { code: "HAMUR_E3015" }))).toBe("HAMUR_E3015")
   expect(diagnosticCodeOf(new Error("x", { cause: Object.assign(new Error("y"), { code: "HAMUR_W1201" }) }))).toBe(

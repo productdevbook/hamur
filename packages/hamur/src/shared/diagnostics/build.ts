@@ -1,5 +1,14 @@
 import type { DiagnosticRow } from "./row.ts"
 import { HAMUR_E1300 } from "./build/HAMUR_E1300.ts"
+import { HAMUR_E1454 } from "./build/HAMUR_E1454.ts"
+import { HAMUR_E1455 } from "./build/HAMUR_E1455.ts"
+import { HAMUR_E1456 } from "./build/HAMUR_E1456.ts"
+import { HAMUR_E1457 } from "./build/HAMUR_E1457.ts"
+import { HAMUR_E1458 } from "./build/HAMUR_E1458.ts"
+import { HAMUR_E1459 } from "./build/HAMUR_E1459.ts"
+import { HAMUR_E1460 } from "./build/HAMUR_E1460.ts"
+import { HAMUR_E1461 } from "./build/HAMUR_E1461.ts"
+import { HAMUR_E1462 } from "./build/HAMUR_E1462.ts"
 import { HAMUR_E1388 } from "./build/HAMUR_E1388.ts"
 import { HAMUR_E1301 } from "./build/HAMUR_E1301.ts"
 import { HAMUR_E1318 } from "./build/HAMUR_E1318.ts"
@@ -25,6 +34,15 @@ import { HAMUR_W1241 } from "./build/HAMUR_W1241.ts"
 
 export {
   HAMUR_E1300,
+  HAMUR_E1454,
+  HAMUR_E1455,
+  HAMUR_E1456,
+  HAMUR_E1457,
+  HAMUR_E1458,
+  HAMUR_E1459,
+  HAMUR_E1460,
+  HAMUR_E1461,
+  HAMUR_E1462,
   HAMUR_E1388,
   HAMUR_E1301,
   HAMUR_E1318,
@@ -2991,55 +3009,55 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1454: {
     title: "A file is not a PNG",
-    message: "not a PNG file (no IHDR chunk)",
+    message: HAMUR_E1454,
     cause: "A file with a `.png` name holds no PNG header chunk.",
     fix: "Replace it with a valid PNG.",
   },
   HAMUR_E1455: {
     title: "A file is not a JPEG",
-    message: "not a JPEG file (no SOF marker)",
+    message: HAMUR_E1455,
     cause: "A file with a `.jpg` or `.jpeg` name holds no JPEG frame marker.",
     fix: "Replace it with a valid JPEG.",
   },
   HAMUR_E1456: {
     title: "A file is not an ICO",
-    message: "not an ICO file (no image directory)",
+    message: HAMUR_E1456,
     cause: "A file with an `.ico` name holds no icon directory.",
     fix: "Replace it with a valid ICO.",
   },
   HAMUR_E1457: {
     title: "A file is not an SVG",
-    message: "not an SVG file (no <svg> element)",
+    message: HAMUR_E1457,
     cause: "A file with an `.svg` name holds no `<svg>` element.",
     fix: "Replace it with a valid SVG.",
   },
   HAMUR_E1458: {
     title: "A file is not a GIF",
-    message: "not a GIF file (no header)",
+    message: HAMUR_E1458,
     cause: "A file with a `.gif` name holds no GIF header.",
     fix: "Replace it with a valid GIF.",
   },
   HAMUR_E1459: {
     title: "A file is not a WebP",
-    message: "not a WebP file (no VP8, VP8L or VP8X chunk)",
+    message: HAMUR_E1459,
     cause: "A file with a `.webp` name holds no WebP image chunk.",
     fix: "Replace it with a valid WebP.",
   },
   HAMUR_E1460: {
     title: "A file is not an AVIF",
-    message: "not an AVIF file (no ispe box)",
+    message: HAMUR_E1460,
     cause: "A file with an `.avif` name holds no image spatial extents box.",
     fix: "Replace it with a valid AVIF.",
   },
   HAMUR_E1461: {
     title: "An SVG has no size",
-    message: "SVG has no size in pixels and no viewBox",
+    message: HAMUR_E1461,
     cause: "The SVG has neither a `width` and `height` in pixels nor a `viewBox`, so its size cannot be read.",
     fix: "Add a `viewBox` or a width and height to the SVG.",
   },
   HAMUR_E1462: {
     title: "No size reader exists for an image type",
-    message: "no size reader for .{extension}",
+    message: HAMUR_E1462,
     cause: "The build needs the size of an image whose file type it cannot read.",
     fix: "Use a PNG, JPEG, GIF, WebP, AVIF, ICO or SVG file.",
   },
@@ -3096,5 +3114,19 @@ export const DIAGNOSTICS = {
     message: "typescript.openapi.{name}: the document is not an object",
     cause: "The document parsed as something other than an object.",
     fix: "Write the document as an OpenAPI object.",
+  },
+  HAMUR_E1472: {
+    title: "The listing of a function's inputs fails during the prerender",
+    message: "inputs() answered {status}",
+    cause:
+      "The prerender asked a function for the inputs it should prerender, and the answer was not the list: the `inputs` of the function failed, or answered with another kind of value.",
+    fix: "Fix the function's `inputs` so it returns the list of inputs.",
+  },
+  HAMUR_E1473: {
+    title: 'build.clientBundle "inline" leaves files no document inlines',
+    message: 'build.clientBundle "inline" left files under {dir} that no document inlines: {files}',
+    cause:
+      'With `build.clientBundle: "inline"` the build found files in the assets folder that no page document inlines, such as an asset a module added, so they would not be served.',
+    fix: 'Remove what adds the files, or use `build.clientBundle: "chunks"`.',
   },
 } as const satisfies Record<string, DiagnosticRow>
