@@ -54,14 +54,10 @@ export function readEventNames(code: string, shown: string): string[] {
   const names: string[] = []
   for (const part of members(masked, open, close)) {
     const key = memberKey(code, masked, part)
-    if (!key) throw new ScanError("HAMUR_E1249", "event names are written out (the build reads them)", { at: shown })
+    if (!key) throw new ScanError("HAMUR_E1249", diagnostic("HAMUR_E1249", {}), { at: shown })
     const { name } = key
     if (!EVENT_NAME.test(name))
-      throw new ScanError(
-        "HAMUR_E1250",
-        `${JSON.stringify(name)} is not an app event name (lower case, dot-separated)`,
-        { at: shown },
-      )
+      throw new ScanError("HAMUR_E1250", diagnostic("HAMUR_E1250", { name: JSON.stringify(name) }), { at: shown })
     if (!names.includes(name)) names.push(name)
   }
   return names

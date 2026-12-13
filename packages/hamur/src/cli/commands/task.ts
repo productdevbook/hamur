@@ -187,8 +187,7 @@ export const task = defineCommand({
     const name = command === "run" ? rest.shift() : undefined
     if (command === "run" && name === undefined) throw new CliError("HAMUR_E0142", diagnostic("HAMUR_E0142", {}))
     const id = command === "retry" ? rest.shift() : undefined
-    if (command === "retry" && id === undefined)
-      throw new CliError("HAMUR_E0229", "hamur task retry needs the id of a failed run (hamur task failed lists them)")
+    if (command === "retry" && id === undefined) throw new CliError("HAMUR_E0229", diagnostic("HAMUR_E0229", {}))
     if (rest.length > 1) throw new CliError("HAMUR_E0068", `Unexpected argument: ${rest[1]}`)
     const rootDir = rest[0] ?? "."
     const mode = values.mode

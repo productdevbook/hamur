@@ -2,7 +2,7 @@ import { buildLogger } from "../log/index.ts"
 import { appWranglerConfig, durableBinding, selectEnvironment } from "../presets/cloudflare-output.ts"
 import type { HamurContext } from "./context.ts"
 import { doorTable, serverExports } from "./functions.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
@@ -189,7 +189,7 @@ function varType(value: unknown): string {
 }
 
 export function unknownKindWarning(kind: string): string {
-  return `the wrangler config binds "${kind}", which Hamur does not type; its bindings are typed unknown on event.runtime.env`
+  return diagnostic("HAMUR_W1237", { kind })
 }
 
 /** Binding name → type of the app's wrangler config (already narrowed to `cloudflare.env`), and each kind Hamur does not type. */

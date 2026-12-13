@@ -100,7 +100,7 @@ import {
 import type { IslandEntry } from "../scan/islands.ts"
 import { typegen } from "./typegen.ts"
 import { createVfs, unlistedGenerator, type Vfs, type VirtualModule } from "./vfs.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { slashPath } from "../shared/slash-path.ts"
 
 export interface Template {

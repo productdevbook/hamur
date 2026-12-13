@@ -4,7 +4,7 @@ import pkg from "../../package.json" with { type: "json" }
 import type { HamurContext } from "./context.ts"
 import { buildLogger } from "../log/index.ts"
 import { realPath } from "./paths.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { isFrameworkPackage } from "../shared/packages.ts"
 
 /** What decides which file of a package Bun picks: the target, `conditions`, and `NODE_ENV` through `define`. */
@@ -77,20 +77,8 @@ export function versionWarnings(rootDir: string): string[] {
       const found = peer === "hamur" ? core : installedVersion(peer, rootDir)
       if (found === undefined || range.includes(":") || Bun.semver.satisfies(found, range)) return []
       if (peer === "hamur" && name !== "hamur")
-        return [
-          diagnostic(
-            "HAMUR_W1184",
-            name +
-              " " +
-              version +
-              " and hamur " +
-              core +
-              " are out of step (it accepts hamur " +
-              range +
-              "); run hamur upgrade",
-          ),
-        ]
-      return [diagnostic("HAMUR_W1183", name + " " + version + " needs " + peer + " " + range + "; found " + found)]
+        return [diagnostic("HAMUR_W1184", diagnostic("HAMUR_W1184", { name, version, core, range }))]
+      return [diagnostic("HAMUR_W1183", diagnostic("HAMUR_W1183", { name, version, peer, range, found }))]
     })
   return [
     ...peers("hamur", core),

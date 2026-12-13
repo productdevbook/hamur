@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { resolve } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { ConfigError, shownPath } from "../config/errors.ts"
@@ -32,11 +32,7 @@ export async function loadDevHandlers(hamur: HamurContext): Promise<DevHandlerEn
     const file = files[index]!
     const shown = shownPath(rootDir, file)
     const handler = ((await import(file)) as { default?: unknown }).default
-    if (typeof handler !== "function")
-      throw new ConfigError(
-        "HAMUR_E1176",
-        `devServer.handlers[${index}].handler ${shown} has no default export function`,
-      )
+    if (typeof handler !== "function") throw new ConfigError("HAMUR_E1176", diagnostic("HAMUR_E1176", { index, shown }))
     entries.push({ route, handler: handler as DevHandler, source: shown })
   }
   for (const { route, handler, module, adapter } of kitState(hamur).devHandlers)
