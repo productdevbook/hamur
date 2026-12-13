@@ -2935,10 +2935,6 @@
     {
       "message": "`rewrite target must be an app path; use a proxy rule for ${to}`",
       "reason": "unreviewed"
-    },
-    {
-      "message": "`${kind} target ${JSON.stringify(to)} has ** right after the host, so the request could extend the host; put a / before **`",
-      "reason": "unreviewed"
     }
   ],
   "packages/hamur/src/storage/index.ts": [

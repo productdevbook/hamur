@@ -2227,7 +2227,7 @@ describe("the HamurWebSocket object across hibernation", () => {
     expect(opened).toBe(0)
   })
 
-  test("a context that pushes the attachment over 2048 bytes is left out with one warning per route; still over without it, subscribe throws the RangeError and the topics stay", async () => {
+  test("a context that pushes the attachment over 2048 bytes is left out with one warning per route; still over without it, subscribe throws HAMUR_E2156 and the topics stay", async () => {
     const sockets = [
       fakeSocket(kept("p1", { context: { blob: "b".repeat(900) } })),
       fakeSocket(kept("p2", { context: { blob: "b".repeat(900) } })),
@@ -2272,7 +2272,7 @@ describe("the HamurWebSocket object across hibernation", () => {
     }
   })
 
-  test("the platform measures: topics that fit as UTF-8 JSON but not as two-byte strings throw the RangeError, and the topics stay", async () => {
+  test("the platform measures: topics that fit as UTF-8 JSON but not as two-byte strings throw HAMUR_E2156, and the topics stay", async () => {
     for (const head of ["ı".repeat(250), `ı${"x".repeat(249)}`]) {
       const socket = fakeSocket(kept("p1", { context: {} }))
       const results: Array<{ error: string; size: number; failed: boolean }> = []

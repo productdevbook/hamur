@@ -370,7 +370,7 @@ describe("build checks", () => {
         " //api.internal**",
       ]) {
         await expect(check(preset, { "/px/**": { proxy: to } })).rejects.toThrow(
-          `Route rule "/px/**" proxy: HAMUR_E2150 Proxy target ${JSON.stringify(to)}`,
+          `Route rule "/px/**" proxy: Proxy target ${JSON.stringify(to)}`,
         )
       }
       await expect(check(preset, { "/px/**": { proxy: "**" } })).rejects.toThrow(

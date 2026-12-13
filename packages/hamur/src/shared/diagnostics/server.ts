@@ -91,6 +91,7 @@ import { HAMUR_E2163 } from "./server/HAMUR_E2163.ts"
 import { HAMUR_E2164 } from "./server/HAMUR_E2164.ts"
 import { HAMUR_E2165 } from "./server/HAMUR_E2165.ts"
 import { HAMUR_E2166 } from "./server/HAMUR_E2166.ts"
+import { HAMUR_E2169 } from "./server/HAMUR_E2169.ts"
 
 export {
   HAMUR_E2004,
@@ -185,6 +186,7 @@ export {
   HAMUR_E2164,
   HAMUR_E2165,
   HAMUR_E2166,
+  HAMUR_E2169,
 }
 
 export const DIAGNOSTICS = {
@@ -1292,5 +1294,12 @@ export const DIAGNOSTICS = {
     cause:
       "The `web.config` of the app has more than one `system.webServer` element under `configuration`, and Hamur adds its settings to one.",
     fix: "Merge the `system.webServer` elements into one.",
+  },
+  HAMUR_E2169: {
+    title: "A route rule target has ** right after its host",
+    message: HAMUR_E2169,
+    cause:
+      "The target of a redirect or a proxy route rule has `**` directly after the host, so the request's own path could extend the host and send it elsewhere.",
+    fix: "Put a `/` before `**`.",
   },
 } as const satisfies Record<string, DiagnosticRow>

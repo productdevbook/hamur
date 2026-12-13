@@ -810,6 +810,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2166](/errors/HAMUR_E2166) | A host resolves to no address or to a private one |  |
 | [HAMUR_E2167](/errors/HAMUR_E2167) | A key of the app's staticwebapp.config.json has the wrong type |  |
 | [HAMUR_E2168](/errors/HAMUR_E2168) | The app's web.config has more than one system.webServer element |  |
+| [HAMUR_E2169](/errors/HAMUR_E2169) | A route rule target has ** right after its host |  |
 
 ## Client and shared app code (3001 – 3999)
 

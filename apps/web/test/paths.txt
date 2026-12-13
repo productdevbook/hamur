@@ -751,6 +751,7 @@
 /errors/HAMUR_E2166
 /errors/HAMUR_E2167
 /errors/HAMUR_E2168
+/errors/HAMUR_E2169
 /errors/HAMUR_E3015
 /errors/HAMUR_E3018
 /errors/HAMUR_E3019
