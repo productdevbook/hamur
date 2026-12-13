@@ -7,6 +7,7 @@ import type { LogLevel } from "../log/logger.ts"
 import type { MarkdownOptions } from "../markdown/options.ts"
 import type { CacheProfile } from "../server/cache-profile.ts"
 import type { CacheDefaults } from "../server/cache.ts"
+import type { CorsOptions } from "../server/cors.ts"
 import type { OpenAPIConfig } from "../server/openapi.ts"
 import type { Secret } from "../server/storage/secrets.ts"
 import type { TaskName } from "../server/task.ts"
@@ -17,7 +18,13 @@ import { isEnvRef, type EnvRef } from "../shared/env-ref.ts"
 import { isHydrationMismatchMode, type HydrationMismatchMode } from "../shared/hydration.ts"
 import type { WebAppManifest } from "../shared/manifest.ts"
 import { cdnURLError, cdnURLOf, originError } from "../shared/public-url.ts"
-import { routeRulePatternProblem } from "../shared/route-rules.ts"
+import {
+  patternParams,
+  routeRulePatternProblem,
+  splitRuleKey,
+  targetParams,
+  type RouteRuleCache,
+} from "../shared/route-rules.ts"
 import { siteOrigin, tenantHost, type SiteBase, type SiteInput } from "../shared/site.ts"
 import { TRAILING_SLASH } from "../shared/url.ts"
 import {
@@ -2561,3 +2568,197 @@ export function topLevelProblems(
   const value = config[name]
   if (value !== undefined) TOP_LEVEL_CONFIG[name].check?.(value, name, problems, config)
 }
+
+/** What a route rule row's check reads beside its value, passed where a config row gets the config. */
+export type RuleScope = {
+  /** The key of the rule, method included. */
+  pattern: string
+  /** The whole rule, for a check that reads a key beside its own. */
+  rule: Readonly<Record<string, unknown>>
+  /** The named groups of the entry's `when.has` values, which its targets take as params. */
+  captures: readonly string[]
+  /** The cache profile names a rule may use. */
+  profiles: readonly string[]
+  maxRequestBodySize: unknown
+}
+
+function ruleKey<In>(
+  check?: (value: unknown, path: string, problems: string[], scope: RuleScope) => void,
+): ConfigKey<In, In, true> {
+  return key<In>({
+    optional: true,
+    check: check && ((value, path, problems, scope) => check(value, path, problems, scope as RuleScope)),
+  })
+}
+
+const REDIRECT_STATUS = [301, 302, 303, 307, 308]
+
+/** A `redirect`, `rewrite` or `proxy` target written with a host it does not spell out, and each `:name` it uses that neither the key nor a capture of the entry defines. */
+function targetProblems(name: string, value: unknown, path: string, scope: RuleScope, problems: string[]): void {
+  const to = typeof value === "string" ? value : isObject(value) && typeof value.to === "string" ? value.to : undefined
+  if (to === undefined) return
+  if (
+    name !== "rewrite" &&
+    /^(?:[A-Za-z][A-Za-z\d+.-]*:|[\\/]{2})/.test(to) &&
+    /[/=]:[A-Za-z_]/.test(to) &&
+    !/^(?:[A-Za-z][A-Za-z\d+.-]*:)?\/\/[^/\\?#:@*]/.test(to)
+  )
+    return void problems.push(
+      `${path} target ${JSON.stringify(to)} must be scheme://host with the host written out, as in https://example.com/x`,
+    )
+  const defined = new Set([...patternParams(splitRuleKey(scope.pattern).pattern), ...scope.captures])
+  for (const param of new Set(targetParams(to)))
+    if (!defined.has(param)) problems.push(`${path} uses :${param}, which the key does not define`)
+}
+
+export function unknownProfile(path: string, name: unknown, scope: RuleScope, problems: string[]): void {
+  if (typeof name === "string" && !scope.profiles.includes(name))
+    problems.push(`${path}: unknown profile ${JSON.stringify(name)}`)
+}
+
+const FUNCTION_KEYS = ["maxDuration", "memory", "regions", "runtime"]
+
+/** The `function` rule is an object of `maxDuration`, `memory` and `regions`, at least one. */
+function functionRuleProblems(path: string, value: unknown, problems: string[]): void {
+  if (!isObject(value) || Array.isArray(value) || Object.keys(value).length === 0)
+    return void problems.push(
+      `${path} must be { maxDuration?: number | "max", memory?: number, regions?: string[], runtime?: "edge" } with at least one key (got ${show(value)})`,
+    )
+  for (const name of Object.keys(value))
+    if (!FUNCTION_KEYS.includes(name))
+      problems.push(`${path} has no key ${JSON.stringify(name)}; use maxDuration, memory, regions or runtime`)
+  const { maxDuration, memory, regions, runtime } = value
+  if (runtime !== undefined && runtime !== "edge")
+    problems.push(`${path}.runtime must be "edge" (got ${show(runtime)})`)
+  else if (runtime === "edge" && (maxDuration !== undefined || memory !== undefined))
+    problems.push(
+      `${path} with runtime "edge" takes regions only; the Edge runtime has no maxDuration or memory setting`,
+    )
+  if (maxDuration !== undefined && maxDuration !== "max" && !(isInteger(maxDuration) && maxDuration >= 1))
+    problems.push(`${path}.maxDuration must be a positive integer of seconds or "max" (got ${show(maxDuration)})`)
+  if (memory !== undefined && !(isInteger(memory) && memory >= 1))
+    problems.push(`${path}.memory must be a positive integer of megabytes (got ${show(memory)})`)
+  if (
+    regions !== undefined &&
+    !(
+      Array.isArray(regions) &&
+      regions.length > 0 &&
+      regions.every((region) => typeof region === "string" && region !== "")
+    )
+  )
+    problems.push(`${path}.regions must be a non-empty array of region names (got ${show(regions)})`)
+}
+
+/** The keys of a route rule; a module rule key comes from a module's `routeRuleKeys`. */
+export const ROUTE_RULE_KEYS = {
+  /** A string or `{ to, status? }`; `:name` and `**` in the target are filled from the matched path. */
+  redirect: /* @__PURE__ */ ruleKey<string | { to: string; status?: number }>((value, path, problems, scope) => {
+    targetProblems("redirect", value, path, scope, problems)
+    if (isObject(value) && Object.hasOwn(value, "permanent"))
+      return void problems.push(`${path} has no key "permanent"; write status: 308`)
+    const valid =
+      typeof value === "string" ||
+      (isObject(value) &&
+        typeof value.to === "string" &&
+        (value.status === undefined || REDIRECT_STATUS.includes(value.status as number)))
+    if (!valid)
+      problems.push(
+        `${path} must be a string or { to: string, status?: ${REDIRECT_STATUS.join(" | ")} } (got ${show(value)})`,
+      )
+  }),
+  /** The app path these paths are answered for while the URL stays; `**` is what the pattern's `**` matched. */
+  rewrite: /* @__PURE__ */ ruleKey<string>((value, path, problems, scope) => {
+    targetProblems("rewrite", value, path, scope, problems)
+    if (typeof value !== "string") problems.push(`${path} must be an app path string (got ${show(value)})`)
+  }),
+  proxy: /* @__PURE__ */ ruleKey<string>((value, path, problems, scope) =>
+    targetProblems("proxy", value, path, scope, problems),
+  ),
+  /** A profile name reads as `{ profile }`. */
+  cache: /* @__PURE__ */ ruleKey<RouteRuleCache | string | false>(),
+  /** Seconds, `true`, or a profile name. */
+  swr: /* @__PURE__ */ ruleKey<number | boolean | string>((value, path, problems, scope) =>
+    unknownProfile(path, value, scope, problems),
+  ),
+  /** Seconds a cached page or `GET` route is fresh before it revalidates in the background; `true` until the next deploy or a revalidation; `false` lifts a broader `isr`. */
+  isr: /* @__PURE__ */ ruleKey<number | true | false>((value, path, problems, { pattern, rule }) => {
+    if (typeof value !== "boolean" && !(typeof value === "number" && Number.isFinite(value) && value > 0))
+      return void problems.push(`${path} must be a positive number of seconds, true or false (got ${show(value)})`)
+    if (value === false) return
+    const { cache, swr } = rule
+    const lifetime =
+      swr !== undefined && swr !== false
+        ? "swr"
+        : typeof cache === "string"
+          ? "cache"
+          : isObject(cache) && cache.maxAge !== undefined
+            ? "cache.maxAge"
+            : isObject(cache) && cache.profile !== undefined
+              ? "cache.profile"
+              : undefined
+    if (lifetime)
+      problems.push(`routeRules[${JSON.stringify(pattern)}] sets isr and ${lifetime}; isr already caches these paths`)
+  }),
+  /** A string replaces the answer's header of that name; `false` sends none of that name. */
+  headers: /* @__PURE__ */ ruleKey<Record<string, string | false>>(),
+  noindex: /* @__PURE__ */ ruleKey<boolean>(),
+  /** HTTP Basic auth for every path under the pattern, files included; `false` lifts a less specific rule. */
+  basicAuth: /* @__PURE__ */ ruleKey<{ username: string; password: string | EnvRef<string>; realm?: string } | false>(),
+  /** A fixed window per client address, counted on the `ratelimit` mount after the CORS preflight; `false` lifts a less specific rule. */
+  rateLimit: /* @__PURE__ */ ruleKey<{ limit: number; window: number; key?: "ip" | "fingerprint" } | false>(),
+  /** CIDR deny and allow lists, before static files; 403 for an address refused or unreadable; `false` lifts a less specific rule. */
+  ipRestriction: /* @__PURE__ */ ruleKey<{ allow?: string[]; deny?: string[] } | false>(),
+  /** Bytes; the body limit of these paths in place of `server.maxBodySize`. */
+  bodyLimit: /* @__PURE__ */ ruleKey<number>((value, path, problems, { pattern, maxRequestBodySize }) => {
+    if (!(isInteger(value) && value >= 1))
+      problems.push(`${path} must be an integer of bytes from 1 to server.maxRequestBodySize (got ${show(value)})`)
+    else if (isInteger(value) && isInteger(maxRequestBodySize) && value > maxRequestBodySize)
+      problems.push(
+        `Route rule ${JSON.stringify(pattern)} bodyLimit ${value} is above server.maxRequestBodySize ${maxRequestBodySize}; the platform refuses the body first`,
+      )
+  }),
+  /** Seconds before the handler's `ctx.signal` aborts and the answer is 504. */
+  timeout: /* @__PURE__ */ ruleKey<number>(),
+  cors: /* @__PURE__ */ ruleKey<boolean | CorsOptions>(),
+  /** Origins that may send a cross-site form-style request to these paths, added to `server.originCheck.allow` for them only. */
+  originCheck: /* @__PURE__ */ ruleKey<{ allow: string[] }>((value, path, problems) => {
+    if (!isObject(value) || !Array.isArray(value.allow) || Object.keys(value).some((name) => name !== "allow"))
+      return void problems.push(`${path} must be { allow: string[] } (got ${show(value)})`)
+    for (const entry of value.allow)
+      if (!isOrigin(entry))
+        problems.push(`${path}.allow entry ${show(entry)} must be an origin such as ${JSON.stringify(originOf(entry))}`)
+  }),
+  /** The layout of the matching pages when their `meta.layout` sets none. */
+  appLayout: /* @__PURE__ */ ruleKey<string | false>((value, path, problems) => {
+    if (value !== false && !(typeof value === "string" && value !== ""))
+      problems.push(`${path} must be a layout name or false (got ${show(value)})`)
+  }),
+  /** The matching paths are left out of the speculation rules, and a page document the rule matches gets none. */
+  speculation: /* @__PURE__ */ ruleKey<false>((value, path, problems) => {
+    if (value !== false) problems.push(`${path} must be false (got ${show(value)})`)
+  }),
+  /** The matching pages stream their document, or are buffered with `false`; without it the adapter's default. */
+  stream: /* @__PURE__ */ ruleKey<boolean>((value, path, problems) => checkBoolean(path, value, problems)),
+  /** Rendered at build; `"shell"` stores a shell whose holes each request fills. */
+  prerender: /* @__PURE__ */ ruleKey<boolean | "shell">((value, path, problems) => {
+    if (typeof value !== "boolean" && value !== "shell")
+      problems.push(`${path} must be true, false or "shell" (got ${show(value)})`)
+  }),
+  /** The prerender runs the matching pages on a guarded event and fails the build on a read of the request; `hamur dev` warns instead. */
+  ensureStatic: /* @__PURE__ */ ruleKey<boolean>((value, path, problems) => checkBoolean(path, value, problems)),
+  /** How the platform runs the function that answers these paths: a `.func` per distinct setting on vercel, a function file on netlify, ignored elsewhere. */
+  function: /* @__PURE__ */ ruleKey<{
+    maxDuration?: number | "max"
+    memory?: number
+    regions?: string[]
+    runtime?: "edge"
+  }>((value, path, problems) => functionRuleProblems(path, value, problems)),
+  /** The matching pages are script-free: no import map, entry, preload or payload script, so their links are full loads. */
+  scripts: /* @__PURE__ */ ruleKey<false>((value, path, problems) => {
+    if (value !== false) problems.push(`${path} must be false (got ${show(value)})`)
+  }),
+  ssr: /* @__PURE__ */ ruleKey<boolean | "data-only">((value, path, problems) => {
+    if (typeof value !== "boolean" && value !== "data-only")
+      problems.push(`${path} must be true, false or "data-only" (got ${show(value)})`)
+  }),
+} as const

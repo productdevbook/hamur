@@ -70,6 +70,12 @@ import { rawRoutes, rootPlugins, socket } from "../../../../tests/utils/route.ts
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { cspHash } from "../shared/csp.ts"
 
+declare module "hamur" {
+  interface HamurModuleRouteRules {
+    mine: { list: string[]; match: RegExp }
+  }
+}
+
 const typedLoad = <T>(load: Loader<T>) => load
 
 const apps: FakeApp[] = []

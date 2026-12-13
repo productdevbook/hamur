@@ -114,7 +114,7 @@ const rewritesOf = (rules: RouteRuleTable): Array<[string, string | null]> =>
     return entries.some((entry) => entry.rewrite !== undefined) ? [[pattern, null]] : []
   })
 
-const PAYLOAD_KEYS = ["prerender", "isr", "ssr", "basicAuth", "ipRestriction"]
+const PAYLOAD_KEYS = ["prerender", "isr", "ssr", "basicAuth", "ipRestriction"] as const
 
 type AccessRules = ReturnType<typeof createAccessRules>[]
 
