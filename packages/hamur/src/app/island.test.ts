@@ -327,7 +327,7 @@ test("a render pass that runs an island again keeps its persist id; a second isl
     diagnostic("HAMUR_E3033", "Island Other: persist must be a non-empty string (got 3)"),
   )
   expect(() => renderIsland(app, ":r4:", Other, {}, "load", undefined, { persistProps: true })).toThrow(
-    diagnostic("HAMUR_E3033", "Island Other: persist must be a non-empty string (got undefined)"),
+    diagnostic("HAMUR_E3033", "Island Other: persist must be a non-empty string (persistProps needs it)"),
   )
 })
 

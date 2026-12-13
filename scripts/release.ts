@@ -314,7 +314,7 @@ function runtimeInputs(dir: string, pkg: Json): Entry[] {
     }))
 }
 
-/** A pattern key (`"./diagnostics/*"`) as one entry per source file its target matches, tests left out. */
+/** A pattern key (`"./diagnostics/*"`) as one entry per source file its target matches, tests left out; a key the map sets to `null` is not exported. */
 function patternEntries(dir: string, key: string, value: string): Entry[] {
   const folder = resolve(dir, value.slice(0, value.lastIndexOf("/")))
   const [head, tail] = value.slice(value.lastIndexOf("/") + 1).split("*") as [string, string]
@@ -328,9 +328,12 @@ function patternEntries(dir: string, key: string, value: string): Entry[] {
 }
 
 function exportEntries(dir: string, pkg: Json): Entry[] {
-  const entries = Object.entries(pkg.exports as Record<string, string>).flatMap(([key, value]): Entry[] =>
-    key.includes("*") ? patternEntries(dir, key, value) : [{ key, source: resolve(dir, value) }],
-  )
+  const exportsMap = pkg.exports as Record<string, string | null>
+  const entries = Object.entries(exportsMap).flatMap(([key, value]): Entry[] => {
+    if (value === null) return []
+    if (!key.includes("*")) return [{ key, source: resolve(dir, value) }]
+    return patternEntries(dir, key, value).filter((entry) => !(entry.key in exportsMap))
+  })
   return [...entries, ...runtimeInputs(dir, pkg)]
 }
 

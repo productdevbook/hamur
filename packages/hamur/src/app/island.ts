@@ -344,11 +344,11 @@ function directiveOf(name: string, on: unknown, added: readonly string[] | true)
 /** The `persist` and `persist-props` attributes of island `name`. */
 function persistOf(name: string, { persist, persistProps }: IslandPersist): Record<string, string> {
   if (persist === undefined) {
-    if (persistProps) throw new DiagnosticError(HAMUR_E3033, { name, value: shown(persist) })
+    if (persistProps) throw new DiagnosticError(HAMUR_E3033, { name, reason: "persistProps needs it" })
     return {}
   }
   if (typeof persist !== "string" || persist === "")
-    throw new DiagnosticError(HAMUR_E3033, { name, value: shown(persist) })
+    throw new DiagnosticError(HAMUR_E3033, { name, reason: `got ${shown(persist)}` })
   return { persist, ...(persistProps ? { "persist-props": "" } : {}) }
 }
 

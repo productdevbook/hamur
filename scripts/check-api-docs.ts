@@ -167,8 +167,8 @@ function checkExports(root: string): Violation[] {
     if (!exportsMap) continue
     const adapter = ADAPTER_DIRS.has(dir)
     const base = adapter ? "@hamur/adapter-<library>" : (name ?? "hamur")
-    for (const key of Object.keys(exportsMap)) {
-      if (key === "./package.json") continue
+    for (const [key, value] of Object.entries(exportsMap)) {
+      if (key === "./package.json" || value === null) continue
       const specifier = `${base}${key === "." ? "" : key.slice(1)}`
       if (seen.has(specifier)) continue
       seen.add(specifier)
