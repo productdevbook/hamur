@@ -1,5 +1,6 @@
 import type { BunPlugin } from "bun"
 import type { LinkDefaults } from "../app/link.ts"
+import type { IslandLibraryName } from "../app/island.ts"
 import type { PageTransition } from "../app/transition.ts"
 import { isViewTransitionType, type ViewTransitionOption } from "../app/view-transition-option.ts"
 import type { LogLevel } from "../log/logger.ts"
@@ -10,6 +11,7 @@ import type { Secret } from "../server/storage/secrets.ts"
 import { HTML_LIMITED_BOTS } from "../shared/bots.ts"
 import { BUN_LOADER_EXTENSIONS } from "../shared/bun-loaders.ts"
 import { isEnvRef } from "../shared/env-ref.ts"
+import { isHydrationMismatchMode, type HydrationMismatchMode } from "../shared/hydration.ts"
 import type { WebAppManifest } from "../shared/manifest.ts"
 import { cdnURLError, cdnURLOf, originError } from "../shared/public-url.ts"
 import { routeRulePatternProblem } from "../shared/route-rules.ts"
@@ -30,6 +32,7 @@ import {
   originOf,
   quoted,
   show,
+  showJson,
   switchObject,
   valueAt,
 } from "./checks.ts"
@@ -42,6 +45,8 @@ import type {
   ConfigHead,
   CssModulesConfig,
   CssModulesOptions,
+  DevServerHandler,
+  DevServerHttps,
   ImportProtectionConfig,
   LogOtlpConfig,
   MetricsConfig,
@@ -1675,4 +1680,270 @@ export const SERVER_CONFIG = {
     default: false,
     check: (value, _path, problems) => syncedStateProblems(value, problems),
   }),
+} as const
+
+const INDICATOR_POSITIONS = ["bottom-left", "bottom-right"] as const
+
+function devHandlersProblems(handlers: unknown, path: string, problems: string[]): void {
+  if (!Array.isArray(handlers))
+    return void problems.push(`${path} must be an array of { route, handler } (got ${show(handlers)})`)
+  handlers.forEach((entry: unknown, index) => {
+    const at = `${path}[${index}]`
+    if (!isObject(entry)) return void problems.push(`${at} must be { route, handler } (got ${show(entry)})`)
+    for (const key of Object.keys(entry))
+      if (key !== "route" && key !== "handler") problems.push(`${at}.${key} is not an option`)
+    if (typeof entry.route !== "string" || !entry.route.startsWith("/"))
+      problems.push(`${at}.route ${show(entry.route)} must start with "/"`)
+    if (!(typeof entry.handler === "string" && entry.handler.length > 0))
+      problems.push(`${at}.handler must be a file path (got ${show(entry.handler)})`)
+  })
+}
+
+/** The `devServer` section. */
+export const DEV_SERVER_CONFIG = {
+  port: /* @__PURE__ */ key<number>({
+    default: 3000,
+    check(value, path, problems) {
+      if (!(isInteger(value) && value >= 0 && value <= 65535))
+        problems.push(`${path} must be an integer from 0 to 65535 (got ${show(value)})`)
+    },
+  }),
+  host: /* @__PURE__ */ key<string>({ default: "localhost" }),
+  open: /* @__PURE__ */ key<boolean | string, false | string>({
+    default: false,
+    check(value, path, problems) {
+      if (
+        typeof value !== "boolean" &&
+        !(typeof value === "string" && value.startsWith("/") && !value.startsWith("//"))
+      )
+        problems.push(`${path} must be a boolean or a path starting with "/" (got ${show(value)})`)
+    },
+  }),
+  https: /* @__PURE__ */ key<boolean | DevServerHttps>({
+    optional: true,
+    check(value, path, problems) {
+      if (typeof value !== "boolean" && !isObject(value))
+        problems.push(`${path} must be a boolean or { key, cert, ca?, passphrase? } (got ${show(value)})`)
+    },
+  }),
+  allowedHosts: /* @__PURE__ */ key<string[] | true>({
+    default: [],
+    check: (value, path, problems) => allowedHostsProblems(path, value, problems),
+  }),
+  prefetch: /* @__PURE__ */ flag(false),
+  tasks: /* @__PURE__ */ flag(false),
+  hmr: /* @__PURE__ */ flag(true),
+  timing: /* @__PURE__ */ flag(true),
+  console: /* @__PURE__ */ key<boolean | "warn" | "error">({
+    default: true,
+    check(value, path, problems) {
+      if (typeof value !== "boolean" && value !== "warn" && value !== "error")
+        problems.push(`${path} must be true, false, "warn" or "error" (got ${show(value)})`)
+    },
+  }),
+  ssrLogs: /* @__PURE__ */ flag(true),
+  logFetches: /* @__PURE__ */ key<boolean | { fullUrl: boolean }>({
+    default: true,
+    check(value, path, problems) {
+      if (typeof value !== "boolean" && !(isObject(value) && typeof value.fullUrl === "boolean"))
+        problems.push(`${path} must be a boolean or { fullUrl: boolean } (got ${show(value)})`)
+    },
+  }),
+  indicator: /* @__PURE__ */ key<false | { position: (typeof INDICATOR_POSITIONS)[number] }>({
+    default: { position: "bottom-left" },
+    check(value, path, problems) {
+      if (value === false) return
+      if (!isObject(value)) return void problems.push(`${path} must be false or { position } (got ${show(value)})`)
+      if (value.position !== undefined && !isOneOf(INDICATOR_POSITIONS, value.position))
+        problems.push(`${path}.position must be ${list(INDICATOR_POSITIONS)} (got ${show(value.position)})`)
+    },
+  }),
+  hydrationMismatch: /* @__PURE__ */ key<HydrationMismatchMode>({
+    default: "overlay",
+    check(value, path, problems) {
+      if (!isHydrationMismatchMode(value))
+        problems.push(`${path} must be "overlay", "console" or false (got ${show(value)})`)
+    },
+  }),
+  chromeWorkspace: /* @__PURE__ */ flag(true),
+  updateCheck: /* @__PURE__ */ flag(false),
+  slowWarning: /* @__PURE__ */ key<number | false>({
+    default: 4000,
+    check(value, path, problems) {
+      if (value !== false && !(typeof value === "number" && Number.isFinite(value) && value > 0))
+        problems.push(`${path} must be a positive number of milliseconds or false (got ${show(value)})`)
+    },
+  }),
+  inspect: /* @__PURE__ */ flag(false),
+  mcp: /* @__PURE__ */ flag(true),
+  handlers: /* @__PURE__ */ key<DevServerHandler[]>({
+    default: [],
+    check: (value, path, problems) => devHandlersProblems(value, path, problems),
+  }),
+  warmup: /* @__PURE__ */ key<string[]>({
+    default: [],
+    check(value, path, problems) {
+      if (!(Array.isArray(value) && value.every((entry) => typeof entry === "string")))
+        return void problems.push(`${path} must be an array of paths (got ${showJson(value)})`)
+      for (const entry of value)
+        if (!entry.startsWith("/") || entry.startsWith("//"))
+          problems.push(`${path} entry ${show(entry)} must start with "/"`)
+    },
+  }),
+  watch: /* @__PURE__ */ key<{ poll?: number | false }, { poll: number | false }>({
+    default: { poll: false },
+    check(value, path, problems) {
+      const poll = isObject(value) ? value.poll : undefined
+      if (poll !== undefined && poll !== false && !(typeof poll === "number" && Number.isInteger(poll) && poll >= 50))
+        problems.push(`${path}.poll must be an integer of at least 50 milliseconds or false (got ${show(poll)})`)
+    },
+  }),
+} as const
+
+const PRERENDER_FORMATS = ["directory", "file", "preserve"] as const
+
+const PRERENDER_CONFLICTS = ["error", "warn", "ignore"] as const
+
+const PRERENDER_REPORTS = ["fail", "warn", "ignore"] as const
+
+function quotedOneOf<const V extends readonly string[]>(
+  values: V,
+  fallback: V[number],
+): ConfigKey<V[number], V[number], false> {
+  return key<V[number]>({
+    default: fallback,
+    check(value, path, problems) {
+      if (!isOneOf(values, value)) problems.push(`${path} must be one of ${quoted(values)} (got ${show(value)})`)
+    },
+  })
+}
+
+/** The `prerender` section. */
+export const PRERENDER_CONFIG = {
+  /** Paths to prerender, or a function of the page paths without params (sorted) that returns them; under `ssr: false` a listed path renders in full. */
+  routes: /* @__PURE__ */ key<string[] | ((context: { staticPaths: string[] }) => string[] | Promise<string[]>)>({
+    optional: true,
+    check(value, path, problems) {
+      if (typeof value === "function") return
+      if (!Array.isArray(value))
+        return void problems.push(
+          `${path} must be an array of paths starting with "/" or a function returning one (got ${show(value)})`,
+        )
+      for (const route of value)
+        if (typeof route !== "string" || !route.startsWith("/"))
+          problems.push(`${path} entries must be strings starting with "/" (got ${show(route)})`)
+    },
+  }),
+  crawl: /* @__PURE__ */ flag(false),
+  ignore: /* @__PURE__ */ key<Array<string | RegExp | ((path: string) => boolean)>>({
+    default: [],
+    check(value, path, problems) {
+      if (!Array.isArray(value))
+        return void problems.push(`${path} must be an array of strings, RegExps or functions (got ${show(value)})`)
+      for (const entry of value)
+        if (typeof entry !== "string" && typeof entry !== "function" && !(entry instanceof RegExp))
+          problems.push(`${path} entries must be strings, RegExps or functions (got ${show(entry)})`)
+    },
+  }),
+  failOnError: /* @__PURE__ */ flag(true),
+  concurrency: /* @__PURE__ */ key<number>({
+    default: 8,
+    check(value, path, problems) {
+      if (!(isInteger(value) && value > 0)) problems.push(`${path} must be a positive integer (got ${show(value)})`)
+    },
+  }),
+  /** Bun workers that render pages from the one queue the main thread keeps, `prerender.concurrency` each; `"auto"` is every core but one; default `1`, in process. */
+  workers: /* @__PURE__ */ key<number | "auto">({
+    default: 1,
+    check(value, path, problems) {
+      if (value !== "auto" && !(isInteger(value) && value > 0))
+        problems.push(`${path} must be a positive integer or "auto" (got ${show(value)})`)
+    },
+  }),
+  /** What the prerender does when two routes yield one path; default `"warn"`. */
+  conflict: /* @__PURE__ */ quotedOneOf(PRERENDER_CONFLICTS, "warn"),
+  /** Where a page's HTML is written: `"directory"` (`about/index.html`, default), `"file"` (`about.html`), or `"preserve"` (as the page file is named). */
+  format: /* @__PURE__ */ key<(typeof PRERENDER_FORMATS)[number]>({
+    default: "directory",
+    check(value, path, problems, config) {
+      if (!isOneOf(PRERENDER_FORMATS, value))
+        problems.push(`${path} must be ${list(PRERENDER_FORMATS)} (got ${show(value)})`)
+      else if (value === "file" && valueAt(config, "app.trailingSlash") === "always")
+        problems.push(`${path} "file" cannot be used with app.trailingSlash "always"`)
+    },
+  }),
+  /** Server presets seed every page without params whose chain has no `load`; default `false`. */
+  staticPages: /* @__PURE__ */ flag(false),
+  /** A crawled link `/page#x` to a written page with no element `id="x"` or `<a name="x">`; default `"warn"`. */
+  onMissingId: /* @__PURE__ */ quotedOneOf(PRERENDER_REPORTS, "warn"),
+  /** Page routes marked for prerender that no written path matched; default `"warn"`. `"fail"` throws whatever `failOnError` says. */
+  onUnseenRoutes: /* @__PURE__ */ quotedOneOf(PRERENDER_REPORTS, "warn"),
+  /** Within one prerender run, `GET` handler calls and `useFetch` `GET`s with a derived key run once; default `true`. */
+  sharedData: /* @__PURE__ */ flag(true),
+  /** The `<status>.html` files the static preset writes; `true` is `[404]`, `false` none; default `[404]`. */
+  errorPages: /* @__PURE__ */ key<boolean | number[]>({
+    default: [404],
+    check(value, path, problems) {
+      if (typeof value === "boolean") return
+      if (!Array.isArray(value))
+        return void problems.push(`${path} must be a boolean or an array of status codes (got ${show(value)})`)
+      for (const status of value)
+        if (!Number.isInteger(status))
+          problems.push(`${path} entries must be integer status codes (got ${show(status)})`)
+    },
+  }),
+  /** Keep each written path in `.hamur/cache/prerender/` and copy it instead of rendering while its `cacheKey` and the bundle are unchanged; default `false`. */
+  cache: /* @__PURE__ */ flag(false),
+  /** The key of a path; `undefined` never reuses. An `entries` item's own `cacheKey` wins. */
+  cacheKey: /* @__PURE__ */ key<
+    (route: { path: string; params: Record<string, string | string[] | undefined> }) => string | undefined
+  >({
+    optional: true,
+    check(value, path, problems) {
+      if (typeof value !== "function")
+        problems.push(
+          `${path} must be a function of { path, params } returning a string or undefined (got ${show(value)})`,
+        )
+    },
+  }),
+} as const
+
+const ISLAND_LIBRARIES = ["react", "preact", "vue", "svelte", "solid", "angular", "html"]
+
+/** The `experimental` section; a key comes in with its first reader. */
+export const EXPERIMENTAL_CONFIG = {
+  webmcp: /* @__PURE__ */ flag(false),
+  offlineRetry: /* @__PURE__ */ flag(false),
+  svelteAsync: /* @__PURE__ */ flag(false),
+  reactCompiler: /* @__PURE__ */ flag(false),
+  islands: /* @__PURE__ */ key<boolean>({
+    default: false,
+    check(value, path, problems) {
+      if (isObject(value) && "libraries" in value)
+        problems.push(
+          `${path}.libraries moved to experimental.islandLibraries, and the islands of each library to app/islands/<library>/`,
+        )
+      else if (typeof value !== "boolean") problems.push(`${path} must be a boolean (got ${show(value)})`)
+    },
+  }),
+  islandLibraries: /* @__PURE__ */ key<IslandLibraryName[]>({
+    default: [],
+    check(value, path, problems, config) {
+      if (!Array.isArray(value) || value.some((name) => typeof name !== "string"))
+        return void problems.push(`${path} must be an array of library names (got ${show(value)})`)
+      const seen = new Set<string>()
+      for (const name of value as string[]) {
+        if (!ISLAND_LIBRARIES.includes(name))
+          problems.push(`${path} lists ${show(name)}; use ${ISLAND_LIBRARIES.join(", ")}`)
+        else if (seen.has(name)) problems.push(`${path} lists ${name} twice`)
+        else if (name === config.framework)
+          problems.push(
+            `${path} lists ${name}, which is the framework; its islands are the files of app/islands/ outside the library folders`,
+          )
+        seen.add(name)
+      }
+    },
+  }),
+  runtimeBaseURL: /* @__PURE__ */ flag(false),
+  mcp: /* @__PURE__ */ flag(false),
 } as const

@@ -1,6 +1,15 @@
 import { expect, test } from "bun:test"
 import { HTML_LIMITED_BOTS } from "../shared/bots.ts"
-import { APP_CONFIG, BUILD_CONFIG, SERVER_CONFIG, sectionDefaults, sectionProblems } from "./schema.ts"
+import {
+  APP_CONFIG,
+  BUILD_CONFIG,
+  DEV_SERVER_CONFIG,
+  EXPERIMENTAL_CONFIG,
+  PRERENDER_CONFIG,
+  SERVER_CONFIG,
+  sectionDefaults,
+  sectionProblems,
+} from "./schema.ts"
 
 test("each call gets its own copy of the defaults", () => {
   const first = sectionDefaults(APP_CONFIG)
@@ -84,5 +93,62 @@ test("the server checks run in declaration order and read the keys they depend o
     "server.http3 and server.unix cannot both be set: HTTP/3 listens on UDP and a Unix socket has no port",
     `app.baseURL "/a;b/" holds ";", which cannot go into the report-uri of server.csp.report`,
     `server.logFormat must be one of "json", "pretty", false (got "text")`,
+  ])
+})
+
+test("the devServer defaults are the same under hamur dev and in a build, and https has none", () => {
+  expect(sectionDefaults(DEV_SERVER_CONFIG, true)).toEqual(sectionDefaults(DEV_SERVER_CONFIG))
+  expect(sectionDefaults(DEV_SERVER_CONFIG)).toMatchObject({
+    port: 3000,
+    host: "localhost",
+    open: false,
+    indicator: { position: "bottom-left" },
+    hydrationMismatch: "overlay",
+    watch: { poll: false },
+  })
+  expect("https" in sectionDefaults(DEV_SERVER_CONFIG)).toBe(false)
+})
+
+test("the devServer checks run in declaration order and name the key's full path", () => {
+  const devServer = { warmup: ["about"], port: 70000, watch: { poll: 10 }, indicator: { position: "top" } }
+  const problems: string[] = []
+  sectionProblems("devServer", DEV_SERVER_CONFIG, devServer, { devServer }, problems)
+  expect(problems).toEqual([
+    "devServer.port must be an integer from 0 to 65535 (got 70000)",
+    `devServer.indicator.position must be "bottom-left" or "bottom-right" (got "top")`,
+    `devServer.warmup entry "about" must start with "/"`,
+    "devServer.watch.poll must be an integer of at least 50 milliseconds or false (got 10)",
+  ])
+})
+
+test("routes and cacheKey are the prerender keys with no default", () => {
+  const defaults = sectionDefaults(PRERENDER_CONFIG)
+  for (const name of ["routes", "cacheKey"]) expect(name in defaults).toBe(false)
+  expect(defaults).toMatchObject({
+    concurrency: 8,
+    workers: 1,
+    conflict: "warn",
+    format: "directory",
+    errorPages: [404],
+  })
+})
+
+test("prerender.format reads app.trailingSlash from the whole config", () => {
+  const prerender = { format: "file", conflict: "stop" }
+  const problems: string[] = []
+  sectionProblems("prerender", PRERENDER_CONFIG, prerender, { app: { trailingSlash: "always" }, prerender }, problems)
+  expect(problems).toEqual([
+    `prerender.conflict must be one of "error", "warn", "ignore" (got "stop")`,
+    'prerender.format "file" cannot be used with app.trailingSlash "always"',
+  ])
+})
+
+test("experimental.islandLibraries reads the framework from the whole config", () => {
+  const experimental = { islandLibraries: ["react"], mcp: "yes" }
+  const problems: string[] = []
+  sectionProblems("experimental", EXPERIMENTAL_CONFIG, experimental, { framework: "react", experimental }, problems)
+  expect(problems).toEqual([
+    "experimental.islandLibraries lists react, which is the framework; its islands are the files of app/islands/ outside the library folders",
+    'experimental.mcp must be a boolean (got "yes")',
   ])
 })

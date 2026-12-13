@@ -8,6 +8,16 @@ export function show(value: unknown): string {
   return Array.isArray(value) ? "an array" : typeof value === "object" ? "an object" : String(value)
 }
 
+/** A value as JSON where it is one (`{}`, `[]`), else as `show` writes it. */
+export function showJson(value: unknown): string {
+  if (!Array.isArray(value) && !isObject(value)) return show(value)
+  try {
+    return JSON.stringify(value) ?? show(value)
+  } catch {
+    return show(value)
+  }
+}
+
 export function list(values: readonly (string | number)[]): string {
   const quoted = values.map((value) => JSON.stringify(value))
   return quoted.length > 1 ? `${quoted.slice(0, -1).join(", ")} or ${quoted.at(-1)}` : quoted.join("")
