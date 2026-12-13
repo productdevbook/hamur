@@ -1,6 +1,10 @@
 import type { BunPlugin } from "bun"
 import type { IslandLibraryName } from "../app/island.ts"
+import type { MarkdownOptions } from "../markdown/options.ts"
+import type { TaskName } from "../server/task.ts"
+import type { EnvRef } from "../shared/env-ref.ts"
 import type { HydrationMismatchMode } from "../shared/hydration.ts"
+import type { SiteBase, SiteInput } from "../shared/site.ts"
 import type { TrailingSlash } from "../shared/url.ts"
 import type {
   APP_CONFIG,
@@ -11,36 +15,50 @@ import type {
   CLOUDFLARE_PAGES_CONFIG,
   DEBUG_CONFIG,
   DEV_SERVER_CONFIG,
+  DIR_CONFIG,
   EXPERIMENTAL_CONFIG,
   FIREBASE_CONFIG,
+  FUTURE_CONFIG,
   GITLAB_PAGES_CONFIG,
+  MARKDOWN_CONFIG,
   NETLIFY_CONFIG,
   NODE_CONFIG,
   PRERENDER_CONFIG,
   REACT_CONFIG,
   SERVER_CONFIG,
   SERVICE_WORKER_CONFIG,
+  SITE_CONFIG,
   SKEW_PROTECTION_CONFIG,
+  TASKS_CONFIG,
+  TOP_LEVEL_CONFIG,
   TYPESCRIPT_CONFIG,
   VERCEL_CONFIG,
 } from "./schema.ts"
 import type {
+  DbTaskQueue,
   DevServerHttps,
   HamurConfig,
+  HamurFutureFlags,
   HamurModuleOptions,
   OpenApiSource,
+  PlatformTaskQueue,
   PrerenderConfig,
   RequestLogConfig,
   ResolvedConfig,
   ResolvedCsp,
   SourcemapMode,
   SourcemapSides,
+  StorageMount,
+  TasksConfig,
   VercelRuntime,
 } from "./types.ts"
 import type { CONFIG_KEYS } from "./validate.ts"
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 type Expect<T extends true> = T
+type Flat<T> = Pick<T, keyof T>
+type OptionalKeys<T> = { [K in keyof T]-?: {} extends Pick<T, K> ? K : never }[keyof T]
+type RequiredKeys<T> = Exclude<keyof T, OptionalKeys<T>>
 
 export type DeclaredOnce = [
   Expect<Equal<keyof NonNullable<HamurConfig["app"]>, keyof typeof APP_CONFIG>>,
@@ -148,6 +166,57 @@ export type DeclaredOnce = [
   Expect<Equal<Pick<ResolvedConfig["bunCompile"], "name">, { name?: string }>>,
   Expect<Equal<Pick<ResolvedConfig["awsLambda"], "streaming">, { streaming?: boolean }>>,
   Expect<Equal<Pick<ResolvedConfig["gitlabPages"], "publicDir">, { publicDir?: boolean }>>,
+  Expect<Equal<OptionalKeys<ResolvedConfig>, "redirects">>,
+  Expect<Equal<RequiredKeys<HamurConfig>, never>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["tasks"]>, keyof typeof TASKS_CONFIG>>,
+  Expect<Equal<keyof ResolvedConfig["tasks"], keyof typeof TASKS_CONFIG>>,
+  Expect<
+    Equal<
+      Flat<TasksConfig>,
+      { http?: { token: EnvRef<string> }; runOnStart?: TaskName[]; queue?: PlatformTaskQueue | DbTaskQueue }
+    >
+  >,
+  Expect<
+    Equal<
+      Flat<ResolvedConfig["tasks"]>,
+      { http?: { token: EnvRef<string> }; runOnStart: string[]; queue?: PlatformTaskQueue | DbTaskQueue }
+    >
+  >,
+  Expect<Equal<keyof NonNullable<HamurConfig["dir"]>, keyof typeof DIR_CONFIG>>,
+  Expect<
+    Equal<Flat<NonNullable<HamurConfig["dir"]>>, { pages?: string | string[]; layouts?: string; middleware?: string }>
+  >,
+  Expect<Equal<Flat<ResolvedConfig["dir"]>, { pages: string[]; layouts: string; middleware: string }>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["site"]>, keyof typeof SITE_CONFIG>>,
+  Expect<Equal<Flat<NonNullable<HamurConfig["site"]>>, Flat<SiteInput>>>,
+  Expect<Equal<Flat<ResolvedConfig["site"]>, Flat<SiteBase>>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["future"]>, keyof typeof FUTURE_CONFIG>>,
+  Expect<Equal<Flat<ResolvedConfig["future"]>, Flat<Required<HamurFutureFlags>>>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["markdown"]>, keyof typeof MARKDOWN_CONFIG>>,
+  Expect<Equal<Flat<NonNullable<HamurConfig["markdown"]>>, Flat<MarkdownOptions>>>,
+  Expect<Equal<Flat<ResolvedConfig["markdown"]>, Flat<MarkdownOptions>>>,
+  Expect<
+    Equal<
+      Pick<HamurConfig, keyof typeof TOP_LEVEL_CONFIG>,
+      {
+        publicAssets?: Array<{ dir: string; baseURL?: string; maxAge?: number }>
+        storage?: Record<string, StorageMount>
+        devStorage?: Record<string, StorageMount>
+        scheduledTasks?: Record<string, TaskName | TaskName[]>
+      }
+    >
+  >,
+  Expect<
+    Equal<
+      Pick<ResolvedConfig, keyof typeof TOP_LEVEL_CONFIG>,
+      {
+        publicAssets: Array<{ dir: string; baseURL?: string; maxAge?: number }>
+        storage: Record<string, StorageMount>
+        devStorage: Record<string, StorageMount>
+        scheduledTasks: Record<string, string | string[]>
+      }
+    >
+  >,
 ]
 
 // @ts-expect-error the app section declares no such key
@@ -206,6 +275,18 @@ export const misspelledBunCompile: HamurConfig = { bunCompile: { nme: "app" } }
 
 // @ts-expect-error the node section declares no such key
 export const misspelledNode: HamurConfig = { node: { requestTimout: 1000 } }
+
+// @ts-expect-error the tasks section declares no such key
+export const misspelledTasks: HamurConfig = { tasks: { runOnStrat: [] } }
+
+// @ts-expect-error the dir section declares no such key
+export const misspelledDir: HamurConfig = { dir: { page: "routes" } }
+
+// @ts-expect-error the site section declares no such key
+export const misspelledSite: HamurConfig = { site: { urll: "https://example.com" } }
+
+// @ts-expect-error not a value of markdown.headingLinks
+export const unknownHeadingLinks: HamurConfig = { markdown: { headingLinks: "append" } }
 
 // A duplicate declaration of an existing key merges only into an interface; a type alias fails as a duplicate identifier.
 declare module "./types.ts" {
