@@ -140,7 +140,8 @@ export function startTrigger(
   let settled = 0
   try {
     new PerformanceObserver((list) => {
-      for (const entry of list.getEntries()) settled = Math.max(settled, (entry as PerformanceResourceTiming).responseEnd)
+      for (const entry of list.getEntries())
+        settled = Math.max(settled, (entry as PerformanceResourceTiming).responseEnd)
     }).observe({ type: "resource", buffered: true })
   } catch {}
   const preload = () => {
