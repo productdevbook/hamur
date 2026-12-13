@@ -837,7 +837,7 @@ test(
     const door = await serverMessage({
       "server/index.ts": `import { timingSafeEqual } from "hamur/server/internal";\nimport { defineServer } from "hamur/server";\nexport default defineServer({ plugins: [() => void timingSafeEqual] });`,
     })
-    expect(door).toContain(`server/index.ts:1:33: ${INTERNAL_MESSAGE}: server/index.ts`)
+    expect(door).toContain(`server/index.ts:1:33: HAMUR_E1369 ${INTERNAL_MESSAGE}: server/index.ts`)
     const imported = await serverMessage({
       "package.json": JSON.stringify({
         name: "fixture",
@@ -850,7 +850,7 @@ test(
     const relative = await serverMessage({
       "app/pages/index.ts": `import { timingSafeEqual } from "../../node_modules/hamur/src/server/internal.ts";\nexport default () => String(timingSafeEqual("a", "a"));`,
     })
-    expect(relative).toContain(`app/pages/index.ts:1:33: ${INTERNAL_MESSAGE}: app/pages/index.ts`)
+    expect(relative).toContain(`app/pages/index.ts:1:33: HAMUR_E1369 ${INTERNAL_MESSAGE}: app/pages/index.ts`)
   },
   LOAD_TIMEOUT,
 )

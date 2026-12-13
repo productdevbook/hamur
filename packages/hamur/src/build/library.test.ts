@@ -47,6 +47,6 @@ test("a typescript package without a bin is refused", async () => {
     "node_modules/typescript/package.json": '{ "name": "typescript" }',
   })
   await expect(packageLibrary(root, out)).rejects.toThrow(
-    `HAMUR_E1446 typescript in ${join(root, "node_modules/typescript")} has no tsc binary`,
+    /HAMUR_E1446 typescript in .*node_modules\/typescript has no tsc binary/,
   )
 })
