@@ -1482,10 +1482,12 @@ async function warnIslandReferences(hamur: HamurContext, written: string[]): Pro
     const library = file.slice("tsconfig.islands-".length, -".json".length)
     const path = `./${relative(rootDir, join(buildDir, file)).replace(/\\/g, "/")}`
     buildLogger("hamur").warn(
-      diagnostic(
-        "HAMUR_W1358",
-        `tsconfig.json does not reference ${path.slice(2)}; add { "path": ${JSON.stringify(path)} } to its references, so the editor checks ${relative(rootDir, join(hamur.options.srcDir, "islands", library)).replace(/\\/g, "/")}/ as ${LIBRARY_TITLES[library] ?? library}`,
-      ),
+      diagnostic("HAMUR_W1358", {
+        file: path.slice(2),
+        path: JSON.stringify(path),
+        directory: relative(rootDir, join(hamur.options.srcDir, "islands", library)).replace(/\\/g, "/"),
+        title: LIBRARY_TITLES[library] ?? library,
+      }),
     )
   }
 }

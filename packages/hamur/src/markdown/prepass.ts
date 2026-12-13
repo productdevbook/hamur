@@ -1,5 +1,6 @@
 import type { MdProps } from "./ast.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E1348 } from "../shared/diagnostics/build/HAMUR_E1348.ts"
 import { at, atOf } from "./frontmatter.ts"
 import { FENCE_MARK, INLINE_CLOSE, INLINE_OPEN, MARKDOWN_TAGS, fenceMeta, type FenceMeta } from "./walk.ts"
 
@@ -108,8 +109,8 @@ export function prepass(source: string, options: PrepassOptions): Prepass {
   if (reserved) {
     const line = body.slice(0, reserved.index).split("\n").length
     throw new DiagnosticError(
-      "HAMUR_E1348",
-      `U+${reserved[0].codePointAt(0)!.toString(16).toUpperCase()} is reserved by Hamur's Markdown pre-pass`,
+      HAMUR_E1348,
+      { codePoint: reserved[0].codePointAt(0)!.toString(16).toUpperCase() },
       atOf(at(options.file, line)),
     )
   }

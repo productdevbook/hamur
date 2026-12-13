@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { watch } from "node:fs"
 import { rm } from "node:fs/promises"
 import { basename, dirname, join, relative, resolve, sep } from "node:path"
@@ -191,10 +191,7 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
       qrMatrix(network)
     }
     if (options.inspect && inUse(options.inspect.port))
-      throw new DiagnosticError(
-        "HAMUR_E1313",
-        "Inspector port " + options.inspect.port + " is in use; pass --inspect=<port>",
-      )
+      throw new DiagnosticError("HAMUR_E1313", diagnostic("HAMUR_E1313", { port: options.inspect.port }))
     const devDir = join(initial.buildDir, "dev")
     const restartNames = new Set([
       ...(options.configFile === undefined ? CONFIG_FILE_NAMES : []),

@@ -89,10 +89,7 @@ function flag(code: string, key: string, name: string, shown: string): boolean {
 /** The names, `public`, `static` and a literal `description` of `export default defineEnv({ … })`. */
 export function readEnvDeclarations(source: string, file: string, shown: string): EnvDeclaration[] {
   const masked = mask(source, { jsx: jsxOf(file) })
-  const literal = new ConfigError(
-    "HAMUR_E1136",
-    `${shown} must default-export defineEnv({ ... }) with an object literal`,
-  )
+  const literal = new ConfigError("HAMUR_E1136", diagnostic("HAMUR_E1136", { file: shown }))
   const head = /(?<![\w$.])export\s+default\s+/.exec(masked)
   const call = head && findCalls(masked, ["defineEnv"]).find((found) => found.start === head.index + head[0].length)
   if (!call) throw literal
@@ -255,15 +252,30 @@ export function envRefErrors(options: object, declarations: readonly EnvDeclarat
   const errors: string[] = []
   for (const [key, value] of Object.entries(options)) {
     for (const { path, keys, name } of envRefsOf(value, [key])) {
-      const reads = `${path} reads env ${q(name)}`
       const declaration = byName.get(name)
       if (CLIENT_KEYS.includes(key))
-        errors.push(`${reads}, which is bundled into the client; read the value from runtimeConfig.public`)
-      else if (!declaration) errors.push(`${reads}, which app/env.ts does not declare`)
+        errors.push(
+          diagnostic("HAMUR_E1244", {
+            path,
+            name: q(name),
+            reason: "is bundled into the client; read the value from runtimeConfig.public",
+          }),
+        )
+      else if (!declaration)
+        errors.push(diagnostic("HAMUR_E1244", { path, name: q(name), reason: "app/env.ts does not declare" }))
       else if (keys[0] !== "runtimeConfig" || (keys.length > 1 && keys[1] !== "public")) continue
       else if (!declaration.public)
-        errors.push(`${reads}, which is private; mark it public: true in app/env.ts or move the key out of public`)
-      else if (declaration.static) errors.push(`${reads}, which is static; read import.meta.env.${name}`)
+        errors.push(
+          diagnostic("HAMUR_E1244", {
+            path,
+            name: q(name),
+            reason: "is private; mark it public: true in app/env.ts or move the key out of public",
+          }),
+        )
+      else if (declaration.static)
+        errors.push(
+          diagnostic("HAMUR_E1244", { path, name: q(name), reason: `is static; read import.meta.env.${name}` }),
+        )
     }
   }
   return errors

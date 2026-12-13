@@ -36,12 +36,7 @@ export function oldFileError(rel: string, shown: (rel: string) => string): ScanE
     return new ScanError("HAMUR_E1067", diagnostic("HAMUR_E1067", { load }), {
       at: shown(rel),
     })
-  if (old[2] === "client")
-    return new ScanError(
-      "HAMUR_E1068",
-      `a page has no client file; read browser-only data with useAsyncData(key, handler, { server: false })`,
-      { at: shown(rel) },
-    )
+  if (old[2] === "client") return new ScanError("HAMUR_E1068", diagnostic("HAMUR_E1068", {}), { at: shown(rel) })
   return new ScanError("HAMUR_E1069", diagnostic("HAMUR_E1069", { load }), { at: shown(rel) })
 }
 
@@ -85,7 +80,7 @@ export function unknownLoadExports(source: string, exports: readonly string[], s
       const hint = suggest(name, LOAD_EXPORTS)
       return formatPosition(
         "",
-        diagnostic("HAMUR_W1242", `Unknown export "${name}" in ${shown}${hint ? ` (did you mean "${hint}"?)` : ""}`),
+        diagnostic("HAMUR_W1242", { name, file: shown, hint: hint ? ` (did you mean "${hint}"?)` : "" }),
         { file: shown, line, column, lineText: lines[line - 1] },
       )
     })
@@ -115,7 +110,7 @@ export async function loadFields(
     return { loader: file, entries: true, ...(fixedParams ? { fixedParams: true as const } : {}) }
   }
   const action = ["action", "actions"].find((name) => exports.includes(name))
-  if (action) throw new ScanError("HAMUR_E1076", `${shown} exports ${action}; a form calls a handler: Form action={fn}`)
+  if (action) throw new ScanError("HAMUR_E1076", diagnostic("HAMUR_E1076", { file: shown, action }))
   const searchKeys = searchKeysOf(source, exports, shown)
   return {
     loader: file,

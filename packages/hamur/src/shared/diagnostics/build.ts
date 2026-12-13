@@ -1,4 +1,14 @@
 import type { DiagnosticRow } from "./row.ts"
+import { HAMUR_E1300 } from "./build/HAMUR_E1300.ts"
+import { HAMUR_E1301 } from "./build/HAMUR_E1301.ts"
+import { HAMUR_E1318 } from "./build/HAMUR_E1318.ts"
+import { HAMUR_E1319 } from "./build/HAMUR_E1319.ts"
+import { HAMUR_E1320 } from "./build/HAMUR_E1320.ts"
+import { HAMUR_E1321 } from "./build/HAMUR_E1321.ts"
+import { HAMUR_E1324 } from "./build/HAMUR_E1324.ts"
+import { HAMUR_E1348 } from "./build/HAMUR_E1348.ts"
+
+export { HAMUR_E1300, HAMUR_E1301, HAMUR_E1318, HAMUR_E1319, HAMUR_E1320, HAMUR_E1321, HAMUR_E1324, HAMUR_E1348 }
 
 export const DIAGNOSTICS = {
   HAMUR_E1001: {
@@ -187,10 +197,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1030: {
     title: "A file name looks like a misspelled special file",
-    messages: [
-      "Page file <shown> looks like a misspelled <shown>: rename it",
-      "<shown> looks like a misspelled <shown>: rename it",
-    ],
+    message: "{subject} looks like a misspelled {correct}: rename it",
     cause:
       "A file name is close to the name of a special file, such as a layout or a boundary, and is probably misspelled.",
     fix: "Rename the file to the special name, or to a name that is not close to one.",
@@ -215,10 +222,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1034: {
     title: "One page or folder has two boundary files of one kind",
-    messages: [
-      "Two <BOUNDARY_KINDS> for <shown>: <shown> and <shown>",
-      "Two <BOUNDARY_KINDS> for the folder <shown>: <shown> and <shown>",
-    ],
+    message: "Two {kind} for {place}: {first} and {second}",
     cause: "A page or folder has two boundary files of the same kind.",
     fix: "Keep one.",
   },
@@ -316,17 +320,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1050: {
     title: "meta.rules is not a literal",
-    messages: ["meta.rules in <file> must be a literal object", "meta.rules.<path> in <file> must be a literal"],
+    message: "{key} in {file} must be a {form}",
     cause: "`meta.rules`, or a value under it, is not a literal. The build reads it without running the file.",
     fix: "Write the object as a literal.",
   },
   HAMUR_E1051: {
     title: "A route rule is set as a page meta key",
-    messages: [
-      "meta.prerender in <shown> is not a page meta key; write meta.rules: { prerender: <value> }",
-      "meta.speculation in <shown> is not a page meta key; write meta.rules: { speculation: false }",
-      "meta.ensureStatic in <shown> is not a page meta key; write meta.rules: { ensureStatic: true }",
-    ],
+    message: "meta.{key} in {file} is not a page meta key; write meta.rules: {{ {key}: {value} }}",
     cause: "`prerender`, `speculation` or `ensureStatic` is written directly in `meta`. These are route rule keys.",
     fix: "Write them under `meta.rules`, as the message shows.",
   },
@@ -377,11 +377,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1059: {
     title: "An island page has ssr off",
-    messages: [
-      'meta.hydrate: "islands" in <shown> needs ssr, but ssr is "<hamur>"',
-      'meta.hydrate: "islands" in <shown> needs ssr, but a route rule sets ssr: "<ssr>" on <route>',
-      'meta.hydrate: "islands" in <shown> needs ssr, but <off> is <off>',
-    ],
+    message: 'meta.hydrate: "islands" in {file} needs ssr, but {reason}',
     cause:
       'A page sets `meta.hydrate: "islands"`, and `ssr` is off in the config or by a route rule. Islands need the server render.',
     fix: "Turn `ssr` on for the page, or remove `meta.hydrate`.",
@@ -415,20 +411,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1064: {
     title: "A server-only page's meta is not a literal",
-    messages: [
-      "meta of the server-only page <file> must be a literal object; the client build holds it as written",
-      "meta.middleware of the server-only page <file> must be a literal; the client build holds its meta as written, so put the page's middleware in a _meta.ts of its folder",
-    ],
+    message: "{key} of the server-only page {file} must be a {form}; the client build holds {held}",
     cause: "The `meta` of a server-only page is not a literal. The client build holds the meta as written.",
     fix: "Write `meta` as a literal object. Route middleware are imported functions, so a server-only page takes them from a `_meta.ts` in its folder.",
   },
   HAMUR_E1065: {
     title: "A server-only page has ssr off",
-    messages: [
-      '<shown> sets meta.serverOnly, but ssr is "<hamur>"; a server-only page is its server render',
-      '<shown> sets meta.serverOnly, but a route rule sets ssr: "<ssr>" on <route>; a server-only page is its server render',
-      '<shown> sets meta.serverOnly and <key>: "<value>"; a server-only page is its server render',
-    ],
+    message: "{file} sets meta.serverOnly{reason}; a server-only page is its server render",
     cause: "A server-only page's server render is the page. `ssr` is off for it, by the config or a route rule.",
     fix: "Turn `ssr` on for the page, or remove `meta.serverOnly`.",
   },
@@ -448,7 +437,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1068: {
     title: "A page has a .client file",
-    messages: ["a page has no client file; read browser-only data with useAsyncData(key, handler, { server: false })"],
+    message: "a page has no client file; read browser-only data with useAsyncData(key, handler, {{ server: false }})",
     cause: "A page has a `.client` file beside it.",
     fix: "Read browser-only data with `useAsyncData(key, handler, { server: false })`.",
   },
@@ -498,7 +487,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1076: {
     title: "A load file exports a form action",
-    messages: ["<shown> exports <action>; a form calls a handler: Form action={fn}"],
+    message: "{file} exports {action}; a form calls a handler: Form action={{fn}}",
     cause: "A load file exports a form action. A form calls a handler.",
     fix: "Write a handler and pass it to `<Form action={fn}>`.",
   },
@@ -521,7 +510,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1080: {
     title: "A tool file does not default-export defineTool",
-    messages: ["<label> must export default defineTool({ … })"],
+    message: "{label} must export default defineTool({{ … }})",
     cause: "A tool file does not export `defineTool({ … })` as default.",
     fix: "Write `export default defineTool({ … })`.",
   },
@@ -581,7 +570,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1090: {
     title: "A task file does not default-export defineTask",
-    messages: ["<shown> must default-export defineTask({ ... })"],
+    message: "{file} must default-export defineTask({{ ... }})",
     cause: "A task file does not export `defineTask({ … })` as default.",
     fix: "Write `export default defineTask({ … })`.",
   },
@@ -629,10 +618,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1098: {
     title: "scheduledTasks or tasks.runOnStart is invalid",
-    messages: [
-      'scheduledTasks["<cron>"]: no task named "<name>" (tasks: <names>)',
-      'tasks.runOnStart: no task named "<name>" (tasks: <names>)',
-    ],
+    message: "{setting}: no task named {name} (tasks: {names})",
     cause: "`scheduledTasks` or `tasks.runOnStart` names a task that does not exist. Each line is one problem.",
     fix: "Fix the names. The message lists the tasks.",
   },
@@ -743,10 +729,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1115: {
     title: "A Markdown page sets its title or description twice",
-    messages: [
-      "set the title in frontmatter title or in meta.head.title, not both",
-      "set the description in frontmatter description or in meta.head.meta, not both",
-    ],
+    message: "set the {field} in frontmatter {field} or in meta.head.{head}, not both",
     cause:
       "A Markdown page sets its title in frontmatter `title` and in `meta.head.title`, or its description in frontmatter `description` and in a `meta.head.meta` entry named `description`.",
     fix: "Set the title or the description in one place.",
@@ -759,9 +742,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1117: {
     title: "A folder config has a default export",
-    messages: [
-      "<shown> has a default export; a folder config exports meta: export const meta = { … } satisfies PageMeta",
-    ],
+    message:
+      "{file} has a default export; a folder config exports meta: export const meta = {{ … }} satisfies PageMeta",
     cause: "A folder config file has a default export.",
     fix: "Write `export const meta = { … } satisfies PageMeta`.",
   },
@@ -878,7 +860,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1136: {
     title: "app/env.ts does not default-export defineEnv with an object literal",
-    messages: ["<shown> must default-export defineEnv({ ... }) with an object literal"],
+    message: "{file} must default-export defineEnv({{ ... }}) with an object literal",
     cause:
       "The build reads the declared names of `app/env.ts` without running it, so the default export must be a `defineEnv` call with the object written in place.",
     fix: "Write `export default defineEnv({ … })`.",
@@ -949,9 +931,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1147: {
     title: "A door export is not defined with its define call",
-    messages: [
-      'export "<name>" is not defined with <DEFINE>: the build reads `const <local> = <DEFINE>({ … })` at its definition and runs nothing',
-    ],
+    message:
+      'export "{name}" is not defined with {define}: the build reads `const {local} = {define}({{ … }})` at its definition and runs nothing',
     cause:
       "An export of a door file (`server/index.ts`, `#server`) is not defined as `const name = defineHandler({ … })` or another define call. The build reads the definition without running the file.",
     fix: "Write the definition with its define call at the place it is exported.",
@@ -965,7 +946,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1149: {
     title: "A door imports a file that does not exist",
-    messages: ["export from <q>: no such file", "import from <q>: no such file"],
+    message: "{direction} from {specifier}: no such file",
     cause: "A door or a function file imports a path that does not exist.",
     fix: "Fix the path.",
   },
@@ -1001,15 +982,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1155: {
     title: "A door re-exports one name from two places",
-    messages: [
-      "export <q> comes from both <other> and <specifier>; JavaScript would drop it. Name one: export { <name> } from <q>",
-    ],
+    message:
+      "export {quoted} comes from both {other} and {specifier}; JavaScript would drop it. Name one: export {{ {name} }} from {via}",
     cause: "A door gets one name from two `export *` places.",
     fix: 'Name one, with `export { name } from "…"`.',
   },
   HAMUR_E1156: {
     title: "A server entry default-exports no defineServer",
-    messages: ["export default must be defineServer({ … }); the named exports are the functions"],
+    message: "export default must be defineServer({{ … }}); the named exports are the functions",
     cause: "The server entry has a default export that is not `defineServer({ … })`.",
     fix: "Write `export default defineServer({ … })`. The named exports are the functions.",
   },
@@ -1516,10 +1496,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W1234: {
     title: "A module needs a version of another module that is not installed",
-    messages: [
-      'Module "<loaded>" needs "<key>" <dep>; "<key>" has no meta.version or package version',
-      'Module "<loaded>" needs "<key>" <dep>; found <target>',
-    ],
+    message: 'Module "{module}" needs "{key}" {range}; {state}',
     cause: "A module lists another module in its `requires`, and the other has no version, or one outside the range.",
     fix: "Install a version of the other module that is in the range.",
   },
@@ -1571,7 +1548,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W1242: {
     title: "A load file has an export Hamur does not read",
-    messages: ['Unknown export "<name>" in <file> (did you mean "<known>"?)', 'Unknown export "<name>" in <file>'],
+    message: 'Unknown export "{name}" in {file}{hint}',
     cause:
       "An `x.load.ts` exports a value that is not `load`, `head`, `headers`, `entries`, `dynamicParams`, `blocking`, `searchKeys` or `serialization`, so Hamur ignores it. Often a misspelling. A type-only export is not checked.",
     fix: "Rename the export to the name the message suggests, or remove it.",
@@ -1586,12 +1563,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1244: {
     title: "An env reference names an entry it may not read",
-    messages: [
-      '<path> reads env "<name>", which app/env.ts does not declare',
-      '<path> reads env "<name>", which is private; mark it public: true in app/env.ts or move the key out of public',
-      '<path> reads env "<name>", which is static; read import.meta.env.<name>',
-      '<path> reads env "<name>", which is bundled into the client; read the value from runtimeConfig.public',
-    ],
+    message: "{path} reads env {name}, which {reason}",
     cause:
       'A config value is `env("NAME")` and `NAME` is not an `app/env.ts` entry, or the value is under `runtimeConfig.public` and the entry is private or static, or it is under `app`, which the client bundle holds as written.',
     fix: "Declare the variable in `app/env.ts`, mark it `public: true` for a key of `runtimeConfig.public`, or read a static entry from `import.meta.env`.",
@@ -1626,7 +1598,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1248: {
     title: "server/events.ts does not default-export defineAppEvents",
-    messages: ["<shown> must default-export defineAppEvents({ ... })"],
+    message: "{file} must default-export defineAppEvents({{ ... }})",
     cause: "An `events.ts` of `server/` does not export `defineAppEvents({ … })` with an object literal as default.",
     fix: 'Write `export default defineAppEvents({ "user.registered": schema })`.',
   },
@@ -1645,13 +1617,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1251: {
     title: "A listener names an event that does not exist",
-    messages: ['on "<name>" is not an app event (did you mean "<known>"?)', 'on "<name>" is not an app event'],
+    message: "on {name} is not an app event{hint}",
     cause: "The `on` of a listener is not a key of any `defineAppEvents` of `server/events.ts`.",
     fix: "Fix the name, or declare the event in `server/events.ts`.",
   },
   HAMUR_E1252: {
     title: "A listener's on or queue is not a literal",
-    messages: ["on must be a string literal", "queue must be true or false"],
+    message: "{name} must be {form}",
     cause:
       "The `on` of a listener is not a string literal or its `queue` is not `true` or `false`. The build reads them.",
     fix: "Write the value out.",
@@ -1717,10 +1689,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1261: {
     title: "An entity source names an entity type that does not exist",
-    messages: [
-      'sources.<type> is not an entity type of the schema (did you mean "<known>"?)',
-      "sources.<type> is not an entity type of the schema",
-    ],
+    message: "{source} is not an entity type of the schema{hint}",
     cause: "A key of `sources` in `server/policies/entities.ts` is not an entity type of the authorization schema.",
     fix: "Fix the name, or declare the entity type in the schema.",
   },
@@ -1733,9 +1702,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1263: {
     title: "Cedar policies without entities.ts",
-    messages: [
-      "server/policies has policies and no entities.ts; write server/policies/entities.ts with defineEntities({ principal, sources })",
-    ],
+    message:
+      "server/policies has policies and no entities.ts; write server/policies/entities.ts with defineEntities({{ principal, sources }})",
     cause:
       "`server/policies/` of the app or a layer has `.cedar` policies, and no `entities.ts` says who a request acts as and where the entities come from.",
     fix: "Write `server/policies/entities.ts` with `defineEntities({ principal, sources })`.",
@@ -1867,9 +1835,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1281: {
     title: "addRouteMiddleware is given an entry it does not take",
-    messages: [
-      "hamur/kit: addRouteMiddleware takes { path, global: true }; export a middleware for some pages from the module's package and import it in the page",
-    ],
+    message:
+      "hamur/kit: addRouteMiddleware takes {{ path, global: true }}; export a middleware for some pages from the module's package and import it in the page",
     cause:
       "`addRouteMiddleware` is called without `global: true`. A module's middleware for some pages is not registered by the kit.",
     fix: "Pass `{ path, global: true }`, or export the middleware from the module's package and import it in the page.",
@@ -1898,9 +1865,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1285: {
     title: "setGlobalHead is given a titleTemplate function",
-    messages: [
-      "hamur/kit: setGlobalHead: app.head.titleTemplate must be a string in hamur.config.ts; use useHead({ titleTemplate }) for a function",
-    ],
+    message:
+      "{prefix}app.head.titleTemplate must be a string in hamur.config.ts; use useHead({{ titleTemplate }}) for a function",
     cause: "`setGlobalHead` receives `titleTemplate` as a function. The config holds a string only.",
     fix: "Pass a string, or call `useHead({ titleTemplate })` in a component for a function.",
   },
@@ -1913,9 +1879,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1287: {
     title: "A route key holds an entry list that replaces another rule",
-    messages: [
-      "routeRules[<pattern>] is an entry list in <file>, which replaces the <key> that <file> sets on the same key; a list does not merge, so put the conditional entries under a method key",
-    ],
+    message:
+      "routeRules[{pattern}] is an entry list in {kept}, which replaces the {access} that {other} sets on the same key; a list does not merge, so put the conditional entries under a method key such as {example}",
     cause:
       "One source writes the rules of a pattern as a list of entries and another sets an access key on the same pattern. A list does not merge with an object.",
     fix: "Put the conditional entries under a method key such as `GET /path`.",
@@ -1963,7 +1928,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1293: {
     title: "Modules depend on each other",
-    messages: ["Modules depend on each other: <a> \u2192 <b> \u2192 <a>"],
+    message: "Modules depend on each other: {cycle}",
     cause: "The `moduleDependencies` of two or more modules form a cycle.",
     fix: "Remove one of the dependencies in the cycle.",
   },
@@ -2015,14 +1980,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1300: {
     title: "Markdown nests too deep",
-    messages: ["Markdown nests more than 1000 elements deep"],
+    message: HAMUR_E1300,
     cause:
       "A Markdown document nests lists, quotes or other elements more than 1000 deep, which `parseMarkdown` refuses so the tree it reads stays within the stack.",
     fix: "Nest the document less deep. Markdown from users can be cut or refused before it is parsed.",
   },
   HAMUR_E1301: {
     title: "A Markdown frontmatter is not valid YAML",
-    messages: ["frontmatter: <message>"],
+    message: HAMUR_E1301,
     cause:
       "The block between the two `---` lines at the top of a Markdown document does not parse as YAML. The message names the line after the longest part of it that parses; a frontmatter too long to search that way names the file alone.",
     fix: "Fix the YAML on the line the message names, or the line just before it.",
@@ -2122,13 +2087,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1313: {
     title: "The inspector port is in use",
-    messages: ["Inspector port <port> is in use; pass --inspect=<port>"],
+    message: "Inspector port {port} is in use; pass --inspect=<port>",
     cause: "Another process listens on the port `--inspect` asked for.",
     fix: "Pass `--inspect=<port>` with a free port.",
   },
   HAMUR_E1314: {
     title: "createDevMiddleware did not start under the generated config",
-    messages: ["createDevMiddleware needs Bun to start with the generated config: run bun --config=<file> <file>"],
+    message: "createDevMiddleware needs Bun to start with the generated config: run bun --config={file} <file>",
     cause:
       "`createDevMiddleware` needs the bundler plugins of the generated `bunfig`, and Bun was started without them.",
     fix: "Start the process with `bun --config=<file>`, as the message gives it.",
@@ -2167,25 +2132,25 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1318: {
     title: "The markdown:highlight hook returned a value Hamur cannot place",
-    messages: ["markdown:highlight returned <type>; return a Markdown AST node, an HTML string or undefined"],
+    message: HAMUR_E1318,
     cause: "A `markdown:highlight` hook returned `null`, an array or another type for a code block.",
     fix: "Return a Markdown AST node, an HTML string or `undefined`.",
   },
   HAMUR_E1319: {
     title: "markdown.highlight.theme is not a theme",
-    messages: ["markdown.highlight.theme: <name> is not a theme (have: <names>)"],
+    message: HAMUR_E1319,
     cause: "`markdown.highlight.theme` names a light or dark theme the highlighter does not ship.",
     fix: "Use one of the theme names the message lists.",
   },
   HAMUR_E1320: {
     title: "parseMarkdown runs where Bun's Markdown parser is missing",
-    messages: ["parseMarkdown runs at build or on the bun preset"],
+    message: HAMUR_E1320,
     cause: "`parseMarkdown` needs `Bun.markdown` and `Bun.YAML`, which only the build and the `bun` preset run on.",
     fix: "Parse the Markdown at build time, or run on the `bun` preset.",
   },
   HAMUR_E1321: {
     title: "A Markdown plugin left a node the Markdown AST has no form for",
-    messages: ["<plugin> left a <type> node, which the Markdown AST has no form for"],
+    message: HAMUR_E1321,
     cause: "A remark or rehype plugin put a node of a type Hamur does not read into the tree.",
     fix: "Make the plugin produce only standard Markdown or HTML nodes.",
   },
@@ -2213,7 +2178,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1324: {
     title: "A code fence's line list is not numbers and ranges",
-    messages: ["fence {<list>}: a line list holds numbers and ranges (got <part>)"],
+    message: HAMUR_E1324,
     cause:
       "The `{...}` of a code fence names a line that is not a number, a range of two numbers, or a range that runs backwards.",
     fix: "Write the list as numbers and ranges, such as `{1,3-5}`.",
@@ -2461,7 +2426,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1348: {
     title: "A Markdown page holds a character Hamur reserves",
-    messages: ["U+<code point> is reserved by Hamur's Markdown pre-pass"],
+    message: HAMUR_E1348,
     cause:
       "The page contains one of the noncharacters U+FDD0 to U+FDD2, which the Markdown pre-pass uses as its own markers.",
     fix: "Remove the character from the page.",
@@ -2537,9 +2502,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W1358: {
     title: "The root tsconfig.json does not reference an island library's project",
-    messages: [
-      'tsconfig.json does not reference .hamur/tsconfig.islands-<library>.json; add { "path": "./.hamur/tsconfig.islands-<library>.json" } to its references, so the editor checks app/islands/<library>/ as <Library>',
-    ],
+    message:
+      'tsconfig.json does not reference {file}; add {{ "path": {path} }} to its references, so the editor checks {directory}/ as {title}',
     cause:
       "The app's solution `tsconfig.json` (`\"files\": []`) has `references` but lists no project of an island library, so the editor reads the library folder with the framework's types.",
     fix: "Add the project the message names to the references of `tsconfig.json`. A `tsconfig.json` that lists files of its own cannot reference it (the project is not composite); leave it out, `hamur typecheck` checks it anyway.",

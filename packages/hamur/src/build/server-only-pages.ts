@@ -141,13 +141,16 @@ export function checkServerOnlyRules(hamur: HamurContext): void {
     if (hamur.options.ssr !== true)
       throw new ScanError(
         "HAMUR_E1065",
-        `${shown} sets meta.serverOnly, but ssr is ${JSON.stringify(hamur.options.ssr)}; a server-only page is its server render`,
+        diagnostic("HAMUR_E1065", { file: shown, reason: `, but ssr is ${JSON.stringify(hamur.options.ssr)}` }),
       )
     const ssr = rules.match(route.path).rule.ssr
     if (ssr === false || ssr === "data-only")
       throw new ScanError(
         "HAMUR_E1065",
-        `${shown} sets meta.serverOnly, but a route rule sets ssr: ${JSON.stringify(ssr)} on ${route.path}; a server-only page is its server render`,
+        diagnostic("HAMUR_E1065", {
+          file: shown,
+          reason: `, but a route rule sets ssr: ${JSON.stringify(ssr)} on ${route.path}`,
+        }),
       )
   }
 }
