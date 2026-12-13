@@ -1,6 +1,6 @@
 /**
  * The divergences of ProgressGroup, MeterGroup, Breadcrumb, Pagination, SegmentGroup, Stepper,
- * Timer and OverflowList (BN-704, the navigation lane), by the reasons of `divergences.ts`. A name
+ * Timer, OverflowList and Sidebar (BN-704, the navigation lane), by the reasons of `divergences.ts`. A name
  * is a fragment of the full test name.
  */
 
@@ -299,6 +299,8 @@ const noChildrenFunction = [
 
 /** The adapter has no `renderToString` (`serverRendering` in `divergences.ts`): the server markup is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
 const serverRendering = [
+  'Sidebar > local storage > renders the script that applies it before the first paint on the server only',
+  'Sidebar > server rendering > renders the wide layout with the width and no dialog',
   '<Breadcrumb.Root /> > server rendering > hydrates the server markup without a change, a warning or an error, and equals a client render',
   '<Breadcrumb.Root /> > server rendering > renders the final markup on the server, a collapsed Collection included',
   '<MeterGroup /> > server rendering > formats with en-US until hydrated, then with the runtime locale',

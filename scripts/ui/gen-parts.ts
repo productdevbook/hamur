@@ -461,6 +461,9 @@ const COMPONENTS = [
   'media-player',
   'spotlight',
   'spotlight-command',
+  'sidebar',
+  'sidebar-group',
+  'sidebar-menu-item',
 ] as const
 
 /**
@@ -618,6 +621,9 @@ const WEB_COMPONENTS: readonly string[] = [
   'cascader',
   'json-tree-view',
   'json-tree-view-group',
+  'sidebar',
+  'sidebar-group',
+  'sidebar-menu-item',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -974,6 +980,35 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     content: {
       value: { from: '../ProgressGroupValueText.svelte', name: 'ProgressGroupValueText' },
     },
+  },
+  sidebar: {
+    content: {
+      root: { from: '../SidebarRootContent.svelte', name: 'SidebarRootContent' },
+    },
+  },
+  'sidebar-group': {
+    component: 'Sidebar',
+    root: 'Group',
+    names: {
+      root: 'Group',
+      label: 'GroupLabel',
+      trigger: 'GroupTrigger',
+      content: 'GroupContent',
+      action: 'GroupAction',
+    },
+    before: { from: '../sidebarParts.svelte', name: 'useSidebarSection' },
+  },
+  'sidebar-menu-item': {
+    component: 'Sidebar',
+    root: 'MenuItem',
+    names: {
+      root: 'MenuItem',
+      button: 'MenuButton',
+      label: 'MenuLabel',
+      badge: 'MenuBadge',
+      action: 'MenuAction',
+    },
+    before: { from: '../sidebarParts.svelte', name: 'useSidebarSection' },
   },
   'progress-group-item': {
     component: 'ProgressGroup',
@@ -4462,6 +4497,80 @@ const ANGULAR_NAMES: Record<
           type: 'number',
         },
       },
+    },
+  },
+  sidebar: {
+    root: {
+      class: 'SidebarRoot',
+      selector: 'hamurSidebarRoot',
+      exportAs: 'hamurSidebarRoot',
+      types: { drawerQuery: 'string | null', shortcut: 'string | null' },
+      hooks: { from: '../sidebarParts', name: 'injectSidebarRoot' },
+      afterContent: { from: '../sidebarParts', name: 'appendSidebarScript' },
+      transforms: {
+        defaultOpen: {
+          from: '../sidebarParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+      },
+    },
+  },
+  'sidebar-group': {
+    root: {
+      class: 'SidebarGroup',
+      selector: 'hamurSidebarGroup',
+      exportAs: 'hamurSidebarGroup',
+      hooks: { from: '../sidebarParts', name: 'injectSidebarSection' },
+      transforms: {
+        defaultOpen: {
+          from: '../sidebarParts',
+          name: 'toOptionalBoolean',
+          input: 'unknown',
+          type: 'boolean | undefined',
+          initial: 'undefined',
+        },
+      },
+    },
+  },
+  'sidebar-menu-item': {
+    root: {
+      class: 'SidebarMenuItem',
+      selector: 'hamurSidebarMenuItem',
+      exportAs: 'hamurSidebarMenuItem',
+      hooks: { from: '../sidebarParts', name: 'injectSidebarSection' },
+    },
+    button: {
+      class: 'SidebarMenuButton',
+      selector: 'hamurSidebarMenuButton',
+      exportAs: 'hamurSidebarMenuButton',
+    },
+    label: {
+      class: 'SidebarMenuLabel',
+      selector: 'hamurSidebarMenuLabel',
+      exportAs: 'hamurSidebarMenuLabel',
+    },
+    badge: {
+      class: 'SidebarMenuBadge',
+      selector: 'hamurSidebarMenuBadge',
+      exportAs: 'hamurSidebarMenuBadge',
+    },
+    action: {
+      class: 'SidebarMenuAction',
+      selector: 'hamurSidebarMenuAction',
+      exportAs: 'hamurSidebarMenuAction',
+    },
+    submenuTrigger: {
+      class: 'SidebarSubmenuTrigger',
+      selector: 'hamurSidebarSubmenuTrigger',
+      exportAs: 'hamurSidebarSubmenuTrigger',
+    },
+    submenu: {
+      class: 'SidebarSubmenu',
+      selector: 'hamurSidebarSubmenu',
+      exportAs: 'hamurSidebarSubmenu',
     },
   },
   'progress-group-item': {
@@ -9247,6 +9356,20 @@ const SHARED_MODULES: Record<
     types: 'color-picker',
     dir: 'color-picker/input',
     webModule: 'src/color-picker/index.ts',
+  },
+  'sidebar-group': {
+    module: 'sidebar',
+    tags: 'sidebarGroupTags',
+    types: 'sidebar',
+    dir: 'sidebar/group',
+    webModule: 'src/sidebar/index.ts',
+  },
+  'sidebar-menu-item': {
+    module: 'sidebar',
+    tags: 'sidebarMenuItemTags',
+    types: 'sidebar',
+    dir: 'sidebar/menu-item',
+    webModule: 'src/sidebar/index.ts',
   },
   'progress-group-item': {
     module: 'progress-group',

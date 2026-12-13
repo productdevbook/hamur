@@ -494,7 +494,10 @@ export function topLayerFeature(
       if (focused && activeElement(doc) !== focused) focused.focus({ preventScroll: true })
       if (!keepOnTop) lift(element)
     },
-    release: hide,
+    release() {
+      hide()
+      if (!fixed) element.removeAttribute('popover')
+    },
   }
   return layer
 }

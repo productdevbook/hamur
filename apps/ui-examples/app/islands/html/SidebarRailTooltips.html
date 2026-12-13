@@ -1,0 +1,92 @@
+<hamur-tooltip-provider>
+  <hamur-sidebar class="sidebar sidebar-inline" open="false">
+    <hamur-sidebar-panel class="sidebar-panel">
+      <hamur-sidebar-content class="sidebar-content">
+        <hamur-sidebar-nav aria-label="Main">
+          <hamur-sidebar-menu class="sidebar-menu">
+            <hamur-sidebar-menu-item class="sidebar-item">
+              <hamur-tooltip>
+                <hamur-sidebar-menu-item-button active>
+                  <hamur-tooltip-trigger>
+                    <a class="sidebar-button" href="#home">
+                      <svg class="sidebar-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7 8 2.5 13.5 7v6.5h-4v-4h-3v4h-4z" /></svg>
+                      <hamur-sidebar-menu-item-label class="sidebar-label">Home</hamur-sidebar-menu-item-label>
+                    </a>
+                  </hamur-tooltip-trigger>
+                </hamur-sidebar-menu-item-button>
+                <hamur-tooltip-portal>
+                  <hamur-tooltip-positioner side="inline-end" side-offset="8">
+                    <hamur-tooltip-popup class="tooltip">Home</hamur-tooltip-popup>
+                  </hamur-tooltip-positioner>
+                </hamur-tooltip-portal>
+              </hamur-tooltip>
+            </hamur-sidebar-menu-item>
+            <hamur-sidebar-menu-item class="sidebar-item">
+              <hamur-tooltip>
+                <hamur-sidebar-menu-item-button>
+                  <hamur-tooltip-trigger>
+                    <a class="sidebar-button" href="#inbox">
+                      <svg class="sidebar-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 9.5h3.5l1 2h3l1-2H14M2 9.5 4 3h8l2 6.5V13H2z" /></svg>
+                      <hamur-sidebar-menu-item-label class="sidebar-label">Inbox</hamur-sidebar-menu-item-label>
+                    </a>
+                  </hamur-tooltip-trigger>
+                </hamur-sidebar-menu-item-button>
+                <hamur-tooltip-portal>
+                  <hamur-tooltip-positioner side="inline-end" side-offset="8">
+                    <hamur-tooltip-popup class="tooltip">Inbox</hamur-tooltip-popup>
+                  </hamur-tooltip-positioner>
+                </hamur-tooltip-portal>
+              </hamur-tooltip>
+            </hamur-sidebar-menu-item>
+            <hamur-sidebar-menu-item class="sidebar-item">
+              <hamur-tooltip>
+                <hamur-sidebar-menu-item-button>
+                  <hamur-tooltip-trigger>
+                    <a class="sidebar-button" href="#projects">
+                      <svg class="sidebar-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h4.5L8 5.5h6V13H2z" /></svg>
+                      <hamur-sidebar-menu-item-label class="sidebar-label">Projects</hamur-sidebar-menu-item-label>
+                    </a>
+                  </hamur-tooltip-trigger>
+                </hamur-sidebar-menu-item-button>
+                <hamur-tooltip-portal>
+                  <hamur-tooltip-positioner side="inline-end" side-offset="8">
+                    <hamur-tooltip-popup class="tooltip">Projects</hamur-tooltip-popup>
+                  </hamur-tooltip-positioner>
+                </hamur-tooltip-portal>
+              </hamur-tooltip>
+            </hamur-sidebar-menu-item>
+          </hamur-sidebar-menu>
+        </hamur-sidebar-nav>
+      </hamur-sidebar-content>
+    </hamur-sidebar-panel>
+    <div class="sidebar-main">
+      <div class="sidebar-topbar">
+        <hamur-sidebar-trigger>
+          <button class="sidebar-icon-button"><svg class="sidebar-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM6 3v10" /></svg></button>
+        </hamur-sidebar-trigger>
+        <span>Home</span>
+      </div>
+      <p class="muted sidebar-page">
+        In the rail each item shows its label as a tooltip on hover and focus; expanded, the tooltips are off.
+      </p>
+    </div>
+  </hamur-sidebar>
+</hamur-tooltip-provider>
+
+<style>
+  hamur-tooltip-popup {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/sidebar'
+  import '@hamur/ui-web/tooltip'
+
+  const sidebar = document.querySelector('hamur-sidebar')
+  sidebar.drawerQuery = null
+  sidebar.shortcut = null
+  sidebar.addEventListener('openchange', (event) => {
+    for (const tooltip of document.querySelectorAll('hamur-tooltip')) tooltip.disabled = event.detail.value
+  })
+</script>

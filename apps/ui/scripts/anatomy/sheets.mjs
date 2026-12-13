@@ -6181,6 +6181,85 @@ export function splitterCover() {
   ])
 }
 
+
+// ── Sidebar: Root (the panel beside the page), a Panel with a Nav of MenuButtons (one active,
+// one with a MenuBadge), the ResizeHandle on its edge, and the Trigger in the page ────────────
+export function sidebarDrawing() {
+  const S = 0.75,
+    x0 = 56,
+    w = 360 * S,
+    x1 = x0 + w,
+    y0 = 52,
+    h = 200 * S,
+    y1 = y0 + h,
+    px = x0 + 256 * S * 0.45,
+    gw = 7 * S,
+    gh = 24 * S,
+    hit = 9 * S,
+    rows = [0, 1, 2, 3].map((i) => y0 + 40 + i * 24)
+  return frame({
+    name: 'Sidebar',
+    total: 23,
+    scale: S,
+    parts: [
+      ['Panel', 'inline · dialog in drawer'],
+      ['Nav', 'nav landmark · Groups'],
+      ['MenuButton', 'aria-current · MenuLabel'],
+      ['MenuBadge', 'describes the button'],
+      ['ResizeHandle', 'role separator · px'],
+      ['Trigger', 'aria-expanded · Mod+B'],
+      ['Root', 'data-collapsed · width'],
+    ],
+    body: [
+      rect(x0 - 4, y0 - 4, w + 8, h + 8, 3, 'thin dashed'),
+      rect(x0, y0, px - x0, h, 0, 'part'),
+      bar(x0 + 9, y0 + 14, 48, 5, 'bar dk'),
+      line(x0, y0 + 26, px, y0 + 26, 'thin'),
+      rect(x0 + 5, rows[0] - 8, px - x0 - 10, 16, 2, 'tint'),
+      ...rows.flatMap((y, i) => [
+        rect(x0 + 10, y - 4, 8, 8, 1.5, 'part'),
+        bar(x0 + 24, y, [40, 30, 44, 36][i], 4, i === 0 ? 'bar dk' : 'bar'),
+      ]),
+      rect(px - 26, rows[1] - 5, 18, 10, 5, 'part fw'),
+      rect(px - hit / 2, y0, hit, h, 0, 'thin dashed'),
+      path(`M${f(px)} ${f(y0)}V${f(y1)}`, 'ink'),
+      rect(px - gw / 2, y0 + h / 2 - gh / 2, gw, gh, 2.6, 'part fw'),
+      resizeArrow(px, y1 - 16, 16, 'ink'),
+      line(px, y0 + 26, x1, y0 + 26, 'thin'),
+      rect(px + 8, y0 + 6, 14, 14, 2, 'part'),
+      bar(px + 30, y0 + 13, 50, 5, 'bar dk'),
+      bar(px + 12, y0 + 44, 120, 4),
+      bar(px + 12, y0 + 56, 96, 4),
+      dimH(x0, px, y0 - 18, y0 - 6, '256'),
+      dimV(x0 - 18, y0, y1, x0 - 4, '200'),
+    ],
+    bals: [
+      [1, px - 4, y1 - 30],
+      [2, x0 + 70, rows[2]],
+      [3, x0 + 60, rows[0]],
+      [4, px - 17, rows[1]],
+      [5, px + gw / 2, y0 + h / 2],
+      [6, px + 22, y0 + 13],
+      [7, x1 + 4, y1 + 4],
+    ],
+  })
+}
+export function sidebarCover() {
+  const x0 = 50,
+    w = 180,
+    y0 = 14,
+    h = 72,
+    px = x0 + 0.34 * w
+  return cover('Sidebar', [
+    `<g class="trace">${rect(x0 - 3, y0 - 3, w + 6, h + 6, 2, 'thin dashed')}</g>`,
+    rect(x0, y0, px - x0, h, 3, 'part'),
+    rect(px, y0, x0 + w - px, h, 3, 'part'),
+    ...[0, 1, 2, 3].map((i) => bar(x0 + 7, y0 + 12 + i * 14, [34, 26, 38, 30][i], 4, i === 0 ? 'bar dk' : 'bar')),
+    bar(px + 8, y0 + 10, 50, 4, 'bar dk'),
+    bar(px + 8, y0 + 20, 80, 3),
+    rect(px - 3, y0 + h / 2 - 11, 6, 22, 3, 'part fw'),
+  ])
+}
 // ── DataTable: Root (table, or grid in grid mode), Header with the SelectAllCheckbox and the
 // ColumnHeaders (one sorted: SortTrigger and SortIndicator, aria-sort), Body Rows with a
 // RowCheckbox, a RowHeader and Cells ─────────────────────────────────────────────────────────

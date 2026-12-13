@@ -931,6 +931,17 @@ the options of a List or a Column are the template `<ng-template hamurTimePicker
 inside it, with `options` and `empty`, and an Option takes its model as `[option]`. Columns has no
 default rendering: write a Column per `type` inside it.
 
+### Sidebar
+
+Not in upstream. `Sidebar` is the array of its 23 parts, generated over dom's `sidebarPrimitive`,
+`sidebarGroupPrimitive` and `sidebarMenuItemPrimitive` (`bun scripts/ui/gen-parts.ts
+sidebar|sidebar-group|sidebar-menu-item --framework angular`; the hooks are
+`src/sidebar/sidebarParts.ts`). `hamurSidebarRoot` emits `openChange` (`{ open, details }`),
+`drawerOpenChange`, `widthChange` and `widthCommitted`; `defaultOpen` on the Root, a Group and a
+MenuItem stays `undefined` unless bound (`toOptionalBoolean`), so the default of `true` holds. With
+`storage="local"` the Root appends the prehydration script on the server and keeps it while it
+hydrates.
+
 ### GridList
 
 Not in upstream: `docs/design/log/grid-list.md` and `tests/ui/src/grid-list` are the

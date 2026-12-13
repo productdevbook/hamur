@@ -1,0 +1,571 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/sidebar/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-sidebar",
+          "attributes": [
+            {
+              "name": "open",
+              "fieldName": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The default of `open`."
+            },
+            {
+              "name": "collapsed-to",
+              "fieldName": "collapsedTo",
+              "type": {
+                "text": "\"rail\" | \"hidden\""
+              },
+              "default": "\"rail\"",
+              "description": "What a closed sidebar shows on wide screens: a rail of icons, or nothing."
+            },
+            {
+              "name": "drawer-open",
+              "fieldName": "drawerOpen",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the drawer is open on narrow screens. It starts closed and closes when the drawer query stops matching."
+            },
+            {
+              "name": "side",
+              "fieldName": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"start\"",
+              "description": "The edge of the layout the sidebar is on: the left in left-to-right, the right in right-to-left for `start`."
+            },
+            {
+              "name": "width",
+              "fieldName": "width",
+              "type": {
+                "text": "number"
+              },
+              "default": "256",
+              "description": "The default of `width`."
+            },
+            {
+              "name": "step",
+              "fieldName": "step",
+              "type": {
+                "text": "number"
+              },
+              "default": "8",
+              "description": "The pixels an arrow key moves the resize handle."
+            },
+            {
+              "name": "large-step",
+              "fieldName": "largeStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "64",
+              "description": "The pixels Shift with an arrow key, Page Up or Page Down move the resize handle."
+            },
+            {
+              "name": "storage-key",
+              "fieldName": "storageKey",
+              "type": {
+                "text": "string"
+              },
+              "description": "Keeps `open`, `collapsedTo` and the width across reloads under this key while they are uncontrolled; off when absent."
+            },
+            {
+              "name": "storage",
+              "fieldName": "storage",
+              "type": {
+                "text": "\"cookie\" | \"local\""
+              },
+              "default": "\"cookie\"",
+              "description": "Where `storageKey` keeps the state: a cookie a server can read, or `localStorage`, applied before the first paint."
+            },
+            {
+              "name": "close-on-navigate",
+              "fieldName": "closeOnNavigate",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a press on a link in the drawer closes it."
+            },
+            {
+              "name": "navigation-keys",
+              "fieldName": "navigationKeys",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether Up, Down, Home and End move between the items of a Nav."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "open",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The current value; a write changes it with no `openchange` event. Whether the sidebar is expanded on wide screens. Closed, it shows as `collapsedTo`."
+            },
+            {
+              "kind": "field",
+              "name": "collapsedTo",
+              "type": {
+                "text": "\"rail\" | \"hidden\""
+              },
+              "default": "\"rail\"",
+              "description": "What a closed sidebar shows on wide screens: a rail of icons, or nothing.",
+              "attribute": "collapsed-to",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "drawerOpen",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the drawer is open on narrow screens. It starts closed and closes when the drawer query stops matching.",
+              "attribute": "drawer-open",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onDrawerOpenChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the drawer is opened or closed."
+            },
+            {
+              "kind": "field",
+              "name": "drawerQuery",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The media query under which the sidebar is a modal drawer, `(max-width: 767px)` by default; `null` never uses the drawer."
+            },
+            {
+              "kind": "field",
+              "name": "side",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "default": "\"start\"",
+              "description": "The edge of the layout the sidebar is on: the left in left-to-right, the right in right-to-left for `start`.",
+              "attribute": "side",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "width",
+              "type": {
+                "text": "number"
+              },
+              "default": "256",
+              "description": "The current value; a write changes it with no `widthchange` event. The expanded width in pixels, set as `--sidebar-width` on the Root."
+            },
+            {
+              "kind": "field",
+              "name": "onWidthCommitted",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called once a resize ends: a drag released, a key pressed."
+            },
+            {
+              "kind": "field",
+              "name": "minWidth",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "192",
+              "description": "The smallest width: pixels, or a CSS length in `px`, `rem`, `em`, `vw`, `vh` or `%` of the viewport."
+            },
+            {
+              "kind": "field",
+              "name": "maxWidth",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "480",
+              "description": "The largest width, as `minWidth`; also capped by the viewport's width."
+            },
+            {
+              "kind": "field",
+              "name": "collapseThreshold",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Dragging narrower than this many pixels collapses the sidebar; without one the drag stops at `minWidth`."
+            },
+            {
+              "kind": "field",
+              "name": "step",
+              "type": {
+                "text": "number"
+              },
+              "default": "8",
+              "description": "The pixels an arrow key moves the resize handle.",
+              "attribute": "step",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "largeStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "64",
+              "description": "The pixels Shift with an arrow key, Page Up or Page Down move the resize handle.",
+              "attribute": "large-step",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "shortcut",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The keyboard shortcut that toggles the sidebar, `Mod+B` by default (`Mod` is Command on Apple platforms, Control elsewhere); `null` turns it off."
+            },
+            {
+              "kind": "field",
+              "name": "storageKey",
+              "type": {
+                "text": "string"
+              },
+              "description": "Keeps `open`, `collapsedTo` and the width across reloads under this key while they are uncontrolled; off when absent.",
+              "attribute": "storage-key",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "storage",
+              "type": {
+                "text": "\"cookie\" | \"local\""
+              },
+              "default": "\"cookie\"",
+              "description": "Where `storageKey` keeps the state: a cookie a server can read, or `localStorage`, applied before the first paint.",
+              "attribute": "storage",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "closeOnNavigate",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a press on a link in the drawer closes it.",
+              "attribute": "close-on-navigate",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "navigationKeys",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether Up, Down, Home and End move between the items of a Nav.",
+              "attribute": "navigation-keys",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "initialFocus",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The element the drawer focuses when it opens; the Panel by default."
+            },
+            {
+              "kind": "field",
+              "name": "finalFocus",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The element focused when the drawer closes, or when the panel is hidden with focus inside; the Trigger by default."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `toggle`, `open`, `close`, `setWidth` and `resetWidth`."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts of the sidebar: `sidebar` (\"Sidebar\"), `trigger` (\"Sidebar\"), `close` (\"Close sidebar\"), `width` (\"{value} pixels\") and `collapsed` (\"Collapsed\")."
+            },
+            {
+              "kind": "field",
+              "name": "handle",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A handle from `Sidebar.createHandle()`, to toggle the sidebar from outside the Root."
+            }
+          ],
+          "events": [
+            {
+              "name": "openchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `open` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "widthchange",
+              "type": {
+                "text": "CustomEvent<{ value: number; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `width` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Trigger",
+          "tagName": "hamur-sidebar-trigger",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Panel",
+          "tagName": "hamur-sidebar-panel",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Close",
+          "tagName": "hamur-sidebar-close",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ResizeHandle",
+          "tagName": "hamur-sidebar-resize-handle",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "SwipeArea",
+          "tagName": "hamur-sidebar-swipe-area",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Header",
+          "tagName": "hamur-sidebar-header",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Content",
+          "tagName": "hamur-sidebar-content",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Footer",
+          "tagName": "hamur-sidebar-footer",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Nav",
+          "tagName": "hamur-sidebar-nav",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Menu",
+          "tagName": "hamur-sidebar-menu",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-sidebar",
+          "declaration": {
+            "name": "Root",
+            "module": "src/sidebar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-sidebar-trigger",
+          "declaration": {
+            "name": "Trigger",
+            "module": "src/sidebar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-sidebar-panel",
+          "declaration": {
+            "name": "Panel",
+            "module": "src/sidebar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-sidebar-close",
+          "declaration": {
+            "name": "Close",
+            "module": "src/sidebar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-sidebar-resize-handle",
+          "declaration": {
+            "name": "ResizeHandle",
+            "module": "src/sidebar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-sidebar-swipe-area",
+          "declaration": {
+            "name": "SwipeArea",
+            "module": "src/sidebar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-sidebar-header",
+          "declaration": {
+            "name": "Header",
+            "module": "src/sidebar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-sidebar-content",
+          "declaration": {
+            "name": "Content",
+            "module": "src/sidebar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-sidebar-footer",
+          "declaration": {
+            "name": "Footer",
+            "module": "src/sidebar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-sidebar-nav",
+          "declaration": {
+            "name": "Nav",
+            "module": "src/sidebar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-sidebar-menu",
+          "declaration": {
+            "name": "Menu",
+            "module": "src/sidebar/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -440,6 +440,10 @@ const components = [
   'CarouselControlled',
   'CarouselCards',
   'Splitter',
+  'Sidebar',
+  'SidebarRight',
+  'SidebarPersisted',
+  'SidebarRailTooltips',
   'SplitterVertical',
   'SplitterThree',
   'SplitterCollapsible',
@@ -3843,6 +3847,47 @@ async function skipNavTarget(page: Page, id: string) {
   return `tabindex ${state.tabindex}, focus-visible ${state.ring}`
 }
 
+/** The Sidebar examples' parts, inside the example. */
+const sidebarOf = (page: Page) => {
+  const host = page.locator('.host')
+  return {
+    root: host.locator('.sidebar').first(),
+    panel: host.locator('.sidebar-panel').first(),
+    handle: host.getByRole('separator'),
+    trigger: host.getByRole('button', { name: 'Sidebar', exact: true }),
+  }
+}
+const isNarrow = (page: Page) => page.viewportSize()!.width < 768
+/** Under the drawer query: the Trigger opens a modal dialog that keeps Tab inside and closes on Escape back to the Trigger. */
+async function sidebarDrawer(
+  page: Page,
+  trigger: Scope,
+  name: string,
+  inside?: (dialog: Scope) => Promise<void>,
+) {
+  const dialog = page.getByRole('dialog', { name })
+  if (await dialog.count()) throw new Error('the drawer is open on load')
+  await attributeIs(trigger, 'aria-haspopup', 'dialog', 'under the drawer query')
+  await trigger.click()
+  await dialog.waitFor({ timeout: 3000 })
+  await attributeIs(dialog, 'aria-modal', 'true', 'the open drawer')
+  await until(
+    page,
+    () => dialog.evaluate((el) => el.contains(el.ownerDocument.activeElement)),
+    true,
+    () => 'focus did not move into the open drawer',
+  )
+  await inside?.(dialog)
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab')
+    if (!(await dialog.evaluate((el) => el.contains(el.ownerDocument.activeElement))))
+      throw new Error(`Tab ${i + 1} left the drawer`)
+  }
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden', timeout: 3000 })
+  if (!(await trigger.evaluate((el) => el === el.ownerDocument.activeElement)))
+    throw new Error('Escape did not return focus to the Trigger')
+}
 const interactions: Record<string, (page: Page) => Promise<string>> = {
   async Switch(page) {
     const root = page.locator('.host [role=switch]').first()
@@ -12032,6 +12077,150 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.waitForTimeout(500)
     if (!(await inView())) throw new Error('the focused fourth card is scrolled out of view again')
     return 'no card is inert; a mouse drag scrolls without following the link under it; a focused card off-screen scrolls into view; a plain click follows the link'
+  },
+  async Sidebar(page) {
+    const { root, panel, handle, trigger } = sidebarOf(page)
+    const host = page.locator('.host')
+    const dashboard = host.getByRole('link', { name: 'Dashboard' })
+    const named = async (scope: Scope) => {
+      await attributeIs(
+        scope.getByRole('link', { name: 'Dashboard' }),
+        'aria-current',
+        'page',
+        'on mount',
+      )
+      if ((await scope.getByRole('navigation', { name: 'Main' }).count()) !== 1)
+        throw new Error('there is no navigation named Main')
+    }
+    if (isNarrow(page)) {
+      await sidebarDrawer(page, trigger, 'Sidebar', named)
+      return 'a navigation named Main with Dashboard the current page; under the drawer query the Trigger opens a modal dialog that keeps Tab inside and closes on Escape with focus back on the Trigger'
+    }
+    await named(host)
+    await attributeIs(root, 'data-open', '', 'on mount')
+    await trigger.click()
+    await attributeIs(root, 'data-collapsed', 'rail', 'a press on the Trigger')
+    await attributeIs(trigger, 'aria-expanded', 'false', 'the rail')
+    await attributeIs(dashboard, 'aria-current', 'page', 'the rail')
+    if ((await host.getByRole('link', { name: 'Dashboard' }).count()) !== 1)
+      throw new Error('the rail lost the name of Dashboard')
+    await host.getByRole('button', { name: 'Projects' }).click()
+    await attributeIs(host.locator('.sidebar-submenu'), 'data-flyout', '', 'Projects in the rail')
+    await page.keyboard.press('Escape')
+    await attributeIs(
+      host.getByRole('button', { name: 'Projects' }),
+      'aria-expanded',
+      'false',
+      'Escape in the flyout',
+    )
+    await trigger.click()
+    await attributeIs(root, 'data-collapsed', null, 'a second press')
+    await page.locator('body').click({ position: { x: 1, y: 1 } })
+    await page.keyboard.press('Control+b')
+    await attributeIs(root, 'data-collapsed', 'rail', 'Control+B')
+    await page.keyboard.press('Control+b')
+    await attributeIs(root, 'data-open', '', 'Control+B again')
+    await attributeIs(handle, 'aria-valuenow', '256', 'on mount')
+    await handle.focus()
+    await page.keyboard.press('ArrowRight')
+    await attributeIs(handle, 'aria-valuenow', '264', 'ArrowRight')
+    await page.keyboard.press('Home')
+    await attributeIs(handle, 'aria-valuenow', '192', 'Home')
+    // The panel's width transition moves the handle: the drag starts where it ends.
+    await until(
+      page,
+      async () => Math.round((await panel.boundingBox())!.width),
+      192,
+      (got) => `after Home the panel is ${got}px wide, not 192`,
+    )
+    const box = (await handle.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2, { steps: 5 })
+    await page.mouse.up()
+    await until(
+      page,
+      async () => {
+        const now = Number(await handle.getAttribute('aria-valuenow'))
+        return Math.abs(now - 232) <= 2 ? 'about 232' : String(now)
+      },
+      'about 232',
+      (got) => `a drag of 40px gave ${got}, not about 232`,
+    )
+    await until(
+      page,
+      async () => Math.round((await panel.boundingBox())!.width),
+      Number(await handle.getAttribute('aria-valuenow')),
+      (got) => `the panel is ${got}px wide, not the handle's value`,
+    )
+    await page.keyboard.press('Enter')
+    await attributeIs(root, 'data-collapsed', 'rail', 'Enter on the handle')
+    await page.keyboard.press('Enter')
+    await attributeIs(root, 'data-open', '', 'Enter again')
+    return 'a navigation named Main with Dashboard the current page; the Trigger and Control+B collapse to the rail and back, the rail keeps the names and opens Projects as a flyout that Escape closes; the handle is 256, ArrowRight 264, Home 192, a drag of 40px widens the panel, Enter collapses and restores'
+  },
+  async SidebarRight(page) {
+    const { root, panel } = sidebarOf(page)
+    const trigger = page.locator('.host').getByRole('button', { name: 'On this page', exact: true })
+    await attributeIs(root, 'data-side', 'end', 'on mount')
+    if (isNarrow(page)) {
+      await sidebarDrawer(page, trigger, 'On this page')
+      return 'on the end side; under the drawer query the Trigger opens a modal dialog that keeps Tab inside and closes on Escape with focus back on the Trigger'
+    }
+    await trigger.click()
+    await attributeIs(root, 'data-collapsed', 'hidden', 'a press on the Trigger')
+    await attributeIs(panel, 'inert', '', 'the hidden panel')
+    await attributeIs(page.locator('.host .sidebar-handle'), 'hidden', '', 'the hidden panel')
+    await trigger.click()
+    await attributeIs(panel, 'inert', null, 'a second press')
+    return 'on the end side; the Trigger hides the panel completely (inert, the handle hidden) and shows it again'
+  },
+  async SidebarPersisted(page) {
+    const { root, handle, trigger } = sidebarOf(page)
+    await page.evaluate(() => localStorage.removeItem('sidebar-persisted-example'))
+    if (isNarrow(page)) {
+      await sidebarDrawer(page, trigger, 'Sidebar')
+      return 'under the drawer query the Trigger opens a modal dialog that closes on Escape'
+    }
+    await handle.focus()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await attributeIs(handle, 'aria-valuenow', '272', 'two ArrowRight')
+    await trigger.click()
+    await attributeIs(root, 'data-collapsed', 'rail', 'a press on the Trigger')
+    await page.reload()
+    await attributeIs(sidebarOf(page).root, 'data-collapsed', 'rail', 'after a reload')
+    await until(
+      page,
+      () =>
+        sidebarOf(page).root.evaluate((el) =>
+          (el as HTMLElement).style.getPropertyValue('--sidebar-width'),
+        ),
+      '272px',
+      (got) => `after a reload the width is ${got}, not 272px`,
+    )
+    await sidebarOf(page).trigger.click()
+    await attributeIs(sidebarOf(page).root, 'data-open', '', 'expanding after the reload')
+    await page.evaluate(() => localStorage.removeItem('sidebar-persisted-example'))
+    return 'a width of 272 and the rail come back after a reload, from local storage'
+  },
+  async SidebarRailTooltips(page) {
+    const { root, trigger } = sidebarOf(page)
+    const home = page.locator('.host').getByRole('link', { name: 'Home' })
+    const tooltip = page.locator('.tooltip')
+    await attributeIs(root, 'data-collapsed', 'rail', 'on mount')
+    await home.hover()
+    await tooltip.waitFor({ timeout: 3000 })
+    if ((await tooltip.textContent())?.trim() !== 'Home')
+      throw new Error('the tooltip does not say Home')
+    await page.mouse.move(0, 0)
+    await tooltip.waitFor({ state: 'detached', timeout: 3000 })
+    await trigger.click()
+    await attributeIs(root, 'data-open', '', 'a press on the Trigger')
+    await home.hover()
+    await page.waitForTimeout(800)
+    if (await tooltip.count()) throw new Error('the expanded sidebar shows a tooltip')
+    return 'in the rail Home shows a tooltip saying Home on hover; expanded, no tooltip'
   },
   async Splitter(page) {
     const separator = splitterSeparator(page)

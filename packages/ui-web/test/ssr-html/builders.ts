@@ -66,6 +66,7 @@ import { calendarsBuilders } from './calendars'
 import { pickersBuilders } from './pickers'
 import { listsWave5Builders } from './lists-wave5'
 import { treesBuilders } from './trees'
+import { sidebarBuilders } from './sidebar'
 import { emojiPickerBuilders } from './emoji-picker'
 
 /**
@@ -730,5 +731,6 @@ export const builders: Record<string, WebBuilder> = {
   ...pickersBuilders(),
   ...listsWave5Builders(),
   ...treesBuilders(),
+  ...sidebarBuilders(),
   ...emojiPickerBuilders(),
 }
