@@ -1123,6 +1123,43 @@ test("a URL no page matches hydrates the root not-found component the server ren
   expect(mounted).toEqual([[[":not-found"], 404, ":not-found"]])
 })
 
+test("the head of a document the server rendered as a 404 or a boundary carries no canonical or og:url, and a page's own entry keeps its own", async () => {
+  const shop: LazyRoute[] = [
+    { name: "shop", path: "/shop", children: [], component: async () => ({ default: "Shop" }) },
+  ]
+  const notFound = async () => ({ default: "RootNotFound" })
+  const error = { status: 404, statusText: "Not Found", message: "Not Found" }
+  const config = { public: {}, site: { url: "https://example.com" } }
+  const heads: string[] = []
+  const adapter = {
+    hydrate: (ctx: { head?: unknown }) => {
+      const head = ctx.head as Head
+      head.push({ link: [{ rel: "canonical", href: "https://example.com/own" }] })
+      heads.push(head.render().head.join(""))
+    },
+    mount() {},
+    update() {},
+  }
+  install({
+    route: "error",
+    data: {},
+    state: {},
+    config,
+    serverRendered: true,
+    status: 404,
+    boundary: { id: ":not-found", error },
+  })
+  await start({ routes: shop, notFound, rootId: "__hamur", errorPage: "E", adapter })
+  install({ route: "shop", data: {}, state: {}, config, serverRendered: true })
+  ;(location as unknown as { href: string }).href = "http://localhost/shop"
+  await start({ routes: shop, notFound, rootId: "__hamur", errorPage: "E", adapter })
+  expect(heads[0]).not.toContain("og:url")
+  expect(heads[0]).toContain('href="https://example.com/own"')
+  expect(heads[0]).toContain("og:type")
+  expect(heads[1]).toContain("og:url")
+  expect(heads[1]).toContain('href="https://example.com/own"')
+})
+
 test("under \"fuzzy\" start rebuilds the server's tree for a URL no page matches from the boundary id: the parent's own 404 in its place, or the outlet entry", async () => {
   const item: LazyRoute[] = [
     {

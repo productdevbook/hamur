@@ -17,7 +17,7 @@ import { usePopoverRootContext } from '../popover/context'
 type Props = Record<string | symbol, any>
 
 /** The names the six Roots provide their instance under: DatePicker's and DateRangePicker's parts look it up. */
-const FAMILIES = ['date-picker', 'date-range-picker']
+const FAMILIES = ['date-picker', 'date-range-picker', 'time-picker']
 const MISSING =
   'Base UI: DatePickerRootContext is missing. DatePicker parts must be placed within <DatePicker.Root> or <DateRangePicker.Root>.'
 

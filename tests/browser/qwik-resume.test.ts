@@ -1,4 +1,5 @@
 import { beforeAll, expect } from "bun:test"
+import { join } from "node:path"
 import { browserDescribe, browserTest, previewFixture, type Page } from "./runner.ts"
 
 const QWIK_CORE_MARK = "q:container"
@@ -227,7 +228,7 @@ browserDescribe("qwik · runtime prefetch", () => {
   }, 180_000)
 
   browserTest(
-    "no script is requested before load; once idle the entry, its static imports, the chunk graph and the render closure of the page's levels are requested and none runs; the first click requests none of them again",
+    "no script is requested before load; once idle the entry, its static imports, the app modules chunk with the client plugins, the chunk graph and the render closure of the page's levels are requested and none runs; the first click requests none of them again",
     routingTarget,
     async (page) => {
       await page.gotoScriptFree("/")
@@ -240,7 +241,15 @@ browserDescribe("qwik · runtime prefetch", () => {
       expect(closure.length).toBeGreaterThan(0)
       const render = await renderPreloadOf(page)
       expect(render.length).toBeGreaterThan(0)
-      const files = [...new Set([entry, ...closure, graph, ...render])]
+      const manifest = (await Bun.file(join(routing!.root, ".output/server/manifest.json")).json()) as {
+        app?: { js: string[] }
+        plugins?: { js: string[] }
+      }
+      const appModules = [...(manifest.app?.js ?? []), ...(manifest.plugins?.js ?? [])].map(
+        (path) => new URL(path, routing!.origin).href,
+      )
+      expect(appModules.length).toBeGreaterThan(0)
+      const files = [...new Set([entry, ...closure, ...appModules, graph, ...render])]
       await requested(page, files, "the idle preloads")
       const linked = await page.evaluate<string[]>(
         `[...document.querySelectorAll('link[rel="modulepreload"]')].map((link) => link.href)`,

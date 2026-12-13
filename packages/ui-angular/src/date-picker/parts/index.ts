@@ -118,7 +118,8 @@ export class DatePickerRoot extends PickerRootBase {
 export type DatePickerPresetState = SlotStateOf<typeof PRIMITIVE, 'preset'>
 
 @Directive({
-  selector: '[hamurDatePickerPreset], [hamurMonthPickerPreset], [hamurYearPickerPreset]',
+  selector:
+    '[hamurDatePickerPreset], [hamurMonthPickerPreset], [hamurYearPickerPreset], [hamurTimePickerPreset]',
   exportAs: 'hamurDatePickerPreset',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",

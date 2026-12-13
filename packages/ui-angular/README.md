@@ -919,6 +919,18 @@ attributes of the author's elements, so the grid's content is the template
 and `list.count`; the group, label, row and item take the model object they render as `[group]`,
 `[row]` and `[cell]`. There is no default rendering of the groups.
 
+### TimePicker and TimeRangePicker
+
+Not in upstream. `hamurTimePickerRoot` and `hamurTimeRangePickerRoot` are generated over dom's
+`timePickerPrimitive` and `timeRangePickerPrimitive` (`bun scripts/ui/gen-parts.ts time-picker|time-range-picker
+--framework angular`), as the month and year pickers are over the date pickers' parts: the Control,
+Input, Segment, Clear, Separator, Trigger, Portal, Positioner, Popup, Preset and Close selectors
+take the `hamurTimePicker*` and `hamurTimeRangePicker*` names. `List`, `Columns`, `Column`,
+`ColumnLabel` and `Option` are the time picker's own parts (`src/time-picker/timePickerParts.ts`);
+the options of a List or a Column are the template `<ng-template hamurTimePickerOptions let-options>`
+inside it, with `options` and `empty`, and an Option takes its model as `[option]`. Columns has no
+default rendering: write a Column per `type` inside it.
+
 ### GridList
 
 Not in upstream: `docs/design/log/grid-list.md` and `tests/ui/src/grid-list` are the

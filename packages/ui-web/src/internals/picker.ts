@@ -41,6 +41,7 @@ const UNAVAILABLE: Record<string, string> = {
   date: 'isDateUnavailable',
   month: 'isMonthUnavailable',
   year: 'isYearUnavailable',
+  time: 'isTimeUnavailable',
 }
 
 /** Calls `run` when `select` of the instance's view gives another value. */
@@ -444,7 +445,10 @@ const typeOf = (host: Element) => (host.getAttribute('type') === 'end' ? 'end' :
 
 export interface PickerParts {
   readonly field: Primitive
-  readonly calendar: Primitive
+  /** The calendar the popup holds; a time picker has none. */
+  readonly calendar?: Primitive | undefined
+  /** The hooks of the picker's own parts beyond the shared ones (a time picker's List and Columns). */
+  readonly parts?: Record<string, PartHooks> | undefined
 }
 
 /**
@@ -454,7 +458,7 @@ export interface PickerParts {
 export function definePicker<P extends Primitive, const T extends Tags<P>>(
   primitive: P,
   tags: T,
-  { field, calendar }: PickerParts,
+  { field, calendar, parts: own }: PickerParts,
 ) {
   const root = `${ELEMENT_PREFIX}-${primitive.name}`
   const range = 'control' in tags
@@ -497,6 +501,7 @@ export function definePicker<P extends Primitive, const T extends Tags<P>>(
         },
       }),
       clear: authorNamed,
+      ...own,
     },
   }) as Elements<P, T> & Props
   ;(parts.Root.prototype as Props).onOpenChangeComplete = undefined
@@ -640,7 +645,13 @@ export function definePicker<P extends Primitive, const T extends Tags<P>>(
       }
     },
   }
-  const Calendar = definePickerCalendar(calendar, `${root}-calendar`, calendarHooks)
+  const Calendar = calendar && definePickerCalendar(calendar, `${root}-calendar`, calendarHooks)
+  const extra = Object.fromEntries(
+    Object.keys(own ?? {}).map((slot) => [
+      slot[0]!.toUpperCase() + slot.slice(1),
+      parts[slot[0]!.toUpperCase() + slot.slice(1)],
+    ]),
+  )
 
   return {
     Root: parts.Root,
@@ -661,7 +672,8 @@ export function definePicker<P extends Primitive, const T extends Tags<P>>(
     Portal: popover.parts.Portal,
     Positioner: popover.parts.Positioner,
     Popup: popover.parts.Popup,
-    Calendar,
+    ...(Calendar && { Calendar }),
+    ...extra,
     Preset: parts.Preset,
     Close: popover.parts.Close,
   } as Record<string, { new (): HTMLElement; prototype: HTMLElement }>

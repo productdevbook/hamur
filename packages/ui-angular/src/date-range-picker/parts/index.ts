@@ -123,7 +123,7 @@ export type DateRangePickerControlState = SlotStateOf<typeof PRIMITIVE, 'control
 
 @Directive({
   selector:
-    '[hamurDateRangePickerControl], [hamurMonthRangePickerControl], [hamurYearRangePickerControl]',
+    '[hamurDateRangePickerControl], [hamurMonthRangePickerControl], [hamurYearRangePickerControl], [hamurTimeRangePickerControl]',
   exportAs: 'hamurDateRangePickerControl',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
@@ -166,7 +166,7 @@ export type DateRangePickerSeparatorState = SlotStateOf<typeof PRIMITIVE, 'separ
 
 @Directive({
   selector:
-    '[hamurDateRangePickerSeparator], [hamurMonthRangePickerSeparator], [hamurYearRangePickerSeparator]',
+    '[hamurDateRangePickerSeparator], [hamurMonthRangePickerSeparator], [hamurYearRangePickerSeparator], [hamurTimeRangePickerSeparator]',
   exportAs: 'hamurDateRangePickerSeparator',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
@@ -184,7 +184,7 @@ export type DateRangePickerClearState = SlotStateOf<typeof PRIMITIVE, 'clear'>
 
 @Directive({
   selector:
-    '[hamurDateRangePickerClear], [hamurMonthRangePickerClear], [hamurYearRangePickerClear]',
+    '[hamurDateRangePickerClear], [hamurMonthRangePickerClear], [hamurYearRangePickerClear], [hamurTimeRangePickerClear]',
   exportAs: 'hamurDateRangePickerClear',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",

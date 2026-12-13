@@ -1,4 +1,5 @@
 /// <reference path="../env.d.ts" />
+import type { ResolvedRoute } from "hamur/adapter"
 import { addLinkResolver, definePlugin, navigateTo, refreshData, withoutBase } from "hamur/app"
 import * as options from "#hamur/i18n/options"
 import catalog from "#hamur/i18n/catalog"
@@ -55,14 +56,24 @@ export default definePlugin(async (app) => {
   loadRuntime.current = server ? i18n : runtime
   if (server) await loadAllMessages()
   else await runtime.load(runtime.locale.code)
+  let failed = false
+  let shown: ResolvedRoute | undefined
+  app.hooks.hook("page:error", () => {
+    failed = true
+    if (server || !shown) return
+    applyLocaleHead(app, shown, true)
+    commitLocaleHead(app)
+  })
   app.hooks.hook("page:start", async (route) => {
+    if (!server) failed = false
+    shown = route
     const { code } = readsRequestLocale(i18n) ? runtime.locale : i18n.localeOf(route.path)
     preloadMessages(app, code, route.name ? routeBaseName(route.name) : undefined)
     if (server && loadCatalog) {
       await loadCatalog(code)
       preloadCatalog(app, baseURL, code, versions()?.[code])
     }
-    applyLocaleHead(app, route)
+    applyLocaleHead(app, route, failed)
   })
   app.hooks.hook("page:finish", () => commitLocaleHead(app))
   if (options.localizeLinks) addLinkResolver(app, i18nLinkResolver(runtime, serverMatcher))

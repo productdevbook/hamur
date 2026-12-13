@@ -436,6 +436,8 @@ const COMPONENTS = [
   'month-range-picker',
   'year-picker',
   'year-range-picker',
+  'time-picker',
+  'time-range-picker',
   'week-calendar',
   'week-picker',
   'image-cropper',
@@ -595,6 +597,8 @@ const WEB_COMPONENTS: readonly string[] = [
   'month-range-picker',
   'year-picker',
   'year-range-picker',
+  'time-picker',
+  'time-range-picker',
   'week-picker',
   'scheduler',
   // BN-707, the lists and trees: the lists lane.
@@ -658,6 +662,7 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
   'date-range-picker': ['hiddenInput'],
   'month-range-picker': ['hiddenInput'],
   'year-range-picker': ['hiddenInput'],
+  'time-range-picker': ['hiddenInput'],
   'week-picker': ['hiddenInput'],
 }
 
@@ -858,6 +863,8 @@ const pickerRoot = (skip: string[]) => ({
   hooks: { root: { from: PICKER_PARTS, name: 'usePickerRoot' } },
 })
 const PICKER_OWN = ['preset', 'control', 'hiddenInput', 'separator', 'clear']
+/** A time picker's own parts: written by hand, as they render their options. */
+const TIME_PICKER_OWN = ['list', 'option', 'columns', 'column', 'columnLabel']
 /** The hooks of WeekCalendar's parts (`week-calendar/weekCalendarParts.svelte.ts`). */
 const WEEK_CALENDAR_PARTS = '../../week-calendar/weekCalendarParts.svelte'
 const weekCalendarHook = (name: string) => ({ from: WEEK_CALENDAR_PARTS, name })
@@ -2226,6 +2233,8 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
   'month-range-picker': pickerRoot(PICKER_OWN),
   'year-picker': pickerRoot(PICKER_OWN),
   'year-range-picker': pickerRoot(PICKER_OWN),
+  'time-picker': pickerRoot([...PICKER_OWN, ...TIME_PICKER_OWN]),
+  'time-range-picker': pickerRoot([...PICKER_OWN, ...TIME_PICKER_OWN]),
   'week-calendar': {
     typedRef: true,
     anyOptions: true,
@@ -2955,7 +2964,12 @@ const segmentTransform = (from: string, name: string, type: string, input = 'unk
 })
 /** The selectors of the parts the pickers' controls give the same Input, Segment and Clear. */
 const PICKER_SELECTORS = {
-  input: ['hamurDatePickerInput', 'hamurMonthPickerInput', 'hamurYearPickerInput'],
+  input: [
+    'hamurDatePickerInput',
+    'hamurMonthPickerInput',
+    'hamurYearPickerInput',
+    'hamurTimePickerInput',
+  ],
   segment: [
     'hamurDatePickerSegment',
     'hamurDateRangePickerSegment',
@@ -2963,8 +2977,15 @@ const PICKER_SELECTORS = {
     'hamurMonthRangePickerSegment',
     'hamurYearPickerSegment',
     'hamurYearRangePickerSegment',
+    'hamurTimePickerSegment',
+    'hamurTimeRangePickerSegment',
   ],
-  clear: ['hamurDatePickerClear', 'hamurMonthPickerClear', 'hamurYearPickerClear'],
+  clear: [
+    'hamurDatePickerClear',
+    'hamurMonthPickerClear',
+    'hamurYearPickerClear',
+    'hamurTimePickerClear',
+  ],
 }
 
 /** The options every segment field's Root has, declared once on `SegmentFieldRootBase`. */
@@ -3367,6 +3388,12 @@ const PICKER_OPTIONS = [
   'defaultVisibleYear',
   'onVisibleYearChange',
   'visibleYears',
+  'step',
+  'isTimeUnavailable',
+  'hourCycle',
+  'granularity',
+  'now',
+  'overnight',
 ]
 const PICKER_SHARED = [
   'value',
@@ -3386,7 +3413,7 @@ const PICKER_SHARED = [
   'name',
   'form',
 ]
-const PICKER_UNIT_OPTIONS: Record<'day' | 'month' | 'year', string[]> = {
+const PICKER_UNIT_OPTIONS: Record<'day' | 'month' | 'year' | 'time', string[]> = {
   day: [
     'view',
     'min',
@@ -3432,12 +3459,13 @@ const PICKER_UNIT_OPTIONS: Record<'day' | 'month' | 'year', string[]> = {
     'columns',
     'yearsPerPage',
   ],
+  time: ['min', 'max', 'step', 'isTimeUnavailable', 'hourCycle', 'granularity', 'now', 'overnight'],
 }
 
 /** The Root of one of the six pickers: no element; the Popover's root and the primitive's options. */
 function angularPickerRoot(
   hook: string,
-  unit: 'day' | 'month' | 'year',
+  unit: 'day' | 'month' | 'year' | 'time',
   rootClass: string,
   single: boolean,
   inEntry = false,
@@ -3445,6 +3473,7 @@ function angularPickerRoot(
   // DatePicker's own parts import its files from inside their entry point, the others' from DatePicker's.
   const from = inEntry ? NG_PICKER_OWN : NG_PICKER_PARTS
   const own = [...PICKER_UNIT_OPTIONS[unit], ...(single ? ['autoComplete'] : [])]
+  if (unit === 'time') return angularTimePickerRoot(hook, rootClass, own)
   const date = coreType('DateString')
   const month = coreType('MonthString')
   const year = coreType('YearString')
@@ -3491,6 +3520,42 @@ function angularPickerRoot(
   }
 }
 
+/** The Root of TimePicker or TimeRangePicker: the pickers' Root, with a time's options and no calendar. */
+function angularTimePickerRoot(hook: string, rootClass: string, own: string[]) {
+  const time = coreType('TimeString')
+  return {
+    hooks: ngPickerHook(hook),
+    extends: PICKER_ROOT_BASE,
+    providers: [
+      { from: '../../internals/pickerPopover', name: 'providePopoverRoot' },
+      { ...ngPickerHook('providePickerRoot'), spread: 'PRIMITIVE' },
+    ],
+    exportAs: `hamur${rootClass}`,
+    skipOptions: PICKER_OPTIONS.filter(
+      (key) => (!PICKER_SHARED.includes(key) || key === 'timeZone') && !own.includes(key),
+    ),
+    inputs: {
+      isTimeUnavailable: {
+        type: `((time: ${time}) => boolean) | undefined`,
+        initial: 'undefined',
+        doc: 'Whether a time cannot be chosen: its option is unavailable and a typed one is invalid.',
+      },
+      inputRef: {
+        type: 'RefInput<HTMLInputElement>',
+        initial: 'undefined',
+        doc: 'Receives the hidden input of the field (of the start input of a range).',
+      },
+    },
+    types: {
+      value: 'any',
+      defaultValue: 'any',
+      min: time,
+      max: time,
+      now: time,
+    },
+  }
+}
+
 const PICKER_SKIP_RANGE = {
   hiddenInput: { skip: true },
   control: { skip: true },
@@ -3498,6 +3563,30 @@ const PICKER_SKIP_RANGE = {
   clear: { skip: true },
 }
 const PICKER_RENDERED = { ...PICKER_SKIP_RANGE, preset: { skip: true } }
+const TIME_PICKER_RENDERED = {
+  list: { skip: true },
+  option: { skip: true },
+  columns: { skip: true },
+  column: { skip: true },
+  columnLabel: { skip: true },
+}
+const ngTimePickerHook = (name: string) => ({ from: '../timePickerParts', name })
+const TIME_PICKER_PARTS = {
+  list: { hooks: ngTimePickerHook('injectTimePickerPart') },
+  option: {
+    hooks: ngTimePickerHook('injectTimePickerOption'),
+    inputs: {
+      option: {
+        type: "import('@hamur/ui-dom/time-picker-primitive').TimePickerOptionView | undefined",
+        initial: 'undefined',
+        doc: 'The option to render, from the options template of the List or a Column.',
+      },
+    },
+  },
+  columns: { hooks: ngTimePickerHook('injectTimePickerPart') },
+  column: { hooks: ngTimePickerHook('injectTimePickerPart') },
+  columnLabel: { hooks: ngTimePickerHook('injectTimePickerPart') },
+}
 const pickerFamilies = (part: string, names: string[]) => names.map((name) => `hamur${name}${part}`)
 
 /** The hooks of the week calendar and the week picker (`week-calendar/weekCalendarParts.ts`, `week-picker/weekPickerParts.ts`). */
@@ -8802,7 +8891,7 @@ const ANGULAR_NAMES: Record<
     root: angularPickerRoot('injectDatePickerRoot', 'day', 'DatePickerRoot', true, true),
     preset: {
       hooks: ngPickerHook('injectPickerPart', NG_PICKER_OWN),
-      alsoSelectedBy: pickerFamilies('Preset', ['MonthPicker', 'YearPicker']),
+      alsoSelectedBy: pickerFamilies('Preset', ['MonthPicker', 'YearPicker', 'TimePicker']),
       exportAs: 'hamurDatePickerPreset',
       types: { value: coreType('DatePickerUnitPreset') },
     },
@@ -8812,18 +8901,30 @@ const ANGULAR_NAMES: Record<
     root: angularPickerRoot('injectDateRangePickerRoot', 'day', 'DateRangePickerRoot', false),
     control: {
       hooks: ngPickerHook('injectDateRangePickerControl'),
-      alsoSelectedBy: pickerFamilies('Control', ['MonthRangePicker', 'YearRangePicker']),
+      alsoSelectedBy: pickerFamilies('Control', [
+        'MonthRangePicker',
+        'YearRangePicker',
+        'TimeRangePicker',
+      ]),
       exportAs: 'hamurDateRangePickerControl',
       inputs: ID_INPUT,
     },
     separator: {
       hooks: ngPickerHook('injectPickerPart'),
-      alsoSelectedBy: pickerFamilies('Separator', ['MonthRangePicker', 'YearRangePicker']),
+      alsoSelectedBy: pickerFamilies('Separator', [
+        'MonthRangePicker',
+        'YearRangePicker',
+        'TimeRangePicker',
+      ]),
       exportAs: 'hamurDateRangePickerSeparator',
     },
     clear: {
       hooks: ngPickerHook('injectPickerPart'),
-      alsoSelectedBy: pickerFamilies('Clear', ['MonthRangePicker', 'YearRangePicker']),
+      alsoSelectedBy: pickerFamilies('Clear', [
+        'MonthRangePicker',
+        'YearRangePicker',
+        'TimeRangePicker',
+      ]),
       exportAs: 'hamurDateRangePickerClear',
     },
     preset: { skip: true },
@@ -8844,6 +8945,16 @@ const ANGULAR_NAMES: Record<
   'year-range-picker': {
     root: angularPickerRoot('injectYearRangePickerRoot', 'year', 'YearRangePickerRoot', false),
     ...PICKER_RENDERED,
+  },
+  'time-picker': {
+    root: angularPickerRoot('injectTimePickerRoot', 'time', 'TimePickerRoot', true),
+    ...PICKER_RENDERED,
+    ...TIME_PICKER_PARTS,
+  },
+  'time-range-picker': {
+    root: angularPickerRoot('injectTimeRangePickerRoot', 'time', 'TimeRangePickerRoot', false),
+    ...PICKER_RENDERED,
+    ...TIME_PICKER_RENDERED,
   },
   'week-calendar': {
     root: {

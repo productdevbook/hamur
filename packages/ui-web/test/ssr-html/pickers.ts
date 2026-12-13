@@ -18,6 +18,14 @@ import {
   rangePickerTags,
 } from '@hamur/ui-dom/picker-primitive'
 import { popoverPrimitive, popoverTags } from '@hamur/ui-dom/popover'
+import { timeFieldPrimitive } from '@hamur/ui-dom/time-field'
+import { timePickerPrimitive, timePickerTags } from '@hamur/ui-dom/time-picker'
+import {
+  getTimePickerColumnView,
+  getTimePickerColumns,
+  getTimePickerListView,
+} from '@hamur/ui-dom/time-picker-primitive'
+import { timeRangePickerPrimitive } from '@hamur/ui-dom/time-range-picker'
 import { rangeCalendarPrimitive } from '@hamur/ui-dom/range-calendar'
 import { segmentFieldModel, segmentFieldTags } from '@hamur/ui-dom/segment-field'
 import { weekCalendarPrimitive, weekCalendarTags } from '@hamur/ui-dom/week-calendar'
@@ -58,6 +66,8 @@ import '../../src/month-range-picker/index'
 import '../../src/year-picker/index'
 import '../../src/year-range-picker/index'
 import '../../src/week-picker/index'
+import '../../src/time-picker/index'
+import '../../src/time-range-picker/index'
 import '../../src/scheduler/index'
 
 type Props = Record<string, unknown>
@@ -299,6 +309,180 @@ function picker(
       const html = `<${root} ${authoredOf(target, own).attributes}>${control}${after}${
         inline ? calendarOf() + presets : ''
       }${inPlace ? positioner : space.at('portal', attrsOf(popover, 'portal'), positioner)}</${root}>`
+      for (const each of made) each.destroy()
+      return html
+    },
+  }
+}
+
+/** An element the time picker's own parts make themselves, which the upgrade adopts by `data-id`. */
+const generated = (html: string, id: string) =>
+  html.replace(/^(<[\w-]+)/, `$1 data-generated data-id="${escape(id)}"`)
+
+/**
+ * TimePicker and TimeRangePicker as the neutral builder writes them (`timePickerTreeOf`): the
+ * Control as the pickers', and the Positioner with the Popup holding the List and the Columns
+ * with the options they render, a Preset and a Close, inside the Portal unless `inPlace`.
+ */
+function timePicker(target: Primitive, label: string, range: boolean): WebBuilder {
+  const root = `${ELEMENT_PREFIX}-${target.name}`
+  const fieldParts = range ? `${root}-field` : root
+  const tags = timePickerTags as Record<string, string>
+  const space = namespace({
+    root: [root, ''],
+    ...(range
+      ? {
+          control: [`${root}-control`, rangePickerTags.control],
+          separator: [`${root}-separator`, rangePickerTags.separator],
+          clear: [`${root}-clear`, rangePickerTags.clear],
+          field: [`${root}-input`, segmentFieldTags.root],
+        }
+      : {
+          control: [`${root}-control`, segmentFieldTags.root],
+          clear: [`${root}-clear`, segmentFieldTags.clear],
+        }),
+    input: [`${fieldParts}-input`, segmentFieldTags.input],
+    segment: [`${fieldParts}-segment`, segmentFieldTags.segment],
+    valueText: [`${fieldParts}-value-text`, segmentFieldTags.valueText],
+    preset: [`${root}-preset`, pickerTags.preset],
+    list: [`${root}-list`, tags.list],
+    option: [`${root}-option`, tags.option],
+    columns: [`${root}-columns`, tags.columns],
+    column: [`${root}-column`, tags.column],
+    ...popoverNames(root),
+  })
+  const presetValue = range ? { start: '09:00', end: '17:00' } : '12:00'
+  const optionsOfTime = (props: Props) => ({
+    locale: 'en-US',
+    now: '09:00',
+    ...props,
+    onValueChange: 'value' in props ? NOOP : undefined,
+  })
+  return {
+    tags: space.tags,
+    nameOf: space.names,
+    transparent: [root],
+    authored: [
+      ...optionNames(target).filter((name) => name !== 'aria-label'),
+      'type',
+      'data-generated',
+      'data-id',
+    ],
+    properties: ({ field: _, inPlace: __, ...props }) => ({
+      [root]: authoredOf(target, optionsOfTime(props)).properties,
+      [`${root}-preset`]: { value: presetValue },
+    }),
+    markup({ field: _, inPlace, ...props }) {
+      const own = optionsOfTime(props)
+      const instance = serverInstance(target, own)
+      const made: AnyInstance[] = [instance]
+      const fieldOf = (type?: 'start' | 'end') => {
+        const options = Object.fromEntries(
+          Object.entries(getPickerFieldProps(instance, type)).filter(
+            ([key]) => !FIELD_ONLY.includes(key),
+          ),
+        )
+        const each = serverInstance(
+          timeFieldPrimitive as unknown as Primitive,
+          range ? options : { 'aria-label': label, ...options },
+        )
+        made.push(each)
+        const view = each.view(undefined)
+        const model = segmentFieldModel(view.state, view.options)
+        const segment = (one: FieldSegment) =>
+          one.editable
+            ? space.at('segment', attrsOf(each, 'segment', { segment: one }))
+            : `<${space.names('segment')}>${`<span ${written(attrsOf(each, 'segment', { segment: one }))}>${escape(one.text)}</span>`}</${space.names('segment')}>`
+        return {
+          each,
+          input: space.at('input', attrsOf(each, 'input'), model.segments.map(segment).join('')),
+          valueText: space.at('valueText', attrsOf(each, 'valueText'), escape(model.valueText)),
+        }
+      }
+      const popover = serverInstance(popoverPrimitive as unknown as Primitive, {})
+      made.push(popover)
+      const { disabled, ...triggerProps } = getPickerTriggerProps(instance, undefined)
+      const trigger = space.at('trigger', {
+        ...attrsOf(popover, 'trigger', { disabled }),
+        ...defined(triggerProps),
+      })
+      let control: string
+      let after = ''
+      if (range) {
+        const start = fieldOf('start')
+        const end = fieldOf('end')
+        const inputOf = (type: 'start' | 'end', one: ReturnType<typeof fieldOf>) =>
+          space.at(
+            'field',
+            { ...attrsOf(one.each, 'root'), 'data-type': type },
+            one.input,
+            `type="${type}"`,
+          ) + one.valueText
+        control = space.at(
+          'control',
+          { ...attrsOf(instance, 'control'), 'aria-label': label },
+          inputOf('start', start) +
+            space.at('separator', attrsOf(instance, 'separator'), '–') +
+            inputOf('end', end) +
+            space.at('clear', attrsOf(instance, 'clear')) +
+            trigger,
+        )
+      } else {
+        const one = fieldOf()
+        control = space.at(
+          'control',
+          attrsOf(one.each, 'root'),
+          one.input + space.at('clear', attrsOf(one.each, 'clear')) + trigger,
+        )
+        after = one.valueText
+      }
+      const [state, options] = Object.values(
+        instance.view({ read: (cell: { get(): unknown }) => cell.get() } as never),
+      ) as [never, never]
+      const optionsHtml = (views: readonly { key: string; label: string }[]) =>
+        views
+          .map((option) =>
+            generated(
+              space.at('option', attrsOf(instance, 'option', { option }), escape(option.label)),
+              option.key,
+            ),
+          )
+          .join('')
+      const list = space.at(
+        'list',
+        attrsOf(instance, 'list', {}),
+        optionsHtml(getTimePickerListView(state, options).options),
+      )
+      const columns = space.at(
+        'columns',
+        attrsOf(instance, 'columns', {}),
+        getTimePickerColumns(state, options)
+          .map((type) =>
+            generated(
+              space.at(
+                'column',
+                attrsOf(instance, 'column', { type }),
+                optionsHtml(getTimePickerColumnView(state, options, type).options),
+              ),
+              type,
+            ),
+          )
+          .join(''),
+      )
+      const preset = space.at('preset', attrsOf(instance, 'preset', { value: presetValue }), 'Noon')
+      const popupLabel = getPickerPopupProps(instance, {})['aria-label']
+      const positioner = space.at(
+        'positioner',
+        attrsOf(popover, 'positioner'),
+        space.at(
+          'popup',
+          { ...attrsOf(popover, 'popup'), 'aria-label': popupLabel },
+          list + columns + preset + space.at('close', attrsOf(popover, 'close'), 'Done'),
+        ),
+      )
+      const html = `<${root} ${authoredOf(target, own).attributes}>${control}${after}${
+        inPlace ? positioner : space.at('portal', attrsOf(popover, 'portal'), positioner)
+      }</${root}>`
       for (const each of made) each.destroy()
       return html
     },
@@ -711,5 +895,7 @@ export const pickersBuilders = (): Record<string, WebBuilder> => ({
     true,
   ),
   'week-picker': weekPicker(),
+  'time-picker': timePicker(timePickerPrimitive as unknown as Primitive, 'Time', false),
+  'time-range-picker': timePicker(timeRangePickerPrimitive as unknown as Primitive, 'Times', true),
   scheduler: scheduler(),
 })
