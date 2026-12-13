@@ -6,17 +6,21 @@ interface Held {
   href: string
 }
 
-/** A file the trigger preloads once the page is idle, with its `integrity` under `build.sri`; `as: "fetch"` for the chunk graph's file, which is data. */
+/** A file the trigger preloads once the page is idle, with its `integrity` under `build.sri`; `as: "fetch"` for the chunk graph's file, which is data and whose `fetch` checks it. */
 export interface PrefetchFile {
   url: string
   integrity?: string
   as?: "fetch"
 }
 
-/** The function the trigger defines as `globalThis[name]`; `clicks` is the `HeldClicks` the entry hands to `start`. */
+/**
+ * The function the trigger defines as `globalThis[name]`; `clicks` is the `HeldClicks` the entry hands to `start`, `graph` the
+ * trigger's read of the chunk graph, which the entry's first read takes in place of its own.
+ */
 export interface StartFunction {
   (): Promise<void>
   clicks: { stop(): Held | undefined }
+  graph?: Promise<ChunkGraph>
 }
 
 /**
@@ -26,7 +30,8 @@ export interface StartFunction {
  * bubble phase, after the app's handlers on the document and on `window` ran. After `load`, once the browser is idle and no resource
  * of the page finished in the last 500 ms, it adds a `modulepreload` for each of `prefetch` the document does not link yet, with
  * `crossOrigin`, its `integrity` and the script's nonce, and for a file `as: "fetch"` a `preload` with `crossorigin` always set, as the
- * `fetch` that reads it, unless the start began or the reader saves data (`canAutoPrefetch`'s rule):
+ * `fetch` that reads it, and no `integrity`, which Chromium ignores on it with a console warning, unless the start began or the reader
+ * saves data (`canAutoPrefetch`'s rule):
  * what the page loads after `load`, such as the content its visible tasks fetch, loads first. With
  * `graph`, the chunk graph's URL, it then reads the graph and adds one, in one task, for each chunk the names in the script's
  * `data-hamur-render` (a JSON array) reach through static and render imports, in the order `__hamur_render` links them and with the
@@ -161,7 +166,7 @@ export function startTrigger(
       if (linked.has(link.href)) return
       linked.add(link.href)
       if (crossOrigin || as) link.setAttribute("crossorigin", crossOrigin || "anonymous")
-      if (integrity) link.integrity = integrity
+      if (integrity && !as) link.integrity = integrity
       if (nonce) link.nonce = nonce
       document.head.appendChild(link)
     }
@@ -174,48 +179,47 @@ export function startTrigger(
         for (const url in listed) integrity[url] ??= listed[url]!
       } catch {}
     }
-    fetch(graph, {
+    start.graph = fetch(graph, {
       mode: "cors",
       credentials: crossOrigin === "use-credentials" ? "include" : "same-origin",
       ...(integrity[graph] ? { integrity: integrity[graph] } : {}),
-    })
-      .then((response) => (response.ok ? (response.json() as Promise<ChunkGraph>) : Promise.reject()))
-      .then(
-        (chunks: ChunkGraph) => {
-          const { keys: chunkKeys, render = {}, routes = {} } = chunks
-          const mark = graph.indexOf("?")
-          const query = mark < 0 ? "" : graph.slice(mark)
-          const path = mark < 0 ? graph : graph.slice(0, mark)
-          const folder = path.slice(0, path.lastIndexOf("/") + 1)
-          const edgesOf = (at: number): number[] => [...(chunks.imports[at] ?? []), ...(render[String(at)] ?? [])]
-          const rendered = new Set<number>()
-          const entryAt = chunkKeys.at(-1) === "entry" ? [chunkKeys.length - 1] : []
-          for (const name of [...entryAt, ...keys]) {
-            const root = typeof name === "number" ? name : Object.hasOwn(routes, name) ? routes[name] : undefined
-            if (root === undefined || rendered.has(root)) continue
-            rendered.add(root)
-            const stack: Array<[number, number]> = [[root, 0]]
-            while (stack.length) {
-              const top = stack[stack.length - 1]!
-              const [at, next] = top
-              const edges = edgesOf(at)
-              if (next < edges.length) {
-                top[1]++
-                const to = edges[next]!
-                if (to === root || rendered.has(to)) continue
-                rendered.add(to)
-                stack.push([to, 0])
-              } else {
-                stack.pop()
-                if (chunkKeys[at] === "entry") continue
-                const url = `${folder}${chunks.files[at]}.js${query}`
-                add(integrity[url] ? { url, integrity: integrity[url] } : { url })
-              }
+    }).then((response) => (response.ok ? (response.json() as Promise<ChunkGraph>) : Promise.reject()))
+    start.graph.then(
+      (chunks: ChunkGraph) => {
+        const { keys: chunkKeys, render = {}, routes = {} } = chunks
+        const mark = graph.indexOf("?")
+        const query = mark < 0 ? "" : graph.slice(mark)
+        const path = mark < 0 ? graph : graph.slice(0, mark)
+        const folder = path.slice(0, path.lastIndexOf("/") + 1)
+        const edgesOf = (at: number): number[] => [...(chunks.imports[at] ?? []), ...(render[String(at)] ?? [])]
+        const rendered = new Set<number>()
+        const entryAt = chunkKeys.at(-1) === "entry" ? [chunkKeys.length - 1] : []
+        for (const name of [...entryAt, ...keys]) {
+          const root = typeof name === "number" ? name : Object.hasOwn(routes, name) ? routes[name] : undefined
+          if (root === undefined || rendered.has(root)) continue
+          rendered.add(root)
+          const stack: Array<[number, number]> = [[root, 0]]
+          while (stack.length) {
+            const top = stack[stack.length - 1]!
+            const [at, next] = top
+            const edges = edgesOf(at)
+            if (next < edges.length) {
+              top[1]++
+              const to = edges[next]!
+              if (to === root || rendered.has(to)) continue
+              rendered.add(to)
+              stack.push([to, 0])
+            } else {
+              stack.pop()
+              if (chunkKeys[at] === "entry") continue
+              const url = `${folder}${chunks.files[at]}.js${query}`
+              add(integrity[url] ? { url, integrity: integrity[url] } : { url })
             }
           }
-        },
-        () => {},
-      )
+        }
+      },
+      () => {},
+    )
   }
   const idle = () => {
     if (typeof requestIdleCallback === "function") requestIdleCallback(preload, { timeout: 3000 })

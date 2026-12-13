@@ -2,6 +2,7 @@ import { observeLazyImport } from "../app/lazy-chunk.ts"
 import { setAssetAttributes, type CrossOrigin } from "../shared/csp.ts"
 import { appGlobal, chunkPrefix, scopedApp } from "../shared/app-id.ts"
 import { tableURL } from "./chunk-table.ts"
+import type { StartFunction } from "./start-trigger.ts"
 
 declare global {
   var __hamur_preload: ((specifier: string, withRoot?: boolean) => void) | undefined
@@ -65,7 +66,10 @@ async function readGraph(url: string, credentials: RequestCredentials): Promise<
   throw new Error(`[hamur] The chunk graph ${url} did not load: ${reason}`)
 }
 
-/** The graph, read at the first call; a failed read rejects every waiting call, and the next call reads it again, `GRAPH_ATTEMPTS` in all. */
+/**
+ * The graph, read at the first call, which takes the start trigger's read when it made one; a failed read rejects every waiting call,
+ * and the next call reads it again, `GRAPH_ATTEMPTS` in all.
+ */
 function loadGraph(): Promise<LoadedGraph> {
   if (loaded) return Promise.resolve(loaded)
   if (loading) return loading
@@ -73,7 +77,11 @@ function loadGraph(): Promise<LoadedGraph> {
   attempts++
   const { specifier, credentials } = source!
   const url = (typeof document === "undefined" ? undefined : importMap().imports[specifier]) ?? specifier
-  loading = readGraph(url, credentials).then(
+  const started =
+    attempts === 1
+      ? (globalThis as unknown as Record<string, StartFunction | undefined>)[appGlobal("_start")]?.graph
+      : undefined
+  loading = (started ? started.catch(() => readGraph(url, credentials)) : readGraph(url, credentials)).then(
     (graph) => {
       loading = undefined
       const mark = url.indexOf("?")

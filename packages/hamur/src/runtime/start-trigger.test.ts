@@ -550,6 +550,7 @@ test("at idle the graph is read and its chunks are linked in __hamur_render's or
     expect(link.integrity).toBe(link.href.endsWith("fc.js") ? "sha384-Yw==" : "")
   }
   expect(holder.__renderProbe).toBeUndefined()
+  expect((await (holder[NAME] as StartFunction).graph)?.keys).toEqual(["a", "b", "c", "d", "e", "x", "entry"])
 
   appended = []
   const { installPreload } = await import("./preload.ts")
@@ -575,7 +576,7 @@ test("the render walk links nothing without the attribute or with a null graph, 
   expect(appended.map((link) => link.href)).toEqual([graph, `${folder}fe.js`])
 })
 
-test("the graph's file is preloaded as a fetch with crossorigin, anonymous when the build sets none, and its integrity", () => {
+test("the graph's file is preloaded as a fetch with crossorigin, anonymous when the build sets none, and without the integrity Chromium ignores on it", () => {
   startTrigger(NAME, entry().url, "/docs/", null, [{ url: "/_hamur/g.json", as: "fetch", integrity: "sha384-Zw==" }])
   startTrigger(NAME, entry().url, "/docs/", null, [{ url: "/_hamur/h.json", as: "fetch" }], "use-credentials")
   load()
@@ -587,7 +588,7 @@ test("the graph's file is preloaded as a fetch with crossorigin, anonymous when 
       rel: "preload",
       as: "fetch",
       href: "http://localhost/_hamur/g.json",
-      integrity: "sha384-Zw==",
+      integrity: "",
       attributes: { crossorigin: "anonymous" },
     },
     {

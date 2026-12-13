@@ -184,6 +184,30 @@ describe("loading the chunk graph", () => {
     expect(calls).toEqual([GRAPH])
   })
 
+  test("the first read takes the start trigger's read of the graph, and reads the file itself when that one failed", async () => {
+    const links = page(["a", "b"])
+    const holder = globalThis as Record<string, unknown>
+    const { load, calls } = loader(graphOf({ page: ["b", "a"] }))
+    try {
+      holder.__hamur_start = Object.assign(() => Promise.resolve(), {
+        graph: Promise.resolve(graphOf({ page: ["a"] })),
+      })
+      installPreload(GRAPH, false, load)
+      globalThis.__hamur_preload!("#hamur-chunk/page")
+      await settle()
+      expect(calls).toEqual([])
+      expect(links()).toEqual(["/_hamur/a.js"])
+      holder.__hamur_start = Object.assign(() => Promise.resolve(), { graph: Promise.reject(new Error("no")) })
+      installPreload(GRAPH, false, load)
+      globalThis.__hamur_preload!("#hamur-chunk/page")
+      await settle()
+      await settle()
+      expect(calls).toEqual([GRAPH])
+    } finally {
+      delete holder.__hamur_start
+    }
+  })
+
   test("the specifiers asked before the graph is there are kept and walked in order when it is", async () => {
     const links = page(["a", "b", "c", "x"])
     installPreload(GRAPH, false, loader(graphOf({ one: ["b", "a"], two: ["c", "a"], x: [] })).load)
