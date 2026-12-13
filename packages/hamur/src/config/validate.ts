@@ -1,42 +1,24 @@
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { suggest } from "../shared/suggest.ts"
 import type { HamurHooks } from "../build/context.ts"
-import type { HamurConfig, StorageMount } from "./types.ts"
+import type { HamurConfig, RouteRuleKey, StorageMount } from "./types.ts"
 import { importName } from "./imports.ts"
-import { realmProblem } from "../server/crypto/basic-auth.ts"
-import { ipRestrictionPlan, type IPRestrictionOptions } from "../server/ip-restriction.ts"
-import { rateLimitProblems } from "../server/rate-limit.ts"
+import { corsRuleProblems, ROUTE_RULE_CHECKS } from "./route-rule-checks.ts"
 import { corsPlan, looseOriginWarning, type CorsOptions } from "../server/cors.ts"
-import { isTimeout } from "../server/deadline.ts"
 import { BUILTIN_CACHE_PROFILES, PROFILE_NAME } from "../server/cache-profile.ts"
-import { cacheTagProblem } from "../server/cache-tag.ts"
-import { cookieVaryConflict, isCacheBase, isCookieAllowList, isQueryAllowList } from "../server/cache-key.ts"
 import { isRedisUrl } from "../server/storage/resp.ts"
 import { DRIVER_FUNCTIONS, isStorageMount, mountLayers } from "../storage/built-in.ts"
 import { isEnvRef } from "../shared/env-ref.ts"
 import {
   cachesAnswers,
   cookieKeyConflicts,
-  patternParams,
   routeRuleKeyProblem,
-  splitRuleKey,
-  targetParams,
   WHEN_KEYS,
   type RouteRule,
   type RouteRuleTable,
 } from "../shared/route-rules.ts"
 import { THEME_NAMES } from "../markdown/highlight/themes.ts"
-import {
-  checkBoolean,
-  HEADER_NAME,
-  isInteger,
-  isObject,
-  isOrigin,
-  isRemovedSecret,
-  isSecretOption,
-  originOf,
-  show,
-} from "./checks.ts"
+import { checkBoolean, HEADER_NAME, isInteger, isObject, isRemovedSecret, show } from "./checks.ts"
 import {
   APP_CONFIG,
   AWS_LAMBDA_CONFIG,
@@ -59,6 +41,7 @@ import {
   PRERENDER_CONFIG,
   PUBSUB_KEYS,
   REACT_CONFIG,
+  ROUTE_RULE_KEYS,
   SERVER_CONFIG,
   SERVICE_WORKER_CONFIG,
   SKEW_PROTECTION_CONFIG,
@@ -279,8 +262,6 @@ function siteProblems(config: HamurConfig): string[] {
   closedSectionProblems("site", SITE_CONFIG, config.site, config as Record<string, unknown>, problems)
   return problems
 }
-
-const REDIRECT_STATUS = [301, 302, 303, 307, 308]
 
 /** The keys `parseMarkdown` and the build read; later keys are checked by the items that build them. */
 function markdownProblems(value: unknown, config: HamurConfig, problems: string[]): void {
@@ -719,34 +700,6 @@ function captureNames(when: unknown): string[] {
   )
 }
 
-/** Each `:name` a `redirect`, `rewrite` or `proxy` target uses that neither the key nor a capture of the entry defines. */
-function targetParamProblems(key: string, rule: Record<string, unknown>, captures: string[]): string[] {
-  const defined = new Set([...patternParams(splitRuleKey(key).pattern), ...captures])
-  const problems: string[] = []
-  for (const name of ["redirect", "rewrite", "proxy"]) {
-    const value = rule[name]
-    const to =
-      typeof value === "string" ? value : isObject(value) && typeof value.to === "string" ? value.to : undefined
-    if (to === undefined) continue
-    if (
-      name !== "rewrite" &&
-      /^(?:[A-Za-z][A-Za-z\d+.-]*:|[\\/]{2})/.test(to) &&
-      /[/=]:[A-Za-z_]/.test(to) &&
-      !/^(?:[A-Za-z][A-Za-z\d+.-]*:)?\/\/[^/\\?#:@*]/.test(to)
-    ) {
-      problems.push(
-        `routeRules[${JSON.stringify(key)}].${name} target ${JSON.stringify(to)} must be scheme://host with the host written out, as in https://example.com/x`,
-      )
-      continue
-    }
-    for (const param of new Set(targetParams(to))) {
-      if (!defined.has(param))
-        problems.push(`routeRules[${JSON.stringify(key)}].${name} uses :${param}, which the key does not define`)
-    }
-  }
-  return problems
-}
-
 const CONDITION_TYPES = ["header", "cookie", "query", "host"]
 /** Even a list's fallback entry is conditional, so a client could pick the entry that leaves these out. */
 const LIST_REFUSED = ["basicAuth", "ipRestriction", "rateLimit", "cors"]
@@ -798,146 +751,17 @@ function ruleProblems(
   profiles: readonly string[] = Object.keys(BUILTIN_CACHE_PROFILES),
   pagesFolder = "app/pages",
 ): string[] {
-  const problems: string[] = targetParamProblems(pattern, rule, captures)
-  const unknownProfile = (at: string, name: unknown) => {
-    if (typeof name === "string" && !profiles.includes(name))
-      problems.push(`routeRules[${JSON.stringify(pattern)}]${at}: unknown profile ${JSON.stringify(name)}`)
+  const at = `routeRules[${JSON.stringify(pattern)}]`
+  const problems: string[] = []
+  const scope = { pattern, rule, captures, profiles, maxRequestBodySize }
+  for (const name of Object.keys(ROUTE_RULE_KEYS) as Array<keyof typeof ROUTE_RULE_KEYS>) {
+    const value = rule[name]
+    if (value === undefined) continue
+    ROUTE_RULE_KEYS[name].check?.(value, `${at}.${name}`, problems, scope)
+    ROUTE_RULE_CHECKS[name]?.(value, `${at}.${name}`, problems, scope)
   }
-  unknownProfile(".cache", rule.cache)
-  unknownProfile(".swr", rule.swr)
-  if (
-    rule.isr !== undefined &&
-    typeof rule.isr !== "boolean" &&
-    !(typeof rule.isr === "number" && Number.isFinite(rule.isr) && rule.isr > 0)
-  ) {
-    problems.push(
-      `routeRules[${JSON.stringify(pattern)}].isr must be a positive number of seconds, true or false (got ${show(rule.isr)})`,
-    )
-  } else if (rule.isr !== undefined && rule.isr !== false) {
-    const { cache } = rule
-    const lifetime =
-      rule.swr !== undefined && rule.swr !== false
-        ? "swr"
-        : typeof cache === "string"
-          ? "cache"
-          : isObject(cache) && cache.maxAge !== undefined
-            ? "cache.maxAge"
-            : isObject(cache) && cache.profile !== undefined
-              ? "cache.profile"
-              : undefined
-    if (lifetime)
-      problems.push(`routeRules[${JSON.stringify(pattern)}] sets isr and ${lifetime}; isr already caches these paths`)
-  }
-  if (isObject(rule.cache) && rule.cache.profile !== undefined) {
-    if (typeof rule.cache.profile !== "string")
-      problems.push(
-        `routeRules[${JSON.stringify(pattern)}].cache.profile must be a profile name (got ${show(rule.cache.profile)})`,
-      )
-    else unknownProfile(".cache.profile", rule.cache.profile)
-  }
-  const maxResolveTime = isObject(rule.cache) ? rule.cache.maxResolveTime : undefined
-  if (maxResolveTime !== undefined && !(typeof maxResolveTime === "number" && maxResolveTime >= 0)) {
-    problems.push(
-      `routeRules[${JSON.stringify(pattern)}].cache.maxResolveTime must be a number of seconds, 0 or Infinity (got ${show(maxResolveTime)})`,
-    )
-  }
-  const staleIfError = isObject(rule.cache) ? rule.cache.staleIfError : undefined
-  if (
-    staleIfError !== undefined &&
-    !(typeof staleIfError === "number" && Number.isFinite(staleIfError) && staleIfError >= 0)
-  ) {
-    problems.push(
-      `routeRules[${JSON.stringify(pattern)}].cache.staleIfError must be a non-negative number of seconds (got ${show(staleIfError)})`,
-    )
-  }
-  const maxEntrySize = isObject(rule.cache) ? rule.cache.maxEntrySize : undefined
-  if (
-    maxEntrySize !== undefined &&
-    !(typeof maxEntrySize === "number" && Number.isSafeInteger(maxEntrySize) && maxEntrySize > 0)
-  ) {
-    problems.push(
-      `routeRules[${JSON.stringify(pattern)}].cache.maxEntrySize must be a positive integer of bytes (got ${show(maxEntrySize)})`,
-    )
-  }
-  checkBoolean(
-    `routeRules[${JSON.stringify(pattern)}].cache.streamFill`,
-    isObject(rule.cache) ? rule.cache.streamFill : undefined,
-    problems,
-  )
-  const statusHeader = isObject(rule.cache) ? rule.cache.statusHeader : undefined
-  if (
-    statusHeader !== undefined &&
-    typeof statusHeader !== "boolean" &&
-    !(typeof statusHeader === "string" && HEADER_NAME.test(statusHeader))
-  ) {
-    problems.push(
-      `routeRules[${JSON.stringify(pattern)}].cache.statusHeader must be true, false or a header name (got ${show(statusHeader)})`,
-    )
-  }
-  const at = `routeRules[${JSON.stringify(pattern)}].cache`
-  const { allowQuery, allowCookies, varies } = isObject(rule.cache) ? rule.cache : ({} as Record<string, unknown>)
-  const base = isObject(rule.cache) ? rule.cache.base : undefined
-  if (base !== undefined && !isCacheBase(base))
-    problems.push(`${at}.base must be a mount name or a non-empty array of distinct mount names (got ${show(base)})`)
-  if (allowQuery !== undefined && !isQueryAllowList(allowQuery))
-    problems.push(`${at}.allowQuery must be true or an array of query names`)
-  if (allowCookies !== undefined && !isCookieAllowList(allowCookies))
-    problems.push(`${at}.allowCookies must be an array of cookie names`)
-  else if (cookieVaryConflict(allowCookies, varies))
-    problems.push(`${at}: allowCookies and varies: ["cookie"] cannot be set together`)
-  const tags = isObject(rule.cache) ? rule.cache.tags : undefined
-  if (tags !== undefined && !Array.isArray(tags))
-    problems.push(`routeRules[${JSON.stringify(pattern)}].cache.tags must be an array of tags (got ${show(tags)})`)
-  else if (Array.isArray(tags)) {
-    for (const tag of tags) {
-      const problem = cacheTagProblem(tag, false)
-      if (problem) problems.push(`routeRules[${JSON.stringify(pattern)}].cache.tags: ${problem}`)
-    }
-  }
-  if (rule.basicAuth !== undefined && rule.basicAuth !== false)
-    problems.push(...basicAuthProblems(pattern, rule.basicAuth))
-  if (rule.rateLimit !== undefined && rule.rateLimit !== false)
-    problems.push(...rateLimitRuleProblems(pattern, rule.rateLimit))
-  if (rule.ipRestriction !== undefined && rule.ipRestriction !== false)
-    problems.push(...ipRestrictionRuleProblems(pattern, rule.ipRestriction))
-  problems.push(...requestLimitProblems(pattern, rule, maxRequestBodySize))
-  if (rule.cors !== undefined) problems.push(...corsRuleProblems(pattern, rule.cors))
-  if (rule.originCheck !== undefined) problems.push(...originCheckRuleProblems(pattern, rule.originCheck))
-  problems.push(...appRuleProblems(pattern, rule, pagesFolder))
-  if (rule.speculation !== undefined && rule.speculation !== false)
-    problems.push(`routeRules[${JSON.stringify(pattern)}].speculation must be false (got ${show(rule.speculation)})`)
-  checkBoolean(`routeRules[${JSON.stringify(pattern)}].stream`, rule.stream, problems)
-  if (rule.prerender !== undefined && typeof rule.prerender !== "boolean" && rule.prerender !== "shell")
-    problems.push(
-      `routeRules[${JSON.stringify(pattern)}].prerender must be true, false or "shell" (got ${show(rule.prerender)})`,
-    )
-  checkBoolean(`routeRules[${JSON.stringify(pattern)}].ensureStatic`, rule.ensureStatic, problems)
-  if (rule.function !== undefined) problems.push(...functionRuleProblems(pattern, rule.function))
-  if (rule.scripts !== undefined && rule.scripts !== false)
-    problems.push(`routeRules[${JSON.stringify(pattern)}].scripts must be false (got ${show(rule.scripts)})`)
-  if (rule.ssr !== undefined && typeof rule.ssr !== "boolean" && rule.ssr !== "data-only")
-    problems.push(
-      `routeRules[${JSON.stringify(pattern)}].ssr must be true, false or "data-only" (got ${show(rule.ssr)})`,
-    )
-  if (rule.rewrite !== undefined && typeof rule.rewrite !== "string")
-    problems.push(
-      `routeRules[${JSON.stringify(pattern)}].rewrite must be an app path string (got ${show(rule.rewrite)})`,
-    )
-  if (rule.redirect === undefined) return problems
-  const { redirect } = rule
-  if (isObject(redirect) && Object.hasOwn(redirect, "permanent")) {
-    problems.push(`routeRules[${JSON.stringify(pattern)}].redirect has no key "permanent"; write status: 308`)
-    return problems
-  }
-  const valid =
-    typeof redirect === "string" ||
-    (isObject(redirect) &&
-      typeof redirect.to === "string" &&
-      (redirect.status === undefined || REDIRECT_STATUS.includes(redirect.status as number)))
-  if (!valid)
-    problems.push(
-      `routeRules[${JSON.stringify(pattern)}].redirect must be a string or { to: string, status?: ${REDIRECT_STATUS.join(" | ")} } (got ${show(redirect)})`,
-    )
+  if ("appMiddleware" in rule)
+    problems.push(`${at}.appMiddleware was removed; put the middleware in ${folderConfigOf(pattern, pagesFolder)}`)
   return problems
 }
 
@@ -965,17 +789,6 @@ function folderConfigOf(pattern: string, pagesFolder: string): string {
     segments.push(segment.replace(/^:(\w+)$/, "[$1]"))
   }
   return [pagesFolder, ...segments, "_meta.ts"].join("/")
-}
-
-function appRuleProblems(pattern: string, rule: Record<string, unknown>, pagesFolder: string): string[] {
-  const at = `routeRules[${JSON.stringify(pattern)}]`
-  const problems: string[] = []
-  const { appLayout } = rule
-  if (appLayout !== undefined && appLayout !== false && !isName(appLayout))
-    problems.push(`${at}.appLayout must be a layout name or false (got ${show(appLayout)})`)
-  if ("appMiddleware" in rule)
-    problems.push(`${at}.appMiddleware was removed; put the middleware in ${folderConfigOf(pattern, pagesFolder)}`)
-  return problems
 }
 
 /**
@@ -1020,132 +833,6 @@ export function appRuleNameProblems(rules: RouteRuleTable, layouts: string[]): s
   return problems
 }
 
-function originCheckRuleProblems(pattern: string, originCheck: unknown): string[] {
-  const at = `routeRules[${JSON.stringify(pattern)}].originCheck`
-  if (
-    !isObject(originCheck) ||
-    !Array.isArray(originCheck.allow) ||
-    Object.keys(originCheck).some((key) => key !== "allow")
-  )
-    return [`${at} must be { allow: string[] } (got ${show(originCheck)})`]
-  return originCheck.allow
-    .filter((entry) => !isOrigin(entry))
-    .map((entry) => `${at}.allow entry ${show(entry)} must be an origin such as ${JSON.stringify(originOf(entry))}`)
-}
-
-function basicAuthProblems(pattern: string, basicAuth: unknown): string[] {
-  const at = `routeRules[${JSON.stringify(pattern)}].basicAuth`
-  const shape = `${at} must be false or { username: string, password: string | env("NAME"), realm?: string } (got ${show(basicAuth)})`
-  if (!isObject(basicAuth)) return [shape]
-  const { username, password, realm } = basicAuth
-  const valid = typeof username === "string" && username !== "" && isSecretOption(password)
-  const keys = Object.keys(basicAuth).every((key) => ["username", "password", "realm"].includes(key))
-  if (!valid || !keys) return [shape]
-  const problem = realm === undefined ? undefined : realmProblem(realm)
-  return [
-    ...(problem ? [`${at}.realm ${problem}`] : []),
-    ...(username.includes(":") ? [`${at}.username must not contain ":"`] : []),
-  ]
-}
-
-function rateLimitRuleProblems(pattern: string, rateLimit: unknown): string[] {
-  const at = `routeRules[${JSON.stringify(pattern)}].rateLimit`
-  if (!isObject(rateLimit) || !Object.keys(rateLimit).every((key) => ["limit", "window", "key"].includes(key))) {
-    return [
-      `${at} must be false or { limit: number, window: number, key?: "ip" | "fingerprint" } (got ${show(rateLimit)})`,
-    ]
-  }
-  return [
-    ...rateLimitProblems(rateLimit).map(
-      ([field, problem]) => `${at}.${field} ${problem} (got ${show(rateLimit[field])})`,
-    ),
-    ...(rateLimit.key === undefined || rateLimit.key === "ip" || rateLimit.key === "fingerprint"
-      ? []
-      : [`${at}.key must be "ip" or "fingerprint" (got ${show(rateLimit.key)})`]),
-  ]
-}
-
-/** The step's checks at load, each message under the rule's path. */
-function ipRestrictionRuleProblems(pattern: string, ipRestriction: unknown): string[] {
-  const at = `routeRules[${JSON.stringify(pattern)}]`
-  if (!isObject(ipRestriction) || !Object.keys(ipRestriction).every((key) => key === "allow" || key === "deny")) {
-    return [`${at}.ipRestriction must be false or { allow?: string[], deny?: string[] } (got ${show(ipRestriction)})`]
-  }
-  try {
-    ipRestrictionPlan(ipRestriction as IPRestrictionOptions)
-    return []
-  } catch (error) {
-    return [`${at}.${(error as Error).message}`]
-  }
-}
-
-/** A rule's `cors` passes the same checks as `handleCors`, at load instead of on each request. */
-function corsRuleProblems(pattern: string, cors: unknown): string[] {
-  const at = `routeRules[${JSON.stringify(pattern)}].cors`
-  if (typeof cors === "boolean") return []
-  if (!isObject(cors)) return [`${at} must be a boolean or CORS options (got ${show(cors)})`]
-  if (typeof cors.origin === "function")
-    return [`${at}.origin cannot be a function in a route rule; list origins or RegExps`]
-  try {
-    corsPlan(cors as CorsOptions)
-    return []
-  } catch (error) {
-    return [`${at}: ${(error as Error).message.replace(/^handleCors: /, "")}`]
-  }
-}
-
-const FUNCTION_KEYS = ["maxDuration", "memory", "regions", "runtime"]
-
-/** The `function` rule is an object of `maxDuration`, `memory` and `regions`, at least one. */
-function functionRuleProblems(pattern: string, value: unknown): string[] {
-  const at = `routeRules[${JSON.stringify(pattern)}].function`
-  if (!isObject(value) || Array.isArray(value) || Object.keys(value).length === 0)
-    return [
-      `${at} must be { maxDuration?: number | "max", memory?: number, regions?: string[], runtime?: "edge" } with at least one key (got ${show(value)})`,
-    ]
-  const problems = Object.keys(value)
-    .filter((key) => !FUNCTION_KEYS.includes(key))
-    .map((key) => `${at} has no key ${JSON.stringify(key)}; use maxDuration, memory, regions or runtime`)
-  const { maxDuration, memory, regions, runtime } = value
-  if (runtime !== undefined && runtime !== "edge") problems.push(`${at}.runtime must be "edge" (got ${show(runtime)})`)
-  else if (runtime === "edge" && (maxDuration !== undefined || memory !== undefined))
-    problems.push(`${at} with runtime "edge" takes regions only; the Edge runtime has no maxDuration or memory setting`)
-  if (maxDuration !== undefined && maxDuration !== "max" && !(isInteger(maxDuration) && maxDuration >= 1))
-    problems.push(`${at}.maxDuration must be a positive integer of seconds or "max" (got ${show(maxDuration)})`)
-  if (memory !== undefined && !(isInteger(memory) && memory >= 1))
-    problems.push(`${at}.memory must be a positive integer of megabytes (got ${show(memory)})`)
-  if (
-    regions !== undefined &&
-    !(
-      Array.isArray(regions) &&
-      regions.length > 0 &&
-      regions.every((region) => typeof region === "string" && region !== "")
-    )
-  )
-    problems.push(`${at}.regions must be a non-empty array of region names (got ${show(regions)})`)
-  return problems
-}
-
-/** `bodyLimit` bytes up to the platform's cap, `timeout` seconds. */
-function requestLimitProblems(pattern: string, rule: Record<string, unknown>, cap: unknown): string[] {
-  const problems: string[] = []
-  const { bodyLimit, timeout } = rule
-  if (bodyLimit !== undefined && !(isInteger(bodyLimit) && bodyLimit >= 1)) {
-    problems.push(
-      `routeRules[${JSON.stringify(pattern)}].bodyLimit must be an integer of bytes from 1 to server.maxRequestBodySize (got ${show(bodyLimit)})`,
-    )
-  } else if (isInteger(bodyLimit) && isInteger(cap) && bodyLimit > cap) {
-    problems.push(
-      `Route rule ${JSON.stringify(pattern)} bodyLimit ${bodyLimit} is above server.maxRequestBodySize ${cap}; the platform refuses the body first`,
-    )
-  }
-  if (timeout !== undefined && !isTimeout(timeout))
-    problems.push(
-      `routeRules[${JSON.stringify(pattern)}].timeout must be a number of seconds above 0 and at most 86400 (got ${show(timeout)})`,
-    )
-  return problems
-}
-
 /** `/docs`, `docs` and `docs/` all become `/docs/`; the empty string becomes `/`. */
 export function normalizePath(value: string): string {
   const trimmed = value.replace(/^\/+|\/+$/g, "")
@@ -1170,6 +857,49 @@ export function unknownKeyWarnings(userKeys: Iterable<string>, moduleKeys: Itera
     warnings.push(diagnostic("HAMUR_W0196", `Unknown config key "${key}"${hint ? ` (did you mean "${hint}"?)` : ""}`))
   }
   return warnings
+}
+
+/** The top-level keys of a route rule no module may declare: Hamur's, a list entry's `when` and the removed `appMiddleware`. */
+export const RESERVED_RULE_KEYS: readonly string[] = [...Object.keys(ROUTE_RULE_KEYS), "when", "appMiddleware"]
+
+/** Each rule of `rules` with the path its messages start with, an entry of a list as `routeRules["/x"][1]`. */
+interface ListedRule {
+  at: string
+  rule: Record<string, unknown>
+  entry: boolean
+}
+
+function listedRules(rules: unknown): ListedRule[] {
+  if (!isObject(rules)) return []
+  return Object.entries(rules).flatMap(([pattern, value]): ListedRule[] => {
+    const at = `routeRules[${JSON.stringify(pattern)}]`
+    if (Array.isArray(value))
+      return value.flatMap((rule, index) => (isObject(rule) ? [{ at: `${at}[${index}]`, rule, entry: true }] : []))
+    return isObject(value) ? [{ at, rule: value, entry: false }] : []
+  })
+}
+
+/** The problems the module rule keys' rows find in `rules`, each key checked by the row of the module that owns it. */
+export function moduleRuleProblems(rules: unknown, rows: ReadonlyMap<string, RouteRuleKey>): string[] {
+  const problems: string[] = []
+  for (const { at, rule } of listedRules(rules))
+    for (const [name, value] of Object.entries(rule))
+      if (value !== undefined) rows.get(name)?.check?.(value, `${at}.${name}`, problems)
+  return problems
+}
+
+/** One line per rule key that is neither Hamur's nor a module rule key, for a warning. */
+export function unknownRuleKeyLines(rules: unknown, moduleKeys: Iterable<string>): string[] {
+  const known = [...Object.keys(ROUTE_RULE_KEYS), ...moduleKeys]
+  const lines: string[] = []
+  for (const { at, rule, entry } of listedRules(rules)) {
+    for (const name of Object.keys(rule)) {
+      if (known.includes(name) || name === "appMiddleware" || (entry && name === "when")) continue
+      const hint = suggest(name, known)
+      lines.push(`Unknown route rule key "${name}" in ${at}${hint ? ` (did you mean "${hint}"?)` : ""}`)
+    }
+  }
+  return lines
 }
 
 /** Lines that do not stop a load: a key that was removed, an unknown experimental key. */
@@ -1230,7 +960,8 @@ export function routeRuleWarnings(rules: unknown): string[] {
       if (!isObject(rule)) continue
       const buffered = streamRuleWarning(pattern, rule)
       if (buffered) warnings.push(diagnostic("HAMUR_W0194", buffered))
-      if (!isObject(rule.cors) || corsRuleProblems(pattern, rule.cors).length) continue
+      if (!isObject(rule.cors) || corsRuleProblems(`routeRules[${JSON.stringify(pattern)}].cors`, rule.cors).length)
+        continue
       for (const loose of corsPlan(rule.cors as CorsOptions).loose)
         warnings.push(
           diagnostic("HAMUR_W2005", `routeRules[${JSON.stringify(pattern)}].cors: ${looseOriginWarning(loose)}`),

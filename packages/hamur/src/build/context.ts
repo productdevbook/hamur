@@ -1,10 +1,16 @@
-import { isAbsolute, join, relative } from "node:path"
+import { basename, isAbsolute, join, relative } from "node:path"
 import { adapterLabel, loadAdapter, loadIslandLibraries } from "../adapter/load.ts"
 import type { Adapter } from "../adapter/types.ts"
 import type { ManifestRoute } from "../app/route-manifest.ts"
 import { loadConfig, type ConfigFlags } from "../config/load.ts"
 import type { HamurConfig, ResolvedConfig } from "../config/types.ts"
-import { mountShapeProblems, unknownHookWarnings, unknownKeyWarnings } from "../config/validate.ts"
+import {
+  moduleRuleProblems,
+  mountShapeProblems,
+  unknownHookWarnings,
+  unknownKeyWarnings,
+  unknownRuleKeyLines,
+} from "../config/validate.ts"
 import { ConfigError } from "../config/errors.ts"
 import { createHooks, hookCount, type HookWrap, type Hooks } from "../hooks/index.ts"
 import { createHookStats } from "../dev/hook-stats.ts"
@@ -30,7 +36,7 @@ import {
   writeTemplates,
 } from "../kit/kit.ts"
 import { addConfigPublicAssets } from "../kit/assets.ts"
-import { installModules, modulePackages } from "../kit/module.ts"
+import { installModules, moduleRuleKeys, modulePackages } from "../kit/module.ts"
 import { doorOf, doorRoots, handlerRouteRecords } from "./functions.ts"
 import { checkServerRoutes, type ServerRouteRecord } from "../scan/server.ts"
 import type {
@@ -84,7 +90,13 @@ import { loadEnv, type EnvState } from "./env.ts"
 import { registerVirtualModules } from "./register-modules.ts"
 import { checkServerOnlyPages, checkServerOnlyRules, prepareServerOnlyPages } from "./server-only-pages.ts"
 import { checkMarkdownPages, checkMdxPages } from "../scan/markdown-pages.ts"
-import { checkIslandPages, checkIslandRules, islandLibraryNames, scanIslandFiles } from "./islands.ts"
+import {
+  checkIslandPages,
+  checkIslandRules,
+  islandLibraryNames,
+  scanIslandFiles,
+  scanNotFoundHydrate,
+} from "./islands.ts"
 import type { IslandEntry } from "../scan/islands.ts"
 import { typegen } from "./typegen.ts"
 import { createVfs, unlistedGenerator, type Vfs, type VirtualModule } from "./vfs.ts"
@@ -232,6 +244,8 @@ export interface HamurContext {
   appRoot?: string
   /** `app/pages/_not-found.<ext>`, which answers a URL no page matches. */
   notFound?: string
+  /** The literal `meta.hydrate` of `notFound`. */
+  notFoundHydrate?: "full" | "islands"
   /** `app/components/**\/<Name>.server.<ext>`; absent or empty when the adapter has no `serverComponent`. */
   serverComponents?: ComponentEntry[]
   /** `app/components/**\/<Name>.client.<ext>`; absent or empty when the adapter has no `clientComponent`. */
@@ -425,6 +439,7 @@ async function scanAgain(hamur: HamurContext) {
   await checkRemovedMiddlewareNames(options)
   const appRoot = await scanLayeredAppRoot(options, adapter.extensions)
   const notFound = await scanLayeredRootNotFound(options, adapter.extensions)
+  const notFoundHydrate = await scanNotFoundHydrate(notFound, adapter, options)
   const serverComponents = await scanServerComponentFiles(options, adapter)
   const clientComponents = await scanClientComponentFiles(options, adapter, serverComponents)
   const serverIslands = await scanServerIslandFiles(options, adapter)
@@ -443,6 +458,7 @@ async function scanAgain(hamur: HamurContext) {
     documents,
     appRoot,
     notFound,
+    notFoundHydrate,
     serverComponents,
     clientComponents,
     serverIslands,
@@ -650,6 +666,15 @@ export async function createContext(options: CreateContextOptions = {}): Promise
     await hooks.callHook("modules:done")
     checkHighlightLanguages(hamur)
     for (const warning of unknownKeyWarnings(userKeys, moduleKeys)) buildLogger("hamur").warn(warning)
+    const ruleKeys = moduleRuleKeys(hamur)
+    const ruleProblems = moduleRuleProblems(hamur.options.routeRules, ruleKeys)
+    if (ruleProblems.length)
+      throw new ConfigError(
+        "HAMUR_E0018",
+        `Invalid config (${resolved.configFile ? basename(resolved.configFile) : "overrides"}):\n${ruleProblems.map((line) => `  ${line}`).join("\n")}`,
+      )
+    for (const line of unknownRuleKeyLines(hamur.options.routeRules, ruleKeys.keys()))
+      buildLogger("hamur").warn(diagnostic("HAMUR_W0259", line))
 
     const pageCounts: TraceArgs = {}
     const { params, routes } = await trace.step(
@@ -670,7 +695,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
       pageCounts,
     )
     const layoutCounts: TraceArgs = {}
-    const { layouts, documents, appRoot, notFound } = await trace.step(
+    const { layouts, documents, appRoot, notFound, notFoundHydrate } = await trace.step(
       "scan/layouts",
       async () => {
         const layouts = await scanLayeredLayouts(resolved, adapter.extensions)
@@ -679,8 +704,9 @@ export async function createContext(options: CreateContextOptions = {}): Promise
         await checkRemovedMiddlewareNames(resolved)
         const appRoot = await scanLayeredAppRoot(resolved, adapter.extensions)
         const notFound = await scanLayeredRootNotFound(resolved, adapter.extensions)
+        const notFoundHydrate = await scanNotFoundHydrate(notFound, adapter, resolved)
         layoutCounts.layouts = layouts.length
-        return { layouts, documents, appRoot, notFound }
+        return { layouts, documents, appRoot, notFound, notFoundHydrate }
       },
       layoutCounts,
     )
@@ -736,6 +762,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
       documents,
       appRoot,
       notFound,
+      notFoundHydrate,
       serverComponents,
       clientComponents,
       serverIslands,

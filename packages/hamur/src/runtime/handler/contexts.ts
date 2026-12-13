@@ -60,7 +60,15 @@ import { loadFileOf, loaderChain, loadersOf, type LoadersContext } from "./loade
 import type { ServerFunctionContext } from "./server-function.ts"
 import type { CacheContext, InvalidateContext } from "./cache.ts"
 import type { FormContext } from "./form.ts"
-import { answersPage, findRoute, functionIdOf, matchRoute, routeOf, type MatchContext } from "./match.ts"
+import {
+  answersPage,
+  findRoute,
+  functionIdOf,
+  matchRoute,
+  routeOf,
+  serverPrefixesOf,
+  type MatchContext,
+} from "./match.ts"
 import { ruleHeaders, withHeaders, type Platform, type ResponseContext } from "./response.ts"
 import {
   notFailedByRedirect,
@@ -609,6 +617,10 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     baseURL,
     serverRouter,
     serverFunctions,
+    serverPrefixes: serverPrefixesOf(
+      serverRoutes.map((route) => route.path),
+      routes,
+    ),
   }
 
   if (makeClientReports && (server.clientReports || csp?.report) && !prerenderServer) {

@@ -54,6 +54,8 @@ import type {
   VercelRuntime,
 } from "./types.ts"
 import type { CONFIG_KEYS } from "./validate.ts"
+import type { HamurModule } from "../kit/module.ts"
+import type { getRouteRules } from "../server/route-rules.ts"
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 type Expect<T extends true> = T
@@ -339,3 +341,27 @@ declare module "./types.ts" {
     appId: string
   }
 }
+
+declare module "hamur" {
+  interface HamurModuleRouteRules {
+    audit: boolean
+  }
+}
+
+// @ts-expect-error a rule key neither Hamur nor a module declares
+export const misspelledRule: HamurConfig = { routeRules: { "/x": { cach: 1 } } }
+
+export const moduleRule: HamurConfig = { routeRules: { "/admin/**": { audit: true } } }
+
+// @ts-expect-error not the value type the module declares
+export const wrongModuleRule: HamurConfig = { routeRules: { "/x": { audit: "yes" } } }
+
+export const ruleKeyRows: HamurModule = {
+  routeRuleKeys: {
+    audit: {},
+    // @ts-expect-error a name HamurModuleRouteRules lacks
+    audti: {},
+  },
+}
+
+export type ModuleRuleRead = Expect<Equal<ReturnType<typeof getRouteRules>["audit"], boolean | undefined>>

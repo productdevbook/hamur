@@ -9,6 +9,7 @@ import pkg from "../../package.json" with { type: "json" }
 import { build as buildCommand } from "../cli/commands/build.ts"
 import { info as infoCommand } from "../cli/commands/info.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { matchRouteRules } from "../shared/route-rules.ts"
 
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -748,4 +749,160 @@ test("a module without a schema gets the merged options unchanged", async () => 
   )
   await createContext({ rootDir: root })
   expect(log()).toEqual([{ x: "a" }])
+})
+
+const auditModule = (name: string) => `import { defineModule } from "hamur/kit";
+export default defineModule({
+  meta: { name: ${JSON.stringify(name)} },
+  routeRuleKeys: {
+    audit: {
+      check(value, path, problems) {
+        if (typeof value !== "boolean") problems.push(path + " must be a boolean (got " + JSON.stringify(value) + ")");
+      },
+    },
+  },
+  setup() {
+    (globalThis.__hamurModuleLog ??= []).push(${JSON.stringify(name)});
+  },
+});`
+
+const ruleKeyWarnings = (warn: { mock: { calls: unknown[][] } }) =>
+  warn.mock.calls.map((call) => call.join(" ")).filter((line) => line.includes("HAMUR_W0259"))
+
+test("a module's routeRuleKeys row checks its key in the config's routeRules and fails the build with the config's error", async () => {
+  const { root } = await app(
+    { "modules/audit.ts": auditModule("audit") },
+    `import audit from "./modules/audit.ts";
+export default { framework: "fake", modules: [audit], routeRules: { "/x": { audit: "yes" }, "/ok": { audit: true } } };`,
+  )
+  await expect(createContext({ rootDir: root })).rejects.toThrow(
+    diagnostic(
+      "HAMUR_E0018",
+      'Invalid config (hamur.config.ts):\n  routeRules["/x"].audit must be a boolean (got "yes")',
+    ),
+  )
+})
+
+test("an unknown route rule key warns with the closest Hamur or module key, and a key no module declares is kept", async () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {})
+  try {
+    const known = await app(
+      { "modules/audit.ts": auditModule("audit") },
+      `import audit from "./modules/audit.ts";
+export default {
+  framework: "fake",
+  modules: [audit],
+  routeRules: { "/x": { audti: true }, "/l": [{ when: { has: [{ type: "header", key: "x-a" }] }, noindex: true }, { cach: 1 }] },
+};`,
+    )
+    await createContext({ rootDir: known.root })
+    expect(ruleKeyWarnings(warn)).toEqual([
+      "[hamur] " +
+        diagnostic("HAMUR_W0259", 'Unknown route rule key "audti" in routeRules["/x"] (did you mean "audit"?)'),
+      "[hamur] " +
+        diagnostic("HAMUR_W0259", 'Unknown route rule key "cach" in routeRules["/l"][1] (did you mean "cache"?)'),
+    ])
+    warn.mockClear()
+    const bare = await app({}, `export default { framework: "fake", routeRules: { "/x": { audit: true } } };`)
+    const hamur = await createContext({ rootDir: bare.root })
+    expect(ruleKeyWarnings(warn)).toEqual([
+      "[hamur] " + diagnostic("HAMUR_W0259", 'Unknown route rule key "audit" in routeRules["/x"]'),
+    ])
+    expect(matchRouteRules(hamur.routeRules, { path: "/x" }).rule).toEqual({ audit: true })
+  } finally {
+    warn.mockRestore()
+  }
+})
+
+test("addRouteRules in the setup of a module installed before the owner is checked by the owner's row", async () => {
+  const adds = (rules: string) => `import { addRouteRules, defineModule } from "hamur/kit";
+export default defineModule({ meta: { name: "early" }, setup() { addRouteRules(${rules}); } });`
+  const failing = await app(
+    { "modules/early.ts": adds(`{ "/y": { audit: "yes" } }`), "modules/audit.ts": auditModule("audit") },
+    `import early from "./modules/early.ts";
+import audit from "./modules/audit.ts";
+export default { framework: "fake", modules: [early, audit] };`,
+  )
+  await expect(createContext({ rootDir: failing.root })).rejects.toThrow(
+    diagnostic("HAMUR_E1286", 'hamur/kit: addRouteRules: routeRules["/y"].audit must be a boolean (got "yes")'),
+  )
+  const warn = spyOn(console, "warn").mockImplementation(() => {})
+  try {
+    const warning = await app(
+      { "modules/early.ts": adds(`{ "/z": { audti: true } }`), "modules/audit.ts": auditModule("audit") },
+      `import early from "./modules/early.ts";
+import audit from "./modules/audit.ts";
+export default { framework: "fake", modules: [early, audit] };`,
+    )
+    await createContext({ rootDir: warning.root })
+    expect(ruleKeyWarnings(warn)).toEqual([
+      "[hamur] hamur/kit: addRouteRules: " +
+        diagnostic("HAMUR_W0259", 'Unknown route rule key "audti" in routeRules["/z"] (did you mean "audit"?)'),
+    ])
+  } finally {
+    warn.mockRestore()
+  }
+})
+
+test("routeRuleKeys fail the build before any setup: a key Hamur owns, a key two modules declare, a name that is not camelCase, a row that is not an object", async () => {
+  const declaring = (name: string, keys: string) => `import { defineModule } from "hamur/kit";
+export default defineModule({
+  meta: { name: ${JSON.stringify(name)} },
+  routeRuleKeys: ${keys},
+  setup() { (globalThis.__hamurModuleLog ??= []).push(${JSON.stringify(name)}); },
+});`
+  for (const [files, message] of [
+    [
+      { "modules/a.ts": declaring("audit", "{ cache: {} }") },
+      diagnostic("HAMUR_E1362", 'Module "audit" declares route rule key "cache", which Hamur owns'),
+    ],
+    [
+      { "modules/a.ts": declaring("audit", "{ appMiddleware: {} }") },
+      diagnostic("HAMUR_E1362", 'Module "audit" declares route rule key "appMiddleware", which Hamur owns'),
+    ],
+    [
+      { "modules/a.ts": auditModule("audit"), "modules/b.ts": auditModule("logs") },
+      diagnostic("HAMUR_E1363", 'Route rule key "audit" is declared by modules "audit" and "logs"'),
+    ],
+    [
+      { "modules/a.ts": declaring("audit", '{ "audit-log": {} }') },
+      diagnostic("HAMUR_E1364", 'Module "audit" declares route rule key "audit-log"; a rule key is a camelCase name'),
+    ],
+    [
+      { "modules/a.ts": declaring("audit", "{ audit: 3 }") },
+      diagnostic(
+        "HAMUR_E1365",
+        'Module "audit" routeRuleKeys.audit must be an object with an optional check function (got 3)',
+      ),
+    ],
+  ] as const) {
+    const second = "modules/b.ts" in files
+    const { root } = await app(
+      files,
+      `import a from "./modules/a.ts";
+${second ? 'import b from "./modules/b.ts";\n' : ""}export default { framework: "fake", modules: [a${second ? ", b" : ""}] };`,
+    )
+    await expect(createContext({ rootDir: root })).rejects.toThrow(message)
+    expect(log()).toEqual([])
+  }
+})
+
+test("an unknown key in a page's meta.rules warns naming the page", async () => {
+  const { root } = await app(
+    { "app/pages/x.ts": `export const meta = { rules: { cach: 60 } };\nexport default () => "x";` },
+    `export default { framework: "fake" };`,
+  )
+  const warn = spyOn(console, "warn").mockImplementation(() => {})
+  try {
+    await createContext({ rootDir: root })
+    expect(ruleKeyWarnings(warn)).toContain(
+      "[hamur] " +
+        diagnostic(
+          "HAMUR_W0259",
+          'Unknown route rule key "cach" in routeRules["/x"] (did you mean "cache"?) (from meta.rules of app/pages/x.ts)',
+        ),
+    )
+  } finally {
+    warn.mockRestore()
+  }
 })

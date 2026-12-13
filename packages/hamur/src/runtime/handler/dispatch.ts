@@ -39,7 +39,7 @@ import {
 } from "../../server/event.ts"
 import { hasFetchRecord, type FetchLogOptions } from "../../server/fetch-log.ts"
 import { markNetworkAnswer } from "../../server/fetch.ts"
-import { runHandler, toResponse, prefersHtml } from "../../server/handler.ts"
+import { runHandler, toResponse } from "../../server/handler.ts"
 import { healthResponse, isDraining } from "../../server/health.ts"
 import { maintenanceAnswer } from "../../server/maintenance.ts"
 import type { McpMetadata } from "../../server/mcp/metadata.ts"
@@ -108,6 +108,7 @@ import {
   withTrailingSlash,
   concretePageExists,
   findRoute,
+  pageMayAnswer,
   type MatchContext,
 } from "./match.ts"
 import type { FormPost } from "./render.ts"
@@ -912,7 +913,7 @@ async function handle(
         }
         if (
           !concretePageExists(matchContext, url) &&
-          (fallingThrough.has(event) || (forwards() && !state.negotiated) || !prefersHtml(request))
+          (fallingThrough.has(event) || (forwards() && !state.negotiated) || !pageMayAnswer(matchContext, request, url))
         )
           return await next()
         if (!findRoute(matchContext, url)) return await next()
@@ -932,7 +933,7 @@ async function handle(
           )
         }
         if (fallingThrough.has(event) && !concrete) throw FALL_THROUGH
-        if (!prefersHtml(request) && !concrete) {
+        if (!concrete && !pageMayAnswer(matchContext, request, url)) {
           api = true
           throw createError({ status: 404 })
         }

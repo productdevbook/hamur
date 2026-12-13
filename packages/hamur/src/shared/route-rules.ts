@@ -1,7 +1,7 @@
 import { splitPath } from "../router/index.ts"
-import type { CorsOptions } from "../server/cors.ts"
 import { createError } from "../app/error.ts"
-import type { EnvRef } from "./env-ref.ts"
+import type { ConfigInput, ROUTE_RULE_KEYS } from "../config/schema.ts"
+import type { HamurModuleRouteRules } from "../config/types.ts"
 import { merge } from "./merge.ts"
 import { rewriteQuery } from "./rewrite-query.ts"
 import { routeOfFile, staticCandidates } from "./static.ts"
@@ -36,49 +36,9 @@ export interface RouteRuleCache {
   base?: string | string[]
 }
 
-export interface RouteRule {
-  /** Rendered at build; `"shell"` stores a shell whose holes each request fills. */
-  prerender?: boolean | "shell"
-  ssr?: boolean | "data-only"
-  /** Seconds, `true`, or a profile name. */
-  swr?: number | boolean | string
-  /** A profile name reads as `{ profile }`. */
-  cache?: RouteRuleCache | string | false
-  /** Seconds a cached page or `GET` route is fresh before it revalidates in the background; `true` until the next deploy or a revalidation; `false` lifts a broader `isr`. */
-  isr?: number | true | false
-  /** A string replaces the answer's header of that name; `false` sends none of that name. */
-  headers?: Record<string, string | false>
-  redirect?: string | { to: string; status?: number }
-  /** The app path these paths are answered for while the URL stays; `**` is what the pattern's `**` matched. */
-  rewrite?: string
-  cors?: boolean | CorsOptions
-  proxy?: string
-  noindex?: boolean
-  /** HTTP Basic auth for every path under the pattern, files included; `false` lifts a less specific rule. */
-  basicAuth?: { username: string; password: string | EnvRef<string>; realm?: string } | false
-  /** A fixed window per client address, counted on the `ratelimit` mount after the CORS preflight; `false` lifts a less specific rule. */
-  rateLimit?: { limit: number; window: number; key?: "ip" | "fingerprint" } | false
-  /** CIDR deny and allow lists, before static files; 403 for an address refused or unreadable; `false` lifts a less specific rule. */
-  ipRestriction?: { allow?: string[]; deny?: string[] } | false
-  /** Bytes; the body limit of these paths in place of `server.maxBodySize`. */
-  bodyLimit?: number
-  /** Seconds before the handler's `ctx.signal` aborts and the answer is 504. */
-  timeout?: number
-  /** Origins that may send a cross-site form-style request to these paths, added to `server.originCheck.allow` for them only. */
-  originCheck?: { allow: string[] }
-  /** The layout of the matching pages when their `meta.layout` sets none. */
-  appLayout?: string | false
-  /** The matching paths are left out of the speculation rules, and a page document the rule matches gets none. */
-  speculation?: false
-  /** The matching pages stream their document, or are buffered with `false`; without it the adapter's default. */
-  stream?: boolean
-  /** The prerender runs the matching pages on a guarded event and fails the build on a read of the request; `hamur dev` warns instead. */
-  ensureStatic?: boolean
-  /** The matching pages are script-free: no import map, entry, preload or payload script, so their links are full loads. */
-  scripts?: false
-  /** How the platform runs the function that answers these paths: a `.func` per distinct setting on vercel, a function file on netlify, ignored elsewhere. */
-  function?: { maxDuration?: number | "max"; memory?: number; regions?: string[]; runtime?: "edge" }
-  [key: string]: unknown
+/** Hamur's keys, declared once as the rows of `ROUTE_RULE_KEYS`, then each module rule key. */
+export type RouteRule = ConfigInput<typeof ROUTE_RULE_KEYS> & {
+  [K in keyof HamurModuleRouteRules]?: HamurModuleRouteRules[K]
 }
 
 /** The lifetime `isr: true` gives; page keys hold the build id, so a deploy ends it. */

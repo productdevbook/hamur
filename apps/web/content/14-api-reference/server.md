@@ -1025,7 +1025,7 @@ function useGlobalCss(event: HamurEvent): string[]
 
 ### `getRouteRules`
 
-The route rule of the request: the rules of every `routeRules` pattern that matches its path below `app.baseURL`, merged with the most specific last, as the app handler applied them. A handler called in process (a `load`, another handler) reads the rule of the request it runs in. The object and the plain objects and arrays in it are frozen copies; any other value, such as a `RegExp`, a class instance or a function, is the one from the config and is not frozen. Keys Hamur does not know are kept, so an app's own rule keys are readable here. A path outside `app.baseURL`, or an event the app handler did not route, gives `{}`.
+The route rule of the request: the rules of every `routeRules` pattern that matches its path below `app.baseURL`, merged with the most specific last, as the app handler applied them. A handler called in process (a `load`, another handler) reads the rule of the request it runs in. The object and the plain objects and arrays in it are frozen copies; any other value, such as a `RegExp`, a class instance or a function, is the one from the config and is not frozen. A module rule key is typed by the module that declares it (see [`HamurModuleRouteRules`](/api-reference/kit#hamurmodulerouterules-routerulekey)); a key no module declares warns at build and is still kept, so it is readable here. A path outside `app.baseURL`, or an event the app handler did not route, gives `{}`.
 
 ```ts
 function getRouteRules(event: HamurEvent): Readonly<RouteRule>
@@ -2947,7 +2947,7 @@ Each returns the stage of the default pipeline's steps of the same name, in this
 | `middleware()`   | the `middleware` lists of `defineServer`, around the stages after it                                                                                                                                                     |
 | `serverRoutes()` | handler routes and the `/_hamur/` endpoints: handler calls, tasks, cron, client reports, revalidation, OpenAPI, GraphQL; a pipeline without it serves none of them                                                       |
 | `pages()`        | page routes, their form posts and the case and trailing-slash redirects                                                                                                                                                  |
-| `notFound()`     | the page 404 (the nearest not-found page, else the error page), or the JSON 404 for a request that does not prefer HTML; with `server.fallbackProxy`, the request forwarded there instead                                |
+| `notFound()`     | the page 404 (the nearest not-found page, else the error page), or the JSON 404 for a request whose `Accept` puts another type before HTML; with `server.fallbackProxy`, the request forwarded there instead             |
 
 ### `defaultPipeline`
 

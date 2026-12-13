@@ -47,18 +47,24 @@ test("method suffixes pick the handler; HEAD falls back to GET; other methods fa
   expect((await fixture.fetch("/api/users/7", { method: "PUT" })).status).toBe(405)
 })
 
-test("an unmatched path answers by Accept alone: the HTML 404 page for a browser, the JSON 404 otherwise, under /api as anywhere", async () => {
-  for (const path of ["/api/nope", "/nope"]) {
-    for (const headers of [{}, { accept: "application/json" }] as Record<string, string>[]) {
-      const response = await fixture.fetch(path, { headers })
-      expect(response.status).toBe(404)
-      expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8")
-      expect((await response.json()).message).toBe("Not Found")
-    }
-    const page = await fixture.fetch(path, { headers: HTML })
-    expect(page.status).toBe(404)
-    expect(page.headers.get("content-type")).toBe("text/html; charset=utf-8")
+test("an unmatched path under /api answers the JSON 404 unless HTML is preferred; elsewhere the HTML 404 page unless JSON is", async () => {
+  const answers = async (path: string, headers: Record<string, string>) => {
+    const response = await fixture.fetch(path, { headers })
+    expect([path, headers, response.status]).toEqual([path, headers, 404])
+    return response.headers.get("content-type")
   }
+  const json = "application/json; charset=utf-8"
+  const page = "text/html; charset=utf-8"
+  for (const headers of [{}, { accept: "*/*" }, { accept: "application/json" }] as Record<string, string>[]) {
+    expect(await answers("/api/nope", headers)).toBe(json)
+  }
+  expect(await answers("/api/nope", HTML)).toBe(page)
+  for (const headers of [{}, { accept: "*/*" }, HTML] as Record<string, string>[]) {
+    expect(await answers("/nope", headers)).toBe(page)
+  }
+  expect(await answers("/nope", { accept: "application/json" })).toBe(json)
+  const missing = await fixture.fetch("/api/nope", { headers: { accept: "application/json" } })
+  expect((await missing.json()).message).toBe("Not Found")
 })
 
 test("a method with no handler answers 405 with a sorted Allow", async () => {

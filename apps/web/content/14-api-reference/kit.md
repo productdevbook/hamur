@@ -14,7 +14,7 @@ function defineModule<T extends Record<string, any>>(module: HamurModule<T>): Ha
 
 ### `HamurModule`, `ModuleMeta`
 
-`HamurModule<T>` has `meta`, `defaults`, `hooks` and `setup(options, hamur)`. `setup` receives the options merged in this order, first wins: the inline options of `[module, options]` in `modules`, then `config[meta.configKey]`, then `defaults`. `ModuleMeta` has `name`, so a module listed twice runs once, and `configKey`, the config key that holds the module's options; it defaults to `name`, and `hooks`, the names of the hooks the module calls and declares on `HamurHooks`, so a config `hooks` entry naming one is not reported as an unknown hook. `defaults` is an object, or a function `(hamur) => options` called once before the merge. `hooks` maps hook names to a function or an array of functions, registered just before `setup` (also for a module without `setup`) and not at all for a module skipped as a duplicate. A module file may also default-export a plain setup function. `onInstall(hamur)` and `onUpgrade(hamur, options, previousVersion)` run in `hamur dev` only, before `setup`, the first time the module's `meta.name` is not in `<cacheDir>/modules.json` and when its `meta.version` differs from the recorded one; see [Lifecycle](/modules#lifecycle).
+`HamurModule<T>` has `meta`, `defaults`, `hooks`, `routeRuleKeys` (the route rule keys the module owns, see [`HamurModuleRouteRules`](#hamurmodulerouterules-routerulekey)) and `setup(options, hamur)`. `setup` receives the options merged in this order, first wins: the inline options of `[module, options]` in `modules`, then `config[meta.configKey]`, then `defaults`. `ModuleMeta` has `name`, so a module listed twice runs once, and `configKey`, the config key that holds the module's options; it defaults to `name`, and `hooks`, the names of the hooks the module calls and declares on `HamurHooks`, so a config `hooks` entry naming one is not reported as an unknown hook. `defaults` is an object, or a function `(hamur) => options` called once before the merge. `hooks` maps hook names to a function or an array of functions, registered just before `setup` (also for a module without `setup`) and not at all for a module skipped as a duplicate. A module file may also default-export a plain setup function. `onInstall(hamur)` and `onUpgrade(hamur, options, previousVersion)` run in `hamur dev` only, before `setup`, the first time the module's `meta.name` is not in `<cacheDir>/modules.json` and when its `meta.version` differs from the recorded one; see [Lifecycle](/modules#lifecycle).
 
 ### `ModuleDependency`, `ModuleDependencies`
 
@@ -57,6 +57,21 @@ The kit keeps Nuxt's names where the job is the same (`installModule`, `hasModul
 ### `HamurModuleOptions`
 
 The interface a module augments to type its options under its `configKey`, as shown on the [`hamur`](/api-reference/hamur) page. It is the same type that `hamur` exports.
+
+### `HamurModuleRouteRules`, `RouteRuleKey`
+
+A module owns a top-level route rule key, a **module rule key**, in two parts. It types the key by adding a member to `HamurModuleRouteRules`, an empty interface in the core, and it checks the key with a row of `routeRuleKeys` on `defineModule`. `RouteRule` is Hamur's keys and these, each optional, with no other key: `routeRules`, a page's `meta.rules` and `addRouteRules` then type-check the key, and `getRouteRules(event).audit` is `boolean | undefined`. `routeRuleKeys` takes only names that `HamurModuleRouteRules` has. Write the member without `?` in a file the module's package entry reaches, so the app's `.hamur/types` bring it in; a module whose server code reads the key keeps the augmentation in a file its server entry reaches as well. An app's own rule key is one of a module it writes, a file listed in `modules`. Both types are the ones `hamur` exports.
+
+```ts
+interface HamurModuleRouteRules {}
+interface RouteRuleKey {
+  check?(value: unknown, path: string, problems: string[]): void
+}
+```
+
+`check` is called for each value that is not `undefined`, with `path` the key's place in the table (`routeRules["/x"].audit`, `routeRules["/x"][1].audit` for an entry of a list), and pushes one line per problem, each starting with `path`. The build reads the rows of every module after the module list is final and before any `defaults`, `schema` or `setup`, so a rule a module adds in `setup` is checked by the row of a module that runs after it. A row's problem fails the build as Hamur's own checks do: `Invalid config (hamur.config.ts):` and the line for `routeRules`, `hamur/kit: addRouteRules: <line>` for `addRouteRules`, `<line> (from meta.rules of app/pages/x.tsx)` for a page. Reading the rows fails the build, before any `setup`, with `Module "audit" declares route rule key "cache", which Hamur owns` for one of Hamur's keys, `when` or `appMiddleware`; `Route rule key "audit" is declared by modules "audit" and "logs"` for a key two modules declare; `Module "audit" declares route rule key "audit-log"; a rule key is a camelCase name`; and `Module "audit" routeRuleKeys.audit must be an object with an optional check function (got 3)`.
+
+@include samples/modules/audit.ts
 
 ### `createResolver`, `Resolver`
 
