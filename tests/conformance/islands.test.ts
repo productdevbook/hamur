@@ -350,13 +350,17 @@ describe("islands · html with react and svelte islands", () => {
     expect((await staticGraph(app, both)).some((code) => REACT.test(code))).toBe(true)
   })
 
-  test("K114 · each library's island entry is a chunk of its own named by the page's island chunk table", async () => {
+  test("K114 · each library's island entry, the app's own included, is a chunk of its own named by the page's island chunk table", async () => {
     const table = islandChunks(await app.html("/"))
     expect(
       Object.keys(table)
         .filter((name) => name.startsWith("#hamur-chunk/island-libraries/"))
         .sort(),
-    ).toEqual(["#hamur-chunk/island-libraries/react", "#hamur-chunk/island-libraries/svelte"])
+    ).toEqual([
+      "#hamur-chunk/island-libraries/html",
+      "#hamur-chunk/island-libraries/react",
+      "#hamur-chunk/island-libraries/svelte",
+    ])
   })
 
   test("K114 · .output/server loads the react server runtime only through the react island's module", async () => {

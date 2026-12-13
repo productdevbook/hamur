@@ -647,27 +647,30 @@ test("an island chunk that fails to import and a directive that throws are each 
   }))
 
 test("updateIsland that throws for a swap is one island report, and the failed island is not updated again", () =>
-  onIslandPage(async ({ reports, settle }) => {
+  onIslandPage(async ({ make, reports, settle }) => {
     const updates: unknown[] = []
     let host: SwapHost | undefined
+    const entry: AdapterIslandEntry = {
+      hydrateIsland: () => {},
+      mountIsland: () => {},
+      unmountIsland: () => {},
+      updateIsland: (_el, props) => {
+        updates.push(props)
+        throw new Error("update broke")
+      },
+    }
     startIslands(
       {
-        adapter: {
-          hydrateIsland: () => {},
-          mountIsland: () => {},
-          unmountIsland: () => {},
-          updateIsland: (_el, props) => {
-            updates.push(props)
-            throw new Error("update broke")
-          },
-        },
+        libraries: ["react"],
         serverIslands: (app) => void app.hooks.hook("app:error", (_error, info) => void reports.infos.push(info)),
       },
-      async () => ({ default: (given: SwapHost) => void (host = given) }),
+      async (specifier) =>
+        specifier.includes("island-libraries/")
+          ? (entry as never)
+          : { default: specifier.endsWith("/swap") ? (given: SwapHost) => void (host = given) : () => {} },
     )
+    const el = make({ component: "#hamur-chunk/islands/Player", library: "react" })
     await settle()
-    const el = new FakeIsland()
-    el.setAttribute("component", "#hamur-chunk/islands/Player")
     host!.updateIsland!(el as unknown as Element, { track: "two" })
     host!.updateIsland!(el as unknown as Element, { track: "three" })
     await settle()
@@ -704,8 +707,10 @@ test("an island unmounted as it left the document mounts again when it is put ba
   })
   await onIslandPage(async ({ make, settle }) => {
     const { entry, calls } = failingEntry(() => {})
-    startIslands({ adapter: entry }, async () => ({ default: () => {} }))
-    const el = make({ component: "#hamur-chunk/islands/Counter" })
+    startIslands({ libraries: ["react"] }, async (specifier) =>
+      specifier.includes("island-libraries/") ? (entry as never) : { default: () => {} },
+    )
+    const el = make({ component: "#hamur-chunk/islands/Counter", library: "react" })
     await settle()
     await putBack(el, settle)
     el.isConnected = false
@@ -870,28 +875,33 @@ const CART_GRAPH: ChunkGraph = {
   css: {},
 }
 
-/** Runs `body` with a folder holding `counter.js` and `swap.js`, the files an island chunk table names. */
-async function withChunkFiles(body: (files: { counter: string; swap: string }) => Promise<void>): Promise<void> {
+/**
+ * Runs `body` with a folder holding `counter.js`, `swap.js` and `entry.js`, the files an island chunk table names; `entry.js` is a
+ * library's island entry whose `hydrated` lists each component it hydrated.
+ */
+async function withChunkFiles(
+  body: (files: { counter: string; swap: string; entry: string; hydrated: unknown[] }) => Promise<void>,
+): Promise<void> {
   const dir = await mkdtemp(join(tmpdir(), "hamur-island-table-"))
   try {
     const counter = join(dir, "counter.js")
     const swap = join(dir, "swap.js")
+    const entry = join(dir, "entry.js")
     await writeFile(counter, `export default "table counter";\n`)
     await writeFile(swap, `export default () => {};\n`)
-    await body({ counter, swap })
+    await writeFile(
+      entry,
+      `export const hydrated = [];\nexport const hydrateIsland = (_el, component) => void hydrated.push(component);\nexport const mountIsland = () => {};\nexport const unmountIsland = () => {};\n`,
+    )
+    const { hydrated } = (await import(entry)) as { hydrated: unknown[] }
+    await body({ counter, swap, entry, hydrated })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 }
 
-const hydratingEntry = (hydrated: unknown[]): AdapterIslandEntry => ({
-  hydrateIsland: (_el, component) => void hydrated.push(component),
-  mountIsland: () => {},
-  unmountIsland: () => {},
-})
-
 test("an island page imports a chunk its payload's table names by that URL and never requests the chunk graph", () =>
-  withChunkFiles(({ counter, swap }) =>
+  withChunkFiles(({ counter, swap, entry, hydrated }) =>
     onIslandPage(async ({ make, settle }) => {
       const requested: string[] = []
       installPreload("#hamur-chunk/graph", false, async (specifier) => {
@@ -900,11 +910,14 @@ test("an island page imports a chunk its payload's table names by that URL and n
       })
       islandDocument({
         islands: true,
-        islandChunks: { "#hamur-chunk/islands/Counter": counter, "#hamur-chunk/swap": swap },
+        islandChunks: {
+          "#hamur-chunk/islands/Counter": counter,
+          "#hamur-chunk/island-libraries/react": entry,
+          "#hamur-chunk/swap": swap,
+        },
       })
-      const hydrated: unknown[] = []
-      startIslands({ adapter: hydratingEntry(hydrated) })
-      make({ component: "#hamur-chunk/islands/Counter" })
+      startIslands({ libraries: ["react"] })
+      make({ component: "#hamur-chunk/islands/Counter", library: "react" })
       await settle()
       expect(hydrated).toEqual(["table counter"])
       expect(requested).toEqual([])
@@ -912,17 +925,19 @@ test("an island page imports a chunk its payload's table names by that URL and n
   ))
 
 test("an island element the page's table does not name, as a server island's answer brings, resolves through the chunk graph", () =>
-  withChunkFiles(({ swap }) =>
+  withChunkFiles(({ swap, entry, hydrated }) =>
     onIslandPage(async ({ make, settle }) => {
       const requested: string[] = []
       installPreload("#hamur-chunk/graph", false, async (specifier) => {
         requested.push(specifier)
         return specifier === "#hamur-chunk/graph" ? { default: CART_GRAPH } : { default: `from ${specifier}` }
       })
-      islandDocument({ islands: true, islandChunks: { "#hamur-chunk/swap": swap } })
-      const hydrated: unknown[] = []
-      startIslands({ adapter: hydratingEntry(hydrated) })
-      make({ component: "#hamur-chunk/islands/Cart" })
+      islandDocument({
+        islands: true,
+        islandChunks: { "#hamur-chunk/island-libraries/react": entry, "#hamur-chunk/swap": swap },
+      })
+      startIslands({ libraries: ["react"] })
+      make({ component: "#hamur-chunk/islands/Cart", library: "react" })
       await settle()
       expect(hydrated).toEqual(["from /_hamur/0123456789abcdef.js"])
       expect(requested).toEqual(["#hamur-chunk/graph", "/_hamur/0123456789abcdef.js"])
@@ -930,7 +945,7 @@ test("an island element the page's table does not name, as a server island's ans
   ))
 
 test("an island chunk that fails to load is the island's failure: app:error with source island, its server HTML kept, no app:chunkError", () =>
-  withChunkFiles(({ swap }) =>
+  withChunkFiles(({ swap, entry, hydrated }) =>
     onIslandPage(async ({ make, reports, settle }) => {
       const chunkErrors: unknown[] = []
       const clientApp = pageApp({ infos: [] })
@@ -941,13 +956,15 @@ test("an island chunk that fails to load is the island's failure: app:error with
           if (specifier === "#hamur-chunk/graph") return { default: CART_GRAPH }
           throw new TypeError("Failed to fetch dynamically imported module")
         })
-        islandDocument({ islands: true, islandChunks: { "#hamur-chunk/swap": swap } })
-        const hydrated: unknown[] = []
+        islandDocument({
+          islands: true,
+          islandChunks: { "#hamur-chunk/island-libraries/react": entry, "#hamur-chunk/swap": swap },
+        })
         startIslands({
-          adapter: hydratingEntry(hydrated),
+          libraries: ["react"],
           serverIslands: (app) => void app.hooks.hook("app:error", (_error, info) => void reports.infos.push(info)),
         })
-        const el = make({ component: "#hamur-chunk/islands/Cart" })
+        const el = make({ component: "#hamur-chunk/islands/Cart", library: "react" })
         await settle()
         expect(hydrated).toEqual([])
         expect(reports.infos).toEqual([{ source: "island", island: "Cart" }])

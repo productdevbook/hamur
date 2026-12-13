@@ -153,6 +153,7 @@ test("the document preloads the load and only islands and the directive modules 
   for (const key of [
     "islands/Eager",
     "islands/Only",
+    "island-libraries/react",
     "island-directives/idle",
     "island-directives/media",
     "island-directives/visible",
