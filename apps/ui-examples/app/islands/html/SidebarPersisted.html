@@ -1,0 +1,55 @@
+<hamur-sidebar class="sidebar" storage-key="sidebar-persisted-example" storage="local">
+  <hamur-sidebar-panel class="sidebar-panel">
+    <hamur-sidebar-content class="sidebar-content">
+      <hamur-sidebar-nav aria-label="Main">
+        <hamur-sidebar-menu class="sidebar-menu">
+            <hamur-sidebar-menu-item class="sidebar-item">
+              <hamur-sidebar-menu-item-button active>
+                <a class="sidebar-button" href="#home">
+                  <svg class="sidebar-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7 8 2.5 13.5 7v6.5h-4v-4h-3v4h-4z" /></svg>
+                  <hamur-sidebar-menu-item-label class="sidebar-label">Home</hamur-sidebar-menu-item-label>
+                </a>
+              </hamur-sidebar-menu-item-button>
+            </hamur-sidebar-menu-item>
+            <hamur-sidebar-menu-item class="sidebar-item">
+              <hamur-sidebar-menu-item-button>
+                <a class="sidebar-button" href="#inbox">
+                  <svg class="sidebar-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 9.5h3.5l1 2h3l1-2H14M2 9.5 4 3h8l2 6.5V13H2z" /></svg>
+                  <hamur-sidebar-menu-item-label class="sidebar-label">Inbox</hamur-sidebar-menu-item-label>
+                </a>
+              </hamur-sidebar-menu-item-button>
+            </hamur-sidebar-menu-item>
+            <hamur-sidebar-menu-item class="sidebar-item">
+              <hamur-sidebar-menu-item-button>
+                <a class="sidebar-button" href="#projects">
+                  <svg class="sidebar-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h4.5L8 5.5h6V13H2z" /></svg>
+                  <hamur-sidebar-menu-item-label class="sidebar-label">Projects</hamur-sidebar-menu-item-label>
+                </a>
+              </hamur-sidebar-menu-item-button>
+            </hamur-sidebar-menu-item>
+        </hamur-sidebar-menu>
+      </hamur-sidebar-nav>
+    </hamur-sidebar-content>
+    <hamur-sidebar-close>
+      <button class="sidebar-icon-button sidebar-close"><svg class="sidebar-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+    </hamur-sidebar-close>
+  </hamur-sidebar-panel>
+  <hamur-sidebar-resize-handle class="sidebar-handle"></hamur-sidebar-resize-handle>
+  <div class="sidebar-main">
+    <div class="sidebar-topbar">
+      <hamur-sidebar-trigger>
+        <button class="sidebar-icon-button"><svg class="sidebar-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM6 3v10" /></svg></button>
+      </hamur-sidebar-trigger>
+      <span>Home</span>
+    </div>
+    <p class="muted sidebar-page">
+      Collapse or resize the sidebar, then reload: the state comes back from local storage before the first paint.
+    </p>
+  </div>
+</hamur-sidebar>
+
+<script type="module">
+  import '@hamur/ui-web/sidebar'
+
+  document.querySelector('hamur-sidebar').shortcut = null
+</script>

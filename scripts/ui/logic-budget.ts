@@ -202,6 +202,7 @@ const NEW_COMPONENTS = [
   'scheduler',
   'search-field',
   'segment-group',
+  'sidebar',
   'signature-pad',
   'sortable-list',
   'splitter',

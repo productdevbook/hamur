@@ -1,0 +1,5137 @@
+{
+  "component": "Sidebar",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/sidebar/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/sidebar/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/sidebar/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/sidebar/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/sidebar/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/sidebar/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Close",
+      "export": "SidebarClose",
+      "description": "A button that collapses the sidebar, or closes the drawer. Render one in the Panel for the\ndrawer. Named by `labels.close` unless it has `aria-label` or `aria-labelledby`.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "aria-label",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The accessible name; the label of `labels` by default.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "aria-label",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "aria-label",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "aria-label",
+              "via": "attribute"
+            },
+            "angular": {
+              "name": "aria-label",
+              "via": "host attribute"
+            },
+            "solid": {
+              "name": "aria-label",
+              "via": "attribute"
+            },
+            "web": {
+              "name": "aria-label",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-sidebar-close",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Content",
+      "export": "SidebarContent",
+      "description": "The scrolling middle of the panel; scrolls the current item into view when it mounts.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-sidebar-content",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Footer",
+      "export": "SidebarFooter",
+      "description": "The bottom of the panel.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-sidebar-footer",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Group",
+      "export": "SidebarGroup",
+      "description": "A group of the sidebar, named by its GroupLabel. With a GroupTrigger it shows and hides its\nGroupContent; in the rail its content always shows.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarGroupState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarGroupState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarGroupState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "open",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the group shows its content, when it has a GroupTrigger. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "open",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "open",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "open",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "open",
+              "via": "input"
+            },
+            "solid": {
+              "name": "open",
+              "via": "prop"
+            },
+            "web": {
+              "name": "open",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "defaultOpen",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the group initially shows its content.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultOpen",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "web": {
+              "name": "open",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onOpenChange",
+          "type": "((open: boolean, eventDetails: SidebarGroupChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the GroupTrigger shows or hides the content.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "openChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "openChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "openchange",
+              "via": "event"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:open",
+            "reason": "v-model of `open`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-sidebar-group",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "GroupAction",
+      "export": "SidebarGroupAction",
+      "description": "A button for an action of the group, such as adding an item.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarGroupState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarGroupState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarGroupState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "GroupContent",
+      "export": "SidebarGroupContent",
+      "description": "The items of the group, hidden while the group is closed.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarGroupState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarGroupState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarGroupState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "hiddenUntilFound",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Allows the browser's built-in page search to find and expand the hidden items.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "hiddenUntilFound",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "hiddenUntilFound",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "hiddenUntilFound",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "hiddenUntilFound",
+              "via": "input"
+            },
+            "solid": {
+              "name": "hiddenUntilFound",
+              "via": "prop"
+            },
+            "web": {
+              "name": "hidden-until-found",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "keepMounted",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to keep the element in the DOM while it is hidden.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "keepMounted",
+              "via": "input"
+            },
+            "solid": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "keep-mounted",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-sidebar-group-content",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "GroupLabel",
+      "export": "SidebarGroupLabel",
+      "description": "The name of the group. Render it as a heading with `render` where the page's outline needs one.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarGroupState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarGroupState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarGroupState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "GroupTrigger",
+      "export": "SidebarGroupTrigger",
+      "description": "A button that shows and hides the group's content. Hidden in the rail.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarGroupState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarGroupState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarGroupState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-sidebar-group-trigger",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Header",
+      "export": "SidebarHeader",
+      "description": "The top of the panel.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-sidebar-header",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Menu",
+      "export": "SidebarMenu",
+      "description": "A list of items; `data-level` is its depth, `1` at the top.\nRenders a `<ul>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-sidebar-menu",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "MenuAction",
+      "export": "SidebarMenuAction",
+      "description": "A button for an action of the item, beside its MenuButton. Hidden in the rail.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarMenuPartState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarMenuPartState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarMenuPartState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "MenuBadge",
+      "export": "SidebarMenuBadge",
+      "description": "A count or status of the item; it describes the button.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarMenuPartState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarMenuPartState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarMenuPartState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "MenuButton",
+      "export": "SidebarMenuButton",
+      "description": "The item's link, named by its MenuLabel and described by its MenuBadge; `aria-current=\"page\"`\nwhile `active`. Use `render` for a router's link, or a `<button>`.\nRenders an `<a>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarMenuButtonState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarMenuButtonState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarMenuButtonState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the item is the current page.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "active",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "active",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "active",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "active",
+              "via": "input"
+            },
+            "solid": {
+              "name": "active",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "MenuItem",
+      "export": "SidebarMenuItem",
+      "description": "One item of a menu: its MenuButton, and an optional MenuAction, SubmenuTrigger and Submenu.\n`data-current-within` marks a closed item whose submenu holds the current page.\nRenders an `<li>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarMenuItemState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarMenuItemState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarMenuItemState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "open",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the inline submenu is shown. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "open",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "open",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "open",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "open",
+              "via": "input"
+            },
+            "solid": {
+              "name": "open",
+              "via": "prop"
+            },
+            "web": {
+              "name": "open",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "defaultOpen",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the inline submenu is initially shown.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultOpen",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "web": {
+              "name": "open",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onOpenChange",
+          "type": "((open: boolean, eventDetails: SidebarMenuItemChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the SubmenuTrigger shows or hides the inline submenu.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "openChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "openChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "openchange",
+              "via": "event"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:open",
+            "reason": "v-model of `open`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-sidebar-menu-item",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "MenuLabel",
+      "export": "SidebarMenuLabel",
+      "description": "The text of the item; hide it in the rail with CSS, it still names the button.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarMenuPartState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarMenuPartState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarMenuPartState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Nav",
+      "export": "SidebarNav",
+      "description": "A navigation landmark around menus; Up, Down, Home and End move between its items. Name it\nwith `aria-label` when there are several.\nRenders a `<nav>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-sidebar-nav",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Panel",
+      "export": "SidebarPanel",
+      "description": "The sidebar itself: inline beside the content, `inert` while hidden; a modal dialog in drawer\nmode.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "aria-label",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The drawer's accessible name; `labels.sidebar` by default.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "aria-label",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "aria-label",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "aria-label",
+              "via": "attribute"
+            },
+            "angular": {
+              "name": "aria-label",
+              "via": "host attribute"
+            },
+            "solid": {
+              "name": "aria-label",
+              "via": "attribute"
+            },
+            "web": {
+              "name": "aria-label",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-sidebar-panel",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "ResizeHandle",
+      "export": "SidebarResizeHandle",
+      "description": "The edge that resizes the sidebar: a focusable separator whose value is the width in pixels.\nHidden in drawer mode and while the sidebar is hidden.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "aria-label",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The accessible name; the label of `labels` by default.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "aria-label",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "aria-label",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "aria-label",
+              "via": "attribute"
+            },
+            "angular": {
+              "name": "aria-label",
+              "via": "host attribute"
+            },
+            "solid": {
+              "name": "aria-label",
+              "via": "attribute"
+            },
+            "web": {
+              "name": "aria-label",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-sidebar-resize-handle",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "SidebarRoot",
+      "description": "Groups all parts of the sidebar and sets `--sidebar-width` on its element. Inline beside the\ncontent on wide screens (expanded, a rail of icons or hidden), a modal drawer under\n`drawerQuery`.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "open",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the sidebar is expanded on wide screens. Closed, it shows as `collapsedTo`.\n\nTo render an uncontrolled sidebar, use the `defaultOpen` prop instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "open",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "open",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "open",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "open",
+              "via": "input"
+            },
+            "solid": {
+              "name": "open",
+              "via": "prop"
+            },
+            "web": {
+              "name": "open",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "defaultOpen",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the sidebar is initially expanded on wide screens.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultOpen",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "web": {
+              "name": "open",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onOpenChange",
+          "type": "((open: boolean, eventDetails: SidebarRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the sidebar is expanded or collapsed on wide screens.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "openChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "openChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "openchange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "collapsedTo",
+          "type": "SidebarCollapsedTo",
+          "default": "'rail'",
+          "required": false,
+          "description": "What a closed sidebar shows on wide screens: a rail of icons, or nothing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "collapsedTo",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "collapsedTo",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "collapsedTo",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "collapsedTo",
+              "via": "input"
+            },
+            "solid": {
+              "name": "collapsedTo",
+              "via": "prop"
+            },
+            "web": {
+              "name": "collapsed-to",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "drawerOpen",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the drawer is open on narrow screens. It starts closed and closes when the drawer\nquery stops matching.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "drawerOpen",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "drawerOpen",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "drawerOpen",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "drawerOpen",
+              "via": "input"
+            },
+            "solid": {
+              "name": "drawerOpen",
+              "via": "prop"
+            },
+            "web": {
+              "name": "drawer-open",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onDrawerOpenChange",
+          "type": "((open: boolean, eventDetails: SidebarRootDrawerChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the drawer is opened or closed.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onDrawerOpenChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "drawerOpenChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onDrawerOpenChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "drawerOpenChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onDrawerOpenChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onDrawerOpenChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "drawerQuery",
+          "type": "string | null",
+          "default": "'(max-width: 767px)'",
+          "required": false,
+          "description": "The media query under which the sidebar is a modal drawer; `null` never uses the drawer.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "drawerQuery",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "drawerQuery",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "drawerQuery",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "drawerQuery",
+              "via": "input"
+            },
+            "solid": {
+              "name": "drawerQuery",
+              "via": "prop"
+            },
+            "web": {
+              "name": "drawerQuery",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "side",
+          "type": "SidebarSide",
+          "default": "'start'",
+          "required": false,
+          "description": "The edge of the layout the sidebar is on: the left in left-to-right, the right in\nright-to-left for `start`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "side",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "side",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "side",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "side",
+              "via": "input"
+            },
+            "solid": {
+              "name": "side",
+              "via": "prop"
+            },
+            "web": {
+              "name": "side",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "width",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The expanded width in pixels. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "width",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "width",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "width",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "width",
+              "via": "input"
+            },
+            "solid": {
+              "name": "width",
+              "via": "prop"
+            },
+            "web": {
+              "name": "width",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "defaultWidth",
+          "type": "number",
+          "default": "256",
+          "required": false,
+          "description": "The expanded width in pixels when initially rendered.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultWidth",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultWidth",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultWidth",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultWidth",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultWidth",
+              "via": "prop"
+            },
+            "web": {
+              "name": "width",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onWidthChange",
+          "type": "((width: number, eventDetails: SidebarRootWidthChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the width changes.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onWidthChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "widthChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onWidthChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "widthChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onWidthChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "widthchange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "onWidthCommitted",
+          "type": "((width: number, eventDetails: SidebarRootWidthChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called once a resize ends: a drag released, a key pressed.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onWidthCommitted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "widthCommitted",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onWidthCommitted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "widthCommitted",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onWidthCommitted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onWidthCommitted",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "minWidth",
+          "type": "SidebarLength",
+          "default": "192",
+          "required": false,
+          "description": "The smallest width: pixels, or a CSS length in `px`, `rem`, `em`, `vw`, `vh` or `%` of the\nviewport.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "minWidth",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "minWidth",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "minWidth",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "minWidth",
+              "via": "input"
+            },
+            "solid": {
+              "name": "minWidth",
+              "via": "prop"
+            },
+            "web": {
+              "name": "minWidth",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "maxWidth",
+          "type": "SidebarLength",
+          "default": "480",
+          "required": false,
+          "description": "The largest width, as `minWidth`; also capped by the viewport's width.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "maxWidth",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "maxWidth",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "maxWidth",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "maxWidth",
+              "via": "input"
+            },
+            "solid": {
+              "name": "maxWidth",
+              "via": "prop"
+            },
+            "web": {
+              "name": "maxWidth",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "collapseThreshold",
+          "type": "number | null",
+          "default": "null",
+          "required": false,
+          "description": "Dragging narrower than this many pixels collapses the sidebar; `null` stops the drag at\n`minWidth`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "collapseThreshold",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "collapseThreshold",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "collapseThreshold",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "collapseThreshold",
+              "via": "input"
+            },
+            "solid": {
+              "name": "collapseThreshold",
+              "via": "prop"
+            },
+            "web": {
+              "name": "collapseThreshold",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "step",
+          "type": "number",
+          "default": "8",
+          "required": false,
+          "description": "The pixels an arrow key moves the resize handle.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "step",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "step",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "step",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "step",
+              "via": "input"
+            },
+            "solid": {
+              "name": "step",
+              "via": "prop"
+            },
+            "web": {
+              "name": "step",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "largeStep",
+          "type": "number",
+          "default": "64",
+          "required": false,
+          "description": "The pixels Shift with an arrow key, Page Up or Page Down move the resize handle.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "largeStep",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "largeStep",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "largeStep",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "largeStep",
+              "via": "input"
+            },
+            "solid": {
+              "name": "largeStep",
+              "via": "prop"
+            },
+            "web": {
+              "name": "large-step",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "shortcut",
+          "type": "string | null",
+          "default": "'Mod+B'",
+          "required": false,
+          "description": "The keyboard shortcut that toggles the sidebar (`Mod` is Command on Apple platforms, Control\nelsewhere); `null` turns it off.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "shortcut",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "shortcut",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "shortcut",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "shortcut",
+              "via": "input"
+            },
+            "solid": {
+              "name": "shortcut",
+              "via": "prop"
+            },
+            "web": {
+              "name": "shortcut",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "storageKey",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Keeps `open` and the width across reloads under this key while they are uncontrolled; off\nwhen absent.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "storageKey",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "storageKey",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "storageKey",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "storageKey",
+              "via": "input"
+            },
+            "solid": {
+              "name": "storageKey",
+              "via": "prop"
+            },
+            "web": {
+              "name": "storage-key",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "storage",
+          "type": "\"cookie\" | \"local\"",
+          "default": "'cookie'",
+          "required": false,
+          "description": "Where `storageKey` keeps the state: a cookie a server can read with `readSidebarStorage`, or\n`localStorage`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "storage",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "storage",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "storage",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "storage",
+              "via": "input"
+            },
+            "solid": {
+              "name": "storage",
+              "via": "prop"
+            },
+            "web": {
+              "name": "storage",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "closeOnNavigate",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether a press on a link in the drawer closes it.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "closeOnNavigate",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "closeOnNavigate",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "closeOnNavigate",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "closeOnNavigate",
+              "via": "input"
+            },
+            "solid": {
+              "name": "closeOnNavigate",
+              "via": "prop"
+            },
+            "web": {
+              "name": "close-on-navigate",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "navigationKeys",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether Up, Down, Home and End move between the items of a Nav.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "navigationKeys",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "navigationKeys",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "navigationKeys",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "navigationKeys",
+              "via": "input"
+            },
+            "solid": {
+              "name": "navigationKeys",
+              "via": "prop"
+            },
+            "web": {
+              "name": "navigation-keys",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "initialFocus",
+          "type": "boolean | React.RefObject<HTMLElement | null> | ((openType: string) => boolean | void | HTMLElement | null)",
+          "default": null,
+          "required": false,
+          "description": "The element the drawer focuses when it opens; the Panel by default.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "initialFocus",
+              "via": "input"
+            },
+            "solid": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "web": {
+              "name": "initialFocus",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "finalFocus",
+          "type": "boolean | React.RefObject<HTMLElement | null> | ((closeType: string) => boolean | void | HTMLElement | null)",
+          "default": null,
+          "required": false,
+          "description": "The element focused when the drawer closes, or when the panel is hidden with focus inside;\nthe Trigger by default.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "finalFocus",
+              "via": "input"
+            },
+            "solid": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "web": {
+              "name": "finalFocus",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.RefObject<SidebarActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions: `toggle`, `open`, `close`, `setWidth` and `resetWidth`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<SidebarLabels>",
+          "default": null,
+          "required": false,
+          "description": "The texts of the sidebar: `sidebar` (\"Sidebar\"), `trigger` (\"Sidebar\"), `close` (\"Close\nsidebar\"), `width` (\"{value} pixels\") and `collapsed` (\"Collapsed\").",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "handle",
+          "type": "SidebarHandle",
+          "default": null,
+          "required": false,
+          "description": "A handle from `Sidebar.createHandle()`, to toggle the sidebar from outside the Root.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "handle",
+              "via": "input"
+            },
+            "solid": {
+              "name": "handle",
+              "via": "prop"
+            },
+            "web": {
+              "name": "handle",
+              "via": "property"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:open",
+            "reason": "v-model of `open`"
+          },
+          {
+            "name": "update:width",
+            "reason": "v-model of `width`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-sidebar",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Submenu",
+      "export": "SidebarSubmenu",
+      "description": "The nested items of the item, around a Menu. In the rail it is a flyout placed by\n`--sidebar-flyout-top` and `--sidebar-flyout-left`.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarSubmenuState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarSubmenuState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarSubmenuState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "hiddenUntilFound",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Allows the browser's built-in page search to find and expand the hidden items.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "hiddenUntilFound",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "hiddenUntilFound",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "hiddenUntilFound",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "hiddenUntilFound",
+              "via": "input"
+            },
+            "solid": {
+              "name": "hiddenUntilFound",
+              "via": "prop"
+            },
+            "web": {
+              "name": "hidden-until-found",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "keepMounted",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to keep the element in the DOM while it is hidden.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "keepMounted",
+              "via": "input"
+            },
+            "solid": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "keep-mounted",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-sidebar-menu-item-submenu",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "SubmenuTrigger",
+      "export": "SidebarSubmenuTrigger",
+      "description": "A button that shows and hides the item's Submenu: inline while expanded, a flyout in the rail.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarMenuItemState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarMenuItemState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarMenuItemState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-sidebar-menu-item-submenu-trigger",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "SwipeArea",
+      "export": "SidebarSwipeArea",
+      "description": "An invisible area at the edge of the screen that opens the drawer with a swipe.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-sidebar-swipe-area",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Trigger",
+      "export": "SidebarTrigger",
+      "description": "A button that expands and collapses the sidebar, or opens the drawer. Named by\n`labels.trigger` unless it has `aria-label` or `aria-labelledby`.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SidebarRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SidebarRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SidebarRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "aria-label",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The accessible name; the label of `labels` by default.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "aria-label",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "aria-label",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "aria-label",
+              "via": "attribute"
+            },
+            "angular": {
+              "name": "aria-label",
+              "via": "host attribute"
+            },
+            "solid": {
+              "name": "aria-label",
+              "via": "attribute"
+            },
+            "web": {
+              "name": "aria-label",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-sidebar-trigger",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [
+    {
+      "name": "createHandle",
+      "description": "Creates a handle that toggles a Sidebar.Root from outside it."
+    },
+    {
+      "name": "Handle",
+      "description": "Toggles a Sidebar from outside its Root. Create one with `Sidebar.createHandle()` and pass it\nto the Root's `handle`; its methods do nothing while no Root uses it."
+    },
+    {
+      "name": "readSidebarStorage",
+      "description": "The stored state of the sidebar `key` in a request's `Cookie` header, for a server that passes\nit as `defaultOpen`, `collapsedTo` and `defaultWidth`; `null` when absent or malformed."
+    }
+  ],
+  "parity": [
+    {
+      "id": "web:GroupAction",
+      "message": "web has no GroupAction part",
+      "allowed": "The element exists (`hamur-sidebar-group-action`); this data names a part of the `group/` folder by its slot alone (`Action`), or the folder and the slot when that name is taken, so it reads it under another name.",
+      "tracked": null
+    },
+    {
+      "id": "web:GroupLabel",
+      "message": "web has no GroupLabel part",
+      "allowed": "The element exists (`hamur-sidebar-group-label`); this data names a part of the `group/` folder by its slot alone (`Label`), or the folder and the slot when that name is taken, so it reads it under another name.",
+      "tracked": null
+    },
+    {
+      "id": "web:MenuAction",
+      "message": "web has no MenuAction part",
+      "allowed": "The element exists (`hamur-sidebar-menu-item-action`); this data names a part of the `menu-item/` folder by its slot alone (`Action`), or the folder and the slot when that name is taken, so it reads it under another name.",
+      "tracked": null
+    },
+    {
+      "id": "web:MenuBadge",
+      "message": "web has no MenuBadge part",
+      "allowed": "The element exists (`hamur-sidebar-menu-item-badge`); this data names a part of the `menu-item/` folder by its slot alone (`Badge`), or the folder and the slot when that name is taken, so it reads it under another name.",
+      "tracked": null
+    },
+    {
+      "id": "web:MenuButton",
+      "message": "web has no MenuButton part",
+      "allowed": "The element exists (`hamur-sidebar-menu-item-button`); this data names a part of the `menu-item/` folder by its slot alone (`Button`), or the folder and the slot when that name is taken, so it reads it under another name.",
+      "tracked": null
+    },
+    {
+      "id": "web:MenuLabel",
+      "message": "web has no MenuLabel part",
+      "allowed": "The element exists (`hamur-sidebar-menu-item-label`); this data names a part of the `menu-item/` folder by its slot alone (`Label`), or the folder and the slot when that name is taken, so it reads it under another name.",
+      "tracked": null
+    },
+    {
+      "id": "web:Label:extra",
+      "message": "web has a Label part, React does not",
+      "allowed": "The `hamur-sidebar-group-label` element, React's `GroupLabel`: this data names a part of the `group/` folder by its slot alone, or the folder and the slot when that name is taken.",
+      "tracked": null
+    },
+    {
+      "id": "web:Action:extra",
+      "message": "web has a Action part, React does not",
+      "allowed": "The `hamur-sidebar-group-action` element, React's `GroupAction`: this data names a part of the `group/` folder by its slot alone, or the folder and the slot when that name is taken.",
+      "tracked": null
+    },
+    {
+      "id": "web:Button:extra",
+      "message": "web has a Button part, React does not",
+      "allowed": "The `hamur-sidebar-menu-item-button` element, React's `MenuButton`: this data names a part of the `menu-item/` folder by its slot alone, or the folder and the slot when that name is taken.",
+      "tracked": null
+    },
+    {
+      "id": "web:MenuItemLabel:extra",
+      "message": "web has a MenuItemLabel part, React does not",
+      "allowed": "The `hamur-sidebar-menu-item-label` element, React's `MenuLabel`: this data names a part of the `menu-item/` folder by its slot alone, or the folder and the slot when that name is taken.",
+      "tracked": null
+    },
+    {
+      "id": "web:Badge:extra",
+      "message": "web has a Badge part, React does not",
+      "allowed": "The `hamur-sidebar-menu-item-badge` element, React's `MenuBadge`: this data names a part of the `menu-item/` folder by its slot alone, or the folder and the slot when that name is taken.",
+      "tracked": null
+    },
+    {
+      "id": "web:MenuItemAction:extra",
+      "message": "web has a MenuItemAction part, React does not",
+      "allowed": "The `hamur-sidebar-menu-item-action` element, React's `MenuAction`: this data names a part of the `menu-item/` folder by its slot alone, or the folder and the slot when that name is taken.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

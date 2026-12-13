@@ -1,0 +1,55 @@
+<hamur-sidebar class="sidebar" side="end" collapsed-to="hidden">
+  <hamur-sidebar-panel class="sidebar-panel">
+    <hamur-sidebar-header class="sidebar-header">
+      <span class="sidebar-text">On this page</span>
+      <hamur-sidebar-close>
+        <button class="sidebar-icon-button sidebar-close"><svg class="sidebar-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+      </hamur-sidebar-close>
+    </hamur-sidebar-header>
+    <hamur-sidebar-content class="sidebar-content">
+      <hamur-sidebar-nav aria-label="On this page">
+        <hamur-sidebar-menu class="sidebar-menu">
+            <hamur-sidebar-menu-item class="sidebar-item">
+              <hamur-sidebar-menu-item-button active>
+                <a class="sidebar-button" href="#overview"><hamur-sidebar-menu-item-label class="sidebar-label">Overview</hamur-sidebar-menu-item-label></a>
+              </hamur-sidebar-menu-item-button>
+            </hamur-sidebar-menu-item>
+            <hamur-sidebar-menu-item class="sidebar-item">
+              <hamur-sidebar-menu-item-button>
+                <a class="sidebar-button" href="#install"><hamur-sidebar-menu-item-label class="sidebar-label">Installation</hamur-sidebar-menu-item-label></a>
+              </hamur-sidebar-menu-item-button>
+            </hamur-sidebar-menu-item>
+            <hamur-sidebar-menu-item class="sidebar-item">
+              <hamur-sidebar-menu-item-button>
+                <a class="sidebar-button" href="#usage"><hamur-sidebar-menu-item-label class="sidebar-label">Usage</hamur-sidebar-menu-item-label></a>
+              </hamur-sidebar-menu-item-button>
+            </hamur-sidebar-menu-item>
+            <hamur-sidebar-menu-item class="sidebar-item">
+              <hamur-sidebar-menu-item-button>
+                <a class="sidebar-button" href="#api"><hamur-sidebar-menu-item-label class="sidebar-label">API reference</hamur-sidebar-menu-item-label></a>
+              </hamur-sidebar-menu-item-button>
+            </hamur-sidebar-menu-item>
+        </hamur-sidebar-menu>
+      </hamur-sidebar-nav>
+    </hamur-sidebar-content>
+  </hamur-sidebar-panel>
+  <hamur-sidebar-resize-handle class="sidebar-handle"></hamur-sidebar-resize-handle>
+  <div class="sidebar-main">
+    <div class="sidebar-topbar">
+      <span>Getting started</span>
+      <hamur-sidebar-trigger>
+        <button class="sidebar-icon-button sidebar-topbar-end"><svg class="sidebar-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM10 3v10" /></svg></button>
+      </hamur-sidebar-trigger>
+    </div>
+    <p class="muted sidebar-page">The panel sits on the end side and hides completely when collapsed.</p>
+  </div>
+</hamur-sidebar>
+
+<script type="module">
+  import '@hamur/ui-web/sidebar'
+
+  // The texts are an object, so they are a property.
+  const sidebar = document.querySelector('hamur-sidebar')
+  sidebar.labels = { sidebar: 'On this page', trigger: 'On this page' }
+  sidebar.shortcut = null
+</script>

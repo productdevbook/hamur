@@ -431,7 +431,10 @@ Their tests are the neutral suites in `src/month-field/`, `src/year-field/`, `sr
 `time` kind with DatePicker's and DateRangePicker's parts but `Calendar`, their `Control` or
 `Input`s a TimeField, and their own `List`, `Columns`, `Column`, `ColumnLabel` and `Option` on
 dom's `timePickerPrimitive` (`src/time-picker/`); their tests are the neutral suites in
-`src/time-picker/` and `src/time-range-picker/`. Nothing else here differs from upstream's exports.
+`src/time-picker/` and `src/time-range-picker/`. `sidebar` (not upstream; spec: the decision of the sidebar research note) is `createParts` over dom's `sidebarPrimitive`,
+`sidebarGroupPrimitive` and `sidebarMenuItemPrimitive` (`src/sidebar/`); the Root's capability
+adds the local-storage prehydration script as its last child; its tests are the neutral suite in
+`src/sidebar/`. Nothing else here differs from upstream's exports.
 
 ## Generic renderer
 

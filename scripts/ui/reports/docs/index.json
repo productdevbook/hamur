@@ -1430,6 +1430,23 @@
       "issues": []
     },
     {
+      "id": "sidebar",
+      "component": "Sidebar",
+      "parts": 23,
+      "props": 117,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "signature-pad",
       "component": "SignaturePad",
       "parts": 7,

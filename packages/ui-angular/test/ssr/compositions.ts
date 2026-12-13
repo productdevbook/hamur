@@ -96,6 +96,7 @@ import { YearRangeCalendar } from '../../src/year-range-calendar'
 import { MonthField } from '../../src/month-field'
 import { YearField } from '../../src/year-field'
 import { MonthPicker } from '../../src/month-picker'
+import { Sidebar } from '../../src/sidebar'
 import { TimePicker } from '../../src/time-picker'
 import { TimeRangePicker } from '../../src/time-range-picker'
 import { MonthRangePicker } from '../../src/month-range-picker'
@@ -1293,6 +1294,47 @@ export const compositions: Record<string, Type<unknown>> = {
           <button hamurMonthPickerTrigger>Open</button>
         </div>
       </ng-container>
+    </div>
+    <p>after</p>`,
+  ),
+  sidebar: root(
+    [Sidebar],
+    `
+    <div hamurSidebarRoot [drawerQuery]="null">
+      <button hamurSidebarTrigger></button>
+      <div hamurSidebarPanel>
+        <div hamurSidebarHeader>Acme</div>
+        <div hamurSidebarContent>
+          <nav hamurSidebarNav aria-label="Main">
+            <div hamurSidebarGroup>
+              <div hamurSidebarGroupLabel>Platform</div>
+              <button hamurSidebarGroupTrigger>Toggle</button>
+              <div hamurSidebarGroupContent>
+                <ul hamurSidebarMenu>
+                  <li hamurSidebarMenuItem>
+                    <a hamurSidebarMenuButton href="#home" [active]="true"><span hamurSidebarMenuLabel>Home</span></a>
+                    <span hamurSidebarMenuBadge>3</span>
+                    <button hamurSidebarMenuAction>More</button>
+                  </li>
+                  <li hamurSidebarMenuItem [defaultOpen]="true">
+                    <button hamurSidebarSubmenuTrigger><span hamurSidebarMenuLabel>Settings</span></button>
+                    <div hamurSidebarSubmenu>
+                      <ul hamurSidebarMenu>
+                        <li hamurSidebarMenuItem>
+                          <a hamurSidebarMenuButton href="#profile"><span hamurSidebarMenuLabel>Profile</span></a>
+                        </li>
+                      </ul>
+                    </div>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </nav>
+        </div>
+        <div hamurSidebarFooter>Account</div>
+        <button hamurSidebarClose></button>
+      </div>
+      <div hamurSidebarResizeHandle></div>
     </div>
     <p>after</p>`,
   ),
