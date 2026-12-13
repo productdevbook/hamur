@@ -78,14 +78,14 @@ export function usedIslandLibraries(hamur: HamurContext): Array<{ name: string; 
 }
 
 /**
- * The app's own library on an island page that may render one of its islands: its island entry is a client chunk of its own,
+ * The app's own library, when an island page may render one of its islands: its island entry is a client chunk of its own,
  * `island-libraries/<name>`, as a second library's is, so a page whose islands are all of other libraries never loads it.
  */
-export function ownIslandLibrary(hamur: HamurContext): { name: string; file: string } | undefined {
+export function ownIslandLibrary(hamur: HamurContext): Array<{ name: string; file: string }> {
   const { islandEntry, name } = hamur.adapter
   if (!islandEntry || !buildsIslandPages(hamur) || !hamur.islands?.some((island) => island.library === undefined))
-    return undefined
-  return { name, file: Bun.resolveSync(islandEntry, hamur.options.rootDir) }
+    return []
+  return [{ name, file: Bun.resolveSync(islandEntry, hamur.options.rootDir) }]
 }
 
 /** `meta.hydrate` needs `experimental.islands`, and an island page an adapter with `islandEntry`. */
@@ -166,7 +166,7 @@ export function islandChunkEntries(hamur: HamurContext): Array<{ key: string; fi
   return [
     ...(foreignIslands(hamur).length ? [{ key: ISLANDS_RUNTIME, file: islandsRuntimeFile(hamur) }] : []),
     ...(hamur.islands ?? []),
-    ...[...(ownIslandLibrary(hamur) ?? []), ...usedIslandLibraries(hamur)].map(({ name, file }) => ({
+    ...[...ownIslandLibrary(hamur), ...usedIslandLibraries(hamur)].map(({ name, file }) => ({
       key: `${LIBRARY_CHUNKS}${name}`,
       file,
     })),
@@ -265,7 +265,7 @@ export function islandServerDir(hamur: HamurContext): string {
  * each library, the app's own included, is a chunk loaded when the first island of that library starts.
  */
 export function islandsRuntimeModule(hamur: HamurContext): string {
-  const libraries = [...(ownIslandLibrary(hamur) ?? []), ...usedIslandLibraries(hamur)]
+  const libraries = [...ownIslandLibrary(hamur), ...usedIslandLibraries(hamur)]
   return [
     ...(hamur.options.dev ? [] : [`import "#hamur/chunk-graph";`]),
     `import "#hamur/transport";`,

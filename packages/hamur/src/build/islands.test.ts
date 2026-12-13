@@ -196,7 +196,7 @@ test("#hamur/islands of an app whose islands are all of second libraries lists o
   )
   expect(text).not.toContain(import.meta.path)
   expect(text).not.toContain("react-island")
-  expect(ownIslandLibrary(hamur)).toBeUndefined()
+  expect(ownIslandLibrary(hamur)).toEqual([])
 })
 
 test("each used second library's island entry is a chunk entry beside the islands, after the islands runtime", async () => {

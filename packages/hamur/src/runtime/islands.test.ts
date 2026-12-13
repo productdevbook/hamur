@@ -647,7 +647,7 @@ test("an island chunk that fails to import and a directive that throws are each 
   }))
 
 test("updateIsland that throws for a swap is one island report, and the failed island is not updated again", () =>
-  onIslandPage(async ({ reports, settle }) => {
+  onIslandPage(async ({ make, reports, settle }) => {
     const updates: unknown[] = []
     let host: SwapHost | undefined
     const entry: AdapterIslandEntry = {
