@@ -3,7 +3,7 @@
  * module cache, so suites cannot share state or a browser.
  *
  *   bun scripts/ui/test-all.ts [--env jsdom,chromium] [--only vue,neutral-angular] [--jobs 4]
- *     [--shards 2] [--no-rerun] [--save-baseline] [--size] [--cold]
+ *     [--shards 2] [--workers 6] [--no-rerun] [--save-baseline] [--size] [--cold]
  *     [--changed <ref> | --components combobox,select] [--dry-run]
  *     [--no-builds | --builds-only] [--fail-fast] [--max-reruns 5] [--env-dedupe] [--reuse]
  *
@@ -1271,7 +1271,9 @@ const jobsList: Job[] = (buildsOnly ? [] : envs).flatMap((env) =>
  * 644 s against 467 s with this (Phase A, measured, in docs/design/log/tooling.md): most processes
  * spend their time waiting on a browser or on imports, so a strict split leaves cores idle.
  */
-const maxWorkers = Math.max(2, Math.floor((availableParallelism() - 2) / 2))
+const maxWorkers = Number(
+  arg('workers', String(Math.max(2, Math.floor((availableParallelism() - 2) / 2)))),
+)
 // Gap suites and browser runs are the long ones; start them first so they do not end the run alone.
 const weight = (job: Job) => Number(!!job.suite.gaps) * 2 + Number(job.env !== 'jsdom')
 jobsList.sort((a, b) => weight(b) - weight(a))

@@ -88,8 +88,9 @@ jobs:
           echo "skip=$skip" >> "$GITHUB_OUTPUT"
 
   # Each heavy suite's Chromium run has a job of its own and the jsdom runs share a few. Within a job the jsdom runs go
-  # one at a time with the builds and checks beside them, then Chromium alone: more than two Vitest processes at once on
-  # 8x16 runs out of memory, and the single-frame tests do not survive a browser sharing CPU with a build. The styled
+  # one at a time with the builds and checks beside them (four workers for one suite, three for a group or for neutral-angular, whose four were killed for memory on 8x16), then Chromium
+  # alone in four shards at once, which keeps the CPU busy where two left it idle; the single-frame tests do not survive
+  # a browser sharing CPU with a build. The styled
   # layer's checks (a Vitest process over five projects beside five type checks), the site's build and the MCP test's own
   # build of it each take 4 to 9 GB, and together more than the 16 GB of the runner, so each of the three has a job.
   verify:
@@ -123,6 +124,7 @@ jobs:
             jsdom: "neutral-solid neutral-svelte"
           - name: 7
             jsdom: "neutral-angular react-next-upstream"
+            workers: 3
           - name: 8
             jsdom: "neutral-vue vue,svelte,solid,angular,core,dom,neutral-web"
             checks: "docs,logic-budget,gen-parts"
@@ -145,6 +147,7 @@ jobs:
           JSDOM: ${{ matrix.jsdom }}
           CHROMIUM: ${{ matrix.chromium }}
           CHROMIUM_SLOTS: ${{ matrix.slots }}
+          JSDOM_WORKERS: ${{ matrix.workers }}
           BUILDS: ${{ matrix.builds }}
           CHECKS: ${{ matrix.checks }}
         run: |
@@ -156,19 +159,24 @@ jobs:
             pids+=($!) names+=("$name")
           }
           tests() {
-            local env=$1 only
+            local env=$1 only extra
             shift
             for only in "$@"; do
-              bun scripts/ui/test-all.ts --only "$only" --env "$env" --no-builds --shards 2 --max-reruns 2 || status=1
+              extra=()
+              [ "$env" != jsdom ] || case $only in *,*) extra=(--workers 3) ;; *) extra=(--workers "${JSDOM_WORKERS:-4}") ;; esac
+              bun scripts/ui/test-all.ts --only "$only" --env "$env" --no-builds --max-reruns 2 "${args[@]}" "${extra[@]}" || status=1
             done
           }
           [ -z "$BUILDS" ] || run builds bun scripts/ui/test-all.ts --builds-only --only "$BUILDS"
           [ -z "$CHECKS" ] || run checks bun scripts/ui/test-all.ts --only "$CHECKS" --jobs 1
+          args=()
           tests jsdom $JSDOM
           for i in "${!pids[@]}"; do
             wait "${pids[$i]}" || { echo "FAILED: ${names[$i]}"; status=1; }
           done
-          BASE_UI_BROWSER_SLOTS=${CHROMIUM_SLOTS:-2} tests chromium $CHROMIUM
+          args=(--shards 2)
+          [ -n "$CHROMIUM_SLOTS" ] || args=(--shards 4 --jobs 4)
+          BASE_UI_BROWSER_SLOTS=${CHROMIUM_SLOTS:-4} tests chromium $CHROMIUM
           exit $status
         shell: bash
       - if: failure()
