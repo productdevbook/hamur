@@ -185,7 +185,8 @@ const GRAPH_ATTEMPTS = 2
  * `__<appId>_preload(specifier, withRoot)` adds a `modulepreload` link for each chunk in the specifier's static closure, dependencies
  * first, then with `withRoot` for the chunk itself, each once per document. `__<appId>_import(specifier)` imports the chunk as
  * `importChunk` does and reports a chunk error; it preloads the static closure the same way, for a specifier the import map or the
- * chunk table names only once the graph is loaded, since the document preloaded what its start imports.
+ * chunk table names only once the graph is loaded, since the document preloaded what its start imports; `__<appId>_prefetch` still
+ * scans the dynamic imports of such a chunk imported before.
  * `__<appId>_preload`, `__<appId>_prefetch` and an `__<appId>_import` the map and the table miss read the chunk graph `graph` at their
  * first call and keep their calls, in order, until it is there; when the read fails the kept calls are dropped and an import rejects.
  * `__<appId>_render(names)` adds a `modulepreload` link for each chunk the named routes reach through static and render imports, when
@@ -200,6 +201,7 @@ export function installPreload(
 ): void {
   const handled = new Set<number>()
   const requested = new Set<number>()
+  const importedEarly = new Set<string>()
   const scanned = new Set<number>()
   const prefetched = new Set<number>()
   const walkedRoots = new Set<number>()
@@ -294,6 +296,11 @@ export function installPreload(
   }
   const walkPrefetch = (): void => {
     const { graph } = loaded!
+    for (const specifier of importedEarly) {
+      const at = positionIn(loaded!, specifier)
+      if (at !== undefined && String(at) in graph.dynamic && !scanned.has(at)) requested.add(at)
+    }
+    importedEarly.clear()
     const roots = [...requested]
     requested.clear()
     for (const root of roots) {
@@ -320,6 +327,7 @@ export function installPreload(
   globals[appGlobal("_preload")] = preload
   globals[appGlobal("_import")] = (specifier: string): Promise<unknown> => {
     if (loaded || !(mapped(specifier) || tableURL(specifier) !== undefined)) preload(specifier)
+    else importedEarly.add(specifier)
     return observeLazyImport(importChunk(specifier))
   }
   globals[appGlobal("_prefetch")] = () => {
