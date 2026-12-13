@@ -12,6 +12,7 @@ import {
 } from "hamur/adapter"
 import type { ComponentRenderContext } from "hamur/adapter"
 import type { AppContext } from "hamur/app"
+import { HAMUR_E4501 } from "hamur/diagnostics/adapter-html/HAMUR_E4501"
 import { currentState } from "./context.ts"
 import { settledIsland } from "./island-html.ts"
 import type { HtmlIsland } from "./define-island.ts"
@@ -62,7 +63,7 @@ export function inIslandRoot<T>(ctx: Pick<ComponentRenderContext, "app" | "idPre
 function target(caller: string): { app: AppContext; id: string } {
   const state = scope ? undefined : currentState()
   const app = scope?.app ?? state?.app
-  if (!app) requireApp(caller, "HAMUR_E4501")
+  if (!app) requireApp(caller, HAMUR_E4501)
   return { app, id: scope ? `${scope.prefix}.${scope.next++}` : pageId(state!.ids) }
 }
 

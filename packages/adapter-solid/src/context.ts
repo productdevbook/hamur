@@ -38,6 +38,8 @@ import {
 import { routeStateOf, setServerHTML, SLOT_ELEMENT } from "hamur/adapter"
 import type { RouteLocation } from "hamur/app"
 import { activation, detach, setHidden, type Activation } from "hamur/adapter"
+import { HAMUR_E4302 } from "hamur/diagnostics/adapter-solid/HAMUR_E4302"
+import { HAMUR_E4303 } from "hamur/diagnostics/adapter-solid/HAMUR_E4303"
 import type { TeleportSink } from "./runtime/portal.ts"
 
 const SlotElement = dynamic(() => SLOT_ELEMENT, { static: true }) as Component<Record<string, unknown>>
@@ -124,8 +126,7 @@ export const LinkHrefContext = createContext<Accessor<string> | null>(null)
 export const FormStatusContext = createContext<FormStatusStore | null>(null)
 
 export function detachedHref(to: string | RouteLocation): string {
-  if (typeof to !== "string")
-    throw new DiagnosticError("HAMUR_E4302", `Link to the route "${to.name}" must be rendered inside a Hamur app`)
+  if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4302, { name: `Link to the route "${to.name}"` })
   return withBase(to, "/")
 }
 export const LevelContext = createContext<Level | null>(null)
@@ -205,7 +206,7 @@ export function errorOf(state: AppState): ErrorPageProps | undefined {
 
 export function useAppState(name: string): Accessor<AppState> {
   const state = useContext(AppContext)
-  if (!state) requireApp(name, "HAMUR_E4302")
+  if (!state) requireApp(name, HAMUR_E4302)
   return state
 }
 
@@ -361,11 +362,7 @@ export function islandState(
   update = false,
 ): AppState {
   const href = (to: string | RouteLocation) => {
-    if (typeof to !== "string")
-      throw new DiagnosticError(
-        "HAMUR_E4303",
-        `Link to the route "${to.name}" cannot render in an island; give it a path`,
-      )
+    if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4303, { name: to.name })
     return withBase(to, ctx.baseURL)
   }
   const slot = ctx.slots?.default
@@ -454,7 +451,7 @@ const warnedSlots = new Set<string>()
 
 export function Outlet(props: { context?: unknown; name?: string } = {}): unknown {
   const level = useContext(LevelContext)
-  if (!level) throw new DiagnosticError("HAMUR_E4302", "Outlet must be rendered inside a Hamur app")
+  if (!level) throw new DiagnosticError(HAMUR_E4302, { name: "Outlet" })
   const above = useContext(OutletValueContext)
   const owner = () => level.state().components[level.index]
   if (isDev && props.name === undefined) noteOutlet(untrack(owner)?.id)

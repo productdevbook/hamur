@@ -2,6 +2,7 @@ import { component$, useId, useServerData, useTask$ } from "@qwik.dev/core"
 import { isServer } from "@qwik.dev/core/build"
 import { DiagnosticError, sanitizeHead, seoMetaToHead } from "hamur/adapter"
 import type { HeadInput, HeadSafeInput, SeoMetaInput } from "hamur/app"
+import { HAMUR_E4709 } from "hamur/diagnostics/adapter-qwik/HAMUR_E4709"
 import { clientContext, startedClientContext } from "./client-context.ts"
 import { entriesOf, recordServed } from "./head-entries.ts"
 import type { Context } from "./routing.tsx"
@@ -9,9 +10,6 @@ import { useStarted } from "./started.tsx"
 
 /** The input of `useHead`: the contract's, with a `titleTemplate` that is a string, which the page can carry to the browser. */
 type QwikHeadInput = Omit<HeadInput, "titleTemplate"> & { titleTemplate?: string }
-
-const TEMPLATE_FUNCTION =
-  "@hamur/adapter-qwik: useHead({ titleTemplate }) got a function, which the page cannot carry to the browser; use a string with %s"
 
 function addHead(input: HeadInput | (() => HeadInput)): void {
   const id = useId()
@@ -29,7 +27,7 @@ function addHead(input: HeadInput | (() => HeadInput)): void {
     })
   })
   const value = typeof input === "function" ? input() : input
-  if (typeof value.titleTemplate === "function") throw new DiagnosticError("HAMUR_E4709", TEMPLATE_FUNCTION)
+  if (typeof value.titleTemplate === "function") throw new DiagnosticError(HAMUR_E4709, {})
   const ctx = served ?? startedClientContext()
   if (!ctx) throw clientContext()
   if (!("head" in ctx)) return

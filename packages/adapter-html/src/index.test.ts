@@ -178,7 +178,7 @@ describe("render", () => {
   })
 
   test("useRoute outside a Hamur app throws", () => {
-    expect(() => useRoute()).toThrow("HAMUR_E4501 useRoute() must be called inside a Hamur app")
+    expect(() => useRoute()).toThrow("HAMUR_E4501 useRoute() must be used inside a Hamur app")
   })
 
   test("an entry key changes nothing in the output, since html renders the whole page again", async () => {
@@ -742,7 +742,7 @@ describe("useForm", () => {
   })
 
   test("outside a Hamur app useForm throws", () => {
-    expect(() => useForm(signup)).toThrow("HAMUR_E4501 useForm() must be called inside a Hamur app")
+    expect(() => useForm(signup)).toThrow("HAMUR_E4501 useForm() must be used inside a Hamur app")
   })
 })
 

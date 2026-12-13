@@ -202,9 +202,7 @@ describe("render", () => {
 
   test("useRoute outside a Hamur app throws", () => {
     const Bare = () => createElement("p", null, useRoute().path)
-    expect(() => renderToString(createElement(Bare))).toThrow(
-      "HAMUR_E4001 useRoute() must be called inside a Hamur app",
-    )
+    expect(() => renderToString(createElement(Bare))).toThrow("HAMUR_E4001 useRoute() must be used inside a Hamur app")
   })
 })
 
@@ -968,7 +966,7 @@ describe("useForm", () => {
 
   test("outside a Hamur app useForm throws", () => {
     const Bare = () => (useForm(signup), null)
-    expect(() => renderToString(createElement(Bare))).toThrow("HAMUR_E4001 useForm() must be called inside a Hamur app")
+    expect(() => renderToString(createElement(Bare))).toThrow("HAMUR_E4001 useForm() must be used inside a Hamur app")
   })
 })
 

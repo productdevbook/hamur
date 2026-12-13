@@ -6,7 +6,7 @@ import type * as AngularLinkerBabel from "@angular/compiler-cli/linker/babel"
 import type ts from "typescript"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
 import { sourcePackages } from "hamur/adapter/build"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 import { readDefinition, selectorOf } from "./definition.ts"
 
 const COMPILE_ID = /^(?!.*[\\/]node_modules[\\/]).*\.[cm]?ts$/
@@ -362,7 +362,11 @@ function compilerHost(ng: Angular, options: AngularCli.CompilerOptions, setup: H
     if (!setup.preprocessStyle)
       throw new DiagnosticError(
         "HAMUR_E4604",
-        `${shown(setup.rootDir, context.containingFile)}: styleUrl "${asWritten(context.containingFile, file)}" needs the @hamur/css module: install @hamur/css and ${PREPROCESSED[lang]} and add "@hamur/css" to modules`,
+        diagnostic("HAMUR_E4604", {
+          file: shown(setup.rootDir, context.containingFile),
+          styleUrl: asWritten(context.containingFile, file),
+          preprocessor: PREPROCESSED[lang]!,
+        }),
       )
     const css = await setup.preprocessStyle({ lang, code: data, file })
     for (const dependency of css.dependencies) setup.onResource?.(dependency, file)
@@ -1044,17 +1048,13 @@ const COMPONENT = "@Component"
  */
 async function wrapperSource(ctx: AdapterBuildContext, spec: WrapperSpec): Promise<string> {
   const file = spec.file ?? componentFile(ctx.rootDir, spec.kind, spec.name)
-  if (!file)
-    throw new DiagnosticError(
-      "HAMUR_E4607",
-      `${spec.name}.${spec.kind}: there is no app/components/**/${spec.name}.${spec.kind}.ts file`,
-    )
+  if (!file) throw new DiagnosticError("HAMUR_E4607", diagnostic("HAMUR_E4607", { name: spec.name, kind: spec.kind }))
   const emitted = ctx.dev ? await angularDevProgram(ctx).load(real(file)) : (await angularProgram(ctx)).get(real(file))
   const definition = emitted && readDefinition(emitted.code)
   if (!definition)
     throw new DiagnosticError(
       "HAMUR_E4608",
-      `${shown(ctx.rootDir, file)}: a .${spec.kind} component must default-export a class with @Component`,
+      diagnostic("HAMUR_E4608", { file: shown(ctx.rootDir, file), kind: spec.kind }),
     )
   const q = JSON.stringify
   const fields = definition.inputs.map((_, index) => `i${index}`)
@@ -1167,7 +1167,11 @@ function uncompiledDecorators(ctx: AdapterBuildContext, file: string, source: st
   const root = real(ctx.rootDir)
   throw new DiagnosticError(
     "HAMUR_E4612",
-    `${owner?.name ?? "A package"}: ${shown(root, file)} has Angular decorators but is not compiled ahead of time; list @angular/core in the dependencies or peerDependencies of ${owner ? shown(root, join(owner.dir, "package.json")) : "its package.json"}`,
+    diagnostic("HAMUR_E4612", {
+      package: owner?.name ?? "A package",
+      file: shown(root, file),
+      manifest: owner ? shown(root, join(owner.dir, "package.json")) : "its package.json",
+    }),
   )
 }
 

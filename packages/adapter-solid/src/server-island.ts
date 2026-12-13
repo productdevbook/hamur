@@ -3,6 +3,7 @@ import type { Component } from "solid-js"
 import { dynamic, isServer } from "@solidjs/web"
 import type { JSX } from "@solidjs/web"
 import { DiagnosticError, SERVER_ISLAND_ELEMENT, renderServerIsland, serverIslandProps } from "hamur/adapter"
+import { HAMUR_E4302 } from "hamur/diagnostics/adapter-solid/HAMUR_E4302"
 import { AppContext } from "./context.ts"
 import { settledIsland } from "./island-html.ts"
 
@@ -21,7 +22,7 @@ export function ServerIsland<P extends Record<string, unknown> = Record<string, 
   props: ServerIslandProps<P>,
 ): JSX.Element {
   const state = useContext(AppContext)
-  if (!state) throw new DiagnosticError("HAMUR_E4302", "ServerIsland must be rendered inside a Hamur app")
+  if (!state) throw new DiagnosticError(HAMUR_E4302, { name: "ServerIsland" })
   const id = createUniqueId()
   const app = state().app
   if (isServer) {

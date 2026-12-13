@@ -184,10 +184,11 @@ sanitizeSvg('<path d="M0 0h24" onclick="x()"/><script>x()</script>')
 
 ```ts
 import { DiagnosticError, diagnosticURL } from "hamur/adapter"
+import { HAMUR_E4001 } from "hamur/diagnostics/adapter-react/HAMUR_E4001"
 
 diagnosticURL("HAMUR_E3015")
 // "https://server.hamur.dev/errors/HAMUR_E3015"
-throw new DiagnosticError("HAMUR_E4001", "useRoute() must be called inside a Hamur app")
+throw new DiagnosticError(HAMUR_E4001, { name: "useRoute()" })
 ```
 
 ### `svgCode`, `SvgCode`
@@ -1007,15 +1008,15 @@ function isHandlerReference(value: unknown): boolean
 
 ### `requireApp`
 
-`requireApp(name, code)` is what an adapter's hook or component calls where its context lookup found no app: it throws a `DiagnosticError` with the adapter's own `code` and the message `<name>() must be called inside a Hamur app`.
+`requireApp(name, text)` is what an adapter's hook or component calls where its context lookup found no app: it throws a `DiagnosticError` with the adapter's own text constant (`HAMUR_E4001` of `hamur/diagnostics/adapter-react/HAMUR_E4001`), its `{name}` filled in as `<name>()`, such as `useRoute() must be used inside a Hamur app`.
 
 ```ts
-function requireApp(name: string, code: DiagnosticCode): never
+function requireApp(name: string, text: { readonly code: DiagnosticCode; readonly message: string }): never
 ```
 
 ```ts
 const app = useContext(AppContext)
-if (!app) requireApp("useApp", "HAMUR_E4001")
+if (!app) requireApp("useApp", HAMUR_E4001)
 ```
 
 ### `valueOf`, `requestOf`, `signalOf`, `callHandler`, `fetchSlots`, `handlerSlots`

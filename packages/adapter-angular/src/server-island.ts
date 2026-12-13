@@ -1,5 +1,6 @@
 import { Component, PendingTasks, effect, inject, input, type OnInit, type TemplateRef } from "@angular/core"
 import { DiagnosticError, renderServerIsland, serverIslandProps } from "hamur/adapter"
+import { HAMUR_E4610 } from "hamur/diagnostics/adapter-angular/HAMUR_E4610"
 import { injectId } from "./client-parts.ts"
 import { HAMUR_APP, HAMUR_FAIL, onServer } from "./context.ts"
 import { HostWriter } from "./island.ts"
@@ -24,7 +25,7 @@ export class ServerIsland extends HostWriter implements OnInit {
 
   constructor() {
     super()
-    if (!this.app) throw new DiagnosticError("HAMUR_E4610", "ServerIsland must be rendered inside a Hamur app")
+    if (!this.app) throw new DiagnosticError(HAMUR_E4610, { name: "ServerIsland" })
     this.kept = !this.server && this.app.asyncData.hydrating
     if (this.server || this.kept) return
     effect(() => {
