@@ -19,6 +19,8 @@ The UI source: `apps/ui` is the hamur.dev site, `apps/ui-showcase` the showcase 
 | `ssr-html/` | Server HTML of every state of a component, compared across the five adapters. |
 | `vitest.config.mts`, `vitest.shared.mts` | The Vitest projects of every UI package; `bun run ui:test` and `bunx vitest --config scripts/ui/vitest.config.mts` read them. |
 | `pack-check.ts` | Packs the packages and bundles one component per framework in a fresh app. |
+| `nuxt-exports.ts` | Writes what `@hamur/ui-nuxt` registers from the entry points of `@hamur/ui-vue`; `--check` fails when it is stale. |
+| `nuxt-check.ts`, `nuxt/` | Installs the packed `@hamur/ui-nuxt` in the Nuxt starter and in a fixture with every Vue example, and checks the starter's bundle and that every page hydrates with no warning (`nuxt build`, `ssr: false`, `nuxt generate`). |
 | `showcase-check.ts`, `showcase-docs-check.ts`, `showcase-popups-check.ts`, `showcase-select.ts`, `showcase-ssr/` | Showcase and docs-site checks. |
 | `translated-coverage.ts` | Translated tests that the neutral layer already covers. |
 | `sponsors.ts` | Writes `scripts/ui/reports/sponsors.json` for the docs site. |
