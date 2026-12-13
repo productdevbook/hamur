@@ -32,6 +32,15 @@ export const BUILT_IN_PROVIDERS: readonly string[] = [
   "imgproxy",
   "weserv",
   "ipx",
+  "aliyun",
+  "awsAmplify",
+  "builderio",
+  "caisy",
+  "cloudimage",
+  "directus",
+  "filerobot",
+  "flyimg",
+  "github",
 ]
 export const DEFAULT_SCREENS: Record<string, number> = { sm: 640, md: 768, lg: 1024, xl: 1280, "2xl": 1536 }
 export const DEFAULT_DENSITIES: number[] = [1, 2]

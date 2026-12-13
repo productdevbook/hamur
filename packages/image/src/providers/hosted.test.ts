@@ -21,6 +21,15 @@ const NAMES = [
   "imgproxy",
   "weserv",
   "ipx",
+  "aliyun",
+  "awsAmplify",
+  "builderio",
+  "caisy",
+  "cloudimage",
+  "directus",
+  "filerobot",
+  "flyimg",
+  "github",
 ]
 const OTHER_HOSTS = [
   "ucarecdn.com",
