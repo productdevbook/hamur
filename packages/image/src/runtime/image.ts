@@ -14,6 +14,12 @@ import type {
 } from "../types.ts"
 import { localPath, REMOTE } from "./source.ts"
 import { planSizes, type SizesInput } from "./sizes.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6016 } from "hamur/diagnostics/image/HAMUR_E6016"
+import { HAMUR_E6017 } from "hamur/diagnostics/image/HAMUR_E6017"
+import { HAMUR_E6018 } from "hamur/diagnostics/image/HAMUR_E6018"
+import { HAMUR_E6019 } from "hamur/diagnostics/image/HAMUR_E6019"
+import { HAMUR_E6020 } from "hamur/diagnostics/image/HAMUR_E6020"
 
 export interface ImageCallOptions {
   provider?: HamurImageProvider
@@ -90,7 +96,7 @@ export function createImage(env: ImageEnvironment): ImageApi {
     const rest = src.slice(key.length)
     const joined = `${target.endsWith("/") && rest.startsWith("/") ? target.slice(0, -1) : target}${rest}`
     const href = new URL(joined).href
-    if (!href.startsWith(new URL(target).href)) throw new Error(`image: ${JSON.stringify(src)} leaves its alias target`)
+    if (!href.startsWith(new URL(target).href)) throw new DiagnosticError(HAMUR_E6016, { src: JSON.stringify(src) })
     return joined
   }
 
@@ -120,16 +126,14 @@ export function createImage(env: ImageEnvironment): ImageApi {
     if (call.preset !== undefined) {
       preset = Object.hasOwn(options.presets, call.preset) ? options.presets[call.preset] : undefined
       if (!preset)
-        throw new Error(`image: no preset named "${call.preset}" (configured: ${list(Object.keys(options.presets))})`)
+        throw new DiagnosticError(HAMUR_E6017, { name: call.preset, configured: list(Object.keys(options.presets)) })
     }
     const name = call.provider ?? preset?.provider ?? defaultProvider
     const provider = Object.hasOwn(providers, name) ? providers[name] : undefined
-    if (!provider) throw new Error(`image: no provider named "${name}" (configured: ${list(Object.keys(providers))})`)
+    if (!provider) throw new DiagnosticError(HAMUR_E6018, { name, configured: list(Object.keys(providers)) })
     const config = options.providers[name]
     if (typeof provider.getImage !== "function")
-      throw new Error(
-        `image provider "${name}"${config?.file === undefined ? "" : ` (${config.file})`} has no getImage`,
-      )
+      throw new DiagnosticError(HAMUR_E6019, { name, file: config?.file === undefined ? "" : ` (${config.file})` })
     const base: ImageModifiers = {}
     for (const [key, value] of Object.entries({ ...config?.modifiers, ...preset?.modifiers, ...modifiers }))
       if (value !== undefined) base[key] = value
@@ -194,8 +198,7 @@ export function createImage(env: ImageEnvironment): ImageApi {
       if (PLAIN_KEYS.includes(key)) continue
       const value = m[key]
       if (value === undefined || value === false) delete m[key]
-      else if (!r.provider.modifiers.includes(key))
-        throw new Error(`image provider "${r.name}" does not support ${key}`)
+      else if (!r.provider.modifiers.includes(key)) throw new DiagnosticError(HAMUR_E6020, { name: r.name, key })
     }
     const candidates: ImageFormat[] =
       m.format === undefined ? (r.provider.negotiates ? [] : options.format) : [m.format, ...options.format]

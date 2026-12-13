@@ -3,6 +3,8 @@ import { markdownProse } from "hamur/adapter"
 import type { MdRoot } from "hamur/markdown"
 import { prose as files } from "#hamur/markdown-components"
 import type { PageFields } from "../types.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E5375 } from "hamur/diagnostics/content/HAMUR_E5375"
 
 const pascal = (tag: string): string => `Prose${tag[0]!.toUpperCase()}${tag.slice(1)}`
 const INTERNAL = /^\/(?!\/)/
@@ -37,7 +39,7 @@ export function prepare<Component>({
   rename,
 }: PrepareOptions<Component>): Prepared<Component> | undefined {
   if (value === undefined || value === null) {
-    if ((import.meta as { dev?: boolean }).dev === true) throw new Error("ContentRenderer: value is required")
+    if ((import.meta as { dev?: boolean }).dev === true) throw new DiagnosticError(HAMUR_E5375, {})
     return undefined
   }
   const source = Array.isArray(value) ? (excerpt ? undefined : value) : excerpt ? value.excerpt : value.body

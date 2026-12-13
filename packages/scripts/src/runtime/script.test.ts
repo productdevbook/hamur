@@ -205,9 +205,16 @@ test("the src, trigger and key-clash errors say what is wrong", () => {
   expect(() => scriptOf(app, "/s.js", { trigger: "later" as never })).toThrow(
     'scripts: trigger must be "client", "server", "manual" or a Promise (got "later")',
   )
+  expect(() => scriptOf(app, "/s.js", { trigger: "later" as never })).toThrow(
+    expect.objectContaining({ code: "HAMUR_E6321" }),
+  )
+  expect(() => scriptOf(app, "a.js")).toThrow(expect.objectContaining({ code: "HAMUR_E6328" }))
   scriptOf(app, { src: "https://a.test/a.js", key: "chat" })
   expect(() => scriptOf(app, { src: "https://b.test/b.js", key: "chat" })).toThrow(
     'scripts: key "chat" is used for "https://a.test/a.js" and "https://b.test/b.js"; a key names one script',
+  )
+  expect(() => scriptOf(app, { src: "https://b.test/b.js", key: "chat" })).toThrow(
+    expect.objectContaining({ code: "HAMUR_E6322" }),
   )
 })
 
@@ -629,6 +636,9 @@ test("crossorigin: false writes no attribute, and a given integrity is written a
   })
   expect(() => resolveScript({ src: "https://x.test/a.js", integrity: "sha384-abc", crossorigin: false })).toThrow(
     'scripts: "https://x.test/a.js" has integrity and crossorigin: false; a cross-origin script is checked only with CORS',
+  )
+  expect(() => resolveScript({ src: "https://x.test/a.js", integrity: "sha384-abc", crossorigin: false })).toThrow(
+    expect.objectContaining({ code: "HAMUR_E6320" }),
   )
 })
 

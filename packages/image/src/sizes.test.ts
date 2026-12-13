@@ -5,6 +5,7 @@ import { createHamurProvider } from "./providers/hamur-url.ts"
 import { createImage, type ImageApi } from "./runtime/image.ts"
 import { planSizes } from "./runtime/sizes.ts"
 import type { ImageRuntimeOptions, ImageSizes, ImageSources } from "./types.ts"
+import { DiagnosticError } from "hamur/adapter"
 
 const env: ResolveEnvironment = { rootDir: "/app", publicDirs: ["/app/public"], exists: () => true }
 const SCREENS: Record<string, number> = { sm: 640, md: 768, lg: 1024, xl: 1280, "2xl": 1536 }
@@ -43,7 +44,7 @@ function error(run: () => unknown): string {
   try {
     run()
   } catch (thrown) {
-    return (thrown as Error).message
+    return thrown instanceof DiagnosticError ? thrown.text : (thrown as Error).message
   }
   return ""
 }
@@ -72,6 +73,7 @@ test("every sizes error names the string", () => {
   expect(error(() => planSizes("50%", SCREENS))).toBe('image: sizes "50%": a size is <n>vw, <n>px or <n>')
   expect(error(() => planSizes("md:50vw md:30vw", SCREENS))).toBe('image: sizes "md:50vw md:30vw" names md twice')
   expect(error(() => planSizes("100vw 50vw", SCREENS))).toBe('image: sizes "100vw 50vw" has two sizes without a screen')
+  expect(() => planSizes("50%", SCREENS)).toThrow(expect.objectContaining({ code: "HAMUR_E6023" }))
 })
 
 test("a breakpoint written as a number of pixels starts its range there, beside the named screens", () => {

@@ -3,10 +3,13 @@ import type { ImageModifiers, ImageProvider } from "../types.ts"
 import bunny from "./bunny.ts"
 import cloudflare from "./cloudflare.ts"
 import cloudinary from "./cloudinary.ts"
+import glide from "./glide.ts"
+import gumlet from "./gumlet.ts"
 import imagekit from "./imagekit.ts"
 import imgix from "./imgix.ts"
 import imgproxy from "./imgproxy.ts"
 import ipx from "./ipx.ts"
+import prismic from "./prismic.ts"
 import sanity from "./sanity.ts"
 import { hex } from "./shared.ts"
 import twicpics from "./twicpics.ts"
@@ -21,7 +24,7 @@ test("hex writes a background as six lower-case digits, and passes another value
   expect(hex("red")).toBe("red")
 })
 
-// Each service's own name and form: Cloudinary `b_rgb:` and `e_blur:`, imgix `bg` and `blur`, ImageKit `bg-` and `bl-`, Bunny `blur`, Sanity `bg`, TwicPics `background`, imgproxy `bg:` and `bl:`, weserv `bg` and `blur`, IPX `b_` and `blur_`, Cloudflare `background=%23` and `blur`.
+// Each service's own name and form: Cloudinary `b_rgb:` and `e_blur:`, imgix `bg` and `blur`, ImageKit `bg-` and `bl-`, Bunny `blur`, Sanity `bg`, TwicPics `background`, imgproxy `bg:` and `bl:`, weserv `bg` and `blur`, IPX `b_` and `blur_`, Cloudflare `background=%23` and `blur`, Glide `bg` and `blur`, Gumlet `bg`, Prismic imgix's `bg` and `blur`.
 const rows: [ImageProvider, Record<string, unknown>, ImageModifiers, string][] = [
   [
     cloudinary,
@@ -72,6 +75,19 @@ const rows: [ImageProvider, Record<string, unknown>, ImageModifiers, string][] =
     {},
     { background: "#ffffff", blur: 50 },
     "/cdn-cgi/image/format=auto,background=%23ffffff,blur=50/a.jpg",
+  ],
+  [glide, {}, { background: "#f00", blur: 5 }, "/a.jpg?bg=ff0000&blur=5"],
+  [
+    gumlet,
+    { origin: "https://demo.gumlet.io" },
+    { background: "#b03e5c" },
+    "https://demo.gumlet.io/a.jpg?format=auto&bg=b03e5c",
+  ],
+  [
+    prismic,
+    {},
+    { background: "#ffffff", blur: 20 },
+    "https://images.prismic.io/a.jpg?auto=compress,format&bg=ffffff&blur=20",
   ],
 ]
 

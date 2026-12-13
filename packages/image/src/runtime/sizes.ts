@@ -1,3 +1,6 @@
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6023 } from "hamur/diagnostics/image/HAMUR_E6023"
+
 /** `"100vw md:50vw"`, or the same as `{ md: "50vw" }` where the narrowest entry also holds below its screen; a number is pixels. */
 export type SizesInput = string | Readonly<Record<string, string | number>>
 
@@ -27,7 +30,7 @@ export function planSizes(input: SizesInput, screens: Record<string, number>): S
           .map(([screen, size]) => `${screen}:${size}`)
           .join(" ")
   const fail = (message: string): never => {
-    throw new Error(`image: sizes ${JSON.stringify(sizes)}${message}`)
+    throw new DiagnosticError(HAMUR_E6023, { sizes: JSON.stringify(sizes), problem: message })
   }
   let base: Size | undefined
   const named = new Map<string, Size>()

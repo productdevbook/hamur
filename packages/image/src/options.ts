@@ -33,6 +33,14 @@ export const BUILT_IN_PROVIDERS: readonly string[] = [
   "imgproxy",
   "weserv",
   "ipx",
+  "glide",
+  "gumlet",
+  "hygraph",
+  "imageengine",
+  "picsum",
+  "prepr",
+  "prismic",
+  "shopify",
 ]
 export const DEFAULT_SCREENS: Record<string, number> = { sm: 640, md: 768, lg: 1024, xl: 1280, "2xl": 1536 }
 export const DEFAULT_DENSITIES: number[] = [1, 2]
@@ -266,7 +274,7 @@ function resolvePresets(
       try {
         planSizes(sizes as SizesInput, screens)
       } catch (error) {
-        fail(`${at}.${(error as Error).message.replace(/^image: /, "")}`)
+        fail(`${at}.${(error as DiagnosticError).text.replace(/^image: /, "")}`)
       }
     }
     presets[name] = {

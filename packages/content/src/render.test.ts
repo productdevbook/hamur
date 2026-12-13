@@ -47,6 +47,7 @@ test("a data entry throws", async () => {
   await expect(renderEntry(entry!)).rejects.toThrow(
     'renderEntry needs a page collection entry (got data collection "authors")',
   )
+  await expect(renderEntry(entry!)).rejects.toMatchObject({ code: "HAMUR_E5377" })
 })
 
 test("the import graph of the render entry has no node: or bun import", async () => {

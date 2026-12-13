@@ -1,3 +1,6 @@
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E5706 } from "hamur/diagnostics/fonts/HAMUR_E5706"
+
 export interface FontData {
   src: string
   weight: string
@@ -13,8 +16,7 @@ export type FontFamilyName = keyof HamurFontFamilies extends never ? string : Ex
 export function createFontData(table: Record<string, FontData[]>): (family: FontFamilyName) => FontData[] {
   return (family) => {
     const faces = Object.hasOwn(table, family) ? table[family] : undefined
-    if (!faces)
-      throw new Error(`fonts: "${family}" is not a resolved family (${Object.keys(table).join(", ") || "none"})`)
+    if (!faces) throw new DiagnosticError(HAMUR_E5706, { family, families: Object.keys(table).join(", ") || "none" })
     return faces.map((face) => ({ ...face }))
   }
 }

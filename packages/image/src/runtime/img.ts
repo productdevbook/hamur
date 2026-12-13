@@ -2,6 +2,9 @@ import type { ImageMeta } from "hamur"
 import type { HeadInput } from "hamur/app"
 import type { ImageFit, ImageFormat, ImageProviderChoice, HamurImagePreset } from "../types.ts"
 import type { ImageApi } from "./image.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6021 } from "hamur/diagnostics/image/HAMUR_E6021"
+import { HAMUR_E6022 } from "hamur/diagnostics/image/HAMUR_E6022"
 import type { SizesInput } from "./sizes.ts"
 
 /** A number of CSS pixels: `300`, `"300"` or `"300px"`. */
@@ -80,14 +83,14 @@ export function createImgAttributes(
       fetchpriority?: string
     } & Record<string, unknown>
     const source = typeof src === "string" ? src : src?.src
-    if (typeof source !== "string") throw new Error("image: <Img> needs a src, a string or an ImageMeta")
+    if (typeof source !== "string") throw new DiagnosticError(HAMUR_E6021, {})
     const label = `<Img src=${JSON.stringify(source)}>`
     const pixels = (name: string, value: unknown): number | undefined => {
       if (value === undefined) return undefined
       if (typeof value === "number" && Number.isFinite(value) && value > 0) return value
       const match = typeof value === "string" ? PIXELS.exec(value) : null
       if (match && Number(match[1]) > 0) return Number(match[1])
-      throw new Error(`image: ${label} ${name} ${JSON.stringify(value)} must be a number of pixels`)
+      throw new DiagnosticError(HAMUR_E6022, { label, name, value: JSON.stringify(value) })
     }
     if (alt === undefined) once(`alt ${source}`, `[image] ${label} has no alt; pass alt="" for a decorative image`)
     const w = pixels("width", width)
