@@ -525,7 +525,7 @@ describe("the ready-body mark", () => {
     const answer = markReadyBody(new Response("<p>x</p>", { headers: { "content-type": "text/html" } }))
     expect(isBufferedBody(answer)).toBe(false)
     const copy = toResponse(answer, e)
-    expect(copy).not.toBe(answer)
+    expect(copy).toBe(answer)
     expect(copy.headers.get("x-added")).toBe("1")
     expect(isReadyBody(copy)).toBe(true)
     expect(isReadyBody(toResponse("<p>x</p>", e))).toBe(false)
