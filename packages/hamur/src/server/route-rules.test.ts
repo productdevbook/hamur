@@ -7,6 +7,12 @@ import { getRouteRules, setAppRouteRules } from "./route-rules.ts"
 import { getRequestURL } from "./utils.ts"
 import * as server from "./index.ts"
 
+declare module "hamur" {
+  interface HamurModuleRouteRules {
+    tag: string
+  }
+}
+
 interface Row {
   name: string
   rules: RouteRuleTable

@@ -1840,4 +1840,14 @@ export const DIAGNOSTICS = {
       "`hamur module add` lists a package in `modules` as its default export, and this package has none. It has only named exports or subpath exports.",
     fix: "Import what the package exports where you use it. Add a local file or a package that has a default module export to `modules`.",
   },
+  HAMUR_W0259: {
+    title: "A route rule has an unknown key",
+    messages: [
+      'Unknown route rule key "<key>" in <rule><hint>',
+      'Unknown route rule key "<key>" in <rule><hint> (from meta.rules of <file>)',
+    ],
+    cause:
+      "A key of a route rule in `routeRules`, `addRouteRules` or a page's `meta.rules` is neither one of Hamur's rule keys nor a key an installed module declares in its `routeRuleKeys`. The rule keeps it, and `getRouteRules` returns it, but nothing in Hamur reads it.",
+    fix: "Fix the spelling, install the module that declares the key, or remove it. The message names the closest known key.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

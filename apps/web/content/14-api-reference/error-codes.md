@@ -264,6 +264,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0256](/errors/HAMUR_E0256) | The GraphQL document limit is above the body limit |  |
 | [HAMUR_E0257](/errors/HAMUR_E0257) | A GraphQL cost key is not a schema coordinate |  |
 | [HAMUR_E0258](/errors/HAMUR_E0258) | A package added with hamur module add has no default export |  |
+| [HAMUR_W0259](/errors/HAMUR_W0259) | A route rule has an unknown key |  |
 
 ## Scan, build and dev (1001 – 1999)
 
@@ -630,6 +631,10 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W1359](/errors/HAMUR_W1359) | A stream rule matches a page that holds a foreign island |  |
 | [HAMUR_W1360](/errors/HAMUR_W1360) | A query returns a row other than the one it names |  |
 | [HAMUR_E1361](/errors/HAMUR_E1361) | A searchKeys key is also a param of the page |  |
+| [HAMUR_E1362](/errors/HAMUR_E1362) | A module declares a route rule key Hamur owns |  |
+| [HAMUR_E1363](/errors/HAMUR_E1363) | Two modules declare the same route rule key |  |
+| [HAMUR_E1364](/errors/HAMUR_E1364) | A module's route rule key is not a camelCase name |  |
+| [HAMUR_E1365](/errors/HAMUR_E1365) | A row of a module's routeRuleKeys is not an object |  |
 
 ## Server (2001 – 2999)
 

@@ -7,7 +7,14 @@ import type { LogLevel } from "../log/logger.ts"
 import type { MarkdownOptions } from "../markdown/options.ts"
 import type { CacheProfile } from "../server/cache-profile.ts"
 import type { CacheDefaults } from "../server/cache.ts"
+import { cacheTagProblem } from "../server/cache-tag.ts"
+import { cookieVaryConflict, isCacheBase, isCookieAllowList, isQueryAllowList } from "../server/cache-key.ts"
+import { corsPlan, type CorsOptions } from "../server/cors.ts"
+import { realmProblem } from "../server/crypto/basic-auth.ts"
+import { isTimeout } from "../server/deadline.ts"
+import { ipRestrictionPlan, type IPRestrictionOptions } from "../server/ip-restriction.ts"
 import type { OpenAPIConfig } from "../server/openapi.ts"
+import { rateLimitProblems } from "../server/rate-limit.ts"
 import type { Secret } from "../server/storage/secrets.ts"
 import type { TaskName } from "../server/task.ts"
 import { APP_ID_PATTERN } from "../shared/app-id.ts"
@@ -17,7 +24,13 @@ import { isEnvRef, type EnvRef } from "../shared/env-ref.ts"
 import { isHydrationMismatchMode, type HydrationMismatchMode } from "../shared/hydration.ts"
 import type { WebAppManifest } from "../shared/manifest.ts"
 import { cdnURLError, cdnURLOf, originError } from "../shared/public-url.ts"
-import { routeRulePatternProblem } from "../shared/route-rules.ts"
+import {
+  patternParams,
+  routeRulePatternProblem,
+  splitRuleKey,
+  targetParams,
+  type RouteRuleCache,
+} from "../shared/route-rules.ts"
 import { siteOrigin, tenantHost, type SiteBase, type SiteInput } from "../shared/site.ts"
 import { TRAILING_SLASH } from "../shared/url.ts"
 import {
@@ -2561,3 +2574,310 @@ export function topLevelProblems(
   const value = config[name]
   if (value !== undefined) TOP_LEVEL_CONFIG[name].check?.(value, name, problems, config)
 }
+
+/** What a route rule row's check reads beside its value, passed where a config row gets the config. */
+export type RuleScope = {
+  /** The key of the rule, method included. */
+  pattern: string
+  /** The whole rule, for a check that reads a key beside its own. */
+  rule: Readonly<Record<string, unknown>>
+  /** The named groups of the entry's `when.has` values, which its targets take as params. */
+  captures: readonly string[]
+  /** The cache profile names a rule may use. */
+  profiles: readonly string[]
+  maxRequestBodySize: unknown
+}
+
+function ruleKey<In>(
+  check?: (value: unknown, path: string, problems: string[], scope: RuleScope) => void,
+): ConfigKey<In, In, true> {
+  return key<In>({
+    optional: true,
+    check: check && ((value, path, problems, scope) => check(value, path, problems, scope as RuleScope)),
+  })
+}
+
+const REDIRECT_STATUS = [301, 302, 303, 307, 308]
+
+/** A `redirect`, `rewrite` or `proxy` target written with a host it does not spell out, and each `:name` it uses that neither the key nor a capture of the entry defines. */
+function targetProblems(name: string, value: unknown, path: string, scope: RuleScope, problems: string[]): void {
+  const to = typeof value === "string" ? value : isObject(value) && typeof value.to === "string" ? value.to : undefined
+  if (to === undefined) return
+  if (
+    name !== "rewrite" &&
+    /^(?:[A-Za-z][A-Za-z\d+.-]*:|[\\/]{2})/.test(to) &&
+    /[/=]:[A-Za-z_]/.test(to) &&
+    !/^(?:[A-Za-z][A-Za-z\d+.-]*:)?\/\/[^/\\?#:@*]/.test(to)
+  )
+    return void problems.push(
+      `${path} target ${JSON.stringify(to)} must be scheme://host with the host written out, as in https://example.com/x`,
+    )
+  const defined = new Set([...patternParams(splitRuleKey(scope.pattern).pattern), ...scope.captures])
+  for (const param of new Set(targetParams(to)))
+    if (!defined.has(param)) problems.push(`${path} uses :${param}, which the key does not define`)
+}
+
+function unknownProfile(path: string, name: unknown, scope: RuleScope, problems: string[]): void {
+  if (typeof name === "string" && !scope.profiles.includes(name))
+    problems.push(`${path}: unknown profile ${JSON.stringify(name)}`)
+}
+
+function cacheRuleProblems(cache: Record<string, unknown>, path: string, scope: RuleScope, problems: string[]): void {
+  if (cache.profile !== undefined) {
+    if (typeof cache.profile !== "string")
+      problems.push(`${path}.profile must be a profile name (got ${show(cache.profile)})`)
+    else unknownProfile(`${path}.profile`, cache.profile, scope, problems)
+  }
+  const { maxResolveTime, staleIfError, maxEntrySize, statusHeader, base, allowQuery, allowCookies, varies, tags } =
+    cache
+  if (maxResolveTime !== undefined && !(typeof maxResolveTime === "number" && maxResolveTime >= 0))
+    problems.push(`${path}.maxResolveTime must be a number of seconds, 0 or Infinity (got ${show(maxResolveTime)})`)
+  if (
+    staleIfError !== undefined &&
+    !(typeof staleIfError === "number" && Number.isFinite(staleIfError) && staleIfError >= 0)
+  )
+    problems.push(`${path}.staleIfError must be a non-negative number of seconds (got ${show(staleIfError)})`)
+  if (
+    maxEntrySize !== undefined &&
+    !(typeof maxEntrySize === "number" && Number.isSafeInteger(maxEntrySize) && maxEntrySize > 0)
+  )
+    problems.push(`${path}.maxEntrySize must be a positive integer of bytes (got ${show(maxEntrySize)})`)
+  checkBoolean(`${path}.streamFill`, cache.streamFill, problems)
+  if (
+    statusHeader !== undefined &&
+    typeof statusHeader !== "boolean" &&
+    !(typeof statusHeader === "string" && HEADER_NAME.test(statusHeader))
+  )
+    problems.push(`${path}.statusHeader must be true, false or a header name (got ${show(statusHeader)})`)
+  if (base !== undefined && !isCacheBase(base))
+    problems.push(`${path}.base must be a mount name or a non-empty array of distinct mount names (got ${show(base)})`)
+  if (allowQuery !== undefined && !isQueryAllowList(allowQuery))
+    problems.push(`${path}.allowQuery must be true or an array of query names`)
+  if (allowCookies !== undefined && !isCookieAllowList(allowCookies))
+    problems.push(`${path}.allowCookies must be an array of cookie names`)
+  else if (cookieVaryConflict(allowCookies, varies))
+    problems.push(`${path}: allowCookies and varies: ["cookie"] cannot be set together`)
+  if (tags !== undefined && !Array.isArray(tags))
+    problems.push(`${path}.tags must be an array of tags (got ${show(tags)})`)
+  else if (Array.isArray(tags)) {
+    for (const tag of tags) {
+      const problem = cacheTagProblem(tag, false)
+      if (problem) problems.push(`${path}.tags: ${problem}`)
+    }
+  }
+}
+
+function basicAuthProblems(path: string, basicAuth: unknown, problems: string[]): void {
+  const shape = `${path} must be false or { username: string, password: string | env("NAME"), realm?: string } (got ${show(basicAuth)})`
+  if (!isObject(basicAuth)) return void problems.push(shape)
+  const { username, password, realm } = basicAuth
+  const valid = typeof username === "string" && username !== "" && isSecretOption(password)
+  const keys = Object.keys(basicAuth).every((name) => ["username", "password", "realm"].includes(name))
+  if (!valid || !keys) return void problems.push(shape)
+  const problem = realm === undefined ? undefined : realmProblem(realm)
+  if (problem) problems.push(`${path}.realm ${problem}`)
+  if (username.includes(":")) problems.push(`${path}.username must not contain ":"`)
+}
+
+function rateLimitRuleProblems(path: string, rateLimit: unknown, problems: string[]): void {
+  if (!isObject(rateLimit) || !Object.keys(rateLimit).every((name) => ["limit", "window", "key"].includes(name)))
+    return void problems.push(
+      `${path} must be false or { limit: number, window: number, key?: "ip" | "fingerprint" } (got ${show(rateLimit)})`,
+    )
+  for (const [field, problem] of rateLimitProblems(rateLimit))
+    problems.push(`${path}.${field} ${problem} (got ${show(rateLimit[field])})`)
+  if (rateLimit.key !== undefined && rateLimit.key !== "ip" && rateLimit.key !== "fingerprint")
+    problems.push(`${path}.key must be "ip" or "fingerprint" (got ${show(rateLimit.key)})`)
+}
+
+/** The step's checks at load, each message under the rule's path. */
+function ipRestrictionRuleProblems(path: string, ipRestriction: unknown, problems: string[]): void {
+  if (!isObject(ipRestriction) || !Object.keys(ipRestriction).every((name) => name === "allow" || name === "deny"))
+    return void problems.push(
+      `${path} must be false or { allow?: string[], deny?: string[] } (got ${show(ipRestriction)})`,
+    )
+  try {
+    ipRestrictionPlan(ipRestriction as IPRestrictionOptions)
+  } catch (error) {
+    problems.push(`${path.slice(0, -".ipRestriction".length)}.${(error as Error).message}`)
+  }
+}
+
+/** A rule's `cors` passes the same checks as `handleCors`, at load instead of on each request. */
+export function corsRuleProblems(path: string, cors: unknown): string[] {
+  if (typeof cors === "boolean") return []
+  if (!isObject(cors)) return [`${path} must be a boolean or CORS options (got ${show(cors)})`]
+  if (typeof cors.origin === "function")
+    return [`${path}.origin cannot be a function in a route rule; list origins or RegExps`]
+  try {
+    corsPlan(cors as CorsOptions)
+    return []
+  } catch (error) {
+    return [`${path}: ${(error as Error).message.replace(/^handleCors: /, "")}`]
+  }
+}
+
+const FUNCTION_KEYS = ["maxDuration", "memory", "regions", "runtime"]
+
+/** The `function` rule is an object of `maxDuration`, `memory` and `regions`, at least one. */
+function functionRuleProblems(path: string, value: unknown, problems: string[]): void {
+  if (!isObject(value) || Array.isArray(value) || Object.keys(value).length === 0)
+    return void problems.push(
+      `${path} must be { maxDuration?: number | "max", memory?: number, regions?: string[], runtime?: "edge" } with at least one key (got ${show(value)})`,
+    )
+  for (const name of Object.keys(value))
+    if (!FUNCTION_KEYS.includes(name))
+      problems.push(`${path} has no key ${JSON.stringify(name)}; use maxDuration, memory, regions or runtime`)
+  const { maxDuration, memory, regions, runtime } = value
+  if (runtime !== undefined && runtime !== "edge")
+    problems.push(`${path}.runtime must be "edge" (got ${show(runtime)})`)
+  else if (runtime === "edge" && (maxDuration !== undefined || memory !== undefined))
+    problems.push(
+      `${path} with runtime "edge" takes regions only; the Edge runtime has no maxDuration or memory setting`,
+    )
+  if (maxDuration !== undefined && maxDuration !== "max" && !(isInteger(maxDuration) && maxDuration >= 1))
+    problems.push(`${path}.maxDuration must be a positive integer of seconds or "max" (got ${show(maxDuration)})`)
+  if (memory !== undefined && !(isInteger(memory) && memory >= 1))
+    problems.push(`${path}.memory must be a positive integer of megabytes (got ${show(memory)})`)
+  if (
+    regions !== undefined &&
+    !(
+      Array.isArray(regions) &&
+      regions.length > 0 &&
+      regions.every((region) => typeof region === "string" && region !== "")
+    )
+  )
+    problems.push(`${path}.regions must be a non-empty array of region names (got ${show(regions)})`)
+}
+
+/** The keys of a route rule; a module rule key comes from a module's `routeRuleKeys`. */
+export const ROUTE_RULE_KEYS = {
+  /** A string or `{ to, status? }`; `:name` and `**` in the target are filled from the matched path. */
+  redirect: /* @__PURE__ */ ruleKey<string | { to: string; status?: number }>((value, path, problems, scope) => {
+    targetProblems("redirect", value, path, scope, problems)
+    if (isObject(value) && Object.hasOwn(value, "permanent"))
+      return void problems.push(`${path} has no key "permanent"; write status: 308`)
+    const valid =
+      typeof value === "string" ||
+      (isObject(value) &&
+        typeof value.to === "string" &&
+        (value.status === undefined || REDIRECT_STATUS.includes(value.status as number)))
+    if (!valid)
+      problems.push(
+        `${path} must be a string or { to: string, status?: ${REDIRECT_STATUS.join(" | ")} } (got ${show(value)})`,
+      )
+  }),
+  /** The app path these paths are answered for while the URL stays; `**` is what the pattern's `**` matched. */
+  rewrite: /* @__PURE__ */ ruleKey<string>((value, path, problems, scope) => {
+    targetProblems("rewrite", value, path, scope, problems)
+    if (typeof value !== "string") problems.push(`${path} must be an app path string (got ${show(value)})`)
+  }),
+  proxy: /* @__PURE__ */ ruleKey<string>((value, path, problems, scope) =>
+    targetProblems("proxy", value, path, scope, problems),
+  ),
+  /** A profile name reads as `{ profile }`. */
+  cache: /* @__PURE__ */ ruleKey<RouteRuleCache | string | false>((value, path, problems, scope) => {
+    if (isObject(value)) cacheRuleProblems(value, path, scope, problems)
+    else unknownProfile(path, value, scope, problems)
+  }),
+  /** Seconds, `true`, or a profile name. */
+  swr: /* @__PURE__ */ ruleKey<number | boolean | string>((value, path, problems, scope) =>
+    unknownProfile(path, value, scope, problems),
+  ),
+  /** Seconds a cached page or `GET` route is fresh before it revalidates in the background; `true` until the next deploy or a revalidation; `false` lifts a broader `isr`. */
+  isr: /* @__PURE__ */ ruleKey<number | true | false>((value, path, problems, { pattern, rule }) => {
+    if (typeof value !== "boolean" && !(typeof value === "number" && Number.isFinite(value) && value > 0))
+      return void problems.push(`${path} must be a positive number of seconds, true or false (got ${show(value)})`)
+    if (value === false) return
+    const { cache, swr } = rule
+    const lifetime =
+      swr !== undefined && swr !== false
+        ? "swr"
+        : typeof cache === "string"
+          ? "cache"
+          : isObject(cache) && cache.maxAge !== undefined
+            ? "cache.maxAge"
+            : isObject(cache) && cache.profile !== undefined
+              ? "cache.profile"
+              : undefined
+    if (lifetime)
+      problems.push(`routeRules[${JSON.stringify(pattern)}] sets isr and ${lifetime}; isr already caches these paths`)
+  }),
+  /** A string replaces the answer's header of that name; `false` sends none of that name. */
+  headers: /* @__PURE__ */ ruleKey<Record<string, string | false>>(),
+  noindex: /* @__PURE__ */ ruleKey<boolean>(),
+  /** HTTP Basic auth for every path under the pattern, files included; `false` lifts a less specific rule. */
+  basicAuth: /* @__PURE__ */ ruleKey<{ username: string; password: string | EnvRef<string>; realm?: string } | false>(
+    (value, path, problems) => {
+      if (value !== false) basicAuthProblems(path, value, problems)
+    },
+  ),
+  /** A fixed window per client address, counted on the `ratelimit` mount after the CORS preflight; `false` lifts a less specific rule. */
+  rateLimit: /* @__PURE__ */ ruleKey<{ limit: number; window: number; key?: "ip" | "fingerprint" } | false>(
+    (value, path, problems) => {
+      if (value !== false) rateLimitRuleProblems(path, value, problems)
+    },
+  ),
+  /** CIDR deny and allow lists, before static files; 403 for an address refused or unreadable; `false` lifts a less specific rule. */
+  ipRestriction: /* @__PURE__ */ ruleKey<{ allow?: string[]; deny?: string[] } | false>((value, path, problems) => {
+    if (value !== false) ipRestrictionRuleProblems(path, value, problems)
+  }),
+  /** Bytes; the body limit of these paths in place of `server.maxBodySize`. */
+  bodyLimit: /* @__PURE__ */ ruleKey<number>((value, path, problems, { pattern, maxRequestBodySize }) => {
+    if (!(isInteger(value) && value >= 1))
+      problems.push(`${path} must be an integer of bytes from 1 to server.maxRequestBodySize (got ${show(value)})`)
+    else if (isInteger(value) && isInteger(maxRequestBodySize) && value > maxRequestBodySize)
+      problems.push(
+        `Route rule ${JSON.stringify(pattern)} bodyLimit ${value} is above server.maxRequestBodySize ${maxRequestBodySize}; the platform refuses the body first`,
+      )
+  }),
+  /** Seconds before the handler's `ctx.signal` aborts and the answer is 504. */
+  timeout: /* @__PURE__ */ ruleKey<number>((value, path, problems) => {
+    if (!isTimeout(value))
+      problems.push(`${path} must be a number of seconds above 0 and at most 86400 (got ${show(value)})`)
+  }),
+  cors: /* @__PURE__ */ ruleKey<boolean | CorsOptions>(
+    (value, path, problems) => void problems.push(...corsRuleProblems(path, value)),
+  ),
+  /** Origins that may send a cross-site form-style request to these paths, added to `server.originCheck.allow` for them only. */
+  originCheck: /* @__PURE__ */ ruleKey<{ allow: string[] }>((value, path, problems) => {
+    if (!isObject(value) || !Array.isArray(value.allow) || Object.keys(value).some((name) => name !== "allow"))
+      return void problems.push(`${path} must be { allow: string[] } (got ${show(value)})`)
+    for (const entry of value.allow)
+      if (!isOrigin(entry))
+        problems.push(`${path}.allow entry ${show(entry)} must be an origin such as ${JSON.stringify(originOf(entry))}`)
+  }),
+  /** The layout of the matching pages when their `meta.layout` sets none. */
+  appLayout: /* @__PURE__ */ ruleKey<string | false>((value, path, problems) => {
+    if (value !== false && !(typeof value === "string" && value !== ""))
+      problems.push(`${path} must be a layout name or false (got ${show(value)})`)
+  }),
+  /** The matching paths are left out of the speculation rules, and a page document the rule matches gets none. */
+  speculation: /* @__PURE__ */ ruleKey<false>((value, path, problems) => {
+    if (value !== false) problems.push(`${path} must be false (got ${show(value)})`)
+  }),
+  /** The matching pages stream their document, or are buffered with `false`; without it the adapter's default. */
+  stream: /* @__PURE__ */ ruleKey<boolean>((value, path, problems) => checkBoolean(path, value, problems)),
+  /** Rendered at build; `"shell"` stores a shell whose holes each request fills. */
+  prerender: /* @__PURE__ */ ruleKey<boolean | "shell">((value, path, problems) => {
+    if (typeof value !== "boolean" && value !== "shell")
+      problems.push(`${path} must be true, false or "shell" (got ${show(value)})`)
+  }),
+  /** The prerender runs the matching pages on a guarded event and fails the build on a read of the request; `hamur dev` warns instead. */
+  ensureStatic: /* @__PURE__ */ ruleKey<boolean>((value, path, problems) => checkBoolean(path, value, problems)),
+  /** How the platform runs the function that answers these paths: a `.func` per distinct setting on vercel, a function file on netlify, ignored elsewhere. */
+  function: /* @__PURE__ */ ruleKey<{
+    maxDuration?: number | "max"
+    memory?: number
+    regions?: string[]
+    runtime?: "edge"
+  }>((value, path, problems) => functionRuleProblems(path, value, problems)),
+  /** The matching pages are script-free: no import map, entry, preload or payload script, so their links are full loads. */
+  scripts: /* @__PURE__ */ ruleKey<false>((value, path, problems) => {
+    if (value !== false) problems.push(`${path} must be false (got ${show(value)})`)
+  }),
+  ssr: /* @__PURE__ */ ruleKey<boolean | "data-only">((value, path, problems) => {
+    if (typeof value !== "boolean" && value !== "data-only")
+      problems.push(`${path} must be true, false or "data-only" (got ${show(value)})`)
+  }),
+} as const

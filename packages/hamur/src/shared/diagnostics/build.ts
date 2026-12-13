@@ -2623,4 +2623,31 @@ export const DIAGNOSTICS = {
       "A load file exports `entries` and `searchKeys`, and a key of `searchKeys` has the name of a param of the page's path, so an entry that names it could be either.",
     fix: "Rename the query key or the param.",
   },
+  HAMUR_E1362: {
+    title: "A module declares a route rule key Hamur owns",
+    messages: ['Module "<module>" declares route rule key "<key>", which Hamur owns'],
+    cause:
+      "A key of a module's `routeRuleKeys` is one of Hamur's own route rule keys, `when` (the condition of a list entry) or a removed key such as `appMiddleware`.",
+    fix: "Give the module's rule key a name of its own.",
+  },
+  HAMUR_E1363: {
+    title: "Two modules declare the same route rule key",
+    messages: ['Route rule key "<key>" is declared by modules "<first>" and "<second>"'],
+    cause:
+      "Two installed modules list the same key in their `routeRuleKeys`, so the build cannot tell whose check reads it.",
+    fix: "Rename the key in one of the modules, or install only one of them.",
+  },
+  HAMUR_E1364: {
+    title: "A module's route rule key is not a camelCase name",
+    messages: ['Module "<module>" declares route rule key "<key>"; a rule key is a camelCase name'],
+    cause:
+      'A key of a module\'s `routeRuleKeys` does not start with a lower-case letter followed by letters and digits. Every message writes a rule key after a dot, as in `routeRules["/x"].audit`.',
+    fix: "Rename the key to a camelCase name, such as `auditLog`.",
+  },
+  HAMUR_E1365: {
+    title: "A row of a module's routeRuleKeys is not an object",
+    messages: ['Module "<module>" routeRuleKeys.<key> must be an object with an optional check function (got <value>)'],
+    cause: "A value of a module's `routeRuleKeys` is not an object, or its `check` is not a function.",
+    fix: "Write each row as `{}` or `{ check(value, path, problems) { … } }`.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

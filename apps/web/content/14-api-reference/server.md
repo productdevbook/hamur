@@ -1025,7 +1025,7 @@ function useGlobalCss(event: HamurEvent): string[]
 
 ### `getRouteRules`
 
-The route rule of the request: the rules of every `routeRules` pattern that matches its path below `app.baseURL`, merged with the most specific last, as the app handler applied them. A handler called in process (a `load`, another handler) reads the rule of the request it runs in. The object and the plain objects and arrays in it are frozen copies; any other value, such as a `RegExp`, a class instance or a function, is the one from the config and is not frozen. Keys Hamur does not know are kept, so an app's own rule keys are readable here. A path outside `app.baseURL`, or an event the app handler did not route, gives `{}`.
+The route rule of the request: the rules of every `routeRules` pattern that matches its path below `app.baseURL`, merged with the most specific last, as the app handler applied them. A handler called in process (a `load`, another handler) reads the rule of the request it runs in. The object and the plain objects and arrays in it are frozen copies; any other value, such as a `RegExp`, a class instance or a function, is the one from the config and is not frozen. A module rule key is typed by the module that declares it (see [`HamurModuleRouteRules`](/api-reference/kit#hamurmodulerouterules-routerulekey)); a key no module declares warns at build and is still kept, so it is readable here. A path outside `app.baseURL`, or an event the app handler did not route, gives `{}`.
 
 ```ts
 function getRouteRules(event: HamurEvent): Readonly<RouteRule>

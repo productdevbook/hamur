@@ -5,7 +5,9 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import type { HamurContext, HamurHooks } from "../build/context.ts"
 import { issuePath } from "../app/action.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
-import type { ModuleEntry, ModuleFunction } from "../config/types.ts"
+import type { HamurModuleRouteRules, ModuleEntry, ModuleFunction, RouteRuleKey } from "../config/types.ts"
+import { RESERVED_RULE_KEYS } from "../config/validate.ts"
+import { show } from "../config/checks.ts"
 import { hookCount } from "../hooks/index.ts"
 import { buildLogger, setBuildLogSink, type LogSinkFactory } from "../log/index.ts"
 import { isPlainObject, merge } from "../shared/merge.ts"
@@ -59,6 +61,8 @@ export interface HamurModule<T extends Record<string, any> = Record<string, any>
   /** `hamur dev` only: `meta.version` differs from the recorded one; runs before `setup`. */
   onUpgrade?(hamur: HamurContext, options: T, previousVersion: string): void | Promise<void>
   setup?(options: T, hamur: HamurContext): void | Promise<void>
+  /** The rule keys this module owns, read before any `setup`; a name the augmented `HamurModuleRouteRules` lacks fails `tsc`. */
+  routeRuleKeys?: { readonly [K in keyof HamurModuleRouteRules]?: RouteRuleKey }
 }
 
 const SELF = fileURLToPath(import.meta.url)
@@ -206,6 +210,7 @@ interface Loaded {
   links?: Array<{ key: string; target: Loaded; dep: ModuleDependency }>
   dependents: Array<{ by: Loaded; dep: ModuleDependency }>
   checked: boolean
+  ruleKeysRead: boolean
   ran: boolean
 }
 
@@ -215,6 +220,9 @@ interface Install {
   byPackage: Map<string, Loaded>
   keys: string[]
   hooks: string[]
+  /** Each module rule key to its row, in install order. */
+  ruleKeys: Map<string, RouteRuleKey>
+  ruleKeyOwners: Map<string, string>
   record?: Record<string, string>
   next: Record<string, string>
 }
@@ -226,7 +234,16 @@ function installOf(hamur: HamurContext): Install {
   if (!install)
     installs.set(
       hamur,
-      (install = { byId: new Map(), byName: new Map(), byPackage: new Map(), keys: [], hooks: [], next: {} }),
+      (install = {
+        byId: new Map(),
+        byName: new Map(),
+        byPackage: new Map(),
+        keys: [],
+        hooks: [],
+        ruleKeys: new Map(),
+        ruleKeyOwners: new Map(),
+        next: {},
+      }),
     )
   return install
 }
@@ -266,6 +283,7 @@ async function loadEntry(hamur: HamurContext, raw: unknown): Promise<{ loaded: L
     ...(version === undefined ? {} : { version }),
     dependents: [],
     checked: false,
+    ruleKeysRead: false,
     ran: false,
   }
   install.byId.set(idOf(module), loaded)
@@ -325,6 +343,37 @@ function orderOf(roots: Loaded[], skip: (loaded: Loaded) => boolean): Loaded[] {
   }
   for (const root of roots) visit(root)
   return order
+}
+
+const RULE_KEY_NAME = /^[a-z][a-zA-Z\d]*$/
+
+/** Adds the module's `routeRuleKeys` to the install's table, before any `setup` runs. */
+function readRuleKeys(install: Install, loaded: Loaded): void {
+  for (const [name, row] of Object.entries(loaded.module.routeRuleKeys ?? {}) as Array<[string, unknown]>) {
+    if (RESERVED_RULE_KEYS.includes(name))
+      throw new DiagnosticError(
+        "HAMUR_E1362",
+        `Module "${loaded.label}" declares route rule key "${name}", which Hamur owns`,
+      )
+    if (!RULE_KEY_NAME.test(name))
+      throw new DiagnosticError(
+        "HAMUR_E1364",
+        `Module "${loaded.label}" declares route rule key "${name}"; a rule key is a camelCase name`,
+      )
+    if (!isPlainObject(row) || (row.check !== undefined && typeof row.check !== "function"))
+      throw new DiagnosticError(
+        "HAMUR_E1365",
+        `Module "${loaded.label}" routeRuleKeys.${name} must be an object with an optional check function (got ${show(row)})`,
+      )
+    const owner = install.ruleKeyOwners.get(name)
+    if (owner !== undefined)
+      throw new DiagnosticError(
+        "HAMUR_E1363",
+        `Route rule key "${name}" is declared by modules "${owner}" and "${loaded.label}"`,
+      )
+    install.ruleKeys.set(name, row as RouteRuleKey)
+    install.ruleKeyOwners.set(name, loaded.label)
+  }
 }
 
 function checkVersions(loaded: Loaded): void {
@@ -541,6 +590,12 @@ async function installAll(hamur: HamurContext, roots: Loaded[], extra?: Map<Load
   const found: Loaded[] = []
   for (const root of roots) await readDependencies(hamur, root, found)
   const order = orderOf([...roots, ...found], (loaded) => loaded.ran)
+  const install = installOf(hamur)
+  for (const loaded of order) {
+    if (loaded.ruleKeysRead) continue
+    loaded.ruleKeysRead = true
+    readRuleKeys(install, loaded)
+  }
   for (const loaded of order) {
     if (loaded.checked) continue
     loaded.checked = true
@@ -555,7 +610,9 @@ async function installAll(hamur: HamurContext, roots: Loaded[], extra?: Map<Load
  * checks compatibility, then runs each `setup` once by `meta.name` (or by identity) with
  * `overrides over inline over config[configKey] over dependents' defaults over own defaults`.
  */
-export async function installModules(hamur: HamurContext): Promise<{ keys: string[]; hooks: string[] }> {
+export async function installModules(
+  hamur: HamurContext,
+): Promise<{ keys: string[]; hooks: string[]; ruleKeys: ReadonlyMap<string, RouteRuleKey> }> {
   const install = installOf(hamur)
   setBuildLogSink(undefined)
   const roots: Loaded[] = []
@@ -566,7 +623,12 @@ export async function installModules(hamur: HamurContext): Promise<{ keys: strin
   }
   await installAll(hamur, roots)
   await writeRecord(hamur)
-  return { keys: install.keys, hooks: install.hooks }
+  return { keys: install.keys, hooks: install.hooks, ruleKeys: install.ruleKeys }
+}
+
+/** The module rule keys read so far, each to its row; complete once `installModules` has read the module list. */
+export function moduleRuleKeys(hamur: HamurContext): ReadonlyMap<string, RouteRuleKey> {
+  return installOf(hamur).ruleKeys
 }
 
 /** Installs `entry` now, from a `setup`; a module already installed is a no-op. */

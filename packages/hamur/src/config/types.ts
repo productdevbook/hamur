@@ -295,6 +295,15 @@ export interface HamurModuleOptions {}
 
 type ModuleOptionsConfig = { [K in keyof HamurModuleOptions]?: HamurModuleOptions[K] }
 
+/** The value type of each module rule key; a module augments it: `declare module "hamur" { interface HamurModuleRouteRules { audit: boolean } }`. Empty in the core. */
+export interface HamurModuleRouteRules {}
+
+/** One row of a module's `routeRuleKeys`. */
+export interface RouteRuleKey {
+  /** Called for a value that is not `undefined`: push one line per problem, each starting with `path` (`routeRules["/x"].audit`). */
+  check?(value: unknown, path: string, problems: string[]): void
+}
+
 /** An env override block: config keys for one command or mode; no `rootDir`, `extends` or `dev`, and no block inside. */
 export type HamurConfigBlock = Omit<
   HamurConfig,

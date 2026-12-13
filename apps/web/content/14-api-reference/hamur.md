@@ -255,6 +255,18 @@ An empty interface that a module fills in to type its options. `HamurConfig` get
 
 @include samples/api/hamur-module-options.ts
 
+### `HamurModuleRouteRules`, `RouteRuleKey`
+
+An empty interface that a module fills in to type the route rule keys it owns, and the row of `routeRuleKeys` that checks one: `{ check?(value, path, problems) }`. `RouteRule` gets one optional key for every key of the interface. `hamur/kit` exports the same types; see [`HamurModuleRouteRules`](/api-reference/kit#hamurmodulerouterules-routerulekey) there.
+
+```ts
+declare module "hamur" {
+  interface HamurModuleRouteRules {
+    audit: boolean
+  }
+}
+```
+
 ### `HamurDevEvents`
 
 An empty interface that a module fills in to type its dev events: the keys are event names (`<module>:<event>`) and the values their data. `useDevChannel()` of `hamur/kit` and `onDevEvent` and `sendDevEvent` of `hamur/app` read it; an event without an entry takes `unknown`. `hamur/kit` exports the same type.
@@ -295,6 +307,8 @@ One value of `routeRules`. Rules are matched by pattern and the more specific pa
 | `scripts`      | `false`                                                                                    |
 | `ensureStatic` | `boolean`                                                                                  |
 | `function`     | `{ maxDuration?: number \| "max"; memory?: number; regions?: string[]; runtime?: "edge" }` |
+
+A rule takes Hamur's keys and the module rule keys of the installed modules (see [`HamurModuleRouteRules`](#hamurmodulerouterules-routerulekey)), and no other key: a misspelt key fails `tsc` where the rule is written. At build a key that is neither warns, as an unknown config key does, and stays in the rule, so `getRouteRules` still returns it: `Unknown route rule key "cach" in routeRules["/x"] (did you mean "cache"?)`, `routeRules["/x"][1]` for an entry of a list, the hint naming the closest key when one is close. A rule `addRouteRules` adds warns with `hamur/kit: addRouteRules: ` before the line, and a page's `meta.rules` with ` (from meta.rules of app/pages/x.tsx)` after it.
 
 `basicAuth` asks for HTTP Basic credentials (see [`requireBasicAuth`](/api-reference/server#requirebasicauth-basicauth-basicauthoptions-secret)) for every path under the pattern, public files and prerendered pages included, before static files and routing; `false` lifts a less specific rule. Take the password from `env("NAME")`: a literal in the config file warns at build, a name `app/env.ts` does not declare fails it. A CORS preflight passes without credentials when the same rule has `cors`. The rule covers paths, so a handler call (`/_hamur/fn/<id>`) is protected by `defineMiddleware({ server: basicAuth(…) })` on the handler. A path that is a file stands for the route it serves, so a rule on `/admin` also guards `/admin/index.html`, and paths match exactly: `/ADMIN` is not `/admin`. On `static` the build fails; on vercel and netlify a prerendered page under the rule fails the build, and so does a file of the output's `public/` that the pattern names (`/report.pdf`, `/files/:name(.*\.pdf)`); another file under the rule (including the `/_hamur/` bundles under a `/**` rule) warns, since the platform serves them before the function. On cloudflare the rule's pattern goes into `assets.run_worker_first`, so the Worker answers those paths and serves their files through `env.ASSETS`.
 

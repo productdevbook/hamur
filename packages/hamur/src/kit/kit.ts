@@ -18,7 +18,13 @@ import { buildLogger, type Logger } from "../log/index.ts"
 import { getPreset, resolveFeatures, type PresetFeatures } from "../presets/index.ts"
 import { BUILTIN_CACHE_PROFILES } from "../server/cache-profile.ts"
 import { show } from "../config/checks.ts"
-import { routeRuleProblems, routeRuleWarnings, streamRuleWarning } from "../config/validate.ts"
+import {
+  moduleRuleProblems,
+  routeRuleProblems,
+  routeRuleWarnings,
+  streamRuleWarning,
+  unknownRuleKeyLines,
+} from "../config/validate.ts"
 import { isPlainObject, merge } from "../shared/merge.ts"
 import type { ConfigHead } from "../config/types.ts"
 import { finiteRouteRule, type RouteRule, type RouteRuleTable, type RuleEntry } from "../shared/route-rules.ts"
@@ -31,6 +37,7 @@ import { pagesDirs } from "../build/layers.ts"
 import { layerName } from "../config/layers.ts"
 import { FIRST_PARTY_ADAPTERS, UNPUBLISHED_ADAPTERS } from "../adapter/load.ts"
 import { activeHamur, assertNotAfterRead, extending, kitState, useHamur, type TypeContext } from "./context.ts"
+import { moduleRuleKeys } from "./module.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { slashPath } from "../shared/slash-path.ts"
 
@@ -730,15 +737,19 @@ export function addRouteRules(rules: Record<string, RouteRule>): void {
       "HAMUR_E1279",
       `${prefix}rules must be an object of patterns to rules (got ${show(rules)})`,
     )
+  const ruleKeys = moduleRuleKeys(hamur)
   for (const [pattern, rule] of Object.entries(rules)) {
-    const problem = routeRuleProblems(
-      { [pattern]: rule },
-      hamur.options.server.maxRequestBodySize,
-      profileNames(hamur),
-      pagesFolder(hamur),
-    )[0]
+    const problem =
+      routeRuleProblems(
+        { [pattern]: rule },
+        hamur.options.server.maxRequestBodySize,
+        profileNames(hamur),
+        pagesFolder(hamur),
+      )[0] ?? moduleRuleProblems({ [pattern]: rule }, ruleKeys)[0]
     if (problem !== undefined) throw new DiagnosticError("HAMUR_E1286", `${prefix}${problem}`)
   }
+  for (const line of unknownRuleKeyLines(rules, ruleKeys.keys()))
+    buildLogger("hamur").warn(`${prefix}${diagnostic("HAMUR_W0259", line)}`)
   for (const warning of routeRuleWarnings(rules)) buildLogger("hamur").warn(`${prefix}${warning}`)
   const state = kitState(hamur)
   const scan = extending("pages:extend") !== undefined || extending("server:extend") !== undefined
@@ -839,20 +850,24 @@ function pageRuleFile(routes: RouteRecord[], pattern: string): string | undefine
 export function reportPageRules(hamur: HamurContext): void {
   const config = hamur.options.routeRules
   const logger = buildLogger("hamur")
+  const ruleKeys = moduleRuleKeys(hamur)
   const walk = (routes: RouteRecord[]) => {
     for (const route of routes) {
       if (route.rules) {
         const shown = slashPath(relative(hamur.options.rootDir, route.file))
         const { redirect: _redirect, ...own } = route
         for (const pattern of Object.keys(pageRules([{ ...own, children: [] }], hamur.options.rootDir))) {
-          const problem = routeRuleProblems(
-            { [pattern]: route.rules },
-            hamur.options.server.maxRequestBodySize,
-            profileNames(hamur),
-            pagesFolder(hamur),
-          )[0]
+          const problem =
+            routeRuleProblems(
+              { [pattern]: route.rules },
+              hamur.options.server.maxRequestBodySize,
+              profileNames(hamur),
+              pagesFolder(hamur),
+            )[0] ?? moduleRuleProblems({ [pattern]: route.rules }, ruleKeys)[0]
           if (problem !== undefined)
             throw new DiagnosticError("HAMUR_E1286", `${problem} (from meta.rules of ${shown})`)
+          for (const line of unknownRuleKeyLines({ [pattern]: route.rules }, ruleKeys.keys()))
+            logger.warn(diagnostic("HAMUR_W0259", `${line} (from meta.rules of ${shown})`))
           if (config[pattern] !== undefined)
             logger.warn(
               diagnostic("HAMUR_W1233", `routeRules[${JSON.stringify(pattern)}] overrides meta.rules of ${shown}`),
