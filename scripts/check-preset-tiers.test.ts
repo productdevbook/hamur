@@ -12,7 +12,7 @@ const check = `jobs:
   conformance:
     strategy:
       matrix:
-        preset: [bun, vercel]
+        presets: ["bun vercel"]
 `
 
 const smoke = (message: string, guard = true) => `jobs:

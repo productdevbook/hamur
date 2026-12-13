@@ -20,8 +20,8 @@ const workflowText = (root: string, file: string): string | undefined => {
 const hasJob = (text: string, job: string) => new RegExp(`^  ${job}:\\s*$`, "m").test(text)
 
 const matrixPresets = (check: string): string[] => {
-  const match = /matrix:\s*\n\s*preset: \[([^\]]+)\]/.exec(check)
-  return match ? match[1]!.split(",").map((name) => name.trim()) : []
+  const match = /matrix:\s*\n\s*presets: \[([^\]]+)\]/.exec(check)
+  return match ? match[1]!.replaceAll(/["',]/g, " ").split(/\s+/).filter(Boolean) : []
 }
 
 /** What a smoke workflow does when its secrets are empty: a push to `main` of the repository fails, a pull request from a fork skips. */
