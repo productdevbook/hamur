@@ -22,6 +22,7 @@ import {
   matchAppRule,
   rewriteQuery,
   ruleCache,
+  ruleNoindex,
   ruleTarget,
   sortRouteRules,
   type RouteRule,
@@ -184,6 +185,30 @@ test("appRules keeps only patterns that set appLayout or scripts: false", () => 
     "/d": { appLayout: "wide" },
     "/e/**": { scripts: false },
   })
+})
+
+test("appRules carries noindex from noindex: true and from an x-robots-tag header, in an object or a list", () => {
+  const rules = appRules({
+    "/a/**": { noindex: true },
+    "/b": { headers: { "X-Robots-Tag": "googlebot: NoIndex, nofollow" } },
+    "/c": [{ noindex: true }, { when: { has: [{ type: "header", key: "x" }] }, swr: 1 }],
+    "/d": [{ headers: { "x-robots-tag": "none" } }],
+    "/e": { headers: { "x-robots-tag": "noindexing" } },
+    "/f": { headers: { "x-robots-tag": false }, noindex: false },
+    "/g": { noindex: true, appLayout: "wide" },
+    "/h": [{ when: { has: [{ type: "header", key: "x" }] }, noindex: true }],
+    "GET /i": { noindex: true },
+  })
+  expect(rules).toEqual({
+    "/a/**": { noindex: true },
+    "/b": { noindex: true },
+    "/c": { noindex: true },
+    "/d": { noindex: true },
+    "/g": { appLayout: "wide", noindex: true },
+  })
+  expect(matchAppRule(rules, "/a/x/y").noindex).toBe(true)
+  expect(matchAppRule(rules, "/z").noindex).toBeUndefined()
+  expect(ruleNoindex({ headers: { "x-robots-tag": "index" } })).toBe(false)
 })
 
 test("overlapping patterns merge least specific first: the most specific layout wins", () => {

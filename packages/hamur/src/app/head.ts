@@ -7,6 +7,7 @@ import {
   type TrustedScriptURL,
 } from "./trusted.ts"
 import { logClient } from "./client-log.ts"
+import { holdsNoindex } from "../shared/robots.ts"
 import type { SiteConfig } from "../shared/site.ts"
 import {
   escapeHtml,
@@ -135,6 +136,8 @@ export interface CreateHeadOptions {
   /** The twitter card and absolute URL rules read `site`; `baseURL` is `app.baseURL`, the path under `site.url` a relative URL resolves against. */
   site?: SiteConfig
   baseURL?: string
+  /** The page's route rule says `noindex`: the hreflang links and `og:locale:alternate` are dropped as for a robots meta. */
+  noindex?: boolean
 }
 
 const ATTR_NAME = /^[A-Za-z_:][-A-Za-z0-9_:.]*$/
@@ -647,6 +650,30 @@ function siteRules(tags: HeadTag[], site: SiteConfig | undefined, baseURL: strin
   return [...out, card]
 }
 
+const ROBOTS_NAMES = new Set(["robots", "googlebot"])
+
+/** On a noindex page a `link rel="alternate"` with `hreflang` and every `og:locale:alternate` go; the canonical, `og:locale`, `lang` and `dir` stay. */
+function noindexRule(tags: HeadTag[], site: SiteConfig | undefined, noindex: boolean): HeadTag[] {
+  const robots = (t: HeadTag) =>
+    t.tag === "meta" &&
+    typeof t.attrs.name === "string" &&
+    ROBOTS_NAMES.has(t.attrs.name.toLowerCase()) &&
+    typeof t.attrs.content === "string" &&
+    holdsNoindex(t.attrs.content)
+  if (!noindex && site?.indexable !== false && !tags.some(robots)) return tags
+  return tags.filter(
+    (t) =>
+      !(
+        t.tag === "link" &&
+        typeof t.attrs.rel === "string" &&
+        t.attrs.rel.toLowerCase().split(/\s+/).includes("alternate") &&
+        t.attrs.hreflang !== undefined &&
+        t.attrs.hreflang !== null &&
+        t.attrs.hreflang !== false
+      ) && !(t.tag === "meta" && t.attrs.property === "og:locale:alternate"),
+  )
+}
+
 const fixed = new WeakSet<HeadInput>()
 const paramUse = new WeakMap<HeadInput, boolean>()
 const usesParams = (input: HeadInput): boolean => {
@@ -779,12 +806,26 @@ interface AppliedState {
 
 const rescans = new WeakMap<Head, () => void>()
 
-export function createHead({ document, nonce, subresource, site, baseURL = "/" }: CreateHeadOptions = {}): Head {
+const noindexSetters = new WeakMap<Head, (noindex: boolean) => boolean>()
+
+/** Client: whether the screen's route rule says `noindex`; true when the document needs `apply()`. */
+export function setHeadNoindex(head: Partial<Head> | undefined, noindex: boolean): boolean {
+  return head ? (noindexSetters.get(head as Head)?.(noindex) ?? false) : false
+}
+
+export function createHead({
+  document,
+  nonce,
+  subresource,
+  site,
+  baseURL = "/",
+  noindex: ruleNoindex = false,
+}: CreateHeadOptions = {}): Head {
   const entries: Array<{ input: HeadInput; rank: number; server: boolean }> = []
   const inputs = () => entries.map((entry) => entry.input)
   const clientInputs = () => entries.flatMap((entry) => (entry.server ? [] : [entry.input]))
   const resolved = (all: HeadInput[], server?: readonly boolean[]) =>
-    siteRules(paramTags(resolveTags(all, server), paramsOf(all, site)), site, baseURL)
+    noindexRule(siteRules(paramTags(resolveTags(all, server), paramsOf(all, site)), site, baseURL), site, ruleNoindex)
 
   let originalTitle: string | undefined
   let documentNonce: string | undefined
@@ -1023,6 +1064,11 @@ export function createHead({ document, nonce, subresource, site, baseURL = "/" }
     },
   }
   rescans.set(head, () => (last = undefined))
+  noindexSetters.set(head, (noindex) => {
+    if (noindex === ruleNoindex) return false
+    ruleNoindex = noindex
+    return true
+  })
   return head
 }
 
@@ -1032,15 +1078,17 @@ export function createHead({ document, nonce, subresource, site, baseURL = "/" }
  */
 export function holdApply(head: Head): { head: Head; release(): void } {
   let asked: boolean | undefined = false
-  return {
-    head: {
-      push: (input, options) => head.push(input, options),
-      render: () => head.render(),
-      apply() {
-        if (asked === undefined) head.apply()
-        else asked = true
-      },
+  const held: Head = {
+    push: (input, options) => head.push(input, options),
+    render: () => head.render(),
+    apply() {
+      if (asked === undefined) head.apply()
+      else asked = true
     },
+  }
+  noindexSetters.set(held, (noindex) => noindexSetters.get(head)?.(noindex) ?? false)
+  return {
+    head: held,
     release() {
       const pending = asked
       asked = undefined

@@ -29,8 +29,8 @@ const runtime = () =>
 const route = (name: string, path: string, extra: Partial<ResolvedRoute> = {}) =>
   ({ name, path, fullPath: path, params: {}, query: {}, hash: "", meta: {}, matched: [], ...extra }) as ResolvedRoute
 
-const appOf = (siteUrl: string | undefined, baseURL = "/") => {
-  const head = createHead()
+const appOf = (siteUrl: string | undefined, baseURL = "/", noindex = false) => {
+  const head = createHead({ noindex })
   const app = {
     i18n: runtime(),
     head,
@@ -71,6 +71,38 @@ test("a French page under /docs/ gets lang, dir, reciprocal hreflang, canonical 
   expect(html).toContain('property="og:locale:alternate" content="en"')
   expect(html).toContain('property="og:locale:alternate" content="ar_EG"')
   expect(html).not.toContain("x=1")
+})
+
+test("a noindex page keeps lang, dir, og:locale and the canonical and has no hreflang or og:locale:alternate", () => {
+  const { app, head } = appOf("https://example.com")
+  applyLocaleHead(app, route("about___fr", "/fr/a-propos"))
+  head.push({ meta: [{ name: "robots", content: "noindex, follow" }] })
+  const out = rendered(head)
+  expect(out.htmlAttrs).toContain('lang="fr-FR"')
+  const html = out.head.join("\n")
+  expect(html).toContain('property="og:locale" content="fr_FR"')
+  expect(html).toContain('rel="canonical" href="https://example.com/fr/a-propos"')
+  expect(html).not.toContain("hreflang")
+  expect(html).not.toContain("og:locale:alternate")
+})
+
+test("a page under a noindex route rule has no hreflang or og:locale:alternate", () => {
+  const { app, head } = appOf("https://example.com", "/", true)
+  applyLocaleHead(app, route("about___fr", "/fr/a-propos"))
+  const html = rendered(head).head.join("\n")
+  expect(html).toContain('property="og:locale" content="fr_FR"')
+  expect(html).toContain('rel="canonical" href="https://example.com/fr/a-propos"')
+  expect(html).not.toContain("hreflang")
+  expect(html).not.toContain("og:locale:alternate")
+})
+
+test("an indexable page keeps the reciprocal set", () => {
+  const { app, head } = appOf("https://example.com")
+  applyLocaleHead(app, route("about___fr", "/fr/a-propos"))
+  head.push({ meta: [{ name: "robots", content: "index, follow" }] })
+  const html = rendered(head).head.join("\n")
+  expect(html.match(/hreflang=/g)).toHaveLength(4)
+  expect(html.match(/og:locale:alternate/g)).toHaveLength(2)
 })
 
 test("the Arabic page is rtl", () => {

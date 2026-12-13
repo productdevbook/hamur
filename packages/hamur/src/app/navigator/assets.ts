@@ -10,7 +10,7 @@ import type { DataResult } from "../data.ts"
 import type { HamurError } from "../error.ts"
 import { $fetch } from "../fetch.ts"
 import { syncSiteHead } from "../head-defaults.ts"
-import type { Head, HeadEntry, HeadInput } from "../head.ts"
+import { setHeadNoindex, type Head, type HeadEntry, type HeadInput } from "../head.ts"
 import type { NavigatorOptions } from "./index.ts"
 import type { PrefetchResult } from "../prefetch.ts"
 import { createRouteContextValues } from "../route-context.ts"
@@ -40,6 +40,7 @@ export interface AssetsContext {
   noop(): void
   layoutOf(route: ResolvedRoute): string | undefined
   appPathname(url: URL): string
+  appRule(path: string): { noindex?: true }
   loadModules(chain: LazyRoute[], retry?: boolean): Promise<PageModule[]>
 }
 
@@ -56,6 +57,7 @@ export function createAssets(context: AssetsContext) {
     noop,
     layoutOf,
     appPathname,
+    appRule,
     loadModules,
     state,
   } = context
@@ -320,7 +322,8 @@ export function createAssets(context: AssetsContext) {
         search: url.search,
         error,
       })
-    return routed || filed || site
+    const noindexed = setHeadNoindex(app.head as Partial<Head> | undefined, appRule(appPathname(url)).noindex === true)
+    return routed || filed || site || noindexed
   }
 
   /** The title the server gives an error page, at the bottom of the stack so the app's head and the error page's own `useHead` win. */

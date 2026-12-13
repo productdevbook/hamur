@@ -3,6 +3,7 @@ import { createError } from "../app/error.ts"
 import type { ConfigInput, ROUTE_RULE_KEYS } from "../config/schema.ts"
 import type { HamurModuleRouteRules } from "../config/types.ts"
 import { merge } from "./merge.ts"
+import { holdsNoindex } from "./robots.ts"
 import { rewriteQuery } from "./rewrite-query.ts"
 import { routeOfFile, staticCandidates } from "./static.ts"
 import { assertWildcardHost, redirectTarget, rewriteTarget } from "./url.ts"
@@ -108,10 +109,11 @@ export const RULE_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "O
 /** The keys an entry may set under `when`; the others are read at build or by the client, where no request exists. */
 export const WHEN_KEYS = ["redirect", "rewrite", "proxy", "headers", "noindex", "swr", "cache", "ssr"]
 
-/** A pattern's `appLayout` and `scripts` as the client path list carries them. */
+/** A pattern's `appLayout`, `scripts` and `noindex` as the client path list carries them. */
 export interface AppRule {
   scripts?: false
   appLayout?: string | false
+  noindex?: true
 }
 
 interface CompiledCondition {
@@ -950,16 +952,28 @@ export function accessRuleOf(rules: RouteRuleTable): ((
   return Object.assign(ruleOf, { empty: !keys.length })
 }
 
-/** The `appLayout` and `scripts` of each pattern without a method that sets one, in the table's order; the server and the client path list both read this. */
+/** Whether a rule says `noindex: true` or has an `x-robots-tag` header whose tokens hold `noindex` or `none`. */
+export function ruleNoindex(rule: RouteRule): boolean {
+  return (
+    rule.noindex === true ||
+    Object.entries(rule.headers ?? {}).some(
+      ([name, value]) => name.toLowerCase() === "x-robots-tag" && typeof value === "string" && holdsNoindex(value),
+    )
+  )
+}
+
+/** The `appLayout`, `scripts` and `noindex` of each pattern without a method that sets one, in the table's order; the server and the client path list both read this. */
 export function appRules(rules: RouteRuleTable = {}): Record<string, AppRule> {
   const out: Record<string, AppRule> = {}
   for (const [pattern, value] of Object.entries(rules)) {
     const rule = unconditionalRule(value)
     if (!rule || splitRuleKey(pattern).method !== undefined) continue
-    if (rule.appLayout === undefined && rule.scripts !== false) continue
+    const noindex = ruleNoindex(rule)
+    if (rule.appLayout === undefined && rule.scripts !== false && !noindex) continue
     out[pattern] = {
       ...(rule.scripts === false ? { scripts: false as const } : {}),
       ...(rule.appLayout === undefined ? {} : { appLayout: rule.appLayout }),
+      ...(noindex ? { noindex: true as const } : {}),
     }
   }
   return out
@@ -977,7 +991,7 @@ export function speculationOffPatterns(rules: RouteRuleTable = {}): string[] {
 const compiledAppRules = new WeakMap<Record<string, AppRule>, Array<{ segments: RuleSegment[]; rule: AppRule }>>()
 
 /**
- * The `appLayout` and `scripts` of a path (below `app.baseURL`), merged as `match` merges: the most specific pattern's value.
+ * The `appLayout`, `scripts` and `noindex` of a path (below `app.baseURL`), merged as `match` merges: the most specific pattern's value.
  * The path is segmented by `pathSegments`, as `match` segments it.
  */
 export function matchAppRule(rules: Record<string, AppRule> | undefined, path: string): AppRule {

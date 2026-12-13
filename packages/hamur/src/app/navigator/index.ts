@@ -646,6 +646,7 @@ export function createNavigator({
     noop,
     layoutOf,
     appPathname,
+    appRule,
     loadModules,
   })
 

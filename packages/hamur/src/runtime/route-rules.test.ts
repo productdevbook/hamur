@@ -69,6 +69,42 @@ test("headers and noindex are added to the response, also to errors under the pa
   expect(missing.headers.get("x-robots-tag")).toBeNull()
 })
 
+test("a page under a noindex rule or an x-robots-tag noindex header is rendered without hreflang links and og:locale:alternate", async () => {
+  const { get } = setup(
+    {
+      "/about": { noindex: true },
+      "/news": { headers: { "X-Robots-Tag": "none" } },
+      "/admin": { headers: { "x-robots-tag": "index, follow" } },
+    },
+    {
+      head: {
+        meta: [
+          { property: "og:locale", content: "en_US" },
+          { property: "og:locale:alternate", content: "fr_FR" },
+        ],
+        link: [
+          { rel: "canonical", href: "https://example.com/p" },
+          { rel: "alternate", hreflang: "fr", href: "https://example.com/fr/p" },
+          { rel: "alternate", type: "application/rss+xml", href: "/feed.xml" },
+        ],
+      },
+    },
+  )
+  for (const path of ["/about", "/news"]) {
+    const html = await (await get(path)).text()
+    expect(html, path).toContain('<link rel="canonical" href="https://example.com/p"')
+    expect(html, path).toContain('<meta property="og:locale" content="en_US"')
+    expect(html, path).toContain('href="/feed.xml"')
+    expect(html, path).not.toContain("hreflang")
+    expect(html, path).not.toContain("og:locale:alternate")
+  }
+  for (const path of ["/", "/admin"]) {
+    const html = await (await get(path)).text()
+    expect(html, path).toContain('hreflang="fr"')
+    expect(html, path).toContain('property="og:locale:alternate"')
+  }
+})
+
 test("redirect answers 307 by default, takes a status, and substitutes ** keeping the query", async () => {
   const { get, renders } = setup({
     "/legacy": { redirect: "/about" },
