@@ -494,12 +494,10 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
   for (const row of rows) if (row.message !== undefined) texts.set(template(row.message), row.code)
   const textFor = (path: string, line: number, code: string | undefined, rest: string) => {
     const row = code === undefined ? undefined : byCode.get(code)
-    if (
-      row?.constant !== undefined
-        ? !VALUES_OR_FILLED.test(rest)
-        : row?.message !== undefined && TEXT_ARGUMENT.test(rest)
-    )
-      add(path, line, `${code} has its message in ${row.file}; pass its values, not a text`)
+    if (!row) return
+    const text =
+      row.constant !== undefined ? !VALUES_OR_FILLED.test(rest) : row.message !== undefined && TEXT_ARGUMENT.test(rest)
+    if (text) add(path, line, `${code} has its message in ${row.file}; pass its values, not a text`)
   }
   const uses: Use[] = []
   const seenPending = new Set<string>()

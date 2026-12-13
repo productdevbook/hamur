@@ -35,7 +35,7 @@ const TWO_ROWS = table([
   'HAMUR_E0001: { title: "More than one adapter is installed", cause: "The cause.", fix: "The fix." }',
   'HAMUR_E0002: { title: "No adapter is installed", cause: "The cause.", fix: "The fix." }',
 ])
-const USES_BOTH = `throw new ConfigError("HAMUR_E0001", "a");\nthrow new ConfigError(\n  "HAMUR_E0002",\n  "b",\n);\n`
+const USES_BOTH = `throw new ConfigError("HAMUR_E0001", diagnostic("HAMUR_E0001", {}));\nthrow new ConfigError(\n  "HAMUR_E0002",\n  diagnostic("HAMUR_E0002", {}),\n);\n`
 
 test("a table whose rows are all used, in order and with distinct titles, passes", () => {
   const root = tree({ [TABLE]: TWO_ROWS, "packages/hamur/src/config/a.ts": USES_BOTH })
@@ -276,6 +276,8 @@ test("a string or template literal that repeats a row's message fails; diagnosti
   expect(report(root)).toEqual([
     'packages/hamur/src/config/a.ts:2 repeats the text of HAMUR_E0001; call diagnostic("HAMUR_E0001", { … })',
     'packages/hamur/src/config/a.ts:3 repeats the text of HAMUR_E0002; call diagnostic("HAMUR_E0002", { … })',
+    "packages/hamur/src/config/a.ts:2 HAMUR_E0001 has its message in packages/hamur/src/shared/diagnostics/config.ts; pass its values, not a text",
+    "packages/hamur/src/config/a.ts:3 HAMUR_E0002 has its message in packages/hamur/src/shared/diagnostics/config.ts; pass its values, not a text",
   ])
 })
 
