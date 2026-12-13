@@ -27,7 +27,7 @@ export interface ClientPaths {
   redirect: string[]
   /** Patterns of the pages whose payload file a navigation reads, least specific first; `!<pattern>` ends it for a narrower one. Absent in dev and on a static build. */
   prerender?: string[]
-  /** The build writes `<baseURL>_payloads.json`, the pages read from their payload file that no `prerender` pattern covers. Absent where `prerender` would be. */
+  /** The build writes `<baseURL>_payloads.json`: the pages read from their payload file that no `prerender` pattern covers, and the keys whose file holds nothing. Absent in dev and with `ssr` off. */
   payloads?: true
   /** `rewrite` rules as `[pattern, target]`, least specific first; a `null` target (a conditional rule) is a full load. */
   rewrite?: Array<[pattern: string, target: string | null]>
@@ -194,6 +194,11 @@ export function hasPayloadFile(path: string, paths: ClientPaths, listed?: Readon
   if (!prerender.length) return false
   const { raw, decoded } = pathSegments(path)
   return prerender.findLast(({ segments }) => matchRule(segments, decoded, raw) !== undefined)?.reads === true
+}
+
+/** True when `empty`, the empty keys of `_payloads.json`, holds the page at `path` (below `baseURL`, without a query): its file holds nothing. */
+export function isEmptyPayload(path: string, empty: ReadonlySet<string>): boolean {
+  return empty.has(listedPath(path))
 }
 
 /** `path` as `_payloads.json` lists it: no trailing `/`, each segment decoded unless that adds a separator, a dot segment, or the `?` or `#` that would end the path of a key. */
