@@ -2,6 +2,7 @@ import { basename, dirname, isAbsolute, resolve } from "node:path"
 import { ConfigError } from "./errors.ts"
 import { archiveDisplay, isArchiveSpec } from "../shared/archive-fetch.ts"
 import type { HamurConfig, Layer } from "./types.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 /** What `#server/<name>` calls the layer. */
 export const layerName = (layer: Layer): string => layer.name ?? basename(layer.rootDir)
@@ -31,7 +32,7 @@ function layerRoot(entry: string, from: string): string {
   try {
     return dirname(Bun.resolveSync(`${entry}/package.json`, from))
   } catch {
-    throw new ConfigError("HAMUR_E0003", `Cannot find the layer "${entry}" from ${from}`)
+    throw new ConfigError("HAMUR_E0003", diagnostic("HAMUR_E0003", { entry, from }))
   }
 }
 

@@ -1,0 +1,106 @@
+<hamur-lightbox id="lightbox-video">
+  <div class="lightbox-gallery">
+    <hamur-lightbox-trigger index="0">
+      <button type="button" class="lightbox-trigger">
+        <img
+          src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800' viewBox='0 0 12 8' preserveAspectRatio='xMidYMid slice'%3E%3Crect x='-6' y='-6' width='24' height='20' fill='%23f4b27a'/%3E%3Ccircle cx='8.4' cy='2.4' r='1' fill='%23ffe9b0'/%3E%3Cpath d='M-6 5.6H0L3 4l2.4 1 3-1.6 3.6 2H18V14H-6Z' fill='%232f4f5f'/%3E%3C/svg%3E"
+          alt="Sunrise over a still lake"
+        />
+      </button>
+    </hamur-lightbox-trigger>
+    <hamur-lightbox-trigger index="1">
+      <button type="button" class="lightbox-trigger">
+        <img
+          src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800' viewBox='0 0 12 8' preserveAspectRatio='xMidYMid slice'%3E%3Crect x='-6' y='-6' width='24' height='20' fill='%23202024'/%3E%3Ccircle cx='8.4' cy='2.4' r='1' fill='%238a8a90'/%3E%3Cpath d='M-6 5.6H0L3 4l2.4 1 3-1.6 3.6 2H18V14H-6Z' fill='%233a3a3f'/%3E%3C/svg%3E"
+          alt="A test pattern with a tone"
+        />
+      </button>
+    </hamur-lightbox-trigger>
+    <hamur-lightbox-trigger index="2">
+      <button type="button" class="lightbox-trigger">
+        <img
+          src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800' viewBox='0 0 12 8' preserveAspectRatio='xMidYMid slice'%3E%3Crect x='-6' y='-6' width='24' height='20' fill='%239cc6e8'/%3E%3Ccircle cx='8.4' cy='2.4' r='1' fill='%23fff6d5'/%3E%3Cpath d='M-6 5.6H0L3 4l2.4 1 3-1.6 3.6 2H18V14H-6Z' fill='%23d9a066'/%3E%3C/svg%3E"
+          alt="Sand dunes under a clear sky"
+        />
+      </button>
+    </hamur-lightbox-trigger>
+  </div>
+  <hamur-lightbox-portal>
+    <hamur-lightbox-backdrop class="lightbox-backdrop"></hamur-lightbox-backdrop>
+    <hamur-lightbox-popup class="lightbox">
+      <div class="lightbox-bar">
+        <hamur-lightbox-value class="lightbox-value"></hamur-lightbox-value>
+        <hamur-lightbox-close><button type="button" class="lightbox-button lightbox-close"></button></hamur-lightbox-close>
+      </div>
+      <div class="lightbox-stage">
+        <hamur-lightbox-viewport class="lightbox-viewport">
+          <hamur-lightbox-slide index="0" class="lightbox-slide">
+            <hamur-lightbox-image index="0"><img class="lightbox-image" /></hamur-lightbox-image>
+            <hamur-lightbox-caption index="0" class="lightbox-caption">Lake at dawn</hamur-lightbox-caption>
+          </hamur-lightbox-slide>
+          <hamur-lightbox-slide index="1" class="lightbox-slide">
+            <video
+              class="lightbox-video"
+              src="../../assets/media-player-test-pattern.webm"
+              controls
+              playsinline
+            ></video>
+            <hamur-lightbox-caption index="1" class="lightbox-caption">Test pattern with a tone</hamur-lightbox-caption>
+          </hamur-lightbox-slide>
+          <hamur-lightbox-slide index="2" class="lightbox-slide">
+            <hamur-lightbox-image index="2"><img class="lightbox-image" /></hamur-lightbox-image>
+            <hamur-lightbox-caption index="2" class="lightbox-caption">Dunes at noon</hamur-lightbox-caption>
+          </hamur-lightbox-slide>
+        </hamur-lightbox-viewport>
+        <hamur-lightbox-previous>
+          <button type="button" class="lightbox-button lightbox-arrow lightbox-previous"></button>
+        </hamur-lightbox-previous>
+        <hamur-lightbox-next>
+          <button type="button" class="lightbox-button lightbox-arrow lightbox-next"></button>
+        </hamur-lightbox-next>
+      </div>
+    </hamur-lightbox-popup>
+  </hamur-lightbox-portal>
+</hamur-lightbox>
+
+<style>
+  hamur-lightbox,
+  hamur-lightbox-portal,
+  hamur-lightbox-viewport,
+  hamur-lightbox-slide,
+  hamur-lightbox-caption {
+    display: block;
+  }
+  hamur-lightbox-trigger,
+  hamur-lightbox-thumbnail,
+  hamur-lightbox-image,
+  hamur-lightbox-previous,
+  hamur-lightbox-next,
+  hamur-lightbox-close,
+  hamur-lightbox-zoom-in,
+  hamur-lightbox-zoom-out {
+    display: contents;
+  }
+  .lightbox-viewport hamur-lightbox-slide {
+    display: flex;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/lightbox'
+
+  // The items are data, so they are a property; the video's slide is the markup's own.
+  const lightbox = document.querySelector('#lightbox-video')
+  const [lake, pattern, dunes] = lightbox.querySelectorAll('.lightbox-trigger img')
+  lightbox.items = [
+    { src: lake.getAttribute('src'), alt: lake.alt, caption: 'Lake at dawn', width: 1200, height: 800 },
+    {
+      type: 'video',
+      src: '../../assets/media-player-test-pattern.webm',
+      thumbnail: pattern.getAttribute('src'),
+      alt: pattern.alt,
+      caption: 'Test pattern with a tone',
+    },
+    { src: dunes.getAttribute('src'), alt: dunes.alt, caption: 'Dunes at noon', width: 1200, height: 800 },
+  ]
+</script>

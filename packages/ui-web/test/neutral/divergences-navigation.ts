@@ -301,6 +301,7 @@ const noChildrenFunction = [
 const serverRendering = [
   'Sidebar > local storage > renders the script that applies it before the first paint on the server only',
   'Sidebar > server rendering > renders the wide layout with the width and no dialog',
+  'Lightbox > server render > writes no reference to an element the server does not render',
   '<Breadcrumb.Root /> > server rendering > hydrates the server markup without a change, a warning or an error, and equals a client render',
   '<Breadcrumb.Root /> > server rendering > renders the final markup on the server, a collapsed Collection included',
   '<MeterGroup /> > server rendering > formats with en-US until hydrated, then with the runtime locale',

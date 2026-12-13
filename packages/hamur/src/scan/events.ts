@@ -5,6 +5,7 @@ import { suggest } from "../shared/suggest.ts"
 import { defaultCall, memberKey } from "./default-call.ts"
 import { ScanError } from "./pages.ts"
 import { files, shownTaskFile } from "./tasks.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 /** An `events.ts` of the app or a layer and the event names it declares. */
 export interface AppEventsFile {
@@ -127,11 +128,7 @@ export async function scanAppEvents({
       const shown = shownTaskFile(rootDir, file)
       const bad = segments.find((segment) => !SEGMENT.test(segment))
       if (bad !== undefined)
-        throw new ScanError(
-          "HAMUR_E1094",
-          `a task name segment holds A-Z, a-z, 0-9, _ and - (got ${JSON.stringify(bad)})`,
-          { at: shown },
-        )
+        throw new ScanError("HAMUR_E1094", diagnostic("HAMUR_E1094", { bad: JSON.stringify(bad) }), { at: shown })
       const name = segments.join(":")
       if (listeners.some((listener) => listener.name === name)) continue
       const { on, queue } = readListener(await readFile(file, "utf8"), shown)

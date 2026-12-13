@@ -5,6 +5,7 @@ import { NO_IGNORE, type Ignore } from "./ignore.ts"
 import { ScanError } from "./pages.ts"
 import { TOOL_ANNOTATION_KEYS } from "../shared/tool-annotations.ts"
 import type { ToolEntry } from "./types.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const FILE = /^(.+?)(\.server|\.client)?\.(ts|js|mjs)$/
 const IGNORED_FILE = /\.(test|spec)\.[^/]+$|\.d\.ts$/
@@ -28,11 +29,9 @@ function checkExposedTo(tokens: Token[], at: number, label: string): void {
       origin = new URL(token.value).origin === token.value
     } catch {}
     if (!origin)
-      throw new ScanError(
-        "HAMUR_E1077",
-        `exposedTo[${index}] ${JSON.stringify(token.value)} must be an origin such as "https://agent.example"`,
-        { at: label },
-      )
+      throw new ScanError("HAMUR_E1077", diagnostic("HAMUR_E1077", { index, token: JSON.stringify(token.value) }), {
+        at: label,
+      })
     if (!isPunct(tokens[i + 1], ",")) return
     index++
   }
@@ -62,7 +61,7 @@ function checkAnnotations(tokens: Token[], at: number, label: string): void {
     if (!(TOOL_ANNOTATION_KEYS as readonly string[]).includes(token.value))
       throw new ScanError(
         "HAMUR_E1078",
-        `annotations has no key ${JSON.stringify(token.value)}; it takes ${TOOL_ANNOTATION_KEYS.join(", ")}`,
+        diagnostic("HAMUR_E1078", { key: JSON.stringify(token.value), keys: TOOL_ANNOTATION_KEYS.join(", ") }),
         { at: label },
       )
   }
@@ -114,7 +113,7 @@ function readName(label: string, source: string, loader: "ts" | "js"): string | 
       isPunct(tokens[i + 1], ":") &&
       (value?.type === "string" || value?.type === "template") &&
       (isPunct(tokens[i + 3], ",") || isPunct(tokens[i + 3], "}"))
-    if (!literal) throw new ScanError("HAMUR_E1081", `name must be a string literal`, { at: label })
+    if (!literal) throw new ScanError("HAMUR_E1081", diagnostic("HAMUR_E1081", {}), { at: label })
     name = value!.value
   }
   return name
@@ -123,16 +122,10 @@ function readName(label: string, source: string, loader: "ts" | "js"): string | 
 /** One tool file: its name is the `name` of its `defineTool` call, else the file name. */
 export async function toolFromFile(path: string, label: string): Promise<ToolEntry> {
   const match = FILE.exec(basename(path))
-  if (!match) throw new ScanError("HAMUR_E1082", `${label} must be a .ts, .js or .mjs file`)
-  if (match[2])
-    throw new ScanError("HAMUR_E1083", `tools run in the browser only; drop the ${match[2]} suffix`, { at: label })
+  if (!match) throw new ScanError("HAMUR_E1082", diagnostic("HAMUR_E1082", { label }))
+  if (match[2]) throw new ScanError("HAMUR_E1083", diagnostic("HAMUR_E1083", { suffix: match[2] }), { at: label })
   const name = readName(label, await Bun.file(path).text(), match[3] === "ts" ? "ts" : "js") ?? match[1]!
-  if (!TOOL_NAME.test(name))
-    throw new ScanError(
-      "HAMUR_E1084",
-      `tool name "${name}" must be 1 to 128 characters of A-Z, a-z, 0-9, "_", "-", "."`,
-      { at: label },
-    )
+  if (!TOOL_NAME.test(name)) throw new ScanError("HAMUR_E1084", diagnostic("HAMUR_E1084", { name }), { at: label })
   return { name, path }
 }
 
@@ -161,7 +154,7 @@ export async function scanTools({ toolsDir, ignore = NO_IGNORE }: ScanToolsOptio
     if (!FILE.test(file)) continue
     const { name, path } = await toolFromFile(join(toolsDir, file), `app/tools/${file}`)
     const clash = tools.find((other) => other.name === name)
-    if (clash) throw new ScanError("HAMUR_E1085", `Two tools named "${name}": ${clash.path} and ${path}`)
+    if (clash) throw new ScanError("HAMUR_E1085", diagnostic("HAMUR_E1085", { name, first: clash.path, second: path }))
     tools.push({ name, path })
   }
   return tools

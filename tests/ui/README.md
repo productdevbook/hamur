@@ -55,7 +55,9 @@ month and year family (`month-calendar`, `month-range-calendar`, `year-calendar`
 Calendar and DatePicker gain) is written the same way and shares its fixtures, text formatters and
 two shared groups through `src/neutral/calendarUnitSuite.tsx`. `time-picker` and `time-range-picker` are written the same way, with their own fixture in
 `src/time-picker/TimePicker.test.tsx`. `sidebar` has its fixture in `src/sidebar/fixtures.tsx`
-(the hero's tree, `stubDrawer` for the drawer query) and its cases in `src/sidebar/Sidebar.test.tsx`.
+(the hero's tree, `stubDrawer` for the drawer query) and its cases in `src/sidebar/Sidebar.test.tsx`. `lightbox` has its fixture in `src/lightbox/fixtures.tsx`
+(a gallery of four items, `drag` for a touch swipe on the Viewport) and its cases in
+`src/lightbox/Lightbox.test.tsx`.
 
 `menu` also has `src/menu/MenuFilterReorder.test.tsx` (BN-618): a reorder of the items under an empty filter
 query clears the highlight, the case of dom's `bindList` observer.

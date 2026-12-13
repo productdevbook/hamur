@@ -1,5 +1,6 @@
 import { metaEntries, transpiledScripts } from "./page-meta.ts"
 import { exportedNames, ScanError } from "./pages.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const BUILD_KEYS = ["path", "alias", "redirect", "parents", "rules"]
 
@@ -11,13 +12,9 @@ export async function checkFolderConfig(file: string, shown: string): Promise<vo
       "HAMUR_E1117",
       `${shown} has a default export; a folder config exports meta: export const meta = { … } satisfies PageMeta`,
     )
-  if (!exports.includes("meta")) throw new ScanError("HAMUR_E1118", `${shown} exports no meta`)
+  if (!exports.includes("meta")) throw new ScanError("HAMUR_E1118", diagnostic("HAMUR_E1118", { file: shown }))
   const literal = transpiledScripts(file, await Bun.file(file).text())
     .flatMap(metaEntries)
     .find((entry) => BUILD_KEYS.includes(entry.key))
-  if (literal)
-    throw new ScanError(
-      "HAMUR_E1119",
-      `${shown} sets meta.${literal.key}, which is read per page; a folder config holds run-time keys only`,
-    )
+  if (literal) throw new ScanError("HAMUR_E1119", diagnostic("HAMUR_E1119", { file: shown, key: literal.key }))
 }

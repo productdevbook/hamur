@@ -8,6 +8,7 @@ import { NavigationMenu } from '@base-ui/react/navigation-menu'
 import { Select } from '@base-ui/react/select'
 import { FileUpload } from '@base-ui/react/file-upload'
 import { ImageCropper } from '@base-ui/react/image-cropper'
+import { Lightbox } from '@base-ui/react/lightbox'
 import { MediaPlayer } from '@base-ui/react/media-player'
 import { ScrollArea } from '@base-ui/react/scroll-area'
 import { act, fireEvent } from '@mui/internal-test-utils'
@@ -715,6 +716,26 @@ export const scenes: Record<string, Scene[]> = {
     { parts: ['AutoplayControl', 'Tab', 'TabList'], props: { tabs: true, autoplay: true } },
   ],
   marquee: [{ parts: ['PlayControl'], props: { control: true } }],
+  lightbox: [
+    {
+      parts: ['AutoplayControl', 'Caption', 'FullscreenButton'],
+      tree: () => (
+        <Lightbox.Root items={[{ src: '/a.jpg', alt: 'A', caption: 'Dunes' }]} defaultOpen>
+          <Lightbox.Portal>
+            <Lightbox.Popup>
+              <Lightbox.AutoplayControl />
+              <Lightbox.FullscreenButton />
+              <Lightbox.Viewport>
+                <Lightbox.Slide index={0}>
+                  <Lightbox.Caption index={0}>Dunes</Lightbox.Caption>
+                </Lightbox.Slide>
+              </Lightbox.Viewport>
+            </Lightbox.Popup>
+          </Lightbox.Portal>
+        </Lightbox.Root>
+      ),
+    },
+  ],
   'tag-group': [{ parts: ['Empty'], props: { empty: true } }],
   'tags-input': [
     {

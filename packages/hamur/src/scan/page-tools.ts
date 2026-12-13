@@ -4,6 +4,7 @@ import { ScanError } from "./pages.ts"
 import { tokenize, type Token } from "./tokens.ts"
 import type { PageToolEntry, RouteRecord, ToolEntry } from "./types.ts"
 import { slashPath } from "../shared/slash-path.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const scanner = new Bun.Transpiler({ loader: "js" })
 
@@ -94,12 +95,12 @@ export async function scanPageTools({
       if (app)
         throw new ScanError(
           "HAMUR_E1120",
-          `page tool "${name}" has the name of ${slashPath(relative(rootDir, app.path))}`,
+          diagnostic("HAMUR_E1120", { name, file: slashPath(relative(rootDir, app.path)) }),
           {
             at: shown,
           },
         )
-      if (names.includes(name)) throw new ScanError("HAMUR_E1121", `two page tools named "${name}"`, { at: shown })
+      if (names.includes(name)) throw new ScanError("HAMUR_E1121", diagnostic("HAMUR_E1121", { name }), { at: shown })
       names.push(name)
     }
     found.push({ route: route.name, file: route.file, names })

@@ -1,5 +1,6 @@
 import { inspectModule } from "../../build/inspect.ts"
 import { CliError, defineCommand } from "../types.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 export const inspect = defineCommand({
   name: "inspect",
@@ -12,12 +13,12 @@ export const inspect = defineCommand({
   options: { target: { type: "string" } },
   async run({ positionals, values, config, out }) {
     const [file = "", root = "."] = positionals
-    if (file === "") throw new CliError("HAMUR_E0103", "hamur inspect needs a file such as app/pages/index.vue")
+    if (file === "") throw new CliError("HAMUR_E0103", diagnostic("HAMUR_E0103", {}))
     const target = values.target ?? "client"
     if (target !== "client" && target !== "server")
       throw new CliError("HAMUR_E0104", `--target must be "client" or "server" (got ${JSON.stringify(target)})`)
     const text = await inspectModule(root, file, target, config)
-    if (text === undefined) throw new CliError("HAMUR_E0105", `hamur inspect: ${file} is not a module of this app`)
+    if (text === undefined) throw new CliError("HAMUR_E0105", diagnostic("HAMUR_E0105", { file }))
     out.line(text)
   },
 })

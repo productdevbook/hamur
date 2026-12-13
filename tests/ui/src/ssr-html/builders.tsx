@@ -63,6 +63,7 @@ import * as SpotlightModule from '@base-ui/react/spotlight'
 import { Switch } from '@base-ui/react/switch'
 import { TextareaAutosize } from '@base-ui/react/textarea-autosize'
 import { Sidebar } from '@base-ui/react/sidebar'
+import { Lightbox } from '@base-ui/react/lightbox'
 import { Tabs } from '@base-ui/react/tabs'
 import { TagGroup } from '@base-ui/react/tag-group'
 import { TagsInput } from '@base-ui/react/tags-input'
@@ -439,6 +440,7 @@ const components: Record<string, unknown> = {
   TimePicker,
   TimeRangePicker,
   Sidebar,
+  Lightbox,
 }
 
 for (const [id, tree] of Object.entries(trees)) {

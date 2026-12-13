@@ -5,6 +5,7 @@ import { parsePattern } from "../router/pattern.ts"
 import { SCRIPT_BLOCK, SCRIPT_FILE, SCRIPT_LOADERS, ScanError } from "./pages.ts"
 import { isMarkdownPage, isMdxPage, markdownMetaSource, mdxMetaSource, mdxStylesheets } from "./markdown-pages.ts"
 import { slashPath } from "../shared/slash-path.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const transpilers = new Map<string, Bun.Transpiler>()
 
@@ -145,8 +146,7 @@ export function parentsOf(file: string, source: string, shown: string): boolean 
     const entry = metaEntries(code).find((candidate) => candidate.key === "parents")
     if (!entry) continue
     const value = /^:\s*(true|false)\s*[,}]/.exec(entry.rest)?.[1]
-    if (value === undefined)
-      throw new ScanError("HAMUR_E1049", `meta.parents in ${shown} must be the literal true or false`)
+    if (value === undefined) throw new ScanError("HAMUR_E1049", diagnostic("HAMUR_E1049", { shown }))
     return value === "true"
   }
   return undefined
@@ -312,15 +312,14 @@ export function metaLiteralsOf(file: string, source: string, shown: string): Met
         )
       if (entry.key === "path") {
         seen.add("path")
-        if (typeof value !== "string")
-          throw new ScanError("HAMUR_E1052", `meta.path in ${shown} must be a literal string`)
+        if (typeof value !== "string") throw new ScanError("HAMUR_E1052", diagnostic("HAMUR_E1052", { shown }))
         found.path = value
       } else if (entry.key === "alias") {
         seen.add("alias")
         if (typeof value === "string") found.alias = [value]
         else if (Array.isArray(value) && value.every((item) => typeof item === "string"))
           found.alias = value as string[]
-        else throw new ScanError("HAMUR_E1053", `meta.alias in ${shown} must be a literal string or string array`)
+        else throw new ScanError("HAMUR_E1053", diagnostic("HAMUR_E1053", { shown }))
       } else if (entry.key === "redirect") {
         seen.add("redirect")
         const form = `meta.redirect in ${shown} must be a literal string or a literal { to, status } object`
@@ -333,31 +332,24 @@ export function metaLiteralsOf(file: string, source: string, shown: string): Met
         ) {
           const status = value.status ?? 307
           if (!REDIRECT_STATUS.includes(status as number))
-            throw new ScanError(
-              "HAMUR_E1054",
-              `meta.redirect in ${shown} has status ${status}; use 301, 302, 303, 307 or 308`,
-            )
+            throw new ScanError("HAMUR_E1054", diagnostic("HAMUR_E1054", { shown, status }))
           found.redirect = { to: value.to, status: status as 301 | 302 | 303 | 307 | 308 }
         } else throw new ScanError("HAMUR_E1055", form)
       } else if (entry.key === "rules") {
         seen.add("rules")
         if (!isObject(value)) throw rulesError(entry.rest, shown)
         for (const key of ["appLayout", "appMiddleware"]) {
-          if (key in value)
-            throw new ScanError(
-              "HAMUR_E1056",
-              `meta.rules of ${shown} sets ${key}; set meta.layout or meta.middleware on the page`,
-            )
+          if (key in value) throw new ScanError("HAMUR_E1056", diagnostic("HAMUR_E1056", { shown, key }))
         }
         found.rules = value as RouteRule
       } else if (entry.key === "serverOnly") {
         seen.add("serverOnly")
-        if (value !== true) throw new ScanError("HAMUR_E1057", `meta.serverOnly in ${shown} must be the literal true`)
+        if (value !== true) throw new ScanError("HAMUR_E1057", diagnostic("HAMUR_E1057", { shown }))
         found.serverOnly = true
       } else if (entry.key === "hydrate") {
         seen.add("hydrate")
         if (value !== "full" && value !== "islands")
-          throw new ScanError("HAMUR_E1058", `meta.hydrate in ${shown} must be the literal "full" or "islands"`)
+          throw new ScanError("HAMUR_E1058", diagnostic("HAMUR_E1058", { shown }))
         found.hydrate = value
       } else if (entry.key === "title") {
         seen.add("title")
@@ -379,14 +371,11 @@ export function metaLiteralsOf(file: string, source: string, shown: string): Met
       )
   }
   if (found.serverOnly && found.hydrate === "islands")
-    throw new ScanError(
-      "HAMUR_E1060",
-      `${shown} sets meta.serverOnly and meta.hydrate: "islands"; an island page already renders on the server only`,
-    )
+    throw new ScanError("HAMUR_E1060", diagnostic("HAMUR_E1060", { shown }))
   if (found.redirect && found.rules?.redirect !== undefined)
-    throw new ScanError("HAMUR_E1061", `${shown} sets meta.redirect and meta.rules.redirect; set one of them`)
+    throw new ScanError("HAMUR_E1061", diagnostic("HAMUR_E1061", { shown }))
   if (setsScripts && found.rules?.scripts !== undefined)
-    throw new ScanError("HAMUR_E1062", `${shown} sets meta.scripts and meta.rules.scripts; set one of them`)
+    throw new ScanError("HAMUR_E1062", diagnostic("HAMUR_E1062", { shown }))
   return found
 }
 
@@ -414,11 +403,7 @@ export function serverPageOf(
   for (const code of transpiledScripts(file, source, shown)) {
     const scanned = exportScanner.scan(code)
     const extra = scanned.exports.filter((name) => name !== "default" && name !== "meta")
-    if (extra.length)
-      throw new ScanError(
-        "HAMUR_E1063",
-        `${shown} is a server-only page and exports ${extra.join(", ")}; a server-only page exports only its component and meta`,
-      )
+    if (extra.length) throw new ScanError("HAMUR_E1063", diagnostic("HAMUR_E1063", { shown, extra: extra.join(", ") }))
     for (const { path } of scanned.imports) if (/\.css(?:\?.*)?$/.test(path)) css.push(path)
     const start = metaStart(code)
     if (start === undefined) continue
@@ -489,11 +474,7 @@ export async function metaLiteralsChanged(routes: RouteRecord[], files: string[]
 /** The route-rule pattern of the page `pattern`, its params as written: `:id`, `:id?` and `**:path` (`[[...path]]` too, as `**` matches no segment). */
 function rulePattern(pattern: string, shown: string, key: string): string {
   const segments = parsePattern(pattern).map((segment) => {
-    if (segment.kind === "mixed")
-      throw new ScanError(
-        "HAMUR_E1066",
-        `${key} in ${shown}: the path ${pattern} has a segment mixing text and a param, which a route rule cannot match; use whole-segment params`,
-      )
+    if (segment.kind === "mixed") throw new ScanError("HAMUR_E1066", diagnostic("HAMUR_E1066", { key, shown, pattern }))
     if (segment.kind === "static") return segment.text
     if (segment.kind === "param") return `:${segment.name}`
     if (segment.kind === "optional") return `:${segment.name}?`

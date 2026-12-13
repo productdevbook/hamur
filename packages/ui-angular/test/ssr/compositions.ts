@@ -97,6 +97,7 @@ import { MonthField } from '../../src/month-field'
 import { YearField } from '../../src/year-field'
 import { MonthPicker } from '../../src/month-picker'
 import { Sidebar } from '../../src/sidebar'
+import { Lightbox } from '../../src/lightbox'
 import { TimePicker } from '../../src/time-picker'
 import { TimeRangePicker } from '../../src/time-range-picker'
 import { MonthRangePicker } from '../../src/month-range-picker'
@@ -181,6 +182,45 @@ const DIALOG = `
   </ng-container>
   <p>after</p>
 `
+
+const LIGHTBOX = `
+  <ng-container hamurLightboxRoot [items]="items" [defaultValue]="1">
+    <button hamurLightboxTrigger [index]="0">A lake</button>
+    <button hamurLightboxTrigger [index]="1">A hill</button>
+    <ng-template hamurLightboxPortal>
+      <div hamurLightboxBackdrop></div>
+      <div hamurLightboxPopup>
+        <span hamurLightboxValue></span>
+        <button hamurLightboxZoomOut></button>
+        <button hamurLightboxZoomIn></button>
+        <button hamurLightboxClose></button>
+        <div hamurLightboxViewport #viewport="hamurLightboxViewport">
+          @for (index of viewport.window(); track index) {
+            <div hamurLightboxSlide [index]="index">
+              <img hamurLightboxImage [index]="index" />
+              <div hamurLightboxCaption [index]="index">{{ items[index].caption }}</div>
+            </div>
+          }
+        </div>
+        <button hamurLightboxPrevious></button>
+        <button hamurLightboxNext></button>
+        <div hamurLightboxThumbnails>
+          @for (index of [0, 1, 2]; track index) {
+            <button hamurLightboxThumbnail [index]="index"></button>
+          }
+        </div>
+      </div>
+    </ng-template>
+  </ng-container>
+  <p>after</p>
+`
+const LIGHTBOX_ITEMS = {
+  items: [
+    { src: '/a.jpg', alt: 'A lake', width: 800, height: 600, caption: 'Lake' },
+    { src: '/b.jpg', alt: 'A hill', width: 600, height: 800, caption: 'Hill' },
+    { src: '/c.jpg', alt: 'A field', width: 800, height: 800, caption: 'Field' },
+  ],
+}
 
 const ALERT_DIALOG = DIALOG.replaceAll('hamurDialog', 'hamurAlertDialog')
 
@@ -1297,6 +1337,8 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  lightbox: root([Lightbox], LIGHTBOX, LIGHTBOX_ITEMS),
+  'lightbox (open)': root([Lightbox], open(LIGHTBOX), LIGHTBOX_ITEMS),
   sidebar: root(
     [Sidebar],
     `
