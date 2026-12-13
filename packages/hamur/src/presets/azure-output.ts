@@ -7,7 +7,7 @@ import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "../runtime/
 import { hasConstraint, ruleSegments, sortRouteRules } from "../shared/route-rules.ts"
 import { checkPlatformServed, rateLimitInMemory } from "./access-rules.ts"
 import { IMMUTABLE, redirectOf, removedHeaderWarnings, ruleHeaders } from "./vercel-output.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const SWA_FILE = "staticwebapp.config.json"
 const SWA_LIMIT = 20 * 1024
