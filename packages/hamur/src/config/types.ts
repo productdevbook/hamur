@@ -18,7 +18,6 @@ import type {
   FUTURE_CONFIG,
   GITLAB_PAGES_CONFIG,
   LOCALS_CONVENTIONS,
-  MARKDOWN_CONFIG,
   NETLIFY_CONFIG,
   NODE_CONFIG,
   PRERENDER_CONFIG,
@@ -37,6 +36,7 @@ import type {
 import type { HamurContext, HamurHooks } from "../build/context.ts"
 import type { HamurModule } from "../kit/module.ts"
 import type { LogLevel } from "../log/logger.ts"
+import type { MarkdownOptions } from "../markdown/options.ts"
 import type { Secret } from "../server/storage/secrets.ts"
 import type { RouteRule, RouteRuleTable } from "../shared/route-rules.ts"
 
@@ -397,7 +397,7 @@ export interface HamurConfig extends ModuleOptionsConfig, ConfigInput<typeof TOP
   /** `@hamur/adapter-react` only: `strictMode` (default `true`) wraps the app root in `StrictMode` in `hamur dev` and does nothing in a build; `identifierPrefix` is the `useId()` prefix of the server render and of the app root. */
   react?: ConfigInput<typeof REACT_CONFIG>
   /** The Markdown AST options read by every caller of `parseMarkdown`; each key's default applies at parse. */
-  markdown?: ConfigInput<typeof MARKDOWN_CONFIG>
+  markdown?: MarkdownOptions
   /** `register` (default `true`) makes the client register `app/sw.ts` after hydration; `dev` (default `false`) builds and registers it under `hamur dev`; `generate` (default `false`) makes Hamur write `sw.js` without `app/sw.ts`: `"precache"` is `precache()` of `#hamur/service-worker`, `"unregister"` removes an installed worker. */
   serviceWorker?: ConfigInput<typeof SERVICE_WORKER_CONFIG>
   /** `keep` (default `0`, an integer from 0 to 10) copies the client files of the last `keep` earlier builds, saved in `<cacheDir>/skew/`, into the output, so a tab of such a build still loads its lazy chunks after a deploy. */
@@ -469,10 +469,10 @@ export interface ResolvedConfig extends ConfigResolved<typeof TOP_LEVEL_CONFIG> 
   devServer: ConfigResolved<typeof DEV_SERVER_CONFIG>
   hooks: HooksInput
   experimental: ConfigResolved<typeof EXPERIMENTAL_CONFIG>
-  future: ConfigResolved<typeof FUTURE_CONFIG>
+  future: Required<HamurFutureFlags>
   appId: string
   react: ConfigResolved<typeof REACT_CONFIG>
-  markdown: ConfigResolved<typeof MARKDOWN_CONFIG>
+  markdown: MarkdownOptions
   serviceWorker: ConfigResolved<typeof SERVICE_WORKER_CONFIG>
   skewProtection: ConfigResolved<typeof SKEW_PROTECTION_CONFIG>
   typescript: ConfigResolved<typeof TYPESCRIPT_CONFIG>

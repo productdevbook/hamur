@@ -190,7 +190,8 @@ export type DeclaredOnce = [
   Expect<Equal<keyof NonNullable<HamurConfig["site"]>, keyof typeof SITE_CONFIG>>,
   Expect<Equal<Flat<NonNullable<HamurConfig["site"]>>, Flat<SiteInput>>>,
   Expect<Equal<Flat<ResolvedConfig["site"]>, Flat<SiteBase>>>,
-  Expect<Equal<keyof NonNullable<HamurConfig["future"]>, keyof typeof FUTURE_CONFIG>>,
+  Expect<Equal<Exclude<keyof typeof FUTURE_CONFIG, keyof HamurFutureFlags>, never>>,
+  Expect<Equal<ResolvedConfig["future"]["compatV5"], boolean>>,
   Expect<Equal<Flat<ResolvedConfig["future"]>, Flat<Required<HamurFutureFlags>>>>,
   Expect<Equal<keyof NonNullable<HamurConfig["markdown"]>, keyof typeof MARKDOWN_CONFIG>>,
   Expect<Equal<Flat<NonNullable<HamurConfig["markdown"]>>, Flat<MarkdownOptions>>>,
@@ -292,5 +293,8 @@ export const unknownHeadingLinks: HamurConfig = { markdown: { headingLinks: "app
 declare module "./types.ts" {
   interface BuildConfig {
     minify?: boolean
+  }
+  interface HamurFutureFlags {
+    compatV5?: boolean
   }
 }
