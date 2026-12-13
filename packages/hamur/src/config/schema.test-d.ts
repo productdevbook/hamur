@@ -1,5 +1,6 @@
 import type { BunPlugin } from "bun"
 import type { IslandLibraryName } from "../app/island.ts"
+import type { LogLevel } from "../log/logger.ts"
 import type { MarkdownOptions } from "../markdown/options.ts"
 import type { TaskName } from "../server/task.ts"
 import type { EnvRef } from "../shared/env-ref.ts"
@@ -200,10 +201,24 @@ export type DeclaredOnce = [
     Equal<
       Pick<HamurConfig, keyof typeof TOP_LEVEL_CONFIG>,
       {
+        rootDir?: string
+        srcDir?: string
+        serverDir?: string
+        publicDir?: string
         publicAssets?: Array<{ dir: string; baseURL?: string; maxAge?: number }>
+        buildDir?: string
+        outputDir?: string
+        cacheDir?: string
+        ssr?: boolean | "data-only"
+        redirects?: string
+        ignore?: string[]
+        ignorePrefix?: string
+        agentRules?: boolean
         storage?: Record<string, StorageMount>
         devStorage?: Record<string, StorageMount>
         scheduledTasks?: Record<string, TaskName | TaskName[]>
+        appId?: string
+        logLevel?: LogLevel | "silent"
       }
     >
   >,
@@ -211,10 +226,24 @@ export type DeclaredOnce = [
     Equal<
       Pick<ResolvedConfig, keyof typeof TOP_LEVEL_CONFIG>,
       {
+        rootDir: string
+        srcDir: string
+        serverDir: string
+        publicDir: string
         publicAssets: Array<{ dir: string; baseURL?: string; maxAge?: number }>
+        buildDir: string
+        outputDir: string
+        cacheDir: string
+        ssr: boolean | "data-only"
+        redirects?: string
+        ignore: string[]
+        ignorePrefix: string
+        agentRules: boolean
         storage: Record<string, StorageMount>
         devStorage: Record<string, StorageMount>
         scheduledTasks: Record<string, string | string[]>
+        appId: string
+        logLevel: LogLevel | "silent"
       }
     >
   >,
@@ -289,6 +318,12 @@ export const misspelledSite: HamurConfig = { site: { urll: "https://example.com"
 // @ts-expect-error not a value of markdown.headingLinks
 export const unknownHeadingLinks: HamurConfig = { markdown: { headingLinks: "append" } }
 
+// @ts-expect-error not a value of ssr
+export const unknownSsr: HamurConfig = { ssr: "streaming" }
+
+// @ts-expect-error not a value of logLevel
+export const unknownLogLevel: HamurConfig = { logLevel: "verbose" }
+
 // A duplicate declaration of an existing key merges only into an interface; a type alias fails as a duplicate identifier.
 declare module "./types.ts" {
   interface BuildConfig {
@@ -296,5 +331,11 @@ declare module "./types.ts" {
   }
   interface HamurFutureFlags {
     compatV5?: boolean
+  }
+  interface HamurConfig {
+    ssr?: boolean | "data-only"
+  }
+  interface ResolvedConfig {
+    appId: string
   }
 }

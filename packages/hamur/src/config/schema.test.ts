@@ -294,9 +294,15 @@ test("the tasks, dir, site, future, markdown and top-level defaults", () => {
   expect(sectionDefaults(MARKDOWN_CONFIG)).toEqual({})
   expect(sectionDefaults(TOP_LEVEL_CONFIG)).toEqual({
     publicAssets: [],
+    ssr: true,
+    ignore: [],
+    ignorePrefix: "_",
+    agentRules: true,
     storage: {},
     devStorage: {},
     scheduledTasks: {},
+    appId: "hamur",
+    logLevel: "info",
   })
 })
 
@@ -374,4 +380,32 @@ test("a top-level key is checked by its own name when the config sets it", () =>
   topLevelProblems("publicAssets", {}, problems)
   topLevelProblems("publicAssets", { publicAssets: [{ dir: "assets", cache: true }] }, problems)
   expect(problems).toEqual(["publicAssets must be an array of { dir, baseURL?, maxAge? }"])
+})
+
+test("the top-level scalars are checked by their own names", () => {
+  const config = {
+    cacheDir: "",
+    ssr: "streaming",
+    redirects: "redirects.txt",
+    ignore: ["", "dist/**"],
+    ignorePrefix: "",
+    agentRules: "yes",
+    appId: "My-App",
+    logLevel: "verbose",
+    rootDir: 1,
+  }
+  const problems: string[] = []
+  for (const name of Object.keys(config) as (keyof typeof config)[]) topLevelProblems(name, config, problems)
+  topLevelProblems("ignore", { ignore: "dist" }, problems)
+  expect(problems).toEqual([
+    'cacheDir must be a non-empty string (got "")',
+    'ssr must be true, false or "data-only" (got "streaming")',
+    'redirects must name a .json or .csv file (got "redirects.txt")',
+    'ignore entry "" is empty',
+    'ignorePrefix must be a non-empty string (got "")',
+    'agentRules must be a boolean (got "yes")',
+    'appId must be lower-case letters, digits and "-", starting with a letter (got "My-App")',
+    'logLevel must be one of "trace", "debug", "info", "warn", "error", "fatal", "silent" (got "verbose")',
+    'ignore must be an array of glob strings (got "dist")',
+  ])
 })
