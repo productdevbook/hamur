@@ -19,7 +19,14 @@ const paths: ClientPaths = {
   rewrite: [["/moved", "/about"]],
 }
 
-function setup(baseURL = "/", options: { active?: boolean; file?: string | undefined } = {}) {
+function setup(
+  baseURL = "/",
+  options: {
+    active?: boolean
+    file?: string | undefined
+    reroute?: (href: string) => string | undefined | Promise<string | undefined>
+  } = {},
+) {
   const reports: string[] = []
   const check = createLinkCheck({
     baseURL,
@@ -28,6 +35,7 @@ function setup(baseURL = "/", options: { active?: boolean; file?: string | undef
     rendered: () => ("file" in options ? options.file : "app/pages/index.tsx"),
     report: (message) => reports.push(message),
     ...(options.active === undefined ? {} : { active: options.active }),
+    ...(options.reroute ? { reroute: options.reroute } : {}),
   })
   return { check, reports }
 }
@@ -116,4 +124,25 @@ test("an inactive check records paths and reports none, then none of them later"
   check.check("/typo")
   expect(reports).toHaveLength(1)
   expect(reports[0]).toContain('"/typo"')
+})
+
+test("a path the reroute file maps is judged as the path it maps to, a sync or an async answer", async () => {
+  const seen: string[] = []
+  const { check, reports } = setup("/", {
+    reroute: (href) => {
+      seen.push(href)
+      if (href.startsWith("/post/")) return `/blog/${href.slice("/post/".length)}`
+      if (href === "/later") return Promise.resolve("/about?x=1")
+      if (href === "/later-nowhere") return Promise.resolve("/nowhere")
+      if (href === "/boom") throw new Error("input refused")
+      return undefined
+    },
+  })
+  for (const href of ["/post/a?x=1", "/later", "/later-nowhere", "/boom", "/abuot", "/about"]) check.check(href)
+  await Bun.sleep(0)
+  expect(seen).toEqual(["/post/a?x=1", "/later", "/later-nowhere", "/boom", "/abuot"])
+  expect(reports.map((message) => message.split(" matches")[0])).toEqual([
+    'HAMUR_W3014 Link to "/abuot"',
+    'HAMUR_W3014 Link to "/later-nowhere"',
+  ])
 })
