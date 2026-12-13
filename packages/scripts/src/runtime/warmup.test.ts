@@ -71,6 +71,7 @@ test("the default is preload for the client trigger and false for the others; a 
   expect(() => checkWarmup("now", "client")).toThrow(
     'scripts: warmupStrategy must be false, "preload", "preconnect" or "dns-prefetch" (got "now")',
   )
+  expect(() => checkWarmup("now", "client")).toThrow(expect.objectContaining({ code: "HAMUR_E6323" }))
 })
 
 test("a cross-origin preload carries the script's crossorigin and integrity, with fetchpriority low", () => {

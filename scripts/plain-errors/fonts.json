@@ -2,103 +2,91 @@
   "packages/fonts/src/build/fallbacks.ts": [
     {
       "message": "a table runs past the end of the file",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "a UIntBase128 has a leading zero",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "a UIntBase128 overflows",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "a UIntBase128 is longer than 5 bytes",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "a WOFF2 collection is not read",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "the file is not a font",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "the file is not a font",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "no cmap",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "no cmap of format 4 or 12",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`no ${tag}`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "no hmtx",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "hhea.numberOfHMetrics is 0",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/fonts/src/providers/css.ts": [
     {
       "message": "`${new URL(url).host} answered ${response.status}`",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     }
   ],
   "packages/fonts/src/providers/fontsource.ts": [
     {
       "message": "api.fontsource.org answered something that is not JSON",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/fonts/src/scan.ts": [
-    {
-      "message": "`unterminated string on line ${lineOf(css, i)}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/fonts/src/server/data.ts": [
-    {
-      "message": "`fonts: \"${family}\" is not a resolved family (${Object.keys(table).join(\", \") || \"none\"})`",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     }
   ],
   "packages/fonts/src/subset/glyf.ts": [
     {
       "message": "loca is shorter than maxp.numGlyphs",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`loca entry ${i} is out of order or past glyf`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`glyph ${glyph} is past maxp.numGlyphs`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/fonts/src/subset/sfnt.ts": [
     {
       "message": "`no ${tag}`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`a transformed ${tag} is not read`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "hhea.numberOfHMetrics is 0",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ]
 }

@@ -68,6 +68,10 @@ test("a width or height that is not a number of pixels throws with the source in
   expect(() => attributes({ src: "/a.png", alt: "", height: 0 })).toThrow(
     'image: <Img src="/a.png"> height 0 must be a number of pixels',
   )
+  expect(() => attributes({ src: "/a.png", alt: "", height: 0 })).toThrow(
+    expect.objectContaining({ code: "HAMUR_E6022" }),
+  )
+  expect(() => attributes({ alt: "" } as never)).toThrow(expect.objectContaining({ code: "HAMUR_E6021" }))
 })
 
 test('a missing alt logs once per src and leaves the attribute out; alt="" logs nothing', () => {

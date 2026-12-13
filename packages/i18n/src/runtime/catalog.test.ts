@@ -12,6 +12,8 @@ import {
 } from "./catalog.ts"
 import { createMessageStore } from "./messages.ts"
 import { createTranslators } from "./translate.ts"
+import { DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E5838 } from "hamur/diagnostics/i18n/HAMUR_E5838"
 
 const en: LocaleInfo = { code: "en", language: "en", dir: "ltr", name: "English" }
 const fr: LocaleInfo = { code: "fr", language: "fr-FR", dir: "ltr", name: "français" }
@@ -233,9 +235,11 @@ test("a failure after a success drops the run-time messages", async () => {
 test("a load that returns no object fails with its reason", async () => {
   const { cache, lines } = setup(defineCatalog({ load: async () => null as never }))
   expect((await cache.ensure("fr", event))?.failed).toBe(true)
-  expect(lines).toEqual([
-    '[hamur] i18n: catalog load("fr") failed: load must return an object of message strings (got null); the file catalogs answer',
-  ])
+  expect(lines).toHaveLength(1)
+  expect(lines[0]).toStartWith(
+    '[hamur] i18n: catalog load("fr") failed: HAMUR_E5841 load must return an object of message strings (got null)',
+  )
+  expect(lines[0]).toEndWith("; the file catalogs answer")
 })
 
 test("a message that fails to parse is skipped and logged once per ttl", async () => {
@@ -306,6 +310,10 @@ test("defineCatalog refuses a missing load and a ttl that is not a positive numb
   expect(() => defineCatalog({ load: async () => ({}), ttl: 0 })).toThrow(
     "defineCatalog: ttl must be a positive number of seconds (got 0)",
   )
+  expect(() => defineCatalog({} as never)).toThrow(expect.objectContaining({ code: "HAMUR_E5839" }))
+  expect(() => defineCatalog({ load: async () => ({}), ttl: 0 })).toThrow(
+    expect.objectContaining({ code: "HAMUR_E5840" }),
+  )
 })
 
 describe("GET <baseURL>_hamur/i18n/<code>", () => {
@@ -351,4 +359,10 @@ describe("GET <baseURL>_hamur/i18n/<code>", () => {
     expect(response.headers.get("cache-control")).toBe("no-store")
     expect(await response.json()).toEqual({})
   })
+})
+
+test("HAMUR_E5838 is the error of an i18n.catalog file without a defineCatalog default", () => {
+  const error = new DiagnosticError(HAMUR_E5838, {})
+  expect(error.code).toBe("HAMUR_E5838")
+  expect(error.text).toBe("the file of i18n.catalog must export default defineCatalog({ … })")
 })

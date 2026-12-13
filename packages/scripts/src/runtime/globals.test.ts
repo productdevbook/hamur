@@ -12,6 +12,8 @@ test("any other value throws a message that names the global", () => {
   expect(() => globalInput("chatWidget", true)).toThrow(
     "scripts: globals.chatWidget must be { src } or false (got true)",
   )
+  expect(() => globalInput("chatWidget", true)).toThrow(expect.objectContaining({ code: "HAMUR_E6316" }))
+  expect(() => globalInput("chatWidget", { src: 5 })).toThrow(expect.objectContaining({ code: "HAMUR_E6317" }))
   expect(() => globalInput("chatWidget", 5)).toThrow("scripts: globals.chatWidget must be { src } or false (got 5)")
   expect(() => globalInput("chatWidget", null)).toThrow(
     "scripts: globals.chatWidget must be { src } or false (got null)",

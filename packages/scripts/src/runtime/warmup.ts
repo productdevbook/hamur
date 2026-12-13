@@ -1,6 +1,8 @@
 import type { AppContext, HeadInput } from "hamur/app"
 import type { ScriptTrigger, WarmupStrategy } from "../types.ts"
 import type { ResolvedScript } from "./script.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6323 } from "hamur/diagnostics/scripts/HAMUR_E6323"
 
 const PLACEHOLDER = "http://h.invalid"
 
@@ -12,9 +14,7 @@ const shown = (value: unknown): string => (typeof value === "string" ? JSON.stri
 export function checkWarmup(strategy: unknown, trigger: ScriptTrigger): false | WarmupStrategy {
   if (strategy === undefined) return trigger === "client" ? "preload" : false
   if (strategy === false || STRATEGIES.includes(strategy as string)) return strategy as false | WarmupStrategy
-  throw new Error(
-    `scripts: warmupStrategy must be false, "preload", "preconnect" or "dns-prefetch" (got ${shown(strategy)})`,
-  )
+  throw new DiagnosticError(HAMUR_E6323, { shown: shown(strategy) })
 }
 
 /** The attributes of the `<link>` that warms `script` up, or `undefined` for a `preconnect` to the app's own origin. */
