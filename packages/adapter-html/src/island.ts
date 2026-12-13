@@ -14,14 +14,7 @@ import type { ComponentRenderContext } from "hamur/adapter"
 import type { AppContext } from "hamur/app"
 import { currentState } from "./context.ts"
 import { settledIsland } from "./island-html.ts"
-
-/** An html island: the string it renders on the server and the function that makes it live in the browser, which may return its cleanup. */
-export interface HtmlIsland<P extends object = Record<string, unknown>> {
-  render(props: P): string
-  hydrate(el: Element, props: P): void | (() => void)
-  /** Gives the live island new props when a swap keeps it; without it the island's HTML is written again from `render` and `hydrate` runs anew. */
-  update?(el: Element, props: P): void
-}
+import type { HtmlIsland } from "./define-island.ts"
 
 export interface IslandOptions {
   /** The island directive: when the island hydrates, `"only"` to mount it in the browser alone, or a directive a module adds; default `"load"`. */
@@ -53,11 +46,6 @@ function pageId(ids: object): string {
   const next = counters.get(ids) ?? 0
   counters.set(ids, next + 1)
   return String(next)
-}
-
-/** The default export of a file under `app/islands/`. */
-export function defineIsland<P extends object>(island: HtmlIsland<P>): HtmlIsland<P> {
-  return island
 }
 
 /** Runs `render` for the island root `ctx.idPrefix`: the islands it writes count their ids from this root, so a render done again gives them the same ones. */

@@ -2,13 +2,8 @@ import { runtimeConfigOf, type AppContext } from "./app.ts"
 import { buildHeaders } from "./app-update.ts"
 import { logClient } from "./client-log.ts"
 import type { HeadEntry, HeadInput } from "./head.ts"
-import {
-  PROPS_URL_LIMIT,
-  readablePropsText,
-  serverViewOf,
-  setServerHTML,
-  type ServerComponentView,
-} from "./server-component.ts"
+import { PROPS_URL_LIMIT, readablePropsText, serverViewOf, type ServerComponentView } from "./server-component.ts"
+import { setServerHTML } from "./server-html.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 /** The element around a server island's fallback, whose children the core replaces with the island's HTML. */

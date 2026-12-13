@@ -3,7 +3,8 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { stringify } from "../shared/serialize.ts"
-import { hydrateElement, islandContext, swappedIslandContext } from "./islands.ts"
+import { islandContext } from "./island-app.ts"
+import { adoptIslandChunks, hydrateElement } from "./islands.ts"
 import {
   executesScript,
   fetchDocument,
@@ -234,15 +235,9 @@ test("each swap replaces the island chunk table with the incoming page's, so its
     const next = join(dir, "next.js")
     await writeFile(left, `export default "left island";\n`)
     await writeFile(next, `export default "next island";\n`)
-    const shared = islandContext(stringify({ islands: true }, "payload"), {})
-    const first = swappedIslandContext(
-      shared,
-      stringify({ islands: true, islandChunks: { "#hamur-chunk/islands/Left": left } }, "payload"),
-    )
-    const second = swappedIslandContext(
-      first,
-      stringify({ islands: true, islandChunks: { "#hamur-chunk/islands/Next": next } }, "payload"),
-    )
+    const second = islandContext(stringify({ islands: true }, "payload"), {})
+    adoptIslandChunks(stringify({ islands: true, islandChunks: { "#hamur-chunk/islands/Left": left } }, "payload"))
+    adoptIslandChunks(stringify({ islands: true, islandChunks: { "#hamur-chunk/islands/Next": next } }, "payload"))
     const hydrated: unknown[] = []
     const island = (component: string) =>
       ({

@@ -4,12 +4,12 @@ import { setRepaint } from "./context.ts"
 const delay = <T>(ms: number, value: T) => new Promise<T>((resolve) => setTimeout(() => resolve(value), ms))
 
 // `isServer` is read once when the module loads, so the client build of `Await` needs `document` there and a module of its own.
-async function clientAwait(): Promise<typeof import("./index.ts").Await> {
+async function clientAwait(): Promise<typeof import("./api.ts").Await> {
   const globals = globalThis as { document?: unknown }
   globals.document = {}
   try {
-    const specifier = "./index.ts?client"
-    return ((await import(specifier)) as typeof import("./index.ts")).Await
+    const specifier = "./api.ts?client"
+    return ((await import(specifier)) as typeof import("./api.ts")).Await
   } finally {
     delete globals.document
   }

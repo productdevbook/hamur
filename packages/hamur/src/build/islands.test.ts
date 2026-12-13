@@ -138,7 +138,7 @@ test("#hamur/islands starts the runtime with the app's own library by name, and 
   expect(islandsRuntimeModule(hamur(true))).not.toContain("#hamur/chunk-graph")
 })
 
-test("the client build's island entries are each island file and each built-in directive module, only when islands are built", () => {
+test("the client build's island entries are each island file, each built-in directive module, the swap module and the islands' app, only when islands are built", () => {
   const hamur = (islands: boolean) =>
     ({
       routes: [post],
@@ -156,6 +156,7 @@ test("the client build's island entries are each island file and each built-in d
     "island-directives/media",
     "island-directives/time",
     "swap",
+    "island-app",
   ])
   for (const entry of entries.slice(1)) expect(existsSync(entry.file), entry.file).toBe(true)
   expect(islandChunkEntries(hamur(false))).toEqual([])

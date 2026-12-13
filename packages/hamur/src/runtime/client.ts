@@ -13,6 +13,8 @@ import { KEEP_ALIVE_BASE, type KeepAliveOption } from "../app/keepalive-key.ts"
 import { asksKeepAlive, keepAliveOf, type ClientFeatures } from "../app/features.ts"
 import { mergeDecisions } from "../app/authz.ts"
 import { setClientApp } from "../app/client-app.ts"
+import { setLazyChunkReport } from "../app/lazy-chunk.ts"
+import { reportLazyChunk } from "../app/lazy-chunk-report.ts"
 import { setLayoutTarget } from "../app/page-layout.ts"
 import { setOfflineRetry } from "../app/online.ts"
 import { cssURL, integrityOf } from "./preload.ts"
@@ -699,6 +701,7 @@ async function startApp(
   restoreOnce(app, payload.once)
   setCookieJar(app.cookies)
   setClientApp(app)
+  setLazyChunkReport(reportLazyChunk)
   setRestoreState(restoreState)
   if (hydrating) {
     readServerHTML(app, root)

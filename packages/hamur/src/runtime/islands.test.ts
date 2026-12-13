@@ -10,17 +10,26 @@ import { stringify } from "../shared/serialize.ts"
 import { createAppContext, type AppContext } from "../app/app.ts"
 import { createHead } from "../app/head.ts"
 import { createState } from "../app/state.ts"
+import { defineIslands } from "./define-islands.ts"
+import { islandContext, swappedIslandContext } from "./island-app.ts"
 import {
-  defineIslands,
+  adoptIslandChunks,
   hydrateElement,
-  islandContext,
+  ISLAND_APP_SPECIFIER,
   islandSlots,
   releaseElement,
   serverMarked,
   startIslands,
-  swappedIslandContext,
   type SwapHost,
 } from "./islands.ts"
+
+const ISLAND_APP_FILE = join(import.meta.dir, "island-app.ts")
+
+/** `load` with the islands' app chunk served from its source, as a build's island chunk table would. */
+const withApp =
+  (load: (specifier: string) => Promise<{ default?: unknown }>) =>
+  (specifier: string): Promise<{ default?: unknown }> =>
+    specifier === ISLAND_APP_SPECIFIER ? import(ISLAND_APP_FILE) : load(specifier)
 
 const element = (attributes: Record<string, string>) =>
   ({
@@ -72,9 +81,9 @@ test("a swap whose page was asked for before a logout does not bring the decisio
   expect(can("update", document)).toBe(true)
   const sent = noteCall()
   mergeDecisions({ principal: null, decisions: {} })
-  swappedIslandContext(shared, text, sent)
+  swappedIslandContext(shared, adoptIslandChunks(text), sent)
   expect(can("update", document)).toBe(false)
-  swappedIslandContext(shared, text, noteCall())
+  swappedIslandContext(shared, adoptIslandChunks(text), noteCall())
   expect(can("update", document)).toBe(true)
 })
 
@@ -86,13 +95,15 @@ test("the islands a swap brings in share the page's app, read the new route and 
   shared.app.state.set("volume", 7)
   const next = swappedIslandContext(
     shared,
-    stringify(
-      {
-        route: { name: "b", path: "/b", fullPath: "/b?t=1", query: { t: "1" } },
-        state: { volume: 5, track: "two" },
-        islands: true,
-      },
-      "payload",
+    adoptIslandChunks(
+      stringify(
+        {
+          route: { name: "b", path: "/b", fullPath: "/b?t=1", query: { t: "1" } },
+          state: { volume: 5, track: "two" },
+          islands: true,
+        },
+        "payload",
+      ),
     ),
   )
   expect(next.app).toBe(shared.app)
@@ -664,10 +675,11 @@ test("updateIsland that throws for a swap is one island report, and the failed i
         libraries: ["react"],
         serverIslands: (app) => void app.hooks.hook("app:error", (_error, info) => void reports.infos.push(info)),
       },
-      async (specifier) =>
+      withApp(async (specifier) =>
         specifier.includes("island-libraries/")
           ? (entry as never)
           : { default: specifier.endsWith("/swap") ? (given: SwapHost) => void (host = given) : () => {} },
+      ),
     )
     const el = make({ component: "#hamur-chunk/islands/Player", library: "react" })
     await settle()
@@ -707,8 +719,11 @@ test("an island unmounted as it left the document mounts again when it is put ba
   })
   await onIslandPage(async ({ make, settle }) => {
     const { entry, calls } = failingEntry(() => {})
-    startIslands({ libraries: ["react"] }, async (specifier) =>
-      specifier.includes("island-libraries/") ? (entry as never) : { default: () => {} },
+    startIslands(
+      { libraries: ["react"] },
+      withApp(async (specifier) =>
+        specifier.includes("island-libraries/") ? (entry as never) : { default: () => {} },
+      ),
     )
     const el = make({ component: "#hamur-chunk/islands/Counter", library: "react" })
     await settle()
@@ -913,6 +928,7 @@ test("an island page imports a chunk its payload's table names by that URL and n
         islandChunks: {
           "#hamur-chunk/islands/Counter": counter,
           "#hamur-chunk/island-libraries/react": entry,
+          "#hamur-chunk/island-app": ISLAND_APP_FILE,
           "#hamur-chunk/swap": swap,
         },
       })
@@ -934,7 +950,11 @@ test("an island element the page's table does not name, as a server island's ans
       })
       islandDocument({
         islands: true,
-        islandChunks: { "#hamur-chunk/island-libraries/react": entry, "#hamur-chunk/swap": swap },
+        islandChunks: {
+          "#hamur-chunk/island-libraries/react": entry,
+          "#hamur-chunk/island-app": ISLAND_APP_FILE,
+          "#hamur-chunk/swap": swap,
+        },
       })
       startIslands({ libraries: ["react"] })
       make({ component: "#hamur-chunk/islands/Cart", library: "react" })
@@ -958,7 +978,11 @@ test("an island chunk that fails to load is the island's failure: app:error with
         })
         islandDocument({
           islands: true,
-          islandChunks: { "#hamur-chunk/island-libraries/react": entry, "#hamur-chunk/swap": swap },
+          islandChunks: {
+            "#hamur-chunk/island-libraries/react": entry,
+            "#hamur-chunk/island-app": ISLAND_APP_FILE,
+            "#hamur-chunk/swap": swap,
+          },
         })
         startIslands({
           libraries: ["react"],
