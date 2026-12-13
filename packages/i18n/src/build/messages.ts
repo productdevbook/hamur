@@ -8,7 +8,7 @@ import { fallbackChain } from "../runtime/chain.ts"
 import type { I18nSetup, ResolvedI18nOptions } from "../types.ts"
 import { routeTableOf } from "./routes.ts"
 import { keepMatcher, readClientInputs } from "./drop.ts"
-import { planSplit, type SplitPlan } from "./split.ts"
+import { islandPages, planIslands, planSplit, type SplitKeys, type SplitPlan } from "./split.ts"
 
 export interface LocaleFiles {
   /** Locale code to its files, the highest priority first. */
@@ -236,10 +236,23 @@ export const setupMessages: I18nSetup = async (options: ResolvedI18nOptions, ham
     "{\n" + options.locales.map(({ code }) => "  " + JSON.stringify(code) + ": " + entry(code) + ",").join("\n") + "\n}"
   const loader = (id: string) => "() => import(" + JSON.stringify(id) + ")"
   const full = table((code) => loader("#hamur/i18n/" + code))
+  // Island pages never hydrate under dev, so only a build gives them a chunk of their own.
+  const islandNames = () => (dev ? [] : islandPages(hamur))
+  const islandLines = () => {
+    const pages = islandNames()
+    if (!pages.length) return "export const islands = {};\nexport const islandPages = [];\n"
+    return (
+      "export const islands = import.meta.server ? {} : " +
+      table((code) => loader("#hamur/i18n/" + code + "/_islands")) +
+      ";\nexport const islandPages = " +
+      JSON.stringify(pages) +
+      ";\n"
+    )
+  }
   addTemplate({
     filename: "i18n/loaders",
     getContents: () => {
-      if (!chunked) return "export default " + full + ";\nexport const routes = {};\n"
+      if (!chunked) return "export default " + full + ";\nexport const routes = {};\n" + islandLines()
       const routes = table(
         (code) =>
           "{ " +
@@ -253,7 +266,8 @@ export const setupMessages: I18nSetup = async (options: ResolvedI18nOptions, ham
         full +
         " : {};\nexport const routes = import.meta.server ? {} : " +
         routes +
-        ";\n"
+        ";\n" +
+        islandLines()
       )
     },
   })
@@ -275,7 +289,15 @@ export const setupMessages: I18nSetup = async (options: ResolvedI18nOptions, ham
           return [[code, Object.fromEntries(urls)]]
         }),
       )
-      return "export default " + JSON.stringify(chunks) + ";\n"
+      const islands = Object.fromEntries(
+        islandNames().length
+          ? options.locales.flatMap(({ code }) => {
+              const url = urlOf("#hamur/i18n/" + code + "/_islands")
+              return url ? [[code, url]] : []
+            })
+          : [],
+      )
+      return "export default " + JSON.stringify(chunks) + ";\nexport const islands = " + JSON.stringify(islands) + ";\n"
     },
   })
   if (drop) {
@@ -320,6 +342,28 @@ export const setupMessages: I18nSetup = async (options: ResolvedI18nOptions, ham
       log.info("i18n: dropped " + [...all].filter((key) => !kept(key)).length + " of " + all.size + " keys")
     })
   }
+  let islandsPlanned: Promise<SplitKeys> | undefined
+  const islandPlan = () => {
+    islandsPlanned ??= planIslands(hamur).then((made) => {
+      for (const file of made.dynamic)
+        for (const { code } of options.locales)
+          warn(fromRoot(rootDir, file) + " uses a dynamic message key; island pages ship the full " + code + " catalog")
+      return made
+    })
+    return islandsPlanned
+  }
+  hamur.hooks.hook("templates:extend", (templates) => {
+    if (dev) return
+    for (const { code } of options.locales)
+      templates.push({
+        filename: "i18n/" + code + "/_islands",
+        getContents: async () => {
+          if (!islandNames().length) return "export default {};\n"
+          const { keys, dynamic } = await islandPlan()
+          return (await compile(code, dynamic.length === 0 ? keys : undefined, true)).code
+        },
+      })
+  })
   if (!chunked) return
 
   let planned: Promise<SplitPlan> | undefined

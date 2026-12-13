@@ -5,6 +5,7 @@ import {
   addTemplate,
   addTypeTemplate,
   createResolver,
+  diagnostic,
   updateRuntimeConfig,
   type HamurContext,
 } from "hamur/kit"
@@ -17,7 +18,7 @@ import { typesTemplate } from "./types.ts"
 const relativeFrom = (name: string, from: string): Error =>
   new DiagnosticError(
     "HAMUR_E6311",
-    `scripts:registry: entries[${JSON.stringify(name)}].from ${JSON.stringify(from)} must be an absolute path or a package specifier`,
+    diagnostic("HAMUR_E6311", { name: JSON.stringify(name), from: JSON.stringify(from) }),
   )
 
 const isEntry = (value: unknown): value is ScriptRegistryEntry => {
@@ -81,10 +82,7 @@ export function setupRuntime(
       const { from } = entries[name]!
       if (entries[name] === builtIn[name]) continue
       if (typeof from !== "string" || from === "")
-        throw new DiagnosticError(
-          "HAMUR_E6310",
-          `scripts.registry.${name} names an entry added by scripts:registry without from; set from to the module that default-exports it, which the client imports`,
-        )
+        throw new DiagnosticError("HAMUR_E6310", diagnostic("HAMUR_E6310", { name }))
       if (/^\.\.?\//.test(from)) throw relativeFrom(name, from)
     }
   })

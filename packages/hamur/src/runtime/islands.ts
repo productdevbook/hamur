@@ -5,7 +5,15 @@ import { islandHost, islandRouteOf } from "../app/island-host.ts"
 import { navigateToHref } from "../app/redirect.ts"
 import { cssURL, importChunk } from "./preload.ts"
 import { mergeDecisions } from "../app/authz.ts"
-import { islandFailed, noteIslandCall, reportIslandError } from "../app/client-error.ts"
+import {
+  callAppError,
+  islandFailed,
+  noteIslandCall,
+  reportClientError,
+  reportIslandError,
+} from "../app/client-error.ts"
+import { toPageError } from "../app/error.ts"
+import { runAppPlugins, type AppPluginRecord } from "../app/plugin.ts"
 import { logClient } from "../app/client-log.ts"
 import { setFetchBaseURL } from "../app/fetch.ts"
 import { setRouteBase } from "../app/route-paths.ts"
@@ -34,6 +42,22 @@ export interface IslandsOptions {
   serverIslands?: (app: AppContext) => void
   /** Config `app.viewTransition`, for swaps. */
   viewTransition?: ViewTransitionOption
+  /** The app's plugins (`#hamur/plugins`): those of the client run once on the islands' app, and the islands hydrate once they ran or `pluginWait` passed. */
+  plugins?: AppPluginRecord[]
+  /** The longest the islands wait on the plugins, and a swap's islands on its `page:start`, in ms; default `PLUGIN_WAIT`. */
+  pluginWait?: number
+}
+
+/** How long the islands wait on the plugins before they hydrate without them, in ms. */
+export const PLUGIN_WAIT = 5000
+
+const noop = () => {}
+
+/** `promise` settled, or `ms` passed; never rejects. */
+function bounded(promise: Promise<unknown>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const waited = new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)))
+  return Promise.race([promise.then(noop, noop), waited]).finally(() => clearTimeout(timer))
 }
 
 /** The chunk of the swap module `#hamur/swap` (`#<appId>-chunk/swap`), loaded when the document holds a `data-hamur-swap` element. */
@@ -69,14 +93,14 @@ export interface SwapHost {
 }
 
 /**
- * The payload of an island page, `{ route, state, config, islands: true }`, with `modules.authz` when it has decisions and
- * `islandChunks`, each chunk specifier of the page's islands, their libraries and directives and `swap`, and the URL of its file.
+ * The payload of an island page, `{ route, state, config, islands: true }`, with `modules` when the render put module data,
+ * `authz` among it when it has decisions, and `islandChunks`, each chunk specifier of the page's islands, their libraries and directives and `swap`, and the URL of its file.
  */
 interface IslandPayload {
   route?: Partial<ResolvedRoute>
   state?: Record<string, unknown>
   config?: AppConfigs
-  modules?: { authz?: AuthzDecisions }
+  modules?: { authz?: AuthzDecisions } & Record<string, unknown>
   islandChunks?: Record<string, string>
 }
 
@@ -94,7 +118,9 @@ export function islandContext(
   { baseURL = "/", buildAssetsDir, document }: { baseURL?: string; buildAssetsDir?: string; document?: HeadDocument },
 ): SharedIslandContext {
   const payload = (text ? parse(text) : {}) as IslandPayload
-  if (payload.modules?.authz) mergeDecisions(payload.modules.authz)
+  const modules: NonNullable<IslandPayload["modules"]> = payload.modules ?? {}
+  const { authz, ...modulePayload } = modules
+  if (authz) mergeDecisions(authz)
   const route = routeOf(payload)
   const app = createAppContext({
     state: createState(payload.state),
@@ -103,6 +129,7 @@ export function islandContext(
       runtimeApp: normalizeRuntimeApp({ baseURL, ...(buildAssetsDir ? { buildAssetsDir } : {}) }),
     },
     head: createHead({ ...(document ? { document } : {}), baseURL }),
+    modulePayload,
   })
   return { app, route, baseURL: `${baseURL.replace(/\/+$/, "")}/` }
 }
@@ -124,7 +151,8 @@ function routeOf(payload: IslandPayload): ResolvedRoute {
 
 /**
  * The context of the islands a swap brings in: the page's one app, so they share its state store with the islands a swap
- * kept, the route of the new payload, and the new payload's state only for keys the store does not hold, which the kept islands own.
+ * kept, the route of the new payload, the new payload's state only for keys the store does not hold, which the kept islands own,
+ * and the new payload's module data in place of the old.
  */
 export function swappedIslandContext(
   shared: SharedIslandContext,
@@ -133,9 +161,14 @@ export function swappedIslandContext(
 ): SharedIslandContext {
   const payload = (text ? parse(text) : {}) as IslandPayload
   setIslandChunks(payload.islandChunks)
-  if (payload.modules?.authz) mergeDecisions(payload.modules.authz, sent)
+  const modules: NonNullable<IslandPayload["modules"]> = payload.modules ?? {}
+  const { authz, ...modulePayload } = modules
+  if (authz) mergeDecisions(authz, sent)
   for (const [key, value] of Object.entries(payload.state ?? {}))
     if (!shared.app.state.has(key)) shared.app.state.set(key, value)
+  const held = shared.app.modulePayload
+  for (const key of Object.keys(held)) delete held[key]
+  Object.assign(held, modulePayload)
   return { ...shared, route: routeOf(payload) }
 }
 
@@ -263,7 +296,15 @@ export async function hydrateElement(
 
 /** The islands runtime: defines `<hamur-island>`, whose every element hydrates on its own as it connects. */
 export function startIslands(
-  { libraries = [], baseURL: builtBaseURL = "/", buildAssetsDir, serverIslands, viewTransition }: IslandsOptions,
+  {
+    libraries = [],
+    baseURL: builtBaseURL = "/",
+    buildAssetsDir,
+    serverIslands,
+    viewTransition,
+    plugins = [],
+    pluginWait = PLUGIN_WAIT,
+  }: IslandsOptions,
   load: LoadIsland = loadIslandChunk,
 ): void {
   const text = document.getElementById(payloadId())?.textContent
@@ -291,7 +332,9 @@ export function startIslands(
     const name = el.getAttribute("library")
     return name !== null && libraries.includes(name) ? name : undefined
   }
-  const entryOf = (name: string) => (): Promise<AdapterIslandEntry> => {
+  // What an island that starts now waits on: the plugins at load, the last swap's `page:start` after it.
+  let ready: Promise<void> = Promise.resolve()
+  const libraryEntry = (name: string): Promise<AdapterIslandEntry> => {
     let entry = entries.get(name)
     if (!entry) {
       const specifier = `${chunkPrefix()}${LIBRARY_CHUNKS}${name}`
@@ -303,6 +346,10 @@ export function startIslands(
       entries.set(name, entry)
     }
     return entry
+  }
+  const entryOf = (name: string) => {
+    const waited = ready
+    return (): Promise<AdapterIslandEntry> => waited.then(() => libraryEntry(name))
   }
   class HamurIsland extends HTMLElement {
     connectedCallback(): void {
@@ -324,14 +371,44 @@ export function startIslands(
         })
     }
   }
+  if (plugins.some((plugin) => plugin.load)) {
+    const { app } = contextOf()
+    ready = bounded(
+      runAppPlugins(plugins, app).catch((raw: unknown) => callAppError(app, toPageError(raw), "plugin")),
+      pluginWait,
+    )
+  }
   if (!customElements.get(ISLAND_ELEMENT)) customElements.define(ISLAND_ELEMENT, HamurIsland)
   serverIslands?.(contextOf().app)
+  void ready.then(() => {
+    const { app } = contextOf()
+    return app.hooks
+      .callHook("app:mounted", app)
+      .catch((error: unknown) => reportClientError(app, error, { render: false }))
+  })
   if (!document.querySelector(`[${SWAP_ATTRIBUTE}]`)) return
+  /** The swap's page hooks, `page:start` then `page:finish`, which its islands wait on up to `pluginWait`. */
+  const swapped = () => {
+    const { app, route } = contextOf()
+    const hook = (name: "page:start" | "page:finish") =>
+      app.hooks
+        .callHook(name, route, { action: "push" })
+        .catch((error: unknown) => reportClientError(app, error, { render: false }))
+    const after = ready
+    ready = bounded(
+      after.then(() => hook("page:start")),
+      pluginWait,
+    )
+    void ready.then(() => hook("page:finish"))
+  }
   const host: SwapHost = {
     marked,
     baseURL,
     ...(viewTransition === undefined ? {} : { viewTransition }),
-    adopt: (text, sent) => void (shared = swappedIslandContext(contextOf(), text, sent)),
+    adopt(text, sent) {
+      shared = swappedIslandContext(contextOf(), text, sent)
+      swapped()
+    },
     updateIsland(el, props) {
       const name = libraryOf(el)
       const entry = name === undefined ? undefined : loadedEntries.get(name)

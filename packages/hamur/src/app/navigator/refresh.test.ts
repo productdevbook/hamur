@@ -1,0 +1,546 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { stringify } from "../../shared/serialize.ts"
+import { createError } from "../error.ts"
+import { FEATURE_CHUNKS } from "../features.ts"
+import type { Navigator, NavigatorOptions } from "./index.ts"
+import { serverFunctionStub } from "../server-function.ts"
+import { asyncDataKey } from "../async-data.ts"
+import * as offlineRetryFeature from "../offline-retry.ts"
+import {
+  actionSetup,
+  addTodo,
+  answer,
+  assigned,
+  bindNavigator,
+  dataOr,
+  documentListeners,
+  errorSetup,
+  flaky,
+  fnValue,
+  hold,
+  install,
+  jsonResponse,
+  makeNavigator,
+  page,
+  pop,
+  quiet,
+  root,
+  routesAnswer,
+  settle,
+  setup,
+  stubFetch,
+  testApp,
+  uninstall,
+  windowListeners,
+} from "./test-helpers.ts"
+
+let navigator: Navigator | undefined
+beforeEach(install)
+beforeEach(() =>
+  bindNavigator((made) => {
+    navigator = made
+  }),
+)
+afterEach(() => {
+  uninstall(navigator)
+  navigator = undefined
+})
+
+test("a refresh() asked while another is in flight, after its tick, runs once more when it ends, so data a later mutation changed is read", async () => {
+  const first = gate()
+  let reads = 0
+  const { sent, updates, navigator } = actionSetup(() =>
+    ++reads === 1
+      ? routesAnswer({ todos: { items: ["before"] } })
+      : reads === 2
+        ? first.promise
+        : routesAnswer({ todos: { items: ["after"] } }),
+  )
+  await navigator.navigate("/todos")
+  await settle()
+  sent.length = 0
+  updates.length = 0
+  const running = navigator.refresh()
+  await settle()
+  const later = navigator.refresh()
+  const alsoLater = navigator.refresh()
+  expect(alsoLater).toBe(later)
+  expect(later).not.toBe(running)
+  first.release(routesAnswer({ todos: { items: ["stale"] } }))
+  await Promise.all([running, later])
+  await settle()
+  expect(sent).toHaveLength(2)
+  expect(updates.at(-1)!.data).toEqual({ todos: { items: ["after"] } })
+})
+
+test("a refresh during a navigation adds no data request; a navigation during a refresh aborts it and its data never commits", async () => {
+  let holdData = true
+  const { sent, updates, navigator } = actionSetup((request) =>
+    holdData && request.url.includes("/todos") ? hold(request.signal) : routesAnswer({ todos: { items: ["fresh"] } }),
+  )
+  const navigation = navigator.navigate("/todos")
+  await settle()
+  await navigator.refresh()
+  expect(sent).toHaveLength(1)
+  holdData = false
+  await navigator.navigate("/todos")
+  await navigation
+  holdData = true
+  sent.length = 0
+  updates.length = 0
+  const refreshing = navigator.refresh()
+  await settle()
+  await navigator.navigate("/plain")
+  await refreshing
+  expect(sent[0]!.signal.aborted).toBe(true)
+  expect(updates.map((u) => u.route)).toEqual(["plain"])
+})
+
+describe("the navigator's refresh and shallow navigation load when asked, without the entry installing them", () => {
+  /** Counts the loads of `name`'s chunk while `run` runs. */
+  async function counted(name: "refresh" | "shallow", run: (loads: () => number) => Promise<void>): Promise<void> {
+    const original = FEATURE_CHUNKS[name]
+    let loads = 0
+    FEATURE_CHUNKS[name] = (() => (loads++, original())) as never
+    try {
+      await run(() => loads)
+    } finally {
+      FEATURE_CHUNKS[name] = original as never
+    }
+  }
+
+  test("refresh() loads the refresh chunk once and runs the page's loads, as with the feature installed", () =>
+    counted("refresh", async (loads) => {
+      const { sent, updates, onTodos, navigator } = actionSetup(() => routesAnswer({ todos: { items: ["fresh"] } }), {
+        features: { refresh: undefined },
+      })
+      await onTodos()
+      expect(loads()).toBe(0)
+      await navigator.refresh()
+      expect(loads()).toBe(1)
+      expect(sent).toHaveLength(1)
+      expect(updates.at(-1)!.data).toEqual({ todos: { items: ["fresh"] } })
+      await navigator.refresh()
+      expect(loads()).toBe(1)
+      expect(sent).toHaveLength(2)
+    }))
+
+  test("refresh(key) loads the chunk and re-runs only the routes on screen with that dependency", () =>
+    counted("refresh", async (loads) => {
+      const { requests, navigator } = setup(async () => routesAnswer({ slow: {} }), {
+        features: { refresh: undefined },
+      })
+      await navigator.navigate("/slow")
+      requests.length = 0
+      await navigator.refresh("nothing-depends-on-this")
+      expect(loads()).toBe(1)
+      expect(requests).toHaveLength(0)
+    }))
+
+  test("navigate(to, { shallow: true }) loads the shallow chunk and updates the page on screen with no request", () =>
+    counted("shallow", async (loads) => {
+      const { updates, requests, navigator } = setup(async () => routesAnswer({}), { features: { shallow: undefined } })
+      await navigator.navigate("/plain")
+      requests.length = 0
+      await navigator.navigate("/plain?tab=2", { shallow: true })
+      expect(loads()).toBe(1)
+      expect(requests).toEqual([])
+      expect(updates.at(-1)).toEqual({ route: "plain", data: {}, path: "/plain" })
+      expect(navigator.currentRoute.fullPath).toBe("/plain?tab=2")
+    }))
+
+  test("a shallow chunk that fails to load loads the URL as a document", () =>
+    quiet(async () => {
+      const original = FEATURE_CHUNKS.shallow
+      FEATURE_CHUNKS.shallow = flaky(undefined as never, 2) as unknown as typeof original
+      try {
+        const { navigator } = setup(async () => routesAnswer({}), { features: { shallow: undefined } })
+        await navigator.navigate("/plain")
+        await navigator.navigate("/plain?tab=2", { shallow: true })
+        expect(assigned).toEqual(["http://localhost/plain?tab=2"])
+      } finally {
+        FEATURE_CHUNKS.shallow = original
+      }
+    }))
+})
+
+test('revalidation is "loading" on the state while refresh() runs, and absent once it ends or is aborted', async () => {
+  let holdData = false
+  const { states, navigator, onTodos } = actionSetup((request) =>
+    holdData ? hold(request.signal) : routesAnswer({ todos: {} }),
+  )
+  await onTodos()
+  await navigator.refresh()
+  expect(states).toEqual([
+    { state: "idle", revalidation: "loading", pending: false },
+    { state: "idle", pending: false },
+  ])
+  states.length = 0
+  holdData = true
+  const refreshing = navigator.refresh()
+  await settle()
+  expect(navigator.get()).toEqual({ state: "idle", revalidation: "loading", pending: false })
+  holdData = false
+  await navigator.navigate("/plain")
+  await refreshing
+  expect(states.at(-1)).toEqual({ state: "idle", pending: false })
+  expect(states.some((s) => s.state === "loading" && s.revalidation)).toBe(false)
+})
+
+test.each([
+  ["a shallow navigation", (nav: Navigator) => nav.navigate("/todos?x=1", { shallow: true })],
+  ["a hash navigation on the page", (nav: Navigator) => nav.navigate("/todos#b")],
+  ["back to a hash entry of the page", async () => pop("/todos#a", hashEntry)],
+] as const)("%s that aborts a refresh() clears its revalidation state", async (_name, interrupt) => {
+  const { sent, navigator } = actionSetup((request) =>
+    sent.length > 1 ? hold(request.signal) : routesAnswer({ todos: {} }),
+  )
+  await navigator.navigate("/todos#a")
+  hashEntry = history.state
+  await navigator.navigate("/todos")
+  const refreshing = navigator.refresh()
+  await settle()
+  expect(navigator.get()).toEqual({ state: "idle", revalidation: "loading", pending: false })
+  await interrupt(navigator)
+  await refreshing
+  await settle()
+  expect(sent.at(-1)!.signal.aborted).toBe(true)
+  expect(navigator.get()).toEqual({ state: "idle", pending: false })
+})
+
+let hashEntry: unknown
+
+const gate = () => {
+  let release!: (response: Response) => void
+  const promise = new Promise<Response>((resolve) => (release = resolve))
+  return { promise, release }
+}
+
+test("a refresh(key) whose load fails shows the error page and ends; on the error page it does nothing", () =>
+  quiet(async () => {
+    let down = false
+    let runs = 0
+    const updates: string[] = []
+    const load = ({ depends }: { depends(...keys: string[]): void }) => {
+      depends("dash")
+      runs++
+      if (down) throw createError({ status: 503, message: "Down" })
+      return { v: runs }
+    }
+    navigator = makeNavigator({
+      root,
+      routes: [page("index", "/"), { ...page("dash", "/dash"), hasLoader: true, sharedLoader: async () => ({ load }) }],
+      errorPage: "E",
+      baseURL: "/",
+      payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
+      adapter: { update: (ctx) => void updates.push(ctx.route.name) },
+    })
+    await navigator.navigate("/dash")
+    down = true
+    await navigator.refresh("dash")
+    await settle()
+    expect(runs).toBe(2)
+    expect(updates.at(-1)).toBe("error")
+    expect(navigator.get()).toEqual({ state: "idle", pending: false })
+    await navigator.refresh("dash")
+    expect(runs).toBe(2)
+  }))
+
+test("a refresh(key) while a navigation loads re-runs the route that commits with that key, so its older data does not stay", () =>
+  quiet(async () => {
+    let runs = 0
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const updates: unknown[] = []
+    const load = async ({ depends }: { depends(...keys: string[]): void }) => {
+      depends("dash")
+      const run = ++runs
+      if (run === 1) await gate
+      return { v: run }
+    }
+    navigator = makeNavigator({
+      root,
+      routes: [page("index", "/"), { ...page("dash", "/dash"), hasLoader: true, sharedLoader: async () => ({ load }) }],
+      errorPage: "E",
+      baseURL: "/",
+      payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
+      adapter: { update: (ctx) => void updates.push(ctx.payload.data) },
+    })
+    const navigating = navigator.navigate("/dash")
+    for (let tick = 0; runs === 0 && tick < 500; tick++) await new Promise((resolve) => setTimeout(resolve, 1))
+    const refreshed = navigator.refresh("dash")
+    release()
+    await navigating
+    await refreshed
+    await settle()
+    expect(runs).toBe(2)
+    expect(JSON.stringify(updates.at(-1))).toContain('"v":2')
+  }))
+
+/** Page `a` with a loader on screen; `control.offline` makes the next data requests reject as `fetch` does with no network. */
+function focusSetup(options: { data?: NavigatorOptions["data"]; offlineRetry?: boolean } = {}) {
+  const sent: string[] = []
+  const updates: string[] = []
+  const control = { offline: 0, hold: undefined as Promise<void> | undefined }
+  history.replaceState(null, "", "/a")
+  navigator = makeNavigator({
+    root,
+    routes: [page("a", "/a", true), page("b", "/b", true)],
+    baseURL: "/",
+    ...(options.data ? { data: options.data } : {}),
+    ...(options.offlineRetry ? { offlineRetry: true, features: { offlineRetry: offlineRetryFeature } } : {}),
+    route: {
+      name: "a",
+      path: "/a",
+      fullPath: "/a",
+      params: {},
+      query: {},
+      search: {},
+      hash: "",
+      meta: {},
+      matched: [],
+    },
+    payload: { route: "a", data: { a: { v: 0 } }, deps: { a: ["k"] }, state: {}, config: {}, serverRendered: true },
+    adapter: { update: (ctx) => void updates.push(ctx.url.pathname) },
+    fetch: async (input) => {
+      sent.push(input)
+      if (control.hold) await control.hold
+      if (control.offline > 0) {
+        control.offline--
+        throw new TypeError("Failed to fetch")
+      }
+      return jsonResponse({
+        routes: { [new URL(input, "http://localhost").pathname.split("/")[3]!]: { v: sent.length } },
+      })
+    },
+  })
+  const visible = (state: "visible" | "hidden") => {
+    ;(document as unknown as { visibilityState: string }).visibilityState = state
+    for (const fn of documentListeners.get("visibilitychange") ?? []) fn({} as never)
+  }
+  const online = () => {
+    for (const fn of windowListeners.get("online") ?? []) fn({} as never)
+  }
+  return { navigator, sent, updates, control, visible, online }
+}
+
+describe("refresh() re-reads the page", () => {
+  const dataGets = (sent: { method: string }[]) => sent.filter((r) => r.method === "GET").length
+  const fn = Object.assign(async () => {}, { id: "0123456789abcdef" })
+
+  function noLoaderSetup() {
+    const sent: string[] = []
+    const updates: string[] = []
+    history.replaceState(null, "", "/plain")
+    const app = testApp()
+    navigator = makeNavigator({
+      root,
+      routes: [page("plain", "/plain", false), page("other", "/other", true)],
+      baseURL: "/",
+      app,
+      route: {
+        name: "plain",
+        path: "/plain",
+        fullPath: "/plain",
+        params: {},
+        query: {},
+        search: {},
+        hash: "",
+        meta: {},
+        matched: [],
+      },
+      payload: { route: "plain", data: {}, state: {}, config: {}, serverRendered: true },
+      adapter: { update: (context) => void updates.push(context.route.path) },
+      fetch: async (input) => {
+        sent.push(input)
+        return jsonResponse({ routes: { other: {} } })
+      },
+    })
+    return { sent, app, updates }
+  }
+
+  test("refresh() of a page with no load renders it again between page:start and page:finish, with no data request", async () => {
+    const { sent, app, updates } = noLoaderSetup()
+    const hooks: string[] = []
+    app.hooks.hook("page:start", (_route, info) => void hooks.push(`start ${info?.action}`))
+    app.hooks.hook("page:finish", (_route, info) => void hooks.push(`finish ${info?.action}`))
+    await navigator!.refresh()
+    expect([sent.length, updates, hooks]).toEqual([0, ["/plain"], ["start refresh", "finish refresh"]])
+    await navigator!.refresh("k")
+    expect(updates).toEqual(["/plain"])
+  })
+
+  test("no target: the load files commit, then every live entry refreshes", async () => {
+    const { sent, app, onTodos, navigator: nav } = actionSetup(dataOr(() => answer({ type: "success", status: 200 })))
+    const order: string[] = []
+    app.asyncData!.onRefresh("a", async () => void order.push(`a after ${dataGets(sent)}`))
+    app.asyncData!.onRefresh("b", async () => void order.push(`b after ${dataGets(sent)}`))
+    await onTodos()
+    const before = dataGets(sent)
+    await nav.refresh()
+    expect(dataGets(sent)).toBe(before + 1)
+    expect(order).toEqual([`a after ${before + 1}`, `b after ${before + 1}`])
+  })
+
+  test("a page with no load sends no data request and refreshes every live entry", async () => {
+    const { sent, app } = noLoaderSetup()
+    let refreshed = 0
+    app.asyncData!.onRefresh("k", async () => void refreshed++)
+    await navigator!.refresh()
+    expect([sent.length, refreshed]).toEqual([0, 1])
+  })
+
+  test("a string, a list, a handler with input and a handler alone name their entries and send no data request", async () => {
+    const { sent, app } = noLoaderSetup()
+    const hits: string[] = []
+    const one = asyncDataKey(fn, { id: 1 })
+    const two = asyncDataKey(fn, { id: 2 })
+    const other = asyncDataKey(
+      Object.assign(async () => {}, { id: "fedcba9876543210" }),
+      { id: 1 },
+    )
+    for (const key of ["a", "b", one, two, other]) {
+      app.asyncData!.fetch(key, () => 1)
+      app.asyncData!.subscribe(key, () => {})
+      app.asyncData!.onRefresh(key, async () => void hits.push(key))
+    }
+    await navigator!.refresh("a")
+    expect(hits.splice(0)).toEqual(["a"])
+    await navigator!.refresh(["a", "b"])
+    expect(hits.splice(0)).toEqual(["a", "b"])
+    await navigator!.refresh(fn, { id: 2 })
+    expect(hits.splice(0)).toEqual([two])
+    await navigator!.refresh(fn)
+    expect(hits.splice(0).sort()).toEqual([one, two].sort())
+    expect(sent).toEqual([])
+  })
+
+  test("an entry with no hook re-runs its own handler", async () => {
+    const { app } = noLoaderSetup()
+    let runs = 0
+    app.asyncData!.fetch("k", () => ++runs)
+    await app.asyncData!.settled()
+    await navigator!.refresh("k")
+    expect(runs).toBe(2)
+  })
+
+  test("refresh(keys) stays targeted: it re-runs and refreshes only what has those keys", async () => {
+    const { sent } = focusSetup()
+    await navigator!.refresh(["nothing"])
+    expect(sent).toEqual([])
+  })
+
+  test("a call during a running navigation refreshes the entries when it settles", async () => {
+    const { sent, app, onTodos, navigator: nav } = actionSetup(dataOr(() => answer({ type: "success", status: 200 })))
+    await onTodos()
+    let refreshed = 0
+    app.asyncData!.onRefresh("k", async () => void refreshed++)
+    const going = nav.navigate("/todos?page=3")
+    const before = dataGets(sent)
+    await nav.refresh()
+    await nav.refresh()
+    expect(refreshed).toBe(0)
+    await going
+    await settle()
+    expect(refreshed).toBe(1)
+    expect(dataGets(sent)).toBeGreaterThanOrEqual(before)
+  })
+
+  test("on the error page it stays a no-op", async () => {
+    const { app, navigator: nav } = errorSetup()
+    const original = console.error
+    console.error = () => {}
+    try {
+      await nav.navigate("/guarded")
+    } finally {
+      console.error = original
+    }
+    let refreshed = 0
+    app.asyncData!.onRefresh("k", async () => void refreshed++)
+    await nav.refresh()
+    await nav.refresh("k")
+    expect(refreshed).toBe(0)
+  })
+
+  test("an entry the data answer primed is not read again", async () => {
+    const sent: string[] = []
+    history.replaceState(null, "", "/a")
+    const app = testApp()
+    navigator = makeNavigator({
+      root,
+      routes: [page("a", "/a", true)],
+      baseURL: "/",
+      app,
+      route: {
+        name: "a",
+        path: "/a",
+        fullPath: "/a",
+        params: {},
+        query: {},
+        search: {},
+        hash: "",
+        meta: {},
+        matched: [],
+      },
+      payload: { route: "a", data: { a: {} }, state: {}, config: {}, serverRendered: true },
+      adapter: { update: () => {} },
+      fetch: async (input) => {
+        sent.push(input)
+        return jsonResponse({ routes: { a: {} }, async: { primed: { data: 1 } } })
+      },
+    })
+    const hits: string[] = []
+    app.asyncData!.onRefresh("primed", async () => void hits.push("primed"))
+    app.asyncData!.onRefresh("live", async () => void hits.push("live"))
+    await navigator!.refresh()
+    expect(hits).toEqual(["live"])
+    await navigator!.refresh()
+    expect(hits).toEqual(["live", "live"])
+  })
+})
+
+const getPost = serverFunctionStub<number, string>("1123456789abcdef", {
+  method: "GET",
+  url: "/_hamur/fn/1123456789abcdef",
+})
+
+const fnReads = (reads: Array<[string, unknown]>) =>
+  new Response(stringify({ value: "ok", reads }), {
+    headers: { "content-type": "application/json", "x-hamur-fn": "value" },
+  })
+
+test("the refresh after a mutation takes the primed reads in a load and a live entry; a navigation drops what is left", async () => {
+  const routes = [
+    { ...page("post", "/post", true), sharedLoader: async () => ({ load: () => getPost(1) }) },
+    page("other", "/other", false),
+  ]
+  const { updates, app, navigator } = actionSetup(
+    dataOr(() => answer({ type: "success", status: 200 })),
+    { routes },
+  )
+  let entry: unknown
+  app.asyncData!.onRefresh("k", async () => void (entry = await getPost(2)))
+  const calls = stubFetch(({ url }) =>
+    url.startsWith("/_hamur/fn/1123")
+      ? fnValue("server")
+      : fnReads([
+          [asyncDataKey(getPost, 1), "primed one"],
+          [asyncDataKey(getPost, 2), "primed two"],
+          [asyncDataKey(getPost, 3), "unread"],
+        ]),
+  )
+  await navigator.navigate("/post")
+  expect(calls).toHaveLength(1)
+  calls.length = 0
+  updates.length = 0
+
+  await addTodo("x")
+  await navigator.refresh()
+  expect(calls.map((call) => call.url)).toEqual(["/_hamur/fn/0123456789abcdef"])
+  expect([updates.at(-1)?.data, entry]).toEqual([{ post: "primed one" }, "primed two"])
+
+  await navigator.navigate("/other")
+  calls.length = 0
+  expect(await getPost(3)).toBe("server")
+  expect(calls).toHaveLength(1)
+})

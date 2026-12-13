@@ -1,4 +1,4 @@
-import type { AppHandlerOptions, GraphQLEndpoint } from "../handler.ts"
+import type { AppHandlerOptions, GraphQLEndpoint } from "./options.ts"
 import type { AppConfigs } from "../../app/app.ts"
 import type { AppHooks } from "../../app/hooks.ts"
 import type { LazyRoute } from "../../app/routes.ts"
@@ -49,6 +49,9 @@ import {
 import { resolveServerTiming } from "../../server/telemetry/server-timing.ts"
 import { startOrigin } from "../public-path.ts"
 import { diagnostic, DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { closeTasks } from "../../server/task.ts"
+import { closeAfterTasks } from "../../server/after.ts"
+import { disposeStorage } from "../../server/storage/index.ts"
 
 export type WriteLine = (level: LogLevel, line: string) => void
 
@@ -471,3 +474,23 @@ function unusedStages(context: SetupContext): string[] {
 /** A plugin that awaits a task would wait for itself; a timer a plugin set inherits the mark, so the flag bounds it. */
 export const inPlugin = (context: SetupContext) =>
   context.pluginsRunning && (context.requestContext ? context.requestContext.getStore()?.plugins === true : true)
+
+/** The drain runs the `close` hook, then flushes every log sink. */
+export async function closeHandler(context: SetupContext): Promise<void> {
+  const { hooks, log } = context
+  try {
+    try {
+      await closeAfterTasks()
+      await closeTasks()
+      await hooks.callHook("close")
+    } finally {
+      await disposeStorage()
+    }
+  } finally {
+    await Promise.all([
+      context.tracer?.processor.close().then(() => log.logger.flush()),
+      context.metrics?.close().then(() => log.logger.flush()),
+      log.logger.flush(),
+    ])
+  }
+}

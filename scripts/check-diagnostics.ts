@@ -98,7 +98,7 @@ const PLAIN_ERROR = /(?<![\w$.])throw\s+new\s+Error\s*\(/g
 const PLAIN_ERROR_DIRS = ["config/", "scan/", "cli/"]
 const PLAIN_THROW = /(?<![\w$.])throw\s+new\s+(Error|TypeError|RangeError)\s*\(/g
 const COMPONENT_OR_SOURCE = /\.(?:[cm]?[jt]s|[jt]sx|svelte|vue)$/
-const TEST_FILE = /\.test\.[cm]?[jt]sx?$/
+const TEST_FILE = /(?:\.test|(?:^|\/)test-helpers)\.[cm]?[jt]sx?$/
 
 export interface Row {
   code: string

@@ -3,9 +3,8 @@ import type { DiagnosticRow } from "./row.ts"
 export const DIAGNOSTICS = {
   HAMUR_E4301: {
     title: "The installed Solid is not Solid 2",
-    messages: [
-      "@hamur/adapter-solid supports Solid 2 only: solid-js <version> is installed in <rootDir>. Install it with: bun add solid-js@latest @solidjs/web@latest @solidjs/babel-plugin@latest",
-    ],
+    message:
+      "@hamur/adapter-solid supports Solid 2 only: solid-js {version} is installed in {rootDir}. Install it with: bun add solid-js@latest @solidjs/web@latest @solidjs/babel-plugin@latest",
     cause: "The app has a `solid-js` of another major than 2, and the adapter compiles only Solid 2.",
     fix: "Run the `bun add` command of the message.",
   },

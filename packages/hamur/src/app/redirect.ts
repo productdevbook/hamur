@@ -2,7 +2,7 @@ import { logClient } from "./client-log.ts"
 import { appTarget, assertLinkProtocol, externalTargetError, isExternal, rewriteTarget } from "../shared/url.ts"
 import { createError, type HamurError } from "./error.ts"
 import { locationHref, withBase, type CheckedTarget, type RouteLocation } from "./location.ts"
-import type { Navigator } from "./navigator.ts"
+import type { Navigator } from "./navigator/index.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { appGlobal } from "../shared/app-id.ts"
 

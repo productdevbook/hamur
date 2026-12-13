@@ -887,6 +887,18 @@ test("the stub's type follows the handler: a generator or ReadableStream becomes
   expect(checks.length).toBe(3)
 })
 
+test("a returned Response keeps the content type of its string body on the wire", async () => {
+  const { post } = app({ [ID]: defineHandler({ handler: () => new Response("Not found", { status: 404 }) }) })
+  const answer = await post(ID, null)
+  using server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => answer })
+  const sent = await fetch(`http://127.0.0.1:${server.port}/`)
+  expect([sent.status, sent.headers.get("x-hamur-fn"), sent.headers.get("content-type")]).toEqual([
+    404,
+    "response",
+    "text/plain;charset=utf-8",
+  ])
+})
+
 test("a returned Response goes out unchanged but for x-hamur-fn: response, and the stub resolves to it with the same bytes and type", async () => {
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 255])
   const fns = {

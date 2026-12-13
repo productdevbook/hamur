@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { createLinkMarks, linkPending, type PendingAnchor } from "./link-pending.ts"
-import type { NavigationState } from "./navigator.ts"
+import type { NavigationState } from "./navigator/index.ts"
 
 const loading = (to?: string): NavigationState => ({
   state: "loading",

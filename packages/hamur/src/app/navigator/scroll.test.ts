@@ -1,0 +1,233 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import type { Navigator, NavigatorOptions } from "./index.ts"
+import type { LazyRoute } from "../routes.ts"
+import { hashHistory } from "../history.ts"
+import {
+  assigned,
+  bindNavigator,
+  entry,
+  goes,
+  install,
+  makeNavigator,
+  page,
+  pop,
+  root,
+  routes,
+  scrolled,
+  testApp,
+  uninstall,
+  until,
+  userScroll,
+  windowListeners,
+} from "./test-helpers.ts"
+
+let navigator: Navigator | undefined
+beforeEach(install)
+beforeEach(() =>
+  bindNavigator((made) => {
+    navigator = made
+  }),
+)
+afterEach(() => {
+  uninstall(navigator)
+  navigator = undefined
+})
+
+test("scrollBehavior is called with (to, from, saved) on every navigation, and its answer, awaited when a promise, is the scroll", async () => {
+  const calls: Array<[string, string, unknown]> = []
+  navigator = makeNavigator({
+    root,
+    routes,
+    baseURL: "/",
+    payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
+    adapter: { update() {} },
+    scrollBehavior(to, from, saved) {
+      calls.push([to.fullPath, from.fullPath, saved])
+      if (saved) return { type: "position", ...saved }
+      if (to.fullPath === "/login") return Promise.resolve({ type: "position", x: 0, y: 40 })
+      return { type: "none" }
+    },
+  })
+  await navigator.navigate("/plain")
+  const plainEntry = entry()
+  await userScroll(300)
+  await navigator.navigate("/login")
+  await navigator.navigate("/login#part")
+  pop("/plain", plainEntry)
+  await until(() => scrolled.length === 2 && navigator!.get().state === "idle")
+  expect(calls).toEqual([
+    ["/plain", "/", undefined],
+    ["/login", "/plain", undefined],
+    ["/login#part", "/login", undefined],
+    ["/plain", "/login#part", { x: 0, y: 300 }],
+  ])
+  expect(scrolled).toEqual([
+    [0, 40],
+    [0, 300],
+  ])
+})
+
+describe("meta.scrollToTop, scrollKey and scroll containers", () => {
+  const withMeta = (name: string, path: string, meta: Record<string, unknown>): LazyRoute => ({
+    ...page(name, path),
+    component: async () => ({ default: name, meta }),
+  })
+  const open = (list: LazyRoute[], options: Partial<NavigatorOptions> = {}) =>
+    (navigator = makeNavigator({
+      root,
+      routes: list,
+      baseURL: "/",
+      payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
+      adapter: { update() {} },
+      ...options,
+    }))
+  const sameRecord = (
+    to: { params: Record<string, string | string[]> },
+    from: { params: Record<string, string | string[]> },
+  ) => to.params.id !== from.params.id
+
+  test("a navigation into a page with scrollToTop: false keeps the position, and a function decides by (to, from)", async () => {
+    const navigator = open([
+      page("index", "/"),
+      withMeta("keep", "/keep", { scrollToTop: false }),
+      withMeta("a", "/p/:id/a", { scrollToTop: sameRecord }),
+      withMeta("b", "/p/:id/b", { scrollToTop: sameRecord }),
+    ])
+    await navigator.navigate("/keep")
+    expect(scrolled).toEqual([])
+    await navigator.navigate("/p/1/a")
+    expect(scrolled).toEqual([[0, 0]])
+    await navigator.navigate("/p/1/b")
+    expect(scrolled).toEqual([[0, 0]])
+    await navigator.navigate("/p/2/b")
+    expect(scrolled).toEqual([
+      [0, 0],
+      [0, 0],
+    ])
+  })
+
+  test("a scrollToTop that throws does not break the navigation: it scrolls to the top", async () => {
+    const boom = () => {
+      throw new Error("boom")
+    }
+    const navigator = open([page("index", "/"), withMeta("boom", "/boom", { scrollToTop: boom })])
+    await navigator.navigate("/boom")
+    expect(navigator.currentRoute.name).toBe("boom")
+    expect(scrolled).toEqual([[0, 0]])
+  })
+
+  for (const scrollKey of ["entry", "path"] as const) {
+    test(`scrollKey ${scrollKey}: a push to a page scrolled before ${scrollKey === "path" ? "restores its position" : "goes to the top"}, and a #hash target never restores`, async () => {
+      const navigator = open(routes, { navigation: { scrollKey } })
+      await navigator.navigate("/plain")
+      await userScroll(300)
+      await navigator.navigate("/login")
+      ;(globalThis as { scrollY: number }).scrollY = 50
+      scrolled.length = 0
+      await navigator.navigate("/plain")
+      expect(scrolled).toEqual(scrollKey === "path" ? [[0, 300]] : [[0, 0]])
+      scrolled.length = 0
+      await navigator.navigate("/login#part")
+      expect(scrolled).toEqual([[0, 0]])
+    })
+  }
+
+  test("containers are saved with the entry and restored on back, and written into the history state on beforeunload", async () => {
+    const nav = { getAttribute: () => "nav", scrollTop: 0, scrollLeft: 0 }
+    ;(document as unknown as { querySelectorAll: unknown }).querySelectorAll = () => [nav]
+    const navigator = open(routes)
+    await navigator.navigate("/plain")
+    const plain = entry()
+    nav.scrollTop = 400
+    await navigator.navigate("/login")
+    nav.scrollTop = 0
+    pop("/plain", plain)
+    await until(() => nav.scrollTop === 400 && navigator.get().state === "idle")
+    expect(nav.scrollTop).toBe(400)
+    nav.scrollTop = 123
+    for (const fn of windowListeners.get("beforeunload") ?? []) fn({} as never)
+    expect({ ...(history.state as { hamurScroll: { containers: object } }).hamurScroll.containers }).toEqual({
+      nav: { x: 0, y: 123 },
+    })
+  })
+
+  test("a reload restores the containers once the app is mounted, and a container that is gone is skipped", async () => {
+    const nav = { getAttribute: () => "nav", scrollTop: 0, scrollLeft: 0 }
+    ;(document as unknown as { querySelectorAll: unknown }).querySelectorAll = () => [nav]
+    open(routes)
+    nav.scrollTop = 250
+    for (const fn of windowListeners.get("beforeunload") ?? []) fn({} as never)
+    navigator!.destroy()
+    nav.scrollTop = 0
+    const original = performance.getEntriesByType
+    performance.getEntriesByType = ((name: string) =>
+      name === "navigation" ? [{ type: "reload" }] : []) as unknown as typeof performance.getEntriesByType
+    try {
+      const app = testApp()
+      navigator = makeNavigator({ root, routes, baseURL: "/", payload: {}, app, adapter: { update() {} } })
+      expect(nav.scrollTop).toBe(0)
+      ;(document as unknown as { querySelectorAll: unknown }).querySelectorAll = () => []
+      await app.hooks!.callHook("app:mounted", app as never)
+      expect(nav.scrollTop).toBe(0)
+      ;(document as unknown as { querySelectorAll: unknown }).querySelectorAll = () => [nav]
+      navigator.destroy()
+      const again = testApp()
+      navigator = makeNavigator({ root, routes, baseURL: "/", payload: {}, app: again, adapter: { update() {} } })
+      await again.hooks!.callHook("app:mounted", again as never)
+      expect(nav.scrollTop).toBe(250)
+    } finally {
+      performance.getEntriesByType = original
+    }
+  })
+})
+
+test("under the hash history of a file:// page, navigate stays in the hash and an external target leaves the document", async () => {
+  let href = "file:///site/index.html#/"
+  let entryState: unknown = null
+  const write = (state: unknown, _title: string, to?: string) => {
+    entryState = state
+    if (to) href = new URL(to, href).href
+  }
+  Object.assign(globalThis, {
+    history: {
+      length: 1,
+      scrollRestoration: "auto",
+      get state() {
+        return entryState
+      },
+      pushState: write,
+      replaceState: write,
+      go: (delta: number) => void goes.push(delta),
+    },
+    location: {
+      get href() {
+        return href
+      },
+      get hash() {
+        return new URL(href).hash
+      },
+      origin: "null",
+      assign: (to: string) => assigned.push(to),
+      reload: () => assigned.push("reload"),
+      replace: (to: string) => assigned.push(`replace ${to}`),
+    },
+  })
+  const paths: string[] = []
+  navigator = makeNavigator({
+    root,
+    routes,
+    baseURL: "/site/",
+    payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
+    adapter: { update: (ctx) => void paths.push(ctx.url.pathname) },
+    history: hashHistory("/site/"),
+  })
+  await navigator.navigate("/site/plain")
+  expect(href).toBe("file:///site/index.html#/plain")
+  await navigator.replace("/site/login")
+  expect(href).toBe("file:///site/index.html#/login")
+  await navigator.navigate("https://other.example/x", { external: true })
+  await navigator.replace("https://other.example/y", { external: true })
+  expect(assigned).toEqual(["https://other.example/x", "replace https://other.example/y"])
+  expect(goes).toEqual([])
+  expect(paths).toEqual(["/site/plain", "/site/login"])
+})

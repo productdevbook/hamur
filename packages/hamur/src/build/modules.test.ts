@@ -426,10 +426,10 @@ test("the client entry imports a client feature and hands it to start in feature
     "app/keepalive.ts",
     "app/offline-retry.ts",
     "shared/route-rules.ts",
-    "app/navigator-refresh.ts",
-    "app/navigator-shallow.ts",
-    "app/navigator-intercept.ts",
-    "app/navigator-pending.ts",
+    "app/navigator/refresh.ts",
+    "app/navigator/shallow.ts",
+    "app/navigator/intercept.ts",
+    "app/navigator/pending.ts",
   ]
   const off = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/client-entry", "client")
   for (const file of files) expect({ file, imported: off.includes(file) }).toEqual({ file, imported: false })
@@ -461,14 +461,14 @@ test("the client entry imports a client feature and hands it to start in feature
     ["viewTransitions", "view-transition.ts"],
     ["keepAlive", "keepalive.ts"],
     ["offlineRetry", "offline-retry.ts"],
-    ["refresh", "navigator-refresh.ts"],
+    ["refresh", "navigator/refresh.ts"],
   ]) {
     expect(on).toContain(`import * as ${name}Feature from ${JSON.stringify(join(import.meta.dir, "../app", file!))};`)
   }
   expect(on).toContain(
     "  offlineRetry: true,\n  features: { transitions: transitionsFeature, viewTransitions: viewTransitionsFeature, keepAlive: keepAliveFeature, offlineRetry: offlineRetryFeature, routeRules: { matchAppRule: routeRulesFeature }, refresh: refreshFeature },\n",
   )
-  expect(on).not.toContain("navigator-shallow.ts")
+  expect(on).not.toContain("navigator/shallow.ts")
   const layoutOnly = await (
     await createContext({
       rootDir: app.root,
@@ -504,7 +504,7 @@ test("the client entry imports the navigator's refresh with each config switch t
   })
   const intercepting = await clientEntry(app.root)
   expect(intercepting).toContain(
-    `import * as interceptsFeature from ${JSON.stringify(join(import.meta.dir, "../app/navigator-intercept.ts"))};`,
+    `import * as interceptsFeature from ${JSON.stringify(join(import.meta.dir, "../app/navigator/intercept.ts"))};`,
   )
   expect(intercepting).toContain("  features: { intercepts: interceptsFeature },\n")
   await app.cleanup()
@@ -516,7 +516,7 @@ test("the client entry imports the navigator's refresh with each config switch t
   })
   const pending = await clientEntry(app.root)
   expect(pending).toContain(
-    `import * as pendingComponentsFeature from ${JSON.stringify(join(import.meta.dir, "../app/navigator-pending.ts"))};`,
+    `import * as pendingComponentsFeature from ${JSON.stringify(join(import.meta.dir, "../app/navigator/pending.ts"))};`,
   )
   expect(pending).toContain("  features: { pendingComponents: pendingComponentsFeature },\n")
 })

@@ -554,4 +554,14 @@ export const DIAGNOSTICS = {
       'Every use of the island in the files that import it has the literal `on="only"`, so the server bundle holds its key and library, not its code. A value that reached `Island` another way, such as a wrapper that renders the component it is given, asked the server to render it.',
     fix: 'Render the island with `on="only"`, or import it in the file that renders it with another directive, so the build keeps its code.',
   },
+  HAMUR_E3076: {
+    title: "A $fetch response is over maxBytes",
+    messages: [
+      "$fetch <method> <url>: the response is over maxBytes (<bytes> bytes)",
+      "$fetch <method> <url>: Content-Length <bytes> is over maxBytes (<bytes> bytes)",
+    ],
+    cause:
+      "The call sets `maxBytes`, and its response declares a `Content-Length` above it or sent more bytes than it while the body was read. Hamur stopped reading and cancelled the body.",
+    fix: "Raise `maxBytes`, or ask for less: a `query` that pages or filters, or a `Range` header the server honours.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

@@ -10,6 +10,7 @@ import type { CacheDefaults } from "../server/cache.ts"
 import type { OpenAPIConfig } from "../server/openapi.ts"
 import type { Secret } from "../server/storage/secrets.ts"
 import type { TaskName } from "../server/task.ts"
+import { APP_ID_PATTERN } from "../shared/app-id.ts"
 import { HTML_LIMITED_BOTS } from "../shared/bots.ts"
 import { BUN_LOADER_EXTENSIONS } from "../shared/bun-loaders.ts"
 import { isEnvRef, type EnvRef } from "../shared/env-ref.ts"
@@ -2471,6 +2472,10 @@ export const MARKDOWN_CONFIG = {
 
 /** The top-level keys that are not a section. */
 export const TOP_LEVEL_CONFIG = {
+  rootDir: /* @__PURE__ */ key<string>({}),
+  srcDir: /* @__PURE__ */ key<string>({}),
+  serverDir: /* @__PURE__ */ key<string>({}),
+  publicDir: /* @__PURE__ */ key<string>({}),
   /** More public directories, each an `addPublicAssets` call made for the app; `dir` is from `rootDir`, `maxAge` seconds make the files immutable. */
   publicAssets: /* @__PURE__ */ key<Array<{ dir: string; baseURL?: string; maxAge?: number }>>({
     default: [],
@@ -2487,12 +2492,63 @@ export const TOP_LEVEL_CONFIG = {
         problems.push(`${path} must be an array of { dir, baseURL?, maxAge? }`)
     },
   }),
+  buildDir: /* @__PURE__ */ key<string>({}),
+  outputDir: /* @__PURE__ */ key<string>({}),
+  /** The cache directory, `<cacheDir>/build/` for the build cache and `<cacheDir>/<name>/` for a module; default `node_modules/.cache/hamur`. */
+  cacheDir: /* @__PURE__ */ key<string>({ check: nonEmptyString }),
+  /** `false` makes the app a SPA; `"data-only"` renders layouts and runs the loads on the server, the pages in the browser. */
+  ssr: /* @__PURE__ */ key<boolean | "data-only">({
+    default: true,
+    check(value, path, problems) {
+      if (typeof value !== "boolean" && value !== "data-only")
+        problems.push(`${path} must be true, false or "data-only" (got ${show(value)})`)
+    },
+  }),
+  /** A `.json` or `.csv` file of exact-path redirects, a path from `rootDir`, answered before every route rule. */
+  redirects: /* @__PURE__ */ key<string>({
+    optional: true,
+    check(value, path, problems) {
+      if (!(typeof value === "string" && /\.(?:json|csv)$/.test(value)))
+        problems.push(`${path} must name a .json or .csv file (got ${show(value)})`)
+    },
+  }),
+  /** Globs from `rootDir` (`**`, `*`, `?`, `{a,b}`, `!` negation) that the scans and the dev watcher skip. */
+  ignore: /* @__PURE__ */ key<string[]>({
+    default: [],
+    check(value, path, problems) {
+      if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string"))
+        problems.push(`${path} must be an array of glob strings (got ${show(value)})`)
+      else
+        for (const entry of value)
+          if (entry === "" || entry === "!") problems.push(`${path} entry ${show(entry)} is empty`)
+    },
+  }),
+  /** The file-name prefix the scans skip; the reserved `_error`, `_not-found`, `_pending`, `_template` and `_meta` stay read. */
+  ignorePrefix: /* @__PURE__ */ key<string>({ default: "_", check: nonEmptyString }),
+  /** `false` makes `hamur agents` and the `hamur upgrade` step leave `AGENTS.md` as it is; default `true`. */
+  agentRules: /* @__PURE__ */ flag(true),
   storage: /* @__PURE__ */ key<Record<string, StorageMount>>({ default: {} }),
   /** Mounts that replace the named `storage` mounts under `hamur dev` and in the prerender. */
   devStorage: /* @__PURE__ */ key<Record<string, StorageMount>>({ default: {} }),
   /** A cron expression (UTC) to a task name or a list of them, run in list order. */
   scheduledTasks: /* @__PURE__ */ key<Record<string, TaskName | TaskName[]>, Record<string, string | string[]>>({
     default: {},
+  }),
+  /** The app id, default `"hamur"`: the prefix of the payload script, the default `app.rootId`, the `window` globals, the `sessionStorage` keys, the history key fields and the chunk specifiers, so several apps share one page. */
+  appId: /* @__PURE__ */ key<string>({
+    default: "hamur",
+    check(value, path, problems) {
+      if (typeof value !== "string" || !APP_ID_PATTERN.test(value))
+        problems.push(`${path} must be lower-case letters, digits and "-", starting with a letter (got ${show(value)})`)
+    },
+  }),
+  /** The level of the build logger; `--log-level` and `HAMUR_LOG_LEVEL` win over it. The app's logger is `server.logLevel`. */
+  logLevel: /* @__PURE__ */ key<LogLevel | "silent">({
+    default: "info",
+    check(value, path, problems) {
+      if (!LOG_LEVELS.includes(value as string))
+        problems.push(`${path} must be one of ${quoted(LOG_LEVELS)} (got ${show(value)})`)
+    },
   }),
 } as const
 

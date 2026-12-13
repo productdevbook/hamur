@@ -157,12 +157,7 @@ function applyConfig(hamur: HamurContext, plugin: string, result: unknown, own: 
   if (!isRecord(result)) return
   const log = useLogger("hamur")
   const skipped = (key: string) =>
-    log.warn(
-      diagnostic(
-        "HAMUR_W6604",
-        `vite plugin ${JSON.stringify(plugin)}: config() returned ${key}, which Hamur does not read`,
-      ),
-    )
+    log.warn(diagnostic("HAMUR_W6604", diagnostic("HAMUR_W6604", { plugin: JSON.stringify(plugin), key })))
   for (const [key, value] of Object.entries(result)) {
     if (value === undefined) continue
     if (key === "define" && isRecord(value)) {
@@ -548,21 +543,11 @@ async function setupPlugins(option: VitePluginOption, hamur: HamurContext, name:
   for (const plugin of plugins) {
     for (const hook of NOT_RUN)
       if (plugin[hook] !== undefined)
-        log.warn(
-          diagnostic(
-            "HAMUR_W6605",
-            `vite plugin ${JSON.stringify(plugin.name)}: ${hook} is not run by @hamur/vite-compat`,
-          ),
-        )
+        log.warn(diagnostic("HAMUR_W6605", diagnostic("HAMUR_W6605", { plugin: JSON.stringify(plugin.name), hook })))
     const resolveId = hookOf(plugin.resolveId)
     if (hamur.options.dev && resolveId && narrowest(resolveId.filter?.id).source === ".*") {
       hamur.options.devServer.hmr = false
-      log.warn(
-        diagnostic(
-          "HAMUR_W6606",
-          `vite plugin ${JSON.stringify(plugin.name)} resolves every import, so each edit reloads the page. A resolveId hook filter avoids it`,
-        ),
-      )
+      log.warn(diagnostic("HAMUR_W6606", diagnostic("HAMUR_W6606", { plugin: JSON.stringify(plugin.name) })))
     }
   }
   const ids = new Ids()

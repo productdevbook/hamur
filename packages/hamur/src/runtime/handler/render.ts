@@ -149,6 +149,16 @@ function resumedRoute(
   return { meta, ...(carried(route.params, types) ? { params: route.params } : {}), search: route.search }
 }
 
+/** An island page's `modules`: `authz` and the keys the client plugins read, the rest of the module data staying on the server. */
+function islandModules(
+  modulePayload: Record<string, unknown> | undefined,
+  keys: readonly string[],
+): { modules?: Record<string, unknown> } {
+  const modules: Record<string, unknown> = {}
+  for (const key of ["authz", ...keys]) if (modulePayload && key in modulePayload) modules[key] = modulePayload[key]
+  return Object.keys(modules).length ? { modules } : {}
+}
+
 function carried(value: unknown, types: PayloadTypes | undefined): boolean {
   try {
     stringify(value, "meta", undefined, types)
@@ -214,6 +224,7 @@ export interface PageRenderContext {
   rootNotFound: (() => Promise<LayoutModule>) | undefined
   keepalive: KeepAliveOption | undefined
   islandDirectives: readonly string[]
+  islandPayload: readonly string[]
   spaLoader: { html: string; location: "body" | "within" } | undefined
   env: Record<string, unknown> | undefined
   runtime: RuntimeInfo
@@ -479,6 +490,7 @@ export async function pageResponse(
     adapterName,
     adapter,
     islandDirectives,
+    islandPayload,
     checkPayloadSecrets,
     checkSecrets,
     serverTiming,
@@ -1134,7 +1146,7 @@ export async function pageResponse(
                   config: payload.config,
                   islands: true,
                   ...(islandChunks ? { islandChunks } : {}),
-                  ...(app?.modulePayload.authz ? { modules: { authz: app.modulePayload.authz } } : {}),
+                  ...islandModules(app?.modulePayload, islandPayload),
                   ...baseField,
                   ...originField(),
                 },

@@ -1,7 +1,15 @@
 import { readFile } from "node:fs/promises"
 import { extname, isAbsolute, relative, resolve, sep } from "node:path"
 import type { BunPlugin } from "bun"
-import { addBunPlugin, addTransform, addWatchFile, defineModule, setStylePreprocessor, useLogger } from "hamur/kit"
+import {
+  addBunPlugin,
+  addTransform,
+  addWatchFile,
+  defineModule,
+  diagnostic,
+  setStylePreprocessor,
+  useLogger,
+} from "hamur/kit"
 import { createLess, type LessCompiler } from "./less.ts"
 import { createPostcss } from "./postcss.ts"
 import { createSass, type SassCompiler } from "./sass.ts"
@@ -20,11 +28,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 export function checkOptions(options: CssCompilers): CssCompilers {
   const input = options as Record<string, unknown>
   for (const key of Object.keys(input)) {
-    if (!COMPILERS.includes(key))
-      throw new DiagnosticError(
-        "HAMUR_E5401",
-        `cssCompilers.${key} is not a compiler; use sass, less, stylus or postcss`,
-      )
+    if (!COMPILERS.includes(key)) throw new DiagnosticError("HAMUR_E5401", diagnostic("HAMUR_E5401", { key }))
   }
   for (const name of LANGUAGES) {
     const given = input[name]
@@ -36,16 +40,10 @@ export function checkOptions(options: CssCompilers): CssCompilers {
       )
     const { additionalData, loadPaths } = given
     if (additionalData !== undefined && typeof additionalData !== "string" && typeof additionalData !== "function") {
-      throw new DiagnosticError(
-        "HAMUR_E5403",
-        `cssCompilers.${name}.additionalData must be a string or a function (got ${shown(additionalData)})`,
-      )
+      throw new DiagnosticError("HAMUR_E5403", diagnostic("HAMUR_E5403", { name, shown: shown(additionalData) }))
     }
     if (loadPaths !== undefined && (!Array.isArray(loadPaths) || loadPaths.some((path) => typeof path !== "string"))) {
-      throw new DiagnosticError(
-        "HAMUR_E5404",
-        `cssCompilers.${name}.loadPaths must be an array of strings (got ${shown(loadPaths)})`,
-      )
+      throw new DiagnosticError("HAMUR_E5404", diagnostic("HAMUR_E5404", { name, shown: shown(loadPaths) }))
     }
   }
   const { postcss } = input
@@ -56,15 +54,9 @@ export function checkOptions(options: CssCompilers): CssCompilers {
     )
   if (isObject(postcss)) {
     if (postcss.config !== undefined && typeof postcss.config !== "string")
-      throw new DiagnosticError(
-        "HAMUR_E5406",
-        `cssCompilers.postcss.config must be a string (got ${shown(postcss.config)})`,
-      )
+      throw new DiagnosticError("HAMUR_E5406", diagnostic("HAMUR_E5406", { shown: shown(postcss.config) }))
     if (postcss.plugins !== undefined && !Array.isArray(postcss.plugins))
-      throw new DiagnosticError(
-        "HAMUR_E5407",
-        `cssCompilers.postcss.plugins must be an array (got ${shown(postcss.plugins)})`,
-      )
+      throw new DiagnosticError("HAMUR_E5407", diagnostic("HAMUR_E5407", { shown: shown(postcss.plugins) }))
   }
   return options
 }

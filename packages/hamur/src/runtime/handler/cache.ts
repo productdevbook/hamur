@@ -1,7 +1,7 @@
 import type { RouteRule } from "../../config/types.ts"
 import type { RouteTable } from "../../app/routes.ts"
 import type { EventHandler } from "../../server/handler.ts"
-import type { LazyServerRoute } from "../../server/routes.ts"
+import type { LazyServerRoute, ServerRouter } from "../../server/routes.ts"
 import { MalformedPathError } from "../../router/index.ts"
 import { eventInternals, type HamurEvent, type RuntimeInfo } from "../../server/event.ts"
 import { variantKey } from "../../server/cache-key.ts"
@@ -9,6 +9,7 @@ import {
   appPath,
   cachedHandler,
   cacheSettings,
+  invalidateCachedHandler,
   markCacheBypass,
   setAnswerTags,
   type CacheFill,
@@ -16,9 +17,11 @@ import {
 } from "../../server/cache.ts"
 import { implicitTags } from "../../server/cache-tag.ts"
 import { getRequestURL } from "../../server/utils.ts"
-import { isrSeconds, ruleCache } from "../../shared/route-rules.ts"
+import { isrSeconds, ruleCache, type RouteRules } from "../../shared/route-rules.ts"
+import { stripBase } from "../../shared/url.ts"
 import { cacheTagsOf, isPrerender } from "../../shared/prerender.ts"
 import { isServerFunction, runsPerCaller } from "../function.ts"
+import { routeHandler, type ServerFunctionContext } from "./server-function.ts"
 
 /** Presets whose CDN keeps an `isr` answer, so the function keeps no page cache of its own for it. */
 const CDN_ISR = new Set(["vercel", "netlify"])
@@ -207,4 +210,42 @@ export async function answersPerCaller(route: LazyServerRoute): Promise<boolean>
     // the handler reports a module that does not load when it runs
     return false
   }
+}
+
+export interface InvalidateContext {
+  baseURL: string
+  serverRouter: ServerRouter
+  rules: RouteRules
+  cacheContext: CacheContext
+  serverFunctionContext: ServerFunctionContext
+}
+
+/** The page and server-route entries the route rules cached for `url`; true when one is in a `memory` mount, and `remote` clears only those. */
+export async function invalidateRoutes(context: InvalidateContext, url: URL, remote: boolean): Promise<boolean> {
+  const { baseURL, serverRouter, rules, cacheContext, serverFunctionContext } = context
+  const path = stripBase(url.pathname, baseURL)
+  if (path === undefined) return false
+  const request = new Request(url)
+  const caches = new Set<CachedHandler>()
+  let match
+  try {
+    match = serverRouter.match(url.pathname, "GET")
+  } catch (error) {
+    if (!(error instanceof MalformedPathError)) throw error
+  }
+  for (const rule of rules.variants(path)) {
+    const page = pageCache(cacheContext, rule, request)
+    if (!page) continue
+    caches.add(page)
+    if (!match) continue
+    const cached = routeCache(
+      cacheContext,
+      match.route,
+      routeHandler(serverFunctionContext, match.route),
+      rule,
+      request,
+    )
+    if ("invalidate" in cached) caches.add(cached as CachedHandler)
+  }
+  return (await Promise.all([...caches].map((cache) => invalidateCachedHandler(cache, url.href, remote)))).some(Boolean)
 }

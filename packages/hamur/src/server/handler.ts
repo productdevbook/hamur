@@ -138,16 +138,31 @@ export async function drainIfReady(
   }
 }
 
+/** The event's headers on a handler's own `Response`; set in place, as a copy through `.body` drops the content type Bun infers from a string, `URLSearchParams`, `FormData` or `Blob` body. */
 function withHeaders(response: Response, extra: Headers): Response {
   if (extra.keys().next().done) return response
   const headers = new Headers(extra)
   for (const [name, value] of response.headers) if (name !== "set-cookie") headers.set(name, value)
   const own = new Set(extra.getSetCookie())
   for (const cookie of response.headers.getSetCookie()) if (!own.has(cookie)) headers.append("set-cookie", cookie)
-  const copy = new Response(response.body, { status: response.status, statusText: response.statusText, headers })
-  if (isSerializedJson(response)) markSerializedJson(copy)
-  if (isReadyBody(response)) markReadyBody(copy)
-  return isStreamBody(response) ? markStreamBody(copy) : copy
+  try {
+    for (const [name, value] of headers) {
+      if (name === "set-cookie") continue
+      if (response.headers.get(name) !== value) response.headers.set(name, value)
+    }
+    const cookies = headers.getSetCookie()
+    const have = response.headers.getSetCookie()
+    if (cookies.length !== have.length || cookies.some((cookie, at) => cookie !== have[at])) {
+      response.headers.delete("set-cookie")
+      for (const cookie of cookies) response.headers.append("set-cookie", cookie)
+    }
+    return response
+  } catch {
+    const copy = new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+    if (isSerializedJson(response)) markSerializedJson(copy)
+    if (isReadyBody(response)) markReadyBody(copy)
+    return isStreamBody(response) ? markStreamBody(copy) : copy
+  }
 }
 
 /** Turns what a handler returned into the response, with the status and headers set on the event. */
