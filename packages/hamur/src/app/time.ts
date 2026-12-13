@@ -1,6 +1,7 @@
 import type { AppContext } from "./app.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3071, HAMUR_E3072 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3071 } from "../shared/diagnostics/client/HAMUR_E3071.ts"
+import { HAMUR_E3072 } from "../shared/diagnostics/client/HAMUR_E3072.ts"
 
 /** The props of `Time` in every adapter: the `Intl.DateTimeFormatOptions` keys plus these. */
 export interface TimeInput extends Intl.DateTimeFormatOptions {

@@ -9,7 +9,7 @@ import { createRouteTable, queryOf, type LazyRoute, type TableMatch } from "./ro
 import { MalformedPathError } from "../router/index.ts"
 import { assertLinkProtocol, rejectBlockedTarget, stripBase } from "../shared/url.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3059 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3059 } from "../shared/diagnostics/client/HAMUR_E3059.ts"
 
 /** What `resolve(to)` returns: `href` carries `app.baseURL`, `path` does not. */
 export interface ResolvedLocation {

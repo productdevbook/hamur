@@ -1,6 +1,6 @@
 import type { OfflineRetry } from "./offline-retry.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3044 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3044 } from "../shared/diagnostics/client/HAMUR_E3044.ts"
 
 /** The smallest `usePoll()` interval. */
 export const MIN_POLL_INTERVAL = 1000

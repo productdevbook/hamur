@@ -4,7 +4,8 @@ import { rerouteOrigin, rerouteOutput } from "../shared/reroute.ts"
 import { logClient } from "./client-log.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3040, HAMUR_W3003 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3040 } from "../shared/diagnostics/client/HAMUR_E3040.ts"
+import { HAMUR_W3003 } from "../shared/diagnostics/client/HAMUR_W3003.ts"
 import type { HamurSearchKeys } from "./registry.ts"
 
 /**

@@ -4,7 +4,9 @@ import type { MiddlewareContext } from "./middleware.ts"
 import { logClient } from "./client-log.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3019, HAMUR_W3011, HAMUR_W3016 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3019 } from "../shared/diagnostics/client/HAMUR_E3019.ts"
+import { HAMUR_W3011 } from "../shared/diagnostics/client/HAMUR_W3011.ts"
+import { HAMUR_W3016 } from "../shared/diagnostics/client/HAMUR_W3016.ts"
 
 export interface LayoutChoice {
   name: string | false

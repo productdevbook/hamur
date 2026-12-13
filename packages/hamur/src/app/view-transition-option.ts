@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3043 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3043 } from "../shared/diagnostics/client/HAMUR_E3043.ts"
 /** `app.viewTransition` and `meta.viewTransition`; `{ enabled }` unset means on. */
 export type ViewTransitionOption = boolean | "always" | { enabled?: boolean | "always"; types?: readonly string[] }
 

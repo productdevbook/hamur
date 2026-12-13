@@ -2,7 +2,7 @@ import type { AppContext } from "./app.ts"
 import { payloadTypesOf } from "./payload.ts"
 import { reviveDeferred, type ReducedValue } from "../shared/serialize.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3029 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3029 } from "../shared/diagnostics/client/HAMUR_E3029.ts"
 
 interface Hydration {
   keys: Set<string>

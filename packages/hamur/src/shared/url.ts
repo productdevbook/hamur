@@ -21,7 +21,7 @@ export function slashForm(pathname: string, baseURL: string): string | undefined
 }
 
 import { codedError, type HamurError } from "../app/error.ts"
-import { HAMUR_E3015 } from "./diagnostics/client.ts"
+import { HAMUR_E3015 } from "./diagnostics/client/HAMUR_E3015.ts"
 import { fill } from "./diagnostics/row.ts"
 
 const SCHEME = /^[A-Za-z][A-Za-z\d+.-]*:/

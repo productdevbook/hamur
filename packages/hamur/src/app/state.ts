@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3070 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3070 } from "../shared/diagnostics/client/HAMUR_E3070.ts"
 export interface State {
   has(key: string): boolean
   get<T = unknown>(key: string): T | undefined

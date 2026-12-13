@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3055 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3055 } from "../shared/diagnostics/client/HAMUR_E3055.ts"
 /**
  * Import guards: the build rewrites the call of the wrong side before this runs (and drops the imports used
  * only inside it); these are what a call the build did not see (a package, a dynamic call) does.

@@ -6,7 +6,8 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import pkg from "../../package.json" with { type: "json" }
 import { DOCS_URL, DiagnosticError, diagnostic, diagnosticURL } from "./diagnostic-link.ts"
-import { HAMUR_E3040, HAMUR_W3008 } from "./diagnostics/client.ts"
+import { HAMUR_E3040 } from "./diagnostics/client/HAMUR_E3040.ts"
+import { HAMUR_W3008 } from "./diagnostics/client/HAMUR_W3008.ts"
 import {
   DIAGNOSTICS,
   DiagnosticError as TableDiagnosticError,
@@ -90,7 +91,8 @@ describe("a client bundle that throws a DiagnosticError holds none of the table"
         entry,
         [
           `import { DiagnosticError, diagnostic } from ${from("./diagnostic-link.ts")}`,
-          `import { HAMUR_E3040, HAMUR_W3008 } from ${from("./diagnostics/client.ts")}`,
+          `import { HAMUR_E3040 } from ${from("./diagnostics/client/HAMUR_E3040.ts")}`,
+          `import { HAMUR_W3008 } from ${from("./diagnostics/client/HAMUR_W3008.ts")}`,
           'export const error = () => new DiagnosticError(HAMUR_E3040, { name: "x" })',
           'export const warning = () => diagnostic(HAMUR_W3008, { name: "x" })',
           "",

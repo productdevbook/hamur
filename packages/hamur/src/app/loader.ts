@@ -13,7 +13,7 @@ import { watchSlow } from "./dev-warn.ts"
 import { timedLoader } from "./timing.ts"
 import { trackUrlReads, type UrlReads } from "./url-reads.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3039 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3039 } from "../shared/diagnostics/client/HAMUR_E3039.ts"
 
 export interface LoaderContext {
   params: Record<string, string | string[]>

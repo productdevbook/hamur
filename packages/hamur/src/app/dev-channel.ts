@@ -1,7 +1,7 @@
 import { devEventMessage, devEventNameFault, type DevEventData } from "../shared/dev-channel.ts"
 import { appGlobal } from "../shared/app-id.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3022 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3022 } from "../shared/diagnostics/client/HAMUR_E3022.ts"
 
 declare global {
   interface ImportMeta {

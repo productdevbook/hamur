@@ -1,6 +1,6 @@
 import { toHamurError } from "../app/error.ts"
 import { DiagnosticError } from "./diagnostic-link.ts"
-import { HAMUR_E3076 } from "./diagnostics/client.ts"
+import { HAMUR_E3076 } from "./diagnostics/client/HAMUR_E3076.ts"
 import { EventStreamParser } from "./sse.ts"
 
 export type ResponseType = "json" | "text" | "blob" | "arrayBuffer" | "stream"

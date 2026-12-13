@@ -4,7 +4,7 @@ import { logClient } from "./client-log.ts"
 import { subscribeOnline } from "./online.ts"
 import { trackPage } from "./page-cache.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3054 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3054 } from "../shared/diagnostics/client/HAMUR_E3054.ts"
 
 /**
  * Filled in by `.hamur/types/websocket.d.ts` (typegen) when the app has a socket route, in the shape of `HamurFetchRoutes`:

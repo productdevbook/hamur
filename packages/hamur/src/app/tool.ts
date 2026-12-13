@@ -3,7 +3,7 @@ import { createError } from "./error.ts"
 import type { ToolAnnotations } from "../shared/tool-annotations.ts"
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from "../server/standard-schema.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3074 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3074 } from "../shared/diagnostics/client/HAMUR_E3074.ts"
 
 type JsonType = "object" | "array" | "string" | "number" | "integer" | "boolean" | "null"
 

@@ -11,7 +11,8 @@ import type { RouteContext } from "./route-context.ts"
 import { watchSlow } from "./dev-warn.ts"
 import { timed } from "./timing.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3019, HAMUR_E3041 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3019 } from "../shared/diagnostics/client/HAMUR_E3019.ts"
+import { HAMUR_E3041 } from "../shared/diagnostics/client/HAMUR_E3041.ts"
 
 export interface MiddlewareContext {
   state: State

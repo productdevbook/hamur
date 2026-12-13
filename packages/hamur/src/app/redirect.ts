@@ -4,7 +4,7 @@ import { createError, type HamurError } from "./error.ts"
 import { locationHref, withBase, type CheckedTarget, type RouteLocation } from "./location.ts"
 import type { Navigator } from "./navigator/index.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
-import { HAMUR_W3013 } from "../shared/diagnostics/client.ts"
+import { HAMUR_W3013 } from "../shared/diagnostics/client/HAMUR_W3013.ts"
 import { appGlobal } from "../shared/app-id.ts"
 
 const BRAND = Symbol.for("hamur.redirect")

@@ -28,6 +28,7 @@
     "./diagnostics/*": "./src/shared/diagnostics/*.ts",
     "./diagnostics/index": null,
     "./diagnostics/row": null,
+    "./diagnostics/client/*": null,
     "./pipeline": "./src/pipeline/index.ts",
     "./kit": "./src/kit/index.ts",
     "./storage": "./src/storage/index.ts",

@@ -4,19 +4,17 @@ import type { HydrateOn } from "./hydrate-on.ts"
 import { parse, stringify, type TaintCheck } from "../shared/serialize.ts"
 import { appGlobal, chunkPrefix } from "../shared/app-id.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import {
-  HAMUR_E3028,
-  HAMUR_E3030,
-  HAMUR_E3031,
-  HAMUR_E3032,
-  HAMUR_E3033,
-  HAMUR_E3034,
-  HAMUR_E3035,
-  HAMUR_E3036,
-  HAMUR_E3037,
-  HAMUR_E3038,
-  HAMUR_E3075,
-} from "../shared/diagnostics/client.ts"
+import { HAMUR_E3028 } from "../shared/diagnostics/client/HAMUR_E3028.ts"
+import { HAMUR_E3030 } from "../shared/diagnostics/client/HAMUR_E3030.ts"
+import { HAMUR_E3031 } from "../shared/diagnostics/client/HAMUR_E3031.ts"
+import { HAMUR_E3032 } from "../shared/diagnostics/client/HAMUR_E3032.ts"
+import { HAMUR_E3033 } from "../shared/diagnostics/client/HAMUR_E3033.ts"
+import { HAMUR_E3034 } from "../shared/diagnostics/client/HAMUR_E3034.ts"
+import { HAMUR_E3035 } from "../shared/diagnostics/client/HAMUR_E3035.ts"
+import { HAMUR_E3036 } from "../shared/diagnostics/client/HAMUR_E3036.ts"
+import { HAMUR_E3037 } from "../shared/diagnostics/client/HAMUR_E3037.ts"
+import { HAMUR_E3038 } from "../shared/diagnostics/client/HAMUR_E3038.ts"
+import { HAMUR_E3075 } from "../shared/diagnostics/client/HAMUR_E3075.ts"
 import { logClient } from "./client-log.ts"
 import { BUILT_IN_DIRECTIVES, DIRECTIVE_CHUNKS, ISLAND_ELEMENT, LIBRARY_CHUNKS, SLOT_UID } from "./island-keys.ts"
 

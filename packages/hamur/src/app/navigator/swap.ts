@@ -1,6 +1,7 @@
 import type { ResolvedRoute } from "../../adapter/types.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
-import { HAMUR_W3001, HAMUR_W3002 } from "../../shared/diagnostics/client.ts"
+import { HAMUR_W3001 } from "../../shared/diagnostics/client/HAMUR_W3001.ts"
+import { HAMUR_W3002 } from "../../shared/diagnostics/client/HAMUR_W3002.ts"
 import { logClient } from "../client-log.ts"
 import {
   asksKeepAlive,

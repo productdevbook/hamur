@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3073 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3073 } from "../shared/diagnostics/client/HAMUR_E3073.ts"
 const IDENT = /^(?:-?[A-Za-z_\P{ASCII}]|--[\w\P{ASCII}-])[\w\P{ASCII}-]*$/u
 const RESERVED = new Set([
   "none",

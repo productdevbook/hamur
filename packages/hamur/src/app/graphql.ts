@@ -1,7 +1,7 @@
 import { $fetch, readingFetch } from "./fetch.ts"
 import { FetchError, type FetchOptions } from "../shared/fetch.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3025 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3025 } from "../shared/diagnostics/client/HAMUR_E3025.ts"
 
 /** An operation of `app/graphql/`, as `#hamur/graphql-operations` exports it: its ID, never its text. */
 export interface TypedDocument<Data = unknown, Variables = Record<string, unknown>> {

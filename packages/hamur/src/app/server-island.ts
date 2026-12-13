@@ -5,7 +5,7 @@ import type { HeadEntry, HeadInput } from "./head.ts"
 import { PROPS_URL_LIMIT, readablePropsText, serverViewOf, type ServerComponentView } from "./server-component.ts"
 import { setServerHTML } from "./server-html.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3069 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3069 } from "../shared/diagnostics/client/HAMUR_E3069.ts"
 
 /** The element around a server island's fallback, whose children the core replaces with the island's HTML. */
 export const SERVER_ISLAND_ELEMENT = "hamur-server-island"

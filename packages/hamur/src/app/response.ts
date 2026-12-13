@@ -1,7 +1,7 @@
 import { checkedStatus } from "../shared/status.ts"
 import type { AppContext } from "./app.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3056 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3056 } from "../shared/diagnostics/client/HAMUR_E3056.ts"
 
 const sealed = new WeakMap<AppContext, (message: string) => void>()
 

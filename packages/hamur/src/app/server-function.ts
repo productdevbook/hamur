@@ -23,7 +23,9 @@ import { isSkewAnswer, reloadForSkew } from "./reload.ts"
 import { hrefRedirect, madeByPage, navigateToHref, type RedirectFlags } from "./redirect.ts"
 import { sharedLiveQuery, signalledQuery, type LiveQuery } from "./live-query.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3066, HAMUR_E3067, HAMUR_E3068 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3066 } from "../shared/diagnostics/client/HAMUR_E3066.ts"
+import { HAMUR_E3067 } from "../shared/diagnostics/client/HAMUR_E3067.ts"
+import { HAMUR_E3068 } from "../shared/diagnostics/client/HAMUR_E3068.ts"
 
 export type HandlerCallMethod = "GET" | "POST"
 

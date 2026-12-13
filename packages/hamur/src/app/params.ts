@@ -1,6 +1,7 @@
 import type { ParamMatcher } from "../router/index.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3045, HAMUR_E3046 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3045 } from "../shared/diagnostics/client/HAMUR_E3045.ts"
+import { HAMUR_E3046 } from "../shared/diagnostics/client/HAMUR_E3046.ts"
 
 let registered: Record<string, ParamMatcher> = {}
 

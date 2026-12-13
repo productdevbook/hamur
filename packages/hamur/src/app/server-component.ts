@@ -7,7 +7,7 @@ import type { HeadInput } from "./head.ts"
 import { trustedHTML, type TrustedHTML } from "./trusted.ts"
 import { stringify } from "../shared/serialize.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3065 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3065 } from "../shared/diagnostics/client/HAMUR_E3065.ts"
 
 /** The endpoint of the server-only components, below `app.baseURL`. */
 export const SERVER_COMPONENTS_PATH = "_hamur/components/"

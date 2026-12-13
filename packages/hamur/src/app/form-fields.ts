@@ -4,7 +4,7 @@ import { pendingRuns, storeKey, subscribeRuns, type RunChange } from "./optimist
 import type { Handler } from "./server-function.ts"
 import { holds, textOf } from "./form-values.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3024 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3024 } from "../shared/diagnostics/client/HAMUR_E3024.ts"
 
 type Key = string | number
 

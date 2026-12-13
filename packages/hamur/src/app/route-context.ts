@@ -1,5 +1,6 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3057, HAMUR_E3058 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3057 } from "../shared/diagnostics/client/HAMUR_E3057.ts"
+import { HAMUR_E3058 } from "../shared/diagnostics/client/HAMUR_E3058.ts"
 declare const routeContextValue: unique symbol
 
 /** A typed key of the route context, made by `createRouteContext`. */

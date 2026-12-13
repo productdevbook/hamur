@@ -1,7 +1,7 @@
 import type { Payload, ResolvedRoute } from "../../adapter/types.ts"
 import { DEFAULT_APP_ID, historyField } from "../../shared/app-id.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E3042 } from "../../shared/diagnostics/client.ts"
+import { HAMUR_E3042 } from "../../shared/diagnostics/client/HAMUR_E3042.ts"
 import { stringify } from "../../shared/serialize.ts"
 import { stripBase } from "../../shared/url.ts"
 import { logClient } from "../client-log.ts"

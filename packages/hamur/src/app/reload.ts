@@ -9,7 +9,7 @@ import { payloadTypesOf } from "./payload.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { sessionKey } from "../shared/app-id.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3054 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3054 } from "../shared/diagnostics/client/HAMUR_E3054.ts"
 
 /** The `sessionStorage` item that carries the app state over a reload. */
 export const RELOAD_STATE_KEY = sessionKey("state")

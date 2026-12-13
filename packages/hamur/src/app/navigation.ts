@@ -2,7 +2,7 @@ import type { ResolvedRoute } from "../adapter/types.ts"
 import { logClient } from "./client-log.ts"
 import type { NavigationGuard } from "./router-api.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
-import { HAMUR_W3012 } from "../shared/diagnostics/client.ts"
+import { HAMUR_W3012 } from "../shared/diagnostics/client/HAMUR_W3012.ts"
 
 export type NavigationType = "enter" | "link" | "goto" | "popstate" | "form" | "leave"
 

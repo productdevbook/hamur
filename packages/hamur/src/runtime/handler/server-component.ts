@@ -4,7 +4,7 @@ import { eventInternals, type HamurEvent } from "../../server/event.ts"
 import { cachedHandler, sha256 } from "../../server/cache.ts"
 import { runHandler } from "../../server/handler.ts"
 import { getRequestURL } from "../../server/utils.ts"
-import { HAMUR_E3069 } from "../../shared/diagnostics/client.ts"
+import { HAMUR_E3069 } from "../../shared/diagnostics/client/HAMUR_E3069.ts"
 import { fill } from "../../shared/diagnostics/row.ts"
 import { isPrerender } from "../../shared/prerender.ts"
 import {

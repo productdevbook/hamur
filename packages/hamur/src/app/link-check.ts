@@ -1,7 +1,7 @@
 import { clientPathReason, hasRedirectRule, type ClientPaths, type PageProbe } from "./client-paths.ts"
 import { stripBase } from "../shared/url.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
-import { HAMUR_W3014 } from "../shared/diagnostics/client.ts"
+import { HAMUR_W3014 } from "../shared/diagnostics/client/HAMUR_W3014.ts"
 
 export interface LinkCheckOptions {
   baseURL: string

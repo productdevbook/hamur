@@ -2,7 +2,7 @@ import type { AppContext } from "./app.ts"
 import { logClient } from "./client-log.ts"
 import { appGlobal } from "../shared/app-id.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
-import { HAMUR_W3004 } from "../shared/diagnostics/client.ts"
+import { HAMUR_W3004 } from "../shared/diagnostics/client/HAMUR_W3004.ts"
 
 export type AnnouncerPoliteness = "polite" | "assertive"
 export type RouteAnnouncerPoliteness = AnnouncerPoliteness | "off"

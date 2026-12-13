@@ -1,7 +1,7 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from "../server/standard-schema.ts"
 import { toRecord } from "../shared/entries.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3064 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3064 } from "../shared/diagnostics/client/HAMUR_E3064.ts"
 
 /** How the search of a URL becomes a value and back; `app/search.ts` default-exports one made by `defineSearchCodec`. */
 export interface SearchCodec {

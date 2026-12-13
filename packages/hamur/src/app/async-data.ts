@@ -6,7 +6,7 @@ import { watchSlow } from "./dev-warn.ts"
 import { asPageCall, isRedirect, type HamurRedirect } from "./redirect.ts"
 import { isLiveQuery, type LiveQuery } from "./live-query.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
-import { HAMUR_W3007 } from "../shared/diagnostics/client.ts"
+import { HAMUR_W3007 } from "../shared/diagnostics/client/HAMUR_W3007.ts"
 
 /** A handler as a key: its client stub, or the function on the server. */
 export type HandlerReference = ((...args: any[]) => unknown) & { readonly id: string }

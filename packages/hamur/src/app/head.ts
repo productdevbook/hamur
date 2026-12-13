@@ -18,7 +18,10 @@ import {
 import { checkStandalone, functionSource } from "../shared/prehydrate.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3026, HAMUR_E3027, HAMUR_W3005, HAMUR_W3006 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3026 } from "../shared/diagnostics/client/HAMUR_E3026.ts"
+import { HAMUR_E3027 } from "../shared/diagnostics/client/HAMUR_E3027.ts"
+import { HAMUR_W3005 } from "../shared/diagnostics/client/HAMUR_W3005.ts"
+import { HAMUR_W3006 } from "../shared/diagnostics/client/HAMUR_W3006.ts"
 
 type Attrs = Record<string, string>
 

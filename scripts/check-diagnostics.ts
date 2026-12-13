@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
-import { basename, join, relative } from "node:path"
+import { basename, dirname, join, relative } from "node:path"
 import { jsxOf, mask } from "../packages/hamur/src/build/source-scan.ts"
 import { lineOf, packageDirs, sourceFiles } from "./lib/source.ts"
 
@@ -166,13 +166,15 @@ export function readRows(root: string): { rows: Row[]; strays: string[]; problem
     if (JOINS.has(name)) continue
     const file = `${TABLE_DIR}/${name}.ts`
     if (!BLOCKS.some((block) => block.file === name)) strays.push(file)
-    else rows.push(...readTable(readFileSync(join(dir, `${name}.ts`), "utf8"), file, problems))
+    else rows.push(...readTable(readFileSync(join(dir, `${name}.ts`), "utf8"), file, problems, root))
   }
   return { rows, strays, problems }
 }
 
 interface TextConstant {
   name: string
+  /** The module of its own a constant is imported from, when it is not written in the block file. */
+  file?: string
   code?: string
   message?: string
   line: number
@@ -212,12 +214,34 @@ function field(kept: string, blank: string, name: string): string | undefined {
     : undefined
 }
 
-function readTable(text: string, file: string, problems: Violation[] = []): Row[] {
+/** The constants a block file imports one per module, `import { HAMUR_… } from "./<block>/HAMUR_….ts"`, read from those modules. */
+function importedConstants(kept: string, blank: string, file: string, root: string): Map<string, TextConstant> {
+  const constants = new Map<string, TextConstant>()
+  for (const match of blank.matchAll(/\bimport\s*\{\s*(HAMUR_[EW]\d{4})\s*\}\s*from\s*/g)) {
+    const specifier = /^["'](\.\/[^"']+)["']/.exec(kept.slice(match.index! + match[0].length))?.[1]
+    if (!specifier) continue
+    const path = join(dirname(file), specifier)
+    if (!existsSync(join(root, path))) continue
+    const text = readFileSync(join(root, path), "utf8")
+    const own = readConstants(
+      mask(text, { jsx: false, keepStrings: true }),
+      mask(text, { jsx: false }),
+      text.length,
+    ).get(match[1]!)
+    if (own) constants.set(own.name, { ...own, file: path })
+  }
+  return constants
+}
+
+function readTable(text: string, file: string, problems: Violation[] = [], root?: string): Row[] {
   const kept = mask(text, { jsx: false, keepStrings: true })
   const blank = mask(text, { jsx: false })
   const open = /\bDIAGNOSTICS\s*=\s*\{/.exec(blank)
   if (!open) return []
-  const constants = readConstants(kept, blank, open.index)
+  const constants = new Map([
+    ...(root === undefined ? [] : importedConstants(kept, blank, file, root)),
+    ...readConstants(kept, blank, open.index),
+  ])
   const named = new Set<string>()
   const rows: Row[] = []
   const start = open.index + open[0].length
@@ -265,12 +289,16 @@ function readTable(text: string, file: string, problems: Violation[] = []): Row[
   for (const constant of constants.values()) {
     if (constant.code !== constant.name)
       problems.push({
-        file,
+        file: constant.file ?? file,
         line: constant.line,
         detail: `the constant ${constant.name} has code "${constant.code ?? ""}"; a constant has the code it is named by`,
       })
     if (!named.has(constant.name))
-      problems.push({ file, line: constant.line, detail: `the constant ${constant.name} is the message of no row` })
+      problems.push({
+        file: constant.file ?? file,
+        line: constant.line,
+        detail: `the constant ${constant.name} is the message of no row`,
+      })
   }
   return rows
 }

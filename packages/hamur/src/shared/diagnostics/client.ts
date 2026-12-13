@@ -1,390 +1,159 @@
 import type { DiagnosticRow } from "./row.ts"
-
-export const HAMUR_W3001 = {
-  code: "HAMUR_W3001",
-  message: "meta.{key} of {to} is not {forms}; ignored",
-} as const
-
-export const HAMUR_W3002 = {
-  code: "HAMUR_W3002",
-  message: "{plan}Transition on {route} needs an element: the update added or removed none",
-} as const
-
-export const HAMUR_W3003 = {
-  code: "HAMUR_W3003",
-  message: 'Link target "{scheme}:…" blocked by app.linkProtocols',
-} as const
-
-export const HAMUR_W3004 = {
-  code: "HAMUR_W3004",
-  message: "RouteAnnouncer is rendered more than once; only the first announces",
-} as const
-
-export const HAMUR_W3005 = {
-  code: "HAMUR_W3005",
-  message: "{name} without {root} in the same head entry is ignored",
-} as const
-
-export const HAMUR_W3006 = {
-  code: "HAMUR_W3006",
-  message: "useHeadSafe dropped {where}: {reason}",
-} as const
-
-export const HAMUR_W3007 = {
-  code: "HAMUR_W3007",
-  message: 'async data "{key}" is used inside a never-hydrated component and outside one; it stays in the payload',
-} as const
-
-export const HAMUR_W3008 = {
-  code: "HAMUR_W3008",
-  message: 'payload type "{name}" has no reviver; the value stays plain data',
-} as const
-
-export const HAMUR_W3010 = {
-  code: "HAMUR_W3010",
-  message: "Link received {prop}; write {replacement}",
-} as const
-
-export const HAMUR_W3011 = {
-  code: "HAMUR_W3011",
-  message:
-    "setPageLayout() during the server render changes nothing: the layout has rendered; call it in route middleware",
-} as const
-
-export const HAMUR_W3012 = {
-  code: "HAMUR_W3012",
-  message: "disableScrollHandling() was called outside a navigation",
-} as const
-
-export const HAMUR_W3013 = {
-  code: "HAMUR_W3013",
-  message: "navigateTo() open is ignored on the server",
-} as const
-
-export const HAMUR_W3014 = {
-  code: "HAMUR_W3014",
-  message: "Link to {path} matches no page or server route{rendered}",
-} as const
-
-export const HAMUR_E3015 = {
-  code: "HAMUR_E3015",
-  message: 'Link target "{scheme}:…" blocked by app.linkProtocols',
-} as const
-
-export const HAMUR_W3016 = {
-  code: "HAMUR_W3016",
-  message:
-    "setPageLayout() after its route middleware ended changes nothing: the navigation has chosen its layout; await the call in the middleware",
-} as const
-
-export const HAMUR_W3017 = {
-  code: "HAMUR_W3017",
-  message: "createError received {option}; write {replacement}",
-} as const
-
-export const HAMUR_E3018 = {
-  code: "HAMUR_E3018",
-  message: "fail() status must be 400–499 (got {status})",
-} as const
-
-export const HAMUR_E3019 = {
-  code: "HAMUR_E3019",
-  message: "{name} needs the app context on the server",
-} as const
-
-export const HAMUR_E3020 = {
-  code: "HAMUR_E3020",
-  message: 'useCookie("{name}") is readonly',
-} as const
-
-export const HAMUR_E3021 = {
-  code: "HAMUR_E3021",
-  message: "signed cookies are written on the server only",
-} as const
-
-export const HAMUR_E3022 = {
-  code: "HAMUR_E3022",
-  message: "dev event {event} has {problem}",
-} as const
-
-export const HAMUR_E3023 = {
-  code: "HAMUR_E3023",
-  message: "statusText must not contain CR or LF",
-} as const
-
-export const HAMUR_E3024 = {
-  code: "HAMUR_E3024",
-  message: "form.for() key must not be empty",
-} as const
-
-export const HAMUR_E3025 = {
-  code: "HAMUR_E3025",
-  message: "$graphql: the {kind} {operation} cannot be sent with GET",
-} as const
-
-export const HAMUR_E3026 = {
-  code: "HAMUR_E3026",
-  message: "Invalid head attribute name {name}",
-} as const
-
-export const HAMUR_E3027 = {
-  code: "HAMUR_E3027",
-  message: "head.apply() needs a document: pass createHead({{ document }})",
-} as const
-
-export const HAMUR_E3028 = {
-  code: "HAMUR_E3028",
-  message: "{name}: time must be a number of milliseconds (got {value})",
-} as const
-
-export const HAMUR_E3029 = {
-  code: "HAMUR_E3029",
-  message: 'useHydration key "{key}" is already used',
-} as const
-
-export const HAMUR_E3030 = {
-  code: "HAMUR_E3030",
-  message: "Island {part} of {name} cannot be serialized",
-} as const
-
-export const HAMUR_E3031 = {
-  code: "HAMUR_E3031",
-  message: "Island {name} has on={value}; use {forms}",
-} as const
-
-export const HAMUR_E3032 = {
-  code: "HAMUR_E3032",
-  message: "Island {name}: media must be a media query string (got {value})",
-} as const
-
-export const HAMUR_E3033 = {
-  code: "HAMUR_E3033",
-  message: "Island {name}: persist must be a non-empty string ({reason})",
-} as const
-
-export const HAMUR_E3034 = {
-  code: "HAMUR_E3034",
-  message:
-    'Island {name} on a fully hydrated page: use defineLazyHydrationComponent for a component that hydrates later, or set meta.hydrate: "islands"',
-} as const
-
-export const HAMUR_E3035 = {
-  code: "HAMUR_E3035",
-  message: "Island {name} is not in app/islands/; move it there",
-} as const
-
-export const HAMUR_E3036 = {
-  code: "HAMUR_E3036",
-  message:
-    'Island {name} has children and on="only"; children need the island\'s server HTML, so give it another directive',
-} as const
-
-export const HAMUR_E3037 = {
-  code: "HAMUR_E3037",
-  message: "Island persist id {id} is used twice",
-} as const
-
-export const HAMUR_E3038 = {
-  code: "HAMUR_E3038",
-  message: "Island {name} is a {library} island, but experimental.islandLibraries does not list {library}",
-} as const
-
-export const HAMUR_E3039 = {
-  code: "HAMUR_E3039",
-  message: 'serialization of route "{name}" must be "always", "never" or "auto", got {value}',
-} as const
-
-export const HAMUR_E3040 = {
-  code: "HAMUR_E3040",
-  message: 'No route named "{name}"',
-} as const
-
-export const HAMUR_E3041 = {
-  code: "HAMUR_E3041",
-  message: "{name} is not a middleware function",
-} as const
-
-export const HAMUR_E3042 = {
-  code: "HAMUR_E3042",
-  message: "The history state cannot be kept ({reason})",
-} as const
-
-export const HAMUR_E3043 = {
-  code: "HAMUR_E3043",
-  message: '{name} must be {forms}, not "false" (got {value})',
-} as const
-
-export const HAMUR_E3044 = {
-  code: "HAMUR_E3044",
-  message: "usePoll() needs at least {minimum} ms (got {value})",
-} as const
-
-export const HAMUR_E3045 = {
-  code: "HAMUR_E3045",
-  message: "{file}: match must return a boolean (got {type})",
-} as const
-
-export const HAMUR_E3046 = {
-  code: "HAMUR_E3046",
-  message: 'Unknown param matcher "{name}" for the param "{param}": #hamur/params did not register it',
-} as const
-
-export const HAMUR_E3047 = {
-  code: "HAMUR_E3047",
-  message: 'payload type "{name}" is already registered',
-} as const
-
-export const HAMUR_E3048 = {
-  code: "HAMUR_E3048",
-  message: 'payload type "{name}" needs a function',
-} as const
-
-export const HAMUR_E3049 = {
-  code: "HAMUR_E3049",
-  message: 'The default export of app plugin "{name}" is not a plugin; wrap it in definePlugin()',
-} as const
-
-export const HAMUR_E3050 = {
-  code: "HAMUR_E3050",
-  message: 'Two app plugins are named "{name}": {first} and {second}',
-} as const
-
-export const HAMUR_E3051 = {
-  code: "HAMUR_E3051",
-  message: 'App plugin "{name}" depends on "{dependency}", which is not registered',
-} as const
-
-export const HAMUR_E3052 = {
-  code: "HAMUR_E3052",
-  message: "App plugins depend on each other: {cycle}",
-} as const
-
-export const HAMUR_E3053 = {
-  code: "HAMUR_E3053",
-  message: 'App plugin "{name}" provides "{key}", which the app context already has',
-} as const
-
-export const HAMUR_E3054 = {
-  code: "HAMUR_E3054",
-  message: "{name} runs in the browser only",
-} as const
-
-export const HAMUR_E3055 = {
-  code: "HAMUR_E3055",
-  message: "{name} function called {side}",
-} as const
-
-export const HAMUR_E3056 = {
-  code: "HAMUR_E3056",
-  message:
-    'useResponseHeader("set-cookie").set(undefined) cannot remove cookies set earlier; use useCookie(name).set(undefined) to delete one',
-} as const
-
-export const HAMUR_E3057 = {
-  code: "HAMUR_E3057",
-  message: "Route context {name} is created twice",
-} as const
-
-export const HAMUR_E3058 = {
-  code: "HAMUR_E3058",
-  message: "No value for route context {name}",
-} as const
-
-export const HAMUR_E3059 = {
-  code: "HAMUR_E3059",
-  message: "navigate({{ query }}) needs a page on screen",
-} as const
-
-export const HAMUR_E3060 = {
-  code: "HAMUR_E3060",
-  message: "The {module} has no default export; export its component as default",
-} as const
-
-export const HAMUR_E3061 = {
-  code: "HAMUR_E3061",
-  message: "The page {name} has {part}, which is not {expected}",
-} as const
-
-export const HAMUR_E3062 = {
-  code: "HAMUR_E3062",
-  message: "The search schema of the page {name} must output an object",
-} as const
-
-export const HAMUR_E3063 = {
-  code: "HAMUR_E3063",
-  message: "meta.validate of {name} must be a function that returns a boolean or a HamurError (got {type})",
-} as const
-
-export const HAMUR_E3064 = {
-  code: "HAMUR_E3064",
-  message: "defineSearchCodec needs {{ parse(search), stringify(value) }}",
-} as const
-
-export const HAMUR_E3065 = {
-  code: "HAMUR_E3065",
-  message: "{name}.server takes no children; pass data as props",
-} as const
-
-export const HAMUR_E3066 = {
-  code: "HAMUR_E3066",
-  message: '{name}() needs a key when its first argument is not a handler: {name}("name", fn)',
-} as const
-
-export const HAMUR_E3067 = {
-  code: "HAMUR_E3067",
-  message: "Form posts through a POST handler in action={{fn}}, not {got}",
-} as const
-
-export const HAMUR_E3068 = {
-  code: "HAMUR_E3068",
-  message: "sendContext of {handler} is larger than {limit} bytes",
-} as const
-
-export const HAMUR_E3069 = {
-  code: "HAMUR_E3069",
-  message: "Unknown server island {name}",
-} as const
-
-export const HAMUR_E3070 = {
-  code: "HAMUR_E3070",
-  message: 'useState() needs a key: useState("name", init) or useState(defineState("name", init))',
-} as const
-
-export const HAMUR_E3071 = {
-  code: "HAMUR_E3071",
-  message: "Time: datetime {value} is not a valid date",
-} as const
-
-export const HAMUR_E3072 = {
-  code: "HAMUR_E3072",
-  message: "Time: relativeInterval {value} must be a positive number of milliseconds",
-} as const
-
-export const HAMUR_E3073 = {
-  code: "HAMUR_E3073",
-  message: "transitionName({name}) is not a CSS identifier",
-} as const
-
-export const HAMUR_E3074 = {
-  code: "HAMUR_E3074",
-  message: "{label}: inputSchema has no ~standard.jsonSchema",
-} as const
-
-export const HAMUR_E3075 = {
-  code: "HAMUR_E3075",
-  message:
-    'Island {name} has no code in the server bundle, because every use of it the build read has on="only"; it was rendered {rendered}. Render it with on="only", or import it in the file that renders it with another directive',
-} as const
-
-export const HAMUR_E3076 = {
-  code: "HAMUR_E3076",
-  message: "$fetch {method} {url}: {size} is over maxBytes ({limit} bytes)",
-} as const
-
-export const HAMUR_E3077 = {
-  code: "HAMUR_E3077",
-  message: "IslandContext.app is not given to {library} islands: @hamur/adapter-{library} sets islandApp: false",
-} as const
+import { HAMUR_W3001 } from "./client/HAMUR_W3001.ts"
+import { HAMUR_W3002 } from "./client/HAMUR_W3002.ts"
+import { HAMUR_W3003 } from "./client/HAMUR_W3003.ts"
+import { HAMUR_W3004 } from "./client/HAMUR_W3004.ts"
+import { HAMUR_W3005 } from "./client/HAMUR_W3005.ts"
+import { HAMUR_W3006 } from "./client/HAMUR_W3006.ts"
+import { HAMUR_W3007 } from "./client/HAMUR_W3007.ts"
+import { HAMUR_W3008 } from "./client/HAMUR_W3008.ts"
+import { HAMUR_W3010 } from "./client/HAMUR_W3010.ts"
+import { HAMUR_W3011 } from "./client/HAMUR_W3011.ts"
+import { HAMUR_W3012 } from "./client/HAMUR_W3012.ts"
+import { HAMUR_W3013 } from "./client/HAMUR_W3013.ts"
+import { HAMUR_W3014 } from "./client/HAMUR_W3014.ts"
+import { HAMUR_E3015 } from "./client/HAMUR_E3015.ts"
+import { HAMUR_W3016 } from "./client/HAMUR_W3016.ts"
+import { HAMUR_W3017 } from "./client/HAMUR_W3017.ts"
+import { HAMUR_E3018 } from "./client/HAMUR_E3018.ts"
+import { HAMUR_E3019 } from "./client/HAMUR_E3019.ts"
+import { HAMUR_E3020 } from "./client/HAMUR_E3020.ts"
+import { HAMUR_E3021 } from "./client/HAMUR_E3021.ts"
+import { HAMUR_E3022 } from "./client/HAMUR_E3022.ts"
+import { HAMUR_E3023 } from "./client/HAMUR_E3023.ts"
+import { HAMUR_E3024 } from "./client/HAMUR_E3024.ts"
+import { HAMUR_E3025 } from "./client/HAMUR_E3025.ts"
+import { HAMUR_E3026 } from "./client/HAMUR_E3026.ts"
+import { HAMUR_E3027 } from "./client/HAMUR_E3027.ts"
+import { HAMUR_E3028 } from "./client/HAMUR_E3028.ts"
+import { HAMUR_E3029 } from "./client/HAMUR_E3029.ts"
+import { HAMUR_E3030 } from "./client/HAMUR_E3030.ts"
+import { HAMUR_E3031 } from "./client/HAMUR_E3031.ts"
+import { HAMUR_E3032 } from "./client/HAMUR_E3032.ts"
+import { HAMUR_E3033 } from "./client/HAMUR_E3033.ts"
+import { HAMUR_E3034 } from "./client/HAMUR_E3034.ts"
+import { HAMUR_E3035 } from "./client/HAMUR_E3035.ts"
+import { HAMUR_E3036 } from "./client/HAMUR_E3036.ts"
+import { HAMUR_E3037 } from "./client/HAMUR_E3037.ts"
+import { HAMUR_E3038 } from "./client/HAMUR_E3038.ts"
+import { HAMUR_E3039 } from "./client/HAMUR_E3039.ts"
+import { HAMUR_E3040 } from "./client/HAMUR_E3040.ts"
+import { HAMUR_E3041 } from "./client/HAMUR_E3041.ts"
+import { HAMUR_E3042 } from "./client/HAMUR_E3042.ts"
+import { HAMUR_E3043 } from "./client/HAMUR_E3043.ts"
+import { HAMUR_E3044 } from "./client/HAMUR_E3044.ts"
+import { HAMUR_E3045 } from "./client/HAMUR_E3045.ts"
+import { HAMUR_E3046 } from "./client/HAMUR_E3046.ts"
+import { HAMUR_E3047 } from "./client/HAMUR_E3047.ts"
+import { HAMUR_E3048 } from "./client/HAMUR_E3048.ts"
+import { HAMUR_E3049 } from "./client/HAMUR_E3049.ts"
+import { HAMUR_E3050 } from "./client/HAMUR_E3050.ts"
+import { HAMUR_E3051 } from "./client/HAMUR_E3051.ts"
+import { HAMUR_E3052 } from "./client/HAMUR_E3052.ts"
+import { HAMUR_E3053 } from "./client/HAMUR_E3053.ts"
+import { HAMUR_E3054 } from "./client/HAMUR_E3054.ts"
+import { HAMUR_E3055 } from "./client/HAMUR_E3055.ts"
+import { HAMUR_E3056 } from "./client/HAMUR_E3056.ts"
+import { HAMUR_E3057 } from "./client/HAMUR_E3057.ts"
+import { HAMUR_E3058 } from "./client/HAMUR_E3058.ts"
+import { HAMUR_E3059 } from "./client/HAMUR_E3059.ts"
+import { HAMUR_E3060 } from "./client/HAMUR_E3060.ts"
+import { HAMUR_E3061 } from "./client/HAMUR_E3061.ts"
+import { HAMUR_E3062 } from "./client/HAMUR_E3062.ts"
+import { HAMUR_E3063 } from "./client/HAMUR_E3063.ts"
+import { HAMUR_E3064 } from "./client/HAMUR_E3064.ts"
+import { HAMUR_E3065 } from "./client/HAMUR_E3065.ts"
+import { HAMUR_E3066 } from "./client/HAMUR_E3066.ts"
+import { HAMUR_E3067 } from "./client/HAMUR_E3067.ts"
+import { HAMUR_E3068 } from "./client/HAMUR_E3068.ts"
+import { HAMUR_E3069 } from "./client/HAMUR_E3069.ts"
+import { HAMUR_E3070 } from "./client/HAMUR_E3070.ts"
+import { HAMUR_E3071 } from "./client/HAMUR_E3071.ts"
+import { HAMUR_E3072 } from "./client/HAMUR_E3072.ts"
+import { HAMUR_E3073 } from "./client/HAMUR_E3073.ts"
+import { HAMUR_E3074 } from "./client/HAMUR_E3074.ts"
+import { HAMUR_E3075 } from "./client/HAMUR_E3075.ts"
+import { HAMUR_E3076 } from "./client/HAMUR_E3076.ts"
+import { HAMUR_E3077 } from "./client/HAMUR_E3077.ts"
+
+export {
+  HAMUR_W3001,
+  HAMUR_W3002,
+  HAMUR_W3003,
+  HAMUR_W3004,
+  HAMUR_W3005,
+  HAMUR_W3006,
+  HAMUR_W3007,
+  HAMUR_W3008,
+  HAMUR_W3010,
+  HAMUR_W3011,
+  HAMUR_W3012,
+  HAMUR_W3013,
+  HAMUR_W3014,
+  HAMUR_E3015,
+  HAMUR_W3016,
+  HAMUR_W3017,
+  HAMUR_E3018,
+  HAMUR_E3019,
+  HAMUR_E3020,
+  HAMUR_E3021,
+  HAMUR_E3022,
+  HAMUR_E3023,
+  HAMUR_E3024,
+  HAMUR_E3025,
+  HAMUR_E3026,
+  HAMUR_E3027,
+  HAMUR_E3028,
+  HAMUR_E3029,
+  HAMUR_E3030,
+  HAMUR_E3031,
+  HAMUR_E3032,
+  HAMUR_E3033,
+  HAMUR_E3034,
+  HAMUR_E3035,
+  HAMUR_E3036,
+  HAMUR_E3037,
+  HAMUR_E3038,
+  HAMUR_E3039,
+  HAMUR_E3040,
+  HAMUR_E3041,
+  HAMUR_E3042,
+  HAMUR_E3043,
+  HAMUR_E3044,
+  HAMUR_E3045,
+  HAMUR_E3046,
+  HAMUR_E3047,
+  HAMUR_E3048,
+  HAMUR_E3049,
+  HAMUR_E3050,
+  HAMUR_E3051,
+  HAMUR_E3052,
+  HAMUR_E3053,
+  HAMUR_E3054,
+  HAMUR_E3055,
+  HAMUR_E3056,
+  HAMUR_E3057,
+  HAMUR_E3058,
+  HAMUR_E3059,
+  HAMUR_E3060,
+  HAMUR_E3061,
+  HAMUR_E3062,
+  HAMUR_E3063,
+  HAMUR_E3064,
+  HAMUR_E3065,
+  HAMUR_E3066,
+  HAMUR_E3067,
+  HAMUR_E3068,
+  HAMUR_E3069,
+  HAMUR_E3070,
+  HAMUR_E3071,
+  HAMUR_E3072,
+  HAMUR_E3073,
+  HAMUR_E3074,
+  HAMUR_E3075,
+  HAMUR_E3076,
+  HAMUR_E3077,
+}
 
 export const DIAGNOSTICS = {
   HAMUR_W3001: {

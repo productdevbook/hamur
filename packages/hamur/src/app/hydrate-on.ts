@@ -5,7 +5,7 @@ import { whenMedia } from "./triggers/media.ts"
 import { whenTime } from "./triggers/time.ts"
 import { whenVisible } from "./triggers/visible.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3028 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3028 } from "../shared/diagnostics/client/HAMUR_E3028.ts"
 
 export { replayInteraction } from "./triggers/interaction.ts"
 

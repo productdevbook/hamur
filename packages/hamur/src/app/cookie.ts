@@ -1,7 +1,9 @@
 import { parseCookies, serializeCookie, type CookieOptions } from "../shared/cookie.ts"
 import { cookiesChanged } from "./data.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3019, HAMUR_E3020, HAMUR_E3021 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3019 } from "../shared/diagnostics/client/HAMUR_E3019.ts"
+import { HAMUR_E3020 } from "../shared/diagnostics/client/HAMUR_E3020.ts"
+import { HAMUR_E3021 } from "../shared/diagnostics/client/HAMUR_E3021.ts"
 
 /** The cookies of one app context: the request and response on the server, `document.cookie` on the client. */
 export interface CookieJar {

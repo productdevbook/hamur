@@ -7,7 +7,7 @@ import { prefetchAttribute, type PrefetchOn, type PrefetchProps, type PrefetchRe
 import { viewTransitionAttribute, type ViewTransitionCall } from "./view-transition-option.ts"
 import type { NavigateOptions } from "./navigator/index.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
-import { HAMUR_W3010 } from "../shared/diagnostics/client.ts"
+import { HAMUR_W3010 } from "../shared/diagnostics/client/HAMUR_W3010.ts"
 import { warnOnce } from "../shared/deprecate.ts"
 
 export interface LinkState {

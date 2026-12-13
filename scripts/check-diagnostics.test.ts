@@ -332,6 +332,35 @@ test("a row's message may name the constant of its code, whose text the check re
   ])
 })
 
+test("a block file may import each constant from a module of its own, whose text and code the check reads", () => {
+  const root = tree({
+    [`${DIR}/client/HAMUR_E3001.ts`]: constant("HAMUR_E3001", "No route named {name}"),
+    [`${DIR}/client/HAMUR_W3002.ts`]:
+      'export const HAMUR_W3002 = {\n  code: "HAMUR_W3009",\n  message: "Two",\n} as const\n',
+    [CLIENT]: [
+      'import { HAMUR_E3001 } from "./client/HAMUR_E3001.ts"',
+      'import { HAMUR_W3002 } from "./client/HAMUR_W3002.ts"',
+      "",
+      table([
+        'HAMUR_E3001: { title: "One", message: HAMUR_E3001, cause: "The cause.", fix: "The fix." }',
+        'HAMUR_W3002: { title: "Two", message: HAMUR_W3002, cause: "The cause.", fix: "The fix." }',
+      ]),
+    ].join("\n"),
+    "packages/hamur/src/app/a.ts": [
+      'import { HAMUR_E3001 } from "../shared/diagnostics/client/HAMUR_E3001.ts"',
+      'import { HAMUR_W3002 } from "../shared/diagnostics/client/HAMUR_W3002.ts"',
+      "throw new DiagnosticError(HAMUR_E3001, { name })",
+      "warn(diagnostic(HAMUR_W3002, {}))",
+      "const text = `No route named ${name}`",
+      "",
+    ].join("\n"),
+  })
+  expect(report(root)).toEqual([
+    `${DIR}/client/HAMUR_W3002.ts:1 the constant HAMUR_W3002 has code "HAMUR_W3009"; a constant has the code it is named by`,
+    'packages/hamur/src/app/a.ts:5 repeats the text of HAMUR_E3001; call diagnostic("HAMUR_E3001", { … })',
+  ])
+})
+
 test("a constant that is not its row's, has another code or is the message of no row fails, and so does messages beside message", () => {
   const root = tree({
     [CLIENT]: [

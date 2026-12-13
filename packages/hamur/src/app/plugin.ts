@@ -4,7 +4,11 @@ import { watchSlow } from "./dev-warn.ts"
 import type { HamurPluginNames } from "./registry.ts"
 import { timed } from "./timing.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3049, HAMUR_E3050, HAMUR_E3051, HAMUR_E3052, HAMUR_E3053 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3049 } from "../shared/diagnostics/client/HAMUR_E3049.ts"
+import { HAMUR_E3050 } from "../shared/diagnostics/client/HAMUR_E3050.ts"
+import { HAMUR_E3051 } from "../shared/diagnostics/client/HAMUR_E3051.ts"
+import { HAMUR_E3052 } from "../shared/diagnostics/client/HAMUR_E3052.ts"
+import { HAMUR_E3053 } from "../shared/diagnostics/client/HAMUR_E3053.ts"
 
 /** What a plugin may provide: any key the app context does not already have. */
 export type AppProvides = Record<string, unknown> & { [K in keyof AppContextBase]?: never }

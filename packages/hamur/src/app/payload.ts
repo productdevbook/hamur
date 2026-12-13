@@ -11,7 +11,9 @@ import {
 } from "../shared/serialize.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3047, HAMUR_E3048, HAMUR_W3008 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3047 } from "../shared/diagnostics/client/HAMUR_E3047.ts"
+import { HAMUR_E3048 } from "../shared/diagnostics/client/HAMUR_E3048.ts"
+import { HAMUR_W3008 } from "../shared/diagnostics/client/HAMUR_W3008.ts"
 
 const registered = new WeakMap<AppContext, PayloadTypes>()
 

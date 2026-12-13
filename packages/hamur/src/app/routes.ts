@@ -28,7 +28,10 @@ import type { HeadInput } from "./head.ts"
 import type { AppRule } from "../shared/route-rules.ts"
 import { isListed, type FixedParams } from "../shared/fixed-params.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3060, HAMUR_E3061, HAMUR_E3062, HAMUR_E3063 } from "../shared/diagnostics/client.ts"
+import { HAMUR_E3060 } from "../shared/diagnostics/client/HAMUR_E3060.ts"
+import { HAMUR_E3061 } from "../shared/diagnostics/client/HAMUR_E3061.ts"
+import { HAMUR_E3062 } from "../shared/diagnostics/client/HAMUR_E3062.ts"
+import { HAMUR_E3063 } from "../shared/diagnostics/client/HAMUR_E3063.ts"
 import { FILE_ONLY } from "../shared/file-only.ts"
 
 export interface LazyRoute {
