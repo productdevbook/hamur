@@ -2008,7 +2008,7 @@ interface ListenerContext {
 }
 ```
 
-A queued listener (`queue: true`) is the task `listener:<name>`: it is in the task table, so `hamur task list` shows it, `enqueue` carries it, and its retries, `task:error` and the `tasks` tab are the task's. A name that a file of `server/tasks/` already has fails: `Task "listener:send-welcome" of server/listeners/send-welcome.ts conflicts with server/tasks/listener/send-welcome.ts`. Its `ctx` is the task's: `listener` is the name, `log` and `waitUntil` are the task context's.
+A queued listener (`queue: true`) is the task `listener:<name>`: it is in the task table, so `hamur task list` shows it, `enqueue` carries it, and its retries, `task:error` and the `tasks` tab are the task's. A name that a file of `server/tasks/` already has fails: `Task "listener:send-welcome" is defined twice: server/listeners/send-welcome.ts and server/tasks/listener/send-welcome.ts`. Its `ctx` is the task's: `listener` is the name, `log` and `waitUntil` are the task context's.
 
 ### `emitAppEvent`
 

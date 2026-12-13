@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { HamurEvent } from "../server/event.ts"
@@ -39,7 +39,10 @@ export async function startDevBindings(options: DevBindingsOptions): Promise<Dev
     getPlatformProxy?: (options: Record<string, unknown>) => Promise<DevBindings>
   }
   if (typeof loaded.getPlatformProxy !== "function")
-    throw new DiagnosticError("HAMUR_E1309", `${options.wrangler} does not export getPlatformProxy`)
+    throw new DiagnosticError(
+      "HAMUR_E1309",
+      diagnostic("HAMUR_E1309", { wrangler: options.wrangler, reason: "it does not export getPlatformProxy" }),
+    )
   try {
     return await loaded.getPlatformProxy({
       configPath: options.configPath,
@@ -49,7 +52,10 @@ export async function startDevBindings(options: DevBindingsOptions): Promise<Dev
   } catch (error) {
     throw new DiagnosticError(
       "HAMUR_E1309",
-      `wrangler's getPlatformProxy failed under Bun: ${error instanceof Error ? error.message : String(error)}`,
+      diagnostic("HAMUR_E1309", {
+        wrangler: options.wrangler,
+        reason: `getPlatformProxy failed under Bun: ${error instanceof Error ? error.message : String(error)}`,
+      }),
       { cause: error },
     )
   }
@@ -116,4 +122,8 @@ export function absentBindings(declared: readonly string[], env: unknown): strin
 }
 
 export const absentBindingsMessage = (names: readonly string[]) =>
-  `Cloudflare ${names.length === 1 ? "binding" : "bindings"} ${names.join(", ")} of the wrangler config ${names.length === 1 ? "is" : "are"} not in event.runtime.env in dev: remote bindings are off and dev never reaches your Cloudflare account`
+  diagnostic("HAMUR_W1230", {
+    noun: names.length === 1 ? "binding" : "bindings",
+    names: names.join(", "),
+    verb: names.length === 1 ? "is" : "are",
+  })

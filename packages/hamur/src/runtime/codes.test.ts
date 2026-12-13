@@ -66,5 +66,5 @@ test("a log sink that is not a function fails the start with its code", () => {
       rootId: "r",
       logSink: { factory: "no" as never, src: "logs/bad.ts" },
     }),
-  ).toThrow(diagnostic("HAMUR_E1297", "logs/bad.ts must default-export defineLogSink(…)"))
+  ).toThrow(diagnostic("HAMUR_E1297", "logs/bad.ts cannot be the log sink: it must default-export defineLogSink(…)"))
 })

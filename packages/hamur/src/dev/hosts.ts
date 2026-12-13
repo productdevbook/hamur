@@ -1,3 +1,6 @@
+import { fill } from "../shared/diagnostics/row.ts"
+import { HAMUR_W1228 } from "../shared/diagnostics/build/HAMUR_W1228.ts"
+
 /** The env variable `hamur preview` sets on a bun or node preset server: the JSON of `HostOptions`. */
 export const PREVIEW_HOSTS_ENV = "HAMUR_PREVIEW_HOSTS"
 
@@ -40,7 +43,7 @@ export function isAllowedOriginHost(hostname: string, options: HostOptions): boo
 }
 
 export const blockedHostMessage = (hostname: string) =>
-  `Blocked request. This host (${JSON.stringify(hostname)}) is not allowed. Add it to devServer.allowedHosts in hamur.config.ts`
+  fill(HAMUR_W1228.code, HAMUR_W1228.message, { host: JSON.stringify(hostname) })
 
 /** The hostname of a request whose host is not allowed, else `undefined`. */
 export function blockedHost(request: Request, options: HostOptions): string | undefined {

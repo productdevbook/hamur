@@ -125,7 +125,7 @@ test("frontmatter that is not a mapping, not closed, or cyclic fails", async () 
     "post.md:1: HAMUR_E1317 frontmatter is not closed by a --- line",
   )
   await expect(parseMarkdown("---\na: &a [*a]\n---\n", { file: "post.md" })).rejects.toThrow(
-    "post.md:1: HAMUR_E1317 frontmatter: alias *a makes a cycle; the value must be JSON",
+    "post.md:1: HAMUR_E1317 frontmatter has the alias *a, which makes a cycle; the value must be JSON",
   )
   expect((await parseMarkdown("---\n---\nx\n")).frontmatter).toEqual({})
 })

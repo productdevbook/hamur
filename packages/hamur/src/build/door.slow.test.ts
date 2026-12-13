@@ -281,10 +281,10 @@ test(
       },
       MODULES,
     )
-    expect(twice).toContain(`Module "m" has one door; list its handlers in `)
+    expect(twice).toContain(`hamur/kit: addServer door of module "m" is already registered by `)
     expect(twice).toContain("modules/a.ts")
     expect(await refusal({ "modules/m.ts": kit(`addServer(import.meta.dir + "/folder");`) }, MODULES)).toContain(
-      "a door is a .ts, .js or .mjs file",
+      "must be a .ts, .js or .mjs file",
     )
     const js =
       'import { defineServer } from "hamur/server";\nexport { getA } from "./a.js";\nexport default defineServer({});\n'

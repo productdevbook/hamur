@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../../shared/diagnostics/index.ts"
 import { accessSync, constants, statSync } from "node:fs"
 import { delimiter, join } from "node:path"
 
@@ -48,7 +48,10 @@ export function checkBackend(backend: unknown): Backend | undefined {
   if (!BACKENDS.includes(backend as Backend))
     throw new DiagnosticError(
       "HAMUR_E1332",
-      `hamur/test: backend must be "chrome", "webkit" or "cdp" (got ${typeof backend === "string" ? JSON.stringify(backend) : String(backend)})`,
+      diagnostic("HAMUR_E1332", {
+        subject: "backend",
+        problem: `must be "chrome", "webkit" or "cdp" (got ${typeof backend === "string" ? JSON.stringify(backend) : String(backend)})`,
+      }),
     )
   return backend as Backend
 }

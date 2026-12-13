@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { resolve } from "node:path"
 
@@ -32,6 +32,9 @@ export function testTarget(): LoaderTarget {
   if (target === "client") return "client"
   throw new DiagnosticError(
     "HAMUR_E1337",
-    `hamur/test: HAMUR_TEST_TARGET must be "server" or "client" (got ${JSON.stringify(target)})`,
+    diagnostic("HAMUR_E1337", {
+      option: "HAMUR_TEST_TARGET",
+      problem: `must be "server" or "client" (got ${JSON.stringify(target)})`,
+    }),
   )
 }

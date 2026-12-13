@@ -1,7 +1,9 @@
 import { logClient } from "../app/client-log.ts"
 import { setDevWarnings, type NavigationWait } from "../app/dev-warn.ts"
 import { showDevNotice } from "../runtime/overlay.ts"
-import { createSlowWatch, INSTANT_BLOCK_MS, instantMessage, outletMessage } from "../shared/dev-warnings.ts"
+import { createSlowWatch, INSTANT_BLOCK_MS, instantMessage, instantValues } from "../shared/dev-warnings.ts"
+import { HAMUR_W1238 } from "../shared/diagnostics/build/HAMUR_W1238.ts"
+import { HAMUR_W1240 } from "../shared/diagnostics/build/HAMUR_W1240.ts"
 import { missingOutlets } from "./outlet.ts"
 import type { AdapterClientEntry, ClientContext } from "./types.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
@@ -16,7 +18,7 @@ export function reportMissingOutlets(ctx: Pick<ClientContext, "tree" | "route">)
     const key = `${parent}\0${child}`
     if (reported.has(key)) continue
     reported.add(key)
-    warn(diagnostic("HAMUR_W1238", outletMessage(parent, child)))
+    warn(diagnostic(HAMUR_W1238, { parent, child }))
   }
 }
 
@@ -36,9 +38,8 @@ export function installDevWarnings<A extends AdapterClientEntry>(
     slow: (kind, name, where, work) => (watch ? watch(kind, name, where ?? location.pathname, work) : work()),
     blocked({ path, ms, file }: NavigationWait) {
       if (ms <= INSTANT_BLOCK_MS) return
-      const message = instantMessage(path, ms, file)
-      warn(diagnostic("HAMUR_W1240", message))
-      notice(`[hamur] ${message}`)
+      warn(diagnostic(HAMUR_W1240, instantValues(path, ms, file)))
+      notice(`[hamur] ${instantMessage(path, ms, file)}`)
     },
   })
   const checked =

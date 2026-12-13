@@ -85,12 +85,20 @@ export function addPublicAssets({
   if (typeof baseURL !== "string" || !baseURL.startsWith("/") || !baseURL.endsWith("/"))
     throw new DiagnosticError(
       "HAMUR_E1279",
-      `hamur/kit: addPublicAssets baseURL ${JSON.stringify(baseURL)} must start and end with "/"`,
+      diagnostic("HAMUR_E1279", {
+        fn: "addPublicAssets",
+        subject: `baseURL ${JSON.stringify(baseURL)}`,
+        problem: 'must start and end with "/"',
+      }),
     )
   if (maxAge !== undefined && !(Number.isInteger(maxAge) && maxAge >= 0))
     throw new DiagnosticError(
       "HAMUR_E1279",
-      `hamur/kit: addPublicAssets maxAge must be a non-negative integer (got ${String(maxAge)})`,
+      diagnostic("HAMUR_E1279", {
+        fn: "addPublicAssets",
+        subject: "maxAge",
+        problem: `must be a non-negative integer (got ${String(maxAge)})`,
+      }),
     )
   const path = resolve(hamur.options.rootDir, dir)
   let isDirectory = false
@@ -143,13 +151,21 @@ export function emitPublicAsset(path: string, data: string | Uint8Array): void {
   if (typeof path !== "string" || !path.startsWith("/"))
     throw new DiagnosticError(
       "HAMUR_E1279",
-      `hamur/kit: emitPublicAsset path ${JSON.stringify(path)} must start with "/"`,
+      diagnostic("HAMUR_E1279", {
+        fn: "emitPublicAsset",
+        subject: `path ${JSON.stringify(path)}`,
+        problem: 'must start with "/"',
+      }),
     )
   const file = resolveStaticPath(path)
   if (file === undefined)
     throw new DiagnosticError(
       "HAMUR_E1279",
-      `hamur/kit: emitPublicAsset path ${JSON.stringify(path)} is not a publishable file path`,
+      diagnostic("HAMUR_E1279", {
+        fn: "emitPublicAsset",
+        subject: `path ${JSON.stringify(path)}`,
+        problem: "is not a publishable file path",
+      }),
     )
   emit("emitPublicAsset", `/${file}`, data)
 }
@@ -157,7 +173,10 @@ export function emitPublicAsset(path: string, data: string | Uint8Array): void {
 /** Writes `data` as `<name>-<8 hex of SHA-256>.<ext>` below `app.buildAssetsDir` and returns its URL. */
 export async function emitFile({ name, source }: { name: string; source: string | Uint8Array }): Promise<string> {
   if (typeof name !== "string" || name === "" || extname(name) === "")
-    throw new DiagnosticError("HAMUR_E1272", `hamur/kit: emitFile name ${JSON.stringify(name)} needs an extension`)
+    throw new DiagnosticError(
+      "HAMUR_E1272",
+      diagnostic("HAMUR_E1272", { fn: "emitFile", name: JSON.stringify(name), rule: "needs an extension" }),
+    )
   const hamur = useHamur()
   const bytes = toBytes(source)
   const fileName = assetName(name, sha256Hex(bytes))

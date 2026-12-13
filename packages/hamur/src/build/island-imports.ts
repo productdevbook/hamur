@@ -89,12 +89,15 @@ export function islandImportsStep(hamur: HamurContext): ChainStep {
               ) ?? rootDir
             const key = keyOf(root, srcDir)
             const name = slashPath(relative(srcDir, island.file)).replace(EXTENSION, "")
-            const head = `${shown(path)} imports ${shown(island.file)} as ${JSON.stringify(specifier)}; `
+            const values = { importer: shown(path), island: shown(island.file), specifier: JSON.stringify(specifier) }
             throw new DiagnosticError(
               "HAMUR_E1355",
-              key
-                ? `${head}import an island of another library as "${key}${name}", without an extension`
-                : `${head}add "#${slashPath(relative(root, srcDir))}/*": "./${slashPath(relative(root, srcDir))}/*" to imports in package.json and import it as "#${slashPath(relative(root, srcDir))}/${name}"`,
+              diagnostic("HAMUR_E1355", {
+                ...values,
+                fix: key
+                  ? `import an island of another library as "${key}${name}", without an extension`
+                  : `add "#${slashPath(relative(root, srcDir))}/*": "./${slashPath(relative(root, srcDir))}/*" to imports in package.json and import it as "#${slashPath(relative(root, srcDir))}/${name}"`,
+              }),
             )
           }
           continue

@@ -260,8 +260,15 @@ when { resource.ownr == principal };
 
 test("every build error of server/policies/entities.ts has its message", async () => {
   const shown = "server/policies/entities.ts"
-  const form = coded("HAMUR_E1260", `${shown} must default-export defineEntities({ ... })`)
-  const spread = coded("HAMUR_E1260", "the sources of defineEntities are written out, not spread", shown)
+  const form = coded(
+    "HAMUR_E1260",
+    `${shown} must default-export defineEntities({ ... }), its sources written out and not spread`,
+  )
+  const spread = coded(
+    "HAMUR_E1260",
+    `${shown} must default-export defineEntities({ ... }), its sources written out and not spread`,
+    shown,
+  )
   const missing = (type: string) =>
     coded(
       "HAMUR_E1262",

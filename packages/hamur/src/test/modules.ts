@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { existsSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import type { HamurConfig } from "../config/types.ts"
@@ -60,7 +60,10 @@ export async function buildModuleFixture(
   if (!existsSync(resolved.rootDir) || !statSync(resolved.rootDir).isDirectory())
     throw new DiagnosticError(
       "HAMUR_E1346",
-      `hamur/test: buildModuleFixture rootDir ${resolved.rootDir} does not exist`,
+      diagnostic("HAMUR_E1346", {
+        subject: `buildModuleFixture rootDir ${resolved.rootDir}`,
+        problem: "does not exist",
+      }),
     )
   const state: Running = {}
   const app = appOf(state, resolved)
@@ -81,7 +84,10 @@ export function forEachAdapter(
   if (found.length === 0)
     throw new DiagnosticError(
       "HAMUR_E1346",
-      `hamur/test: forEachAdapter found no library directory in ${base}; expected react, vue, preact, svelte, solid or html`,
+      diagnostic("HAMUR_E1346", {
+        subject: "forEachAdapter",
+        problem: `found no library directory in ${base}; expected react, vue, preact, svelte, solid or html`,
+      }),
     )
   const planned = found.map((library) => ({ library, resolved: resolveModule(join(base, library), options) }))
   const { beforeAll, afterAll } = hooksOf(planned[0]!.resolved.runner)

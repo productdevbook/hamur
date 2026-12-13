@@ -93,13 +93,21 @@ export async function scanClientComponents({
     if (existing)
       throw new ScanError(
         "HAMUR_E1103",
-        `Component ${name} is defined twice: ${slashPath(relative(rootDir, existing.file))} and ${slashPath(relative(rootDir, file))}`,
+        diagnostic("HAMUR_E1103", {
+          name,
+          first: slashPath(relative(rootDir, existing.file)),
+          second: slashPath(relative(rootDir, file)),
+        }),
       )
     const server = servers.get(name)
     if (server)
       throw new ScanError(
         "HAMUR_E1103",
-        `Component ${name} is defined twice: ${slashPath(relative(rootDir, file))} and ${slashPath(relative(rootDir, server.file))}`,
+        diagnostic("HAMUR_E1103", {
+          name,
+          first: slashPath(relative(rootDir, file)),
+          second: slashPath(relative(rootDir, server.file)),
+        }),
       )
     clients.set(name, { name, file })
   }
@@ -179,7 +187,11 @@ export async function scanComponents({
     if (existing)
       throw new ScanError(
         "HAMUR_E1103",
-        `Two components named "${name}": ${slashPath(relative(componentsDir, existing.file))} and ${rel} in ${componentsDir}`,
+        diagnostic("HAMUR_E1103", {
+          name,
+          first: slashPath(relative(componentsDir, existing.file)),
+          second: `${rel} in ${componentsDir}`,
+        }),
       )
     found.set(name, { name, file })
   }

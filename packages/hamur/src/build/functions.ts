@@ -2,6 +2,9 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { shownPath } from "../config/errors.ts"
 import { suggest } from "../shared/suggest.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { HAMUR_E1171 } from "../shared/diagnostics/build/HAMUR_E1171.ts"
+import { HAMUR_E2095 } from "../shared/diagnostics/server/HAMUR_E2095.ts"
+import { HAMUR_E2100 } from "../shared/diagnostics/server/HAMUR_E2100.ts"
 import { ScanError } from "../scan/pages.ts"
 import { toServerRouteRecords, type HandlerImport, type ServerRouteRecord } from "../scan/server.ts"
 import { kitState } from "../kit/context.ts"
@@ -505,15 +508,15 @@ export function parseDefinitions(source: string, shown: string, names: string[],
  */
 export function parseFunctionExports(source: string, shown: string): ParsedFunction[] {
   const masked = mask(source, { jsx: jsxOf(shown) })
-  const fail = (message: string): never => {
-    throw new ScanError("HAMUR_E1170", message, { at: shown })
+  const fail = (problem: string): never => {
+    throw new ScanError("HAMUR_E1170", diagnostic("HAMUR_E1170", { name: "*", problem }), { at: shown })
   }
-  if (/(?<![\w$.])export\s*\*/.test(masked)) fail(`export "*" is not defined with defineHandler`)
+  if (/(?<![\w$.])export\s*\*/.test(masked)) fail("it is not defined with defineHandler")
   let names: string[]
   try {
     names = [...new Set(scanner.scan(source).exports)]
   } catch (error) {
-    return fail(error instanceof Error ? error.message : String(error))
+    throw new ScanError("HAMUR_E1170", error instanceof Error ? error.message : String(error), { at: shown })
   }
   const calls = findCalls(masked, [DEFINE])
   return names.map((name) =>
@@ -537,19 +540,18 @@ function readDefinition(
   shown: string,
   mcpOn = false,
 ): ParsedFunction {
-  const fail = (message: string): never => {
-    throw new ScanError("HAMUR_E1170", message, { at: shown })
+  const fail = (problem: string): never => {
+    throw new ScanError("HAMUR_E1170", diagnostic("HAMUR_E1170", { name, problem }), { at: shown })
   }
   const declaration = declared.exec(masked)
   const call = declaration && calls.find((found) => found.start === declaration.index + declaration[0].length)
-  if (!call || !endsDeclaration(masked.slice(call.close + 1)))
-    return fail(`export "${name}" is not defined with defineHandler`)
+  if (!call || !endsDeclaration(masked.slice(call.close + 1))) return fail("it is not defined with defineHandler")
   const inside = masked.slice(call.open + 1, call.close)
   const at = inside.search(/\S/)
   const open = call.open + 1 + at
   const close = at === -1 || inside[at] !== "{" ? -1 : closing(masked, open)
   if (close === -1 || !/^\s*,?\s*$/.test(masked.slice(close + 1, call.close)))
-    return fail(`export "${name}": defineHandler needs an object literal`)
+    return fail("defineHandler needs an object literal")
   let written: RouteMethod | undefined
   let middleware: string | undefined
   let cache = false
@@ -575,21 +577,18 @@ function readDefinition(
   let authorize: AuthorizeLiteral | undefined
   for (const part of members(masked, open, close)) {
     const code = masked.slice(part.start, part.end)
-    if (/^\s*\.\.\./.test(code))
-      return fail(`export "${name}": the options of defineHandler are written out, not spread`)
+    if (/^\s*\.\.\./.test(code)) return fail("the options of defineHandler are written out, not spread")
     const from = part.start + code.search(/\S/)
     const keyed = MEMBER_KEY.exec(source.slice(from, part.end))
     if (keyed && (keyed[1] ?? keyed[2] ?? keyed[3]) === "authorize") {
-      authorize = readAuthorizeLiteral(source, masked, from + keyed[0].length, part.end, (message) =>
-        fail(`export "${name}": ${message}`),
-      )
+      authorize = readAuthorizeLiteral(source, masked, from + keyed[0].length, part.end, (message) => fail(message))
       continue
     }
     const listed = /^\s*(?:middleware|(["'])middleware\1)\s*(?=[:(,]|$)/.exec(code)
     if (listed) {
       const rest = source.slice(part.start + listed[0].length, part.end)
       middleware = rest.trim() === "" ? "middleware" : /^\s*:/.test(rest) ? rest.replace(/^\s*:/, "").trim() : undefined
-      if (middleware === undefined) return fail(`export "${name}": middleware must be a list`)
+      if (middleware === undefined) return fail("middleware must be a list")
       continue
     }
     if (/^\s*(?:cache|(["'])cache\1)\s*(?=[:(,]|$)/.test(source.slice(part.start, part.end))) {
@@ -599,7 +598,7 @@ function readDefinition(
     const flag = /^\s*(?:batch|(["'])batch\1)\s*(?=[:(,]|$)/.exec(source.slice(part.start, part.end))
     if (flag) {
       const value = /^\s*:\s*(true|false)\s*$/.exec(source.slice(part.start + flag[0].length, part.end))
-      if (!value) return fail(`export "${name}": batch must be true or false`)
+      if (!value) return fail("batch must be true or false")
       batch = value[1] === "true"
       continue
     }
@@ -607,7 +606,7 @@ function readDefinition(
     if (prerenderKey) {
       const value = source.slice(part.start + prerenderKey[0].length, part.end)
       if (!/^\s*:\s*(?:true|false|\{[\s\S]*\})\s*$/.test(value))
-        return fail(`export "${name}": prerender must be true or an object with inputs`)
+        return fail("prerender must be true or an object with inputs")
       prerender = !/^\s*:\s*false\s*$/.test(value)
       continue
     }
@@ -635,9 +634,13 @@ function readDefinition(
     const mcpKey = /^\s*(?:mcp|(["'])mcp\1)\s*(?=[:(,]|$)/.exec(text)
     if (mcpKey) {
       if (!mcpOn)
-        throw new ScanError("HAMUR_E1171", "the mcp key needs experimental.mcp: true", {
-          at: `${shown}#${name}`,
-        })
+        throw new ScanError(
+          HAMUR_E1171,
+          {},
+          {
+            at: `${shown}#${name}`,
+          },
+        )
       mcp = true
       ;({ named: mcpTools, metadata: mcpMetadata } = readMcpLiteral(
         source,
@@ -655,7 +658,7 @@ function readDefinition(
     const liveKey = /^\s*(?:live|(["'])live\1)\s*(?=[:(,]|$)/.exec(text)
     if (liveKey) {
       const value = /^\s*:\s*(true|false)\s*$/.exec(text.slice(liveKey[0].length))
-      if (!value) return fail(`export "${name}": live must be true or false`)
+      if (!value) return fail("live must be true or false")
       live = value[1] === "true"
       continue
     }
@@ -683,14 +686,14 @@ function readDefinition(
     const routeKey = /^\s*(?:route|(["'])route\1)\s*(?=[:(,]|$)/.exec(text)
     if (routeKey) {
       const value = /^\s*:\s*(["'])([^"'\n]*)\1\s*$/.exec(text.slice(routeKey[0].length))
-      if (!value) return fail(`export "${name}": route must be a string literal`)
+      if (!value) return fail("route must be a string literal")
       route = value[2]
       continue
     }
     const rawKey = /^\s*(?:raw|(["'])raw\1)\s*(?=[:(,]|$)/.exec(text)
     if (rawKey) {
       const value = /^\s*:\s*(true|false)\s*$/.exec(text.slice(rawKey[0].length))
-      if (!value) return fail(`export "${name}": raw must be true or false`)
+      if (!value) return fail("raw must be true or false")
       raw = value[1] === "true"
       continue
     }
@@ -698,8 +701,7 @@ function readDefinition(
     if (statusKey) {
       const value = /^\s*:\s*(\d+)\s*$/.exec(text.slice(statusKey[0].length))
       status = value ? Number(value[1]) : Number.NaN
-      if (!Number.isInteger(status) || status < 200 || status > 299)
-        return fail(`export "${name}": status must be an integer from 200 to 299`)
+      if (!Number.isInteger(status) || status < 200 || status > 299) return fail(HAMUR_E2095.message)
       continue
     }
     const key = /^\s*(?:method|(["'])\s*method\s*\1)\s*(?=[:(,]|$)/.exec(code)
@@ -709,12 +711,12 @@ function readDefinition(
     )
     if (!value)
       return fail(
-        `export "${name}": method must be "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "CONNECT", "TRACE", "QUERY" or "*"`,
+        `method must be "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "CONNECT", "TRACE", "QUERY" or "*"`,
       )
     written = value[2] as RouteMethod
   }
   if (mcp) {
-    if (route === undefined) return fail(`export "${name}": mcp needs a route`)
+    if (route === undefined) return fail("mcp needs a route")
     if (
       handler ||
       input ||
@@ -730,72 +732,65 @@ function readDefinition(
       websocket
     )
       return fail(
-        `export "${name}": mcp cannot be used with handler, input, output, raw, status, events, cache, prerender, batch, live, jsonRpc or websocket: its tools answer`,
+        `mcp cannot be used with handler, input, output, raw, status, events, cache, prerender, batch, live, jsonRpc or websocket: its tools answer`,
       )
-    if (written !== undefined && written !== "POST") return fail(`export "${name}": mcp needs method "POST"`)
-    if (mcpMetadata && isDynamicRoute(route)) return fail(`export "${name}": ${metadataRouteError(route)}`)
+    if (written !== undefined && written !== "POST") return fail(`mcp needs method "POST"`)
+    if (mcpMetadata && isDynamicRoute(route)) return fail(metadataRouteError(route))
   }
   if (jsonRpc) {
-    if (route === undefined) return fail(`export "${name}": jsonRpc needs a route`)
+    if (route === undefined) return fail("jsonRpc needs a route")
     if (handler || input || output || raw || status !== undefined || events || cache || prerender || batch || live)
       return fail(
-        `export "${name}": jsonRpc cannot be used with handler, input, output, raw, status, events, cache, prerender, batch or live: its methods answer`,
+        `jsonRpc cannot be used with handler, input, output, raw, status, events, cache, prerender, batch or live: its methods answer`,
       )
-    if (!websocket && written !== undefined && written !== "POST")
-      return fail(`export "${name}": jsonRpc needs method "POST"`)
+    if (!websocket && written !== undefined && written !== "POST") return fail(`jsonRpc needs method "POST"`)
   }
   if (live) {
-    if (generator === false)
-      return fail(`export "${name}": live needs handler to be an async generator function (async function*)`)
-    if (written !== undefined && written !== "GET") return fail(`export "${name}": live needs method "GET"`)
+    if (generator === false) return fail(HAMUR_E2100.message)
+    if (written !== undefined && written !== "GET") return fail(`live needs method "GET"`)
     if (route !== undefined || raw || websocket || batch || cache || prerender || output || form)
       return fail(
-        `export "${name}": live cannot be used with route, raw, websocket, jsonRpc, batch, cache, prerender, output or form: a live handler answers its own stream`,
+        `live cannot be used with route, raw, websocket, jsonRpc, batch, cache, prerender, output or form: a live handler answers its own stream`,
       )
   }
   if (websocket) {
-    if (route === undefined) return fail(`export "${name}": websocket needs a route`)
+    if (route === undefined) return fail("websocket needs a route")
     if (input || output || events || raw || status !== undefined)
       return fail(
-        `export "${name}": websocket cannot be used with input, output, events, raw or status: a socket has hooks, not an answer`,
+        `websocket cannot be used with input, output, events, raw or status: a socket has hooks, not an answer`,
       )
-    if (handler)
-      return fail(`export "${name}": websocket cannot be used with handler: a socket has hooks, not an answer`)
-    if (written !== undefined && written !== "GET") return fail(`export "${name}": websocket needs method "GET"`)
+    if (handler) return fail("websocket cannot be used with handler: a socket has hooks, not an answer")
+    if (written !== undefined && written !== "GET") return fail(`websocket needs method "GET"`)
   }
   const method: RouteMethod = written ?? (websocket || live ? "GET" : "POST")
   if (route === undefined && method !== "GET" && method !== "POST")
-    return fail(`export "${name}": method ${q(method)} needs a route; without one a handler is called with GET or POST`)
-  if (method === "*" && !raw)
-    return fail(`export "${name}": method "*" needs raw: true; a typed handler has one method`)
-  if (raw && route === undefined) return fail(`export "${name}": raw needs a route`)
-  if (raw && output) return fail(`export "${name}": raw cannot be used with output: a raw answer is not read`)
-  if (raw && cache) return fail(`export "${name}": raw cannot be used with cache: a raw answer is not stored`)
-  if (route !== undefined && batch)
-    return fail(`export "${name}": route cannot be used with batch: a route answers one call`)
-  if (route === undefined && status !== undefined) return fail(`export "${name}": status needs route`)
-  if (route === undefined && events) return fail(`export "${name}": events needs route`)
-  if (events && output) return fail(`export "${name}": events cannot be used with output: a route has one success body`)
+    return fail(`method ${q(method)} needs a route; without one a handler is called with GET or POST`)
+  if (method === "*" && !raw) return fail(`method "*" needs raw: true; a typed handler has one method`)
+  if (raw && route === undefined) return fail("raw needs a route")
+  if (raw && output) return fail("raw cannot be used with output: a raw answer is not read")
+  if (raw && cache) return fail("raw cannot be used with cache: a raw answer is not stored")
+  if (route !== undefined && batch) return fail("route cannot be used with batch: a route answers one call")
+  if (route === undefined && status !== undefined) return fail("status needs route")
+  if (route === undefined && events) return fail("events needs route")
+  if (events && output) return fail("events cannot be used with output: a route has one success body")
   if (route !== undefined) {
     if (/(?:^|\/)\*\*\/*$/.test(route))
       return fail(
-        `export "${name}": route ${q(route)} has an unnamed catch-all; name it (${q(`${route.replace(/\/*$/, "")}:rest`)}) so input can hold it`,
+        `route ${q(route)} has an unnamed catch-all; name it (${q(`${route.replace(/\/*$/, "")}:rest`)}) so input can hold it`,
       )
     try {
       toServerRouteRecords({ route }, () => `route`)
     } catch (error) {
-      return fail(`export "${name}": ${(error as ScanError).text}`)
+      return fail((error as ScanError).text)
     }
   }
-  if (cache && method !== "GET") return fail(`export "${name}": cache needs method "GET"`)
-  if (batch && method !== "POST") return fail(`export "${name}": batch needs method "POST"`)
-  if (prerender && method !== "GET") return fail(`export "${name}": prerender needs method "GET"`)
+  if (cache && method !== "GET") return fail(`cache needs method "GET"`)
+  if (batch && method !== "POST") return fail(`batch needs method "POST"`)
+  if (prerender && method !== "GET") return fail(`prerender needs method "GET"`)
   if (authorize && (cache || prerender))
-    return fail(`export "${name}": authorize cannot be used with cache or prerender: a stored answer is not checked`)
+    return fail("authorize cannot be used with cache or prerender: a stored answer is not checked")
   if (middleware && (cache || prerender) && listsAccessToken(source, masked, middleware, jsxOf(shown)))
-    return fail(
-      `export "${name}": requireAccessToken cannot be used with cache or prerender: a stored answer is not checked`,
-    )
+    return fail(`requireAccessToken cannot be used with cache or prerender: a stored answer is not checked`)
   const wire: FunctionMethod = method === "GET" ? "GET" : "POST"
   return {
     export: name,
@@ -1137,7 +1132,8 @@ export function doorFiles(hamur: HamurContext): ServerFunctionFile[] {
 /** The action of `authorize` is one of the schema's. */
 function checkAction(hamur: HamurContext, { authorize, local, export: exported }: ServerFunctionExport, at: string) {
   if (!authorize) return
-  const fail = (message: string) => new ScanError("HAMUR_E1170", `export "${local ?? exported}": ${message}`, { at })
+  const fail = (problem: string) =>
+    new ScanError("HAMUR_E1170", diagnostic("HAMUR_E1170", { name: local ?? exported, problem }), { at })
   if (!hamur.authz) throw fail("authorize needs an authorization schema; write server/policies/schema.cedarschema")
   const { actions } = hamur.authz
   if (Object.hasOwn(actions, authorize.action)) return
@@ -1296,9 +1292,12 @@ export function unreachedWarning(hamur: HamurContext): string | undefined {
     .filter(({ handler }) => hamur.closedHandlers?.has(handler.id))
     .map(({ name }) => name)
   if (!names.length) return undefined
-  return names.length === 1
-    ? `${app.shown} exports ${names[0]}, which no client code reaches and which has no route: it has no endpoint`
-    : `${app.shown} exports ${names.join(", ")}, which no client code reaches and which have no route: they have no endpoint`
+  return diagnostic("HAMUR_W1186", {
+    file: app.shown,
+    names: names.join(", "),
+    verb: names.length === 1 ? "has" : "have",
+    pronoun: names.length === 1 ? "it" : "they",
+  })
 }
 
 /** What `#server` is on each side: stubs through each definition file on the client, lazy references on the server, so no definition runs before its first call. */

@@ -65,32 +65,50 @@ function checkCommon(
   taken: Array<{ name: string; module: string }>,
 ): void {
   if (typeof name !== "string" || !NAME.test(name))
-    throw new DiagnosticError("HAMUR_E1272", `hamur/kit: ${fn} name ${JSON.stringify(name)} must match ${NAME}`)
+    throw new DiagnosticError(
+      "HAMUR_E1272",
+      diagnostic("HAMUR_E1272", { fn, name: JSON.stringify(name), rule: `must match ${NAME}` }),
+    )
   const other = taken.find((entry) => entry.name === name)
   if (other)
     throw new DiagnosticError(
       "HAMUR_E1274",
-      `hamur/kit: ${fn} name ${JSON.stringify(name)} is already registered by ${other.module}`,
+      diagnostic("HAMUR_E1274", { fn, subject: `name ${JSON.stringify(name)}`, by: other.module }),
     )
   if (typeof title !== "string" || title === "")
-    throw new DiagnosticError("HAMUR_E1279", `hamur/kit: ${fn} ${JSON.stringify(name)} needs a title`)
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      diagnostic("HAMUR_E1279", { fn, subject: JSON.stringify(name), problem: "needs a title" }),
+    )
   const length = typeof icon === "string" ? [...icon].length : 0
   if (typeof icon !== "string" || !(SVG.test(icon) || (length >= 1 && length <= 2)))
     throw new DiagnosticError(
       "HAMUR_E1279",
-      `hamur/kit: ${fn} icon of ${JSON.stringify(name)} must be SVG markup or at most 2 characters`,
+      diagnostic("HAMUR_E1279", {
+        fn,
+        subject: `icon of ${JSON.stringify(name)}`,
+        problem: "must be SVG markup or at most 2 characters",
+      }),
     )
 }
 
 function resolveEntry(fn: string, name: string, entry: unknown, rootDir: string): string {
+  let reason = "it is not a non-empty string"
   if (typeof entry === "string" && entry !== "") {
     try {
       return Bun.resolveSync(entry, rootDir)
-    } catch {}
+    } catch (error) {
+      reason = error instanceof Error ? error.message : String(error)
+    }
   }
   throw new DiagnosticError(
     "HAMUR_E1277",
-    `hamur/kit: ${fn} entry ${JSON.stringify(entry)} of ${JSON.stringify(name)} cannot be resolved from ${rootDir}`,
+    diagnostic("HAMUR_E1277", {
+      fn,
+      subject: `entry ${JSON.stringify(entry)} of ${JSON.stringify(name)}`,
+      dir: rootDir,
+      reason,
+    }),
   )
 }
 
@@ -104,7 +122,11 @@ export function addDevtoolsTab(tab: { name: string; title: string; icon: Devtool
   const badView = () =>
     new DiagnosticError(
       "HAMUR_E1279",
-      `hamur/kit: addDevtoolsTab view of tab ${JSON.stringify(name)} must be { type: "iframe", src } or { type: "module", entry }`,
+      diagnostic("HAMUR_E1279", {
+        fn: "addDevtoolsTab",
+        subject: `view of tab ${JSON.stringify(name)}`,
+        problem: 'must be { type: "iframe", src } or { type: "module", entry }',
+      }),
     )
   let resolved: DevtoolsView
   if (view?.type === "iframe") {
@@ -152,20 +174,34 @@ export function extendDevtoolsRpc<A = unknown, R = unknown>(name: string, fn: (a
   const hamur = useHamur()
   const registry = kitState(hamur).devtools
   if (typeof name === "string" && RESERVED_DEV_PREFIXES.some((prefix) => name.startsWith(prefix)))
-    throw new DiagnosticError("HAMUR_E1273", `hamur/kit: extendDevtoolsRpc name ${JSON.stringify(name)} is reserved`)
+    throw new DiagnosticError(
+      "HAMUR_E1273",
+      diagnostic("HAMUR_E1273", { fn: "extendDevtoolsRpc", name: JSON.stringify(name), owner: "Hamur's dev prefixes" }),
+    )
   if (typeof name !== "string" || !DEV_EVENT_NAME.test(name))
     throw new DiagnosticError(
       "HAMUR_E1272",
-      `hamur/kit: extendDevtoolsRpc name ${JSON.stringify(name)} must be named "<module>:<function>"`,
+      diagnostic("HAMUR_E1272", {
+        fn: "extendDevtoolsRpc",
+        name: JSON.stringify(name),
+        rule: 'must be named "<module>:<function>"',
+      }),
     )
   const other = registry.rpc.get(name)
   if (other)
     throw new DiagnosticError(
       "HAMUR_E1274",
-      `hamur/kit: extendDevtoolsRpc name ${JSON.stringify(name)} is already registered by ${other.module}`,
+      diagnostic("HAMUR_E1274", { fn: "extendDevtoolsRpc", subject: `name ${JSON.stringify(name)}`, by: other.module }),
     )
   if (typeof fn !== "function")
-    throw new DiagnosticError("HAMUR_E1279", `hamur/kit: extendDevtoolsRpc ${JSON.stringify(name)} needs a function`)
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      diagnostic("HAMUR_E1279", {
+        fn: "extendDevtoolsRpc",
+        subject: JSON.stringify(name),
+        problem: "needs a function",
+      }),
+    )
   if (!hamur.options.dev) return
   registry.rpc.set(
     name,
@@ -318,26 +354,33 @@ export function setDevRuntimeConfig(path: string, value: unknown): Promise<void>
   if (keys[0] !== "public" || keys.length < 2 || keys.includes(""))
     throw new DiagnosticError(
       "HAMUR_E1279",
-      `hamur/kit: setDevRuntimeConfig path ${JSON.stringify(path)} must name a key of runtimeConfig.public, as "public.<key>"`,
+      diagnostic("HAMUR_E1279", {
+        fn: "setDevRuntimeConfig",
+        subject: `path ${JSON.stringify(path)}`,
+        problem: 'must name a key of runtimeConfig.public, as "public.<key>"',
+      }),
     )
   const unsafe = keys.find((key) => UNSAFE_KEYS.has(key))
   if (unsafe !== undefined)
     throw new DiagnosticError(
       "HAMUR_E1289",
-      `hamur/kit: setDevRuntimeConfig path ${JSON.stringify(path)} may not hold the key "${unsafe}"`,
+      diagnostic("HAMUR_E1289", { subject: `setDevRuntimeConfig path ${JSON.stringify(path)}`, key: unsafe }),
     )
   const json = devEventJson(value)
   if ("problem" in json)
     throw new DiagnosticError(
       "HAMUR_E1288",
-      `hamur/kit: setDevRuntimeConfig(${JSON.stringify(path)}): value is not JSON (${json.problem})`,
+      diagnostic("HAMUR_E1288", {
+        subject: `setDevRuntimeConfig(${JSON.stringify(path)}):`,
+        problem: `value is not JSON (${json.problem})`,
+      }),
     )
   const parsed: unknown = JSON.parse(json.json)
   const unsafeInValue = unsafeKey(parsed)
   if (unsafeInValue !== undefined)
     throw new DiagnosticError(
       "HAMUR_E1289",
-      `hamur/kit: setDevRuntimeConfig(${JSON.stringify(path)}): value may not hold the key "${unsafeInValue}"`,
+      diagnostic("HAMUR_E1289", { subject: `setDevRuntimeConfig(${JSON.stringify(path)}): value`, key: unsafeInValue }),
     )
   if (!bridge) throw new DiagnosticError("HAMUR_E1271", diagnostic("HAMUR_E1271", { function: "setDevRuntimeConfig" }))
   return bridge.patchPublic(keys.slice(1), parsed)
