@@ -3,7 +3,7 @@ import { appGlobal, nearestRoot, nodePath } from "../../shared/app-id.ts"
 import { loadChunk } from "../chunk.ts"
 import { localRoutes } from "../client-loader.ts"
 import { hasRedirectRule, type ClientPaths } from "../client-paths.ts"
-import { hasLoaders, isPrerenderedData, payloadURL, type DataResult } from "../data.ts"
+import { hasLoaders, isPrerenderedData, type DataResult } from "../data.ts"
 import { toPageError } from "../error.ts"
 import { linkOption } from "../link.ts"
 import { withBase } from "../location.ts"
@@ -263,7 +263,6 @@ export function createPrefetch(context: PrefetchState) {
 /** What a page prefetch reads of `createNavigator`'s closure: the navigator state, which takes `visibleFiles` back. */
 export interface PagePrefetchContext {
   readonly origin: string
-  readonly baseURL: string
   readonly paths: ClientPaths
   readonly fixedParams: NavigatorOptions["fixedParams"]
   readonly layouts: LayoutMap
@@ -286,6 +285,7 @@ export interface PagePrefetchContext {
   loadModules(chain: LazyRoute[], retry?: boolean): Promise<PageModule[]>
   readonly readPayloadList: NavigateState["readPayloadList"]
   readonly payloadSource: NavigateState["payloadSource"]
+  readonly staticSource: NavigateState["staticSource"]
   readonly readFile: NavigateState["readFile"]
   readonly keptRoutes: NavigateState["keptRoutes"]
   readonly loadSource: NavigateState["loadSource"]
@@ -302,7 +302,6 @@ export interface PagePrefetchContext {
 export function createPagePrefetch(parent: PagePrefetchContext) {
   const {
     origin,
-    baseURL,
     paths,
     fixedParams,
     layouts,
@@ -322,6 +321,7 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
     loadModules,
     readPayloadList,
     payloadSource,
+    staticSource,
     readFile,
     keptRoutes,
     loadSource,
@@ -373,12 +373,10 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
     const reading = data || (visible && state.visibleFiles < VISIBLE_DATA_LIMIT)
     const listing = reading && state.listed === undefined && readPayloadList() !== undefined
     if (listing) loadModules(match.chain, false).catch(noop)
-    const source = !reading
-      ? undefined
-      : isPrerenderedData()
-        ? payloadURL(baseURL, match.path)
-        : payloadSource(url, match)
-    let payloadPath = source instanceof Promise ? await source : source
+    const source = !reading ? undefined : isPrerenderedData() ? staticSource(match.path) : payloadSource(url, match)
+    const found = source instanceof Promise ? await source : source
+    let payloadPath = typeof found === "object" ? undefined : found
+    if (typeof found === "object") held = Promise.resolve(found)
     if (payloadPath !== undefined && visible && !heldPayloads.has(payloadPath)) {
       if (state.visibleFiles < VISIBLE_DATA_LIMIT) state.visibleFiles++
       else payloadPath = undefined

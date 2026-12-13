@@ -13,19 +13,50 @@ import { assetsPath, publicPath } from "./shared.ts"
 /** Route data this large or larger that two or more payload files hold is written once, as a payload part. */
 export const PART_MIN_BYTES = 1024
 
-/** A navigation reads payload files where a server can answer instead: a build, not `hamur dev`, with `ssr` on and a runtime other than `static`. */
+/** A navigation reads payload files, and the build writes `_payloads.json`: a build, not `hamur dev`, with `ssr` on. */
 export function readsPayloadFiles(options: HamurContext["options"]): boolean {
-  return !options.dev && options.ssr === true && runtimeName(options.preset) !== "static"
+  return !options.dev && options.ssr === true
 }
 
-/** Writes `_payloads.json` at the root of the public output where a navigation reads payload files; `written` holds the app paths the prerender wrote one for. */
-export async function writePayloadList(hamur: HamurContext, written: Iterable<string>): Promise<void> {
+/**
+ * Writes `_payloads.json` at the root of the public output where a navigation reads payload files; `written` holds the payload
+ * keys the prerender wrote a file for and `empty` those whose file holds nothing. The static preset reads a file for every URL, so
+ * its `paths` is empty.
+ */
+export async function writePayloadList(
+  hamur: HamurContext,
+  written: Iterable<string>,
+  empty: Iterable<string> = [],
+): Promise<void> {
   if (!readsPayloadFiles(hamur.options)) return
+  const listed = payloadListPaths(hamur.routeRules, written, empty)
   const list = {
     buildId: hamur.buildId ?? (await buildIdOf(hamur.manifest)),
-    paths: payloadListPaths(hamur.routeRules, written),
+    paths: runtimeName(hamur.options.preset) === "static" ? [] : listed.paths,
+    ...(listed.empty.length ? { empty: listed.empty } : {}),
   }
   await Bun.write(join(hamur.options.outputDir, "public", "_payloads.json"), `${JSON.stringify(list)}\n`)
+}
+
+const NOTHING_KEYS = new Set(["route", "data", "state", "modules", "buildId"])
+
+const emptyRecord = (value: unknown) =>
+  typeof value === "object" && value !== null && !Array.isArray(value) && Object.keys(value).length === 0
+
+/**
+ * Whether the payload file `text` holds nothing the client reads: only the keys `route`, `data`, `state`, `modules` and `buildId`,
+ * with `data` and `state` empty. Any other key, a later one too, makes it hold something.
+ */
+export function holdsNothing(text: string): boolean {
+  let file: unknown
+  try {
+    file = parse(text, undefined, KEEP_PAYLOAD_TYPES)
+  } catch {
+    return false
+  }
+  if (typeof file !== "object" || file === null) return false
+  const { data, state } = file as Record<string, unknown>
+  return Object.keys(file).every((key) => NOTHING_KEYS.has(key)) && emptyRecord(data) && emptyRecord(state)
 }
 
 type PayloadFile = Record<string, unknown> & { data?: Record<string, unknown>; islands?: unknown }

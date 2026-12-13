@@ -4,10 +4,11 @@ import { narrowSearch } from "../../shared/payload-key.ts"
 import { runtimeConfigOf } from "../app.ts"
 import { peekChunk } from "../chunk.ts"
 import { chainData } from "../client-loader.ts"
-import { hasPayloadFile, type ClientPaths } from "../client-paths.ts"
+import { hasPayloadFile, isEmptyPayload, type ClientPaths } from "../client-paths.ts"
 import {
   createPartReader,
   depsOf,
+  EMPTY_PAYLOAD,
   fetchData,
   fetchPayload,
   fetchPayloadList,
@@ -16,6 +17,7 @@ import {
   payloadURL,
   type DataResult,
   type PartReader,
+  type PayloadList,
 } from "../data.ts"
 import type { ClientFeatures } from "../features.ts"
 import { fetchDependency } from "../fetch-dependency.ts"
@@ -112,6 +114,9 @@ export function underRuns(entry: LoaderCacheEntry, above: readonly number[] | un
     entry.parents.every((id, at) => id === above[at])
   )
 }
+
+/** Where a navigation takes a page's data from: its payload file's URL, or `EMPTY_PAYLOAD` for a key the payload list names empty. */
+export type PayloadSource = string | DataResult
 
 /** A payload file's `fetch` rejected with a `TypeError`; its URL is always valid, so it is the network. */
 const networkFailure = (error: unknown) => error instanceof TypeError
@@ -268,9 +273,8 @@ export function createPayload(context: PayloadState) {
     })
   }
 
-  /** What a data load is cached under: the payload file, or the page, the query its `load` files depend on and the routes that load. */
+  /** What a data load is cached under: the page, the query its `load` files depend on and the routes that load. */
   async function loadSource(loaders: LazyRoute[], path: string, search: string): Promise<string> {
-    if (isPrerenderedData()) return payloadURL(baseURL, path)
     // a prefetch runs before the target names its layout, so its answer lacks the layout load the navigation needs
     return sourceKey(loaders, path, await requestSearch(loaders, search))
   }
@@ -285,13 +289,25 @@ export function createPayload(context: PayloadState) {
       fetcher,
       subresource?.(publicPath).crossOrigin === "use-credentials" ? "include" : undefined,
     ))(hash, priority)
-  let payloadList: Promise<Set<string>> | undefined
+  let payloadList: Promise<PayloadList> | undefined
   /** `_payloads.json`, asked for once per document where the build writes it. */
-  const readPayloadList = (): Promise<Set<string>> | undefined =>
-    paths.payloads && !isPrerenderedData()
+  const readPayloadList = (): Promise<PayloadList> | undefined =>
+    paths.payloads
       ? (payloadList ??= fetchPayloadList(payloadListURL(baseURL), fetcher).then((found) => (state.listed = found)))
       : undefined
   if (dom && paths.payloads) whenAppReady(app, () => void readPayloadList())
+
+  /** What `pick` makes of the payload list, waiting for it while it is on its way; `undefined` where the build writes none. */
+  function withList<T>(pick: (list: PayloadList | undefined) => T): T | Promise<T> {
+    if (state.listed) return pick(state.listed)
+    const list = readPayloadList()
+    return list ? list.then(pick) : pick(undefined)
+  }
+
+  /** The payload file a static build's page at `path` is read from, or `EMPTY_PAYLOAD` when the payload list names its key empty. */
+  function staticSource(path: string): PayloadSource | Promise<PayloadSource> {
+    return withList((list) => (list && isEmptyPayload(path, list.empty) ? EMPTY_PAYLOAD : payloadURL(baseURL, path)))
+  }
 
   /**
    * Whether route middleware applies to `chain`, which sees the whole query: a module's global middleware or a page's
@@ -340,10 +356,11 @@ export function createPayload(context: PayloadState) {
   }
 
   /**
-   * The payload file a server preset's page at `url` is read from instead of running its `load`; none without a payload key or in
-   * preview mode. A promise only while `_payloads.json` or, for a URL with a query, the page's module is on its way.
+   * The payload file a server preset's page at `url` is read from instead of running its `load`, or `EMPTY_PAYLOAD` when the payload
+   * list names its key empty; none without a payload key or in preview mode. A promise only while `_payloads.json` or, for a URL with
+   * a query, the page's module is on its way.
    */
-  function payloadSource(url: URL, match: TableMatch): string | undefined | Promise<string | undefined> {
+  function payloadSource(url: URL, match: TableMatch): PayloadSource | undefined | Promise<PayloadSource | undefined> {
     if (isPrerenderedData() || isPreviewMode(app)) return undefined
     const whole = middlewareApplies(match.chain)
     if (whole === undefined && url.search)
@@ -357,10 +374,12 @@ export function createPayload(context: PayloadState) {
     const query = payloadQuery(url.search, match.chain, whole === true)
     if (query === undefined) return undefined
     const { path } = match
-    if (hasPayloadFile(path, paths, state.listed, query)) return payloadURL(baseURL, path, query)
-    const list = state.listed ? undefined : readPayloadList()
-    return list?.then((found) =>
-      hasPayloadFile(path, paths, found, query) ? payloadURL(baseURL, path, query) : undefined,
+    return withList((list) =>
+      !query && list && isEmptyPayload(path, list.empty)
+        ? EMPTY_PAYLOAD
+        : hasPayloadFile(path, paths, list?.paths, query)
+          ? payloadURL(baseURL, path, query)
+          : undefined,
     )
   }
 
@@ -651,7 +670,7 @@ export function createPayload(context: PayloadState) {
     const file = otherFile(url, match.chain) ? payloadSource(url, match) : undefined
     if (file instanceof Promise) return false
     if (loaders.some((record) => marks.has(record.name) || dirty.has(record.name))) return false
-    if (file !== undefined && heldPayloads.ready(file)) return true
+    if (typeof file === "string" && heldPayloads.ready(file)) return true
     const held = (state.shownPayload.data ?? {}) as Record<string, unknown>
     const kept = new Set<string>()
     let aboveRuns = false
@@ -716,6 +735,7 @@ export function createPayload(context: PayloadState) {
     primesAsync,
     otherFile,
     payloadSource,
+    staticSource,
     readFile,
     heldPayloads,
     loaderCache,

@@ -1,5 +1,6 @@
 import { queryFolder } from "../shared/payload-key.ts"
 import { parse } from "../shared/serialize.ts"
+import { noteBuild } from "./app-update.ts"
 import type { RedirectFlags } from "./redirect.ts"
 import type { LazyRoute } from "./routes.ts"
 import { urlReadsOf, type UrlReads } from "./url-reads.ts"
@@ -121,19 +122,44 @@ export function payloadListURL(baseURL: string): string {
   return `${baseURL.replace(/\/*$/, "/")}_payloads.json${buildQuery()}`
 }
 
-/** The paths of `_payloads.json`; empty for a failed answer, one that is not JSON, or one of another build. Never rejects. */
+/** What `_payloads.json` names: the keys a navigation reads from their file, and the keys whose file holds nothing. */
+export interface PayloadList {
+  paths: Set<string>
+  empty: Set<string>
+}
+
+/** The answer of a payload key the list names empty, which a navigation takes without reading its file. */
+export const EMPTY_PAYLOAD: Extract<DataResult, { type: "data" }> = Object.freeze({
+  type: "data" as const,
+  data: Object.freeze({}),
+  state: Object.freeze({}),
+  async: Object.freeze({}),
+})
+
+const strings = (value: unknown): Set<string> =>
+  new Set(Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [])
+
+/**
+ * The paths and empty keys of `_payloads.json`; both empty for a failed answer, one that is not JSON, or one of another
+ * build, whose build id starts a version check. Never rejects.
+ */
 export async function fetchPayloadList(
   url: string,
   fetcher: Fetcher = (input, init) => globalThis.fetch(input, init),
-): Promise<Set<string>> {
+): Promise<PayloadList> {
+  const none = (): PayloadList => ({ paths: new Set(), empty: new Set() })
   try {
     const response = await fetcher(url, { headers: { accept: "application/json", ...deploymentHeaders() } })
-    if (!response.ok) return new Set()
-    const body = (await response.json()) as { buildId?: unknown; paths?: unknown }
-    if (body?.buildId !== buildId || !Array.isArray(body.paths)) return new Set()
-    return new Set(body.paths.filter((path): path is string => typeof path === "string"))
+    if (!response.ok) return none()
+    const body = (await response.json()) as { buildId?: unknown; paths?: unknown; empty?: unknown }
+    if (body?.buildId !== buildId) {
+      if (typeof body?.buildId === "string") noteBuild(body.buildId)
+      return none()
+    }
+    if (!Array.isArray(body.paths)) return none()
+    return { paths: strings(body.paths), empty: strings(body.empty) }
   } catch {
-    return new Set()
+    return none()
   }
 }
 

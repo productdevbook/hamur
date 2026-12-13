@@ -6,13 +6,14 @@ import {
   BUILD_HEADER,
   buildHeaders,
   createAppUpdate,
+  noteBuild,
   noteBuildHeader,
   reloadsOnNavigate,
   VISIBLE_CHECK_AGE,
   type AppUpdateEnvironment,
   type AppUpdateStartOptions,
 } from "./app-update.ts"
-import { setBuildId } from "./data.ts"
+import { fetchPayloadList, setBuildId } from "./data.ts"
 import type { AppHooks } from "./hooks.ts"
 
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
@@ -192,6 +193,38 @@ test("an answer with another x-hamur-build starts one check per value; the tab's
   answered("third")
   await tick()
   expect(run.urls.length).toBe(2)
+})
+
+test("noteBuild starts one check per build id that is not the tab's", async () => {
+  const run = setup(() => Response.json({ buildId: "old", time: 1 }))
+  run.start()
+  noteBuild("old")
+  await tick()
+  expect(run.urls.length).toBe(0)
+  noteBuild("other")
+  noteBuild("other")
+  await tick()
+  expect(run.urls.length).toBe(1)
+})
+
+test("a payload list of another build starts one version check, once per build id", async () => {
+  const run = setup()
+  run.start()
+  setBuildId("old")
+  try {
+    const list = (buildId: string) =>
+      fetchPayloadList("/base/_payloads.json?_b=old", async () => Response.json({ buildId, paths: [], empty: ["/"] }))
+    expect((await list("old")).empty).toEqual(new Set(["/"]))
+    await tick()
+    expect(run.urls.length).toBe(0)
+    expect((await list("new")).empty).toEqual(new Set())
+    await list("new")
+    await tick()
+    expect(run.urls.map(({ url }) => url)).toEqual(["/base/_version.json"])
+    expect(run.store.get().available).toBe(true)
+  } finally {
+    setBuildId(undefined)
+  }
 })
 
 test("a hint starts a check even with pollInterval false", async () => {

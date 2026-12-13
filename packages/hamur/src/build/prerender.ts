@@ -52,7 +52,7 @@ import {
   type StoredPage,
 } from "./prerender-cache.ts"
 import { mapStack } from "./stack.ts"
-import { payloadOpen, readsPayloadFiles, writePayloadParts } from "./payload-files.ts"
+import { holdsNothing, payloadOpen, readsPayloadFiles, writePayloadParts } from "./payload-files.ts"
 import {
   answerText,
   inProcessServer,
@@ -116,6 +116,8 @@ export interface PrerenderResult {
   isr: string[]
   /** App paths the prerender wrote a payload file for. */
   payloads: string[]
+  /** The payload keys of `payloads` whose file holds nothing the client reads and whose page renders no route with a loader. */
+  empty: string[]
   failed: PrerenderRun["failed"]
   exists: PrerenderRun["exists"]
 }
@@ -641,7 +643,7 @@ async function entrySeeds(
   const fixed: FixedParamsTable = {}
   const keys = new Map<string, string>()
   const queries = new Map<string, Set<string>>()
-  const reads = readsPayloadFiles(options)
+  const reads = readsPayloadFiles(options) && runtimeName(options.preset) !== "static"
   for (const route of records.filter((record) => record.entries)) {
     const sets = await setsOf(route)
     const paths = sets.map(({ params }) =>
@@ -987,7 +989,7 @@ async function prerenderRoutes(
     const skipped = reportUnseen(new Set())
     summarize([])
     if (problems.length) throw new Error(problems.join("\n"))
-    return { routes: [], pages: [], skipped, isr: [], payloads: [], failed: [], exists: async () => false }
+    return { routes: [], pages: [], skipped, isr: [], payloads: [], empty: [], failed: [], exists: async () => false }
   }
 
   if (options.prerender.conflict !== "ignore" && !checkOnly) {
@@ -1094,6 +1096,25 @@ async function prerenderRoutes(
   }
 
   const nameOf = (file: string) => fileName(file).replace(/^\/+/, "")
+
+  const routeByName = new Map(flatten(hamur.routes).map((route) => [route.name, route]))
+  const loads = (route: RouteRecord): boolean =>
+    route.hasLoader === true ||
+    route.sharedLoader === true ||
+    route.searchKeys !== undefined ||
+    Object.values(route.slots ?? {}).some((slot) => flatten([...slot.routes, ...slot.intercepts]).some(loads))
+  /** Whether the page of the payload key `key` renders a route with a loader: of its chain, of a layout or of a slot; a key with a query does. */
+  function rendersLoader(key: string): boolean {
+    if (layoutLoaders || key.includes("?")) return true
+    const chain = table.match(key)?.chain
+    return (
+      !chain ||
+      chain.some((entry) => {
+        const route = routeByName.get(entry.name)
+        return !route || loads(route)
+      })
+    )
+  }
 
   /** Writes a prerendered file; a file the app's `public/` already has stays. Returns whether it was written. */
   async function write(
@@ -1895,6 +1916,10 @@ async function prerenderRoutes(
     }
   }
   if (!checkOnly) await writePayloadParts(hamur, payloadFiles.values(), payloadDocuments)
+  const empty: string[] = []
+  if (!checkOnly)
+    for (const [key, name] of payloadFiles)
+      if (!rendersLoader(key) && holdsNothing(await Bun.file(join(publicDir, name)).text())) empty.push(key)
   if (options.prerender.cache && !checkOnly)
     log.info(`Prerender: ${written.length - reused} rendered, ${reused} reused`)
   const exists = async (path: string): Promise<boolean> => {
@@ -1912,6 +1937,7 @@ async function prerenderRoutes(
     skipped,
     isr: isrPaths.toSorted(),
     payloads: [...payloadFiles.keys()].sort(),
+    empty: empty.sort(),
     failed: failedAnswers.toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
     exists,
   }
