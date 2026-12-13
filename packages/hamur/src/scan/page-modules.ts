@@ -2,7 +2,7 @@ import { relative } from "node:path"
 import { formatPosition } from "../config/errors.ts"
 import { suggest } from "../shared/suggest.ts"
 import { buildLogger } from "../log/index.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import type { RouteRecord } from "./types.ts"
 import { blockingOf, dynamicParamsOf, ScanError, searchKeysOf } from "./pages.ts"
 import { slashPath } from "../shared/slash-path.ts"
@@ -33,7 +33,7 @@ export function oldFileError(rel: string, shown: (rel: string) => string): ScanE
   if (!old) return undefined
   const load = shown(`${old[1]}.load${LOAD_EXTENSIONS.includes(old[3]!) ? old[3] : ".ts"}`)
   if (old[2] === "server")
-    return new ScanError("HAMUR_E1067", `app/ holds no server code; put it in a handler and call it from ${load}`, {
+    return new ScanError("HAMUR_E1067", diagnostic("HAMUR_E1067", { load }), {
       at: shown(rel),
     })
   if (old[2] === "client")
@@ -42,21 +42,20 @@ export function oldFileError(rel: string, shown: (rel: string) => string): ScanE
       `a page has no client file; read browser-only data with useAsyncData(key, handler, { server: false })`,
       { at: shown(rel) },
     )
-  return new ScanError("HAMUR_E1069", `rename it ${load}`, { at: shown(rel) })
+  return new ScanError("HAMUR_E1069", diagnostic("HAMUR_E1069", { load }), { at: shown(rel) })
 }
 
 /** The `x.load.ts` beside the page whose base name is `base`; two fail. */
 export function loadFileOf(base: string, files: ReadonlySet<string>): string | undefined {
   const found = LOAD_SUFFIXES.map((suffix) => `${base}${suffix}`).filter((file) => files.has(file))
-  if (found.length > 1) throw new ScanError("HAMUR_E1070", `Two load files for page ${base}: ${found.join(" and ")}`)
+  if (found.length > 1)
+    throw new ScanError("HAMUR_E1070", diagnostic("HAMUR_E1070", { base, found: found.join(" and ") }))
   return found[0]
 }
 
 /** The build error of an `x.load.ts` that no page claims. */
 export function orphanError(rel: string, shown: string): ScanError | undefined {
-  return isLoadFile(rel)
-    ? new ScanError("HAMUR_E1071", `Load file ${shown} has no page with the same base name`)
-    : undefined
+  return isLoadFile(rel) ? new ScanError("HAMUR_E1071", diagnostic("HAMUR_E1071", { shown })) : undefined
 }
 
 const shownOf = (file: string, rootDir: string | undefined) => slashPath(rootDir ? relative(rootDir, file) : file)
@@ -103,20 +102,16 @@ export async function loadFields(
   const exports = transpiler.scan(source).exports
   const shown = shownOf(file, rootDir)
   for (const warning of unknownLoadExports(source, exports, shown)) buildLogger("hamur").warn(warning)
-  if (exports.includes("generateStaticParams"))
-    throw new ScanError("HAMUR_E1072", `${shown} exports generateStaticParams; Hamur reads entries`)
+  if (exports.includes("generateStaticParams")) throw new ScanError("HAMUR_E1072", diagnostic("HAMUR_E1072", { shown }))
   const entries = exports.includes("entries")
   if (exports.includes("dynamicParams") && !entries)
-    throw new ScanError("HAMUR_E1073", `${shown} exports dynamicParams without entries`)
+    throw new ScanError("HAMUR_E1073", diagnostic("HAMUR_E1073", { shown }))
   const fixedParams = dynamicParamsOf(source, exports, shown) === false
   const blocking = blockingOf(source, exports, shown)
   if (blocking === false && exports.includes("headers"))
-    throw new ScanError(
-      "HAMUR_E1074",
-      `${shown} exports headers and blocking = false; the answer's headers are sent before such a load's data exists`,
-    )
+    throw new ScanError("HAMUR_E1074", diagnostic("HAMUR_E1074", { shown }))
   if (!exports.includes("load") && !exports.includes("head")) {
-    if (!entries) throw new ScanError("HAMUR_E1075", `${shown} exports no load, head or entries`)
+    if (!entries) throw new ScanError("HAMUR_E1075", diagnostic("HAMUR_E1075", { shown }))
     return { loader: file, entries: true, ...(fixedParams ? { fixedParams: true as const } : {}) }
   }
   const action = ["action", "actions"].find((name) => exports.includes(name))

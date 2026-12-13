@@ -14,6 +14,7 @@ import {
   type ImportBinding,
   type ImportStatement,
 } from "./source-scan.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 /** What the code calls a handler's definition. */
 export const DEFINE = "defineHandler"
@@ -243,11 +244,7 @@ function moduleOf(reader: DoorReader, file: string): ParsedModule {
 function resolveFrom(reader: DoorReader, importer: string, specifier: string): string {
   const shown = reader.shown(importer)
   if (!specifier.startsWith("."))
-    throw new ScanError(
-      "HAMUR_E1148",
-      `export from ${q(specifier)}: the door follows relative paths and #server/<name>; a package joins with addServer`,
-      { at: shown },
-    )
+    throw new ScanError("HAMUR_E1148", diagnostic("HAMUR_E1148", { specifier: q(specifier) }), { at: shown })
   const base = join(dirname(importer), specifier)
   let folders = searched.get(reader)
   if (!folders) searched.set(reader, (folders = new Set()))
@@ -261,7 +258,7 @@ function foreignEntry(reader: DoorReader, importer: string, specifier: string, n
   const entries = reader.foreign(specifier)
   const shown = reader.shown(importer)
   if (!entries)
-    throw new ScanError("HAMUR_E1150", `export from ${q(specifier)}: no such layer or module`, { at: shown })
+    throw new ScanError("HAMUR_E1150", diagnostic("HAMUR_E1150", { specifier: q(specifier) }), { at: shown })
   const found = entries.find((entry) => entry.name === name)
   if (!found)
     throw new ScanError("HAMUR_E1151", `export ${q(name)} from ${q(specifier)}: that door does not export it`, {
@@ -416,7 +413,7 @@ function names(reader: DoorReader, file: string, seen: Set<string>): Map<string,
     if (FOREIGN.test(specifier)) {
       const entries = reader.foreign(specifier)
       if (!entries)
-        throw new ScanError("HAMUR_E1150", `export from ${q(specifier)}: no such layer or module`, { at: shown })
+        throw new ScanError("HAMUR_E1150", diagnostic("HAMUR_E1150", { specifier: q(specifier) }), { at: shown })
       items = new Map(entries.map((entry) => [entry.name, entry]))
     } else items = names(reader, resolveFrom(reader, file, specifier), seen)
     for (const [name, definition] of items) {

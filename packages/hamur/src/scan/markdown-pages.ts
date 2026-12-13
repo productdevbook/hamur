@@ -3,6 +3,7 @@ import { splitFrontmatter } from "../markdown/frontmatter.ts"
 import type { RouteRecord } from "./types.ts"
 import type { Adapter } from "../adapter/types.ts"
 import { ScanError } from "./pages.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export const MARKDOWN_EXTENSION = ".md"
 
@@ -22,7 +23,7 @@ const kindOf = (value: unknown) => (value === null ? "null" : Array.isArray(valu
 export function markdownPageMeta(frontmatter: Record<string, unknown>, shown: string): Record<string, unknown> {
   const { layout, meta = {} } = frontmatter
   if (meta === null || typeof meta !== "object" || Array.isArray(meta))
-    throw new ScanError("HAMUR_E1114", `frontmatter meta must be a mapping (got ${kindOf(meta)})`, { at: shown })
+    throw new ScanError("HAMUR_E1114", diagnostic("HAMUR_E1114", { kind: kindOf(meta) }), { at: shown })
   const head = (meta as { head?: unknown }).head
   if (typeof head === "object" && head !== null) {
     const { title, meta: tags } = head as { title?: unknown; meta?: unknown }
@@ -134,7 +135,7 @@ export function checkMarkdownPages(
 ): void {
   if (adapter.markdownComponent) return
   if (records(routes).some((route) => isMarkdownPage(route.file)))
-    throw new ScanError("HAMUR_E1116", `Markdown pages need an adapter with markdownComponent; ${label} has none`)
+    throw new ScanError("HAMUR_E1116", diagnostic("HAMUR_E1116", { label }))
 }
 
 /** An MDX page needs the adapter's `mdx`. */

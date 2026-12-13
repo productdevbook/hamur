@@ -6,6 +6,7 @@ import { NO_IGNORE, type Ignore } from "./ignore.ts"
 import { exportedNames, misplacedExport, misplacedExportError, ScanError } from "./pages.ts"
 import { pageSourceOf } from "./markdown-pages.ts"
 import { slashPath } from "../shared/slash-path.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const IGNORED_FILE = /\.(test|spec)\.[^/]+$|\.d\.ts$/
 const LOADER_FILE = /^(.+)\.load\.(?:ts|mts|js|mjs)$/
@@ -63,17 +64,20 @@ export async function scanLayouts({
       throw misplacedExportError(shown, shown.slice(0, -extension.length), misplaced)
     }
     const existing = layouts.get(name)
-    if (existing) throw new ScanError("HAMUR_E1086", `Two layouts named "${name}": ${existing.file} and ${file}`)
+    if (existing)
+      throw new ScanError("HAMUR_E1086", diagnostic("HAMUR_E1086", { name, first: existing.file, second: file }))
     layouts.set(name, { name, file })
   }
   for (const { name, file } of loaders) {
     const layout = layouts.get(name)
-    if (!layout)
-      throw new ScanError("HAMUR_E1087", `Load file ${shownFile(file)} has no layout with the same base name`)
+    if (!layout) throw new ScanError("HAMUR_E1087", diagnostic("HAMUR_E1087", { file: shownFile(file) }))
     if (layout.loader)
-      throw new ScanError("HAMUR_E1088", `Two loaders for layout ${layout.file}: ${layout.loader} and ${file}`)
+      throw new ScanError(
+        "HAMUR_E1088",
+        diagnostic("HAMUR_E1088", { layout: layout.file, first: layout.loader, second: file }),
+      )
     const { searchKeys, hasLoader, blocking } = await loadFields(file, rootDir)
-    if (!hasLoader) throw new ScanError("HAMUR_E1089", `${shownFile(file)} exports no load or head`)
+    if (!hasLoader) throw new ScanError("HAMUR_E1089", diagnostic("HAMUR_E1089", { file: shownFile(file) }))
     layout.loader = file
     layout.sharedLoader = true
     if (searchKeys) layout.searchKeys = searchKeys

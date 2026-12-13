@@ -4,6 +4,7 @@ import { transpiledScripts } from "./page-meta.ts"
 import { ScanError } from "./pages.ts"
 import type { Layout, RouteRecord, ToolEntry } from "./types.ts"
 import { slashPath } from "../shared/slash-path.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const TOOLNAME = /\btoolname\s*=\s*(?:"([^"\n]*)"|'([^'\n]*)'|\{\s*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`$\n]*)`)\s*\})/g
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|vue|svelte)$/
@@ -124,7 +125,12 @@ export function checkFormTools({ rootDir, routes, layouts, appRoot, tools }: For
       if (earlier && shown(earlier) !== shown(occurrence))
         throw new ScanError(
           "HAMUR_E1122",
-          `Two forms with toolname "${occurrence.name}" on ${route.path}: ${shown(earlier)} and ${shown(occurrence)}`,
+          diagnostic("HAMUR_E1122", {
+            name: occurrence.name,
+            route: route.path,
+            first: shown(earlier),
+            second: shown(occurrence),
+          }),
         )
       first.set(occurrence.name, occurrence)
     }
