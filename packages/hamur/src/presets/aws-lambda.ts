@@ -1,5 +1,8 @@
 import { Readable } from "node:stream"
 import { pipeline } from "node:stream/promises"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2152 } from "../shared/diagnostics/server/HAMUR_E2152.ts"
+import { HAMUR_E2153 } from "../shared/diagnostics/server/HAMUR_E2153.ts"
 import type { AppHandler } from "./bun.ts"
 import { isText, platformCalls } from "./lambda-shared.ts"
 
@@ -65,9 +68,10 @@ const NO_BODY = new Set(["GET", "HEAD"])
 export function eventVersion(event: LambdaEvent): EventVersion {
   if (event.version === "2.0" || event.requestContext?.http) return "2.0"
   if (event.httpMethod !== undefined) return "1.0"
-  throw new Error(
-    "Unsupported Lambda event: expected an API Gateway REST (v1), API Gateway HTTP API (v2) or Function URL event",
-  )
+  throw new DiagnosticError(HAMUR_E2152, {
+    event: "Lambda event",
+    expected: "an API Gateway REST (v1), API Gateway HTTP API (v2) or Function URL event",
+  })
 }
 
 function requestHeaders(event: LambdaEvent, version: EventVersion): Headers {
@@ -144,8 +148,7 @@ export async function fromResponse(response: Response, version: EventVersion): P
 
 function streamed(handler: AppHandler) {
   const lambda = (globalThis as { awslambda?: AwsLambdaGlobal }).awslambda
-  if (!lambda)
-    throw new Error("awsLambda.streaming needs the awslambda global of Lambda's Node.js runtime, which is not present")
+  if (!lambda) throw new DiagnosticError(HAMUR_E2153, {})
   return lambda.streamifyResponse(async (event: LambdaEvent, responseStream: NodeJS.WritableStream) => {
     const { request, address } = toRequest(event)
     const call = platformCalls(handler, request, address)

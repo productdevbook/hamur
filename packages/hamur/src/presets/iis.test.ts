@@ -160,11 +160,11 @@ describe("merge with the app's web.config", () => {
       "web.config is not well-formed XML: </configuration> does not close <system.webServer> at offset 33",
     )
     expect(() => mergeWebConfig("<settings />", "iis-node")).toThrow(
-      "web.config has <settings> as its root element; expected <configuration>",
+      "HAMUR_E2142 web.config has <settings> as its root element; expected <configuration>",
     )
     expect(() =>
       mergeWebConfig("<configuration><system.webServer /><system.webServer /></configuration>", "iis-node"),
-    ).toThrow("web.config has 2 <system.webServer> elements in <configuration>; merge them into one")
+    ).toThrow("HAMUR_E2168 web.config has 2 <system.webServer> elements in <configuration>; merge them into one")
     expect(() => mergeWebConfig("<configuration>", "iis-node")).toThrow(
       "web.config is not well-formed XML: <configuration> is not closed",
     )

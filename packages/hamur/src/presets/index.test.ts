@@ -213,7 +213,7 @@ describe("selectPreset", () => {
       "bun-compile",
     ])
     expect(() => getPreset("nope")).toThrow(
-      'Unknown preset "nope". Known: bun, node, static, vercel, vercel-static, netlify, netlify-static, netlify-edge, cloudflare, cloudflare-pages, cloudflare-pages-static, cloudflare-static, standard, node-middleware, aws-lambda, lambda-edge, aws-amplify, azure-swa, azure-functions, edgeone-pages, zeabur, zeabur-static, stormkit, zephyr, firebase-app-hosting, iis-node, iis-handler, github-pages, gitlab-pages, bun-compile, render, koyeb, heroku, cleavr, flightcontrol, upsun, zerops, alwaysdata, digitalocean, cloud-run',
+      'HAMUR_E2131 Unknown preset "nope". Known: bun, node, static, vercel, vercel-static, netlify, netlify-static, netlify-edge, cloudflare, cloudflare-pages, cloudflare-pages-static, cloudflare-static, standard, node-middleware, aws-lambda, lambda-edge, aws-amplify, azure-swa, azure-functions, edgeone-pages, zeabur, zeabur-static, stormkit, zephyr, firebase-app-hosting, iis-node, iis-handler, github-pages, gitlab-pages, bun-compile, render, koyeb, heroku, cleavr, flightcontrol, upsun, zerops, alwaysdata, digitalocean, cloud-run',
     )
   })
 })

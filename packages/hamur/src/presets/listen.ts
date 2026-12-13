@@ -3,6 +3,9 @@ import { connect } from "node:net"
 import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { HAMUR_E2084 } from "../shared/diagnostics/server/HAMUR_E2084.ts"
 import { HAMUR_E2085 } from "../shared/diagnostics/server/HAMUR_E2085.ts"
+import { HAMUR_E2159 } from "../shared/diagnostics/server/HAMUR_E2159.ts"
+import { HAMUR_E2160 } from "../shared/diagnostics/server/HAMUR_E2160.ts"
+import { HAMUR_E2161 } from "../shared/diagnostics/server/HAMUR_E2161.ts"
 import type { RenderedPage, RenderPageOptions } from "../runtime/handler.ts"
 
 /** `server.https`: each of `key`, `cert` and `ca` is PEM text, or a path when it does not start with `-----BEGIN`. */
@@ -62,9 +65,11 @@ function pem(field: "key" | "cert" | "ca", value: string): string {
   try {
     return readFileSync(value, "utf8")
   } catch (error) {
-    throw new Error(
-      `server.https.${field}: cannot read ${value}: ${error instanceof Error ? error.message : String(error)}`,
-    )
+    throw new DiagnosticError(HAMUR_E2159, {
+      field,
+      value,
+      reason: error instanceof Error ? error.message : String(error),
+    })
   }
 }
 
@@ -74,9 +79,10 @@ export function resolveHttps(env: Record<string, string | undefined>, config?: H
   const cert = env.HAMUR_SSL_CERT || config?.cert
   if (!key && !cert) return undefined
   if (!key || !cert)
-    throw new Error(
-      `server.https needs both a key and a cert (${key ? "cert" : "key"} is missing; set HAMUR_SSL_${key ? "CERT" : "KEY"} or server.https.${key ? "cert" : "key"})`,
-    )
+    throw new DiagnosticError(HAMUR_E2160, {
+      missing: key ? "cert" : "key",
+      variable: key ? "CERT" : "KEY",
+    })
   return {
     key: pem("key", key),
     cert: pem("cert", cert),
@@ -96,7 +102,7 @@ export function flag(env: Record<string, string | undefined>, name: string, conf
   if (value === undefined || value === "") return config === true
   if (value === "1" || value === "true") return true
   if (value === "0" || value === "false") return false
-  throw new Error(`${name} must be 1, true, 0 or false (got ${JSON.stringify(value)})`)
+  throw new DiagnosticError(HAMUR_E2161, { name, value: JSON.stringify(value) })
 }
 
 /** `HAMUR_HTTP2` and `HAMUR_HTTP3` win over `server.http2` and `server.http3`; HTTP/3 needs TLS and no Unix socket. */

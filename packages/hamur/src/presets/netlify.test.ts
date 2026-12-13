@@ -7,6 +7,7 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { parse } from "../shared/serialize.ts"
 import { ruleFiles, ruleFileWarnings } from "./rule-files.ts"
+import { writeNetlifyConfig } from "./netlify-output.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const routeRules = {
@@ -205,9 +206,47 @@ describe("the netlify preset output", () => {
     expect(await ip()).toEqual({ ip: null })
   })
 
+  test("white space in a pattern or in a redirect target is refused with its code", async () => {
+    for (const [rules, message] of [
+      [
+        { "/a b": { headers: { "x-a": "1" } } },
+        'HAMUR_E2149 Route rule pattern "/a b" cannot contain whitespace for _headers/_redirects',
+      ],
+      [
+        { "/x": { redirect: "/a b" } },
+        'HAMUR_E2149 Route rule redirect "/a b" cannot contain whitespace for _redirects',
+      ],
+    ] as const) {
+      const app = await createApp(
+        { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
+        `export default { framework: "fake", preset: "netlify", routeRules: ${JSON.stringify(rules)} };`,
+      )
+      try {
+        const hamur = await createContext({ rootDir: app.root })
+        expect(() => ruleFiles(hamur)).toThrow(message)
+      } finally {
+        await app.cleanup()
+      }
+    }
+  })
+
+  test("a .netlify/v1/config.json that is not an object fails the images settings with its code", async () => {
+    const app = await createApp(
+      { "app/pages/index.ts": `export default () => "<h1>home</h1>";`, ".netlify/v1/config.json": "[]" },
+      `export default { framework: "fake", preset: "netlify", netlify: { config: { images: { remote_images: ["https://example.com/.*"] } } } };`,
+    )
+    try {
+      await expect(writeNetlifyConfig(await createContext({ rootDir: app.root }))).rejects.toThrow(
+        "HAMUR_E2143 .netlify/v1/config.json is not a JSON object",
+      )
+    } finally {
+      await app.cleanup()
+    }
+  })
+
   test("a line break in a header value fails the build", async () => {
     await expect(built("netlify", { "/x": { headers: { "x-a": "1\nInjected: 2" } } })).rejects.toThrow(
-      'Route rule header value "1\\nInjected: 2" cannot contain a line break',
+      'HAMUR_E2148 Route rule header value "1\\nInjected: 2" cannot contain a line break',
     )
   })
 })
