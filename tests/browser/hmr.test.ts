@@ -9,6 +9,7 @@ import {
   editFile,
   editFileAtomically,
   LIBRARIES,
+  openPage,
   type Page,
   pageFile,
   SERVER_TIMEOUT,
@@ -139,6 +140,15 @@ browserDescribe("dev", () => {
             await write("app/pages/starting.tsx", STARTING_PAGE)
           }
         })
+        // The first hot update of a server can carry modules no file changed, which restarts the entry and reloads the open page; one save before the tests takes it.
+        const page = await openPage(server.origin)
+        try {
+          await page.goto("/")
+          await editFileAtomically(server.root, join("app", appFile(library)), (source) => `${source}\n`)
+          await handled(page)
+        } finally {
+          await page.close()
+        }
       }, SERVER_TIMEOUT)
       afterAll(() => server?.stop())
       const target = { label: `${library}-dev`, origin: () => server.origin, output: () => server?.output() ?? "" }
