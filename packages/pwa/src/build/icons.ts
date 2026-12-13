@@ -21,7 +21,7 @@ export async function readSource(
     if (!(await stat(file)).isFile()) throw new Error("not a file")
     bytes = new Uint8Array(await readFile(file))
   } catch {
-    throw new DiagnosticError("HAMUR_E6202", `${at} does not exist`)
+    throw new DiagnosticError("HAMUR_E6202", diagnostic("HAMUR_E6202", { at }))
   }
   let size: { width: number; height: number } | undefined
   for (const format of FORMATS) {

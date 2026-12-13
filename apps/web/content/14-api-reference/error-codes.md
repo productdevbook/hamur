@@ -969,6 +969,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5119](/errors/HAMUR_E5119) | The user session is written in a WebSocket hook |  |
 | [HAMUR_E5120](/errors/HAMUR_E5120) | WebAuthn has no rpID in production |  |
 | [HAMUR_E5121](/errors/HAMUR_E5121) | HAMUR_KEY is not set |  |
+| [HAMUR_E5122](/errors/HAMUR_E5122) | A single-use feature has no session storage mount |  |
 
 ## @hamur/blob (5201 – 5300)
 
@@ -1053,7 +1054,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5359](/errors/HAMUR_E5359) | A content data file has a syntax error |  |
 | [HAMUR_E5360](/errors/HAMUR_E5360) | A csv row has another field count than its header |  |
 | [HAMUR_E5361](/errors/HAMUR_E5361) | A content source repository is not a GitHub or GitLab URL |  |
-| [HAMUR_E5362](/errors/HAMUR_E5362) | A repository archive is larger than its limit |  |
+| [HAMUR_E5362](/errors/HAMUR_E5362) | A repository archive is larger than its limit once unpacked |  |
 | [HAMUR_E5363](/errors/HAMUR_E5363) | A repository archive cannot be read |  |
 | [HAMUR_E5364](/errors/HAMUR_E5364) | A repository archive entry leaves the repository |  |
 | [HAMUR_E5365](/errors/HAMUR_E5365) | A git source sets both branch and tag |  |
@@ -1062,6 +1063,9 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5368](/errors/HAMUR_E5368) | The cached copy of a repository is missing |  |
 | [HAMUR_W5369](/errors/HAMUR_W5369) | A collection schema has no JSON Schema for the editor |  |
 | [HAMUR_E5370](/errors/HAMUR_E5370) | A collection matches an .mdx file |  |
+| [HAMUR_E5371](/errors/HAMUR_E5371) | content.api has a key that is not an option |  |
+| [HAMUR_E5372](/errors/HAMUR_E5372) | A data file holds neither an array nor an object |  |
+| [HAMUR_E5373](/errors/HAMUR_E5373) | A repository archive is larger than its limit when downloaded |  |
 
 ## @hamur/css (5401 – 5500)
 
@@ -1155,7 +1159,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5806](/errors/HAMUR_E5806) | An i18n option has an invalid value |  |
 | [HAMUR_E5807](/errors/HAMUR_E5807) | A locale message has a syntax error |  |
 | [HAMUR_E5808](/errors/HAMUR_E5808) | A message argument is used as two types |  |
-| [HAMUR_E5809](/errors/HAMUR_E5809) | A locale file key is empty or contains a dot |  |
+| [HAMUR_E5809](/errors/HAMUR_E5809) | A locale file key is empty |  |
 | [HAMUR_E5810](/errors/HAMUR_E5810) | A locale file value is neither a string nor an object |  |
 | [HAMUR_E5811](/errors/HAMUR_E5811) | A locale file is not a JSON object |  |
 | [HAMUR_E5812](/errors/HAMUR_E5812) | A locale file is not valid JSON |  |
@@ -1181,6 +1185,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W5832](/errors/HAMUR_W5832) | The root path is prerendered, so detect.redirect "root" never runs |  |
 | [HAMUR_W5833](/errors/HAMUR_W5833) | site.url is not set, so i18n writes no hreflang or canonical links |  |
 | [HAMUR_W5834](/errors/HAMUR_W5834) | no_prefix prerenders only the default locale |  |
+| [HAMUR_E5835](/errors/HAMUR_E5835) | A locale file key contains a dot |  |
 
 ## @hamur/icon (5901 – 6000)
 
@@ -1206,6 +1211,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W6006](/errors/HAMUR_W6006) | image.format "avif" is set with the hamur provider |  |
 | [HAMUR_W6007](/errors/HAMUR_W6007) | A file in an image source directory is not an image source |  |
 | [HAMUR_E6008](/errors/HAMUR_E6008) | An image under an access rule would be public once optimized |  |
+| [HAMUR_E6009](/errors/HAMUR_E6009) | An image under an access rule is read by the platform's image service |  |
 
 ## @hamur/og-image (6101 – 6200)
 
@@ -1242,12 +1248,13 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6304](/errors/HAMUR_E6304) | Two scripts.globals names are overridden by one environment variable | retired |
 | [HAMUR_E6305](/errors/HAMUR_E6305) | A scripts.bundle URL cannot be downloaded |  |
 | [HAMUR_E6306](/errors/HAMUR_E6306) | A bundled script does not match its integrity pin |  |
-| [HAMUR_E6307](/errors/HAMUR_E6307) | A script proxy entry has an invalid vendor or upstream |  |
+| [HAMUR_E6307](/errors/HAMUR_E6307) | A script proxy entry has an invalid vendor |  |
 | [HAMUR_E6308](/errors/HAMUR_E6308) | Two script entries proxy one vendor |  |
 | [HAMUR_E6309](/errors/HAMUR_E6309) | A scripts:registry entry has the wrong shape |  |
 | [HAMUR_E6310](/errors/HAMUR_E6310) | A scripts:registry entry has no from |  |
 | [HAMUR_E6311](/errors/HAMUR_E6311) | A scripts:registry entry has a relative from |  |
 | [HAMUR_W6312](/errors/HAMUR_W6312) | The scripts collection proxy needs a server preset |  |
+| [HAMUR_E6313](/errors/HAMUR_E6313) | A script proxy entry has an invalid upstream |  |
 
 ## @hamur/seo (6401 – 6500)
 
@@ -1265,6 +1272,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W6410](/errors/HAMUR_W6410) | The SEO link checker finds problems |  |
 | [HAMUR_W6411](/errors/HAMUR_W6411) | site.url is not set for the sitemap |  |
 | [HAMUR_W6412](/errors/HAMUR_W6412) | /llms.txt renders many pages per refresh |  |
+| [HAMUR_E6413](/errors/HAMUR_E6413) | A seo.schemaOrg key is not an option |  |
 
 ## @hamur/vite-compat (6601 – 6700)
 

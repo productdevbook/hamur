@@ -1,6 +1,6 @@
 import { readdir } from "node:fs/promises"
 import { join, sep } from "node:path"
-import { DiagnosticError, presetFeatures, type HamurContext } from "hamur/kit"
+import { DiagnosticError, diagnostic, presetFeatures, type HamurContext } from "hamur/kit"
 import { accessRuleOf } from "hamur/server/internal"
 import { hostSource, parseDomain, pathSource } from "../domains.ts"
 import type { ImageBuildOptions, ImageFormat } from "../types.ts"
@@ -108,8 +108,8 @@ export function setupPlatform(options: ImageBuildOptions, hamur: HamurContext): 
       const found = ruleOf(path)
       if (found)
         throw new DiagnosticError(
-          "HAMUR_E6008",
-          `Route rule ${JSON.stringify(found.pattern)} ${found.key} does not protect ${path}, which the ${service} image service reads itself; move the image out of public/ or set image.provider to "none"`,
+          "HAMUR_E6009",
+          diagnostic("HAMUR_E6009", { pattern: JSON.stringify(found.pattern), key: found.key, path, service }),
         )
     }
   })

@@ -13,7 +13,7 @@ export function resolveSearch(value: ContentOptions["search"] | undefined, confi
   if (value === undefined || value === false) return []
   const { collections } = (value ?? {}) as { collections?: unknown }
   if (!Array.isArray(collections) || !collections.every((name) => typeof name === "string"))
-    throw new DiagnosticError("HAMUR_E5323", "content.search must be false or { collections: string[] }")
+    throw new DiagnosticError("HAMUR_E5323", diagnostic("HAMUR_E5323", {}))
   collections.forEach((name: string, index) => {
     const at = `content.search.collections[${index}] ${JSON.stringify(name)}`
     const collection = Object.hasOwn(config.collections, name) ? config.collections[name] : undefined

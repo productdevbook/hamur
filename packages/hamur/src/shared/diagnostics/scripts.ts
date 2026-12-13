@@ -3,20 +3,12 @@ import type { DiagnosticRow } from "./row.ts"
 export const DIAGNOSTICS = {
   HAMUR_E6301: {
     title: "A scripts option has an invalid value",
-    messages: [
-      "<path> must be an object (got <shown>)",
-      "<path>.<key> is not a flag; cookie and authorization are always removed",
-      "<path>.<key> is not a flag; use <PRIVACY_FLAGS>",
-    ],
     cause: "A `scripts` option has a value the module does not accept. The message names the option.",
     fix: "Fix the option as the message says.",
   },
   HAMUR_E6302: {
     title: "Two scripts entries load one script",
-    messages: [
-      'scripts.globals.<name> loads "<key>", as scripts.globals.<first> does; a script is loaded once, under one name',
-      'scripts.globals.<global> loads "<src>", as scripts.registry.<name> does; a script is loaded once, under one name',
-    ],
+    message: "scripts.globals.{name} loads {key}, as {other} does; a script is loaded once, under one name",
     cause: "Two entries of `scripts` load one script. A script is loaded once, under one name.",
     fix: "Keep one entry.",
   },
@@ -28,7 +20,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6304: {
     title: "Two scripts.globals names are overridden by one environment variable",
-    messages: ["scripts.globals.<other> and scripts.globals.<name> are both overridden by <variable>; rename one"],
+    message: "scripts.globals.{other} and scripts.globals.{name} are both overridden by {variable}; rename one",
     cause: "Two names in `scripts.globals` are overridden by the same environment variable.",
     fix: "Rename one name.",
     retired: true,
@@ -46,14 +38,10 @@ export const DIAGNOSTICS = {
     fix: "Fix the integrity value, or the URL.",
   },
   HAMUR_E6307: {
-    title: "A script proxy entry has an invalid vendor or upstream",
-    messages: [
-      'scripts: <name>.proxy.vendor "<vendor>" must match /^[a-z0-9][a-z0-9-]*$/',
-      "scripts: <name>.proxy.upstream must be a list of https URLs",
-    ],
-    cause:
-      "A script proxy entry has a `vendor` that is not lowercase letters, digits and `-`, or an `upstream` that is not a list of https URLs.",
-    fix: "Fix the entry.",
+    title: "A script proxy entry has an invalid vendor",
+    message: "scripts: {name}.proxy.vendor {vendor} must match /^[a-z0-9][a-z0-9-]*$/",
+    cause: "A script proxy entry has a `vendor` that is not lowercase letters, digits and `-`.",
+    fix: "Fix the vendor.",
   },
   HAMUR_E6308: {
     title: "Two script entries proxy one vendor",
@@ -64,9 +52,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6309: {
     title: "A scripts:registry entry has the wrong shape",
-    messages: [
-      'scripts:registry: entries["<name>"] must be a registry entry { name, schema, script, use, trigger, hosts }',
-    ],
+    message:
+      "scripts:registry: entries[{name}] must be a registry entry {{ name, schema, script, use, trigger, hosts }}",
     cause: "An entry added with the `scripts:registry` hook is not `{ name, schema, script, use, trigger, hosts }`.",
     fix: "Write it in that shape.",
   },
@@ -88,5 +75,11 @@ export const DIAGNOSTICS = {
     message: "the collection proxy needs a server preset",
     cause: "The scripts collection proxy needs a server, and the preset has none.",
     fix: "Use a server preset.",
+  },
+  HAMUR_E6313: {
+    title: "A script proxy entry has an invalid upstream",
+    message: "scripts: {name}.proxy.upstream must be a list of https URLs",
+    cause: "A script proxy entry has an `upstream` that is not a list of https URLs.",
+    fix: "Fix the upstream.",
   },
 } as const satisfies Record<string, DiagnosticRow>

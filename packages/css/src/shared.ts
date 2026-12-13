@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { isAbsolute, join, relative, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
+import { diagnostic } from "hamur/kit"
 import type { StyleData } from "./types.ts"
 
 export interface Compiled {
@@ -27,7 +28,7 @@ export async function importFromRoot(name: string, rootDir: string): Promise<unk
   return import(pathToFileURL(file).href)
 }
 
-export const missingCompiler = (name: string): string => `@hamur/css needs "${name}" installed in the app`
+export const missingCompiler = (name: string): string => diagnostic("HAMUR_E5409", { packages: JSON.stringify(name) })
 
 export function shownPath(rootDir: string, file: string): string {
   const path = relative(rootDir, file)

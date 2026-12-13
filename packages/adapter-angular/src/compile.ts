@@ -480,7 +480,8 @@ async function emitProgram(
         ...(check?.(program.getTsProgram()) ?? []),
       ]
     : []
-  if (problems.length) throw new DiagnosticError("HAMUR_E4605", linesOf(problems))
+  if (problems.length)
+    throw new DiagnosticError("HAMUR_E4605", diagnostic("HAMUR_E4605", { problems: linesOf(problems) }))
   // A load file's `#server` pulls `server/` into the program; its emit must not replace the server files in the client build.
   const server = `${real(join(rootDir, "server"))}${sep}`
   emitOnly(program, (file, text) => emits(file, text) && !file.startsWith(server))
@@ -493,7 +494,10 @@ function readConfig(typescript: typeof ts, file: string): Record<string, unknown
   if (read.error)
     throw new DiagnosticError(
       "HAMUR_E4606",
-      `${file}: ${typescript.flattenDiagnosticMessageText(read.error.messageText, "\n")}`,
+      diagnostic("HAMUR_E4606", {
+        file,
+        text: typescript.flattenDiagnosticMessageText(read.error.messageText, "\n"),
+      }),
     )
   return read.config as Record<string, unknown>
 }
@@ -780,7 +784,8 @@ export class AngularDevProgram {
     if (this.failure) throw this.failure
     if (!this.texts.has(path)) return undefined
     const problems = await this.problemsOf(path)
-    if (problems.length) throw new DiagnosticError("HAMUR_E4605", linesOf(problems))
+    if (problems.length)
+      throw new DiagnosticError("HAMUR_E4605", diagnostic("HAMUR_E4605", { problems: linesOf(problems) }))
     return this.files.get(path)
   }
 

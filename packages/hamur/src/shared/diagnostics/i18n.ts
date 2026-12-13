@@ -3,7 +3,7 @@ import type { DiagnosticRow } from "./row.ts"
 export const DIAGNOSTICS = {
   HAMUR_E5801: {
     title: "hamur i18n runs in an app without @hamur/i18n",
-    messages: ["hamur i18n needs @hamur/i18n (bun add @hamur/i18n, then add it to modules)"],
+    message: "hamur i18n needs @hamur/i18n: bun add @hamur/i18n, then add it to modules",
     cause: "`hamur i18n` is run and `@hamur/i18n` is not in `modules`.",
     fix: "Install `@hamur/i18n` and add it to `modules`.",
   },
@@ -50,14 +50,10 @@ export const DIAGNOSTICS = {
     fix: "Use one type for the argument.",
   },
   HAMUR_E5809: {
-    title: "A locale file key is empty or contains a dot",
-    messages: [
-      'key "<key>" must not be empty or contain "."',
-      'key "<key>" contains "."; "." nests keys ({ "a": { "b": … } } is "a.b"), so use a key without it and put the text in the value: "Type to search": "Type to search..."',
-    ],
-    cause:
-      "A key of a locale file is empty or has a `.` in it. A dot separates the levels of the keys, so a sentence that ends in `...` cannot be a key.",
-    fix: 'Use a short key without a dot and put the text in the value: `"Type to search": "Type to search..."`.',
+    title: "A locale file key is empty",
+    message: 'key {key} must not be empty or contain "."',
+    cause: "A key of a locale file is empty.",
+    fix: "Give the key a name.",
   },
   HAMUR_E5810: {
     title: "A locale file value is neither a string nor an object",
@@ -91,7 +87,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5815: {
     title: "The i18n.catalog file does not export defineCatalog",
-    messages: ["<relative> must export default defineCatalog({ … })"],
+    message: "{relative} must export default defineCatalog({{ … }})",
     cause: "The `i18n.catalog` file has no `export default defineCatalog({ … })`.",
     fix: "Export the catalog as default.",
   },
@@ -200,7 +196,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W5833: {
     title: "site.url is not set, so i18n writes no hreflang or canonical links",
-    messages: ["[hamur] site.url is not set; hreflang and canonical links are not written"],
+    message: "site.url is not set; hreflang and canonical links are not written",
     cause: "`site.url` is not set, so no `hreflang` or canonical links are written.",
     fix: "Set `site.url`.",
   },
@@ -208,5 +204,13 @@ export const DIAGNOSTICS = {
     title: "no_prefix prerenders only the default locale",
     cause: "The strategy is `no_prefix` and prerender is on, so only the default locale is prerendered.",
     fix: "Use a prefix strategy if you want every locale prerendered.",
+  },
+  HAMUR_E5835: {
+    title: "A locale file key contains a dot",
+    message:
+      'key {key} contains "."; "." nests keys ({{ "a": {{ "b": … }} }} is "a.b"), so use a key without it and put the text in the value: "Type to search": "Type to search..."',
+    cause:
+      "A key of a locale file has a `.` in it. A dot separates the levels of the keys, so a sentence that ends in `...` cannot be a key.",
+    fix: 'Use a short key without a dot and put the text in the value: `"Type to search": "Type to search..."`.',
   },
 } as const satisfies Record<string, DiagnosticRow>

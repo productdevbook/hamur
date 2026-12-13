@@ -3,10 +3,19 @@ import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { envTagId } from "../shared/app-id.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2004 } from "../shared/diagnostics/server/HAMUR_E2004.ts"
 
 /** The variables of `app/env.ts` failed validation; the message lists every bad name. */
 export class EnvError extends DiagnosticError {
   override name = "EnvError"
+  lines = ""
+}
+
+function invalid(problems: readonly string[]): EnvError {
+  const lines = problems.map((line) => `  ${line}`).join("\n")
+  const error = new EnvError(HAMUR_E2004, { intro: "", lines })
+  error.lines = lines
+  return error
 }
 
 type Checked = { value: unknown } | { issue: string }
@@ -60,11 +69,7 @@ export function readEnv(
     else if (value === undefined) problems.push(`${name} is required`)
     else problems.push(`${name} ${redact(checked.issue, entry, value)} ${got(entry, value)}`)
   }
-  if (problems.length)
-    throw new EnvError(
-      "HAMUR_E2004",
-      `Invalid environment variables:\n${problems.map((line) => `  ${line}`).join("\n")}`,
-    )
+  if (problems.length) throw invalid(problems)
   return values
 }
 
@@ -109,11 +114,7 @@ export function checkPublicEnv(values: Record<string, unknown>, names: readonly 
       )
     }
   }
-  if (problems.length)
-    throw new EnvError(
-      "HAMUR_E2004",
-      `Invalid environment variables:\n${problems.map((line) => `  ${line}`).join("\n")}`,
-    )
+  if (problems.length) throw invalid(problems)
 }
 
 /** The public values the server wrote into the document; read once, when `#hamur/env/public` loads in the browser. */

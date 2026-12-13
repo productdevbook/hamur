@@ -39,21 +39,24 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W6007: {
     title: "A file in an image source directory is not an image source",
-    messages: [
-      '<key> is not an image source: a path with ":" cannot be a storage key',
-      "<key> is not an image source: <replace>",
-    ],
+    message: "{key} is not an image source: {reason}",
     cause: "A file in an image source folder cannot be used as an image source.",
     fix: "Rename it, as the message says, or move it out of the folder.",
   },
   HAMUR_E6008: {
     title: "An image under an access rule would be public once optimized",
-    messages: [
-      'Route rule "<found>" <key> does not protect the variants of <source> (in <url>), which are public files; use the "none" provider for this image',
-      'Route rule "<found>" <key> does not protect <path>, which the <service> image service reads itself; move the image out of public/ or set image.provider to "none"',
-    ],
+    message:
+      'Route rule {pattern} {key} does not protect the variants of {source} (in {where}), which are public files; use the "none" provider for this image',
     cause:
       "An image has a `basicAuth` or `ipRestriction` route rule, and this preset serves its optimized form where the rule does not run.",
     fix: "Use the `none` provider for the image, or a preset that transforms at run time.",
+  },
+  HAMUR_E6009: {
+    title: "An image under an access rule is read by the platform's image service",
+    message:
+      'Route rule {pattern} {key} does not protect {path}, which the {service} image service reads itself; move the image out of public/ or set image.provider to "none"',
+    cause:
+      "An image in `public/` has a `basicAuth` or `ipRestriction` route rule, and the image service of this platform reads it from the public files, where the rule does not run.",
+    fix: 'Move the image out of `public/`, or set `image.provider` to `"none"`.',
   },
 } as const satisfies Record<string, DiagnosticRow>

@@ -15,6 +15,7 @@ import { closing, findCalls, jsxOf, mask, members } from "./source-scan.ts"
 import { typeImportPath } from "./typegen.ts"
 import { virtualId } from "./vfs.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { HAMUR_E2004 } from "../shared/diagnostics/server/HAMUR_E2004.ts"
 
 export const RUNTIME_ENV = join(import.meta.dir, "../runtime/env.ts")
 const DEFINE_ENV = join(import.meta.dir, "../config/env.ts")
@@ -216,7 +217,7 @@ export async function loadEnv(
   try {
     staticValues = readEnv(entries, Object.keys(entries), source)
   } catch (error) {
-    if (error instanceof EnvError) throw new ConfigError("HAMUR_E2004", error.text)
+    if (error instanceof EnvError) throw new ConfigError(HAMUR_E2004, { intro: "", lines: error.lines })
     throw error
   }
   for (const [name, value] of Object.entries(staticValues)) {

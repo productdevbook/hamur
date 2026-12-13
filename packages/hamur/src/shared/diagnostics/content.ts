@@ -9,7 +9,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5302: {
     title: "content.config.ts has no default export of defineContentConfig",
-    messages: ["content.config.ts must default-export defineContentConfig({ collections: { … } })"],
+    message: "content.config.ts must default-export defineContentConfig({{ collections: {{ … }} }})",
     cause: "`content.config.ts` has no default export made by `defineContentConfig`.",
     fix: "Write `export default defineContentConfig({ collections: { … } })`.",
   },
@@ -34,7 +34,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5306: {
     title: "A collection loader has the wrong shape",
-    messages: ['content.config.ts: collection "<name>": loader must be { name: string, load(ctx) }'],
+    message: 'content.config.ts: collection "{name}": loader must be {{ name: string, load(ctx) }}',
     cause: "A collection's `loader` is not `{ name: string, load(ctx) }`.",
     fix: "Write the loader in that shape.",
   },
@@ -46,9 +46,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5308: {
     title: "A live collection loader has the wrong shape",
-    messages: [
-      'content.config.ts: live collection "<name>": loader must be { name?: string, loadCollection(filter), loadEntry(filter) }',
-    ],
+    message:
+      'content.config.ts: live collection "{name}": loader must be {{ name?: string, loadCollection(filter), loadEntry(filter) }}',
     cause: "A live collection's loader is not `{ name?, loadCollection(filter), loadEntry(filter) }`.",
     fix: "Write the loader in that shape.",
   },
@@ -67,7 +66,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5311: {
     title: "content transformers is not an array",
-    messages: ["content.config.ts: transformers must be an array of defineTransformer({ … })"],
+    message: "content.config.ts: transformers must be an array of defineTransformer({{ … }})",
     cause: "`transformers` in the content config is not an array.",
     fix: "Write an array of `defineTransformer({ … })`.",
   },
@@ -121,10 +120,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5320: {
     title: "A fromComponent component cannot be imported at build",
-    messages: [
-      "fromComponent: <path> is not importable at build; export propsSchema from <path>.props.ts",
-      "fromComponent: <path><sibling> is not importable at build; export propsSchema from <path>.props.ts",
-    ],
+    message: "fromComponent: {file} is not importable at build; export propsSchema from {props}.props.ts",
     cause:
       "The component named in `fromComponent` cannot be imported at build time, as it is a component of a library that needs a compiler.",
     fix: "Export `propsSchema` from a `<component>.props.ts` file beside it.",
@@ -143,7 +139,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5323: {
     title: "content.search is not false or { collections }",
-    messages: ["content.search must be false or { collections: string[] }"],
+    message: "content.search must be false or {{ collections: string[] }}",
     cause: "`content.search` is not `false` or `{ collections: string[] }`.",
     fix: "Write one of the two.",
   },
@@ -175,10 +171,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5328: {
     title: "content.llms has the wrong shape",
-    messages: [
-      "<at> must be { title: string, collection: string, where? }",
-      "<at>.where must be a condition { field, operator, value? } or an array of them",
-    ],
+    message: "{at} must be {shape}",
     cause:
       "`content.llms` is not `true`, `false` or an object of the shape the module reads. The message names the key.",
     fix: "Fix the option as the message says.",
@@ -223,11 +216,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5335: {
     title: "A content.api option has an invalid value",
-    messages: [
-      "content.api must be { rest?: boolean, graphql?: boolean } (got <shown>)",
-      "content.api has no key <shown>; it takes rest and graphql",
-      "content.api.<key> must be a boolean (got <shown>)",
-    ],
+    message: "content.api{field} must be {shape} (got {shown})",
     cause: "`content.api` is not `{ rest?, graphql? }` of booleans.",
     fix: "Fix the option as the message says.",
   },
@@ -272,11 +261,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5342: {
     title: "A content.csv option has an invalid value",
-    messages: [
-      "content.csv must be { delimiter?: string; header?: boolean }",
-      'content.csv.delimiter must be one character other than a quote or a line break (got "<delimiter>")',
-      'content.csv.header must be a boolean (got "<header>")',
-    ],
+    message: "content.csv{field} must be {shape} (got {shown})",
     cause:
       "`content.csv` sets how the loaders read `.csv` files; its delimiter must be one character and its header a boolean.",
     fix: "Use `{ delimiter?: string, header?: boolean }` with a one-character delimiter that is not a quote or a line break.",
@@ -312,10 +297,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5348: {
     title: "A content transformer returns no object",
-    messages: [
-      '<shown>: transformer "<transformer>" must return an object from transform',
-      '<shown>: transformer "<transformer>" must return an object from parse',
-    ],
+    message: '{shown}: transformer "{transformer}" must return an object from {hook}',
     cause: "A transformer's `transform` or `parse` returned something that is not an object.",
     fix: "Return an object.",
   },
@@ -327,11 +309,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5350: {
     title: "A data entry is not an object",
-    messages: [
-      "<at>a data entry is an object",
-      "<shown>: <label>a data entry is an object",
-      "<shown>: <id>: a data entry is an object",
-    ],
+    message: "{place}: a data entry is an object",
     cause: "A file in a data collection holds a value that is not an object.",
     fix: "Write each entry as an object.",
   },
@@ -361,10 +339,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5355: {
     title: "A content file has a format that is not supported",
-    messages: [
-      "<shown>: .<file> is not a content format (md, yml, yaml, json, json5, toml, csv)",
-      "<shown>: .<extension> is not a data file (<DATA_FORMATS>)",
-    ],
+    message: "{shown}: .{extension} is not {kind} ({formats})",
     cause: "A content file has an extension that the collection does not read.",
     fix: "Use `md`, `yml`, `yaml`, `json`, `json5`, `toml` or `csv`, or add a transformer.",
   },
@@ -376,11 +351,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5357: {
     title: "A content file holds the wrong kind of value",
-    messages: [
-      "<shown>: a <name> file holds an object",
-      "<shown>: a page file holds an object",
-      "<shown>: expected an array or an object of entries",
-    ],
+    message: "{shown}: a {kind} file holds an object",
     cause: "A file holds a kind of value that its collection does not take, for example an array in a page file.",
     fix: "Write the value the message names.",
   },
@@ -408,12 +379,9 @@ export const DIAGNOSTICS = {
     fix: "Use the URL of a repository on one of them.",
   },
   HAMUR_E5362: {
-    title: "A repository archive is larger than its limit",
-    messages: [
-      "content: cannot read the archive of <shown> (larger than <maxUnpacked> bytes unpacked)",
-      "content: cannot fetch <shown> (the archive is larger than <maxBytes> bytes)",
-    ],
-    cause: "A repository archive is larger than the limit, downloaded or unpacked.",
+    title: "A repository archive is larger than its limit once unpacked",
+    message: "content: cannot read the archive of {shown} (larger than {maxUnpacked} bytes unpacked)",
+    cause: "A repository archive is larger than the limit once unpacked.",
     fix: "Use a smaller repository, or a subfolder of it.",
   },
   HAMUR_E5363: {
@@ -454,10 +422,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W5369: {
     title: "A collection schema has no JSON Schema for the editor",
-    messages: [
-      "<name>: schema has no JSON Schema; no editor schema written",
-      "<name>: schema has no JSON Schema (<error>); no editor schema written",
-    ],
+    message: "{name}: schema has no JSON Schema{reason}; no editor schema written",
     cause: "A collection's schema gives no JSON Schema, so no editor schema is written for the collection.",
     fix: "Use a schema library that supports `~standard.jsonSchema`, if you want editor support.",
   },
@@ -468,5 +433,24 @@ export const DIAGNOSTICS = {
     cause:
       "A collection's `source` matches an `.mdx` file. Collections hold Markdown and data files; MDX is compiled to code.",
     fix: "Move the file under `app/pages/` or import it from a component, or narrow the collection's `include` so it no longer matches.",
+  },
+  HAMUR_E5371: {
+    title: "content.api has a key that is not an option",
+    message: "content.api has no key {key}; it takes rest and graphql",
+    cause: "`content.api` has a key other than `rest` and `graphql`.",
+    fix: "Remove the key, or use `rest` or `graphql`.",
+  },
+  HAMUR_E5372: {
+    title: "A data file holds neither an array nor an object",
+    message: "{shown}: expected an array or an object of entries",
+    cause:
+      "A file of a `file` loader holds a value that is neither an array nor an object, such as a string or a number.",
+    fix: "Write the file as an array of entries or an object with one entry for each key.",
+  },
+  HAMUR_E5373: {
+    title: "A repository archive is larger than its limit when downloaded",
+    message: "content: cannot fetch {shown} (the archive is larger than {maxBytes} bytes)",
+    cause: "The repository archive that the server answered is larger than the download limit.",
+    fix: "Use a smaller repository, or a subfolder of it.",
   },
 } as const satisfies Record<string, DiagnosticRow>

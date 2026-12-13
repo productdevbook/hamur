@@ -130,7 +130,7 @@ test(
     expect(await hamur("status", bare.root)).toEqual({
       code: 1,
       out: "",
-      err: `${failureText("HAMUR_E5501", "hamur db needs @hamur/db (bun add @hamur/db, then add it to modules)")}`,
+      err: `${failureText("HAMUR_E5501", "hamur db needs @hamur/db: bun add @hamur/db, then add it to modules")}`,
     })
   },
   TIMEOUT,
