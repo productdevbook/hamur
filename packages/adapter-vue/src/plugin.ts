@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises"
 import { realpathSync } from "node:fs"
 import { dirname, extname, join, relative, resolve } from "node:path"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 import { mergeMappings, type MapPiece } from "hamur/adapter/dev"
 
 const STYLE_NAMESPACE = "hamur-vue-style"
@@ -315,11 +315,11 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
         for (const [index, style] of descriptor.styles.entries()) {
           const lang = langOf(style)
           if (!PLAIN_LANGS.includes(lang) && !(lang in PREPROCESSED))
-            throw new DiagnosticError("HAMUR_E4101", `<style lang="${lang}"> is not supported (${SUPPORTED_LANGS})`)
+            throw new DiagnosticError("HAMUR_E4101", diagnostic("HAMUR_E4101", { lang, supported: SUPPORTED_LANGS }))
           if (lang in PREPROCESSED && !ctx.preprocessStyle) {
             throw new DiagnosticError(
               "HAMUR_E4102",
-              `<style lang="${lang}"> needs the @hamur/css module: install @hamur/css and ${PREPROCESSED[lang]} and add "@hamur/css" to modules`,
+              diagnostic("HAMUR_E4102", { lang, preprocessed: PREPROCESSED[lang]! }),
             )
           }
           const block: { style: SFCStyleBlock; scopeId: string; moduleId: string; first?: string } = {
@@ -411,7 +411,7 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
     let source = style.content
     if (style.src) {
       source = await readFile(file, "utf8").catch(() => {
-        throw new DiagnosticError("HAMUR_E4103", `<style src="${style.src}"> was not found (looked for ${file})`)
+        throw new DiagnosticError("HAMUR_E4103", diagnostic("HAMUR_E4103", { style: style.src!, file }))
       })
     }
     if (lang in PREPROCESSED) source = (await ctx.preprocessStyle!({ lang, code: source, file })).code

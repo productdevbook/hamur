@@ -64,10 +64,7 @@ export function proxiedEntries(
       throw new DiagnosticError("HAMUR_E6307", `scripts: ${name}.proxy.upstream must be a list of https URLs`)
     const other = vendors.get(vendor)
     if (other !== undefined)
-      throw new DiagnosticError(
-        "HAMUR_E6308",
-        `scripts: ${other} and ${name} both proxy "${vendor}"; a vendor is one entry`,
-      )
+      throw new DiagnosticError("HAMUR_E6308", diagnostic("HAMUR_E6308", { other, name, vendor }))
     vendors.set(vendor, name)
     found.push({
       name,
@@ -132,7 +129,7 @@ export function setupProxy(
     const proxied = proxiedEntries(options, entries)
     if (!proxied.length) return
     if (!server) {
-      useLogger("scripts").warn(diagnostic("HAMUR_W6312", "the collection proxy needs a server preset"))
+      useLogger("scripts").warn(diagnostic("HAMUR_W6312", diagnostic("HAMUR_W6312", {})))
       return
     }
     vendors = proxyVendors(proxied)

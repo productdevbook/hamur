@@ -5,10 +5,8 @@ import { frame, importFromRoot, lines, missingCompiler, shownPath } from "./shar
 import { DiagnosticError, diagnostic } from "hamur/kit"
 
 export const MISSING_POSTCSS = missingCompiler("postcss")
-export const NO_PLUGINS =
-  "cssCompilers.postcss is on and has no plugins: add postcss.config.mjs or cssCompilers.postcss.plugins"
-export const notNeeded = (name: string): string =>
-  `postcss plugin "${name}" is not needed: Bun's CSS bundler already prefixes`
+export const NO_PLUGINS = diagnostic("HAMUR_W5411", {})
+export const notNeeded = (name: string): string => diagnostic("HAMUR_W5412", { name })
 
 const CONFIG_FILES = ["postcss.config.js", "postcss.config.mjs", "postcss.config.ts"]
 const COVERED = new Set(["autoprefixer", "postcss-nesting", "postcss-preset-env", "postcss-import"])
@@ -79,7 +77,7 @@ export function createPostcss({
   const on = options !== false && (options !== undefined || config !== undefined)
   const seen = withRealPaths(srcDirs)
   if (on && config && !given && !existsSync(config))
-    throw new DiagnosticError("HAMUR_E5408", "cannot find the PostCSS config file", { at: shownPath(rootDir, config) })
+    throw new DiagnosticError("HAMUR_E5408", diagnostic("HAMUR_E5408", {}), { at: shownPath(rootDir, config) })
   if (on && (config || given?.length)) {
     try {
       Bun.resolveSync("postcss", rootDir)
@@ -109,7 +107,7 @@ export function createPostcss({
       if (settings === false) continue
       const loaded = (await load(name)) as { default?: unknown } | undefined
       if (!loaded)
-        throw new DiagnosticError("HAMUR_E5410", `plugin "${name}" is not installed in the app`, {
+        throw new DiagnosticError("HAMUR_E5410", diagnostic("HAMUR_E5410", { name }), {
           at: shownPath(rootDir, config),
         })
       const factory = (loaded.default ?? loaded) as (settings: unknown) => unknown

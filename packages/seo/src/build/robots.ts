@@ -30,13 +30,7 @@ export function setupRobots(input: unknown, hamur: HamurContext, sitemap: boolea
   }
   const log = useLogger("seo")
   const { baseURL } = hamur.options.app
-  if (baseURL !== "/")
-    log.warn(
-      diagnostic(
-        "HAMUR_W6409",
-        `app.baseURL is "${baseURL}": crawlers read robots.txt only at the origin's root, so ${baseURL}robots.txt is not read`,
-      ),
-    )
+  if (baseURL !== "/") log.warn(diagnostic("HAMUR_W6409", diagnostic("HAMUR_W6409", { baseURL })))
 
   addTemplate({
     filename: "seo/robots",

@@ -210,10 +210,7 @@ export function createLinkChecker(hamur: HamurContext, options: ResolvedLinkChec
     else if (run.checkOnly) log.info(`link checker: no findings on ${count} page${count === 1 ? "" : "s"}`)
     await writeReports(hamur.options.buildDir, options.report, count, ordered)
     if (options.failOnError && errors)
-      throw new DiagnosticError(
-        "HAMUR_E6407",
-        `[seo] link checker found ${errors} error${errors === 1 ? "" : "s"} (seo.linkChecker.failOnError)`,
-      )
+      throw new DiagnosticError("HAMUR_E6407", diagnostic("HAMUR_E6407", { errors, plural: errors === 1 ? "" : "s" }))
   }
 
   function ruleRedirect(path: string): string | undefined {

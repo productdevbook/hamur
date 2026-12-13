@@ -22,7 +22,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6303: {
     title: "A scripts.globals name is also a scripts.registry name",
-    messages: ["<path> is also a scripts.registry name; a name loads one script"],
+    message: "{path} is also a scripts.registry name; a name loads one script",
     cause: "A name in `scripts.globals` is also a name in `scripts.registry`.",
     fix: "Rename one.",
   },
@@ -35,13 +35,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6305: {
     title: "A scripts.bundle URL cannot be downloaded",
-    messages: ['scripts.bundle "<url>": could not download (<result>)'],
+    message: "scripts.bundle {url}: could not download ({result})",
     cause: "A URL in `scripts.bundle` cannot be downloaded.",
     fix: "Check the URL and the network.",
   },
   HAMUR_E6306: {
     title: "A bundled script does not match its integrity pin",
-    messages: ['scripts.bundle "<url>": the downloaded file does not match the integrity "<pin>"'],
+    message: "scripts.bundle {url}: the downloaded file does not match the integrity {pin}",
     cause: "The file downloaded for `scripts.bundle` does not match the integrity value given for it.",
     fix: "Fix the integrity value, or the URL.",
   },
@@ -57,7 +57,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6308: {
     title: "Two script entries proxy one vendor",
-    messages: ['scripts: <other> and <name> both proxy "<vendor>"; a vendor is one entry'],
+    message: 'scripts: {other} and {name} both proxy "{vendor}"; a vendor is one entry',
     cause:
       "A vendor's proxy is one route under the app's origin, so two entries proxying it would claim the same path.",
     fix: "Keep one.",
@@ -72,21 +72,20 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6310: {
     title: "A scripts:registry entry has no from",
-    messages: [
-      "scripts.registry.<name> names an entry added by scripts:registry without from; set from to the module that default-exports it, which the client imports",
-    ],
+    message:
+      "scripts.registry.{name} names an entry added by scripts:registry without from; set from to the module that default-exports it, which the client imports",
     cause: "A `scripts.registry` name uses an entry added by `scripts:registry` without `from`.",
     fix: "Set `from` to the module that default-exports the entry, which the client imports.",
   },
   HAMUR_E6311: {
     title: "A scripts:registry entry has a relative from",
-    messages: ['scripts:registry: entries["<name>"].from "<from>" must be an absolute path or a package specifier'],
+    message: "scripts:registry: entries[{name}].from {from} must be an absolute path or a package specifier",
     cause: "An entry of the `scripts:registry` hook has a `from` that is a relative path.",
     fix: "Use an absolute path or a package name.",
   },
   HAMUR_W6312: {
     title: "The scripts collection proxy needs a server preset",
-    messages: ["the collection proxy needs a server preset"],
+    message: "the collection proxy needs a server preset",
     cause: "The scripts collection proxy needs a server, and the preset has none.",
     fix: "Use a server preset.",
   },
