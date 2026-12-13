@@ -16,7 +16,7 @@ const OPTIONAL = [
 const TESTED = ["static", "check", "packed", "workerd", "wrangler-dev", "conformance", "browser", "webkit"] as const
 
 /** The shards of the job `check` when every test runs. */
-export const SHARDS = [1, 2, 3]
+export const SHARDS = [1, 2]
 
 export type Job = (typeof OPTIONAL)[number] | (typeof TESTED)[number]
 
