@@ -83,28 +83,6 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/build/assets.ts": [
-    {
-      "message": "clashMessage(shownPath(hamur.options.rootDir, file), types)",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: Bun.Image could not decode the file${code ? ` (${code})` : \"\"}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${language} needs the @hamur/css module: install @hamur/css and ${library} and add \"@hamur/css\" to modules`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${importer ? `${shownPath(hamur.options.rootDir, importer)}: ` : \"\"}${JSON.stringify(path)} has no loader; add ${JSON.stringify(extension)} to build.assetsInclude for its URL, or import it with ?raw or ?url`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shownPath(hamur.options.rootDir, path)}:${use.line}:${use.column}: ${JSON.stringify(specifier)} cannot be imported with { type: \"sqlite\" } in code the client bundle reaches; the \"sqlite\" loader needs target \"bun\", so open the database in server code`",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/build/build.ts": [
     {
       "message": "refused.join(\"\\n\")",
@@ -120,24 +98,6 @@
     },
     {
       "message": "hidden",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/call-sites.ts": [
-    {
-      "message": "`${file}:${lineOf(source, match.index)}: defineMiddleware in client code is used without being called; ${MIDDLEWARE_RULE}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${file} exports ${hidden.join(\", \")} of \"hamur/app\" again, so the build cannot rewrite the calls in the modules that import it; import ${hidden.length > 1 ? \"them\" : \"it\"} from \"hamur/app\" where ${hidden.length > 1 ? \"they are\" : \"it is\"} called`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${file}:${lineOf(source, call.start)}: defineMiddleware in client code: ${part}; ${MIDDLEWARE_RULE}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${file}:${lineOf(source, check)}: a package module that client code imports and that defines function middleware may hold only imports and \\`export const <name> = defineMiddleware({ server, client })\\`; ${MIDDLEWARE_RULE}`",
       "reason": "unreviewed"
     }
   ],
@@ -197,15 +157,7 @@
   ],
   "packages/hamur/src/build/css-modules.ts": [
     {
-      "message": "`${options.file}: composes is allowed only in a rule whose selector is one class, such as .a { composes: b }`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`${shownPath(rootDir, file)}: ${error.message}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shownPath(rootDir, file)}: composes ${local} from ${JSON.stringify(from)} needs a relative path such as \"./other.module.css\"`",
       "reason": "unreviewed"
     }
   ],
@@ -363,51 +315,9 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/build/markdown-pages.ts": [
-    {
-      "message": "`markdown.highlight.${key}[${index}] ${JSON.stringify(entry)} is not a tokenizer language (have: ${[...LANGUAGES, ...extra].map((language) => language.name).join(\", \")})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}${line === -1 ? \"\" : `:${line + 1}`}: image ${src} not found`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/mdx.ts": [
-    {
-      "message": "`${shown} is MDX; it needs ${MDX_PEER} in the app. Install it with: bun add -d ${MDX_PEER}@${MDX_RANGE}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: MDX's output has no \"export default function ${CONTENT}\"`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/modules/reroute.ts": [
-    {
-      "message": "`${shown} exports load; it exports input and output only`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown} exports neither input nor output`",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/build/query.ts": [
     {
       "message": "`${shown}: ${answer.error ?? (errors.trim() || `the ${script ? \"script\" : \"CSS\"} build exited with ${code}`)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shownPath(rootDir, importer)}:${typed.line}:${typed.column}: use either ?${name} or with { type }, not both`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${importer ? `${shownPath(rootDir, importer)}: ` : \"\"}${adapterLabelOf(hamur)} has no svgComponent; import ${JSON.stringify(specifier)} for its URL`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${importer ? `${shownPath(hamur.options.rootDir, importer)}: ` : \"\"}${JSON.stringify(path)}: unknown query ?${query} (${UNKNOWN_LIST})`",
       "reason": "unreviewed"
     }
   ],
@@ -2955,6 +2865,12 @@
     {
       "message": "problems.join(\"\\n\")",
       "reason": "rethrow"
+    }
+  ],
+  "packages/hamur/src/build/mdx.ts": [
+    {
+      "message": "`${shown}: MDX's output has no \"export default function ${CONTENT}\"`",
+      "reason": "fault"
     }
   ]
 }

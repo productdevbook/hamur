@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { rewriteCallSites, withCallSites } from "./call-sites.ts"
+import { rewriteCallSites, rewritePackageMiddleware, withCallSites } from "./call-sites.ts"
 import { mask } from "./source-scan.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
@@ -193,7 +193,7 @@ test("exporting a helper of hamur/app again is an error that names the file", ()
     `import * as app from "hamur/app";\nexport { app };`,
   ]) {
     expect(() => rewriteCallSites(source, "client", false, "app/utils/sides.ts"), source).toThrow(
-      /^app\/utils\/sides\.ts exports .* of "hamur\/app" again/,
+      /^HAMUR_E1419 app\/utils\/sides\.ts exports .* of "hamur\/app" again/,
     )
   }
   expect(rewriteCallSites(`export { redirect } from "hamur/app";`, "client", false, "x.ts")).toBeUndefined()
@@ -286,4 +286,21 @@ test("a layer installed under node_modules is rewritten as a local layer is, and
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test("defineMiddleware kept without a call, with a server part the build cannot split, or in a package module with other code, fails with a code", () => {
+  const app = `import { defineMiddleware } from "hamur/app";\n`
+  expect(() => rewriteCallSites(`${app}export const step = defineMiddleware;`, "client", false, "app/m.ts")).toThrow(
+    "app/m.ts:2: HAMUR_E1418 defineMiddleware in client code is used without being called; move server code into server/utils",
+  )
+  expect(() =>
+    rewriteCallSites(`${app}export const step = defineMiddleware(options);`, "client", false, "app/m.ts"),
+  ).toThrow("app/m.ts:2: HAMUR_E1420 defineMiddleware in client code: its argument must be one inline object literal")
+  expect(() =>
+    rewritePackageMiddleware(
+      `${app}const x = 1;\nexport const step = defineMiddleware({ client: () => x });`,
+      "pkg/m.ts",
+      false,
+    ),
+  ).toThrow("pkg/m.ts:2: HAMUR_E1421 a package module that client code imports")
 })

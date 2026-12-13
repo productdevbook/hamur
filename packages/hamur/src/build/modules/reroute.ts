@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../../shared/diagnostics/index.ts"
 import type { VirtualModuleSpec } from "../vfs.ts"
 import { join } from "node:path"
 import type { HamurContext } from "../context.ts"
@@ -20,9 +21,9 @@ async function rerouteModule(hamur: HamurContext): Promise<string> {
       if (!(await Bun.file(file).exists())) continue
       const shown = shownFile(hamur.options.rootDir, file)
       const names = rerouteScanner.scan(await Bun.file(file).text()).exports
-      if (names.includes("load")) throw new Error(`${shown} exports load; it exports input and output only`)
+      if (names.includes("load")) throw new DiagnosticError("HAMUR_E1435", diagnostic("HAMUR_E1435", { shown }))
       if (!names.includes("input") && !names.includes("output"))
-        throw new Error(`${shown} exports neither input nor output`)
+        throw new DiagnosticError("HAMUR_E1436", diagnostic("HAMUR_E1436", { shown }))
       return [
         `import { setReroute } from ${q(SHARED_REROUTE)};`,
         `import * as reroute from ${q(file)};`,

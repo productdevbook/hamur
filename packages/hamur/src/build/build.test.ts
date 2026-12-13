@@ -159,7 +159,7 @@ test("an app built through a symlinked root, as macOS gives /tmp, names its file
   await symlink(app.root, link)
   try {
     await expect(buildClient(await createContext({ rootDir: link }))).rejects.toThrow(
-      "The client build failed:\napp/main.scss: Sass needs the @hamur/css module",
+      "The client build failed:\napp/main.scss: HAMUR_E1427 Sass needs the @hamur/css module",
     )
   } finally {
     await rm(link, { force: true })

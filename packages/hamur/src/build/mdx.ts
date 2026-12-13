@@ -166,9 +166,7 @@ function mdxCompiler(rootDir: string, shown: string): Promise<MdxCompiler> {
   try {
     path = Bun.resolveSync(MDX_PEER, rootDir)
   } catch {
-    throw new Error(
-      `${shown} is MDX; it needs ${MDX_PEER} in the app. Install it with: bun add -d ${MDX_PEER}@${MDX_RANGE}`,
-    )
+    throw new DiagnosticError("HAMUR_E1432", diagnostic("HAMUR_E1432", { shown, peer: MDX_PEER, range: MDX_RANGE }))
   }
   let compiler = compilers.get(path)
   if (!compiler) compilers.set(path, (compiler = import(path) as Promise<MdxCompiler>))

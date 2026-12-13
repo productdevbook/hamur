@@ -420,10 +420,10 @@ test("with @hamur/image installed the URL comes from its getSizes", async () => 
 test("a missing image fails with the file, the line and the path as written", async () => {
   const { hamur, root } = await withImages({ "post.md": "# Post\n\nText\n![a](./gone.png)\n" })
   await expect(markdownImportModule(hamur, join(root, "post.md"))).rejects.toThrow(
-    "post.md:4: image ./gone.png not found",
+    "post.md:4: HAMUR_E1434 image ./gone.png not found",
   )
   await expect(markdownPageModule(hamur, join(root, "post.md"))).rejects.toThrow(
-    "post.md:4: image ./gone.png not found",
+    "post.md:4: HAMUR_E1434 image ./gone.png not found",
   )
 })
 
@@ -494,13 +494,13 @@ test("langs and excludeLangs name built-in or module languages, checked once mod
   const options = hamur.options as { markdown: { highlight?: unknown } }
   options.markdown.highlight = { langs: ["ts", "mini"] }
   expect(() => checkHighlightLanguages(hamur)).toThrow(
-    'markdown.highlight.langs[1] "mini" is not a tokenizer language (have: ts, tsx,',
+    'HAMUR_E1433 markdown.highlight.langs[1] "mini" is not a tokenizer language (have: ts, tsx,',
   )
   await withHamur(hamur, async () => addHighlightLanguage({ name: "mini", aliases: ["mn"], tokenize: () => [[]] }))
   expect(() => checkHighlightLanguages(hamur)).not.toThrow()
   options.markdown.highlight = { excludeLangs: ["mn", "cobol"] }
   expect(() => checkHighlightLanguages(hamur)).toThrow(
-    'markdown.highlight.excludeLangs[1] "cobol" is not a tokenizer language',
+    'HAMUR_E1433 markdown.highlight.excludeLangs[1] "cobol" is not a tokenizer language',
   )
 })
 

@@ -153,6 +153,7 @@ export function serviceWorkerGuard(hamur: HamurContext): Bun.BunPlugin {
             throw new DiagnosticError(
               "HAMUR_E1384",
               diagnostic("HAMUR_E1384", { file: shownPath(hamur.options.rootDir, path), specifier }),
+              { at: "app/sw.ts" },
             )
           if (STATIC_KINDS.has(kind)) checkServiceWorkerImport(hamur, specifier, path)
         }

@@ -2551,7 +2551,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1384: {
     title: "The service worker loads code with import()",
-    message: 'app/sw.ts: a service worker cannot load code with import(); {file} imports "{specifier}" dynamically',
+    message: 'a service worker cannot load code with import(); {file} imports "{specifier}" dynamically',
     cause: "A file of the service worker calls `import()`, which the service worker specification refuses.",
     fix: "Import the module statically.",
   },
@@ -2761,5 +2761,125 @@ export const DIAGNOSTICS = {
     message: "inputs() answered {status}",
     cause: "The request that lists the inputs of a function for the prerender did not answer with a list.",
     fix: "Fix the function's `inputs` so the request succeeds.",
+  },
+  HAMUR_E1418: {
+    title: "defineMiddleware is used without being called in client code",
+    message: "defineMiddleware in client code is used without being called; move server code into server/utils",
+    cause:
+      "A file the client build reads references `defineMiddleware` without calling it, so the build cannot drop the server half.",
+    fix: "Call `defineMiddleware({ server, client })`.",
+  },
+  HAMUR_E1419: {
+    title: "A module re-exports a helper of hamur/app",
+    message:
+      '{file} exports {names} of "hamur/app" again, so the build cannot rewrite the calls in the modules that import it; import {pronoun} from "hamur/app" where {verb} called',
+    cause:
+      "A module re-exports a helper of `hamur/app` that the build rewrites at its call sites, which it can only do where the helper is imported from `hamur/app`.",
+    fix: "Import the helper from `hamur/app` in each module that calls it.",
+  },
+  HAMUR_E1420: {
+    title: "defineMiddleware in client code holds server code",
+    message: "defineMiddleware in client code: {part}; move server code into server/utils",
+    cause: "A call of `defineMiddleware` in code the client build reads has a `server` part the build cannot drop.",
+    fix: "Move the server code into `server/utils` and call it from the `server` part.",
+  },
+  HAMUR_E1421: {
+    title: "A package module that defines function middleware holds other code",
+    message:
+      "a package module that client code imports and that defines function middleware may hold only imports and `export const <name> = defineMiddleware({{ server, client }})`; move server code into server/utils",
+    cause:
+      "A module of a package that client code imports defines function middleware and also holds other statements, which the client build would carry along.",
+    fix: "Move the server code into `server/utils`, and keep only imports and `defineMiddleware` exports in the module.",
+  },
+  HAMUR_E1422: {
+    title: "An import has a query and a type attribute",
+    message: "use either ?{name} or with {{ type }}, not both",
+    cause: "An import names a query such as `?raw` and also an import attribute `with { type }`.",
+    fix: "Use one of the two.",
+  },
+  HAMUR_E1423: {
+    title: "The adapter has no svgComponent",
+    message: "{adapter} has no svgComponent; import {specifier} for its URL",
+    cause: "An SVG is imported with `?component`, and the app's adapter cannot turn an SVG file into a component.",
+    fix: "Import the file without `?component` for its URL.",
+  },
+  HAMUR_E1424: {
+    title: "An import has a query Hamur does not know",
+    message: "{path}: unknown query ?{query} ({list})",
+    cause: "An import ends in a `?query` that no Hamur loader takes.",
+    fix: "Use one of the queries the message lists, or remove it.",
+  },
+  HAMUR_E1425: {
+    title: "A file is imported with two types",
+    message: '{shown} is imported with type "{first}" and type "{second}"; Bun 1.4.4 loads a file once per build',
+    cause: "One file is imported twice with different `type` attributes, and the bundler loads a file once per build.",
+    fix: "Import it with one type everywhere.",
+  },
+  HAMUR_E1426: {
+    title: "Bun.Image could not decode a file",
+    message: "Bun.Image could not decode the file{code}",
+    cause: "An image file could not be read to make its placeholder.",
+    fix: "Check that the file is a valid image.",
+  },
+  HAMUR_E1427: {
+    title: "A stylesheet needs the css module",
+    message: '{language} needs the @hamur/css module: install @hamur/css and {library} and add "@hamur/css" to modules',
+    cause: "A `.scss`, `.sass`, `.less` or `.styl` file is imported and the app does not use `@hamur/css`.",
+    fix: 'Install `@hamur/css` and the preprocessor and add `"@hamur/css"` to `modules`.',
+  },
+  HAMUR_E1428: {
+    title: "A file has no loader",
+    message: "{path} has no loader; add {extension} to build.assetsInclude for its URL, or import it with ?raw or ?url",
+    cause: "A file with an extension that no loader takes is imported without a query.",
+    fix: "Add the extension to `build.assetsInclude`, or import it with `?raw` or `?url`.",
+  },
+  HAMUR_E1429: {
+    title: "The client bundle imports a sqlite database",
+    message:
+      '{specifier} cannot be imported with {{ type: "sqlite" }} in code the client bundle reaches; the "sqlite" loader needs target "bun", so open the database in server code',
+    cause: 'Code the client bundle reaches imports a file with `type: "sqlite"`, which only the Bun target loads.',
+    fix: "Open the database in server code.",
+  },
+  HAMUR_E1430: {
+    title: "composes is used outside a single-class rule",
+    message: "composes is allowed only in a rule whose selector is one class, such as .a {{ composes: b }}",
+    cause: "A CSS module uses `composes` in a rule whose selector is not a single class.",
+    fix: "Move `composes` to a rule with one class selector.",
+  },
+  HAMUR_E1431: {
+    title: "composes from names a package or absolute path",
+    message: 'composes {local} from {from} needs a relative path such as "./other.module.css"',
+    cause: "A `composes … from` of a CSS module names a path that does not start with `./` or `../`.",
+    fix: "Write a relative path.",
+  },
+  HAMUR_E1432: {
+    title: "MDX is imported and the compiler is missing",
+    message: "{shown} is MDX; it needs {peer} in the app. Install it with: bun add -d {peer}@{range}",
+    cause: "An `.mdx` file is imported and the app has no MDX compiler installed.",
+    fix: "Install the package the message names.",
+  },
+  HAMUR_E1433: {
+    title: "A highlight language is not a tokenizer language",
+    message: "markdown.highlight.{key}[{index}] {entry} is not a tokenizer language (have: {have})",
+    cause: "An entry of `markdown.highlight.langs` or `excludeLangs` names a language no tokenizer provides.",
+    fix: "Use a language the message lists, or add a tokenizer.",
+  },
+  HAMUR_E1434: {
+    title: "A Markdown page names an image that does not exist",
+    message: "image {src} not found",
+    cause: "A Markdown page references an image whose file does not exist.",
+    fix: "Fix the path or add the file.",
+  },
+  HAMUR_E1435: {
+    title: "The reroute file exports load",
+    message: "{shown} exports load; it exports input and output only",
+    cause: "The reroute file exports `load`, which it may not.",
+    fix: "Export `input` and `output` only.",
+  },
+  HAMUR_E1436: {
+    title: "The reroute file exports neither input nor output",
+    message: "{shown} exports neither input nor output",
+    cause: "The reroute file exports nothing the build can use.",
+    fix: "Export `input`, `output` or both.",
   },
 } as const satisfies Record<string, DiagnosticRow>

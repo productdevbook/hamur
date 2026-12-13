@@ -2,7 +2,7 @@ import type { BunPlugin } from "bun"
 import { readFileSync } from "node:fs"
 import { dirname, join, sep } from "node:path"
 import { shownPath } from "../config/errors.ts"
-import { diagnostic } from "../shared/diagnostics/index.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { isLoadFile } from "../scan/page-modules.ts"
 import { middlewareFileCheck } from "./functions.ts"
 import { removeBuildExports } from "./load-exports.ts"
@@ -180,9 +180,9 @@ function assertMiddlewareCalled(
       imports.some((statement) => match.index >= statement.start && match.index < statement.end)
     )
       continue
-    throw new Error(
-      `${file}:${lineOf(source, match.index)}: defineMiddleware in client code is used without being called; ${MIDDLEWARE_RULE}`,
-    )
+    throw new DiagnosticError("HAMUR_E1418", diagnostic("HAMUR_E1418", {}), {
+      at: `${file}:${lineOf(source, match.index)}`,
+    })
   }
 }
 
@@ -236,8 +236,14 @@ function rewriteHelpers(source: string, target: BuildTarget, jsx: boolean, file:
   const found = bindings(source, masked)
   const hidden = reexported(source, masked, found)
   if (hidden.length) {
-    throw new Error(
-      `${file} exports ${hidden.join(", ")} of "hamur/app" again, so the build cannot rewrite the calls in the modules that import it; import ${hidden.length > 1 ? "them" : "it"} from "hamur/app" where ${hidden.length > 1 ? "they are" : "it is"} called`,
+    throw new DiagnosticError(
+      "HAMUR_E1419",
+      diagnostic("HAMUR_E1419", {
+        file,
+        names: hidden.join(", "),
+        pronoun: hidden.length > 1 ? "them" : "it",
+        verb: hidden.length > 1 ? "they are" : "it is",
+      }),
     )
   }
   if (!QUICK.test(source)) return undefined
@@ -259,9 +265,9 @@ function rewriteHelpers(source: string, target: BuildTarget, jsx: boolean, file:
     if (helper === "defineMiddleware") {
       const part = target === "client" ? serverMember(masked, call) : undefined
       if (typeof part === "string")
-        throw new Error(
-          `${file}:${lineOf(source, call.start)}: defineMiddleware in client code: ${part}; ${MIDDLEWARE_RULE}`,
-        )
+        throw new DiagnosticError("HAMUR_E1420", diagnostic("HAMUR_E1420", { part }), {
+          at: `${file}:${lineOf(source, call.start)}`,
+        })
       if (!part) continue
       text = source.slice(call.start, part.start) + (part.step ? "{}" : "") + source.slice(part.end, call.close + 1)
       for (const name of identifiers(source.slice(part.start, part.end))) dropped.add(name)
@@ -290,9 +296,7 @@ export function rewritePackageMiddleware(source: string, file: string, jsx: bool
   const check = middlewareFileCheck(source, jsx)
   if (check === false) return undefined
   if (typeof check === "number") {
-    throw new Error(
-      `${file}:${lineOf(source, check)}: a package module that client code imports and that defines function middleware may hold only imports and \`export const <name> = defineMiddleware({ server, client })\`; ${MIDDLEWARE_RULE}`,
-    )
+    throw new DiagnosticError("HAMUR_E1421", diagnostic("HAMUR_E1421", {}), { at: `${file}:${lineOf(source, check)}` })
   }
   return rewriteCallSites(source, "client", jsx, file)
 }
