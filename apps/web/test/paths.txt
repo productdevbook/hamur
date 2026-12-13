@@ -666,6 +666,7 @@
 /errors/HAMUR_E1364
 /errors/HAMUR_E1365
 /errors/HAMUR_E1366
+/errors/HAMUR_E1367
 /errors/HAMUR_E2001
 /errors/HAMUR_E2002
 /errors/HAMUR_E2003

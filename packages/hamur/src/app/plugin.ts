@@ -61,6 +61,7 @@ export function definePlugin<P extends AppProvides = {}>(
 
 interface Entry {
   name: string
+  file: string | undefined
   named: boolean
   module: boolean
   shown: string
@@ -72,7 +73,13 @@ interface Entry {
 }
 
 function entryOf(record: AppPluginRecord, plugin: unknown): Entry {
-  const base = { name: record.name, named: false, module: record.module === true, shown: record.file ?? record.name }
+  const base = {
+    name: record.name,
+    file: record.file,
+    named: false,
+    module: record.module === true,
+    shown: record.file ?? record.name,
+  }
   if (typeof plugin === "function")
     return { ...base, order: 0, parallel: false, dependsOn: [], hooks: undefined, setup: plugin as AppPlugin }
   if (typeof plugin !== "object" || plugin === null) throw new DiagnosticError(HAMUR_E3049, { name: record.name })
@@ -138,8 +145,37 @@ function cycle(remaining: Entry[], byName: Map<string, Entry[]>): string[] {
   return [...path.slice(path.indexOf(entry)), entry].map(({ name }) => name)
 }
 
-/** Runs the plugins of one side in plugin order; the first failure is thrown at once and no plugin starts after it. */
-export async function runAppPlugins(records: AppPluginRecord[], app: AppContext): Promise<void> {
+/** A plugin that ran on an app: its name, as `dependsOn` names it, its record's `file` and the names it depends on. */
+export interface RanPlugin {
+  name: string
+  file?: string
+  dependsOn: readonly string[]
+}
+
+const ran = new WeakMap<AppContext, RanPlugin[]>()
+
+/** The plugins `runAppPlugins` ran on `app`, in the order they ran. */
+export function pluginsRan(app: AppContext): readonly RanPlugin[] {
+  return ran.get(app) ?? []
+}
+
+/** The name `dependsOn` names a plugin by: its `name` when its object form has one, else its record's. */
+export function pluginNameOf(record: AppPluginRecord, plugin: unknown): string {
+  const named = (plugin as { name?: unknown } | null)?.name
+  return typeof plugin === "object" && typeof named === "string" ? named : record.name
+}
+
+/** The names a loaded plugin's object form lists in `dependsOn`. */
+export function dependsOnOf(plugin: unknown): string[] {
+  const list = typeof plugin === "object" && plugin !== null ? (plugin as AppPluginObject).dependsOn : undefined
+  return Array.isArray(list) ? (list as string[]) : []
+}
+
+/**
+ * Runs the plugins of one side in plugin order; the first failure is thrown at once and no plugin starts after it. `created`:
+ * `app:created` is called once they ran.
+ */
+export async function runAppPlugins(records: AppPluginRecord[], app: AppContext, created = true): Promise<void> {
   const here = records.filter((record) => record.load)
   const elsewhere = new Set(records.filter((record) => !record.load).map((record) => record.name))
   const modules = await Promise.all(here.map((record) => record.load!()))
@@ -147,6 +183,9 @@ export async function runAppPlugins(records: AppPluginRecord[], app: AppContext)
     here.map((record, index) => entryOf(record, modules[index]!.default)),
     elsewhere,
   )
+  const ranOn = ran.get(app) ?? []
+  ran.set(app, ranOn)
+  for (const { name, file, dependsOn } of entries) ranOn.push({ name, ...(file ? { file } : {}), dependsOn })
   for (const { hooks } of entries) {
     for (const [name, fn] of Object.entries(hooks ?? {}) as [keyof AppHooks, AppHooks[keyof AppHooks] | undefined][])
       if (typeof fn === "function") app.hooks.hook(name, fn)
@@ -204,5 +243,5 @@ export async function runAppPlugins(records: AppPluginRecord[], app: AppContext)
   if (!errors.length) await Promise.race([Promise.all(parallel), failure])
   if (errors.length > 1) throw new AggregateError([...errors], `${errors.length} app plugins failed`)
   if (errors.length) throw errors[0]
-  await app.hooks.callHook("app:created", app)
+  if (created) await app.hooks.callHook("app:created", app)
 }

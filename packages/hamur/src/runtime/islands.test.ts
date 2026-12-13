@@ -1,9 +1,11 @@
-import { expect, test } from "bun:test"
+import { expect, spyOn, test } from "bun:test"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setClientApp } from "../app/client-app.ts"
 import { navigateToHref } from "../app/redirect.ts"
+import { resolveLinkTarget } from "../app/link.ts"
+import { setLinkPlugins } from "../app/island-link.ts"
 import { installPreload, type ChunkGraph } from "./preload.ts"
 import type { AdapterIslandEntry, IslandContext } from "../adapter/types.ts"
 import { can, mergeDecisions, noteCall } from "../app/authz.ts"
@@ -1054,7 +1056,7 @@ const withEntry = (entry: AdapterIslandEntry, swap: (host: SwapHost) => void = (
 
 test("an island page's client plugins run once on the islands' app, with the payload's module data, before any island hydrates", () =>
   onIslandPage(async ({ make, settle }) => {
-    islandDocument({ islands: true, modules: { greeting: "hej" } })
+    islandDocument({ islands: true, modules: { greeting: "hej" }, plugins: ["greeting.ts"] })
     const order: string[] = []
     const greetings: unknown[] = []
     let release!: () => void
@@ -1066,6 +1068,7 @@ test("an island page's client plugins run once on the islands' app, with the pay
         plugins: [
           {
             name: "greeting",
+            file: "greeting.ts",
             load: async () => ({
               default: async (app: AppContext) => {
                 runs++
@@ -1100,6 +1103,7 @@ test("an island page's client plugins run once on the islands' app, with the pay
 
 test("a client plugin that throws on an island page is one plugin report, and the islands hydrate all the same", () =>
   onIslandPage(async ({ make, reports, settle }) => {
+    islandDocument({ islands: true, plugins: ["broken.ts"] })
     const { entry, calls } = failingEntry(() => {})
     startIslands(
       {
@@ -1108,6 +1112,7 @@ test("a client plugin that throws on an island page is one plugin report, and th
         plugins: [
           {
             name: "broken",
+            file: "broken.ts",
             load: async () => ({
               default: (app: AppContext) => {
                 navigateToHref("/elsewhere")
@@ -1129,6 +1134,7 @@ test("a client plugin that throws on an island page is one plugin report, and th
 
 test("a plugin that waits on app:mounted holds the islands no longer than the wait, and app:mounted fires once", () =>
   onIslandPage(async ({ make, settle }) => {
+    islandDocument({ islands: true, plugins: ["after-mount.ts"] })
     const order: string[] = []
     startIslands(
       {
@@ -1137,6 +1143,7 @@ test("a plugin that waits on app:mounted holds the islands no longer than the wa
         plugins: [
           {
             name: "after-mount",
+            file: "after-mount.ts",
             load: async () => ({
               default: async (app: AppContext) => {
                 app.hooks.hook("app:mounted", () => void order.push("mounted"))
@@ -1200,6 +1207,156 @@ test("a swap adopts the new payload's module data, and its islands hydrate once 
       "hydrate #hamur-chunk/islands/Counter at /fr",
     ])
     expect(shown!.modulePayload).toEqual({ i18n: { locale: "fr" } })
+  }))
+
+const quietEntry: AdapterIslandEntry = { hydrateIsland: () => {}, mountIsland: () => {}, unmountIsland: () => {} }
+
+test("an island page loads only the plugins its payload lists, and each plugin a loaded one names in dependsOn", () =>
+  onIslandPage(async ({ make, settle }) => {
+    islandDocument({ islands: true, plugins: ["i18n.ts"] })
+    const loaded: string[] = []
+    const ran: string[] = []
+    const record = (name: string, plugin: unknown) => ({
+      name,
+      file: `${name}.ts`,
+      load: async () => {
+        loaded.push(name)
+        return { default: plugin }
+      },
+    })
+    startIslands(
+      {
+        libraries: ["react"],
+        plugins: [
+          record("base", () => void ran.push("base")),
+          record("i18n", { dependsOn: ["base"], setup: () => void ran.push("i18n") }),
+          record("seo", () => void ran.push("seo")),
+          { name: "server-side" },
+        ],
+      },
+      withEntry(quietEntry),
+    )
+    make({ component: "#hamur-chunk/islands/Counter", library: "react" })
+    await settle()
+    expect(ran).toEqual(["base", "i18n"])
+    expect(loaded).not.toContain("seo")
+  }))
+
+test("a page that lists no plugin loads none and makes no islands' app for an island that does not read it", () =>
+  onIslandPage(async ({ make, settle }) => {
+    islandDocument({ islands: true })
+    const { load, loads } = spiedLoad({ html: quietEntry })
+    let loaded = 0
+    startIslands(
+      {
+        libraries: ["html"],
+        appLibraries: [],
+        plugins: [
+          {
+            name: "i18n",
+            file: "i18n.ts",
+            load: async () => {
+              loaded++
+              return { default: () => {} }
+            },
+          },
+        ],
+      },
+      load,
+    )
+    make({ component: "#hamur-chunk/islands/html/Clock", library: "html" })
+    await settle()
+    expect(loaded).toBe(0)
+    expect(appLoads(loads)).toBe(0)
+  }))
+
+test("a swap runs the island plugins its page adds before its page:start, once, and never with app:mounted", () =>
+  onIslandPage(async ({ make, settle }) => {
+    islandDocument({ islands: true, route: { path: "/" } })
+    const order: string[] = []
+    let host: SwapHost | undefined
+    let runs = 0
+    startIslands(
+      {
+        libraries: ["react"],
+        plugins: [
+          {
+            name: "late",
+            file: "late.ts",
+            load: async () => ({
+              default: (app: AppContext) => {
+                runs++
+                order.push("plugin")
+                app.hooks.hook("app:mounted", () => void order.push("mounted"))
+                app.hooks.hook("page:start", (route) => void order.push(`start ${route.path}`))
+              },
+            }),
+          },
+        ],
+      },
+      withEntry(
+        {
+          hydrateIsland: (_el, _component, _props, ctx) => void order.push(`hydrate at ${ctx.route.path}`),
+          mountIsland: () => {},
+          unmountIsland: () => {},
+        },
+        (given: SwapHost) => void (host = given),
+      ),
+    )
+    await settle()
+    expect(order).toEqual([])
+    host!.adopt(stringify({ islands: true, route: { path: "/b" }, plugins: ["late.ts"] }, "payload"), 0)
+    make({ component: "#hamur-chunk/islands/Counter", library: "react" })
+    await settle()
+    host!.adopt(stringify({ islands: true, route: { path: "/c" }, plugins: ["late.ts"] }, "payload"), 0)
+    await settle()
+    expect(order).toEqual(["plugin", "start /b", "hydrate at /b", "start /c"])
+    expect(runs).toBe(1)
+  }))
+
+test("a Link an island renders in the browser warns once per page when a link plugin does not run on it", () =>
+  onIslandPage(async ({ make, settle }) => {
+    islandDocument({ islands: true, route: { path: "/" } })
+    const warn = spyOn(console, "warn").mockImplementation(() => {})
+    const PLUGIN = "@hamur/i18n/src/runtime/plugin.ts"
+    let shown: AppContext | undefined
+    let host: SwapHost | undefined
+    setLinkPlugins([PLUGIN])
+    try {
+      startIslands(
+        {
+          libraries: ["react"],
+          plugins: [{ name: "plugin", file: PLUGIN, load: async () => ({ default: () => {} }) }],
+        },
+        withEntry(
+          {
+            hydrateIsland: (_el, _component, _props, ctx) => void (shown = ctx.app),
+            mountIsland: () => {},
+            unmountIsland: () => {},
+          },
+          (given: SwapHost) => void (host = given),
+        ),
+      )
+      make({ component: "#hamur-chunk/islands/Counter", library: "react" })
+      await settle()
+      resolveLinkTarget(shown, "/about", {})
+      resolveLinkTarget(shown, "/contact", {})
+      resolveLinkTarget(shown, "https://example.com/", {})
+      const message = (to: string) =>
+        `Link to "${to}" in an island is not resolved by plugin ${PLUGIN}, which does not run on this island page: no island rendered a Link on the server`
+      expect(warn.mock.calls).toEqual([[message("/about")]])
+      host!.adopt(stringify({ islands: true, route: { path: "/next" } }, "payload"), 0)
+      await settle()
+      resolveLinkTarget(shown, "/again", {})
+      expect(warn.mock.calls).toEqual([[message("/about")], [message("/again")]])
+      host!.adopt(stringify({ islands: true, route: { path: "/fr" }, plugins: [PLUGIN] }, "payload"), 0)
+      await settle()
+      resolveLinkTarget(shown, "/fr/later", {})
+      expect(warn.mock.calls).toHaveLength(2)
+    } finally {
+      setLinkPlugins([])
+      warn.mockRestore()
+    }
   }))
 
 /**

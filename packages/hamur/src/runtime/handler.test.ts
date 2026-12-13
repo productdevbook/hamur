@@ -7635,13 +7635,19 @@ describe("the island chunk table of an island page's payload", () => {
     expect(payloadOf(react)!.islandChunks!["#hamur-chunk/island-app"]).toBe("/_hamur/island-app.js")
   })
 
-  test("carries authz and the module payload keys of the client plugins, and no other module data", async () => {
-    const modulesOf = async (islandPayload?: string[]) => {
+  test("lists the page's island plugins, carries authz and their payload keys only, preloads their chunks and tells app:rendered", async () => {
+    const plugins = [
+      { file: "i18n.ts", payload: ["i18n", "i18nCatalog"], js: ["/_hamur/i18n.js"], keys: ["islands/Counter"] },
+      { file: "rows.ts", payload: ["serverOnly"], js: ["/_hamur/rows.js"], keys: ["islands/Other"] },
+    ]
+    const told: Array<readonly string[] | undefined> = []
+    const pageWith = async (table?: typeof plugins) => {
       const handler = tableHandler({
-        ...(islandPayload ? { islandPayload } : {}),
+        manifest: { ...tableManifest, islands: { ...tableManifest.islands!, ...(table ? { plugins: table } : {}) } },
         adapter: {
           renderComponent: async () => ({ html: "<p>own</p>" }),
           render: async (ctx: RenderContext) => {
+            ctx.app.hooks.hook("app:rendered", ({ islandPlugins }) => void told.push(islandPlugins))
             Object.assign(ctx.app.modulePayload, { i18n: { locale: "fr" }, serverOnly: { rows: [1, 2] } })
             renderIsland(ctx.app, ":r0:", Counter, { start: 1 })
             return { body: "<main>post</main>" }
@@ -7651,10 +7657,17 @@ describe("the island chunk table of an island page's payload", () => {
       const text = await (
         await handler.fetch(new Request("http://localhost/post", { headers: { accept: "text/html" } }))
       ).text()
-      return (payloadOf(text) as { modules?: Record<string, unknown> }).modules
+      return { text, payload: payloadOf(text) as { modules?: Record<string, unknown>; plugins?: string[] } }
     }
-    expect(await modulesOf(["i18n", "i18nCatalog"])).toEqual({ i18n: { locale: "fr" } })
-    expect(await modulesOf()).toBeUndefined()
+    const listed = await pageWith(plugins)
+    expect(listed.payload.plugins).toEqual(["i18n.ts"])
+    expect(listed.payload.modules).toEqual({ i18n: { locale: "fr" } })
+    expect(preloads(listed.text)).toContain("/_hamur/i18n.js")
+    expect(preloads(listed.text)).not.toContain("/_hamur/rows.js")
+    const none = await pageWith()
+    expect(none.payload.plugins).toBeUndefined()
+    expect(none.payload.modules).toBeUndefined()
+    expect(told).toEqual([["i18n.ts"], []])
   })
 
   test("its URLs follow HAMUR_APP_CDN_URL and the ?dpl= pin as the modulepreload links do", async () => {

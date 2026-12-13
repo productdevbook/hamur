@@ -47,6 +47,7 @@ import {
   foreignIslands,
   islandAppLibraries,
   islandChunkEntries,
+  islandPluginTable,
   islandServerDir,
 } from "./islands.ts"
 import { registrationEntries } from "./service-worker.ts"
@@ -363,6 +364,10 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       : {}),
   })
   if (held.size) warnStreamedIslands(hamur, held)
+  if (manifest.islands) {
+    const table = islandPluginTable(hamur, metafile, publicPath(hamur))
+    if (table.length) manifest.islands.plugins = table
+  }
   const graphURL = await writeChunkGraph(hamur, graph, cssKeys(manifest), config.outdir!, metafile)
   hamur.chunkURLs = withGraph(urls, options.appId, graphURL)
   hamur.entryImports = entryImports(metafile, urls, publicPath(hamur))
