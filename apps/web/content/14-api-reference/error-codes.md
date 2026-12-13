@@ -771,6 +771,45 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2127](/errors/HAMUR_E2127) | std.literal or std.enum is given a value it does not take |  |
 | [HAMUR_E2128](/errors/HAMUR_E2128) | std.object, std.array, std.optional or std.nullable is given something that is not a Standard Schema |  |
 | [HAMUR_E2129](/errors/HAMUR_E2129) | A std schema is asked for a JSON Schema target it does not write |  |
+| [HAMUR_E2130](/errors/HAMUR_E2130) | The app's staticwebapp.config.json is not an object |  |
+| [HAMUR_E2131](/errors/HAMUR_E2131) | A preset name is not known |  |
+| [HAMUR_E2132](/errors/HAMUR_E2132) | wrangler.json has a compatibility_date that is not a date |  |
+| [HAMUR_E2133](/errors/HAMUR_E2133) | tasks.queue.name is not the queue the app's producer sends to |  |
+| [HAMUR_E2134](/errors/HAMUR_E2134) | tasks.queue.binding is a binding of the app's wrangler config already |  |
+| [HAMUR_E2135](/errors/HAMUR_E2135) | A Durable Object class needs a binding name the app's wrangler config uses |  |
+| [HAMUR_E2136](/errors/HAMUR_E2136) | A Durable Object class has no migration |  |
+| [HAMUR_E2137](/errors/HAMUR_E2137) | The binding of the WebSocket object is taken by the app's wrangler config |  |
+| [HAMUR_E2138](/errors/HAMUR_E2138) | The WebSocket object has no migration |  |
+| [HAMUR_E2139](/errors/HAMUR_E2139) | A Cloudflare path pattern excludes paths a route rule protects |  |
+| [HAMUR_E2140](/errors/HAMUR_E2140) | The app's staticwebapp.config.json is not valid JSON |  |
+| [HAMUR_E2141](/errors/HAMUR_E2141) | staticwebapp.config.json is larger than Azure Static Web Apps takes |  |
+| [HAMUR_E2142](/errors/HAMUR_E2142) | The app's web.config has no configuration root |  |
+| [HAMUR_E2143](/errors/HAMUR_E2143) | The Netlify config file is not a JSON object |  |
+| [HAMUR_E2144](/errors/HAMUR_E2144) | gitlabPages.publicDir would overwrite a folder |  |
+| [HAMUR_E2145](/errors/HAMUR_E2145) | A cloudflarePages route entry is too long |  |
+| [HAMUR_E2146](/errors/HAMUR_E2146) | cloudflarePages.routes has more rules than Cloudflare takes |  |
+| [HAMUR_E2147](/errors/HAMUR_E2147) | cloudflarePages.routes would serve paths without the worker |  |
+| [HAMUR_E2148](/errors/HAMUR_E2148) | A route rule has a line break in a header or a target |  |
+| [HAMUR_E2149](/errors/HAMUR_E2149) | A route rule has white space where _headers or _redirects cannot |  |
+| [HAMUR_E2150](/errors/HAMUR_E2150) | A route rule target starts with a wildcard |  |
+| [HAMUR_E2151](/errors/HAMUR_E2151) | HAMUR_ISR_BYPASS_TOKEN is too short |  |
+| [HAMUR_E2152](/errors/HAMUR_E2152) | A Lambda handler is called with an event it does not take |  |
+| [HAMUR_E2153](/errors/HAMUR_E2153) | awsLambda.streaming runs where Lambda has no awslambda global |  |
+| [HAMUR_E2154](/errors/HAMUR_E2154) | WebSocketPair is not defined where cloudflare WebSockets run |  |
+| [HAMUR_E2155](/errors/HAMUR_E2155) | A stateless Worker socket takes no topics |  |
+| [HAMUR_E2156](/errors/HAMUR_E2156) | A WebSocket peer's topics are too large for a Cloudflare socket attachment |  |
+| [HAMUR_E2157](/errors/HAMUR_E2157) | A queue message arrives for a queue no hook takes |  |
+| [HAMUR_E2158](/errors/HAMUR_E2158) | HAMUR_CLUSTER_WORKERS is not a worker count |  |
+| [HAMUR_E2159](/errors/HAMUR_E2159) | A file named by server.https cannot be read |  |
+| [HAMUR_E2160](/errors/HAMUR_E2160) | server.https has a key without a cert, or the cert without a key |  |
+| [HAMUR_E2161](/errors/HAMUR_E2161) | A boolean environment variable is not 1, true, 0 or false |  |
+| [HAMUR_E2162](/errors/HAMUR_E2162) | A WebSocket close reason is too long |  |
+| [HAMUR_E2163](/errors/HAMUR_E2163) | A Vercel Queues region is not a region code |  |
+| [HAMUR_E2164](/errors/HAMUR_E2164) | Vercel Queues has no OIDC token |  |
+| [HAMUR_E2165](/errors/HAMUR_E2165) | ISR revalidation has no VERCEL_URL |  |
+| [HAMUR_E2166](/errors/HAMUR_E2166) | A host resolves to no address or to a private one |  |
+| [HAMUR_E2167](/errors/HAMUR_E2167) | A key of the app's staticwebapp.config.json has the wrong type |  |
+| [HAMUR_E2168](/errors/HAMUR_E2168) | The app's web.config has more than one system.webServer element |  |
 
 ## Client and shared app code (3001 – 3999)
 
