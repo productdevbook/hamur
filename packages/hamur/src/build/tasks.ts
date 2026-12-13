@@ -32,7 +32,11 @@ export async function scanAllTasks(hamur: HamurContext, appEvents: AppEventsScan
     if (other)
       throw new ScanError(
         "HAMUR_E1095",
-        `Task ${q(taskName)} of ${shownTaskFile(rootDir, file)} conflicts with ${shownTaskFile(rootDir, other.file)}`,
+        diagnostic("HAMUR_E1095", {
+          name: q(taskName),
+          first: shownTaskFile(rootDir, file),
+          second: shownTaskFile(rootDir, other.file),
+        }),
       )
     tasks.push({ name: taskName, file, listener: on })
   }
@@ -51,8 +55,8 @@ export async function scanAllTasks(hamur: HamurContext, appEvents: AppEventsScan
       throw new ScanError(
         "HAMUR_E1095",
         other.module === undefined
-          ? `Task ${q(name)} of module ${module ?? shown} conflicts with ${otherShown}`
-          : `Task ${q(name)} is defined twice: ${otherShown} and ${shown}`,
+          ? diagnostic("HAMUR_E1095", { name: q(name), first: `module ${module ?? shown}`, second: otherShown })
+          : diagnostic("HAMUR_E1095", { name: q(name), first: otherShown, second: shown }),
       )
     }
     let code: string

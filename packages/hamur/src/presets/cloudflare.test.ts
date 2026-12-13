@@ -319,7 +319,7 @@ describe("an app-level wrangler config", () => {
     await rebuild()
     expect((await Bun.file(output()).json()).kv_namespaces).toEqual([{ binding: "K", id: "1" }])
     await app.write("wrangler.json", "{")
-    await expect(rebuild()).rejects.toThrow("Cannot parse wrangler.json")
+    await expect(rebuild()).rejects.toThrow("Cannot parse the wrangler config wrangler.json")
   })
 })
 
@@ -406,7 +406,9 @@ describe("a wrangler.toml", () => {
         vars: { GREETING: "hi" },
       })
       await app.write("wrangler.toml", "name = ")
-      await expect(createContext({ rootDir: app.root })).rejects.toThrow("Cannot parse wrangler.toml: ")
+      await expect(createContext({ rootDir: app.root })).rejects.toThrow(
+        "Cannot parse the wrangler config wrangler.toml: ",
+      )
     } finally {
       await app.cleanup()
     }
@@ -549,11 +551,11 @@ describe("compatibility_date, cloudflare.env and the deploy config", () => {
     expect(config.main).toBe("server/index.mjs")
 
     await expect(rebuild({ cloudflare: { env: "qa" } })).rejects.toThrow(
-      `cloudflare.env "qa" is not in wrangler.json (envs: production, staging)`,
+      `cloudflare.env "qa" is not an env of the wrangler config (envs: production, staging)`,
     )
     await app.write("wrangler.json", "{}")
     await expect(rebuild({ cloudflare: { env: "qa" } })).rejects.toThrow(
-      `cloudflare.env "qa" is not in wrangler.json (envs: none)`,
+      `cloudflare.env "qa" is not an env of the wrangler config (envs: none)`,
     )
   })
 

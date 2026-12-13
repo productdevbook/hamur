@@ -1,5 +1,6 @@
 import { formValues, isActionFailure, issuePath, type ActionFailure, type FormDataOptions } from "../app/action.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E1171 } from "../shared/diagnostics/build/HAMUR_E1171.ts"
 import { HAMUR_E2089 } from "../shared/diagnostics/server/HAMUR_E2089.ts"
 import { HAMUR_E2092 } from "../shared/diagnostics/server/HAMUR_E2092.ts"
 import { HAMUR_E2096 } from "../shared/diagnostics/server/HAMUR_E2096.ts"
@@ -585,7 +586,7 @@ export function setMcpEndpoint(make: McpOptions): void {
 }
 
 function mcpOptions(options: McpHandlerOptions): HandlerOptions<unknown, unknown, any> {
-  if (!mcpEndpoint) throw new DiagnosticError("HAMUR_E1171", "the mcp key needs experimental.mcp: true")
+  if (!mcpEndpoint) throw new DiagnosticError(HAMUR_E1171, {})
   return mcpEndpoint(options)
 }
 

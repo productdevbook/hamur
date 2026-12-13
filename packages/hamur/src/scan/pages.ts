@@ -984,7 +984,13 @@ export function checkRouteTable(
             parsePattern(pattern)
           } catch (error) {
             if (error instanceof InvalidPatternError)
-              throw new ScanError("HAMUR_E1040", `${error.message} (${record.file})`, { at: label })
+              throw new ScanError(
+                "HAMUR_E1040",
+                diagnostic("HAMUR_E1040", { file: record.file, reason: error.message }),
+                {
+                  at: label,
+                },
+              )
             throw error
           }
         }

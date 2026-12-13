@@ -53,7 +53,10 @@ export function checkServerMethods(method: string | string[], field: (key: "meth
   if (Array.isArray(method) && method.length === 0) {
     throw new ScanError(
       "HAMUR_E1325",
-      `${field("method")} is an empty list; give at least one method or leave it out to answer every method`,
+      diagnostic("HAMUR_E1325", {
+        field: field("method"),
+        problem: "it is an empty list; give at least one method or leave it out to answer every method",
+      }),
     )
   }
   const names = (Array.isArray(method) ? method : [method]).map((name) => {
@@ -61,7 +64,10 @@ export function checkServerMethods(method: string | string[], field: (key: "meth
     if (!METHOD_NAMES.includes(upper)) {
       throw new ScanError(
         "HAMUR_E1325",
-        `${field("method")} ${JSON.stringify(name)} is not a method; use ${METHOD_NAMES.slice(0, -1).join(", ")} or ${METHOD_NAMES.at(-1)}`,
+        diagnostic("HAMUR_E1325", {
+          field: field("method"),
+          problem: `${JSON.stringify(name)} is not a method; use ${METHOD_NAMES.slice(0, -1).join(", ")} or ${METHOD_NAMES.at(-1)}`,
+        }),
       )
     }
     return upper
@@ -79,7 +85,10 @@ function toPattern(route: string, field: (key: "route") => string): string {
     else
       throw new ScanError(
         "HAMUR_E1326",
-        `${field("route")} ${JSON.stringify(route)} uses "${segment}"; name the segment (":id") or end the route with "/**"`,
+        diagnostic("HAMUR_E1326", {
+          field: field("route"),
+          problem: `${JSON.stringify(route)} uses "${segment}"; name the segment (":id") or end the route with "/**"`,
+        }),
       )
   })
   return segments.join("/") || "/"
@@ -92,12 +101,22 @@ export function toServerRouteRecords(
 ): Array<Omit<ServerRouteRecord, "file" | "fn">> {
   const { route, method } = input
   if (!route.startsWith("/"))
-    throw new ScanError("HAMUR_E1326", `${field("route")} must start with "/" (got ${JSON.stringify(route)})`)
+    throw new ScanError(
+      "HAMUR_E1326",
+      diagnostic("HAMUR_E1326", {
+        field: field("route"),
+        problem: `it must start with "/" (got ${JSON.stringify(route)})`,
+      }),
+    )
   const path = toPattern(route, field)
   try {
     parsePattern(path, { escapes: false })
   } catch (error) {
-    if (error instanceof InvalidPatternError) throw new ScanError("HAMUR_E1326", `${field("route")}: ${error.message}`)
+    if (error instanceof InvalidPatternError)
+      throw new ScanError(
+        "HAMUR_E1326",
+        diagnostic("HAMUR_E1326", { field: `${field("route")}:`, problem: error.message }),
+      )
     throw error
   }
   const named = method === undefined ? [] : checkServerMethods(method, field)

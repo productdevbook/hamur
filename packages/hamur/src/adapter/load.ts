@@ -1,5 +1,9 @@
 import { ConfigError } from "../config/errors.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { HAMUR_E1302 } from "../shared/diagnostics/build/HAMUR_E1302.ts"
+import { HAMUR_E1303 } from "../shared/diagnostics/build/HAMUR_E1303.ts"
+import { HAMUR_E1304 } from "../shared/diagnostics/build/HAMUR_E1304.ts"
+import { HAMUR_E1307 } from "../shared/diagnostics/build/HAMUR_E1307.ts"
 import { isAbsolute } from "node:path"
 import { isPlainObject } from "../shared/merge.ts"
 import { ADAPTER_CONTRACT, type Adapter } from "./types.ts"
@@ -91,10 +95,14 @@ export async function loadAdapter(
         ? ""
         : `, or set framework to an adapter a module registered with addAdapter: ${registered.map((name) => JSON.stringify(name)).join(", ")}`
     throw new ConfigError(
-      "HAMUR_E1302",
+      HAMUR_E1302,
       from
-        ? `Cannot find the adapter "${specifier}" from ${base ?? rootDir}, which addAdapter registered for framework "${framework}"`
-        : `Cannot find the adapter "${specifier}" from ${rootDir}. Install it with: bun add @hamur/adapter-${framework}${others}`,
+        ? {
+            specifier,
+            directory: base ?? rootDir,
+            advice: `addAdapter registered it for framework "${framework}"`,
+          }
+        : { specifier, directory: rootDir, advice: `install it with: bun add @hamur/adapter-${framework}${others}` },
     )
   }
 
@@ -103,15 +111,19 @@ export async function loadAdapter(
   if (adapter && typeof adapter === "object") {
     const shown = typeof adapter.name === "string" ? JSON.stringify(adapter.name) : JSON.stringify(specifier)
     if (adapter.contract === undefined)
-      throw new ConfigError(
-        "HAMUR_E1303",
-        `${specifier} (${file}) sets no contract; this hamur supports adapter contract ${ADAPTER_CONTRACT}`,
-      )
+      throw new ConfigError(HAMUR_E1303, {
+        adapter: specifier,
+        file,
+        problem: "sets no contract",
+        contract: ADAPTER_CONTRACT,
+      })
     if (adapter.contract !== ADAPTER_CONTRACT)
-      throw new ConfigError(
-        "HAMUR_E1303",
-        `Adapter ${shown} (${file}) implements contract ${shownContract(adapter.contract)}; this hamur supports ${ADAPTER_CONTRACT}`,
-      )
+      throw new ConfigError(HAMUR_E1303, {
+        adapter: `Adapter ${shown}`,
+        file,
+        problem: `implements contract ${shownContract(adapter.contract)}`,
+        contract: ADAPTER_CONTRACT,
+      })
   }
   if (
     !adapter ||
@@ -119,13 +131,14 @@ export async function loadAdapter(
     typeof adapter.name !== "string" ||
     !Array.isArray(adapter.extensions)
   ) {
-    throw new ConfigError(
-      "HAMUR_E1304",
-      `${specifier} (${file}) must default-export the object returned by defineAdapter()`,
-    )
+    throw new ConfigError(HAMUR_E1304, {
+      specifier,
+      file,
+      problem: "must default-export the object returned by defineAdapter()",
+    })
   }
   const hooksProblem = hooksShapeProblem(adapter.hooks)
-  if (hooksProblem) throw new ConfigError("HAMUR_E1304", `${specifier} (${file}) ${hooksProblem}`)
+  if (hooksProblem) throw new ConfigError(HAMUR_E1304, { specifier, file, problem: hooksProblem })
   if (adapter.name !== framework) {
     throw new ConfigError("HAMUR_E1305", diagnostic("HAMUR_E1305", { specifier, name: adapter.name, framework }))
   }
@@ -155,16 +168,13 @@ export async function loadIslandLibraries(rootDir: string, libraries: readonly s
   const adapters: Adapter[] = []
   for (const library of libraries) {
     if (!canResolve(`@hamur/adapter-${library}/adapter`, rootDir))
-      throw new ConfigError(
-        "HAMUR_E1307",
-        `@hamur/adapter-${library} is not installed; experimental.islandLibraries lists ${library}`,
-      )
+      throw new ConfigError(HAMUR_E1307, {
+        library,
+        problem: `whose adapter @hamur/adapter-${library} is not installed`,
+      })
     const adapter = await loadAdapter(rootDir, library)
     if (!adapter.islandEntry)
-      throw new ConfigError(
-        "HAMUR_E1307",
-        `experimental.islandLibraries lists ${library}, whose adapter renders no islands`,
-      )
+      throw new ConfigError(HAMUR_E1307, { library, problem: "whose adapter renders no islands" })
     adapters.push(adapter)
   }
   return adapters

@@ -108,7 +108,7 @@ Your own `compatibility_date` is kept when it is `2026-09-01` or later, Hamur's 
 
 ## Environments
 
-Set `cloudflare.env` to the name of an entry of `env` in your `wrangler.json`. The build copies that block's keys over the top level of `.output/wrangler.json` and drops `env`, so `vars`, bindings and the compatibility date of that environment are the ones deployed. A name that is not in the file fails the build and lists the names that are (`cloudflare.env "qa" is not in wrangler.json (envs: production, staging)`). Without `cloudflare.env`, `env` is copied as written.
+Set `cloudflare.env` to the name of an entry of `env` in your `wrangler.json`. The build copies that block's keys over the top level of `.output/wrangler.json` and drops `env`, so `vars`, bindings and the compatibility date of that environment are the ones deployed. A name that is not in the file fails the build and lists the names that are (`cloudflare.env "qa" is not an env of the wrangler config (envs: production, staging)`). Without `cloudflare.env`, `env` is copied as written.
 
 @include samples/wrangler-env.jsonc
 

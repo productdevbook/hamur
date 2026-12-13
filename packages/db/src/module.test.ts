@@ -307,7 +307,7 @@ test(
   "a wrangler config that does not parse, or a cloudflare.env it does not have, fails naming it",
   async () => {
     expect(await buildError(await appOf({ "wrangler.jsonc": `{ "d1_databases": [ ` }, "{}", "cloudflare"))).toStartWith(
-      "HAMUR_E1180 Cannot parse wrangler.jsonc: ",
+      "HAMUR_E1180 Cannot parse the wrangler config wrangler.jsonc: ",
     )
     expect(await buildError(await appOf({ "wrangler.json": `[]` }, "{}", "cloudflare"))).toBe(
       diagnostic("HAMUR_E1181", "wrangler.json must contain a JSON object"),
@@ -324,7 +324,7 @@ test(
           () => "",
           (error: Error) => error.message,
         ),
-    ).toBe(diagnostic("HAMUR_E1182", 'cloudflare.env "prod" is not in wrangler.json (envs: staging)'))
+    ).toBe(diagnostic("HAMUR_E1182", 'cloudflare.env "prod" is not an env of the wrangler config (envs: staging)'))
   },
   TIMEOUT,
 )

@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { isAbsolute, resolve } from "node:path"
 import {
   devEventMessage,
@@ -21,12 +21,20 @@ export function addDevServerHandler({ route, handler }: { route: string; handler
   if (typeof route !== "string" || !route.startsWith("/"))
     throw new DiagnosticError(
       "HAMUR_E1279",
-      `hamur/kit: addDevServerHandler route ${JSON.stringify(route)} must start with "/"`,
+      diagnostic("HAMUR_E1279", {
+        fn: "addDevServerHandler",
+        subject: `route ${JSON.stringify(route)}`,
+        problem: 'must start with "/"',
+      }),
     )
   if (typeof handler !== "function")
     throw new DiagnosticError(
       "HAMUR_E1279",
-      `hamur/kit: addDevServerHandler handler for route ${JSON.stringify(route)} must be a function`,
+      diagnostic("HAMUR_E1279", {
+        fn: "addDevServerHandler",
+        subject: `handler for route ${JSON.stringify(route)}`,
+        problem: "must be a function",
+      }),
     )
   const adapter = runningAdapter()
   const module = kitState(hamur).currentModule
@@ -39,7 +47,11 @@ export function addWatchFile(path: string): void {
   if (typeof path !== "string" || path === "")
     throw new DiagnosticError(
       "HAMUR_E1279",
-      `hamur/kit: addWatchFile path must be a non-empty string (got ${JSON.stringify(path)})`,
+      diagnostic("HAMUR_E1279", {
+        fn: "addWatchFile",
+        subject: "path",
+        problem: `must be a non-empty string (got ${JSON.stringify(path)})`,
+      }),
     )
   kitState(hamur).watchFiles.push(isAbsolute(path) ? path : resolve(hamur.options.rootDir, path))
 }
@@ -58,7 +70,14 @@ const INERT: DevChannel = { send: () => {}, on: () => () => {} }
 
 function assertEvent(event: string): void {
   const problem = devEventNameProblem(event)
-  if (problem) throw new DiagnosticError("HAMUR_E1288", `hamur/kit: ${problem}`)
+  if (problem)
+    throw new DiagnosticError(
+      "HAMUR_E1288",
+      diagnostic("HAMUR_E1288", {
+        subject: `dev event ${JSON.stringify(event)}`,
+        problem: problem.slice(`dev event ${JSON.stringify(event)} `.length),
+      }),
+    )
 }
 
 /** The dev channel; under `hamur dev` it is live, elsewhere `send` does nothing and `on` never calls. */
@@ -72,13 +91,20 @@ export function useDevChannel(): DevChannel {
       if (to !== "pages" && to !== "devtools")
         throw new DiagnosticError(
           "HAMUR_E1279",
-          `hamur/kit: useDevChannel().send(${JSON.stringify(event)}): to must be "pages" or "devtools" (got ${JSON.stringify(to)})`,
+          diagnostic("HAMUR_E1279", {
+            fn: `useDevChannel().send(${JSON.stringify(event)}):`,
+            subject: "to",
+            problem: `must be "pages" or "devtools" (got ${JSON.stringify(to)})`,
+          }),
         )
       const message = devEventMessage(event, data)
       if ("problem" in message)
         throw new DiagnosticError(
           "HAMUR_E1288",
-          `hamur/kit: useDevChannel().send(${JSON.stringify(event)}): data is not JSON (${message.problem})`,
+          diagnostic("HAMUR_E1288", {
+            subject: `useDevChannel().send(${JSON.stringify(event)}):`,
+            problem: `data is not JSON (${message.problem})`,
+          }),
         )
       channel.broadcast?.(message.text, to)
     },
@@ -107,28 +133,52 @@ export function startDevProcess(spec: {
   if (typeof name !== "string" || !PROCESS_NAME.test(name))
     throw new DiagnosticError(
       "HAMUR_E1272",
-      `hamur/kit: startDevProcess name ${JSON.stringify(name)} must match ${PROCESS_NAME}`,
+      diagnostic("HAMUR_E1272", { fn: "startDevProcess", name: JSON.stringify(name), rule: `match ${PROCESS_NAME}` }),
     )
   const other = state.devProcesses.find((entry) => entry.name === name)
   if (other)
     throw new DiagnosticError(
       "HAMUR_E1274",
-      `hamur/kit: startDevProcess name ${JSON.stringify(name)} is already registered by ${other.module}`,
+      diagnostic("HAMUR_E1274", { fn: "startDevProcess", subject: `name ${JSON.stringify(name)}`, by: other.module }),
     )
   const shown = JSON.stringify(name)
   if (typeof command !== "string" || command.trim() === "")
-    throw new DiagnosticError("HAMUR_E1279", `hamur/kit: startDevProcess ${shown} needs a command`)
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      diagnostic("HAMUR_E1279", { fn: "startDevProcess", subject: shown, problem: "needs a command" }),
+    )
   if (!Array.isArray(args) || !args.every((arg) => typeof arg === "string"))
-    throw new DiagnosticError("HAMUR_E1279", `hamur/kit: startDevProcess ${shown} args must be an array of strings`)
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      diagnostic("HAMUR_E1279", {
+        fn: "startDevProcess",
+        subject: `${shown} args`,
+        problem: "must be an array of strings",
+      }),
+    )
   if (cwd !== undefined && (typeof cwd !== "string" || cwd === ""))
-    throw new DiagnosticError("HAMUR_E1279", `hamur/kit: startDevProcess ${shown} cwd must be a non-empty string`)
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      diagnostic("HAMUR_E1279", {
+        fn: "startDevProcess",
+        subject: `${shown} cwd`,
+        problem: "must be a non-empty string",
+      }),
+    )
   if (
     env === null ||
     typeof env !== "object" ||
     Array.isArray(env) ||
     !Object.values(env).every((value) => typeof value === "string")
   )
-    throw new DiagnosticError("HAMUR_E1279", `hamur/kit: startDevProcess ${shown} env must be an object of strings`)
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      diagnostic("HAMUR_E1279", {
+        fn: "startDevProcess",
+        subject: `${shown} env`,
+        problem: "must be an object of strings",
+      }),
+    )
   if (!hamur.options.dev) return
   const { rootDir } = hamur.options
   state.devProcesses.push(

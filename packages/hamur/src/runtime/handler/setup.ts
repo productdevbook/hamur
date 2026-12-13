@@ -49,6 +49,7 @@ import {
 import { resolveServerTiming } from "../../server/telemetry/server-timing.ts"
 import { startOrigin } from "../public-path.ts"
 import { diagnostic, DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E1297 } from "../../shared/diagnostics/build/HAMUR_E1297.ts"
 import { HAMUR_W2023 } from "../../shared/diagnostics/server/HAMUR_W2023.ts"
 import { closeTasks } from "../../server/task.ts"
 import { closeAfterTasks } from "../../server/after.ts"
@@ -139,7 +140,10 @@ export function createServerLog(
         customMade = true
         const { factory, src } = options.logSink
         if (typeof factory !== "function")
-          throw new DiagnosticError("HAMUR_E1297", `${src} must default-export defineLogSink(…)`)
+          throw new DiagnosticError(HAMUR_E1297, {
+            file: src,
+            reason: "it must default-export defineLogSink(…)",
+          })
         route.set(factory({ level: logger.level, format, defaultSink: format === false ? undefined : sink }))
       }
       const requestLog = resolveRequestLog(server.requestLog ?? options.dev, env.HAMUR_REQUEST_LOG)

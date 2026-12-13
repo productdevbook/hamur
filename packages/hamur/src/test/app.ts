@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { createFetch } from "../server/fetch.ts"
 import type { $Fetch, HamurFetchRoutes } from "../shared/fetch.ts"
 import { stripBase } from "../shared/url.ts"
@@ -41,7 +41,10 @@ function readyOf(served: () => Served | undefined, name: string): Served {
   if (!found)
     throw new DiagnosticError(
       "HAMUR_E1327",
-      `hamur/test: ${name} ran before setup finished; call it inside a test or a hook`,
+      diagnostic("HAMUR_E1327", {
+        function: name,
+        problem: "ran before setup finished; call it inside a test or a hook",
+      }),
     )
   return found
 }
@@ -93,7 +96,10 @@ export function createTestApp(
       if (origin === undefined)
         throw new DiagnosticError(
           "HAMUR_E1329",
-          `hamur/test: url() needs a port; call setup({ browser: true }) or use server "bun" or "node"`,
+          diagnostic("HAMUR_E1329", {
+            function: "url()",
+            problem: 'needs a port; call setup({ browser: true }) or use server "bun" or "node"',
+          }),
         )
       return new URL(underBase(baseURL, path), origin).href
     },
@@ -112,7 +118,10 @@ export function createTestApp(
       if (!logs)
         throw new DiagnosticError(
           "HAMUR_E1329",
-          `hamur/test: getServerLogs() reads a server process; with server "in-process" the server logs to this process`,
+          diagnostic("HAMUR_E1329", {
+            function: "getServerLogs()",
+            problem: 'reads a server process; with server "in-process" the server logs to this process',
+          }),
         )
       return logs()
     },
@@ -148,7 +157,10 @@ function contextOf(name: string): NonNullable<typeof active> {
   if (!active)
     throw new DiagnosticError(
       "HAMUR_E1327",
-      `hamur/test: ${name}() found no test app; call setup() at the top of this file`,
+      diagnostic("HAMUR_E1327", {
+        function: `${name}()`,
+        problem: "found no test app; call setup() at the top of this file",
+      }),
     )
   return active
 }

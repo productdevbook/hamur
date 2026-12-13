@@ -1832,7 +1832,12 @@ async function prerenderRoutes(
     const hint = skippable
       ? "\nLeave such paths out with prerender.ignore, or set prerender.failOnError: false to report them as warnings."
       : ""
-    const message = `Prerender failed for ${failures.length} route${failures.length === 1 ? "" : "s"}:\n${failures.map((line) => `  ${line}`).join("\n")}${hint}`
+    const message = diagnostic("HAMUR_W1213", {
+      count: failures.length,
+      routes: failures.length === 1 ? "route" : "routes",
+      failures: failures.map((line) => `  ${line}`).join("\n"),
+      hint,
+    })
     if (options.prerender.failOnError) throw new Error([message, ...problems].join("\n"))
     log.warn(diagnostic("HAMUR_W1213", message))
   }

@@ -137,7 +137,7 @@ import { type CrossOrigin, cspHash } from "../../shared/csp.ts"
 import { withCspMeta } from "../csp.ts"
 import { renderKeys } from "../../shared/render-keys.ts"
 import { missingOutlets } from "../../adapter/outlet.ts"
-import { outletMessage } from "../../shared/dev-warnings.ts"
+import { HAMUR_W1238 } from "../../shared/diagnostics/build/HAMUR_W1238.ts"
 import { calledNoStore } from "../../server/cache.ts"
 import { hasHook, hookEach, type Hooks } from "../../hooks/index.ts"
 import { CDN_CACHE_HEADERS, type ShellHole } from "../../shared/shells.ts"
@@ -1189,7 +1189,7 @@ export async function pageResponse(
       if (app) for (const error of takeLateRenderErrors(app)) void reportCaughtRender(pageContext, error, event, app)
       if (renderedTree) {
         for (const { parent, child } of missingOutlets(renderedTree, route)) {
-          const line = diagnostic("HAMUR_W1238", outletMessage(parent, child))
+          const line = diagnostic(HAMUR_W1238, { parent, child })
           if (warnedSsr.has(line)) continue
           warnedSsr.add(line)
           log.hamur.warn(line)

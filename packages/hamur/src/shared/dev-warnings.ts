@@ -1,4 +1,7 @@
 import type { SlowKind } from "../app/dev-warn.ts"
+import { HAMUR_W1238 } from "./diagnostics/build/HAMUR_W1238.ts"
+import { HAMUR_W1240 } from "./diagnostics/build/HAMUR_W1240.ts"
+import { fill } from "./diagnostics/row.ts"
 
 /** A navigation to a page with `meta.instant` that waits longer than this, with nothing to show, warns. */
 export const INSTANT_BLOCK_MS = 200
@@ -11,11 +14,17 @@ export function slowMessage(kind: SlowKind, name: string, ms: number, where: str
 }
 
 export function outletMessage(parent: string, child: string): string {
-  return `Route "${parent}" rendered no Outlet; "${child}" is not shown`
+  return fill(HAMUR_W1238.code, HAMUR_W1238.message, { parent, child })
 }
 
+export const instantValues = (path: string, ms: number, file: string | undefined) => ({
+  path,
+  ms: Math.round(ms),
+  where: file === undefined ? "" : ` on ${file}`,
+})
+
 export function instantMessage(path: string, ms: number, file: string | undefined): string {
-  return `${path} blocked ${Math.round(ms)} ms${file === undefined ? "" : ` on ${file}`}`
+  return fill(HAMUR_W1240.code, HAMUR_W1240.message, instantValues(path, ms, file))
 }
 
 /** A `slow` for `DevWarnings`: one timer per call, cleared when the call settles. */

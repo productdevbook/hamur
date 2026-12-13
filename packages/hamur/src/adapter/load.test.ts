@@ -103,7 +103,7 @@ test("ADAPTER_CONTRACT is 1, and an adapter without a contract or with another o
     `@hamur/adapter-none/adapter (${none}) sets no contract; this hamur supports adapter contract 1`,
   )
   await expect(loadAdapter(root, "lit")).rejects.toThrow(
-    `Adapter "lit" (${lit}) implements contract 2; this hamur supports 1`,
+    `Adapter "lit" (${lit}) implements contract 2; this hamur supports adapter contract 1`,
   )
 })
 
@@ -133,7 +133,7 @@ test("an adapter given by path is loaded with the same checks, and its errors na
   )
   const missing = join(installed, "nowhere/adapter.js")
   await expect(loadAdapter(installed, "lit", { from: missing })).rejects.toThrow(
-    `Cannot find the adapter "${missing}" from ${installed}, which addAdapter registered for framework "lit"`,
+    `Cannot find the adapter "${missing}" from ${installed}; addAdapter registered it for framework "lit"`,
   )
 })
 
@@ -146,7 +146,7 @@ test("the contract is checked before the shape, so an adapter of another contrac
     { exports: { "./adapter": "./adapter.js" } },
   )
   await expect(loadAdapter(root, "old")).rejects.toThrow(
-    `Adapter "old" (${join(root, "node_modules/@hamur/adapter-old/adapter.js")}) implements contract 2; this hamur supports 1`,
+    `Adapter "old" (${join(root, "node_modules/@hamur/adapter-old/adapter.js")}) implements contract 2; this hamur supports adapter contract 1`,
   )
 })
 
@@ -163,14 +163,14 @@ test("a package from resolves from the registering module's directory first, the
   )
   expect((await loadAdapter(root, "lit", { from: "lit-adapter/adapter", base })).extensions).toEqual([".lit"])
   await expect(loadAdapter(root, "lit", { from: "lit-adapter/adapter" })).rejects.toThrow(
-    `Cannot find the adapter "lit-adapter/adapter" from ${root}, which addAdapter registered for framework "lit"`,
+    `Cannot find the adapter "lit-adapter/adapter" from ${root}; addAdapter registered it for framework "lit"`,
   )
 })
 
 test("a framework no package and no module provides lists the names modules registered", async () => {
   const root = await app([], [])
   await expect(loadAdapter(root, "lit", { registered: ["dom", "wc"] })).rejects.toThrow(
-    'Install it with: bun add @hamur/adapter-lit, or set framework to an adapter a module registered with addAdapter: "dom", "wc"',
+    'install it with: bun add @hamur/adapter-lit, or set framework to an adapter a module registered with addAdapter: "dom", "wc"',
   )
   await expect(loadAdapter(root, "react", { registered: ["dom"] })).rejects.toThrow(
     /bun add @hamur\/adapter-react; see /,
@@ -253,7 +253,7 @@ test("loadIslandLibraries names a library whose adapter is not installed", async
   const root = await mkdtemp(join(tmpdir(), "hamur-adapter-"))
   dirs.push(root)
   await expect(loadIslandLibraries(root, ["react"])).rejects.toThrow(
-    "@hamur/adapter-react is not installed; experimental.islandLibraries lists react",
+    "experimental.islandLibraries lists react, whose adapter @hamur/adapter-react is not installed",
   )
 })
 

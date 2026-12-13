@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { existsSync } from "node:fs"
 import { resolve } from "node:path"
 import type { LazyRoute } from "../app/routes.ts"
@@ -72,11 +72,14 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 /** The source place needs Bun's module loader under `bun test`, and renders only on the server target. */
 function checkPlace(name: string): void {
   if (typeof Bun === "undefined" || process.env.VITEST)
-    throw new DiagnosticError("HAMUR_E1330", `hamur/test: ${name} needs bun test`)
+    throw new DiagnosticError("HAMUR_E1330", diagnostic("HAMUR_E1330", { subject: `hamur/test: ${name}`, advice: "" }))
   if (testTarget() === "client")
     throw new DiagnosticError(
       "HAMUR_E1344",
-      `hamur/test: ${name} renders on the server; unset HAMUR_TEST_TARGET or set it to "server"`,
+      diagnostic("HAMUR_E1344", {
+        subject: name,
+        problem: 'renders on the server; unset HAMUR_TEST_TARGET or set it to "server"',
+      }),
     )
 }
 
@@ -127,7 +130,10 @@ function componentPath(pathname: string, params: Record<string, string | string[
     if (at === -1)
       throw new DiagnosticError(
         "HAMUR_E1344",
-        `hamur/test: renderComponent params.${name} is not a segment of route ${JSON.stringify(pathname)}`,
+        diagnostic("HAMUR_E1344", {
+          subject: `renderComponent params.${name}`,
+          problem: `is not a segment of route ${JSON.stringify(pathname)}`,
+        }),
       )
     segments.splice(at, values.length, typeof param === "string" ? `:${name}` : `**:${name}`)
   }
@@ -153,7 +159,10 @@ export async function renderPage(path: string, options: RenderPageTestOptions = 
       if (!(await app.hasLoad(page)))
         throw new DiagnosticError(
           "HAMUR_E1344",
-          `hamur/test: renderPage data replaces the loader of a page; ${new URL(path, ORIGIN).pathname} has no load`,
+          diagnostic("HAMUR_E1344", {
+            subject: "renderPage data",
+            problem: `replaces the loader of a page; ${new URL(path, ORIGIN).pathname} has no load`,
+          }),
         )
       overrides.data = { route: page.name, value: options.data }
     }
@@ -196,7 +205,11 @@ export async function renderComponent(
   if (typeof route !== "string" || !route.startsWith("/"))
     throw new DiagnosticError(
       "HAMUR_E1342",
-      `hamur/test: renderComponent route must be a path starting with "/" (got ${shown(route)})`,
+      diagnostic("HAMUR_E1342", {
+        subject: "renderComponent route",
+        rule: 'be a path starting with "/"',
+        value: shown(route),
+      }),
     )
   if (stub) return renderStub(stub.id, route, options)
   let load: () => Promise<unknown>
@@ -206,7 +219,11 @@ export async function renderComponent(
     if (!existsSync(file))
       throw new DiagnosticError(
         "HAMUR_E1341",
-        `hamur/test: renderComponent ${JSON.stringify(component)} does not resolve from ${rootDir}`,
+        diagnostic("HAMUR_E1341", {
+          subject: "hamur/test: renderComponent",
+          path: JSON.stringify(component),
+          directory: rootDir,
+        }),
       )
     load = async () => ((await import(file)) as { default?: unknown }).default
   } else if (typeof component === "function" || (typeof component === "object" && component !== null)) {
@@ -214,7 +231,10 @@ export async function renderComponent(
   } else {
     throw new DiagnosticError(
       "HAMUR_E1344",
-      `hamur/test: renderComponent component must be a module path, a component or a route stub (got ${component === null ? "null" : typeof component})`,
+      diagnostic("HAMUR_E1344", {
+        subject: "renderComponent component",
+        problem: `must be a module path, a component or a route stub (got ${component === null ? "null" : typeof component})`,
+      }),
     )
   }
   const url = new URL(route, ORIGIN)

@@ -12,6 +12,7 @@ import { scanPlugins } from "../scan/plugins.ts"
 import { scanTools } from "../scan/tools.ts"
 import type { ServerRouteRecord } from "../scan/server.ts"
 import type { AppPlugin, DocumentFile, Layout, ParamMatcherEntry, RouteRecord, ToolEntry } from "../scan/types.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { slashPath } from "../shared/slash-path.ts"
 
 export interface Sources {
@@ -80,11 +81,9 @@ export async function checkRemovedAppConfig(options: ResolvedConfig): Promise<vo
     for (const name of REMOVED_APP_CONFIG_FILES) {
       const file = join(srcDir, name)
       if (await Bun.file(file).exists())
-        throw new ScanError(
-          "HAMUR_E1245",
-          "the app config was removed; move its keys under runtimeConfig.public in hamur.config.ts",
-          { at: slashPath(relative(options.rootDir, file)) },
-        )
+        throw new ScanError("HAMUR_E1245", diagnostic("HAMUR_E1245", {}), {
+          at: slashPath(relative(options.rootDir, file)),
+        })
     }
 }
 
@@ -108,14 +107,32 @@ export async function checkRemovedMiddlewareNames(options: ResolvedConfig): Prom
       const file = join(dir, name)
       if (name.startsWith(ignore.prefix) || ignore.ignored(file)) continue
       const side = MIDDLEWARE_SIDE.exec(name)?.[1]
+      const meta = slashPath(relative(options.rootDir, resolve(srcDir, options.dir.pages[0]!, "_meta.ts")))
       const text = MIDDLEWARE_GLOBAL.test(name)
-        ? `a file name no longer makes a route middleware global; import it in ${slashPath(relative(options.rootDir, resolve(srcDir, options.dir.pages[0]!, "_meta.ts")))}, whose middleware runs on every route`
+        ? diagnostic("HAMUR_E1246", {
+            what: "file name",
+            change: "makes a route middleware global",
+            fix: `import it in ${meta}, whose middleware runs on every route`,
+          })
         : side === "client"
-          ? "a file name no longer limits a route middleware to the browser; drop .client and start the middleware with if (import.meta.server) return"
+          ? diagnostic("HAMUR_E1246", {
+              what: "file name",
+              change: "limits a route middleware to the browser",
+              fix: "drop .client and start the middleware with if (import.meta.server) return",
+            })
           : side === "server"
-            ? "a file name no longer limits a route middleware to the server, and a route middleware runs in the browser on client navigations; drop .server and check the request in server middleware (server/index.ts) or in the handler"
+            ? diagnostic("HAMUR_E1246", {
+                what: "file name",
+                change:
+                  "limits a route middleware to the server, and a route middleware runs in the browser on client navigations",
+                fix: "drop .server and check the request in server middleware (server/index.ts) or in the handler",
+              })
             : MIDDLEWARE_ORDER.test(name)
-              ? "a number prefix no longer orders route middleware; drop it and write the middleware in meta.middleware in the order it runs"
+              ? diagnostic("HAMUR_E1246", {
+                  what: "number prefix",
+                  change: "orders route middleware",
+                  fix: "drop it and write the middleware in meta.middleware in the order it runs",
+                })
               : undefined
       if (text) throw new ScanError("HAMUR_E1246", text, { at: slashPath(relative(options.rootDir, file)) })
     }

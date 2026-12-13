@@ -65,7 +65,12 @@ export function createResolver(base: string): Resolver {
       } catch (error) {
         throw new DiagnosticError(
           "HAMUR_E1277",
-          `hamur/kit: resolvePath(${JSON.stringify(id)}) from ${dir}: ${error instanceof Error ? error.message : String(error)}`,
+          diagnostic("HAMUR_E1277", {
+            fn: "resolvePath",
+            subject: JSON.stringify(id),
+            dir,
+            reason: error instanceof Error ? error.message : String(error),
+          }),
           { cause: error },
         )
       }
@@ -177,12 +182,21 @@ export function addTool({ name, src }: { name?: string; src: string }): void {
   if (typeof src !== "string" || !isAbsolute(src) || !/\.(ts|js|mjs)$/.test(src))
     throw new DiagnosticError(
       "HAMUR_E1275",
-      `hamur/kit: addTool src ${show(src)} must be an absolute .ts, .js or .mjs path`,
+      diagnostic("HAMUR_E1275", {
+        fn: "addTool",
+        argument: "src",
+        value: show(src),
+        kind: "an absolute .ts, .js or .mjs path",
+      }),
     )
   if (name !== undefined && !TOOL_NAME.test(name))
     throw new DiagnosticError(
       "HAMUR_E1272",
-      `hamur/kit: addTool name ${show(name)} must be 1 to 128 characters of A-Z, a-z, 0-9, "_", "-", "."`,
+      diagnostic("HAMUR_E1272", {
+        fn: "addTool",
+        name: show(name),
+        rule: 'be 1 to 128 characters of A-Z, a-z, 0-9, "_", "-", "."',
+      }),
     )
   if (!hamur.options.experimental.webmcp) return
   const state = kitState(hamur)
@@ -246,7 +260,11 @@ export function addTypeTemplate(
     if (!Array.isArray(context) || !context.length || bad !== undefined)
       throw new DiagnosticError(
         "HAMUR_E1279",
-        `hamur/kit: addTypeTemplate context must list "app", "server", "shared" or "node" (got ${JSON.stringify(bad)})`,
+        diagnostic("HAMUR_E1279", {
+          fn: "addTypeTemplate",
+          subject: "context",
+          problem: `must list "app", "server", "shared" or "node" (got ${JSON.stringify(bad)})`,
+        }),
       )
   }
   kitState(useHamur()).typeTemplates.push(context ? { ...template, context: [...new Set(context)] } : template)
@@ -321,12 +339,23 @@ export function addBunPlugin(plugin: BunPlugin, options: BunPluginOptions = {}):
   for (const key of ["include", "exclude"] as const) {
     const value = options[key]
     if (value !== undefined && !(value instanceof RegExp))
-      throw new DiagnosticError("HAMUR_E1279", `hamur/kit: addBunPlugin ${key} must be a RegExp (got ${show(value)})`)
+      throw new DiagnosticError(
+        "HAMUR_E1279",
+        diagnostic("HAMUR_E1279", {
+          fn: "addBunPlugin",
+          subject: key,
+          problem: `must be a RegExp (got ${show(value)})`,
+        }),
+      )
   }
   if (apply !== undefined && apply !== "dev" && apply !== "build")
     throw new DiagnosticError(
       "HAMUR_E1279",
-      `hamur/kit: addBunPlugin apply must be "dev" or "build" (got ${show(apply)})`,
+      diagnostic("HAMUR_E1279", {
+        fn: "addBunPlugin",
+        subject: "apply",
+        problem: `must be "dev" or "build" (got ${show(apply)})`,
+      }),
     )
   if (apply && (apply === "dev") !== hamur.options.dev) return
   const added = include || exclude ? filtered(plugin, include, exclude) : plugin
@@ -346,11 +375,21 @@ export function addImportHook(hook: ImportHook): void {
   const hamur = useHamur()
   const name = (hook as { name?: unknown } | undefined)?.name
   if (typeof name === "string" && /^[a-z0-9@][a-z0-9@/:._-]*$/.test(name) && name.startsWith("hamur:"))
-    throw new DiagnosticError("HAMUR_E1279", `hamur/kit: addImportHook name ${JSON.stringify(name)} is reserved`)
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      diagnostic("HAMUR_E1279", {
+        fn: "addImportHook",
+        subject: `name ${JSON.stringify(name)}`,
+        problem: "is reserved",
+      }),
+    )
   checkImportHook(hook)
   const state = kitState(hamur)
   if (state.importHooks.some((other) => other.name === hook.name))
-    throw new DiagnosticError("HAMUR_E1279", `hamur/kit: addImportHook ${JSON.stringify(hook.name)} is added twice`)
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      diagnostic("HAMUR_E1279", { fn: "addImportHook", subject: JSON.stringify(hook.name), problem: "is added twice" }),
+    )
   state.importHooks.push(hook)
   const target = hook.target ?? "both"
   if (target === "both" && !Object.isFrozen(hamur.options.build.plugins)) {
@@ -375,7 +414,11 @@ export function setStylePreprocessor(preprocess: NonNullable<AdapterBuildContext
   if (state.stylePreprocessor)
     throw new DiagnosticError(
       "HAMUR_E1282",
-      `hamur/kit: a style preprocessor is already set by ${JSON.stringify(state.stylePreprocessor.by)}`,
+      diagnostic("HAMUR_E1282", {
+        setting: "a style preprocessor",
+        first: JSON.stringify(state.stylePreprocessor.by),
+        second: JSON.stringify(state.currentEntry ?? "(config)"),
+      }),
     )
   state.stylePreprocessor = { preprocess, by: state.currentEntry ?? "(config)" }
 }
@@ -387,7 +430,7 @@ export function setLogSink(src: string): void {
   if (typeof src !== "string" || src === "" || src.startsWith("."))
     throw new DiagnosticError(
       "HAMUR_E1276",
-      `hamur/kit: setLogSink src ${show(src)} must be an absolute path or a package specifier`,
+      diagnostic("HAMUR_E1276", { fn: "setLogSink", argument: "src", value: show(src) }),
     )
   const state = kitState(hamur)
   const shown = (file: string) => {
@@ -399,7 +442,11 @@ export function setLogSink(src: string): void {
   if (state.logSink)
     throw new DiagnosticError(
       "HAMUR_E1282",
-      `hamur/kit: setLogSink: the log sink is set twice, by module ${JSON.stringify(state.logSink.by)} (${state.logSink.shown}) and module ${JSON.stringify(by)} (${shown(src)})`,
+      diagnostic("HAMUR_E1282", {
+        setting: "the log sink",
+        first: `module ${JSON.stringify(state.logSink.by)} (${state.logSink.shown})`,
+        second: `module ${JSON.stringify(by)} (${shown(src)})`,
+      }),
     )
   state.logSink = { src, by, shown: shown(src), applied: false }
 }
@@ -411,11 +458,14 @@ export function addAdapter(options: { name: string; from: string }): void {
     throw new DiagnosticError("HAMUR_E1270", diagnostic("HAMUR_E1270", { function: "addAdapter" }))
   const { name, from } = (options ?? {}) as Partial<typeof options>
   if (typeof name !== "string" || name === "")
-    throw new DiagnosticError("HAMUR_E1272", `hamur/kit: addAdapter name ${show(name)} must be a non-empty string`)
+    throw new DiagnosticError(
+      "HAMUR_E1272",
+      diagnostic("HAMUR_E1272", { fn: "addAdapter", name: show(name), rule: "be a non-empty string" }),
+    )
   if (typeof from !== "string" || from === "" || from.startsWith("."))
     throw new DiagnosticError(
       "HAMUR_E1276",
-      `hamur/kit: addAdapter from ${show(from)} must be an absolute path or a package specifier`,
+      diagnostic("HAMUR_E1276", { fn: "addAdapter", argument: "from", value: show(from) }),
     )
   if ((FIRST_PARTY_ADAPTERS as readonly string[]).includes(name) && !UNPUBLISHED_ADAPTERS.includes(name))
     throw new DiagnosticError("HAMUR_E1280", diagnostic("HAMUR_E1280", { quoted: JSON.stringify(name), name }))
@@ -425,12 +475,20 @@ export function addAdapter(options: { name: string; from: string }): void {
   if (earlier?.by === by)
     throw new DiagnosticError(
       "HAMUR_E1274",
-      `hamur/kit: addAdapter ${JSON.stringify(name)} is added twice by module ${JSON.stringify(by)}`,
+      diagnostic("HAMUR_E1274", {
+        fn: "addAdapter",
+        subject: JSON.stringify(name),
+        by: `module ${JSON.stringify(by)}`,
+      }),
     )
   if (earlier)
     throw new DiagnosticError(
       "HAMUR_E1274",
-      `hamur/kit: addAdapter ${JSON.stringify(name)} is added by two modules (${earlier.by}, ${by})`,
+      diagnostic("HAMUR_E1274", {
+        fn: "addAdapter",
+        subject: JSON.stringify(name),
+        by: `module ${JSON.stringify(earlier.by)}`,
+      }),
     )
   state.adapters.push({ name, from, by, ...(state.currentFile ? { base: dirname(state.currentFile) } : {}) })
 }
@@ -447,45 +505,75 @@ export function addTransform(options: TransformOptions): void {
   if (typeof name !== "string" || !TRANSFORM_NAME.test(name))
     throw new DiagnosticError(
       "HAMUR_E1272",
-      `hamur/kit: addTransform name ${show(name)} must match /${TRANSFORM_PATTERN}/`,
+      diagnostic("HAMUR_E1272", { fn: "addTransform", name: show(name), rule: `match /${TRANSFORM_PATTERN}/` }),
     )
   if (name.startsWith("hamur:"))
-    throw new DiagnosticError("HAMUR_E1273", `hamur/kit: addTransform name ${JSON.stringify(name)} is reserved`)
+    throw new DiagnosticError(
+      "HAMUR_E1273",
+      diagnostic("HAMUR_E1273", { fn: "addTransform", name: JSON.stringify(name), owner: "the core" }),
+    )
   const state = kitState(hamur)
   if (state.transforms.some((added) => added.name === name))
-    throw new DiagnosticError("HAMUR_E1274", `hamur/kit: addTransform ${JSON.stringify(name)} is added twice`)
+    throw new DiagnosticError(
+      "HAMUR_E1274",
+      diagnostic("HAMUR_E1274", { fn: "addTransform", subject: JSON.stringify(name), by: "an earlier call" }),
+    )
   if (filter !== undefined && !isPlainObject(filter))
     throw new DiagnosticError(
       "HAMUR_E1279",
-      `hamur/kit: addTransform filter must be { id?: RegExp; code?: RegExp } (got ${show(filter)})`,
+      diagnostic("HAMUR_E1279", {
+        fn: "addTransform",
+        subject: "filter",
+        problem: `must be { id?: RegExp; code?: RegExp } (got ${show(filter)})`,
+      }),
     )
   for (const key of ["id", "code"] as const) {
     const value = filter?.[key]
     if (value !== undefined && !(value instanceof RegExp))
       throw new DiagnosticError(
         "HAMUR_E1279",
-        `hamur/kit: addTransform filter.${key} must be a RegExp (got ${show(value)})`,
+        diagnostic("HAMUR_E1279", {
+          fn: "addTransform",
+          subject: `filter.${key}`,
+          problem: `must be a RegExp (got ${show(value)})`,
+        }),
       )
   }
   if (target !== undefined && !TRANSFORM_TARGETS.includes(target))
     throw new DiagnosticError(
       "HAMUR_E1279",
-      `hamur/kit: addTransform target must be "client", "server" or "both" (got ${show(target)})`,
+      diagnostic("HAMUR_E1279", {
+        fn: "addTransform",
+        subject: "target",
+        problem: `must be "client", "server" or "both" (got ${show(target)})`,
+      }),
     )
   if (enforce !== undefined && enforce !== "pre" && enforce !== "post")
     throw new DiagnosticError(
       "HAMUR_E1279",
-      `hamur/kit: addTransform enforce must be "pre" or "post" (got ${show(enforce)})`,
+      diagnostic("HAMUR_E1279", {
+        fn: "addTransform",
+        subject: "enforce",
+        problem: `must be "pre" or "post" (got ${show(enforce)})`,
+      }),
     )
   if (typeof transform !== "function")
     throw new DiagnosticError(
       "HAMUR_E1279",
-      `hamur/kit: addTransform transform must be a function (got ${show(transform)})`,
+      diagnostic("HAMUR_E1279", {
+        fn: "addTransform",
+        subject: "transform",
+        problem: `must be a function (got ${show(transform)})`,
+      }),
     )
   if (version !== undefined && typeof version !== "function")
     throw new DiagnosticError(
       "HAMUR_E1279",
-      `hamur/kit: addTransform version must be a function (got ${show(version)})`,
+      diagnostic("HAMUR_E1279", {
+        fn: "addTransform",
+        subject: "version",
+        problem: `must be a function (got ${show(version)})`,
+      }),
     )
   state.transforms.push({
     name,
@@ -508,7 +596,15 @@ function appFile({ options: { rootDir, layers } }: HamurContext, path: string): 
 export function addServer(file: string, { root }: { root?: string } = {}): void {
   assertNotAfterRead("addServer")
   if (!/\.(?:ts|m?js)$/.test(file))
-    throw new DiagnosticError("HAMUR_E1275", `addServer(${JSON.stringify(file)}): a door is a .ts, .js or .mjs file`)
+    throw new DiagnosticError(
+      "HAMUR_E1275",
+      diagnostic("HAMUR_E1275", {
+        fn: "addServer",
+        argument: "file",
+        value: JSON.stringify(file),
+        kind: "a .ts, .js or .mjs file",
+      }),
+    )
   const hamur = useHamur()
   const state = kitState(hamur)
   const name = state.currentModule
@@ -517,7 +613,7 @@ export function addServer(file: string, { root }: { root?: string } = {}): void 
   if (other)
     throw new DiagnosticError(
       "HAMUR_E1274",
-      `Module ${JSON.stringify(name)} has one door; list its handlers in ${other.file}`,
+      diagnostic("HAMUR_E1274", { fn: "addServer", subject: `door of module ${JSON.stringify(name)}`, by: other.file }),
     )
   const door = appFile(hamur, file)
   state.serverDoors.push({ name, file: door, root: root === undefined ? dirname(door) : appFile(hamur, root) })
@@ -530,12 +626,21 @@ export function addTask({ name, file }: { name: string; file: string }): void {
   if (bad !== undefined)
     throw new DiagnosticError(
       "HAMUR_E1272",
-      `hamur/kit: addTask name ${JSON.stringify(name)}: a task name segment holds A-Z, a-z, 0-9, _ and - (got ${JSON.stringify(bad)})`,
+      diagnostic("HAMUR_E1272", {
+        fn: "addTask",
+        name: JSON.stringify(name),
+        rule: `have segments of A-Z, a-z, 0-9, _ and - only (got ${JSON.stringify(bad)})`,
+      }),
     )
   if (!isAbsolute(file) || !file.endsWith(".ts"))
     throw new DiagnosticError(
       "HAMUR_E1275",
-      `hamur/kit: addTask file ${JSON.stringify(file)} must be an absolute .ts path`,
+      diagnostic("HAMUR_E1275", {
+        fn: "addTask",
+        argument: "file",
+        value: JSON.stringify(file),
+        kind: "an absolute .ts path",
+      }),
     )
   const hamur = useHamur()
   const state = kitState(hamur)
@@ -553,18 +658,32 @@ export function addServerGraphQL({ schema, resolvers }: { schema: string; resolv
   if (typeof schema !== "string" || !isAbsolute(schema) || !schema.endsWith(".graphql"))
     throw new DiagnosticError(
       "HAMUR_E1275",
-      `hamur/kit: addServerGraphQL schema ${show(schema)} must be an absolute .graphql path`,
+      diagnostic("HAMUR_E1275", {
+        fn: "addServerGraphQL",
+        argument: "schema",
+        value: show(schema),
+        kind: "an absolute .graphql path",
+      }),
     )
   if (typeof resolvers !== "string" || !isAbsolute(resolvers) || !resolvers.endsWith(".ts"))
     throw new DiagnosticError(
       "HAMUR_E1275",
-      `hamur/kit: addServerGraphQL resolvers ${show(resolvers)} must be an absolute .ts path`,
+      diagnostic("HAMUR_E1275", {
+        fn: "addServerGraphQL",
+        argument: "resolvers",
+        value: show(resolvers),
+        kind: "an absolute .ts path",
+      }),
     )
   const state = kitState(hamur)
   if (state.graphql.some((added) => added.schema === schema))
     throw new DiagnosticError(
       "HAMUR_E1274",
-      `hamur/kit: addServerGraphQL schema ${JSON.stringify(schema)} is added twice`,
+      diagnostic("HAMUR_E1274", {
+        fn: "addServerGraphQL",
+        subject: `schema ${JSON.stringify(schema)}`,
+        by: "an earlier call",
+      }),
     )
   state.graphql.push({ schema, resolvers, ...(state.currentModule ? { module: state.currentModule } : {}) })
 }
@@ -578,13 +697,23 @@ export function addServerAssets({ name, dir }: { name: string; dir: string }): v
   if (typeof name !== "string" || !ASSET_NAME.test(name))
     throw new DiagnosticError(
       "HAMUR_E1272",
-      `hamur/kit: addServerAssets name ${JSON.stringify(name)} must match ${ASSET_NAME}`,
+      diagnostic("HAMUR_E1272", { fn: "addServerAssets", name: JSON.stringify(name), rule: `match ${ASSET_NAME}` }),
     )
   if (name === "server")
-    throw new DiagnosticError("HAMUR_E1273", `hamur/kit: addServerAssets name "server" is the app's server/assets`)
+    throw new DiagnosticError(
+      "HAMUR_E1273",
+      diagnostic("HAMUR_E1273", { fn: "addServerAssets", name: '"server"', owner: "the app's server/assets" }),
+    )
   const state = kitState(hamur)
   if (state.serverAssets.some((added) => added.name === name))
-    throw new DiagnosticError("HAMUR_E1274", `hamur/kit: addServerAssets name ${JSON.stringify(name)} is added twice`)
+    throw new DiagnosticError(
+      "HAMUR_E1274",
+      diagnostic("HAMUR_E1274", {
+        fn: "addServerAssets",
+        subject: `name ${JSON.stringify(name)}`,
+        by: "an earlier call",
+      }),
+    )
   const path = resolve(hamur.options.rootDir, dir)
   let isDirectory = false
   try {
@@ -616,13 +745,27 @@ const DIRECTIVE_NAME = /^[a-z][a-z0-9-]*$/
 export function addIslandDirective({ name, entry }: { name: string; entry: string }): void {
   assertNotAfterRead("addIslandDirective")
   if (typeof name !== "string" || !DIRECTIVE_NAME.test(name))
-    throw new DiagnosticError("HAMUR_E1272", `Island directive ${JSON.stringify(name)} must match ${DIRECTIVE_NAME}`)
+    throw new DiagnosticError(
+      "HAMUR_E1272",
+      diagnostic("HAMUR_E1272", {
+        fn: "addIslandDirective",
+        name: JSON.stringify(name),
+        rule: `match ${DIRECTIVE_NAME}`,
+      }),
+    )
   if (RESERVED_DIRECTIVES.has(name))
-    throw new DiagnosticError("HAMUR_E1273", `Island directive ${JSON.stringify(name)} is built in`)
+    throw new DiagnosticError(
+      "HAMUR_E1273",
+      diagnostic("HAMUR_E1273", {
+        fn: "addIslandDirective",
+        name: JSON.stringify(name),
+        owner: "the built-in directives",
+      }),
+    )
   if (typeof entry !== "string" || entry === "" || entry.startsWith("."))
     throw new DiagnosticError(
       "HAMUR_E1276",
-      `Island directive ${JSON.stringify(name)}: entry must be an absolute path or a package specifier`,
+      diagnostic("HAMUR_E1276", { fn: "addIslandDirective", argument: "entry", value: show(entry) }),
     )
   const hamur = useHamur()
   const state = kitState(hamur)
@@ -631,15 +774,24 @@ export function addIslandDirective({ name, entry }: { name: string; entry: strin
   if (other)
     throw new DiagnosticError(
       "HAMUR_E1274",
-      `Island directive ${JSON.stringify(name)} is added by ${other.module} and ${module}`,
+      diagnostic("HAMUR_E1274", {
+        fn: "addIslandDirective",
+        subject: `name ${JSON.stringify(name)}`,
+        by: other.module,
+      }),
     )
   let file: string
   try {
     file = isAbsolute(entry) ? entry : Bun.resolveSync(entry, hamur.options.rootDir)
-  } catch {
+  } catch (error) {
     throw new DiagnosticError(
       "HAMUR_E1277",
-      `Island directive ${JSON.stringify(name)}: entry ${JSON.stringify(entry)} does not resolve from ${hamur.options.rootDir}`,
+      diagnostic("HAMUR_E1277", {
+        fn: "addIslandDirective",
+        subject: `entry ${JSON.stringify(entry)} of ${JSON.stringify(name)}`,
+        dir: hamur.options.rootDir,
+        reason: error instanceof Error ? error.message : String(error),
+      }),
     )
   }
   state.islandDirectives.push({ name, entry: file, module })
@@ -700,7 +852,14 @@ export function setGlobalHead(input: ConfigHead): void {
     throw new DiagnosticError("HAMUR_E1270", diagnostic("HAMUR_E1270", { function: "setGlobalHead" }))
   const prefix = "hamur/kit: setGlobalHead: "
   if (!isPlainObject(input))
-    throw new DiagnosticError("HAMUR_E1279", `${prefix}head must be an object (got ${show(input)})`)
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      diagnostic("HAMUR_E1279", {
+        fn: "setGlobalHead:",
+        subject: "head",
+        problem: `must be an object (got ${show(input)})`,
+      }),
+    )
   if (typeof (input as { titleTemplate?: unknown }).titleTemplate === "function")
     throw new DiagnosticError("HAMUR_E1285", diagnostic("HAMUR_E1285", { prefix }))
   options.app = {
@@ -721,7 +880,11 @@ export function addRouteRules(rules: Record<string, RouteRule>): void {
   if (!isPlainObject(rules))
     throw new DiagnosticError(
       "HAMUR_E1279",
-      `${prefix}rules must be an object of patterns to rules (got ${show(rules)})`,
+      diagnostic("HAMUR_E1279", {
+        fn: "addRouteRules:",
+        subject: "rules",
+        problem: `must be an object of patterns to rules (got ${show(rules)})`,
+      }),
     )
   const ruleKeys = moduleRuleKeys(hamur)
   for (const [pattern, rule] of Object.entries(rules)) {
@@ -732,7 +895,8 @@ export function addRouteRules(rules: Record<string, RouteRule>): void {
         profileNames(hamur),
         pagesFolder(hamur),
       )[0] ?? moduleRuleProblems({ [pattern]: rule }, ruleKeys)[0]
-    if (problem !== undefined) throw new DiagnosticError("HAMUR_E1286", `${prefix}${problem}`)
+    if (problem !== undefined)
+      throw new DiagnosticError("HAMUR_E1286", diagnostic("HAMUR_E1286", { problem, origin: "addRouteRules" }))
   }
   for (const line of unknownRuleKeyLines(rules, ruleKeys.keys()))
     buildLogger("hamur").warn(`${prefix}${diagnostic("HAMUR_W0259", line)}`)
@@ -857,7 +1021,10 @@ export function reportPageRules(hamur: HamurContext): void {
               pagesFolder(hamur),
             )[0] ?? moduleRuleProblems({ [pattern]: route.rules }, ruleKeys)[0]
           if (problem !== undefined)
-            throw new DiagnosticError("HAMUR_E1286", `${problem} (from meta.rules of ${shown})`)
+            throw new DiagnosticError(
+              "HAMUR_E1286",
+              diagnostic("HAMUR_E1286", { problem, origin: `meta.rules of ${shown}` }),
+            )
           for (const line of unknownRuleKeyLines({ [pattern]: route.rules }, ruleKeys.keys()))
             logger.warn(diagnostic("HAMUR_W0259", `${line} (from meta.rules of ${shown})`))
           if (config[pattern] !== undefined)
