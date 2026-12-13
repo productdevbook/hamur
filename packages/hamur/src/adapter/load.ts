@@ -1,4 +1,5 @@
 import { ConfigError } from "../config/errors.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { isAbsolute } from "node:path"
 import { isPlainObject } from "../shared/merge.ts"
 import { ADAPTER_CONTRACT, type Adapter } from "./types.ts"
@@ -126,10 +127,7 @@ export async function loadAdapter(
   const hooksProblem = hooksShapeProblem(adapter.hooks)
   if (hooksProblem) throw new ConfigError("HAMUR_E1304", `${specifier} (${file}) ${hooksProblem}`)
   if (adapter.name !== framework) {
-    throw new ConfigError(
-      "HAMUR_E1305",
-      `${specifier} declares name "${adapter.name}" but the config selects framework "${framework}"`,
-    )
+    throw new ConfigError("HAMUR_E1305", diagnostic("HAMUR_E1305", { specifier, name: adapter.name, framework }))
   }
 
   const missing = adapter.peers.filter(
@@ -138,7 +136,12 @@ export async function loadAdapter(
   if (missing.length > 0) {
     throw new ConfigError(
       "HAMUR_E1306",
-      `${label} needs packages that are not installed in ${rootDir}: ${missing.join(", ")}. Install them with: bun add ${missing.join(" ")}`,
+      diagnostic("HAMUR_E1306", {
+        adapter: label,
+        directory: rootDir,
+        packages: missing.join(", "),
+        install: missing.join(" "),
+      }),
     )
   }
   return adapter

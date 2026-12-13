@@ -422,10 +422,7 @@ export function addAdapter(options: { name: string; from: string }): void {
       `hamur/kit: addAdapter from ${show(from)} must be an absolute path or a package specifier`,
     )
   if ((FIRST_PARTY_ADAPTERS as readonly string[]).includes(name) && !UNPUBLISHED_ADAPTERS.includes(name))
-    throw new DiagnosticError(
-      "HAMUR_E1280",
-      `hamur/kit: addAdapter name ${JSON.stringify(name)} is a first-party adapter; install @hamur/adapter-${name}`,
-    )
+    throw new DiagnosticError("HAMUR_E1280", diagnostic("HAMUR_E1280", { quoted: JSON.stringify(name), name }))
   const state = kitState(hamur)
   const by = state.currentModule ?? state.currentEntry ?? "(config)"
   const earlier = state.adapters.find((added) => added.name === name)
@@ -519,7 +516,7 @@ export function addServer(file: string, { root }: { root?: string } = {}): void 
   const hamur = useHamur()
   const state = kitState(hamur)
   const name = state.currentModule
-  if (!name) throw new DiagnosticError("HAMUR_E1299", "addServer(file) needs meta.name in defineModule")
+  if (!name) throw new DiagnosticError("HAMUR_E1299", diagnostic("HAMUR_E1299", {}))
   const other = state.serverDoors.find((door) => door.name === name)
   if (other)
     throw new DiagnosticError(
@@ -598,7 +595,10 @@ export function addServerAssets({ name, dir }: { name: string; dir: string }): v
     isDirectory = statSync(path).isDirectory()
   } catch {}
   if (!isDirectory)
-    throw new DiagnosticError("HAMUR_E1278", `hamur/kit: addServerAssets dir ${JSON.stringify(dir)} does not exist`)
+    throw new DiagnosticError(
+      "HAMUR_E1278",
+      diagnostic("HAMUR_E1278", { function: "addServerAssets", dir: JSON.stringify(dir) }),
+    )
   state.serverAssets.push({ name, dir: path })
 }
 
