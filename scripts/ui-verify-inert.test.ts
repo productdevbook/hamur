@@ -30,12 +30,15 @@ test("a release that bumps versions in workspaces outside the filter is inert", 
 
 test("a change to a UI workspace entry, a resolved package or the root manifest is not inert", () => {
   expect(run(["bun.lock"], { "bun.lock": [lock("0.0.6"), lock("0.0.6", "", "^2.0.0")] })).toBe(false)
-  expect(
-    run(["bun.lock"], { "bun.lock": [lock("0.0.6"), lock("0.0.6").replace("react@1.0.0", "react@1.0.1")] }),
-  ).toBe(false)
+  expect(run(["bun.lock"], { "bun.lock": [lock("0.0.6"), lock("0.0.6").replace("react@1.0.0", "react@1.0.1")] })).toBe(
+    false,
+  )
   expect(
     run(["package.json"], {
-      "package.json": [JSON.stringify({ version: "1", devDependencies: {} }), JSON.stringify({ version: "1", devDependencies: { a: "1" } })],
+      "package.json": [
+        JSON.stringify({ version: "1", devDependencies: {} }),
+        JSON.stringify({ version: "1", devDependencies: { a: "1" } }),
+      ],
     }),
   ).toBe(false)
 })

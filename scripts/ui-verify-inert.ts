@@ -35,11 +35,13 @@ export function onlyInertChanges(
   try {
     if (matching.includes("package.json")) {
       const [before, after] = [read("package.json", "from"), read("package.json", "to")]
-      if (before === undefined || after === undefined || !same(withoutVersion(before), withoutVersion(after))) return false
+      if (before === undefined || after === undefined || !same(withoutVersion(before), withoutVersion(after)))
+        return false
     }
     if (matching.includes("bun.lock")) {
       const [before, after] = [read("bun.lock", "from"), read("bun.lock", "to")]
-      if (before === undefined || after === undefined || !same(resolvable(before, paths), resolvable(after, paths))) return false
+      if (before === undefined || after === undefined || !same(resolvable(before, paths), resolvable(after, paths)))
+        return false
     }
   } catch {
     return false
@@ -62,7 +64,10 @@ if (import.meta.main) {
   if (diff.exitCode !== 0) throw new Error(`git diff ${from} ${to} failed: ${diff.stderr.toString().trim()}`)
   const changed = diff.stdout.toString().split("\0").filter(Boolean)
   const paths = await pushPaths(workflow)
-  const inert = paths !== undefined && onlyInertChanges(paths, changed, (file, side) => gitShow(side === "from" ? from : to, file))
-  console.error(`${changed.length} paths changed between ${from} and ${to}; the changes to ${workflow}'s paths ${inert ? "are inert" : "are not all inert"}`)
+  const inert =
+    paths !== undefined && onlyInertChanges(paths, changed, (file, side) => gitShow(side === "from" ? from : to, file))
+  console.error(
+    `${changed.length} paths changed between ${from} and ${to}; the changes to ${workflow}'s paths ${inert ? "are inert" : "are not all inert"}`,
+  )
   console.log(inert)
 }
