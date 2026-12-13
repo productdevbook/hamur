@@ -44,14 +44,21 @@ import {
 } from "./checks.ts"
 import {
   APP_CONFIG,
+  AWS_LAMBDA_CONFIG,
   BUILD_CONFIG,
+  BUN_COMPILE_CONFIG,
   closedSectionProblems,
+  CLOUDFLARE_CONFIG,
+  CLOUDFLARE_PAGES_CONFIG,
   CSP_DIRECTIVE_NAME,
   CSP_DIRECTIVES,
   DEBUG_CONFIG,
   DEV_SERVER_CONFIG,
   EXPERIMENTAL_CONFIG,
+  FIREBASE_CONFIG,
+  GITLAB_PAGES_CONFIG,
   LOG_LEVELS,
+  NODE_CONFIG,
   PRERENDER_CONFIG,
   PUBSUB_KEYS,
   REACT_CONFIG,
@@ -346,9 +353,6 @@ function siteProblems(config: HamurConfig): string[] {
   return problems
 }
 
-/** `Bun.Build.CompileTarget` of bun-types 1.4.4 (`bun.d.ts` 3170): SIMD, then libc (linux only); windows has the SIMD forms for x64 only. */
-const COMPILE_TARGET =
-  /^bun-(?:(?:darwin|linux)-(?:x64|arm64|aarch64)(?:-(?:baseline|modern))?|linux-(?:x64|arm64|aarch64)(?:-(?:baseline|modern))?-(?:glibc|musl)|windows-(?:x64|arm64|aarch64)|windows-x64-(?:baseline|modern))$/
 const REDIRECT_STATUS = [301, 302, 303, 307, 308]
 
 const QUEUE_NAME = /^[a-z0-9][a-z0-9_-]*$/
@@ -638,127 +642,34 @@ export function validateConfig(config: HamurConfig): string[] {
   const cloudflare = at("cloudflare")
   if (cloudflare !== undefined && !isObject(cloudflare))
     problems.push(`cloudflare must be an object (got ${show(cloudflare)})`)
-  const cloudflareEnv = at("cloudflare.env")
-  if (cloudflareEnv !== undefined && !(typeof cloudflareEnv === "string" && cloudflareEnv !== ""))
-    problems.push(`cloudflare.env must be a non-empty string (got ${show(cloudflareEnv)})`)
-  const cloudflareWebsocket = at("cloudflare.websocket")
-  if (cloudflareWebsocket !== undefined && cloudflareWebsocket !== "durable" && cloudflareWebsocket !== "worker")
-    problems.push(`cloudflare.websocket must be "durable" or "worker" (got ${show(cloudflareWebsocket)})`)
-  const cloudflareDevBindings = at("cloudflare.devBindings")
-  if (cloudflareDevBindings !== undefined && typeof cloudflareDevBindings !== "boolean")
-    problems.push(`cloudflare.devBindings must be a boolean (got ${show(cloudflareDevBindings)})`)
-  const cloudflareObservability = at("cloudflare.observability")
-  if (cloudflareObservability !== undefined && typeof cloudflareObservability !== "boolean")
-    problems.push(`cloudflare.observability must be a boolean (got ${show(cloudflareObservability)})`)
-  const runWorkerFirst = at("cloudflare.runWorkerFirst")
-  if (
-    runWorkerFirst !== undefined &&
-    runWorkerFirst !== true &&
-    !(Array.isArray(runWorkerFirst) && runWorkerFirst.every((item) => typeof item === "string" && /^!?\//.test(item)))
-  ) {
-    problems.push(
-      `cloudflare.runWorkerFirst must be true or an array of patterns that start with "/" or "!/" (got ${show(runWorkerFirst)})`,
-    )
-  }
-  const cloudflareBindings = at("cloudflare.bindings")
-  if (cloudflareBindings !== undefined) {
-    if (!isObject(cloudflareBindings))
-      problems.push(`cloudflare.bindings must be an object of bindings (got ${show(cloudflareBindings)})`)
-    else {
-      for (const [name, binding] of Object.entries(cloudflareBindings)) {
-        if (!isObject(binding)) problems.push(`cloudflare.bindings.${name} must be an object (got ${show(binding)})`)
-        else if (binding.id !== undefined && !(typeof binding.id === "string" && binding.id !== ""))
-          problems.push(`cloudflare.bindings.${name}.id must be a non-empty string (got ${show(binding.id)})`)
-      }
-    }
-  }
+  sectionProblems("cloudflare", CLOUDFLARE_CONFIG, config.cloudflare, config as Record<string, unknown>, problems)
   const cloudflarePages = at("cloudflarePages")
   if (cloudflarePages !== undefined && !isObject(cloudflarePages))
     problems.push(`cloudflarePages must be an object (got ${show(cloudflarePages)})`)
-  const pagesRoutes = at("cloudflarePages.routes")
-  if (pagesRoutes !== undefined) {
-    if (!isObject(pagesRoutes)) problems.push(`cloudflarePages.routes must be an object (got ${show(pagesRoutes)})`)
-    else {
-      for (const side of ["include", "exclude"]) {
-        const list = pagesRoutes[side]
-        if (
-          list !== undefined &&
-          !(Array.isArray(list) && list.every((item) => typeof item === "string" && item.startsWith("/")))
-        ) {
-          problems.push(
-            `cloudflarePages.routes.${side} must be an array of paths that start with "/" (got ${show(list)})`,
-          )
-        }
-      }
-    }
-  }
-  const bunCompile = at("bunCompile")
-  if (bunCompile !== undefined && !isObject(bunCompile))
-    problems.push(`bunCompile must be an object (got ${show(bunCompile)})`)
-  else if (bunCompile) {
-    for (const key of Object.keys(bunCompile))
-      if (key !== "target" && key !== "name") problems.push(`bunCompile.${key} is not an option`)
-    if (
-      bunCompile.target !== undefined &&
-      !(typeof bunCompile.target === "string" && COMPILE_TARGET.test(bunCompile.target))
-    )
-      problems.push(`bunCompile.target ${show(bunCompile.target)} is not a Bun compile target`)
-    if (
-      bunCompile.name !== undefined &&
-      !(
-        typeof bunCompile.name === "string" &&
-        /^[^/\\\0]+$/.test(bunCompile.name) &&
-        bunCompile.name !== "." &&
-        bunCompile.name !== ".."
-      )
-    ) {
-      problems.push(`bunCompile.name must be a file name without "/" or "\\" (got ${show(bunCompile.name)})`)
-    }
-  }
-  const awsLambda = at("awsLambda")
-  if (awsLambda !== undefined && !isObject(awsLambda))
-    problems.push(`awsLambda must be an object (got ${show(awsLambda)})`)
-  else if (awsLambda) {
-    for (const key of Object.keys(awsLambda))
-      if (key !== "streaming") problems.push(`awsLambda.${key} is not an option`)
-    if (awsLambda.streaming !== undefined && typeof awsLambda.streaming !== "boolean")
-      problems.push(`awsLambda.streaming must be a boolean (got ${show(awsLambda.streaming)})`)
-  }
-  const gitlabPages = at("gitlabPages")
-  if (gitlabPages !== undefined && !isObject(gitlabPages))
-    problems.push(`gitlabPages must be an object (got ${show(gitlabPages)})`)
-  else if (gitlabPages) {
-    for (const key of Object.keys(gitlabPages))
-      if (key !== "publicDir") problems.push(`gitlabPages.${key} is not an option`)
-    if (gitlabPages.publicDir !== undefined && typeof gitlabPages.publicDir !== "boolean")
-      problems.push(`gitlabPages.publicDir must be a boolean (got ${show(gitlabPages.publicDir)})`)
-  }
-  const firebase = at("firebase")
-  if (firebase !== undefined && !isObject(firebase)) problems.push(`firebase must be an object (got ${show(firebase)})`)
-  else if (firebase) {
-    for (const key of Object.keys(firebase)) if (key !== "appHosting") problems.push(`firebase.${key} is not an option`)
-    const appHosting = firebase.appHosting
-    if (appHosting !== undefined && !isObject(appHosting))
-      problems.push(`firebase.appHosting must be an object (got ${show(appHosting)})`)
-    else if (appHosting) {
-      if ("runCommand" in appHosting)
-        problems.push("firebase.appHosting.runCommand is not an option: the build writes it")
-      for (const key of Object.keys(appHosting))
-        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key))
-          problems.push(`firebase.appHosting.${key} is not a key name (letters, digits and _)`)
-    }
-  }
-  for (const path of ["node.requestTimeout", "node.headersTimeout"]) {
-    const value = at(path)
-    if (value !== undefined && !(isInteger(value) && value >= 0))
-      problems.push(`${path} must be a non-negative integer in ms (got ${show(value)})`)
-  }
-  const maxConnections = at("node.maxConnections")
-  if (maxConnections !== undefined && !(isInteger(maxConnections) && maxConnections > 0))
-    problems.push(`node.maxConnections must be a positive integer (got ${show(maxConnections)})`)
-  const clusterSize = at("node.cluster")
-  if (clusterSize !== undefined && clusterSize !== "auto" && !(isInteger(clusterSize) && clusterSize > 0))
-    problems.push(`node.cluster must be a positive integer or "auto" (got ${show(clusterSize)})`)
+  sectionProblems(
+    "cloudflarePages",
+    CLOUDFLARE_PAGES_CONFIG,
+    config.cloudflarePages,
+    config as Record<string, unknown>,
+    problems,
+  )
+  closedSectionProblems(
+    "bunCompile",
+    BUN_COMPILE_CONFIG,
+    config.bunCompile,
+    config as Record<string, unknown>,
+    problems,
+  )
+  closedSectionProblems("awsLambda", AWS_LAMBDA_CONFIG, config.awsLambda, config as Record<string, unknown>, problems)
+  closedSectionProblems(
+    "gitlabPages",
+    GITLAB_PAGES_CONFIG,
+    config.gitlabPages,
+    config as Record<string, unknown>,
+    problems,
+  )
+  closedSectionProblems("firebase", FIREBASE_CONFIG, config.firebase, config as Record<string, unknown>, problems)
+  sectionProblems("node", NODE_CONFIG, config.node, config as Record<string, unknown>, problems)
   const requestTimeout = at("node.requestTimeout")
   const headersTimeout = at("node.headersTimeout")
   if (isInteger(requestTimeout) && isInteger(headersTimeout) && requestTimeout > 0 && headersTimeout > requestTimeout) {
