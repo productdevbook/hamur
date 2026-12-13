@@ -5,6 +5,7 @@ import { ScanError } from "./pages.ts"
 import { parseDocumentTemplate } from "../shared/document-template.ts"
 import { pageSourceOf } from "./markdown-pages.ts"
 import { slashPath } from "../shared/slash-path.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const DOCUMENT_NAME = /^[a-z][a-z0-9-]*$/
 const DOCUMENT_KEY = /\bdocument\s*:\s*(["'`])([^"'`]+)\1/g
@@ -31,10 +32,9 @@ export async function scanDocuments({ documentsDir, rootDir }: ScanDocumentsOpti
     const file = join(documentsDir, entry.name)
     const shown = slashPath(rootDir ? relative(rootDir, file) : file)
     if (!DOCUMENT_NAME.test(name))
-      throw new ScanError("HAMUR_E1112", `a document name must match ${DOCUMENT_NAME}`, { at: shown })
+      throw new ScanError("HAMUR_E1112", diagnostic("HAMUR_E1112", { pattern: String(DOCUMENT_NAME) }), { at: shown })
     const source = await Bun.file(file).text()
-    if (!parseDocumentTemplate(source))
-      throw new ScanError("HAMUR_E1113", `${shown} needs <!--hamur-head--> and <!--hamur-body-->`)
+    if (!parseDocumentTemplate(source)) throw new ScanError("HAMUR_E1113", diagnostic("HAMUR_E1113", { file: shown }))
     documents.push({ name, file, source })
   }
   return documents
@@ -57,9 +57,7 @@ export async function unknownDocuments(
       )
       for (const match of source.matchAll(DOCUMENT_KEY)) {
         if (!known.has(match[2]!))
-          warnings.push(
-            `Page ${slashPath(relative(rootDir, route.file))} uses document "${match[2]}", which is not in app/documents`,
-          )
+          warnings.push(diagnostic("HAMUR_W1191", { file: slashPath(relative(rootDir, route.file)), name: match[2]! }))
       }
       await visit(route.children)
     }

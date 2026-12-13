@@ -3,6 +3,7 @@ import { join, relative } from "node:path"
 import { exportedNames, ScanError } from "./pages.ts"
 import type { ParamMatcherEntry } from "./types.ts"
 import { slashPath } from "../shared/slash-path.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const MATCHER_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 const MATCHER_FILE = /^(.+?)\.(?:ts|mts|js|mjs)$/
@@ -36,13 +37,18 @@ export async function scanParams({ paramsDirs, rootDir }: ScanParamsOptions): Pr
       if (name === undefined) continue
       const path = join(dir, file)
       if (!MATCHER_NAME.test(name))
-        throw new ScanError("HAMUR_E1109", `a matcher name must match ${MATCHER_NAME}`, { at: shown(path) })
+        throw new ScanError("HAMUR_E1109", diagnostic("HAMUR_E1109", { pattern: String(MATCHER_NAME) }), {
+          at: shown(path),
+        })
       const other = own.get(name)
       if (other)
-        throw new ScanError("HAMUR_E1110", `Two param matchers named "${name}": ${shown(other)} and ${shown(path)}`)
+        throw new ScanError(
+          "HAMUR_E1110",
+          diagnostic("HAMUR_E1110", { name, first: shown(other), second: shown(path) }),
+        )
       own.set(name, path)
       if (!(await exportedNames(path)).includes("match"))
-        throw new ScanError("HAMUR_E1111", `${shown(path)} exports no match`)
+        throw new ScanError("HAMUR_E1111", diagnostic("HAMUR_E1111", { file: shown(path) }))
     }
     for (const [name, file] of own) if (!found.has(name)) found.set(name, { name, file })
   }

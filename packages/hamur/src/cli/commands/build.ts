@@ -28,6 +28,7 @@ import { configuresHttps, dockerRuntime, writeDockerFiles, type DockerRuntime } 
 import { flag } from "../../presets/listen.ts"
 import { report, typecheck } from "../typecheck.ts"
 import { CliError, defineCommand, type CommandContext, type OptionValues } from "../types.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const buildOptions = {
   preset: { type: "string" },
@@ -56,8 +57,7 @@ export async function buildWith(
   overrides: HamurConfig = {},
   generate = false,
 ): Promise<number | void> {
-  if (ctx.values.archive && ctx.values.watch)
-    throw new CliError("HAMUR_E0075", "--archive cannot be combined with --watch")
+  if (ctx.values.archive && ctx.values.watch) throw new CliError("HAMUR_E0075", diagnostic("HAMUR_E0075", {}))
   sourceDateEpoch(process.env)
   return ctx.values.watch ? watchBuild(ctx, overrides, generate) : buildOnce(ctx, overrides, generate)
 }
@@ -69,7 +69,7 @@ async function watchBuild(
   overrides: HamurConfig,
   generate: boolean,
 ): Promise<number> {
-  if (ctx.values.docker) throw new CliError("HAMUR_E0076", "--docker cannot be combined with --watch")
+  if (ctx.values.docker) throw new CliError("HAMUR_E0076", diagnostic("HAMUR_E0076", {}))
   ctx.out.stream()
   let latest: HamurContext | undefined
   const first = async () => {
@@ -137,13 +137,13 @@ function analyzeOf(values: OptionValues<BuildOptions>): { mode?: AnalyzeMode; in
   const insights = values.insights
   if (mode !== undefined && mode !== "text" && mode !== "html" && mode !== "json")
     throw new CliError("HAMUR_E0077", `--analyze takes html or json (got ${JSON.stringify(mode)})`)
-  if (insights !== undefined && mode !== "html") throw new CliError("HAMUR_E0078", "--insights needs --analyze=html")
+  if (insights !== undefined && mode !== "html") throw new CliError("HAMUR_E0078", diagnostic("HAMUR_E0078", {}))
   return { mode, insights }
 }
 
 async function readInsightsFile(file: string): Promise<RouteInsight[]> {
   const source = Bun.file(file)
-  if (!(await source.exists())) throw new CliError("HAMUR_E0079", `--insights ${file} does not exist`)
+  if (!(await source.exists())) throw new CliError("HAMUR_E0079", diagnostic("HAMUR_E0079", { file }))
   try {
     return readInsights(await source.text(), file)
   } catch (error) {
@@ -168,11 +168,7 @@ async function buildOnce(
   const analyze = analyzeOf(values)
   const routes = values.routes === undefined ? undefined : routePatterns(values.routes)
   const debugPrerender = values["debug-prerender"] === true
-  if (generate && values["check-links"] === true)
-    throw new CliError(
-      "HAMUR_E0082",
-      "--check-links is a hamur build flag; hamur generate checks links while it prerenders",
-    )
+  if (generate && values["check-links"] === true) throw new CliError("HAMUR_E0082", diagnostic("HAMUR_E0082", {}))
   const insights = analyze.insights === undefined ? undefined : await readInsightsFile(analyze.insights)
   const trace = createTrace()
   trace.add("startup", 0, started)

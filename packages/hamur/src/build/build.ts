@@ -67,7 +67,7 @@ import { createReport, clientSizes, type BuildReport, type ClientSizes } from ".
 import { vercelDeploymentId } from "./skew-protection.ts"
 import { STATIC_HINT, staticWouldDo } from "./static-hint.ts"
 import { cachedPaths } from "./warm.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 function routePaths(routes: RouteRecord[]): string[] {
   return routes.flatMap((route) => [...(route.pathless ? [] : [route.path]), ...routePaths(route.children)])
@@ -78,9 +78,7 @@ async function publishable(publicDir: string, source: string): Promise<boolean> 
   if (basename(source) === PROBE_FILE) return false
   if (path === "" || isPublicPath(path)) return true
   if (path === ".well-known" && (await stat(source)).isDirectory()) return true
-  buildLogger("hamur").warn(
-    diagnostic("HAMUR_W1185", `public/${path} is not published (dotfiles are skipped; only public/.well-known/ is)`),
-  )
+  buildLogger("hamur").warn(diagnostic("HAMUR_W1185", diagnostic("HAMUR_W1185", { path })))
   return false
 }
 
@@ -276,7 +274,7 @@ async function runSteps(
     const preset = getPreset(options.preset)
     await checkPreset(hamur, preset)
     if (options.build.extractAsyncDataHandlers && runtimeName(options.preset) !== "static")
-      log.warn(diagnostic("HAMUR_W1188", "build.extractAsyncDataHandlers applies to the static preset only"))
+      log.warn(diagnostic("HAMUR_W1188", diagnostic("HAMUR_W1188", {})))
     await checkManifest(hamur)
     checkServiceWorkerConflict(hamur)
     checkVersionFile(hamur)
@@ -286,7 +284,7 @@ async function runSteps(
     covered.open = true
     await hamur.hooks.callHook("build:before")
     if (hasNoPages(hamur))
-      log.warn(diagnostic("HAMUR_W1189", `No pages in ${pagesLabel(options)}; the build serves server routes only`))
+      log.warn(diagnostic("HAMUR_W1189", diagnostic("HAMUR_W1189", { label: pagesLabel(options) })))
     for (const warning of await unknownLayouts(hamur.routes, hamur.layouts, options.rootDir))
       log.warn(diagnostic("HAMUR_W1190", warning))
     for (const warning of await unknownDocuments(hamur.routes, hamur.documents, options.rootDir))
@@ -438,7 +436,10 @@ async function runSteps(
       log.warn(
         diagnostic(
           "HAMUR_W1199",
-          `site.tenants: ${servedFiles} prerendered ${servedFiles === 1 ? "path renders" : "paths render"} on demand for a tenant host; the prerendered files carry the base site`,
+          diagnostic("HAMUR_W1199", {
+            count: servedFiles,
+            paths: servedFiles === 1 ? "path renders" : "paths render",
+          }),
         ),
       )
     const cachedPathList = cachedPaths(hamur)
@@ -539,10 +540,7 @@ async function runSteps(
   const { routeFilter } = hamur
   if (routeFilter)
     log.warn(
-      diagnostic(
-        "HAMUR_W1200",
-        `--routes: this output serves ${routeFilter.served} of ${routeFilter.total} pages and is not for deployment`,
-      ),
+      diagnostic("HAMUR_W1200", diagnostic("HAMUR_W1200", { served: routeFilter.served, total: routeFilter.total })),
     )
   await hamur.hooks.callHook("build:done", outputs)
   return outputs

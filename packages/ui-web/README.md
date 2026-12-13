@@ -29,7 +29,7 @@ the date fields `date-field`, `date-time-field`, `time-field`, `month-field` and
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list` and `data-table`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -725,6 +725,12 @@ what the input would.
   `widthchange` report the changes. The MenuButton binds to the link inside it, also through
   another part's wrapper: `<hamur-tooltip-trigger>` inside a MenuButton puts the tooltip on the
   same link. There is no prehydration script: local storage is applied when the Root upgrades.
+- **Lightbox.** `<hamur-lightbox>` and its parts; Trigger, Close, Previous, Next, ZoomIn,
+  ZoomOut, AutoplayControl, FullscreenButton and Thumbnail wrap your `<button>`, Image your
+  `<img>`. `items` and `labels` are properties; `openchange`, `valuechange`, `zoomchange` and
+  `playingchange` report the changes. The Viewport renders its `<template>` once per index it keeps
+  rendered and gives each Slide, Image and Caption in a copy its `index`; an empty Caption shows
+  the item's caption and an empty Value "2 of 5".
 - **TransferList.** `items` is a property of the Root. Each side's List renders its `<template>`
   once per item the side shows and gives every `<hamur-transfer-list-item>` in a copy the item as
   its `value`; an ItemText with no children shows the item's label, and a server template's copies

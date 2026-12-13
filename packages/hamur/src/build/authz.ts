@@ -24,7 +24,7 @@ import { defaultCall, memberKey } from "../scan/default-call.ts"
 import { stringLiteral } from "../scan/events.ts"
 import { ScanError } from "../scan/pages.ts"
 import { files as serverFiles, shownTaskFile } from "../scan/tasks.ts"
-import { DiagnosticError, type DiagnosticCode } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic, type DiagnosticCode } from "../shared/diagnostics/index.ts"
 import type { HamurContext } from "./context.ts"
 import { sourceDirs } from "./layers.ts"
 import { closing, findCalls, jsxOf, mask, members } from "./source-scan.ts"
@@ -293,7 +293,7 @@ async function findEntities(
           ({ name }) =>
             new ScanError(
               "HAMUR_E1262",
-              `${shown} has no source for ${JSON.stringify(name)}, an entity type of the schema with attributes or parents; add ${sourceOf(name)}`,
+              diagnostic("HAMUR_E1262", { shown, type: JSON.stringify(name), source: sourceOf(name) }),
             ),
         ),
     )
@@ -375,11 +375,7 @@ export async function compileAuthz(options: ResolvedConfig): Promise<AuthzState 
   }
   failWith(syntax)
 
-  if (parsed.length && !schemas.length)
-    throw new PolicyError(
-      "HAMUR_E1258",
-      "server/policies has policies and no schema; write server/policies/schema.cedarschema",
-    )
+  if (parsed.length && !schemas.length) throw new PolicyError("HAMUR_E1258", diagnostic("HAMUR_E1258", {}))
 
   const resolved = resolveSchema(schemas)
   failWith([...resolved.errors, ...nameClashes(schemas)].map((error) => placed("HAMUR_E1256", error)))
@@ -400,7 +396,11 @@ export async function compileAuthz(options: ResolvedConfig): Promise<AuthzState 
     twice.push(
       new PolicyError(
         "HAMUR_E1259",
-        `Cedar policy id ${JSON.stringify(id)} is used twice: ${first.loc.file}:${first.loc.line} and ${policy.loc.file}:${policy.loc.line}`,
+        diagnostic("HAMUR_E1259", {
+          id: JSON.stringify(id),
+          first: `${first.loc.file}:${first.loc.line}`,
+          second: `${policy.loc.file}:${policy.loc.line}`,
+        }),
       ),
     )
   }

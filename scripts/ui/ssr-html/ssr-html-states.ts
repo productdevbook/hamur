@@ -434,6 +434,24 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
   'alert-dialog': inPlaceDialog(),
   drawer: inPlaceDialog(),
   spotlight: inPlaceDialog(),
+  lightbox: [
+    ...(['svelte', 'angular'] as const).flatMap((framework) => [
+      {
+        framework,
+        attribute: 'aria-controls' as const,
+        states: inPlace,
+        reason:
+          'In place (decision 91) Previous and Next are in the server HTML ahead of the Viewport they control: React, Vue and Solid write `aria-controls` with the Viewport id, which the Viewport carries in the same HTML, and Svelte and Angular leave it out until the Viewport registers on the client; hydrating logs no mismatch in either',
+      },
+    ]),
+    { framework: 'angular', attribute: 'style', states: inPlace, reason: IN_PLACE_STYLE },
+    {
+      framework: 'web',
+      attribute: 'aria-controls',
+      reason:
+        "the Viewport's id is generated, and Previous and Next name it by `aria-controls`: the elements write both when they upgrade (the README's server references)",
+    },
+  ],
   'file-upload': [
     {
       framework: 'svelte',
@@ -799,10 +817,13 @@ const WEB_DIALOG_OPEN =
   'an open dialog marks everything outside it (`data-base-ui-inert`, `aria-hidden`) and its Trigger takes the open state (`aria-expanded`) when its parts bind, which the five write on the client after hydrating too'
 const WEB_DIALOG_BACKDROP =
   'an in-place Backdrop starts its transition when it binds (decision 91), which the five do in their effects after hydrating'
-for (const id of ['dialog', 'alert-dialog', 'drawer', 'spotlight']) {
+for (const id of ['dialog', 'alert-dialog', 'drawer', 'spotlight', 'lightbox']) {
   knownDivergences[id] = [
     ...(knownDivergences[id] ?? []),
-    ...(['id', 'aria-labelledby', 'aria-describedby'] as const).map((attribute) => ({
+    ...(id === 'lightbox'
+      ? (['id'] as const)
+      : (['id', 'aria-labelledby', 'aria-describedby'] as const)
+    ).map((attribute) => ({
       framework: 'web' as const,
       attribute,
       reason: WEB_POPUP_REFS,
@@ -840,6 +861,33 @@ for (const id of ['dialog', 'alert-dialog', 'drawer', 'spotlight']) {
   ]
 }
 knownDivergences.spotlight = [...knownDivergences.spotlight, NO_HIDDEN_INPUT]
+expectedLogs.lightbox.push(
+  {
+    match: /^hamur-lightbox-(?:backdrop|popup): the upgrade wrote hidden again$/,
+    states: (state) => state.props.defaultOpen !== true,
+    reason:
+      'a closed in-place Backdrop and Popup keep their elements, `hidden` (the README\'s known differences), which the upgrade writes as it binds',
+  },
+  {
+    match:
+      /^(?:button|hamur-lightbox-(?:popup|slide|thumbnails)): the upgrade wrote aria-label again$/,
+    states: () => true,
+    reason:
+      "a web part's `aria-label` is the author's attribute, so the server template leaves the default name out and the part writes it when it binds",
+  },
+  {
+    match: /^(?:img|hamur-lightbox-viewport): the upgrade wrote style again$/,
+    states: () => true,
+    reason:
+      "the Image's fit, pan and zoom variables and the Viewport's swipe variables are measured when they bind, which the five do in their effects after hydrating",
+  },
+  {
+    match: /^(?:img|hamur-lightbox-slide): the upgrade wrote data-status again$/,
+    states: () => true,
+    reason:
+      "the Image reads its loading status from the `img` when it binds, which the five do in their effects after hydrating",
+  },
+)
 expectedLogs.spotlight.push({
   match: /^input: the upgrade wrote id again$/,
   states: () => true,
@@ -2458,6 +2506,27 @@ export const residues: Record<string, Residue> = {
   // The wide layout: the server has no viewport, and the web upgrade's page would match the
   // default `drawerQuery`.
   sidebar: { fixed: { drawerQuery: null } },
+  // Two Triggers, the Portal with the Backdrop and the Popup: a Title, Close, Previous, Next, the
+  // Value, the zoom buttons, the Viewport's Slides of the items it keeps with their Images, and
+  // two Thumbnails, over three items.
+  lightbox: {
+    skip: Object.fromEntries(
+      ['minZoom', 'maxZoom', 'zoomStep', 'autoplayInterval'].map((name) => [
+        name,
+        'a number the gestures and the slideshow read in the browser; the server markup does not depend on it',
+      ]),
+    ),
+    single: [
+      'pinchZoom',
+      'doubleTapZoom',
+      'swipe',
+      'swipeToClose',
+      'wheelZoom',
+      'disablePointerDismissal',
+      'playing',
+      'orientation',
+    ],
+  },
   // An open panel with a position and a size, every part, and a closed one for its Trigger.
   'floating-panel': {
     fixed: { defaultPosition: { x: 40, y: 30 }, defaultSize: { width: 320, height: 240 } },

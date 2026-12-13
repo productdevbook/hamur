@@ -10,6 +10,7 @@ import type { AppEventsScan } from "../scan/events.ts"
 import { checkTaskPrefix, readTaskDescription, scanTasks, shownTaskFile, type TaskRecord } from "../scan/tasks.ts"
 import type { HamurContext } from "./context.ts"
 import { sourceDirs } from "./layers.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const APP_EVENTS = join(import.meta.dir, "../server/app-events.ts")
 const MAINTENANCE = join(import.meta.dir, "../server/maintenance.ts")
@@ -58,7 +59,7 @@ export async function scanAllTasks(hamur: HamurContext, appEvents: AppEventsScan
     try {
       code = await readFile(file, "utf8")
     } catch {
-      throw new ScanError("HAMUR_E1096", `addTask(${q(name)}) names a file that does not exist`, { at: shown })
+      throw new ScanError("HAMUR_E1096", diagnostic("HAMUR_E1096", { name: q(name) }), { at: shown })
     }
     const description = readTaskDescription(code, shown)
     tasks.push({ name, file, ...(description !== undefined ? { description } : {}), module: module ?? shown })
@@ -98,10 +99,7 @@ export function tasksModule(hamur: HamurContext, target: "client" | "server"): s
 export function scheduledTaskTable(hamur: HamurContext): ScheduledTask[] {
   const config: unknown = hamur.options.scheduledTasks
   if (config === null || typeof config !== "object" || Array.isArray(config))
-    throw new ScanError(
-      "HAMUR_E1097",
-      `scheduledTasks must be an object of cron expressions to task names (got ${show(config)})`,
-    )
+    throw new ScanError("HAMUR_E1097", diagnostic("HAMUR_E1097", { got: show(config) }))
   const names = hamur.tasks.map((task) => task.name).sort()
   const table: ScheduledTask[] = []
   const problems: string[] = []

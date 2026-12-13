@@ -33,13 +33,7 @@ import { devEventMessage, devEventNameProblem } from "../shared/dev-channel.ts"
 import { APP_KEY_PROCESS_WARNING } from "../server/crypto/app-key.ts"
 import { passwordEntry } from "../presets/index.ts"
 import type { WireLogRecord } from "../log/wire.ts"
-import {
-  absentBindingsMessage,
-  BINDINGS_UNAVAILABLE,
-  resolveWrangler,
-  wranglerConfigPath,
-  type DevBindingsOptions,
-} from "./bindings.ts"
+import { absentBindingsMessage, resolveWrangler, wranglerConfigPath, type DevBindingsOptions } from "./bindings.ts"
 import type { PublicPatch } from "./public-patches.ts"
 import { cpuProfArgs, type CpuProf } from "../cli/cpu-prof.ts"
 import { inspectorTarget, type DevInspector } from "./runner-protocol.ts"
@@ -53,7 +47,7 @@ import {
   type WorkerRequest,
   type WorkerResponse,
 } from "./protocol.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { createUnitStore } from "./units.ts"
 
 const ENTRY = "#hamur/dev-server-entry"
@@ -336,7 +330,7 @@ function devBindingsOptions(hamur: HamurContext): DevBindingsOptions | undefined
   if (options.preset !== "cloudflare" || options.cloudflare.devBindings === false) return undefined
   const wrangler = resolveWrangler(options.rootDir)
   if (!wrangler) {
-    log().warn(diagnostic("HAMUR_W1229", BINDINGS_UNAVAILABLE))
+    log().warn(diagnostic("HAMUR_W1229", diagnostic("HAMUR_W1229", {})))
     return undefined
   }
   return { wrangler, configPath: wranglerConfigPath(options.rootDir), environment: options.cloudflare.env }

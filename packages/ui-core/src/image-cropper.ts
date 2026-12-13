@@ -3,6 +3,7 @@ import { visuallyHiddenInput } from './checked-control'
 import { REASONS, createChangeEventDetails } from './events'
 import type { ChangeEventDetails } from './events'
 import { formatPaginationLabel } from './pagination'
+import { clampPan, getFittedScale, getZoomedPan } from './pan-zoom'
 import type { Props, StateAttributesMapping } from './props'
 import { formatNumber } from './range'
 
@@ -1028,24 +1029,7 @@ export interface ImageCropperViewOptions {
   fixedSize: ImageCropperSize | null
 }
 
-function getFit(viewport: ImageCropperViewportBox, outputSize: ImageCropperSize) {
-  if (!(outputSize.width > 0) || !(outputSize.height > 0)) {
-    return 0
-  }
-  return Math.min(viewport.width / outputSize.width, viewport.height / outputSize.height)
-}
-
-function clampPanAxis(pan: number, viewportSize: number, fitted: number, zoom: number) {
-  if (zoom <= 1) {
-    return 0
-  }
-  const extent = fitted * zoom
-  const required = Math.min(extent, fitted)
-  const centred = (viewportSize - extent) / 2
-  const low = required - extent - centred
-  const high = viewportSize - required - centred
-  return Math.min(Math.max(pan, Math.min(low, high)), Math.max(low, high))
-}
+const getFit = getFittedScale
 
 /**
  * The free-mode pan kept so a zoomed image never shows more empty Viewport on an axis than at
@@ -1057,11 +1041,7 @@ export function clampImageCropperPan(
   outputSize: ImageCropperSize,
   zoom: number,
 ): ImageCropperPoint {
-  const fit = getFit(viewport, outputSize)
-  return {
-    x: clampPanAxis(pan.x, viewport.width, outputSize.width * fit, zoom),
-    y: clampPanAxis(pan.y, viewport.height, outputSize.height * fit, zoom),
-  }
+  return clampPan(pan, viewport, outputSize, zoom)
 }
 
 export function getImageCropperView(options: ImageCropperViewOptions): ImageCropperView {
@@ -1143,23 +1123,16 @@ export interface ImageCropperZoomAboutOptions {
 
 /** The free-mode pan after a zoom about a point, clamped. */
 export function getImageCropperZoomedPan(options: ImageCropperZoomAboutOptions): ImageCropperPoint {
-  const { view, viewport, outputSize, nextZoom, point } = options
-  const target = options.target ?? point
-  const imagePoint = getImageCropperImagePoint(view, point)
-  const scale = view.fit * nextZoom
-  const centred = {
-    x: viewport.left + (viewport.width - outputSize.width * scale) / 2,
-    y: viewport.top + (viewport.height - outputSize.height * scale) / 2,
-  }
-  return clampImageCropperPan(
-    {
-      x: target.x - imagePoint.x * scale - centred.x,
-      y: target.y - imagePoint.y * scale - centred.y,
-    },
-    viewport,
-    outputSize,
+  const { view, viewport, outputSize, nextZoom, point, target } = options
+  return getZoomedPan({
+    box: viewport,
+    size: outputSize,
+    origin: view.origin,
+    scale: view.scale,
     nextZoom,
-  )
+    point,
+    target,
+  })
 }
 
 /**

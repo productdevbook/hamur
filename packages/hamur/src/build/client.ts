@@ -300,7 +300,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   if (envReads.length)
     throw new DiagnosticError(
       "HAMUR_E1179",
-      `The client build failed:\n${envReads.map((read) => envReadMessage(options.rootDir, read)).join("\n")}`,
+      diagnostic("HAMUR_E1179", { reads: envReads.map((read) => envReadMessage(options.rootDir, read)).join("\n") }),
     )
   warnComputedImports(hamur, output.metafile!)
   if (once) {

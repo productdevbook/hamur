@@ -60,6 +60,7 @@ import { MonthCalendar } from '../../src/month-calendar'
 import { MonthField } from '../../src/month-field'
 import { MonthPicker } from '../../src/month-picker'
 import { Sidebar } from '../../src/sidebar'
+import { Lightbox } from '../../src/lightbox'
 import { TimePicker } from '../../src/time-picker'
 import { TimeRangePicker } from '../../src/time-range-picker'
 import { MonthRangeCalendar } from '../../src/month-range-calendar'
@@ -299,6 +300,46 @@ const dialog = (open: boolean) => () =>
       ]),
     ]),
   ])
+
+const lightbox = (open: boolean) => () =>
+  h(
+    Lightbox.Root,
+    {
+      defaultOpen: open,
+      defaultValue: 1,
+      items: [
+        { src: '/a.jpg', alt: 'A lake', width: 800, height: 600, caption: 'Lake' },
+        { src: '/b.jpg', alt: 'A hill', width: 600, height: 800, caption: 'Hill' },
+        { src: '/c.jpg', alt: 'A field', width: 800, height: 800, caption: 'Field' },
+      ],
+    },
+    () => [
+      h(Lightbox.Trigger, { index: 0 }, () => 'A lake'),
+      h(Lightbox.Trigger, { index: 1 }, () => 'A hill'),
+      h(Lightbox.Portal, null, () => [
+        h(Lightbox.Backdrop),
+        h(Lightbox.Popup, null, () => [
+          h(Lightbox.Value),
+          h(Lightbox.ZoomOut),
+          h(Lightbox.ZoomIn),
+          h(Lightbox.Close),
+          h(Lightbox.Viewport, null, {
+            item: ({ item, index }: { item: { caption?: string }; index: number }) => [
+              h(Lightbox.Slide, { index }, () => [
+                h(Lightbox.Image, { index }),
+                h(Lightbox.Caption, { index }, () => item.caption),
+              ]),
+            ],
+          }),
+          h(Lightbox.Previous),
+          h(Lightbox.Next),
+          h(Lightbox.Thumbnails, null, () =>
+            [0, 1, 2].map((index) => h(Lightbox.Thumbnail, { index })),
+          ),
+        ]),
+      ]),
+    ],
+  )
 
 const alertDialog = (open: boolean) => () =>
   h(AlertDialog.Root, { defaultOpen: open }, () => [
@@ -861,6 +902,8 @@ export const compositions: Composition[] = [
         ],
       ),
   },
+  { name: 'Lightbox', render: lightbox(false) },
+  { name: 'Lightbox (open)', render: lightbox(true) },
   {
     name: 'Marquee',
     render: () =>
