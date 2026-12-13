@@ -42,7 +42,7 @@ import { writeShells } from "./shells.ts"
 import { leaves, prerender, type PrerenderOptions, type PrerenderRun } from "./prerender.ts"
 import { checkRedirectFiles } from "./redirects.ts"
 import { writeRouteManifest } from "./route-manifest.ts"
-import { buildServiceWorker, checkServiceWorkerConflict } from "./service-worker.ts"
+import { buildServiceWorker, checkServiceWorkerConflict, checkServiceWorkerRegistered } from "./service-worker.ts"
 import { checkVersionFile, writeVersionFile } from "./version-file.ts"
 import { sourceDateEpoch } from "./source-date.ts"
 import { writePayloadList } from "./payload-files.ts"
@@ -279,6 +279,7 @@ async function runSteps(
       log.warn(diagnostic("HAMUR_W1188", "build.extractAsyncDataHandlers applies to the static preset only"))
     await checkManifest(hamur)
     checkServiceWorkerConflict(hamur)
+    checkServiceWorkerRegistered(hamur)
     checkVersionFile(hamur)
     scanIcons(hamur)
     checkMetadataImages(hamur)

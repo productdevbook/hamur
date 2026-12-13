@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, isAbsolute, join, resolve, sep } from "node:path"
 import { shownPath } from "../config/errors.ts"
+import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { findPublicFile } from "./layers.ts"
 import { generatedServiceWorkerEntry, serviceWorkerEntry } from "../scan/service-worker.ts"
 import { importsPlugin, mapImport } from "./imports.ts"
@@ -17,6 +18,11 @@ import { runWorkerBuild, workerBuildConfig, type BuiltWorker } from "./workers.t
 
 /** The file of the service worker in the public directory and at `<baseURL>`. */
 export const SERVICE_WORKER_FILE = "sw.js"
+
+/** The chunk key of the registration script. */
+export const REGISTER_SW_CHUNK = "register-sw"
+
+export const REGISTER_SW = join(import.meta.dir, "../runtime/register-sw.ts")
 
 /** What `hamur dev` answers `sw.js` with under `serviceWorker.dev: false`, so a worker `hamur preview` left on the origin removes itself. */
 export const UNREGISTER_WORKER = [
@@ -59,15 +65,39 @@ export async function writeGeneratedEntry(hamur: HamurContext): Promise<void> {
   await writeFile(file, `import { precache } from "#hamur/service-worker";\n\nprecache();\n`)
 }
 
-/** Whether the client entry registers the worker: there is one, `serviceWorker.register` is not `false`, and a dev run asks for it with `serviceWorker.dev`. */
+/** Whether the registration script registers the worker: there is one, `serviceWorker.register` is not `false`, and a dev run asks for it with `serviceWorker.dev`. */
 export function registersServiceWorker(hamur: HamurContext): boolean {
   const { serviceWorker, dev } = hamur.options
   return serviceWorker.register && (!dev || serviceWorker.dev) && serviceWorkerOf(hamur) !== undefined
 }
 
-/** `generate: "unregister"` makes the client remove the registration of `<baseURL>` on `app:mounted`. */
+/** `generate: "unregister"` makes the registration script remove the registration of `<baseURL>`. */
 export function unregistersServiceWorker(hamur: HamurContext): boolean {
   return hamur.options.serviceWorker.generate === "unregister" && serviceWorkerEntry(hamur.options.srcDir) === undefined
+}
+
+/** What the registration script does on a page that ships scripts, or `false` when no document carries it. */
+export function registrationMode(hamur: HamurContext): "register" | "unregister" | false {
+  const { app, dev, serviceWorker } = hamur.options
+  if (!app.scripts) return false
+  if (registersServiceWorker(hamur)) return "register"
+  return unregistersServiceWorker(hamur) && (!dev || serviceWorker.dev) ? "unregister" : false
+}
+
+/** The chunk key and file of the registration script, a client entry of its own; empty when `registrationMode` is `false`. */
+export function registrationEntries(hamur: HamurContext): Array<{ key: string; file: string }> {
+  return registrationMode(hamur) === false ? [] : [{ key: REGISTER_SW_CHUNK, file: REGISTER_SW }]
+}
+
+/** `app.scripts: false` with a worker that `serviceWorker.register` would register: no page runs the script that does it. */
+export function checkServiceWorkerRegistered(hamur: HamurContext): void {
+  const { app, dev, serviceWorker } = hamur.options
+  if (app.scripts || dev || !serviceWorker.register || serviceWorkerOf(hamur) === undefined) return
+  const worker = serviceWorkerEntry(hamur.options.srcDir) !== undefined ? "app/sw.ts" : "serviceWorker.generate"
+  throw new DiagnosticError(
+    "HAMUR_E1366",
+    `${worker} is built but never registered: app.scripts is false, so no page runs a script; set serviceWorker.register: false and register it yourself, or remove ${worker}`,
+  )
 }
 
 /** `app/sw.ts` beside `serviceWorker.generate`, and `public/sw.js` beside either, are two definitions of one file. */

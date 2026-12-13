@@ -3,6 +3,7 @@ import { type LazyRoute, ROOT_NOT_FOUND_ID } from "../../app/routes.ts"
 import { chunkClosure } from "../chunk-closure.ts"
 import { chunkPrefix } from "../../shared/app-id.ts"
 import { ISLAND_APP_CHUNK } from "../../app/island.ts"
+import { importMapText } from "../document.ts"
 
 /** `lost`: the URL matches no page, so the not-found component in the `Outlet` of the chain's last route, or the root one, shows too. `slots`: what the slots render. */
 export function routeAssets(
@@ -102,3 +103,37 @@ export function foreignIslandAssets(
 }
 
 const FOREIGN_RUNTIME = "islands-runtime"
+
+export interface Registration {
+  /** The registration script's file and the chunks it imports, its imports first. */
+  files: string[]
+  /** The import map of those chunks alone, `""` when it imports none: the whole map a page with scripts has, for a page that ships only this script. */
+  importMapSource: string
+  importMapHash?: Promise<string>
+}
+
+const registrations = new WeakMap<Manifest, Registration>()
+
+/** The registration script of the service worker, `undefined` when the build has none. */
+export function registrationOf(manifest: Manifest): Registration | undefined {
+  const script = manifest.registerSW
+  if (!script) return undefined
+  let found = registrations.get(manifest)
+  if (!found) {
+    const files = chunkClosure(manifest, [script])
+    const loaded = new Set(files)
+    const imports = Object.entries(manifest.importMap ?? {}).filter(([, url]) => loaded.has(url))
+    const integrity = files.flatMap((url) => {
+      const digest = manifest.integrity?.[url]
+      return digest ? [[url, digest] as const] : []
+    })
+    registrations.set(
+      manifest,
+      (found = {
+        files,
+        importMapSource: importMapText(Object.fromEntries(imports), Object.fromEntries(integrity)),
+      }),
+    )
+  }
+  return found
+}

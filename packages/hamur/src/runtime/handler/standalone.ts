@@ -73,6 +73,7 @@ export interface StandaloneContext {
     bare: boolean,
     path: string,
     assets: { entry: string; js: string[] },
+    registered?: boolean,
   ) => Promise<DocumentPolicy>
   documentTags: (event: HamurEvent, head: string[], nonce: string | undefined, bare?: boolean) => string[]
   withGraph: <T extends { js: string[] }>(assets: T) => T
@@ -246,7 +247,17 @@ export async function standaloneResponse(
   })
   const policy =
     mode &&
-    (await documentPolicy(event, mode, nonce, documentHead, scriptHashes ?? [], !scripted, url.pathname, assets))
+    (await documentPolicy(
+      event,
+      mode,
+      nonce,
+      documentHead,
+      scriptHashes ?? [],
+      !scripted,
+      url.pathname,
+      assets,
+      scripted,
+    ))
   const head = [
     ...withImportMap(
       documentTags(event, documentHead.head, nonce, !scripted),
@@ -266,6 +277,7 @@ export async function standaloneResponse(
           payloadTag(event, url, payload, nonce, app),
           envScript(env, nonce, taintCheck(event, dev), appId),
           entryScript(manifest.entry, nonce, subresources),
+          entryScript(manifest.registerSW ?? "", nonce, subresources),
           ...documentHead.bodyClose,
         ]
       : documentHead.bodyClose,

@@ -386,7 +386,7 @@ export interface HamurConfig extends ModuleOptionsConfig, ConfigInput<typeof TOP
   react?: ConfigInput<typeof REACT_CONFIG>
   /** The Markdown AST options read by every caller of `parseMarkdown`; each key's default applies at parse. */
   markdown?: MarkdownOptions
-  /** `register` (default `true`) makes the client register `app/sw.ts` after hydration; `dev` (default `false`) builds and registers it under `hamur dev`; `generate` (default `false`) makes Hamur write `sw.js` without `app/sw.ts`: `"precache"` is `precache()` of `#hamur/service-worker`, `"unregister"` removes an installed worker. */
+  /** `register` (default `true`) makes every page that ships scripts register `app/sw.ts` on its `load`; `dev` (default `false`) builds and registers it under `hamur dev`; `generate` (default `false`) makes Hamur write `sw.js` without `app/sw.ts`: `"precache"` is `precache()` of `#hamur/service-worker`, `"unregister"` removes an installed worker. */
   serviceWorker?: ConfigInput<typeof SERVICE_WORKER_CONFIG>
   /** `keep` (default `0`, an integer from 0 to 10) copies the client files of the last `keep` earlier builds, saved in `<cacheDir>/skew/`, into the output, so a tab of such a build still loads its lazy chunks after a deploy. */
   skewProtection?: ConfigInput<typeof SKEW_PROTECTION_CONFIG>

@@ -43,6 +43,7 @@ import { discoversLazily } from "./route-manifest.ts"
 import { assetsPath, defines, plugins, publicPath, runBuild } from "./shared.ts"
 import { pageComponentFile } from "./server-only-pages.ts"
 import { buildsIslandPages, foreignIslands, islandChunkEntries, islandServerDir } from "./islands.ts"
+import { registrationEntries } from "./service-worker.ts"
 import { buildWorkers } from "./workers.ts"
 import {
   bundlesOnce,
@@ -214,6 +215,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const lazy = discoversLazily(hamur)
   const islands = stylesOnly ? [] : islandChunkEntries(hamur)
   const once = !stylesOnly && bundlesOnce(hamur)
+  const registration = stylesOnly || once ? [] : registrationEntries(hamur)
   if (once && islands.length) throw new Error(islandsBundleError(hamur))
   const inline = once && options.build.clientBundle === "inline"
   const maps = clientSourcemap(options)
@@ -224,6 +226,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       : [
           "#hamur/client-entry",
           ...(lazy ? ["#hamur/route-chunks"] : []),
+          ...registration.map((entry) => entry.file),
           ...(islands.length
             ? [...(buildsIslandPages(hamur) ? ["#hamur/islands"] : []), ...islands.map((island) => island.file)]
             : []),
@@ -348,6 +351,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     publicPath: publicPath(hamur),
     pageFile: (route) => pageComponentFile(hamur, route, "client"),
     islands,
+    ...(registration[0] ? { registration: registration[0].file } : {}),
     plugins: pluginsFor(hamur.plugins, "client").map((plugin) => plugin.src),
     chunkURLs: urls,
     ...(foreignIslands(hamur).length

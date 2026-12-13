@@ -230,8 +230,6 @@ export interface ClientOptions {
   reports?: (app: AppContext, buildId: string | undefined, baseURL: string) => void
   /** `#hamur/webmcp`, imported only with `experimental.webmcp` on and a tool scanned. */
   webmcp?: (app: AppContext) => (() => void) | void
-  /** `registerServiceWorker`, passed only when the app has `app/sw.ts` and `serviceWorker.register` is not `false`. */
-  serviceWorker?: (app: AppContext, baseURL: string) => void
   /** The server-island element, imported only when the build has a server island; `ready` settles once the first page painted. */
   serverIslands?: (app: AppContext, ready: Promise<unknown>) => void
   /** `experimental.offlineRetry`: navigations, prefetches and async data wait out a network error. */
@@ -572,7 +570,6 @@ async function startApp(
     head,
     reports,
     webmcp,
-    serviceWorker,
     offlineRetry = false,
     features = {},
     loadKeepAliveOutlet,
@@ -730,7 +727,6 @@ async function startApp(
   )
   reports?.(app, typeof payload.buildId === "string" ? payload.buildId : undefined, baseURL)
   webmcp?.(app)
-  serviceWorker?.(app, baseURL)
   serverIslands?.(app, painted)
   try {
     await runAppPlugins(plugins, app)
