@@ -1,5 +1,6 @@
 import { cacheTagProblem } from "../server/cache-tag.ts"
 import { cookieVaryConflict, isCacheBase, isCookieAllowList, isQueryAllowList } from "../server/cache-key.ts"
+import type { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { corsPlan, type CorsOptions } from "../server/cors.ts"
 import { realmProblem } from "../server/crypto/basic-auth.ts"
 import { isTimeout } from "../server/deadline.ts"
@@ -88,7 +89,7 @@ function ipRestrictionRuleProblems(path: string, ipRestriction: unknown, problem
   try {
     ipRestrictionPlan(ipRestriction as IPRestrictionOptions)
   } catch (error) {
-    problems.push(`${path.slice(0, -".ipRestriction".length)}.${(error as Error).message}`)
+    problems.push(`${path.slice(0, -".ipRestriction".length)}.${(error as DiagnosticError).text}`)
   }
 }
 
@@ -102,7 +103,7 @@ export function corsRuleProblems(path: string, cors: unknown): string[] {
     corsPlan(cors as CorsOptions)
     return []
   } catch (error) {
-    return [`${path}: ${(error as Error).message.replace(/^handleCors: /, "")}`]
+    return [`${path}: ${(error as DiagnosticError).text.replace(/^handleCors: /, "")}`]
   }
 }
 

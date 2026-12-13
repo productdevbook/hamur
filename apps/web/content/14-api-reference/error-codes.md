@@ -812,6 +812,42 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2167](/errors/HAMUR_E2167) | A key of the app's staticwebapp.config.json has the wrong type |  |
 | [HAMUR_E2168](/errors/HAMUR_E2168) | The app's web.config has more than one system.webServer element |  |
 | [HAMUR_E2169](/errors/HAMUR_E2169) | A route rule target has ** right after its host |  |
+| [HAMUR_E2500](/errors/HAMUR_E2500) | A handler's authorize key is not valid |  |
+| [HAMUR_E2501](/errors/HAMUR_E2501) | defineEntities is given a key or a function it does not take |  |
+| [HAMUR_E2502](/errors/HAMUR_E2502) | Authorization is used in an app without policies |  |
+| [HAMUR_E2503](/errors/HAMUR_E2503) | The principal of defineEntities is not { type, id } or null |  |
+| [HAMUR_E2504](/errors/HAMUR_E2504) | An authorization check runs inside the code it waits for |  |
+| [HAMUR_E2505](/errors/HAMUR_E2505) | A check names an action the schema does not declare |  |
+| [HAMUR_E2506](/errors/HAMUR_E2506) | A check's resource or context does not fit the schema |  |
+| [HAMUR_E2507](/errors/HAMUR_E2507) | An entity type of the schema has no source |  |
+| [HAMUR_E2508](/errors/HAMUR_E2508) | An authorization check loaded too many entities |  |
+| [HAMUR_E2509](/errors/HAMUR_E2509) | An entity source returned something that is not a list of entities |  |
+| [HAMUR_E2510](/errors/HAMUR_E2510) | An entity source returned an entity the schema does not accept |  |
+| [HAMUR_E2511](/errors/HAMUR_E2511) | An entity's parent chain is too deep |  |
+| [HAMUR_E2512](/errors/HAMUR_E2512) | links of defineEntities did not return a list of template links |  |
+| [HAMUR_E2513](/errors/HAMUR_E2513) | A template link does not fit its template |  |
+| [HAMUR_E2514](/errors/HAMUR_E2514) | A name given to a table source is not an identifier |  |
+| [HAMUR_E2515](/errors/HAMUR_E2515) | A table source does not read an attribute as the schema declares it |  |
+| [HAMUR_E2516](/errors/HAMUR_E2516) | authorizedWhere has no table source for a resource type |  |
+| [HAMUR_E2517](/errors/HAMUR_E2517) | CORS credentials are allowed for every origin |  |
+| [HAMUR_E2518](/errors/HAMUR_E2518) | A CORS origin option is not valid |  |
+| [HAMUR_E2519](/errors/HAMUR_E2519) | A CORS method or header is not a token |  |
+| [HAMUR_E2520](/errors/HAMUR_E2520) | CORS maxAge is not a whole number of seconds |  |
+| [HAMUR_E2521](/errors/HAMUR_E2521) | A CORS preflight status is not 200 or 204 |  |
+| [HAMUR_E2522](/errors/HAMUR_E2522) | The csrf secret is too short |  |
+| [HAMUR_E2523](/errors/HAMUR_E2523) | The csrf session is not a useSession result |  |
+| [HAMUR_E2524](/errors/HAMUR_E2524) | An IP range does not parse |  |
+| [HAMUR_E2525](/errors/HAMUR_E2525) | ipRestriction has neither allow nor deny |  |
+| [HAMUR_E2526](/errors/HAMUR_E2526) | An ipRestriction list is not an array |  |
+| [HAMUR_E2527](/errors/HAMUR_E2527) | The ipRestriction allow list is empty |  |
+| [HAMUR_E2528](/errors/HAMUR_E2528) | rateLimit has no limit and window |  |
+| [HAMUR_E2529](/errors/HAMUR_E2529) | A rateLimit limit or window is out of range |  |
+| [HAMUR_E2530](/errors/HAMUR_E2530) | The rateLimit key is not ip, fingerprint or a function |  |
+| [HAMUR_E2531](/errors/HAMUR_E2531) | The rateLimit storage is not a mount name |  |
+| [HAMUR_E2532](/errors/HAMUR_E2532) | A rateLimit key function returned something that is not a string |  |
+| [HAMUR_E2533](/errors/HAMUR_E2533) | verifyTurnstile has no secret |  |
+| [HAMUR_E2534](/errors/HAMUR_E2534) | The Turnstile secret in runtimeConfig is not a string |  |
+| [HAMUR_E2535](/errors/HAMUR_E2535) | The Turnstile secret is empty |  |
 
 ## Client and shared app code (3001 – 3999)
 

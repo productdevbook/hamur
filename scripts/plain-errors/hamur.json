@@ -953,208 +953,6 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/server/authz/authorize.ts": [
-    {
-      "message": "authorize must be an object literal; the build reads its action",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`authorize has no ${JSON.stringify(key)} (it takes: ${KEYS.join(\", \")})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "authorize.action must be a string literal",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "authorize.resource must be a function",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "authorize.context must be a function",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "authorize.denyStatus must be 403 or 404",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/authz/check.ts": [
-    {
-      "message": "`${JSON.stringify(action)} is not an action of the authorization schema`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${caller} a ${resourceType}; action ${JSON.stringify(action)} applies to ${types.join(\", \") || \"no resource\"}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${caller} context = ${shown(given)}; the schema declares ${show(type)} for action ${JSON.stringify(action)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${caller.resource} ${refText(resource)}, which is not { type, id }`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/authz/define.ts": [
-    {
-      "message": "`defineEntities has no ${JSON.stringify(key)}; it takes ${KEYS.join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "principal must be a function",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "links must be a function",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`the entity source ${JSON.stringify(type)} must be a function`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "authorization needs policies and server/policies/entities.ts with defineEntities({ principal, sources })",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "principal of defineEntities must return { type, id }, both strings, or null",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "principal of defineEntities asked for the principal (getPrincipal or an authorization check), which waits for it; read the data without a check",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/authz/entities.ts": [
-    {
-      "message": "`server/policies/entities.ts has no source for ${JSON.stringify(uid.type)}, an entity type of the schema with attributes or parents`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`authorization loaded more than ${MAX_ENTITIES} entities in one request`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entity source ${type} returned ${shown(returned)}, which is not a list of entities`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entity source ${type} returned a list of promises; await them with Promise.all`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entity source ${type} returned an entity with id = ${shown(id)}; an id is a string`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entity source ${type} returned ${formatUid({ type, id })} more than once`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${returned} ${what} ${JSON.stringify(name)} = ${shown(value)}; ${reason}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${returned} a class of its own; an entity is a plain object`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${returned} ${JSON.stringify(unknown)}; an entity has ${ENTITY_KEYS.join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${returned} attrs = ${shown(attrs)}, which is not a plain object`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${returned} parents = ${shown(listed)}, which is not an array`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${returned} tags = ${shown(tagged)}, which is not a plain object`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${returned} attribute ${JSON.stringify(name)}; the schema declares no such attribute`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${returned} tag ${JSON.stringify(name)}; the schema declares no tags`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${returned} parent ${isRef(parent) ? formatUid(parent) : shown(parent)}; ${type} is in [${[...declared.ancestors].join(\", \")}]`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entity ${formatUid(walk.root)} has a parent chain deeper than ${MAX_DEPTH}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${PARTS[part]} ran an authorization check, which waits for it; read the data without a check`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/authz/links.ts": [
-    {
-      "message": "`${origin} ${shown(links)}, which is not a list of template links`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${origin} a list of promises; await them with Promise.all`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "a template link is a plain object with template, principal and resource",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`template link names ${shown(link.template)}, which is not a template`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${named} has ${JSON.stringify(unknown)}; a link has ${KEYS.join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${named} has no ${slot}, and the template has ?${slot}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${named} has a ${slot}, and the template has no ?${slot}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${named} has a ${slot} that is not { type, id }, both strings`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${named} has ${slot} ${formatUid(value)}; the schema declares no such entity`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/authz/table.ts": [
-    {
-      "message": "`${what} ${JSON.stringify(name)} is not an identifier`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/authz/where.ts": [
-    {
-      "message": "`the tableEntities source for ${resource.name} does not read attribute ${JSON.stringify(name)} as the schema declares it, ${show(type)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${call} needs a tableEntities source for ${resourceType}; a function source cannot become SQL`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "outcome",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/server/body.ts": [
     {
       "message": "`assertBodySize limit must be a positive integer of bytes (got ${limit})`",
@@ -1318,32 +1116,6 @@
     },
     {
       "message": "reason ? MESSAGES[reason] : OUTSIDE",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/cors.ts": [
-    {
-      "message": "handleCors: credentials cannot be used with origin \"*\"; list the allowed origins",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`handleCors: ${problem}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`handleCors: ${JSON.stringify(entry)} is not an origin like \"https://example.com\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`handleCors: invalid ${what} ${JSON.stringify(value)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "handleCors: maxAge must be a non-negative integer of seconds",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "handleCors: preflight.status must be 200 or 204",
       "reason": "unreviewed"
     }
   ],
@@ -1523,16 +1295,6 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/server/csrf.ts": [
-    {
-      "message": "csrf needs a secret of at least 32 characters",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "csrf session must be the awaited result of useSession(event, …)",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/server/draft-mode.ts": [
     {
       "message": "`useDraftMode maxAge must be a positive whole number of seconds (got ${String(maxAge)})`",
@@ -1670,28 +1432,6 @@
   "packages/hamur/src/server/identity.ts": [
     {
       "message": "an access token needs the request context: server.asyncContext: true in hamur.config.ts, and on cloudflare the nodejs_compat compatibility flag",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/ip-restriction.ts": [
-    {
-      "message": "`isIPInRange: ${JSON.stringify(cidr)} is not an IP range`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "NEEDS",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`ipRestriction ${key} must be an array of IP ranges`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`ipRestriction: ${JSON.stringify(entry)} is not an IP range`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "ipRestriction allow is empty; omit it to allow every address",
       "reason": "unreviewed"
     }
   ],
@@ -1910,28 +1650,6 @@
     },
     {
       "message": "`${config.url === undefined ? \"REDIS_URL\" : \"server.pubsub.url\"} must be a redis:// or rediss:// URL`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/rate-limit.ts": [
-    {
-      "message": "RATE_LIMIT_NEEDS",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`rateLimit ${field} ${problem}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "rateLimit key must be \"ip\", \"fingerprint\" or a function",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "rateLimit storage must be the name of a storage mount",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`rateLimit key must return a string (got ${given === null ? \"null\" : typeof given})`",
       "reason": "unreviewed"
     }
   ],
@@ -2635,24 +2353,12 @@
   ],
   "packages/hamur/src/server/turnstile.ts": [
     {
-      "message": "`verifyTurnstile needs runtimeConfig.${DEFAULT_KEY}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`verifyTurnstile reads runtimeConfig.${DEFAULT_KEY}, which is a ${typeof read}, not a string`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "verifyTurnstile secret must not be empty",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`siteverify answered ${response.status}`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "siteverify answered JSON that is not an object",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/hamur/src/server/utils.ts": [

@@ -6,6 +6,7 @@ import { memoryDriver } from "./storage/drivers/memory.ts"
 import { mountStorage, useStorage } from "./storage/index.ts"
 import { getRequestIP } from "./utils.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 let mount = 0
 afterEach(() => void setSystemTime())
@@ -114,7 +115,9 @@ describe("rateLimit", () => {
   test("a key function that does not return a string is an error, not a pass", async () => {
     const { step } = limited({ limit: 1, window: 60, key: () => 1 as unknown as string })
     const answer = await outcome(step, eventFrom({ address: "203.0.113.1" }))
-    expect(answer.message).toBe("rateLimit key must return a string (got number)")
+    expect(answer.message).toBe(
+      new DiagnosticError("HAMUR_E2532", "rateLimit key must return a string (got number)").message,
+    )
   })
 
   test("steps with another limit or window count apart", async () => {
@@ -136,20 +139,22 @@ describe("rateLimit", () => {
   test("each range is checked where the step is made, with its message", () => {
     const made = (options: unknown) => () => rateLimit(options as RateLimitOptions)
     for (const limit of [0, -1, 1.5, 1_000_001, Number.NaN, Infinity, "5", undefined])
-      expect(made({ limit, window: 60 })).toThrow(new TypeError("rateLimit limit must be an integer from 1 to 1000000"))
+      expect(made({ limit, window: 60 })).toThrow(
+        new DiagnosticError("HAMUR_E2529", "rateLimit limit must be an integer from 1 to 1000000"),
+      )
     for (const window of [0, 86_401, 0.5, "60", undefined])
       expect(made({ limit: 5, window })).toThrow(
-        new TypeError("rateLimit window must be an integer of seconds from 1 to 86400"),
+        new DiagnosticError("HAMUR_E2529", "rateLimit window must be an integer of seconds from 1 to 86400"),
       )
     expect(made({ limit: 1, window: 1 })).not.toThrow()
     expect(made({ limit: 1_000_000, window: 86_400 })).not.toThrow()
     expect(made({ limit: 5, window: 60, key: "session" })).toThrow(
-      new TypeError('rateLimit key must be "ip", "fingerprint" or a function'),
+      new DiagnosticError("HAMUR_E2530", 'rateLimit key must be "ip", "fingerprint" or a function'),
     )
     expect(made({ limit: 5, window: 60, storage: "" })).toThrow(
-      new TypeError("rateLimit storage must be the name of a storage mount"),
+      new DiagnosticError("HAMUR_E2531", "rateLimit storage must be the name of a storage mount"),
     )
-    expect(made(undefined)).toThrow(new TypeError("rateLimit needs { limit, window }"))
+    expect(made(undefined)).toThrow(new DiagnosticError("HAMUR_E2528", "rateLimit needs { limit, window }"))
   })
 
   test('key "fingerprint" counts per getRequestFingerprint(event), the address by default', async () => {

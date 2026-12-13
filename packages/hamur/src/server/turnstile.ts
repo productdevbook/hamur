@@ -1,5 +1,9 @@
 import type { HamurEvent } from "./event.ts"
 import { useRuntimeConfig } from "./config.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2533 } from "../shared/diagnostics/server/HAMUR_E2533.ts"
+import { HAMUR_E2534 } from "../shared/diagnostics/server/HAMUR_E2534.ts"
+import { HAMUR_E2535 } from "../shared/diagnostics/server/HAMUR_E2535.ts"
 import { readSecret, type Secret } from "./storage/secrets.ts"
 import { getRequestIP } from "./utils.ts"
 
@@ -35,14 +39,12 @@ const DEFAULT_KEY = "turnstileSecretKey"
 function readTurnstileSecret(secret: Secret | undefined, event: HamurEvent): string {
   if (secret === undefined) {
     const read = useRuntimeConfig(event)[DEFAULT_KEY]
-    if (read === undefined || read === null || read === "")
-      throw new Error(`verifyTurnstile needs runtimeConfig.${DEFAULT_KEY}`)
-    if (typeof read !== "string")
-      throw new TypeError(`verifyTurnstile reads runtimeConfig.${DEFAULT_KEY}, which is a ${typeof read}, not a string`)
+    if (read === undefined || read === null || read === "") throw new DiagnosticError(HAMUR_E2533, { key: DEFAULT_KEY })
+    if (typeof read !== "string") throw new DiagnosticError(HAMUR_E2534, { key: DEFAULT_KEY, type: typeof read })
     return read
   }
   const read = readSecret(secret, "verifyTurnstile secret")
-  if (read === "") throw new TypeError("verifyTurnstile secret must not be empty")
+  if (read === "") throw new DiagnosticError(HAMUR_E2535, {})
   return read
 }
 

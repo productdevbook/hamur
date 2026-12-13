@@ -4,6 +4,7 @@ import { parsePolicies } from "../../authz/parse.ts"
 import { parseSchema } from "../../authz/schema.ts"
 import { resolveSchema } from "../../authz/validate.ts"
 import type { EntityRef } from "../../shared/authz.ts"
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { defineCachedFunction } from "../cache.ts"
 import { sharedRequestContext, useEvent, type RequestStore } from "../context.ts"
 import { createEvent } from "../event.ts"
@@ -92,7 +93,7 @@ async function where(
 const failure = (run: Promise<unknown>) =>
   run.then(
     () => "",
-    (error: Error) => error.message,
+    (error: Error) => (error instanceof DiagnosticError ? error.text : error.message),
   )
 
 const when = (condition: string) => `permit (principal, action, resource) when { ${condition} };`
@@ -226,9 +227,24 @@ test("a context, an alias, an identifier or a mapping that is wrong is refused",
   expect(await failure(where(ANY, { alias: "d; --" }))).toBe(
     'authorizedWhere("view", "Document"): alias "d; --" is not an identifier',
   )
-  expect(() => table({ table: 'a" b' })).toThrow(new TypeError('tableEntities table "a\\" b" is not an identifier'))
+  expect(() => table({ table: 'a" b' })).toThrow(
+    new DiagnosticError("HAMUR_E2514", 'tableEntities table "a\\" b" is not an identifier'),
+  )
   const { title: _, ...attributes } = OPTIONS.attributes
   expect(await failure(where(when(`resource.title == "a"`), { Document: table({ attributes }) }))).toBe(
     'the tableEntities source for Document does not read attribute "title" as the schema declares it, String',
   )
+})
+
+test("a table source or a name that cannot become SQL has its code", async () => {
+  const codeOf = (run: Promise<unknown>) =>
+    run.then(
+      () => "",
+      (error: { code?: string }) => error.code ?? "",
+    )
+  expect(await codeOf(where(ANY, { Document: () => [] }))).toBe("HAMUR_E2516")
+  expect(await codeOf(where(ANY, { alias: "d; --" }))).toBe("HAMUR_E2514")
+  const { title: _, ...attributes } = OPTIONS.attributes
+  expect(await codeOf(where(when(`resource.title == "a"`), { Document: table({ attributes }) }))).toBe("HAMUR_E2515")
+  expect(await codeOf(where(`${ANY}\nforbid (principal, action, resource in Workspace::"w");`))).toBe("HAMUR_E1264")
 })

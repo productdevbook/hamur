@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2505 } from "../../shared/diagnostics/server/HAMUR_E2505.ts"
 import { keyOf, formatUid, uidKey, type CedarRecord } from "../../authz/values.ts"
 import { show } from "../../authz/validate.ts"
 import type { EntityRef } from "../../shared/authz.ts"
@@ -32,8 +34,7 @@ function resourceTypes(set: AuthzSet, action: string): string[] {
 }
 
 export function checkAction(set: AuthzSet, action: string): void {
-  if (!Object.hasOwn(set.actions, action))
-    throw new TypeError(`${JSON.stringify(action)} is not an action of the authorization schema`)
+  if (!Object.hasOwn(set.actions, action)) throw new DiagnosticError(HAMUR_E2505, { action: JSON.stringify(action) })
 }
 
 export function checkResourceType(
@@ -46,7 +47,8 @@ export function checkResourceType(
   if (Object.hasOwn(set.index, indexKey(action, principal, resourceType))) return
   const types = resourceTypes(set, action)
   if (!types.includes(resourceType))
-    throw new TypeError(
+    throw new DiagnosticError(
+      "HAMUR_E2506",
       `${caller} a ${resourceType}; action ${JSON.stringify(action)} applies to ${types.join(", ") || "no resource"}`,
     )
 }
@@ -70,7 +72,8 @@ export function contextOf(set: AuthzSet, action: string, context: unknown, calle
     return toValue(given, type, set.entityTypes) as CedarRecord
   } catch (error) {
     if (!(error instanceof Mismatch)) throw error
-    throw new TypeError(
+    throw new DiagnosticError(
+      "HAMUR_E2506",
       `${caller} context = ${shown(given)}; the schema declares ${show(type)} for action ${JSON.stringify(action)}`,
     )
   }
@@ -82,7 +85,8 @@ export async function decide(event: HamurEvent, principal: EntityRef, request: C
   const { set } = entities
   const { action, resource, caller } = request
   checkAction(set, action)
-  if (!isRef(resource)) throw new TypeError(`${caller.resource} ${refText(resource)}, which is not { type, id }`)
+  if (!isRef(resource))
+    throw new DiagnosticError("HAMUR_E2506", `${caller.resource} ${refText(resource)}, which is not { type, id }`)
   const uid = { type: resource.type, id: resource.id }
   checkResourceType(set, action, principal, uid.type, caller.resource)
   const context = contextOf(set, action, request.context, caller.context)

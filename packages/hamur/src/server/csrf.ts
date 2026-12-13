@@ -7,7 +7,9 @@ import { getCookie, setCookie } from "./cookie.ts"
 import { useLogger, type HamurEvent } from "./event.ts"
 import { isSession, storedSessionId, type Session } from "./session.ts"
 import { getRequestURL } from "./utils.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2522 } from "../shared/diagnostics/server/HAMUR_E2522.ts"
+import { HAMUR_E2523 } from "../shared/diagnostics/server/HAMUR_E2523.ts"
 import { HAMUR_W2035 } from "../shared/diagnostics/server/HAMUR_W2035.ts"
 
 export interface CsrfOptions {
@@ -173,12 +175,11 @@ const answered = new WeakMap<
 export async function csrf(event: HamurEvent, options: CsrfOptions = {}): Promise<string> {
   const given = options?.secret
   if (given !== undefined && (typeof given !== "string" || given.length < 32))
-    throw new TypeError("csrf needs a secret of at least 32 characters")
+    throw new DiagnosticError(HAMUR_E2522, {})
   const base = given ?? APP_KEY
   const bases = given === undefined ? await Promise.all(useAppKey().map(appCsrfKey)) : [await hmacKey(given)]
   const { session } = options
-  if (session !== undefined && !isSession(session))
-    throw new TypeError("csrf session must be the awaited result of useSession(event, …)")
+  if (session !== undefined && !isSession(session)) throw new DiagnosticError(HAMUR_E2523, {})
   // stored here so the id the token is bound to is the one the client keeps, whatever the handler does next
   if (session && storedSessionId(session) === undefined) await session.update({})
   const sessionId = session ? storedSessionId(session) : undefined
