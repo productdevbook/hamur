@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@hamur/adapter-preact": "^0.0.6",
-    "hamur": "^0.0.6"
+    "hamur": "^0.0.7"
   },
   "devDependencies": {
     "@types/bun": "^1.4.4",
