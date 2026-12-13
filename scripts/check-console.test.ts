@@ -36,6 +36,7 @@ test("the logger, the allowed files, test files, comments and generated-code str
     "app/client-log.ts": `console.error("x");\n`,
     "build/peer-probe.ts": `console.log("x");\n`,
     "build/a.test.ts": `console.log("x");\n`,
+    "app/navigator/test-helpers.ts": `console.log("x");\n`,
     "build/server.ts":
       "const code = `if (x) { console.error(\"bun only\"); }`;\n// console.log\nconst s = 'console.warn(1)';\n",
     "build/b.ts": "const logger = { console: 1 }; logger.console;\n",
