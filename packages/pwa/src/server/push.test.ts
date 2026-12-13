@@ -213,6 +213,10 @@ describe("sendPush against a push service", () => {
         "sendPush: vapid.privateKey must be a base64url P-256 private key",
       ],
       [
+        [good, "x", { ...LOCAL, vapid: { ...vapid, privateKey: toBase64Url(new Uint8Array(32)) } }],
+        "sendPush: vapid.privateKey must be a base64url P-256 private key",
+      ],
+      [
         [good, "x", { ...LOCAL, vapid: { ...vapid, privateKey: "a+b/" } }],
         "sendPush: vapid.privateKey must be a base64url P-256 private key",
       ],
