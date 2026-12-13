@@ -291,7 +291,8 @@ export async function standaloneResponse(
     !bare && islands && (islands.keys.length > 0 || renderedServerIslands(app).length > 0) && manifest.islands
       ? islandAssets(manifest, manifest.islands, islands.keys, islands.lazy)
       : undefined
-  const islandChunks = shipped && islands ? chunkTable(manifest, [], tableIslandKeys(islands.keys, false), appId) : undefined
+  const islandChunks =
+    shipped && islands ? chunkTable(manifest, [], tableIslandKeys(islands.keys, false), appId) : undefined
   const unscripted = !scripted && !shipped
   const pageChunks = scripted ? chunkTable(manifest, roots, [], appId) : undefined
   const policy =

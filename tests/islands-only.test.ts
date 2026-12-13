@@ -138,9 +138,7 @@ describe("islands that render only in the browser · a React app with four islan
     const table = JSON.parse(
       /<script type="application\/json" id="__hamur_payload"[^>]*>([^<]*)<\/script>/.exec(own)![1]!,
     ) as { chunks: Record<string, string> }
-    expect(own).toContain(
-      `<link rel="modulepreload" href="${table.chunks["#hamur-chunk/island-libraries/react"]}"`,
-    )
+    expect(own).toContain(`<link rel="modulepreload" href="${table.chunks["#hamur-chunk/island-libraries/react"]}"`)
     expect((await staticGraph(app.root, own)).some(({ code }) => REACT.test(code))).toBe(true)
   })
 

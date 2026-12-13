@@ -158,7 +158,7 @@ test("pinManifest adds ?dpl=<id> to every URL of the build's files, the keys of 
     chunks: {
       urls: [`/_hamur/chunk-c.js${q}`, `/_hamur/page-d.js${q}`, `/_hamur/shared-e.js${q}`],
       keys: ["c", "", "e"],
-    imports: [[], [2], []],
+      imports: [[], [2], []],
     },
     importMap: {
       "#hamur/entry": `/_hamur/client-entry-a.js${q}`,

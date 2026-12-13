@@ -4,7 +4,11 @@ import type { LazyRoute } from "../../app/routes.ts"
 import { chunkClosure } from "../chunk-closure.ts"
 import { chunkTable, routeAssets, routeRoots, tableIslandKeys } from "./assets.ts"
 
-const route = (name: string): LazyRoute => ({ name, path: `/${name}`, component: async () => ({ default: name }) as never })
+const route = (name: string): LazyRoute => ({
+  name,
+  path: `/${name}`,
+  component: async () => ({ default: name }) as never,
+})
 
 const files = (name: string) => ({ js: [`/_hamur/${name}.js`], css: [] })
 
@@ -87,14 +91,14 @@ test("a fully hydrated page with a lazy foreign island names the island, its lib
 })
 
 test("an island page names its islands, the islands' app and swap, and no route file", () => {
-  expect(chunkTable(manifest, [], tableIslandKeys(["islands/vue/Card", "island-libraries/vue"], false), "shop")).toEqual(
-    {
-      "#shop-chunk/islands/vue/Card": "/_hamur/card.js",
-      "#shop-chunk/island-libraries/vue": "/_hamur/vue.js",
-      "#shop-chunk/island-app": "/_hamur/island-app.js",
-      "#shop-chunk/swap": "/_hamur/swap.js",
-    },
-  )
+  expect(
+    chunkTable(manifest, [], tableIslandKeys(["islands/vue/Card", "island-libraries/vue"], false), "shop"),
+  ).toEqual({
+    "#shop-chunk/islands/vue/Card": "/_hamur/card.js",
+    "#shop-chunk/island-libraries/vue": "/_hamur/vue.js",
+    "#shop-chunk/island-app": "/_hamur/island-app.js",
+    "#shop-chunk/swap": "/_hamur/swap.js",
+  })
 })
 
 test("a build without chunk keys or islands writes no table", () => {

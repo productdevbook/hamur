@@ -1094,9 +1094,7 @@ export async function pageResponse(
         scriptHashes ?? [],
         unscripted,
         url.pathname,
-        islandPage
-          ? (shipped ?? { entry: "", js: [] })
-          : routeAssets(manifest, chain, layout, outlet, slotAssets),
+        islandPage ? (shipped ?? { entry: "", js: [] }) : routeAssets(manifest, chain, layout, outlet, slotAssets),
         !bare,
       ))
     const routeTags = routeAssetTags(

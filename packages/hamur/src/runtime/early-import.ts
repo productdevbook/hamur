@@ -36,7 +36,9 @@ export function earlyImport(name: string, graph: string, prefix: string, crossOr
     })
       .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
       .catch((reason: unknown) => {
-        throw new Error(`[hamur] The chunk graph ${graph} did not load: ${reason instanceof Error ? reason.message : reason}`)
+        throw new Error(
+          `[hamur] The chunk graph ${graph} did not load: ${reason instanceof Error ? reason.message : reason}`,
+        )
       })
       .catch((error: unknown) => {
         loading = undefined

@@ -716,7 +716,13 @@ export function derivedOptions(options: HandlerOptions) {
       [
         ...prefetchURLs.map((url) => (buildIntegrity?.[url] ? { url, integrity: buildIntegrity[url] } : { url })),
         ...(graphURL && prefetchURLs.length
-          ? [{ url: graphURL, as: "fetch" as const, ...(buildIntegrity?.[graphURL] ? { integrity: buildIntegrity[graphURL] } : {}) }]
+          ? [
+              {
+                url: graphURL,
+                as: "fetch" as const,
+                ...(buildIntegrity?.[graphURL] ? { integrity: buildIntegrity[graphURL] } : {}),
+              },
+            ]
           : []),
       ],
       crossOrigin,

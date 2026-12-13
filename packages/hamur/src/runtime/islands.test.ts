@@ -895,7 +895,10 @@ afterEach(() => {
 /** Answers every `fetch` with `graph` and records each URL asked. */
 function serveGraph(graph: ChunkGraph): string[] {
   const fetched: string[] = []
-  globalThis.fetch = (async (url: string) => (fetched.push(String(url)), Response.json(graph))) as unknown as typeof fetch
+  globalThis.fetch = (async (url: string) => (
+    fetched.push(String(url)),
+    Response.json(graph)
+  )) as unknown as typeof fetch
   return fetched
 }
 

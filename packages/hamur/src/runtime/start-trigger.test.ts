@@ -580,7 +580,9 @@ test("the graph's file is preloaded as a fetch with crossorigin, anonymous when 
   startTrigger(NAME, entry().url, "/docs/", null, [{ url: "/_hamur/h.json", as: "fetch" }], "use-credentials")
   load()
   for (const idle of idles) idle.run()
-  expect(appended.map(({ rel, as, href, integrity, attributes }) => ({ rel, as, href, integrity, attributes }))).toEqual([
+  expect(
+    appended.map(({ rel, as, href, integrity, attributes }) => ({ rel, as, href, integrity, attributes })),
+  ).toEqual([
     {
       rel: "preload",
       as: "fetch",
