@@ -936,6 +936,26 @@ parts with the `touch-action` of decision 27. `REASONS` gains `pinch`, `image-ch
 `test/image-cropper.test.ts` checks the chain, the solver, the rounding, the view, the keys, the
 texts and the props.
 
+## Pan and zoom
+
+`pan-zoom.ts` holds the maths Image Cropper and Lightbox share: `getFittedScale` and
+`getFittedBox` (an image's size fitted in a box, `contain` or `cover`), `clampPan` (the pan that
+keeps the scaled content over the box) and `getZoomedPan` (the pan that holds a point still while
+the scale changes). Image Cropper's view calls them; its API and tests are unchanged.
+
+## Lightbox
+
+`lightbox.ts` holds the decisions of Lightbox, a component upstream does not have: the item and
+details types (`createLightboxChangeDetails`, `LIGHTBOX_VALUE_REASONS`, `LIGHTBOX_ZOOM_REASONS`),
+`LIGHTBOX_DEFAULTS`, the texts (`DEFAULT_LIGHTBOX_LABELS`, `getLightboxLabels`,
+`getLightboxPositionText` for "2 of 5", `getLightboxStatusText`, `getLightboxZoomText`), the
+missing-`alt` warning, `clampLightboxValue`, `getLightboxWindow` (the indexes kept rendered around
+the current one, with `preload` and `loop`), `getLightboxSlideOffset`, `getLightboxControlState`,
+the zoom (`clampLightboxZoom`, `getLightboxDoubleTapZoom`, `getLightboxSizes`, `getLightboxOrigin`
+for the opening transition from the Trigger's thumbnail), `getLightboxKeyAction` (arrows, Home, End,
+`+`, `-`, `0` and the pan steps while zoomed) and the swipe (`getLightboxSwipeRelease`,
+`shouldLightboxSwipeClose`, `getLightboxDismissProgress`). `test/lightbox.test.ts` covers them.
+
 ## Search Field
 
 `search-field.ts` holds the decisions of Search Field, a component upstream does not have

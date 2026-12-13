@@ -439,6 +439,9 @@ const components = [
   'CarouselLoop',
   'CarouselControlled',
   'CarouselCards',
+  'Lightbox',
+  'LightboxVideo',
+  'LightboxControlled',
   'Splitter',
   'Sidebar',
   'SidebarRight',
@@ -3888,6 +3891,68 @@ async function sidebarDrawer(
   if (!(await trigger.evaluate((el) => el === el.ownerDocument.activeElement)))
     throw new Error('Escape did not return focus to the Trigger')
 }
+/** The open Lightbox: the modal dialog its Popup is, and its parts. */
+const lightboxOf = (page: Page) => {
+  const dialog = page.getByRole('dialog', { name: 'Image viewer' })
+  return {
+    dialog,
+    value: dialog.locator('.lightbox-value'),
+    viewport: dialog.locator('.lightbox-viewport'),
+    status: dialog.locator('[role=status]'),
+    image: dialog.locator('.lightbox-slide[data-current] img.lightbox-image, .lightbox-slide[data-current] .lightbox-image img').first(),
+    control: (name: string) => dialog.getByRole('button', { name, exact: true }),
+    /** Next, or ArrowRight where the example hides the arrows (a narrow screen swipes instead). */
+    async next() {
+      const next = dialog.getByRole('button', { name: 'Next image', exact: true })
+      if (await next.isVisible()) await next.click()
+      else await page.keyboard.press('ArrowRight')
+    },
+  }
+}
+const lightboxTrigger = (page: Page, name: string) =>
+  page.locator('.host').getByRole('button', { name, exact: true })
+/** A touch swipe on `target` by `dx`, `dy`, in steps, as the screen sends it. */
+async function touchSwipe(page: Page, target: Scope, dx: number, dy: number) {
+  const box = (await target.boundingBox())!
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+  for (let step = 1; step <= 8; step++) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: x + (dx * step) / 8, y: y + (dy * step) / 8 }],
+    })
+    await page.waitForTimeout(16)
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+  await cdp.detach()
+}
+/** Opens the viewer from the Trigger named `name` and checks the dialog, its focus and its Value. */
+async function lightboxOpen(page: Page, name: string, value: string) {
+  const trigger = lightboxTrigger(page, name)
+  await trigger.click()
+  const box = lightboxOf(page)
+  await box.dialog.waitFor({ timeout: 3000 })
+  await attributeIs(box.dialog, 'aria-modal', 'true', `open from ${name}`)
+  await textIs(box.value, value, `open from ${name}`)
+  await until(page, () => isFocused(box.dialog), true, () => 'the Popup does not have focus on open')
+  return box
+}
+/** Closes the viewer with `close` and checks focus went back to the Trigger named `name`. */
+async function lightboxClosed(page: Page, name: string, step: string) {
+  await lightboxOf(page).dialog.waitFor({ state: 'hidden', timeout: 3000 })
+  await until(
+    page,
+    () => isFocused(lightboxTrigger(page, name)),
+    true,
+    () => `${step}: focus is not back on the thumbnail ${name}`,
+  )
+}
+const zoomOf = (image: Scope) =>
+  image.evaluate((node) => Number((node as HTMLElement).style.getPropertyValue('--lightbox-zoom') || 1))
 const interactions: Record<string, (page: Page) => Promise<string>> = {
   async Switch(page) {
     const root = page.locator('.host [role=switch]').first()
@@ -11873,6 +11938,102 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await fileNamesAre(page, '.file-upload-inline:not([data-rejected])', [], 'Remove two.png')
     await focusedStarIs(page, 'Upload avatar', 'Remove two.png')
     return 'a Trigger alone, no Dropzone button; a second pick replaces one.png with two.png, a text file is rejected and the value kept; Remove two.png empties it and moves focus to the Trigger'
+  },
+  async Lightbox(page) {
+    const box = await lightboxOpen(page, 'Sand dunes under a clear sky', '2 of 5')
+    await page.keyboard.press('ArrowRight')
+    await textIs(box.value, '3 of 5', 'ArrowRight')
+    await textIs(box.status, 'Image 3 of 5: A glacier between dark peaks', 'the status after ArrowRight')
+    await page.keyboard.press('ArrowLeft')
+    await textIs(box.value, '2 of 5', 'ArrowLeft')
+    await box.next()
+    await textIs(box.value, '3 of 5', 'Next')
+    await touchSwipe(page, box.viewport, -160, 0)
+    await textIs(box.value, '4 of 5', 'a swipe to the left')
+    await touchSwipe(page, box.viewport, 160, 0)
+    await textIs(box.value, '3 of 5', 'a swipe to the right')
+    const zoomIn = box.control('Zoom in')
+    await attributeIs(zoomIn, 'aria-disabled', 'false', 'once the image has loaded')
+    await zoomIn.click()
+    await attributeIs(box.dialog, 'data-zoomed', '', 'Zoom in')
+    await until(page, () => zoomOf(box.image), 1.5, (got) => `Zoom in: the zoom is ${got}, not 1.5`)
+    await box.dialog.focus()
+    await page.keyboard.press('+')
+    await until(page, () => zoomOf(box.image), 2, (got) => `+: the zoom is ${got}, not 2`)
+    const panOf = () =>
+      box.image.evaluate((node) => {
+        const style = (node as HTMLElement).style
+        return `${style.getPropertyValue('--lightbox-pan-x')} ${style.getPropertyValue('--lightbox-pan-y')}`
+      })
+    await page.keyboard.press('ArrowRight')
+    await textIs(box.value, '3 of 5', 'ArrowRight while zoomed keeps the item')
+    const before = await panOf()
+    await page.keyboard.press('ArrowDown')
+    await until(page, async () => (await panOf()) !== before, true, () => 'ArrowDown while zoomed did not pan')
+    const panned = await panOf()
+    const imageBox = (await box.image.boundingBox())!
+    await page.mouse.move(imageBox.x + imageBox.width / 2, imageBox.y + imageBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(imageBox.x + imageBox.width / 2 + 60, imageBox.y + imageBox.height / 2 + 30, { steps: 6 })
+    await page.mouse.up()
+    await until(page, async () => (await panOf()) !== panned, true, () => 'a drag while zoomed did not pan')
+    await page.keyboard.press('0')
+    await attributeIs(box.dialog, 'data-zoomed', null, '0')
+    const viewportBox = (await box.viewport.boundingBox())!
+    await page.mouse.dblclick(viewportBox.x + viewportBox.width / 2, viewportBox.y + viewportBox.height / 2)
+    await attributeIs(box.dialog, 'data-zoomed', '', 'a double click')
+    await page.mouse.dblclick(viewportBox.x + viewportBox.width / 2, viewportBox.y + viewportBox.height / 2)
+    await attributeIs(box.dialog, 'data-zoomed', null, 'a second double click')
+    await box.dialog.getByRole('button', { name: 'Show image 5' }).click()
+    await textIs(box.value, '5 of 5', 'the fifth Thumbnail')
+    await attributeIs(box.dialog.getByRole('button', { name: 'Show image 5' }), 'aria-current', 'true', 'the fifth Thumbnail')
+    await box.dialog.focus()
+    await page.keyboard.press('Escape')
+    await lightboxClosed(page, 'A forest after rain', 'Escape')
+    const again = await lightboxOpen(page, 'Sunrise over a still lake', '1 of 5')
+    await touchSwipe(page, again.viewport, 0, 220)
+    await lightboxClosed(page, 'Sunrise over a still lake', 'a swipe down')
+    return 'a Trigger opens the modal viewer at its item with focus on it; the arrows, Next and swipes change the item and the status says it; Zoom in, + and a double click zoom, ArrowRight leaves the item while zoomed, ArrowDown and a drag pan, 0 fits; a Thumbnail shows its item; Escape and a swipe down close with focus back on the thumbnail of the item shown'
+  },
+  async LightboxVideo(page) {
+    const box = await lightboxOpen(page, 'Sunrise over a still lake', '1 of 3')
+    await box.next()
+    await textIs(box.value, '2 of 3', 'Next')
+    const video = box.dialog.locator('video')
+    if (!(await video.count())) throw new Error('the second slide has no video')
+    await video.evaluate((node) => {
+      const media = node as HTMLVideoElement
+      media.muted = true
+      void media.play().catch(() => undefined)
+    })
+    await until(page, () => video.evaluate((node) => (node as HTMLVideoElement).paused), false, () => 'the video did not play')
+    await box.next()
+    await textIs(box.value, '3 of 3', 'Next past the video')
+    await until(
+      page,
+      () => video.evaluate((node) => (node as HTMLVideoElement).paused),
+      true,
+      () => 'the video kept playing after its slide left',
+    )
+    await page.keyboard.press('Escape')
+    await lightboxClosed(page, 'Sand dunes under a clear sky', 'Escape')
+    return 'the video is the second slide and pauses when its slide leaves; Escape closes to the thumbnail of the item shown'
+  },
+  async LightboxControlled(page) {
+    const state = page.locator('.host p.muted').last()
+    await textIs(state, 'Closed, photo 1 of 3: Lake at dawn', 'on mount')
+    await page.locator('.host').getByRole('button', { name: 'Show the last photo' }).click()
+    const box = lightboxOf(page)
+    await box.dialog.waitFor({ timeout: 3000 })
+    await textIs(box.value, '3 of 3', 'Show the last photo')
+    await textIs(state, 'Open, photo 3 of 3: Hills at dusk', 'Show the last photo')
+    await page.keyboard.press('ArrowRight')
+    await textIs(box.value, '1 of 3', 'ArrowRight at the last photo with loop')
+    await textIs(state, 'Open, photo 1 of 3: Lake at dawn', 'ArrowRight with loop')
+    await page.keyboard.press('Escape')
+    await box.dialog.waitFor({ state: 'hidden', timeout: 3000 })
+    await textIs(state, 'Closed, photo 1 of 3: Lake at dawn', 'Escape')
+    return 'the page holds open and value: Show the last photo opens at 3 of 3, ArrowRight wraps to 1 with loop, Escape closes, and the text follows'
   },
   async Carousel(page) {
     const root = carousel(page)

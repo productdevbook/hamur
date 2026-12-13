@@ -7,6 +7,7 @@ import { Autocomplete } from '../../src/autocomplete'
 import { Avatar } from '../../src/avatar'
 import { Breadcrumb } from '../../src/breadcrumb'
 import { Sidebar } from '../../src/sidebar'
+import { Lightbox } from '../../src/lightbox'
 import { Button } from '../../src/button'
 import { Calendar } from '../../src/calendar'
 import { Carousel } from '../../src/carousel'
@@ -1926,6 +1927,47 @@ export const compositions: Record<string, Composition> = {
           </MonthRangePicker.Positioner>
         </MonthRangePicker.Portal>
       </MonthRangePicker.Root>
+    ),
+  },
+  Lightbox: {
+    covers: ['lightbox'],
+    render: (props) => (
+      <Lightbox.Root
+        defaultOpen={props.open}
+        defaultValue={1}
+        items={[
+          { src: '/a.jpg', alt: 'A lake', width: 800, height: 600, caption: 'Lake' },
+          { src: '/b.jpg', alt: 'A hill', width: 600, height: 800, caption: 'Hill' },
+          { src: '/c.jpg', alt: 'A field', width: 800, height: 800, caption: 'Field' },
+        ]}
+      >
+        <Lightbox.Trigger index={0}>A lake</Lightbox.Trigger>
+        <Lightbox.Trigger index={1}>A hill</Lightbox.Trigger>
+        <Lightbox.Portal>
+          <Lightbox.Backdrop />
+          <Lightbox.Popup>
+            <Lightbox.Value />
+            <Lightbox.ZoomOut />
+            <Lightbox.ZoomIn />
+            <Lightbox.Close />
+            <Lightbox.Viewport>
+              {(item, index) => (
+                <Lightbox.Slide index={index}>
+                  <Lightbox.Image index={index} />
+                  <Lightbox.Caption index={index}>{item.caption}</Lightbox.Caption>
+                </Lightbox.Slide>
+              )}
+            </Lightbox.Viewport>
+            <Lightbox.Previous />
+            <Lightbox.Next />
+            <Lightbox.Thumbnails>
+              <Lightbox.Thumbnail index={0} />
+              <Lightbox.Thumbnail index={1} />
+              <Lightbox.Thumbnail index={2} />
+            </Lightbox.Thumbnails>
+          </Lightbox.Popup>
+        </Lightbox.Portal>
+      </Lightbox.Root>
     ),
   },
   Sidebar: {

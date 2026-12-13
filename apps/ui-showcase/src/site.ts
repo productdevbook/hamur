@@ -2314,6 +2314,56 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'lightbox',
+    label: 'Lightbox',
+    group: 'Display',
+    blurb: 'A full-screen viewer for a gallery: thumbnails open it, then arrows, swipes, zoom and pan.',
+    more: 'A modal dialog over Dialog’s layer: a swipe down or Escape closes it back to the thumbnail that opened it.',
+    parts: [
+      'Root',
+      'Trigger',
+      'Portal',
+      'Backdrop',
+      'Popup',
+      'Value',
+      'ZoomIn',
+      'ZoomOut',
+      'Close',
+      'Viewport',
+      'Slide',
+      'Image',
+      'Caption',
+      'Previous',
+      'Next',
+      'Thumbnails',
+      'Thumbnail',
+    ],
+    keys: [
+      ['← →', 'Shows the previous or next item; pans the image while zoomed'],
+      ['Home End', 'Shows the first or last item'],
+      ['+ - 0', 'Zooms in, out, or back to fit'],
+      ['Esc', 'Closes and returns focus to the thumbnail of the item shown'],
+    ],
+  },
+  {
+    id: 'lightbox-video',
+    label: 'Lightbox Video',
+    group: 'Display',
+    blurb: 'A gallery with a video among the photos.',
+    more: 'An item of another type renders the application’s own element; the video pauses when its slide leaves.',
+    parts: ['Root', 'Trigger', 'Portal', 'Backdrop', 'Popup', 'Value', 'Close', 'Viewport', 'Slide', 'Image', 'Caption', 'Previous', 'Next'],
+    keys: [['← →', 'Shows the previous or next item']],
+  },
+  {
+    id: 'lightbox-controlled',
+    label: 'Lightbox Controlled',
+    group: 'Display',
+    blurb: 'A viewer whose open state and item the page holds.',
+    more: 'open and value with their change events; a button outside opens it at the last photo.',
+    parts: ['Root', 'Trigger', 'Portal', 'Backdrop', 'Popup', 'Value', 'Close', 'Viewport', 'Slide', 'Image', 'Caption', 'Previous', 'Next'],
+    keys: [['← →', 'Shows the previous or next item, wrapping']],
+  },
+  {
     id: 'carousel',
     label: 'Carousel',
     group: 'Display',
@@ -5368,6 +5418,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'lightbox',
   'sidebar',
   'time-picker',
   'emoji-picker',
@@ -5377,7 +5428,6 @@ export const newComponents = new Set([
   'presence',
   'hotkeys',
   'live-announcer',
-  'skip-nav-link',
 ])
 
 /** `0` -> `01` */

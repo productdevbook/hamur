@@ -291,6 +291,7 @@ const TEST_FILES: Record<string, RegExp> = {
     /^(TimeRangePicker|time-range-picker\.|timePicker\.|time-picker\.|datePicker\.|date-picker\.)/,
   'sortable-list': /^(SortableList|sortable-list\.)/,
   sidebar: /^(Sidebar|sidebar\.)/,
+  lightbox: /^(Lightbox|lightbox\.)/,
   'json-tree-view': /^(JsonTreeView|json-tree-view\.)/,
   'infinite-scroll': /^(InfiniteScroll|infinite-scroll\.)/,
   'overflow-list': /^(OverflowList|overflow-list\.)/,
