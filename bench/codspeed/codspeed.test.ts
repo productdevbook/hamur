@@ -53,10 +53,10 @@ describe("the CodSpeed workflow", () => {
   }
   const job = workflow.jobs.codspeed!
 
-  test("measures main and pull requests of this repository on a CodSpeed macro runner", () => {
+  test("measures main and pull requests of this repository on a GitHub-hosted runner", () => {
     expect(Object.keys(workflow.on)).toEqual(["pull_request", "push", "workflow_dispatch"])
     expect(workflow.on.push!.branches).toEqual(["main"])
-    expect(job["runs-on"]).toStartWith("codspeed-macro-")
+    expect(job["runs-on"]).toBe("ubuntu-24.04")
     expect(job.if).toContain("github.event.pull_request.head.repo.full_name == github.repository")
   })
 
