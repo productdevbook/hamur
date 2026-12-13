@@ -959,13 +959,14 @@ function readResourceLiteral(
   const keys = keyedMembers(source, masked, start, end) ?? fail(shape)
   const uri = keys.find(({ key }) => key === "uri")
   const template = keys.find(({ key }) => key === "uriTemplate")
-  if (!uri === !template) return fail(`${label} needs uri or uriTemplate, not both`)
+  if (!uri === !template) return fail(diagnostic("HAMUR_E2604", { label }))
   const found = (uri ?? template)!
   const written = stringAt(source, found.start, found.end) ?? fail(shape)
   const parsed = found.key === "uriTemplate" ? parseUriTemplate(written) : undefined
   if (typeof parsed === "string") return fail(`${label}: ${parsed}`)
   const owner = owners.get(`${found.key} ${written}`)
-  if (owner !== undefined) return fail(`${label}: ${found.key} ${q(written)} is already resource ${q(owner)}`)
+  if (owner !== undefined)
+    return fail(diagnostic("HAMUR_E2607", { label, key: found.key, written: q(written), owner: q(owner) }))
   owners.set(`${found.key} ${written}`, name)
 }
 
@@ -995,7 +996,7 @@ function readMcpLiteral(
       keyedMembers(source, masked, at, to) ?? fail(`mcp.${key} must be an object literal; the build reads its names`)
     for (const entry of entries) {
       if (key === "tools" && !TOOL_NAME.test(entry.key))
-        return fail(`tool name ${q(entry.key)} must be 1 to 128 characters of A-Z, a-z, 0-9, "_", "-", "."`)
+        return fail(diagnostic("HAMUR_E1084", { name: q(entry.key).slice(1, -1) }))
       if (key === "resources") readResourceLiteral(source, masked, entry.key, entry.start, entry.end, owners, fail)
       const identifier = toolIdentifier(masked, entry.key, entry.start, entry.end)
       if (identifier !== undefined) named.push(identifier)

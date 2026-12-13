@@ -7,6 +7,7 @@ import { HAMUR_E1320 } from "./build/HAMUR_E1320.ts"
 import { HAMUR_E1321 } from "./build/HAMUR_E1321.ts"
 import { HAMUR_E1324 } from "./build/HAMUR_E1324.ts"
 import { HAMUR_E1348 } from "./build/HAMUR_E1348.ts"
+import { HAMUR_E1084 } from "./build/HAMUR_E1084.ts"
 import { HAMUR_E1171 } from "./build/HAMUR_E1171.ts"
 import { HAMUR_E1264 } from "./build/HAMUR_E1264.ts"
 import { HAMUR_E1297 } from "./build/HAMUR_E1297.ts"
@@ -31,6 +32,7 @@ export {
   HAMUR_E1321,
   HAMUR_E1324,
   HAMUR_E1348,
+  HAMUR_E1084,
   HAMUR_E1171,
   HAMUR_E1264,
   HAMUR_E1297,
@@ -571,8 +573,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1084: {
     title: "A tool name is invalid",
-    message: 'tool name "{name}" must be 1 to 128 characters of A-Z, a-z, 0-9, "_", "-", "."',
-    cause: "A tool name is not 1 to 128 characters of `A-Z a-z 0-9 _ - .`.",
+    message: HAMUR_E1084,
+    cause: "A tool name, or a key of `mcp.tools`, is not 1 to 128 characters of `A-Z a-z 0-9 _ - .`.",
     fix: "Rename the tool.",
   },
   HAMUR_E1085: {

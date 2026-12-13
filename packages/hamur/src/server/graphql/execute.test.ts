@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import type { OperationDefinitionNode } from "./ast.ts"
 import { createPlanStore, execute, inputTypesFor, type PlanStore } from "./execute.ts"
 import { formatError } from "./errors.ts"
@@ -157,6 +158,7 @@ describe("abstract types", () => {
       'Abstract type "Pet" must resolve to an Object type at runtime for field Query.pet',
     )
     expect(result.errors![0]!.unexpected).toBe(true)
+    expect((result.errors![0]!.cause as DiagnosticError).code).toBe("HAMUR_E2651")
   })
 
   test("a __resolveType that names a type outside the abstract type is a field error", async () => {
@@ -166,6 +168,7 @@ describe("abstract types", () => {
     })
     const result = await run("{ pet { name } }")
     expect(result.errors![0]!.message).toContain('Runtime Object type "User" is not a possible type for "Pet"')
+    expect((result.errors![0]!.cause as DiagnosticError).code).toBe("HAMUR_E2650")
     const unknown = await setup({
       Query: { pet: () => ({ name: "x" }), user: () => null, search: () => null, echo: () => 1, loop: () => 1 },
       Pet: { __resolveType: () => "Nothing" },
@@ -253,5 +256,33 @@ describe("errors", () => {
     })
     expect(formatError(error!, { maskErrors: false }).message).toBe("db down")
     expect(formatError(error!, { maskErrors: false }).extensions?.stack).toContain("db down")
+  })
+})
+
+describe("resolvers that return what the schema cannot hold", () => {
+  const serve = async (sdl: string, query: string, fields: Record<string, () => unknown>) => {
+    const { schema } = buildSchema([{ file: "q.graphql", document: parse(sdl) }])
+    const loaded = await loadResolvers(
+      { resolvers: [{ file: "a.resolver.ts", load: async () => ({ default: { Query: fields } }) }] },
+      schema!,
+    )
+    const document = parse(query)
+    const operation = document.definitions[0] as OperationDefinitionNode
+    return execute({
+      schema: schema!,
+      resolvers: loaded,
+      document,
+      operation,
+      plans: createPlanStore(),
+      variables: {},
+      context: { event: {} as never },
+    })
+  }
+
+  test("an enum field that returns a value the enum lacks is HAMUR_E2649", async () => {
+    const result = await serve("type Query { color: Color } enum Color { RED }", "{ color }", { color: () => "BLUE" })
+    expect(result.errors![0]!.cause).toEqual(
+      new DiagnosticError("HAMUR_E2649", 'Enum "Color" cannot represent value: "BLUE"'),
+    )
   })
 })

@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { bindSite, resolveSite, siteBase, type SiteInput } from "../shared/site.ts"
 import { createEvent } from "./event.ts"
 import { feed, type FeedInput } from "./feed.ts"
@@ -34,6 +35,11 @@ const failure = async (input: FeedInput, options?: Parameters<typeof answer>[1])
     () => undefined,
     (error: Error) => error.message,
   )
+
+const coded = (
+  code: "HAMUR_E2617" | "HAMUR_E2618" | "HAMUR_E2619" | "HAMUR_E2620" | "HAMUR_E2621" | "HAMUR_E2622",
+  text: string,
+) => new DiagnosticError(code, text).message
 
 const INPUT: FeedInput = {
   title: "Example blog",
@@ -234,12 +240,12 @@ describe("atom", () => {
         updated: "2026-01-01",
         items: [{ title: "A", link: "https://x.example/a" }],
       }),
-    ).toBe('feed: atom item "A" needs published or updated')
+    ).toBe(coded("HAMUR_E2620", 'feed: atom item "A" needs published or updated'))
   })
 
   test("a feed without items and without updated is an error", async () => {
     expect(await failure({ title: "T", format: "atom" as const, items: [] })).toBe(
-      "feed: atom feed needs updated when it has no items",
+      coded("HAMUR_E2621", "feed: atom feed needs updated when it has no items"),
     )
   })
 
@@ -305,7 +311,19 @@ describe("urls and errors", () => {
 
   test("a relative link without site.url throws", async () => {
     expect(await failure({ title: "T", items: [{ title: "A", link: "/a" }] }, { site: {} })).toBe(
-      'feed: item link "/a" is relative and site.url is not set',
+      coded("HAMUR_E2618", 'feed: item link "/a" is relative and site.url is not set'),
+    )
+  })
+
+  test("a link that cannot be resolved against site.url throws", async () => {
+    expect(await failure({ title: "T", items: [{ title: "A", link: "//" }] })).toBe(
+      coded("HAMUR_E2619", 'feed: item link "//" is not a URL'),
+    )
+  })
+
+  test("a format other than rss, atom or json throws", async () => {
+    expect(await failure({ title: "T", format: "xml" as never, items: [] })).toBe(
+      coded("HAMUR_E2622", 'feed: format "xml" must be "rss", "atom" or "json"'),
     )
   })
 
@@ -328,12 +346,14 @@ describe("urls and errors", () => {
 
   test("a date that is not a date throws", async () => {
     expect(await failure({ title: "T", items: [{ title: "A", link: "https://x.example/a", published: "soon" }] })).toBe(
-      'feed: item "A" published "soon" is not a date',
+      coded("HAMUR_E2617", 'feed: item "A" published "soon" is not a date'),
     )
     expect(await failure({ title: "T", items: [{ title: "A", link: "https://x.example/a", updated: "later" }] })).toBe(
-      'feed: item "A" updated "later" is not a date',
+      coded("HAMUR_E2617", 'feed: item "A" updated "later" is not a date'),
     )
-    expect(await failure({ title: "T", updated: "never", items: [] })).toBe('feed: updated "never" is not a date')
+    expect(await failure({ title: "T", updated: "never", items: [] })).toBe(
+      coded("HAMUR_E2617", 'feed: updated "never" is not a date'),
+    )
   })
 })
 

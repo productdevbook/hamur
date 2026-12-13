@@ -1547,36 +1547,6 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/server/feed.ts": [
-    {
-      "message": "`feed: ${label} ${JSON.stringify(value instanceof Date ? \"Invalid Date\" : value)} is not a date`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`feed: ${what} \"${value}\" is relative and site.url is not set`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`feed: ${what} \"${value}\" is not a URL`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`feed: atom item \"${item.title}\" needs published or updated`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "feed: atom feed needs updated when it has no items",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "feed: atom feed needs link or site.url",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`feed: format \"${String(format)}\" must be \"rss\", \"atom\" or \"json\"`",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/server/fetch-cache.ts": [
     {
       "message": "`${OWNER} ${field} must be an array of strings (got ${shown(value)})`",
@@ -1605,56 +1575,38 @@
   ],
   "packages/hamur/src/server/graphql/execute.ts": [
     {
-      "message": "`Enum \"${named.name}\" cannot represent value: ${JSON.stringify(value)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "typeof name === \"string\" ? `Runtime Object type \"${name}\" is not a possible type for \"${named.name}\" (field ${group.info.coordinate}).` : `Abstract type \"${named.name}\" must resolve to an Object type at runtime for field ${group.info.coordinate}; provide a __resolveType resolver or a string __typename on the value.`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Cannot complete a value of the input type \"${named.name}\".`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`Expected Iterable, but did not find one for field ${group.info.coordinate}.`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`The schema has no ${kind} root type.`",
-      "reason": "unreviewed"
+      "reason": "protocol"
+    },
+    {
+      "message": "`Cannot complete a value of the input type \"${named.name}\".`",
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/server/graphql/printer.ts": [
     {
       "message": "`print: ${definition.kind} is not an executable definition`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/graphql/resolvers.ts": [
-    {
-      "message": "`Invalid GraphQL resolvers:\\n${problems.map((problem) => ` ${problem}`).join(\"\\n\")}`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/server/graphql/schema.ts": [
     {
       "message": "`Unsupported compact GraphQL schema version ${String(compact.v)}`",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
       "message": "`Compact GraphQL schema root \"${name}\" is not an object type`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/server/graphql/subscribe.ts": [
     {
       "message": "A subscription operation selects no root field.",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`The subscription field ${info.coordinate} has no subscribe resolver.`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/server/handler.ts": [
@@ -1715,124 +1667,6 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/server/mcp/endpoint.ts": [
-    {
-      "message": "mcp needs a route",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "mcp cannot be used with handler, input, output, raw, status, events, cache, prerender, batch, live, jsonRpc or websocket: its tools answer",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "mcp needs method \"POST\"",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "metadataRouteError(route)",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "mcp must be an object of tools, resources, prompts, instructions and resourceMetadata",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "mcp.instructions must be a string",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "wrong",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "mcp.tools must be an object of handlers made with defineHandler",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "mcp.resources must be an object of { uri | uriTemplate, mimeType?, handler }",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "mcp.prompts must be an object of handlers made with defineHandler",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label} must be a handler made with defineHandler`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label} cannot have route, raw, websocket, batch, live, jsonRpc or mcp`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label} needs uri or uriTemplate, not both`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: ${key} must be a string`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: mimeType must be a string`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: ${parsed}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: ${key} ${JSON.stringify(written)} is already resource ${JSON.stringify(owner)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: its input schema has no ~standard.jsonSchema; use a library that implements Standard JSON Schema`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: input must be an object schema (MCP prompt arguments are an object)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: argument ${JSON.stringify(argument)} must be a string schema (MCP prompt arguments are strings)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`tool name ${JSON.stringify(name)} must be 1 to 128 characters of A-Z, a-z, 0-9, \"_\", \"-\", \".\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label} needs meta.description`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: its input schema has no ~standard.jsonSchema; use a library that implements Standard JSON Schema`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: input must be an object schema (MCP tool arguments are an object)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: its ${direction} schema's ~standard.jsonSchema.${direction} returned no object`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: annotations must be an object; it takes ${TOOL_ANNOTATION_KEYS.join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: annotations has no key ${JSON.stringify(key)}; it takes ${TOOL_ANNOTATION_KEYS.join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: x-mcp-header ${JSON.stringify(value)} at ${pointer || \"/\"} is invalid: ${reason}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`mcp resource ${JSON.stringify(entry.name)} returned a stream; a resource read answers one result`",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/server/multipart.ts": [
     {
       "message": "onFile must return a File, a string or nothing",
@@ -1846,32 +1680,6 @@
     },
     {
       "message": "fromNodeHandler runs on the bun and node presets only: this server entry has no node:http",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/openapi.ts": [
-    {
-      "message": "`server.openapi.${key} must start with \"/\", hold no \"?\" or \"#\"; got ${JSON.stringify(path)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`server.openapi.ui must be false, \"scalar\", \"swagger\" or { provider, path } (got ${JSON.stringify(ui)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "server.openapi.ui.path must differ from server.openapi.path",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "server.openapi must be true, false or an object",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`server.openapi.${key} cannot be set; Hamur writes it`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`server.openapi.prerender must be a boolean (got ${JSON.stringify(config.prerender)})`",
       "reason": "unreviewed"
     }
   ],
@@ -2541,32 +2349,6 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/server/stream.ts": [
-    {
-      "message": "`The event stream ${name} must be a string without CR, LF or NUL`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`The event stream retry must be a non-negative integer of milliseconds; got ${String(retry)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`heartbeat must be false, 0 or an integer from 1 to ${MAX_DELAY} milliseconds; got ${String(value)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "createEventStream source must yield objects with data",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "createStream type must be a content type string",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "createStream write takes a string or a Uint8Array",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/server/taint.ts": [
     {
       "message": "taint needs a string of at least 8 characters",
@@ -2686,72 +2468,6 @@
     },
     {
       "message": "`fromWebHandler base must be a path that starts with \"/\" (got ${typeof base === \"string\" ? JSON.stringify(base) : kind(base)})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/websocket.ts": [
-    {
-      "message": "`WebSocket topic must be a non-empty string of at most ${MAX_TOPIC_LENGTH} characters`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`topics starting \"${HAMUR_TOPICS}\" are Hamur's own`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`WebSocket option origin must be \"same\", \"any\", a list of origins or a function (got ${show(origin)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`WebSocket origin entry ${show(entry)} must be an origin such as \"https://app.example\" (scheme, host and port only)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "websocket must be an object of hooks",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`websocket key \"${key}\" is not a key; use ${SOCKET_KEYS.join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`websocket ping (${ping}) must be below idleTimeout (${idleTimeout}), or 0`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`websocket maxBackpressure must be a positive integer of bytes (got ${show(maxBackpressure)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`websocket compress must be true or false (got ${show(socket.compress)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`websocket durableName must be a function (got ${show(socket.durableName)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`websocket schema must be an object; use ${SCHEMA_KEYS.join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`websocket schema key \"${key}\" is not a key; use ${SCHEMA_KEYS.join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`websocket schema.${key} must be a Standard Schema`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "peer.send takes a string, ArrayBuffer or Uint8Array; set websocket.schema to send JSON values",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`websocket ${name} must be an integer from 0 to ${MAX_SECONDS} seconds (got ${show(value)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`WebSocket hook \"${name}\" must be a function`",
       "reason": "unreviewed"
     }
   ],

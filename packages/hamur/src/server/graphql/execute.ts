@@ -1,4 +1,8 @@
 import { isHamurError } from "../../app/error.ts"
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2649 } from "../../shared/diagnostics/server/HAMUR_E2649.ts"
+import { HAMUR_E2650 } from "../../shared/diagnostics/server/HAMUR_E2650.ts"
+import { HAMUR_E2651 } from "../../shared/diagnostics/server/HAMUR_E2651.ts"
 import type {
   ArgumentNode,
   DirectiveNode,
@@ -547,7 +551,7 @@ function complete(run: Run, type: TypeRef, group: FieldGroup, path: Path, value:
     }
     case "enum":
       if (typeof value !== "string" || !named.values.has(value)) {
-        throw new Error(`Enum "${named.name}" cannot represent value: ${JSON.stringify(value)}`)
+        throw new DiagnosticError(HAMUR_E2649, { name: named.name, value: JSON.stringify(value) })
       }
       return value
     case "object":
@@ -558,11 +562,13 @@ function complete(run: Run, type: TypeRef, group: FieldGroup, path: Path, value:
       const finish = (name: unknown) => {
         const runtime = typeof name === "string" ? run.schema.getType(name) : undefined
         if (runtime?.kind !== "object" || !run.schema.isSubType(named, runtime)) {
-          throw new Error(
-            typeof name === "string"
-              ? `Runtime Object type "${name}" is not a possible type for "${named.name}" (field ${group.info.coordinate}).`
-              : `Abstract type "${named.name}" must resolve to an Object type at runtime for field ${group.info.coordinate}; provide a __resolveType resolver or a string __typename on the value.`,
-          )
+          throw typeof name === "string"
+            ? new DiagnosticError(HAMUR_E2650, {
+                name,
+                abstract: named.name,
+                coordinate: group.info.coordinate,
+              })
+            : new DiagnosticError(HAMUR_E2651, { name: named.name, coordinate: group.info.coordinate })
         }
         return executeObject(run, runtime, group, path, value)
       }

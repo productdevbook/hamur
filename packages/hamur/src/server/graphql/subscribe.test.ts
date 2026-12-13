@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import { createError } from "../../app/error.ts"
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { resolveGraphQL, type GraphQLConfig, type ResolvedGraphQLConfig } from "../../config/graphql.ts"
 import { createEvent } from "../event.ts"
 import { createPlanStore } from "./execute.ts"
@@ -417,6 +418,34 @@ describe("cleanup", () => {
     expect(seen.map((error) => (error as Error).message)).toEqual(["The schema has no subscription root type."])
   })
 
+  test("a subscription field without a subscribe resolver ends the stream with HAMUR_E2653", async () => {
+    const schema = buildSchema([
+      { file: "q.graphql", document: parse("type Query { ok: Boolean } type Subscription { tick: Int }") },
+    ]).schema!
+    const document = parse("subscription { tick }")
+    const operation = document.definitions[0] as never
+    const event = createEvent(new Request("http://localhost/api/graphql", { headers: SSE }), {})
+    const seen: unknown[] = []
+    const response = await subscriptions.serveSubscription({
+      event,
+      args: {
+        schema,
+        resolvers: { fields: new Map(), abstract: new Map(), scalars: new Map() },
+        document,
+        operation,
+        plans: createPlanStore(),
+        variables: {},
+        context: { event },
+      },
+      maskErrors: true,
+      onError: (error) => void seen.push(error),
+    })
+    await response.text()
+    expect(seen).toEqual([
+      new DiagnosticError("HAMUR_E2653", "The subscription field Subscription.tick has no subscribe resolver."),
+    ])
+  })
+
   test("a request aborted before the source stream exists still returns it", async () => {
     const { serve, request } = setup()
     const controller = new AbortController()
@@ -451,18 +480,21 @@ describe("resolvers", () => {
     expect(response.status).toBe(500)
     const { errors } = (await response.json()) as { errors: { message: string }[] }
     expect(errors[0]!.message).toBe(
-      [
-        "Invalid GraphQL resolvers:",
-        '  a.resolver.ts: "Subscription.tick" is a subscription field; define it as { subscribe, resolve? }',
-        '  a.resolver.ts: "Subscription.feed" is a subscription field; define it as { subscribe, resolve? }',
-        "  The root field Subscription.tick has no resolver",
-        "  The root field Subscription.feed has no resolver",
-        "  The root field Subscription.broken has no resolver",
-        "  The root field Subscription.denied has no resolver",
-        "  The root field Subscription.stuck has no resolver",
-        "  The root field Subscription.waits has no resolver",
-        "  The root field Subscription.fast has no resolver",
-      ].join("\n"),
+      new DiagnosticError(
+        "HAMUR_E2652",
+        [
+          "Invalid GraphQL resolvers:",
+          '  a.resolver.ts: "Subscription.tick" is a subscription field; define it as { subscribe, resolve? }',
+          '  a.resolver.ts: "Subscription.feed" is a subscription field; define it as { subscribe, resolve? }',
+          "  The root field Subscription.tick has no resolver",
+          "  The root field Subscription.feed has no resolver",
+          "  The root field Subscription.broken has no resolver",
+          "  The root field Subscription.denied has no resolver",
+          "  The root field Subscription.stuck has no resolver",
+          "  The root field Subscription.waits has no resolver",
+          "  The root field Subscription.fast has no resolver",
+        ].join("\n"),
+      ).message,
     )
   })
 })

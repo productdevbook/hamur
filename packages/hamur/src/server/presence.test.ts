@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { HamurError } from "../app/error.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import {
   MAX_PRESENCE_TEXT,
   presence,
@@ -138,7 +139,7 @@ test("a leave that throws still ends the waiting reads", async () => {
 
 test("the topic rule throws at the call", () => {
   expect(() => presence("", { id: "a" }, { signal: new AbortController().signal })).toThrow(
-    new TypeError("WebSocket topic must be a non-empty string of at most 256 characters"),
+    new DiagnosticError("HAMUR_E2635", "WebSocket topic must be a non-empty string of at most 256 characters"),
   )
 })
 

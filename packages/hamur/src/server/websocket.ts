@@ -1,4 +1,20 @@
 import { createError } from "../app/error.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2090 } from "../shared/diagnostics/server/HAMUR_E2090.ts"
+import { HAMUR_E2635 } from "../shared/diagnostics/server/HAMUR_E2635.ts"
+import { HAMUR_E2636 } from "../shared/diagnostics/server/HAMUR_E2636.ts"
+import { HAMUR_E2637 } from "../shared/diagnostics/server/HAMUR_E2637.ts"
+import { HAMUR_E2638 } from "../shared/diagnostics/server/HAMUR_E2638.ts"
+import { HAMUR_E2639 } from "../shared/diagnostics/server/HAMUR_E2639.ts"
+import { HAMUR_E2640 } from "../shared/diagnostics/server/HAMUR_E2640.ts"
+import { HAMUR_E2641 } from "../shared/diagnostics/server/HAMUR_E2641.ts"
+import { HAMUR_E2642 } from "../shared/diagnostics/server/HAMUR_E2642.ts"
+import { HAMUR_E2643 } from "../shared/diagnostics/server/HAMUR_E2643.ts"
+import { HAMUR_E2644 } from "../shared/diagnostics/server/HAMUR_E2644.ts"
+import { HAMUR_E2645 } from "../shared/diagnostics/server/HAMUR_E2645.ts"
+import { HAMUR_E2646 } from "../shared/diagnostics/server/HAMUR_E2646.ts"
+import { HAMUR_E2647 } from "../shared/diagnostics/server/HAMUR_E2647.ts"
+import { HAMUR_E2648 } from "../shared/diagnostics/server/HAMUR_E2648.ts"
 import { serverPreset } from "./config.ts"
 import { eventInternals, eventStage, reportError, useLogger, type HamurEvent } from "./event.ts"
 import { errorJson } from "./handler.ts"
@@ -178,7 +194,7 @@ const SOCKET_PRESETS = ["bun", "node", "cloudflare"]
 /** The rule of every topic name. */
 export function checkTopic(topic: unknown): asserts topic is string {
   if (typeof topic !== "string" || topic === "" || topic.length > MAX_TOPIC_LENGTH)
-    throw new TypeError(`WebSocket topic must be a non-empty string of at most ${MAX_TOPIC_LENGTH} characters`)
+    throw new DiagnosticError(HAMUR_E2635, { max: MAX_TOPIC_LENGTH })
 }
 
 /** One message for `subscribe`: the frame `publish` sent and whether it is the JSON text of a value that was not a frame. */
@@ -318,7 +334,7 @@ const HAMUR_TOPICS = "hamur:"
 
 function checkAppTopic(topic: unknown): asserts topic is string {
   checkTopic(topic)
-  if (topic.startsWith(HAMUR_TOPICS)) throw new TypeError(`topics starting "${HAMUR_TOPICS}" are Hamur's own`)
+  if (topic.startsWith(HAMUR_TOPICS)) throw new DiagnosticError(HAMUR_E2636, { prefix: HAMUR_TOPICS })
 }
 
 /**
@@ -550,15 +566,10 @@ const show = (value: unknown) => (typeof value === "string" ? JSON.stringify(val
 function checkOrigin(origin: WebSocketOptions["origin"] = "same"): NonNullable<WebSocketOptions["origin"]> {
   if (origin === "same" || origin === "any" || typeof origin === "function") return origin
   if (!Array.isArray(origin)) {
-    throw new TypeError(
-      `WebSocket option origin must be "same", "any", a list of origins or a function (got ${show(origin)})`,
-    )
+    throw new DiagnosticError(HAMUR_E2637, { value: show(origin) })
   }
   for (const entry of origin) {
-    if (!isOrigin(entry))
-      throw new TypeError(
-        `WebSocket origin entry ${show(entry)} must be an origin such as "https://app.example" (scheme, host and port only)`,
-      )
+    if (!isOrigin(entry)) throw new DiagnosticError(HAMUR_E2638, { value: show(entry) })
   }
   return origin
 }
@@ -591,23 +602,22 @@ function assertOrigin(event: HamurEvent, rule: NonNullable<WebSocketOptions["ori
 
 /** The `websocket` key of a handler, with its origin rule. */
 export function checkSocket(socket: WebSocketHooks & WebSocketOptions): NonNullable<WebSocketOptions["origin"]> {
-  if (typeof socket !== "object" || socket === null) throw new TypeError("websocket must be an object of hooks")
+  if (typeof socket !== "object" || socket === null) throw new DiagnosticError(HAMUR_E2639, {})
   for (const key of Object.keys(socket)) {
     if (!SOCKET_KEYS.includes(key))
-      throw new TypeError(`websocket key "${key}" is not a key; use ${SOCKET_KEYS.join(", ")}`)
+      throw new DiagnosticError(HAMUR_E2640, { subject: "websocket key", key, keys: SOCKET_KEYS.join(", ") })
   }
   checkHooks(socket)
   const idleTimeout = checkSeconds("idleTimeout", socket.idleTimeout, IDLE_TIMEOUT)
   const ping = checkSeconds("ping", socket.ping, PING_INTERVAL)
-  if (ping && idleTimeout && ping >= idleTimeout)
-    throw new TypeError(`websocket ping (${ping}) must be below idleTimeout (${idleTimeout}), or 0`)
+  if (ping && idleTimeout && ping >= idleTimeout) throw new DiagnosticError(HAMUR_E2641, { ping, idleTimeout })
   const { maxBackpressure } = socket
   if (maxBackpressure !== undefined && !(Number.isSafeInteger(maxBackpressure) && maxBackpressure > 0))
-    throw new TypeError(`websocket maxBackpressure must be a positive integer of bytes (got ${show(maxBackpressure)})`)
+    throw new DiagnosticError(HAMUR_E2642, { value: show(maxBackpressure) })
   if (socket.compress !== undefined && typeof socket.compress !== "boolean")
-    throw new TypeError(`websocket compress must be true or false (got ${show(socket.compress)})`)
+    throw new DiagnosticError(HAMUR_E2643, { value: show(socket.compress) })
   if (socket.durableName !== undefined && typeof socket.durableName !== "function")
-    throw new TypeError(`websocket durableName must be a function (got ${show(socket.durableName)})`)
+    throw new DiagnosticError(HAMUR_E2644, { value: show(socket.durableName) })
   checkSchema(socket.schema)
   return checkOrigin(socket.origin)
 }
@@ -615,12 +625,12 @@ export function checkSocket(socket: WebSocketHooks & WebSocketOptions): NonNulla
 function checkSchema(schema: unknown): void {
   if (schema === undefined) return
   if (typeof schema !== "object" || schema === null || Array.isArray(schema))
-    throw new TypeError(`websocket schema must be an object; use ${SCHEMA_KEYS.join(", ")}`)
+    throw new DiagnosticError(HAMUR_E2645, { keys: SCHEMA_KEYS.join(", ") })
   for (const [key, value] of Object.entries(schema)) {
     if (!SCHEMA_KEYS.includes(key))
-      throw new TypeError(`websocket schema key "${key}" is not a key; use ${SCHEMA_KEYS.join(", ")}`)
+      throw new DiagnosticError(HAMUR_E2640, { subject: "websocket schema key", key, keys: SCHEMA_KEYS.join(", ") })
     if (value !== undefined && typeof (value as StandardSchemaV1 | null)?.["~standard"]?.validate !== "function")
-      throw new TypeError(`websocket schema.${key} must be a Standard Schema`)
+      throw new DiagnosticError(HAMUR_E2090, { what: `websocket schema.${key}` })
   }
 }
 
@@ -628,7 +638,7 @@ function checkSchema(schema: unknown): void {
 function encode(hooks: WebSocketOptions, data: unknown): WebSocketData {
   if (hasSchema(hooks)) return jsonForm(data)
   if (isFrame(data)) return data
-  throw new TypeError("peer.send takes a string, ArrayBuffer or Uint8Array; set websocket.schema to send JSON values")
+  throw new DiagnosticError(HAMUR_E2646, {})
 }
 
 /** The `message` hook's value: the frame as it came, or with `schema` its JSON, validated by `schema.message`. */
@@ -653,14 +663,13 @@ async function decode(hooks: WebSocketOptions, message: string | ArrayBuffer | U
 function checkSeconds(name: "idleTimeout" | "ping", value: unknown, fallback: number): number {
   if (value === undefined) return fallback
   if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > MAX_SECONDS)
-    throw new TypeError(`websocket ${name} must be an integer from 0 to ${MAX_SECONDS} seconds (got ${show(value)})`)
+    throw new DiagnosticError(HAMUR_E2647, { name, max: MAX_SECONDS, value: show(value) })
   return value as number
 }
 
 function checkHooks(hooks: WebSocketHooks): void {
   for (const name of ["upgrade", "open", "message", "close", "error", "drain"] as const) {
-    if (hooks[name] !== undefined && typeof hooks[name] !== "function")
-      throw new TypeError(`WebSocket hook "${name}" must be a function`)
+    if (hooks[name] !== undefined && typeof hooks[name] !== "function") throw new DiagnosticError(HAMUR_E2648, { name })
   }
 }
 
