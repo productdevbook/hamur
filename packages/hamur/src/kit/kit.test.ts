@@ -328,7 +328,7 @@ test("addAdapter refuses a call after setup, a first-party name, a name two modu
     kit.defineModule({ meta: { name }, setup: () => kit.addAdapter({ name: "lit", from: join(app.root, file) }) })
   await expect(
     createContext({ rootDir: app.root, overrides: { modules: [add("a", "lit/none.js"), add("b", "lit/two.js")] } }),
-  ).rejects.toThrow('hamur/kit: addAdapter "lit" is already registered by module "a"')
+  ).rejects.toThrow('hamur/kit: addAdapter "lit" is already registered by module "a", and module "b" adds it again')
   const twice = kit.defineModule({
     meta: { name: "a" },
     setup: () => (
@@ -1113,7 +1113,7 @@ test("addIslandDirective keeps the directive, types its options in islands.d.ts 
       'hamur/kit: addIslandDirective name "Hover" must match /^[a-z][a-z0-9-]*$/',
     )
     expect(() => kit.addIslandDirective({ name: "swipe", entry: "./swipe.ts" })).toThrow(
-      'hamur/kit: addIslandDirective entry "./swipe.ts" must be an absolute path or a package specifier',
+      'hamur/kit: addIslandDirective entry "./swipe.ts" of "swipe" must be an absolute path or a package specifier',
     )
     expect(() => kit.addIslandDirective({ name: "swipe", entry: "no-such-package-602" })).toThrow(
       'hamur/kit: addIslandDirective entry "no-such-package-602" of "swipe" cannot be resolved from ',
@@ -1135,7 +1135,9 @@ test("two modules adding one island directive fail, naming both", async () => {
     kit.defineModule({ meta: { name }, setup: () => kit.addIslandDirective({ name: "hover", entry: "/hover.ts" }) })
   await expect(
     createContext({ rootDir: app.root, overrides: { modules: [adding("@acme/a"), adding("@acme/b")] } }),
-  ).rejects.toThrow('hamur/kit: addIslandDirective name "hover" is already registered by @acme/a')
+  ).rejects.toThrow(
+    'hamur/kit: addIslandDirective name "hover" is already registered by @acme/a, and @acme/b adds it again',
+  )
 })
 
 test("without a module directive no islands.d.ts is written", async () => {

@@ -113,10 +113,7 @@ export function toServerRouteRecords(
     parsePattern(path, { escapes: false })
   } catch (error) {
     if (error instanceof InvalidPatternError)
-      throw new ScanError(
-        "HAMUR_E1326",
-        diagnostic("HAMUR_E1326", { field: `${field("route")}:`, problem: error.message }),
-      )
+      throw new ScanError("HAMUR_E1326", diagnostic("HAMUR_E1326", { field: field("route"), problem: error.message }))
     throw error
   }
   const named = method === undefined ? [] : checkServerMethods(method, field)

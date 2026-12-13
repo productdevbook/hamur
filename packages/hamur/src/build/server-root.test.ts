@@ -392,8 +392,11 @@ test(
         `route: "/hooks/**"`,
         `route "/hooks/**" has an unnamed catch-all; name it ("/hooks/**:rest") so input can hold it`,
       ],
-      [`route: "v1/x"`, `route must start with "/" (got "v1/x")`],
-      [`route: "/v1/*/x"`, `route "/v1/*/x" uses "*"; name the segment (":id") or end the route with "/**"`],
+      [`route: "v1/x"`, `Cannot use route: it must start with "/" (got "v1/x")`],
+      [
+        `route: "/v1/*/x"`,
+        `Cannot use route: "/v1/*/x" uses "*"; name the segment (":id") or end the route with "/**"`,
+      ],
       [`status: 201`, "status needs route"],
       [`route: "/x", status: 404`, "status must be an integer from 200 to 299"],
     ]
@@ -402,7 +405,7 @@ test(
         `server/p.ts: ${diagnostic("HAMUR_E1170", `export "y": ${message}`)}`,
       )
     expect(await refusal(ROUTES(def("y", `route: "/a/:id/:id"`)))).toStartWith(
-      `server/p.ts: HAMUR_E1170 export "y": route: Invalid route pattern "/a/:id/:id"`,
+      `server/p.ts: HAMUR_E1170 export "y": Cannot use route: Invalid route pattern "/a/:id/:id"`,
     )
   },
   LOAD_TIMEOUT,

@@ -516,7 +516,7 @@ export function parseFunctionExports(source: string, shown: string): ParsedFunct
   try {
     names = [...new Set(scanner.scan(source).exports)]
   } catch (error) {
-    return fail(error instanceof Error ? error.message : String(error))
+    throw new ScanError("HAMUR_E1170", error instanceof Error ? error.message : String(error), { at: shown })
   }
   const calls = findCalls(masked, [DEFINE])
   return names.map((name) =>

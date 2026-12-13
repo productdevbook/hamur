@@ -187,7 +187,11 @@ export async function scanComponents({
     if (existing)
       throw new ScanError(
         "HAMUR_E1103",
-        diagnostic("HAMUR_E1103", { name, first: slashPath(relative(componentsDir, existing.file)), second: rel }),
+        diagnostic("HAMUR_E1103", {
+          name,
+          first: slashPath(relative(componentsDir, existing.file)),
+          second: `${rel} in ${componentsDir}`,
+        }),
       )
     found.set(name, { name, file })
   }

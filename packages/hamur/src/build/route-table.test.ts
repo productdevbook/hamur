@@ -111,7 +111,7 @@ test("a record of app/routes.ts is checked as a scanned one, the message naming 
     `import { route } from ${KIT};\nexport default (scanned) => [...scanned, route("/x/:id/:id", "screens/about.ts")];\n`,
   )
   await expect(createContext({ rootDir: app.root })).rejects.toThrow(
-    `app/routes.ts: HAMUR_E1040 Invalid route pattern in ${join(app.root, "app/screens/about.ts")}: Invalid route pattern "/x/:id/:id": duplicate param "id"`,
+    `app/routes.ts: HAMUR_E1040 Invalid route pattern "/x/:id/:id": duplicate param "id" (from ${join(app.root, "app/screens/about.ts")})`,
   )
 
   await app.write(

@@ -487,7 +487,7 @@ export function addAdapter(options: { name: string; from: string }): void {
       diagnostic("HAMUR_E1274", {
         fn: "addAdapter",
         subject: JSON.stringify(name),
-        by: `module ${JSON.stringify(earlier.by)}`,
+        by: `module ${JSON.stringify(earlier.by)}, and module ${JSON.stringify(by)} adds it again`,
       }),
     )
   state.adapters.push({ name, from, by, ...(state.currentFile ? { base: dirname(state.currentFile) } : {}) })
@@ -613,7 +613,11 @@ export function addServer(file: string, { root }: { root?: string } = {}): void 
   if (other)
     throw new DiagnosticError(
       "HAMUR_E1274",
-      diagnostic("HAMUR_E1274", { fn: "addServer", subject: `door of module ${JSON.stringify(name)}`, by: other.file }),
+      diagnostic("HAMUR_E1274", {
+        fn: "addServer",
+        subject: `door of module ${JSON.stringify(name)}`,
+        by: `${other.file}; list its handlers in that file`,
+      }),
     )
   const door = appFile(hamur, file)
   state.serverDoors.push({ name, file: door, root: root === undefined ? dirname(door) : appFile(hamur, root) })
@@ -765,7 +769,11 @@ export function addIslandDirective({ name, entry }: { name: string; entry: strin
   if (typeof entry !== "string" || entry === "" || entry.startsWith("."))
     throw new DiagnosticError(
       "HAMUR_E1276",
-      diagnostic("HAMUR_E1276", { fn: "addIslandDirective", argument: "entry", value: show(entry) }),
+      diagnostic("HAMUR_E1276", {
+        fn: "addIslandDirective",
+        argument: "entry",
+        value: `${show(entry)} of ${JSON.stringify(name)}`,
+      }),
     )
   const hamur = useHamur()
   const state = kitState(hamur)
@@ -777,7 +785,7 @@ export function addIslandDirective({ name, entry }: { name: string; entry: strin
       diagnostic("HAMUR_E1274", {
         fn: "addIslandDirective",
         subject: `name ${JSON.stringify(name)}`,
-        by: other.module,
+        by: `${other.module}, and ${module} adds it again`,
       }),
     )
   let file: string

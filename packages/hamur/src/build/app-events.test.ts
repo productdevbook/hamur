@@ -149,7 +149,7 @@ test("every app events file error has its message", async () => {
         "server/listeners/send-welcome.ts": listener(`on: "user.registered", queue: true,`),
         "server/tasks/listener/send-welcome.ts": `import { defineTask } from "hamur/server";\nexport default defineTask({ run: () => 1 });`,
       },
-      'Task "listener:send-welcome" of server/listeners/send-welcome.ts conflicts with server/tasks/listener/send-welcome.ts',
+      'Task "listener:send-welcome" is defined twice: server/listeners/send-welcome.ts and server/tasks/listener/send-welcome.ts',
     ],
   ]
   for (const [files, message] of cases) {

@@ -295,7 +295,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1040: {
     title: "A route's path is an invalid pattern",
-    message: "Invalid route pattern in {file}: {reason}",
+    message: "{reason} (from {file})",
     cause: "The path of a route is not a valid pattern. The message names the reason and the route's file.",
     fix: "Fix the file name or `meta.path`.",
   },
@@ -2150,7 +2150,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1326: {
     title: "A server file's route is not a route",
-    message: "{field} is not a valid route: {problem}",
+    message: "Cannot use {field}: {problem}",
     cause:
       "The `route` a server file exports does not start with `/`, has an unnamed wildcard segment or is not a valid pattern.",
     fix: 'Write the route from `/`, with named segments (`":id"`) and `"/**"` at the end for the rest of the path.',
