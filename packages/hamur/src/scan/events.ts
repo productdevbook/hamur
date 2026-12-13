@@ -77,15 +77,19 @@ export function readListener(code: string, shown: string): { on: string; queue: 
     const { name, after: colon } = memberKey(code, masked, part) ?? { name: undefined, after: part.end }
     if (name !== "on" && name !== "queue") continue
     if (masked[colon] !== ":") {
-      throw new ScanError("HAMUR_E1252", `${name} must be ${name === "on" ? "a string literal" : "true or false"}`, {
-        at: shown,
-      })
+      throw new ScanError(
+        "HAMUR_E1252",
+        `the ${name} of defineListener must be ${name === "on" ? "a string literal" : "true or false"}`,
+        {
+          at: shown,
+        },
+      )
     }
     if (name === "on") on = stringLiteral(code, masked, colon + 1, part.end)
     else {
       const value = text.slice(colon + 1 - part.start).trim()
       if (value !== "true" && value !== "false")
-        throw new ScanError("HAMUR_E1252", "queue must be true or false", { at: shown })
+        throw new ScanError("HAMUR_E1252", "the queue of defineListener must be true or false", { at: shown })
       queue = value === "true"
     }
   }

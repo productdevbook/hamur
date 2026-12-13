@@ -343,7 +343,7 @@ describe("jsonRpc definition errors", () => {
       expect(define(methodsOf({ add: fn }))).toThrow(
         new DiagnosticError(
           "HAMUR_E2092",
-          'jsonRpc method "add" cannot have route, raw, websocket, batch, live or jsonRpc',
+          'jsonRpc method "add" cannot be used with route, raw, websocket, batch, live or jsonRpc: a method answers a call by its name',
         ),
       )
     for (const [size, shown] of [

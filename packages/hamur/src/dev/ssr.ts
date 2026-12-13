@@ -30,7 +30,6 @@ import type { HookCount } from "./hook-stats.ts"
 import { createSpanRing } from "./spans.ts"
 import { createTaskRunHub } from "./task-runs.ts"
 import { devEventMessage, devEventNameProblem } from "../shared/dev-channel.ts"
-import { APP_KEY_PROCESS_WARNING } from "../server/crypto/app-key.ts"
 import { passwordEntry } from "../presets/index.ts"
 import type { WireLogRecord } from "../log/wire.ts"
 import { absentBindingsMessage, resolveWrangler, wranglerConfigPath, type DevBindingsOptions } from "./bindings.ts"
@@ -662,7 +661,7 @@ export function createSsrWorkers(
         }
         if ("log" in data) {
           // each SSR process warns at its first seal; this `hamur dev` prints it once
-          if (data.log.msg === diagnostic("HAMUR_W2008", APP_KEY_PROCESS_WARNING)) {
+          if (data.log.msg === diagnostic("HAMUR_W2008", diagnostic("HAMUR_W2008", {}))) {
             if (existsSync(devKeyWarnedFile(devDir))) return
             writeFileSync(devKeyWarnedFile(devDir), "")
           }
