@@ -3,21 +3,20 @@ import type { DiagnosticRow } from "./row.ts"
 export const DIAGNOSTICS = {
   HAMUR_E4101: {
     title: "A Vue <style> block has a lang the adapter does not support",
-    messages: ['<style lang="<lang>"> is not supported (<SUPPORTED_LANGS>)'],
+    message: '<style lang="{lang}"> is not supported ({supported})',
     cause: "A `<style>` block of a Vue component has a `lang` that the adapter does not compile.",
     fix: "Use one of `css`, `postcss`, `scss`, `sass`, `less`, `styl` or `stylus`.",
   },
   HAMUR_E4102: {
     title: "A Vue <style> block needs the @hamur/css module",
-    messages: [
-      '<style lang="<lang>"> needs the @hamur/css module: install @hamur/css and <PREPROCESSED> and add "@hamur/css" to modules',
-    ],
+    message:
+      '<style lang="{lang}"> needs the @hamur/css module: install @hamur/css and {preprocessed} and add "@hamur/css" to modules',
     cause: 'A Vue `<style lang="…">` needs a preprocessor, and `@hamur/css` is not in `modules`.',
     fix: 'Install `@hamur/css` and the preprocessor the message names, and add `"@hamur/css"` to `modules`.',
   },
   HAMUR_E4103: {
     title: "A Vue <style src> file is not found",
-    messages: ['<style src="<style>"> was not found (looked for <file>)'],
+    message: '<style src="{style}"> was not found (looked for {file})',
     cause:
       'A `<style src="…">` of a Vue component names a file that does not exist. The message names the path it looked for.',
     fix: "Fix the path, or create the file.",

@@ -4,6 +4,7 @@ import { basename, dirname, extname, isAbsolute, join } from "node:path"
 import {
   DiagnosticError,
   addWatchFile,
+  diagnostic,
   emitFile,
   emitPublicAsset,
   useHamur,
@@ -16,21 +17,18 @@ import type { EmittedAsset, EmittedChunk, PluginContext } from "./types.ts"
 const UNAVAILABLE = ["getModuleInfo", "getModuleIds", "parse", "load", "setAssetSource"] as const
 
 export const unavailable = (plugin: string, what: string): Error =>
-  new DiagnosticError(
-    "HAMUR_E6601",
-    `vite plugin ${JSON.stringify(plugin)}: ${what} is not available in @hamur/vite-compat`,
-  )
+  new DiagnosticError("HAMUR_E6601", diagnostic("HAMUR_E6601", { plugin: JSON.stringify(plugin), what }))
 
 const needsExtension = (plugin: string, name: string): Error =>
   new DiagnosticError(
     "HAMUR_E6602",
-    `vite plugin ${JSON.stringify(plugin)}: this.emitFile name ${JSON.stringify(name)} needs an extension`,
+    diagnostic("HAMUR_E6602", { plugin: JSON.stringify(plugin), name: JSON.stringify(name) }),
   )
 
 const noEmittedFile = (plugin: string, ref: string): Error =>
   new DiagnosticError(
     "HAMUR_E6603",
-    `vite plugin ${JSON.stringify(plugin)}: this.getFileName(${JSON.stringify(ref)}) names no emitted file`,
+    diagnostic("HAMUR_E6603", { plugin: JSON.stringify(plugin), ref: JSON.stringify(ref) }),
   )
 
 /** The module a hook runs for: its Vite id, its transform chain id, the file on disk when it has one, and for a module of namespace `vite` the files that import it. */

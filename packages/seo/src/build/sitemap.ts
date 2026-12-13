@@ -39,7 +39,7 @@ export function setupSitemap(served: ResolvedSitemap | undefined, hamur: HamurCo
   }
   const { baseURL } = hamur.options.app
   if (served && hamur.options.site.url === undefined && !process.env.HAMUR_SITE_URL)
-    useLogger("seo").warn(diagnostic("HAMUR_W6411", `site.url is not set; ${PATH} needs HAMUR_SITE_URL at run time`))
+    useLogger("seo").warn(diagnostic("HAMUR_W6411", diagnostic("HAMUR_W6411", { path: PATH })))
 
   hamur.hooks.hook("server:extend", (records) => {
     if (!own.served()) return
@@ -47,10 +47,7 @@ export function setupSitemap(served: ResolvedSitemap | undefined, hamur: HamurCo
       if (
         !records.some((record) => record.path === source && (record.method === undefined || record.method === "GET"))
       ) {
-        throw new DiagnosticError(
-          "HAMUR_E6408",
-          `seo.sitemap.sources[${index}] ${JSON.stringify(source)} is not the route of a GET handler`,
-        )
+        throw new DiagnosticError("HAMUR_E6408", diagnostic("HAMUR_E6408", { index, source: JSON.stringify(source) }))
       }
     })
   })

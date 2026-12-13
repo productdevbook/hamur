@@ -8,7 +8,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5702: {
     title: "A font provider cannot be reached and no cached copy exists",
-    messages: ['[fonts] cannot reach <host> and no cached copy of "<written>" exists'],
+    message: "[fonts] cannot reach {host} and no cached copy of {written} exists",
     cause: "A font provider cannot be reached and the font is not in the cache.",
     fix: "Check the network, or build once with the network so the font is cached.",
   },
