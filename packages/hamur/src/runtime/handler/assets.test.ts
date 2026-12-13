@@ -53,6 +53,7 @@ const manifest: Manifest = {
       "islands-runtime": files("islands-runtime"),
       "island-app": files("island-app"),
       swap: files("swap"),
+      "chunk-graph": files("chunk-graph"),
     },
     appLibraries: ["vue"],
   },
@@ -91,12 +92,13 @@ test("a fully hydrated page with a lazy foreign island names the island, its lib
   })
 })
 
-test("an island page names its islands, the islands' app and swap, and no route file", () => {
+test("an island page names its islands, the chunk graph module, the islands' app and swap, and no route file", () => {
   expect(
     chunkTable(manifest, [], tableIslandKeys(["islands/vue/Card", "island-libraries/vue"], false), "shop"),
   ).toEqual({
     "#shop-chunk/islands/vue/Card": "/_hamur/card.js",
     "#shop-chunk/island-libraries/vue": "/_hamur/vue.js",
+    "#shop-chunk/chunk-graph": "/_hamur/chunk-graph.js",
     "#shop-chunk/island-app": "/_hamur/island-app.js",
     "#shop-chunk/swap": "/_hamur/swap.js",
   })

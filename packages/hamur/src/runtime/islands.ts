@@ -29,8 +29,8 @@ export interface IslandsOptions {
   appLibraries?: readonly string[]
   baseURL?: string
   buildAssetsDir?: string
-  /** Imports the chunk graph (`#hamur/chunk-graph`), the first time a chunk the chunk table does not name loads; absent under `hamur dev`. */
-  chunkGraph?: () => Promise<unknown>
+  /** Imports the chunk graph module (`#hamur/chunk-graph` under the chunk key `chunk-graph`, which the chunk table names), the first time a chunk the chunk table does not name loads; absent under `hamur dev`. */
+  chunkGraph?: () => Promise<ChunkGraphModule>
   /** The server-island element, imported only when the build has a server island. */
   serverIslands?: (app: AppContext) => void
   /** Config `app.viewTransition`, for swaps. */
@@ -173,15 +173,20 @@ export function adoptIslandChunks(text: string | null | undefined): IslandPayloa
   return payload
 }
 
-let chunkGraph: (() => Promise<unknown>) | undefined
+/** `#hamur/chunk-graph`, which installs the chunk graph's readers: its `importChunk` is `preload.ts`'s. */
+export interface ChunkGraphModule {
+  importChunk(specifier: string): Promise<unknown>
+}
 
-/** Imports an island's chunk by the URL the chunk table gives, else through `importChunk`, once the chunk graph loaded. */
+let chunkGraph: (() => Promise<ChunkGraphModule>) | undefined
+
+/** Imports an island's chunk by the URL the chunk table gives, else through the chunk graph module's `importChunk`. */
 export const loadIslandChunk: LoadIsland = (specifier) => {
   const url = tableURL(specifier)
   if (url !== undefined) return import(/* @hamur-ignore */ url) as Promise<{ default?: unknown }>
-  return Promise.resolve(chunkGraph?.())
-    .then(() => import("./preload.ts"))
-    .then(({ importChunk }) => importChunk(specifier) as Promise<{ default?: unknown }>)
+  return (chunkGraph ? chunkGraph() : import("./preload.ts")).then(
+    ({ importChunk }) => importChunk(specifier) as Promise<{ default?: unknown }>,
+  )
 }
 
 let failureModule: Promise<typeof import("../app/client-error.ts")> | undefined

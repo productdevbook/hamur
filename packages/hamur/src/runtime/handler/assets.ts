@@ -3,7 +3,7 @@ import type { Manifest } from "../../build/context.ts"
 import { type LazyRoute, ROOT_NOT_FOUND_ID } from "../../app/routes.ts"
 import { chunkClosure, positionsOf } from "../chunk-closure.ts"
 import { chunkPrefix } from "../../shared/app-id.ts"
-import { ISLAND_APP_CHUNK, LIBRARY_CHUNKS } from "../../app/island.ts"
+import { CHUNK_GRAPH_CHUNK, ISLAND_APP_CHUNK, LIBRARY_CHUNKS } from "../../app/island-keys.ts"
 import { importMapText } from "../document.ts"
 
 /**
@@ -119,10 +119,10 @@ export function chunkTable(
   return Object.keys(table).length ? table : undefined
 }
 
-/** The island keys of the chunk table of a page that rendered the islands `keys`: those, `islands-runtime` on a fully hydrated page, `island-app` and `swap`. */
+/** The island keys of the chunk table of a page that rendered the islands `keys`: those, `islands-runtime` on a fully hydrated page and `chunk-graph` on an island page, `island-app` and `swap`. */
 export const tableIslandKeys = (keys: readonly string[], hydrated: boolean): string[] => [
   ...keys,
-  ...(hydrated ? [FOREIGN_RUNTIME] : []),
+  ...(hydrated ? [FOREIGN_RUNTIME] : [CHUNK_GRAPH_CHUNK]),
   ISLAND_APP_CHUNK,
   "swap",
 ]
