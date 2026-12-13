@@ -5,6 +5,7 @@ import { keyedLock, once } from "./in-flight.ts"
 import type { ServerHooks } from "./plugin.ts"
 import { peerEvent, type WebSocketHooks, type WebSocketOptions, type WebSocketPeer } from "./websocket.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { HAMUR_W2036 } from "../shared/diagnostics/server/HAMUR_W2036.ts"
 
 /** The route of `server.syncedState`, under `app.baseURL`, unless `path` names another. */
 export const SYNCED_PATH = "/_hamur/synced"
@@ -12,7 +13,6 @@ export const MAX_SYNCED_KEYS = 10_000
 export const MAX_SYNCED_SUBSCRIPTIONS = 1000
 const MAX_VALUE_BYTES = 65_536
 const MAX_NAME_LENGTH = 256
-const NO_ACCESS_HOOK = "server.syncedState has no syncedState:access hook: every client may read and write every room"
 
 export interface SyncedStateOptions {
   path: string
@@ -296,7 +296,7 @@ export function syncedSocket(
       open.set(peer.id, peer)
       if (warned || hasHook(hooks, "syncedState:access")) return
       warned = true
-      useLogger().child({ name: "hamur" }).warn(diagnostic("HAMUR_W2036", NO_ACCESS_HOOK))
+      useLogger().child({ name: "hamur" }).warn(diagnostic(HAMUR_W2036, {}))
     },
     async message(peer, message) {
       const frame = readFrame(message)

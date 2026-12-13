@@ -63,6 +63,7 @@ import {
 } from "../function.ts"
 import { BATCH_HEADER, CONTEXT_HEADER, MAX_BATCH, type Handler } from "../../app/server-function.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2105 } from "../../shared/diagnostics/server/HAMUR_E2105.ts"
 
 const JSON_TYPE = "application/json; charset=utf-8"
 const DEFAULT_PRERENDER_CACHE: HandlerCache = { maxAge: 31536000 }
@@ -229,8 +230,7 @@ async function functionRoute(
   try {
     at(event, "function")
     const fn = (await route.handler()).default
-    if (!isServerFunction(fn))
-      throw new DiagnosticError("HAMUR_E2105", `${route.file ?? route.path} is not defined with defineHandler`)
+    if (!isServerFunction(fn)) throw new DiagnosticError(HAMUR_E2105, { name: route.file ?? route.path })
     const { options, meta } = functionInternals(fn)
     if (dev && !checkedRoutes.has(route)) {
       checkHandlerRoute(route, options.input)
@@ -352,8 +352,7 @@ export async function serverFunction(context: ServerFunctionContext, event: Hamu
       throw createError({ status: 405 })
     }
     const fn = await entry.load()
-    if (!isServerFunction(fn))
-      throw new DiagnosticError("HAMUR_E2105", `${entry.label} is not defined with defineHandler`)
+    if (!isServerFunction(fn)) throw new DiagnosticError(HAMUR_E2105, { name: entry.label })
     const { options } = functionInternals(fn)
     const answered = async (): Promise<Response> => {
       if (isPrerender(request) && request.headers.get(PRERENDER_INPUTS_HEADER) === "inputs" && "prerender" in options) {

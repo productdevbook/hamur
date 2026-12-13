@@ -3,6 +3,7 @@ import { isRedirect, isRewrite } from "../app/redirect.ts"
 import type { HamurEvent } from "../server/event.ts"
 import type { ServerPlugin } from "../server/plugin.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2103 } from "../shared/diagnostics/server/HAMUR_E2103.ts"
 import { appliesToRequest } from "../shared/route-match.ts"
 import type { PipelineFetch } from "../pipeline/stages.ts"
 
@@ -331,7 +332,7 @@ export function runRequestList(
     let passed: Response | undefined
     let before: Array<[string, string]> = []
     const next = (more: { context?: Record<string, unknown> } = {}) => {
-      if (called) throw new DiagnosticError("HAMUR_E2103", "next() called more than once")
+      if (called) throw new DiagnosticError(HAMUR_E2103, {})
       if (more.context) setContext(event, more.context)
       return (called = from(index + 1).then((response) => {
         before = [...event.response.headers]

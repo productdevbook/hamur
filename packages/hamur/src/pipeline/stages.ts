@@ -1,4 +1,6 @@
 import type { HamurEvent } from "../server/event.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2103 } from "../shared/diagnostics/server/HAMUR_E2103.ts"
 
 /** The stages of the default pipeline, in its order. */
 export const STAGE_NAMES = ["staticFiles", "routeRules", "middleware", "serverRoutes", "pages", "notFound"] as const
@@ -60,7 +62,7 @@ export function compose(stages: Stage[]): (request: Request, ctx: PipelineContex
       if (!stage) return stepsOf(ctx.event, "notFound")("notFound", unreachable)
       let called = false
       return stage(request, ctx, () => {
-        if (called) return Promise.reject(new Error("next() called more than once"))
+        if (called) return Promise.reject(new DiagnosticError(HAMUR_E2103, {}))
         called = true
         return from(index + 1)
       })

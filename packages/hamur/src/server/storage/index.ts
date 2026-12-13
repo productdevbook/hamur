@@ -10,6 +10,8 @@ import { isPlainObject, layerWithEncrypt } from "./secrets.ts"
 import { isEnvRef } from "../../shared/env-ref.ts"
 import { envValue } from "../../runtime/env.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { HAMUR_W2032 } from "../../shared/diagnostics/server/HAMUR_W2032.ts"
+import { HAMUR_W2033 } from "../../shared/diagnostics/server/HAMUR_W2033.ts"
 
 export { normalizeKey, underPrefix } from "./keys.ts"
 
@@ -520,12 +522,7 @@ function buildStorage(driver: StorageDriver, mount?: string): Storage {
       warned = true
       useLogger()
         .child({ name: "hamur" })
-        .warn(
-          diagnostic(
-            "HAMUR_W2032",
-            `increment on ${names.get(driver) ?? "a custom driver"} is not atomic across instances`,
-          ),
-        )
+        .warn(diagnostic(HAMUR_W2032, { names: names.get(driver) ?? "a custom driver" }))
     }
     return locked(driver, key, async () => {
       const kept = await expiryOf(key)
@@ -986,12 +983,7 @@ export function inMemoryDefault(name: string, preset: string): StorageDriver {
     warnedInMemory.add(name)
     useLogger()
       .child({ name: "hamur" })
-      .warn(
-        diagnostic(
-          "HAMUR_W2033",
-          `storage ${JSON.stringify(name)} is in memory on ${preset}; configure storage.${name}`,
-        ),
-      )
+      .warn(diagnostic(HAMUR_W2033, { quoted: JSON.stringify(name), preset, name }))
   }
   return memoryDriver()
 }

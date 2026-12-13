@@ -8,6 +8,7 @@ import { useLogger, type HamurEvent } from "./event.ts"
 import { isSession, storedSessionId, type Session } from "./session.ts"
 import { getRequestURL } from "./utils.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { HAMUR_W2035 } from "../shared/diagnostics/server/HAMUR_W2035.ts"
 
 export interface CsrfOptions {
   /** HMAC secret, at least 32 characters. Default: a key derived from the app key `HAMUR_KEY`. */
@@ -186,11 +187,7 @@ export async function csrf(event: HamurEvent, options: CsrfOptions = {}): Promis
   const name = secure ? CSRF_HOST_COOKIE : CSRF_COOKIE
   if (!secure && !warnedPlainHttp) {
     warnedPlainHttp = true
-    useLogger(event)
-      .child({ name: "hamur" })
-      .warn(
-        diagnostic("HAMUR_W2035", "CSRF protection on plain http: a sibling subdomain can plant the cookie; use https"),
-      )
+    useLogger(event).child({ name: "hamur" }).warn(diagnostic(HAMUR_W2035, {}))
   }
   const safe = SAFE_METHODS.has(event.method)
   const earlier = answered.get(event)
