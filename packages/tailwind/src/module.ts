@@ -3,7 +3,7 @@ import { readFile, stat } from "node:fs/promises"
 import { dirname, isAbsolute, relative, sep } from "node:path"
 import { pathToFileURL } from "node:url"
 import type { BunPlugin } from "bun"
-import { addBunPlugin, defineModule, DiagnosticError } from "hamur/kit"
+import { addBunPlugin, defineModule, DiagnosticError, diagnostic } from "hamur/kit"
 import type { Compiler, Scanner, Source, TailwindNode, TailwindOxide } from "./types.ts"
 
 const DIRECTIVES =
@@ -13,8 +13,7 @@ const COMMENT = /\/\*[\s\S]*?\*\//g
 /** Whether a stylesheet is Tailwind's: it imports `tailwindcss` or uses one of its directives. */
 export const usesTailwind = (css: string): boolean => DIRECTIVES.test(css.replace(COMMENT, ""))
 
-const missing = (name: string) =>
-  new DiagnosticError("HAMUR_E7001", `@hamur/tailwind needs "${name}" installed in the app`)
+const missing = (name: string) => new DiagnosticError("HAMUR_E7001", diagnostic("HAMUR_E7001", { name }))
 
 function resolveFrom(name: string, rootDir: string): string | undefined {
   try {
@@ -30,8 +29,7 @@ export function checkTailwindVersion(rootDir: string): string {
   if (file === undefined) throw missing("tailwindcss")
   const { version } = JSON.parse(readFileSync(file, "utf8")) as { version?: unknown }
   const found = typeof version === "string" ? version : "unknown"
-  if (!found.startsWith("4."))
-    throw new DiagnosticError("HAMUR_E7002", `@hamur/tailwind needs tailwindcss 4; found ${found}`)
+  if (!found.startsWith("4.")) throw new DiagnosticError("HAMUR_E7002", diagnostic("HAMUR_E7002", { version: found }))
   return found
 }
 

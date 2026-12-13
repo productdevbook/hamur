@@ -1,5 +1,4 @@
 import type { AdapterClientEntry, Payload, RenderTree, ResolvedRoute } from "../adapter/types.ts"
-import { reloadsOnNavigate } from "./app-update.ts"
 import {
   fetchData,
   getCacheDropper,
@@ -12,18 +11,11 @@ import {
   type PartReader,
 } from "./data.ts"
 import { dropPrimedReads, getFunctionPage, setFunctionPage, type FunctionPage } from "./function-page.ts"
-import { loadChunk, peekChunk } from "./chunk.ts"
-import { toPageError, type ErrorPageProps, type ErrorStore, type HamurError } from "./error.ts"
+import { loadChunk } from "./chunk.ts"
+import { toPageError, type ErrorPageProps, type HamurError } from "./error.ts"
 import { logClient } from "./client-log.ts"
 import { reloadApp } from "./reload.ts"
-import {
-  callAppError,
-  isReporting,
-  logRenderFailure,
-  logShownError,
-  markShown,
-  setRenderFailureHandler,
-} from "./client-error.ts"
+import { callAppError, logRenderFailure, logShownError, setRenderFailureHandler } from "./client-error.ts"
 import type { AppErrorSource } from "../shared/client-reports.ts"
 import { runtimeConfigOf, type AppContext } from "./app.ts"
 import { chainHeads, localRoutes, redirectHold, setRouteHeads, statusNote } from "./client-loader.ts"
@@ -31,27 +23,17 @@ import type { LoaderModule } from "./loader.ts"
 import { $fetch } from "./fetch.ts"
 import type { Head, HeadInput } from "./head.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { anchorLike, decideIntercept } from "./intercept.ts"
 import {
   createPageProbe,
   emptyClientPaths,
   hasRedirectRule,
   nativeReason,
-  ruleRewrite,
   type ClientPaths,
   type PageProbe,
 } from "./client-paths.ts"
 import { createHref, locationHref, withBase, type RouteLocation } from "./location.ts"
 import { getReroute, rerouteInput, rerouteOrigin, rerouteOutput } from "../shared/reroute.ts"
-import {
-  linkBeforeNavigateOf,
-  linkFlag,
-  linkOption,
-  linkStateOf,
-  resolveRelative,
-  setLinkCheck,
-  type LinkBeforeNavigate,
-} from "./link.ts"
+import { resolveRelative, setLinkCheck, type LinkBeforeNavigate } from "./link.ts"
 import { createLinkCheck } from "./link-check.ts"
 import { matchRoute } from "./route-paths.ts"
 import { createLinkMarks } from "./link-pending.ts"
@@ -72,12 +54,8 @@ import {
 import { MalformedPathError } from "../router/index.ts"
 import { appTarget, externalTargetError, isExternal, slashForm, stripBase, type TrailingSlash } from "../shared/url.ts"
 import {
-  failureId,
-  boundaryTree,
   createRouteTable,
-  matchedRouteName,
   errorRoute,
-  errorTree,
   layoutName,
   appRootOf,
   loadAppRoot,
@@ -118,13 +96,7 @@ import type { RouterOptions } from "./router-options.ts"
 import { asyncDataKeys, type HandlerReference } from "./async-data.ts"
 import { automatically, isAutomatic, isOnline } from "./online.ts"
 import type { PageHookInfo } from "./hooks.ts"
-import {
-  isViewTransitionCall,
-  viewTransitionFromAttribute,
-  VIEW_TRANSITION_ATTRIBUTE,
-  type ViewTransitionCall,
-  type ViewTransitionOption,
-} from "./view-transition-option.ts"
+import { isViewTransitionCall, type ViewTransitionCall, type ViewTransitionOption } from "./view-transition-option.ts"
 import type { PageTransition } from "./transition.ts"
 import { featureOf, FEATURE_CHUNKS, type ClientFeatures } from "./features.ts"
 import { trustedHTML } from "./trusted.ts"
@@ -142,6 +114,8 @@ import { createBlockers } from "./navigator-blockers.ts"
 import { createUnload } from "./navigator-unload.ts"
 import { createNavigate, type Run } from "./navigator-navigate.ts"
 import { createPayload, everyParam, ownParams, underRuns } from "./navigator-payload.ts"
+import { createErrors } from "./navigator-errors.ts"
+import { createClicks } from "./navigator-clicks.ts"
 import {
   browserHistory,
   checkedState,
@@ -425,17 +399,6 @@ const readiness = new WeakMap<Navigator, (mounted: boolean) => void>()
 /** `start` calls it after `app:mounted` (`mounted`, which also runs the `enter` hooks) or after a first render that failed with no error page, so a throwing `app:mounted` hook cannot hold `isReady()`. */
 export function navigatorReady(navigator: Navigator, mounted = true): void {
   readiness.get(navigator)?.(mounted)
-}
-
-/** Runs `fn` in the next task, with no frame wait; a discrete event's priority does not follow it there. */
-function nextTask(fn: () => void): void {
-  if (typeof MessageChannel !== "function") return void setTimeout(fn, 0)
-  const { port1, port2 } = new MessageChannel()
-  port1.onmessage = () => {
-    port1.close()
-    fn()
-  }
-  port2.postMessage(null)
 }
 
 const clickTakers = new WeakMap<Navigator, (held?: MouseEvent) => boolean>()
@@ -1124,11 +1087,8 @@ export function createNavigator({
     heldData,
   } = payloadPart
   let destroyed = false
-  let clickCounter = 0
-  let clickPage = ""
   /** A click while the first page hydrates stays a document load until `start` hands the clicks over or the page settled. */
   let takingClicks = !hydrated
-  let errorValue = initialError
   /** The error page or a route boundary is on screen: nothing of it is kept, refreshed or repainted. */
   let errorPageRendered = initialBoundary
   let navigated = false
@@ -1139,7 +1099,6 @@ export function createNavigator({
   let shownDuringUpdate: HamurError | undefined
   /** The navigation (its id) or revalidation whose `restore` made the store hydrate; only it ends that hydration. */
   let hydratingFor: number | object | undefined
-  const errorListeners = new Set<() => void>()
   const appPathname = (url: URL): string => stripBase(url.pathname, baseURL) ?? url.pathname
   const {
     preloadRender,
@@ -1607,12 +1566,6 @@ export function createNavigator({
     entries.go(0)
   }
 
-  function setError(next: ErrorPageProps | undefined): void {
-    if (errorValue === next) return
-    errorValue = next
-    for (const listener of [...errorListeners]) listener()
-  }
-
   /**
    * An adapter may render inside `update`. `showError` there would paint the error page and then let the page that called it paint over it,
    * so it throws instead, as on the server, and the caller of `update` shows the error page once the render is aborted.
@@ -1652,146 +1605,93 @@ export function createNavigator({
     }
   }
 
-  /** Renders the error page at `url` without touching history; false when the app has no error page. */
-  function renderError(raw: unknown, url: URL): boolean {
-    const error = toPageError(raw)
-    void app.hooks?.callHook("page:error", error).catch((hookError) => logClient("error", hookError))
-    if (errorPage === undefined) return false
-    const route = matchedRouteName(table, url.pathname)
-    const props: ErrorPageProps = {
-      ...error.toJSON(),
-      url: appPathname(url),
-      ...(route === undefined ? {} : { route }),
-    }
-    syncHead(url, [], true)
-    pushErrorTitle(error)
-    ;(app.head as Partial<Head> | undefined)?.apply?.()
-    setError(props)
-    interception = undefined
-    currentRoute = withEntry(errorRoute(url))
-    const painted = runUpdate({
-      url,
-      route: currentRoute,
-      tree: errorTree(errorPage, error, props, errorStore.clear),
-      payload: {
-        ...payload,
-        handlerState: undefined,
-        route: "error",
-        data: {},
-        error: props,
-        serverRendered: false,
-        status: undefined,
-        prerendered: undefined,
-        boundary: undefined,
-      },
-      head: app.head,
-      app,
-      navigator,
-      baseURL: contextBase,
-      href: contextHref,
-      root,
-      setRootHTML,
-    })
-    if (painted) void Promise.resolve(painted).catch((paintError) => logClient("error", paintError))
-    rendered = `${url.pathname}${url.search}`
-    errorPageRendered = true
-    routeHooks(undefined)
-    return true
-  }
-
-  /** The committed navigation to `url` failed in the route at `failing`: its boundary renders in its place, below the routes above it. */
-  async function showBoundary(
-    url: URL,
-    route: ResolvedRoute,
-    match: TableMatch,
-    modules: PageModule[],
-    [layout, rootComponent, boundaries]: [ResolvedLayout | undefined, unknown, (Covering | undefined)[]],
-    failing: number,
-    raw: unknown,
-    data: Record<string, unknown>,
-    loadHeads: HeadInput[],
-    css: string[],
-    id: number,
-  ): Promise<void> {
-    const error = toPageError(raw)
-    void app.hooks?.callHook("page:error", error).catch((hookError) => logClient("error", hookError))
-    const props: ErrorPageProps = { ...error.toJSON(), url: appPathname(url), route: route.name }
-    const boundary = { id: failureId(match.chain, failing, error.status), error: props }
-    shownPayload = withoutFormState({
-      ...payload,
-      route: route.name,
-      data,
-      serverRendered: false,
-      status: error.status,
-      prerendered: undefined,
-      boundary,
-    })
-    const headChanged = syncHead(url, [...metaHeads(route), ...loadHeads], true, match.chain.at(-1)?.files)
-    shownDuringUpdate = undefined
-    rendered = `${url.pathname}${url.search}`
-    errorPageRendered = true
-    let painted: ReturnType<typeof adapter.update>
-    try {
-      painted = runUpdate({
-        url,
-        route,
-        tree: boundaryTree(match, modules, layout, rootComponent, boundaries, failing, props, errorStore.clear),
-        payload: shownPayload,
-        head: app.head,
-        app,
-        navigator,
-        baseURL: contextBase,
-        href: contextHref,
-        root,
-        setRootHTML,
-      })
-      if (shownDuringUpdate) throw shownDuringUpdate
-    } catch (paintError) {
-      shownDuringUpdate = undefined
-      return boundaryFailed(paintError, url)
-    }
-    if (painted) {
-      const mine = renders
-      const superseded = () => id !== counter || renders !== mine
-      try {
-        await painted
-      } catch (paintError) {
-        if (!superseded()) boundaryFailed(paintError, url)
-        return
-      }
-      if (superseded()) return
-    }
-    if (headChanged) (app.head as Partial<Head> | undefined)?.apply?.()
-    settleStyles(id, css)
-    setError(undefined)
-    dropErrorTitle()
-    routeHooks(undefined)
-  }
-
-  /** An error thrown while a boundary renders shows the app error page. */
-  function boundaryFailed(error: unknown, url: URL): void {
-    appError(error, "render")
-    logRenderFailure(error)
-    if (!showErrorPage(error, url)) loadDocument(url.href)
-  }
-
-  // Never a full load on the first URL of the document: it would reload forever.
-  function showErrorPage(raw: unknown, url: URL): boolean {
-    try {
-      return renderError(raw, url)
-    } catch (pageError) {
-      logClient("error", pageError)
-      if (navigated) loadDocument(url.href)
-      return true
-    }
-  }
-
-  function renderFailure(error: unknown, url: URL): void {
-    logRenderFailure(error)
-    if ((errorPageRendered || !showErrorPage(error, url)) && navigated) loadDocument(url.href)
-  }
-
   const appError = (error: unknown, source: AppErrorSource) => callAppError(app, toPageError(error), source)
+
+  const { setError, showBoundary, showErrorPage, renderFailure, errorStore } = createErrors({
+    app,
+    table,
+    payload,
+    root,
+    setRootHTML,
+    contextBase,
+    contextHref,
+    loadErrorPage,
+    initialError,
+    get navigator() {
+      return navigator
+    },
+    get renders() {
+      return renders
+    },
+    get counter() {
+      return counter
+    },
+    get navigated() {
+      return navigated
+    },
+    get updating() {
+      return updating
+    },
+    get resumePending() {
+      return resumePending
+    },
+    get errorPage() {
+      return errorPage
+    },
+    set errorPage(value) {
+      errorPage = value
+    },
+    get interception() {
+      return interception
+    },
+    set interception(value) {
+      interception = value
+    },
+    get currentRoute() {
+      return currentRoute
+    },
+    set currentRoute(value) {
+      currentRoute = value
+    },
+    get rendered() {
+      return rendered
+    },
+    set rendered(value) {
+      rendered = value
+    },
+    get errorPageRendered() {
+      return errorPageRendered
+    },
+    set errorPageRendered(value) {
+      errorPageRendered = value
+    },
+    get shownPayload() {
+      return shownPayload
+    },
+    set shownPayload(value) {
+      shownPayload = value
+    },
+    get shownDuringUpdate() {
+      return shownDuringUpdate
+    },
+    set shownDuringUpdate(value) {
+      shownDuringUpdate = value
+    },
+    appPathname,
+    syncHead,
+    pushErrorTitle,
+    dropErrorTitle,
+    withEntry,
+    withoutFormState,
+    runUpdate,
+    routeHooks,
+    settleStyles,
+    appError,
+    loadDocument,
+    pageURL,
+    checkedTarget,
+    go,
+  })
 
   /** The route manifest file of `pathname`'s first segment, read before the path is matched; `undefined` when there is none to read. */
   function discover(pathname: string): Promise<void> | undefined {
@@ -2859,129 +2759,49 @@ export function createNavigator({
   if (dom && (typeof dataOptions.refreshOnFocus === "number" || dataOptions.refreshOnReconnect))
     void withRefresh(async () => {}).catch((error) => logClient("error", error))
 
-  /**
-   * Whether a navigation to `to` needs nothing fetched, known now without awaiting: its route is discovered and not
-   * redirected, rewritten or loaded as a document, every module it imports is held, and its data is held. Any doubt is false.
-   */
-  function heldNavigation(to: URL, call?: unknown): boolean {
-    try {
-      if (to.origin !== origin || hasReroute || reloadsOnNavigate(app)) return false
-      const below = stripBase(to.pathname, baseURL)
-      if (below === undefined || (discovery && (discovery.routes !== routes || discovery.unread(below)))) return false
-      if (hasRedirectRule(below, paths) || ruleRewrite(below, "", paths) !== undefined) return false
-      const match = matchPath(to.pathname)
-      if (
-        !match ||
-        match.slots?.length ||
-        hasRedirectRule(match.path, paths) ||
-        match.chain.some((record) => record.islands || record.serverOnly) ||
-        interceptOf(match)
-      )
-        return false
-      const modules = heldModules(match.chain)
-      if (!modules) return false
-      const route = toResolvedRoute(to, match, modules)
-      if (route.meta.scripts === false || route.meta.serverOnly === true) return false
-      const layout = layoutName(route.meta, layouts)
-      const coverings = [
-        layout === undefined ? undefined : layouts[layout],
-        appRootOf(appRoot, route.meta),
-        ...match.chain.flatMap((record) => [record.error, record.notFound, record.template]),
-      ]
-      if (coverings.some((load) => load !== undefined && peekChunk(load) === undefined)) return false
-      if (Object.values(missingFeatures(route, call)).some(Boolean)) return false
-      const css = heldCss(match.chain, layout)
-      if (!css || css.some((url) => !(stylesheet(url) as HTMLLinkElement | undefined)?.sheet)) return false
-      const loaders = loaderChain(match.chain, route.meta)
-      if (loaders.some((record) => record.sharedLoader && peekChunk(record.sharedLoader) === undefined)) return false
-      return heldData(to, match, route, loaders)
-    } catch {
-      return false
-    }
-  }
-
-  const takeClick = (event: MouseEvent): boolean => {
-    const anchor = anchorOf(event)
-    if (!anchor) return false
-    clearTimeout(hoverTimers.get(anchor))
-    hoverTimers.delete(anchor)
-    const decision = decideIntercept(event, anchorLike(anchor), {
-      current: appLocation(),
-      baseURL,
-      paths,
-      matchPage,
-      hash: hashed,
-    })
-    if (!decision.intercept) return false
-    event.preventDefault()
-    let state = linkStateOf(anchor)
-    try {
-      checkedState(state)
-    } catch (error) {
-      logClient("error", error)
-      state = undefined
-    }
-    let mask: string | undefined
-    try {
-      const attribute = anchor.getAttribute("data-hamur-mask")
-      if (attribute !== null) mask = checkedTarget(attribute)
-    } catch (error) {
-      logClient("error", error)
-    }
-    const linkViewTransition = viewTransitionFromAttribute(linkOption(anchor, VIEW_TRANSITION_ATTRIBUTE))
-    const scrollValue = linkOption(anchor, "data-hamur-scroll")
-    const linkBefore = linkBeforeNavigateOf(anchor)
-    const options = {
-      replace: decision.replace,
-      type: "link" as const,
-      ...(scrollValue === "false" ? { scroll: false } : {}),
-      ...(linkBefore ? { linkBefore } : {}),
-      ...(linkFlag(anchor, "data-hamur-keepfocus") ? { keepFocus: true } : {}),
-      ...(state ? { state } : {}),
-      ...(linkViewTransition === undefined ? {} : { viewTransition: linkViewTransition }),
-      ...(mask === undefined ? {} : { mask, unmaskOnReload: anchor.getAttribute("data-hamur-unmask") !== "false" }),
-    }
-    const begin = () => {
-      if (!anchor.hasAttribute("data-hamur-trim")) return void go(decision.to, options, false)
-      const started = counter
-      void trimmedTarget(decision.to)
-        .catch(() => decision.to)
-        .then((to) => {
-          if (counter === started) void go(to, options, false)
-        })
-    }
-    const target = new URL(decision.to, pageURL().href)
-    const hashJump =
-      options.mask === undefined && pageOf(target.href) === pageOf(pageURL().href) && target.hash !== pageURL().hash
-    if (navigation?.repaint === false || typeof requestAnimationFrame !== "function" || hashJump) {
-      begin()
-      return true
-    }
-    const click = ++clickCounter
-    const page = pageOf(target.href)
-    clickPage = page
-    const abandon = () => {
-      if (destroyed || clickPage !== page) dropSharedPrefetches(page)
-    }
-    if (
-      options.mask === undefined &&
-      !anchor.hasAttribute("data-hamur-trim") &&
-      heldNavigation(new URL(decision.to, appLocation()), options.viewTransition)
-    ) {
-      const seen = navigations
-      nextTask(() => {
-        if (destroyed || click !== clickCounter) return abandon()
-        if (seen !== navigations) return dropSharedPrefetches(page)
-        begin()
-      })
-      return true
-    }
-    void new Promise<void>((resolve) => requestAnimationFrame(() => void setTimeout(resolve, 0))).then(() => {
-      if (destroyed || click !== clickCounter) return abandon()
-      begin()
-    })
-    return true
-  }
+  const { takeClick } = createClicks({
+    app,
+    origin,
+    baseURL,
+    hashed,
+    hasReroute,
+    discovery,
+    paths,
+    matchPage,
+    layouts,
+    appRoot,
+    navigation,
+    hoverTimers,
+    get routes() {
+      return routes
+    },
+    get counter() {
+      return counter
+    },
+    get navigations() {
+      return navigations
+    },
+    get destroyed() {
+      return destroyed
+    },
+    anchorOf,
+    appLocation,
+    pageURL,
+    pageOf,
+    checkedState,
+    checkedTarget,
+    go,
+    trimmedTarget,
+    dropSharedPrefetches,
+    matchPath,
+    interceptOf,
+    missingFeatures,
+    heldCss,
+    stylesheet,
+    loaderChain,
+    heldModules,
+    heldData,
+  })
   listen("click", (event) => {
     if (takingClicks) takeClick(event)
   })
@@ -3026,41 +2846,6 @@ export function createNavigator({
 
   watchLinks()
 
-  const errorStore: ErrorStore = {
-    get: () => errorValue,
-    subscribe(listener) {
-      errorListeners.add(listener)
-      return () => errorListeners.delete(listener)
-    },
-    show(error) {
-      if (updating) {
-        shownDuringUpdate = toPageError(error)
-        markShown(shownDuringUpdate)
-        throw shownDuringUpdate
-      }
-      if (!isReporting()) appError(error, "navigation")
-      const url = pageURL()
-      if (errorPage === undefined && resumePending && loadErrorPage) {
-        void loadErrorPage().then(
-          (page) => {
-            errorPage ??= (page as { default?: unknown } | undefined)?.default
-            if (!showErrorPage(error, url)) logClient("error", error)
-          },
-          (pageError: unknown) => logClient("error", pageError),
-        )
-        return
-      }
-      if (!showErrorPage(error, url)) logClient("error", error)
-    },
-    async clear(options = {}) {
-      const { redirect } = options
-      await (redirect
-        ? go(checkedTarget(redirect), {}, false)
-        : go(pageURL().href, { replace: true, scroll: false }, false))
-      if (errorValue === undefined)
-        await app.hooks?.callHook("app:error:cleared", options).catch((error) => logClient("error", error))
-    },
-  }
   app.error = errorStore
   setRenderFailureHandler(app, (error) => renderFailure(error, pageURL()))
 

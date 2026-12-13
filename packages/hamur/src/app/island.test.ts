@@ -66,7 +66,7 @@ test("an island renders as its own root with the props the browser parses, under
   expect(calls[0]!.props.when).toBeInstanceOf(Date)
   await second.html
   expect(renderedIslands(app)).toEqual({
-    keys: ["islands/Counter", "island-directives/visible"],
+    keys: ["islands/Counter", "island-libraries/react", "island-directives/visible"],
     lazy: [],
     head: ['<link rel="stylesheet" href="/x.css">'],
   })
@@ -134,6 +134,7 @@ test("an island under a directive is lazy and names its directive module; load a
   expect(renderedIslands(app)).toMatchObject({
     keys: [
       "islands/Counter",
+      "island-libraries/react",
       "island-directives/media",
       "islands/Other",
       "island-directives/idle",
@@ -153,7 +154,7 @@ test("an island under a directive is lazy and names its directive module; load a
   })
   expect(island.html).toBeUndefined()
   expect(only.calls).toEqual([])
-  expect(renderedIslands(only.app)).toMatchObject({ keys: ["islands/Counter"], lazy: [] })
+  expect(renderedIslands(only.app)).toMatchObject({ keys: ["islands/Counter", "island-libraries/react"], lazy: [] })
 })
 
 test("each directive writes its on attribute, and never, an unknown name and a bad value throw", () => {
@@ -260,8 +261,8 @@ test("a module's directive is taken as a name or as the one key of an object, it
   expect(parse(given.attributes.on!.slice("hover:".length))).toEqual({ delay: 200, since: new Date(0) })
   expect(bare.attributes.on).toBe("hover")
   expect(renderedIslands(app)).toMatchObject({
-    keys: ["islands/Counter", "island-directives/hover", "islands/Other"],
-    lazy: ["islands/Counter", "islands/Other"],
+    keys: ["islands/Counter", "island-libraries/react", "island-directives/hover", "islands/Other"],
+    lazy: ["islands/Counter", "island-libraries/react", "islands/Other"],
   })
   expect(() => renderIsland(app, ":r3:", Counter, {}, "swipe" as "load")).toThrow(
     diagnostic("HAMUR_E3031", 'Island Counter has on="swipe", which no module adds'),
@@ -369,11 +370,25 @@ test("an island marked with its library's server entry renders through it, and i
   const own = renderIsland(app, "b", Own, {})
   expect(await like.html).toBe("<i>svelte</i>")
   expect(renderedIslands(app)).toEqual({
-    keys: ["islands/Like", "island-libraries/svelte", "island-directives/visible", "islands/Own"],
+    keys: [
+      "islands/Like",
+      "island-libraries/svelte",
+      "island-directives/visible",
+      "islands/Own",
+      "island-libraries/html",
+    ],
     lazy: ["islands/Like", "island-libraries/svelte"],
     head: [],
   })
   expect(own.attributes.library).toBe("html")
+})
+
+test("an island page whose islands are all of another library names no chunk of the page's own library", () => {
+  const { app } = islandPage()
+  function Hello() {}
+  markIsland(Hello, "islands/html/Hello", "html", { renderComponent: async () => ({ html: "<p>html island</p>" }) })
+  renderIsland(app, "a", Hello, {})
+  expect(renderedIslands(app)).toMatchObject({ keys: ["islands/html/Hello", "island-libraries/html"], lazy: [] })
 })
 
 test("the library chunk of an island that waits for a directive waits too, unless another island of the library loads at once", () => {
