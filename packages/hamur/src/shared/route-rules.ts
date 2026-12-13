@@ -3,7 +3,7 @@ import { createError } from "../app/error.ts"
 import type { ConfigInput, ROUTE_RULE_KEYS } from "../config/schema.ts"
 import type { HamurModuleRouteRules } from "../config/types.ts"
 import { merge } from "./merge.ts"
-import { holdsNoindex } from "./robots.ts"
+import { NOINDEX } from "./robots.ts"
 import { rewriteQuery } from "./rewrite-query.ts"
 import { routeOfFile, staticCandidates } from "./static.ts"
 import { assertWildcardHost, redirectTarget, rewriteTarget } from "./url.ts"
@@ -957,7 +957,7 @@ export function ruleNoindex(rule: RouteRule): boolean {
   return (
     rule.noindex === true ||
     Object.entries(rule.headers ?? {}).some(
-      ([name, value]) => name.toLowerCase() === "x-robots-tag" && typeof value === "string" && holdsNoindex(value),
+      ([name, value]) => name.toLowerCase() === "x-robots-tag" && typeof value === "string" && NOINDEX.test(value),
     )
   )
 }

@@ -1189,7 +1189,7 @@ async function startApp(
       }
     }
     setFilesHead(app.head, match.chain.at(-1)?.files)
-    setHeadNoindex(app.head, match.rule?.noindex === true)
+    setHeadNoindex(match.rule?.noindex === true)
     const heads = metaHeads(route)
     if (loaderRecords().some((record) => record.hasLoader && record.sharedLoader)) {
       heads.push(

@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import type { RenderContext } from "../adapter/types.ts"
 import type { RouteRuleTable } from "../shared/route-rules.ts"
 import { invalidateRouteCache } from "../server/cache.ts"
+import type { HeadInput } from "../app/head.ts"
 import type { LazyRoute } from "../app/routes.ts"
 import { createAppHandler } from "./handler.ts"
 
@@ -24,7 +25,7 @@ afterEach(() => {
   for (const server of servers.splice(0)) server.stop(true)
 })
 
-function setup(routeRules: RouteRuleTable, options: { ssr?: boolean; baseURL?: string } = {}) {
+function setup(routeRules: RouteRuleTable, options: { ssr?: boolean; baseURL?: string; head?: HeadInput } = {}) {
   const renders: RenderContext[] = []
   let count = 0
   const handler = createAppHandler({

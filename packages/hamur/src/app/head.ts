@@ -7,7 +7,7 @@ import {
   type TrustedScriptURL,
 } from "./trusted.ts"
 import { logClient } from "./client-log.ts"
-import { holdsNoindex } from "../shared/robots.ts"
+import { NOINDEX } from "../shared/robots.ts"
 import type { SiteConfig } from "../shared/site.ts"
 import {
   escapeHtml,
@@ -599,6 +599,8 @@ function elementSignature(el: HeadElement): string {
   return signatureOf(tag, attrs, tag === "meta" || tag === "link" || tag === "base" ? "" : (el.textContent ?? ""))
 }
 
+const LINK_REL = /(^|\s)(canonical|alternate)(\s|$)/i
+
 const ABSOLUTE_PROPERTIES = new Set([
   "og:image",
   "og:image:url",
@@ -631,11 +633,7 @@ function siteRules(tags: HeadTag[], site: SiteConfig | undefined, baseURL: strin
               const content = absolute(t.attrs.content)
               return content === t.attrs.content ? t : { ...t, attrs: { ...t.attrs, content } }
             }
-          } else if (
-            t.tag === "link" &&
-            typeof t.attrs.rel === "string" &&
-            /(^|\s)(canonical|alternate)(\s|$)/i.test(t.attrs.rel)
-          ) {
+          } else if (t.tag === "link" && typeof t.attrs.rel === "string" && LINK_REL.test(t.attrs.rel)) {
             const href = absolute(t.attrs.href)
             return href === t.attrs.href ? t : { ...t, attrs: { ...t.attrs, href } }
           }
@@ -650,28 +648,24 @@ function siteRules(tags: HeadTag[], site: SiteConfig | undefined, baseURL: strin
   return [...out, card]
 }
 
-const ROBOTS_NAMES = new Set(["robots", "googlebot"])
+let screenNoindex = false
+
+/** Client: whether the route rule of the screen says `noindex`; true when the head changed. */
+export function setHeadNoindex(noindex: boolean): boolean {
+  const changed = screenNoindex !== noindex
+  screenNoindex = noindex
+  return changed
+}
 
 /** On a noindex page a `link rel="alternate"` with `hreflang` and every `og:locale:alternate` go; the canonical, `og:locale`, `lang` and `dir` stay. */
-function noindexRule(tags: HeadTag[], site: SiteConfig | undefined, noindex: boolean): HeadTag[] {
-  const robots = (t: HeadTag) =>
-    t.tag === "meta" &&
-    typeof t.attrs.name === "string" &&
-    ROBOTS_NAMES.has(t.attrs.name.toLowerCase()) &&
-    typeof t.attrs.content === "string" &&
-    holdsNoindex(t.attrs.content)
-  if (!noindex && site?.indexable !== false && !tags.some(robots)) return tags
-  return tags.filter(
-    (t) =>
-      !(
-        t.tag === "link" &&
-        typeof t.attrs.rel === "string" &&
-        t.attrs.rel.toLowerCase().split(/\s+/).includes("alternate") &&
-        t.attrs.hreflang !== undefined &&
-        t.attrs.hreflang !== null &&
-        t.attrs.hreflang !== false
-      ) && !(t.tag === "meta" && t.attrs.property === "og:locale:alternate"),
-  )
+function noindexRule(tags: HeadTag[], off: boolean): HeadTag[] {
+  return off ||
+    tags.some((t) => /^(robots|googlebot)$/i.test(t.attrs.name as string) && NOINDEX.test(t.attrs.content as string))
+    ? tags.filter(
+        (t) =>
+          !(LINK_REL.test(t.attrs.rel as string) && t.attrs.hreflang) && t.attrs.property !== "og:locale:alternate",
+      )
+    : tags
 }
 
 const fixed = new WeakSet<HeadInput>()
@@ -806,26 +800,22 @@ interface AppliedState {
 
 const rescans = new WeakMap<Head, () => void>()
 
-const noindexSetters = new WeakMap<Head, (noindex: boolean) => boolean>()
-
-/** Client: whether the screen's route rule says `noindex`; true when the document needs `apply()`. */
-export function setHeadNoindex(head: Partial<Head> | undefined, noindex: boolean): boolean {
-  return head ? (noindexSetters.get(head as Head)?.(noindex) ?? false) : false
-}
-
 export function createHead({
   document,
   nonce,
   subresource,
   site,
   baseURL = "/",
-  noindex: ruleNoindex = false,
+  noindex = false,
 }: CreateHeadOptions = {}): Head {
   const entries: Array<{ input: HeadInput; rank: number; server: boolean }> = []
   const inputs = () => entries.map((entry) => entry.input)
   const clientInputs = () => entries.flatMap((entry) => (entry.server ? [] : [entry.input]))
   const resolved = (all: HeadInput[], server?: readonly boolean[]) =>
-    noindexRule(siteRules(paramTags(resolveTags(all, server), paramsOf(all, site)), site, baseURL), site, ruleNoindex)
+    noindexRule(
+      siteRules(paramTags(resolveTags(all, server), paramsOf(all, site)), site, baseURL),
+      noindex || screenNoindex || site?.indexable === false,
+    )
 
   let originalTitle: string | undefined
   let documentNonce: string | undefined
@@ -1064,11 +1054,6 @@ export function createHead({
     },
   }
   rescans.set(head, () => (last = undefined))
-  noindexSetters.set(head, (noindex) => {
-    if (noindex === ruleNoindex) return false
-    ruleNoindex = noindex
-    return true
-  })
   return head
 }
 
@@ -1078,17 +1063,15 @@ export function createHead({
  */
 export function holdApply(head: Head): { head: Head; release(): void } {
   let asked: boolean | undefined = false
-  const held: Head = {
-    push: (input, options) => head.push(input, options),
-    render: () => head.render(),
-    apply() {
-      if (asked === undefined) head.apply()
-      else asked = true
-    },
-  }
-  noindexSetters.set(held, (noindex) => noindexSetters.get(head)?.(noindex) ?? false)
   return {
-    head: held,
+    head: {
+      push: (input, options) => head.push(input, options),
+      render: () => head.render(),
+      apply() {
+        if (asked === undefined) head.apply()
+        else asked = true
+      },
+    },
     release() {
       const pending = asked
       asked = undefined

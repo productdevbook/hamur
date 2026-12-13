@@ -322,7 +322,7 @@ export function createAssets(context: AssetsContext) {
         search: url.search,
         error,
       })
-    const noindexed = setHeadNoindex(app.head as Partial<Head> | undefined, appRule(appPathname(url)).noindex === true)
+    const noindexed = setHeadNoindex(appRule(appPathname(url)).noindex === true)
     return routed || filed || site || noindexed
   }
 

@@ -2468,7 +2468,7 @@ describe("the noindex alternates rule", () => {
     expect(alternateMetas()).toBe(1)
   })
 
-  test("setHeadNoindex flips the route rule for apply(), also through holdApply", () => {
+  test("setHeadNoindex flips the screen's route rule for apply(), also through holdApply", () => {
     const doc = fakeDocument()
     const held = holdApply(createHead({ document: doc }))
     held.release()
@@ -2476,13 +2476,15 @@ describe("the noindex alternates rule", () => {
     const hreflangs = () => doc.head.children.filter((el) => el.attrs.has("hreflang")).length
     held.head.apply()
     expect(hreflangs()).toBe(2)
-    expect(setHeadNoindex(held.head, true)).toBe(true)
-    expect(setHeadNoindex(held.head, true)).toBe(false)
-    held.head.apply()
-    expect(hreflangs()).toBe(0)
-    expect(setHeadNoindex(held.head, false)).toBe(true)
+    try {
+      expect(setHeadNoindex(true)).toBe(true)
+      expect(setHeadNoindex(true)).toBe(false)
+      held.head.apply()
+      expect(hreflangs()).toBe(0)
+    } finally {
+      expect(setHeadNoindex(false)).toBe(true)
+    }
     held.head.apply()
     expect(hreflangs()).toBe(2)
-    expect(setHeadNoindex(undefined, true)).toBe(false)
   })
 })
