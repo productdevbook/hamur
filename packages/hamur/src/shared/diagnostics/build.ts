@@ -2433,4 +2433,77 @@ export const DIAGNOSTICS = {
       "The app has `app/sw.ts` or `serviceWorker.generate`, `serviceWorker.register` is not `false`, and `app.scripts` is `false`. Hamur registers the worker with a script on the page, and no page ships one.",
     fix: "Set `serviceWorker.register: false` and register the worker from your own script or markup, or remove `app/sw.ts` or `serviceWorker.generate`.",
   },
+  HAMUR_E1367: {
+    title: "An import names a file the build replaces without its full path",
+    message:
+      "{label} is {kind}, which the build replaces only where the import's last segment names its file, and {specifier} does not; import it by its path: {chain}",
+    cause:
+      "A file imports a server-only file the build swaps for a stub on the client, and the import's last segment is not the file's own name, so the build cannot tell which file it replaces.",
+    fix: "Import the file by its path, with its own name as the last segment.",
+  },
+  HAMUR_E1368: {
+    title: "Code outside Hamur imports an internal entry",
+    message: "{label} is internal to Hamur and cannot be imported outside the hamur and @hamur/* packages: {chain}",
+    cause: "An app file imports an entry that Hamur keeps for its own packages.",
+    fix: "Import the public entry of `hamur` or of the module instead.",
+  },
+  HAMUR_E1369: {
+    title: "An import is refused by an importProtection list",
+    message: "{label} is refused by {rule} and cannot be imported from {target} code: {chain}",
+    cause:
+      "A module on the importProtection list of this side is imported by code that the build compiles for it. The message names the list and the chain of importers.",
+    fix: "Import it only from the other side's code, or remove it from the list.",
+  },
+  HAMUR_E1370: {
+    title: "Server code is imported from client code, or the reverse",
+    message: "{label} is {only}-only ({reason}) and cannot be imported from {from}: {chain}{hint}",
+    cause:
+      "A file or module that only runs on one side (under `server/`, named `.server`, or listed by the import guard) is imported by code of the other side. The message names the chain of importers.",
+    fix: 'Move the import to code of the right side, reach a server handler through "#server", or move shared code to a file both sides may import.',
+  },
+  HAMUR_E1371: {
+    title: "Client code imports the private env module",
+    message: "{module} is server-only; read a public variable from {public}",
+    cause: "A file compiled for the browser imports the private env module, whatever `importProtection` lists.",
+    fix: "Read the variable from the public env module, or move the code to the server.",
+  },
+  HAMUR_E1372: {
+    title: "A client-only component exports more than its default",
+    message: "{file} exports {names}; a client-only component exports only its default",
+    cause:
+      "A component file under `app/components/` marked client-only has a named export, which the server build cannot replace with a placeholder.",
+    fix: "Export only the default component, and move the other exports to another file.",
+  },
+  HAMUR_E1373: {
+    title: "The service worker module is imported outside the service worker",
+    message: "{module} can be imported only by the service worker (app/sw.ts and app/sw/); {importer} imports it",
+    cause: "A file other than `app/sw.ts` or a file under `app/sw/` imports the service worker module.",
+    fix: "Import it from the service worker, or pass the value to the page another way.",
+  },
+  HAMUR_E1374: {
+    title: "Client code imports a server template",
+    message: "{path} is a server template; import it from server code only ({importer})",
+    cause: "A file compiled for the browser imports a server template, whose output only the server renders.",
+    fix: "Import the template from server code.",
+  },
+  HAMUR_E1375: {
+    title: "#server is imported and the door file is missing",
+    message: "#server needs {door}: create it and export the handlers the client may call",
+    cause: "A file imports `#server` and the folder's door file does not exist.",
+    fix: "Create the door file and export the handlers the client may call.",
+  },
+  HAMUR_E1376: {
+    title: "A #server/ specifier names no door",
+    message: "{path} is not a door; import it by a relative path",
+    cause: "Server code imports a `#server/…` specifier that no door provides.",
+    fix: "Import the file by a relative path.",
+  },
+  HAMUR_E1377: {
+    title: "A middleware file client code imports holds server code",
+    message:
+      "a function middleware file that client code imports may hold only imports and `export const <name> = defineMiddleware({{ server, client }})`; move server code into server/utils",
+    cause:
+      "A function middleware file that client code imports has a statement other than imports and `defineMiddleware` exports, which would ship server code to the browser.",
+    fix: "Move the server code into `server/utils` and import it from the middleware file.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

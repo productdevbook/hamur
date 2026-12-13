@@ -637,6 +637,17 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1364](/errors/HAMUR_E1364) | A module's route rule key is not a camelCase name |  |
 | [HAMUR_E1365](/errors/HAMUR_E1365) | A row of a module's routeRuleKeys is not an object |  |
 | [HAMUR_E1366](/errors/HAMUR_E1366) | A service worker is built but no page registers it |  |
+| [HAMUR_E1367](/errors/HAMUR_E1367) | An import names a file the build replaces without its full path |  |
+| [HAMUR_E1368](/errors/HAMUR_E1368) | Code outside Hamur imports an internal entry |  |
+| [HAMUR_E1369](/errors/HAMUR_E1369) | An import is refused by an importProtection list |  |
+| [HAMUR_E1370](/errors/HAMUR_E1370) | Server code is imported from client code, or the reverse |  |
+| [HAMUR_E1371](/errors/HAMUR_E1371) | Client code imports the private env module |  |
+| [HAMUR_E1372](/errors/HAMUR_E1372) | A client-only component exports more than its default |  |
+| [HAMUR_E1373](/errors/HAMUR_E1373) | The service worker module is imported outside the service worker |  |
+| [HAMUR_E1374](/errors/HAMUR_E1374) | Client code imports a server template |  |
+| [HAMUR_E1375](/errors/HAMUR_E1375) | #server is imported and the door file is missing |  |
+| [HAMUR_E1376](/errors/HAMUR_E1376) | A #server/ specifier names no door |  |
+| [HAMUR_E1377](/errors/HAMUR_E1377) | A middleware file client code imports holds server code |  |
 
 ## Server (2001 – 2999)
 

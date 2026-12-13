@@ -93,6 +93,10 @@ describe("client-only components", () => {
     expect(
       String((failed as { message?: string } | undefined)?.message ?? failed) +
         JSON.stringify((failed as { errors?: unknown } | undefined)?.errors ?? []),
+    ).toContain("HAMUR_E1372")
+    expect(
+      String((failed as { message?: string } | undefined)?.message ?? failed) +
+        JSON.stringify((failed as { errors?: unknown } | undefined)?.errors ?? []),
     ).toContain('exports "helper"; a client-only component exports only its default')
   })
 

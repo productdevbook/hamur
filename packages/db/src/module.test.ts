@@ -480,7 +480,7 @@ test(
       "app/pages/index.ts": `import { useDatabase } from "@hamur/db/server";\nexport default () => String(useDatabase);\n`,
     })
     expect(await buildError(app)).toContain(
-      "app/pages/index.ts:1:29: @hamur/db/server is refused by importProtection.client.deny and cannot be imported from client code",
+      "app/pages/index.ts:1:29: HAMUR_E1369 @hamur/db/server is refused by importProtection.client.deny and cannot be imported from client code",
     )
   },
   TIMEOUT,

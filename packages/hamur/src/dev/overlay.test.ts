@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { createError } from "../app/error.ts"
+import { ImportGuardError } from "../build/import-guard.ts"
 import { withChain, type ChainStep } from "../build/transform-chain.ts"
 import { overlayMarkup } from "../runtime/overlay.ts"
 import { DiagnosticError } from "../shared/diagnostics/index.ts"
@@ -400,4 +401,13 @@ test("the server overlay takes the code of the thrown value or of its cause", as
       .code,
   ).toBe("HAMUR_E0001")
   expect((await serverOverlayInfo(createError({ status: 500, cause: new Error("plain") }))).code).toBeUndefined()
+})
+
+test("the overlay shows the code of an import guard refusal", async () => {
+  const error = new ImportGuardError("HAMUR_E1370", "server/utils/db.ts is server-only (server/)", {
+    at: "app/pages/index.ts:1:20",
+  })
+  const info = await serverOverlayInfo(createError({ status: 500, cause: error }))
+  expect(info.code).toBe("HAMUR_E1370")
+  expect(info.message).toContain("HAMUR_E1370 server/utils/db.ts is server-only")
 })

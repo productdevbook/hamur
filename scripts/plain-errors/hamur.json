@@ -309,48 +309,6 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/build/import-guard.ts": [
-    {
-      "message": "message",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "position ? formatPosition(rootDir, message, { file: found.importer, ...position }) : `${shownPath(rootDir, found.importer ?? \"\")}: ${message}`.replace(/^: /, \"\")",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "formatPosition(rootDir, message, { file: importer, ...position })",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "importer ? `${shownPath(rootDir, importer)}: ${message}` : message",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shownPath(rootDir, entry.file)} exports ${named.map((name) => JSON.stringify(name)).join(\", \")}; a client-only component exports only its default`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${SERVICE_WORKER_MODULE} can be imported only by the service worker (app/sw.ts and app/sw/); ${shownPath(rootDir, real)} imports it`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${path} is a server template; import it from server code only (${real ? shownPath(rootDir, real) : (importer ?? \"the build entry\")})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`#server needs ${door.shown}: create it and export the handlers the client may call`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${real ? `${shownPath(rootDir, real)}: ` : \"\"}${path} is not a door; import it by a relative path`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shownPath(rootDir, file)}:${line}: a function middleware file that client code imports may hold only imports and \\`export const <name> = defineMiddleware({ server, client })\\`; move server code into server/utils`",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/build/imports.ts": [
     {
       "message": "`${from}: remove the ~ from \"${path}\"`",
