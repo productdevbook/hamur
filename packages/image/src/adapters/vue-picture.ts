@@ -2,6 +2,7 @@ import { defineComponent, h, onMounted, ref, shallowRef, type PropType } from "v
 import type { ImageMeta } from "hamur"
 import type { ImageFit, ImageFormat, ImageModifiers, HamurImagePreset, HamurImageProvider } from "../types.ts"
 import { useHead } from "@hamur/adapter-vue"
+import type { SizesInput } from "../runtime/sizes.ts"
 import { applyPlaceholder, createImgEvents, type ImgPixels } from "../runtime/img.ts"
 import { picturePreloadLink, type PictureAttributes } from "../runtime/picture.ts"
 
@@ -14,7 +15,7 @@ export function createPicture(attributes: PictureAttributes) {
       alt: { type: String },
       width: { type: [Number, String] as PropType<ImgPixels> },
       height: { type: [Number, String] as PropType<ImgPixels> },
-      sizes: { type: String },
+      sizes: { type: [String, Object] as PropType<SizesInput> },
       densities: { type: Array as PropType<number[]> },
       format: { type: [String, Array] as PropType<ImageFormat | ImageFormat[]> },
       legacyFormat: { type: String as PropType<ImageFormat> },

@@ -1,4 +1,4 @@
-import { localPath, REMOTE } from "../runtime/source.ts"
+import { IMAGE_ROUTE, localPath, REMOTE } from "../runtime/source.ts"
 import type { ImageFormat, ImageProvider, ImageSources } from "../types.ts"
 
 const SOURCE_FORMATS = new Map<string, ImageFormat>([
@@ -27,8 +27,8 @@ function integer(key: string, value: number, max: number): string {
   return `${key}_${value}`
 }
 
-/** The built-in `hamur` provider; `sources` is `#hamur/image/sources`. */
-export function createHamurProvider(sources: ImageSources): ImageProvider {
+/** The built-in `hamur` provider; `sources` is `#hamur/image/sources`, `route` the endpoint's path below `baseURL`. */
+export function createHamurProvider(sources: ImageSources, route = IMAGE_ROUTE): ImageProvider {
   return {
     formats: ["jpeg", "png", "webp"],
     negotiates: false,
@@ -51,7 +51,7 @@ export function createHamurProvider(sources: ImageSources): ImageProvider {
           throw new Error(`image: the local source "/${path}" starts with a reserved segment`)
         own = extensionOf(path)
         source = path
-        if (!path.startsWith("_hamur/")) v = sources[`/${path}`]?.[3]
+        if (!path.startsWith("_hamur/") && !path.startsWith(route)) v = sources[`/${path}`]?.[3]
       }
       const sourceFormat = SOURCE_FORMATS.get(own)
       if (sourceFormat === undefined) return src
@@ -75,7 +75,7 @@ export function createHamurProvider(sources: ImageSources): ImageProvider {
       }
       if (v !== undefined) parts.push(`v_${v}`)
       if (m.width !== undefined) parts.push(integer("w", m.width, MAX_SIZE))
-      return `${baseURL}_hamur/image/${parts.length ? parts.join(",") : "_"}/${source}.${extension}${query}`
+      return `${baseURL}${route}${parts.length ? parts.join(",") : "_"}/${source}.${extension}${query}`
     },
   }
 }

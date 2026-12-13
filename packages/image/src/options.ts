@@ -1,6 +1,6 @@
 import { resolve } from "node:path"
 import { checkDomain } from "./domains.ts"
-import { planSizes } from "./runtime/sizes.ts"
+import { planSizes, type SizesInput } from "./runtime/sizes.ts"
 import type {
   ImageFit,
   ImageFormat,
@@ -39,6 +39,8 @@ export const DEFAULT_DENSITIES: number[] = [1, 2]
 export const SMALL_WIDTHS: number[] = [64, 128, 256, 384]
 export const DEFAULT_MAX_PIXELS = 50_000_000
 export const DEFAULT_MAX_BYTES = 26_214_400
+export const DEFAULT_ENDPOINT_PATH = "/_hamur/image/"
+export const DEFAULT_MAX_AGE = 3600
 
 const FORMATS: readonly ImageFormat[] = ["avif", "webp", "jpeg", "png"]
 const FITS: readonly ImageFit[] = ["cover", "contain", "fill", "inside", "outside"]
@@ -58,10 +60,12 @@ const TOP_KEYS = [
   "maxBytes",
   "prerender",
   "sources",
+  "endpoint",
 ]
 const SECRET_OPTIONS = ["key", "secret", "salt"]
 const MAX_WIDTH = 16384
 const SCREEN_NAME = /^[a-z0-9]+$/i
+const HEX_COLOR = /^#?(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
 
 export interface ResolveEnvironment {
   rootDir: string
@@ -114,6 +118,10 @@ function checkModifiers(at: string, value: unknown): ImageModifiers {
   for (const key of ["flip", "flop"])
     if (value[key] !== undefined && typeof value[key] !== "boolean")
       fail(`${at}.${key} must be true or false (got ${shown(value[key])})`)
+  if (value.background !== undefined && !(typeof value.background === "string" && HEX_COLOR.test(value.background)))
+    fail(`${at}.background must be a hex colour such as "#ffffff" (got ${shown(value.background)})`)
+  if (value.blur !== undefined && !(typeof value.blur === "number" && Number.isFinite(value.blur) && value.blur > 0))
+    fail(`${at}.blur must be a positive number (got ${shown(value.blur)})`)
   return value as ImageModifiers
 }
 
@@ -253,9 +261,10 @@ function resolvePresets(
     const modifiers = checkModifiers(`${at}.modifiers`, entry.modifiers ?? {})
     const sizes = entry.sizes
     if (sizes !== undefined) {
-      if (typeof sizes !== "string") fail(`${at}.sizes must be a string (got ${shown(sizes)})`)
+      if (typeof sizes !== "string" && !isObject(sizes))
+        fail(`${at}.sizes must be a string or an object (got ${shown(sizes)})`)
       try {
-        planSizes(sizes, screens)
+        planSizes(sizes as SizesInput, screens)
       } catch (error) {
         fail(`${at}.${(error as Error).message.replace(/^image: /, "")}`)
       }
@@ -263,7 +272,7 @@ function resolvePresets(
     presets[name] = {
       ...(provider === undefined ? {} : { provider: provider as string }),
       modifiers,
-      ...(sizes === undefined ? {} : { sizes: sizes as string }),
+      ...(sizes === undefined ? {} : { sizes: sizes as SizesInput }),
       ...(entry.densities === undefined ? {} : { densities: resolveDensities(entry.densities, `${at}.densities`) }),
     }
   }
@@ -287,6 +296,21 @@ function resolveSources(input: unknown): ResolvedImageOptions["sources"] {
   if (prefix.startsWith("/_hamur/"))
     fail(`image.sources.blob.prefix ${shown(prefix)} is below /_hamur/, where Hamur serves its own files`)
   return { blob: { prefix } }
+}
+
+function resolveEndpoint(input: unknown): ResolvedImageOptions["endpoint"] {
+  if (input === undefined) return { path: DEFAULT_ENDPOINT_PATH, maxAge: DEFAULT_MAX_AGE }
+  if (!isObject(input)) return fail(`image.endpoint must be an object (got ${shown(input)})`)
+  onlyKeys("image.endpoint", input, ["path", "maxAge"])
+  const path = input.path ?? DEFAULT_ENDPOINT_PATH
+  if (!(typeof path === "string" && /^\/(?:[A-Za-z0-9._~-]+\/)+$/.test(path)))
+    fail(`image.endpoint.path ${shown(path)} must start and end with "/" and hold only path segments`)
+  if (path !== DEFAULT_ENDPOINT_PATH && path.startsWith("/_hamur/"))
+    fail(`image.endpoint.path ${shown(path)} is below /_hamur/, where Hamur serves its own files`)
+  const maxAge = input.maxAge ?? DEFAULT_MAX_AGE
+  if (!(typeof maxAge === "number" && Number.isInteger(maxAge) && maxAge >= 0))
+    fail(`image.endpoint.maxAge must be a whole number of seconds (got ${shown(maxAge)})`)
+  return { path: path as string, maxAge: maxAge as number }
 }
 
 /** The `image` key checked, with the defaults; every load error names the key. */
@@ -329,6 +353,7 @@ export function resolveOptions(input: unknown, env: ResolveEnvironment): Resolve
       fail(`image.prerender[${i}] ${shown(path)} must start with "/"`)
   })
   const sources = resolveSources(image.sources)
+  const endpoint = resolveEndpoint(image.endpoint)
   return {
     provider,
     providers,
@@ -345,5 +370,6 @@ export function resolveOptions(input: unknown, env: ResolveEnvironment): Resolve
     maxBytes,
     prerender: [...(prerender as string[])],
     sources,
+    endpoint,
   }
 }

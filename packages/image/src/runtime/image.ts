@@ -3,7 +3,9 @@ import { compileDomain, matchesDomain } from "../domains.ts"
 import type {
   ImageFormat,
   ImageModifiers,
+  ImageModifiersOf,
   ImageProvider,
+  ImageProviderChoice,
   ImageRuntimeOptions,
   ImageSizes,
   ImageSources,
@@ -11,23 +13,27 @@ import type {
   HamurImageProvider,
 } from "../types.ts"
 import { localPath, REMOTE } from "./source.ts"
-import { planSizes } from "./sizes.ts"
+import { planSizes, type SizesInput } from "./sizes.ts"
 
 export interface ImageCallOptions {
   provider?: HamurImageProvider
   preset?: HamurImagePreset
 }
 
-export interface GetSizesOptions extends ImageCallOptions {
-  sizes?: string
+export type GetSizesOptions = {
+  preset?: HamurImagePreset
+  sizes?: SizesInput
   width?: number
   height?: number
   densities?: number[]
-  modifiers?: ImageModifiers
-}
+} & ImageProviderChoice
 
 export interface ImageApi {
-  getImage(src: string | ImageMeta, modifiers?: ImageModifiers, options?: ImageCallOptions): { url: string }
+  getImage<P extends HamurImageProvider = HamurImageProvider>(
+    src: string | ImageMeta,
+    modifiers?: ImageModifiersOf<P>,
+    options?: ImageCallOptions & { provider?: P },
+  ): { url: string }
   getSizes(src: string | ImageMeta, options: GetSizesOptions): ImageSizes
   getMeta(src: string | ImageMeta): ImageMeta | undefined
 }
@@ -50,7 +56,7 @@ interface Resolved {
   /** An animated source, a remote host `image.domains` does not allow, or a blob source where none is read: the URL is the source's own. */
   untransformed: boolean
   base: ImageModifiers
-  sizes?: string
+  sizes?: SizesInput
   densities?: number[]
 }
 

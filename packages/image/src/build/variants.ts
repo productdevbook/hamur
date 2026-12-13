@@ -8,6 +8,7 @@ import { normalizedBase, readSources } from "./runtime.ts"
 import { DiagnosticError, diagnostic } from "hamur/kit"
 import { accessRuleOf, hasPlatformFiles } from "hamur/server/internal"
 import { isRefusal, parseImagePath } from "../server/parse.ts"
+import { IMAGE_ROUTE } from "../runtime/source.ts"
 
 const ATTRIBUTE = /\s(src|srcset|imagesrcset|href|style)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi
 const STYLE_URL = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)/gi
@@ -22,9 +23,9 @@ const decode = (value: string): string =>
     named ? NAMED[named.toLowerCase()]! : String.fromCodePoint(Number.parseInt(decimal ?? hex!, decimal ? 10 : 16)),
   )
 
-/** The `<baseURL>_hamur/image/` URLs of `src`, `srcset`, `imagesrcset`, `href` and `url(…)` in `style`, entities decoded, as path and query. */
-export function collectImageUrls(html: string, baseURL: string): string[] {
-  const prefix = `${baseURL}_hamur/image/`
+/** The `<baseURL><route>` URLs of `src`, `srcset`, `imagesrcset`, `href` and `url(…)` in `style`, entities decoded, as path and query. */
+export function collectImageUrls(html: string, baseURL: string, route = IMAGE_ROUTE): string[] {
+  const prefix = `${baseURL}${route}`
   const found = new Set<string>()
   const add = (candidate: string) => {
     if (!candidate.startsWith(prefix)) return
@@ -50,7 +51,7 @@ export function sourceUrls(
   path: string,
   entry: ImageSources[string],
   options: Pick<ResolvedImageOptions, "widths" | "format" | "quality"> &
-    Partial<Pick<ResolvedImageOptions, "providers">>,
+    Partial<Pick<ResolvedImageOptions, "providers" | "endpoint">>,
   baseURL: string,
 ): string[] {
   const widths = [...new Set([...options.widths.filter((width) => width <= entry[0]), entry[0]])].sort((a, b) => a - b)
@@ -58,6 +59,7 @@ export function sourceUrls(
     ...new Set(options.format.map((format) => EXTENSIONS[format]).filter((extension) => extension !== undefined)),
   ]
   const own = options.providers?.hamur?.modifiers ?? {}
+  const route = options.endpoint === undefined ? IMAGE_ROUTE : options.endpoint.path.slice(1)
   const quality = own.quality ?? options.quality
   const fixed = [
     ...(own.flip === true ? ["flip"] : []),
@@ -69,7 +71,7 @@ export function sourceUrls(
   return widths.flatMap((width) =>
     extensions.map(
       (extension) =>
-        `${baseURL}_hamur/image/${modifiers(width)}/${path.split("/").map(encodeURIComponent).join("/")}.${extension}`,
+        `${baseURL}${route}${modifiers(width)}/${path.split("/").map(encodeURIComponent).join("/")}.${extension}`,
     ),
   )
 }
@@ -101,12 +103,13 @@ function isGlob(path: string): boolean {
 export function setupVariants(options: ImageBuildOptions, hamur: HamurContext): void {
   if (transformsAtRunTime(hamur) || !providersUsed(options).has("hamur")) return
   const baseURL = normalizedBase(hamur.options.app.baseURL)
-  const prefix = `${baseURL}_hamur/image/`
+  const route = options.endpoint.path.slice(1)
+  const prefix = `${baseURL}${route}`
   const where = new Map<string, string>()
 
   hamur.hooks.hook("prerender:page", (page: PrerenderPage) => {
     if (typeof page.body !== "string" || !(page.headers.get("content-type") ?? "").includes("text/html")) return
-    for (const url of collectImageUrls(page.body, baseURL)) if (!where.has(url)) where.set(url, page.path)
+    for (const url of collectImageUrls(page.body, baseURL, route)) if (!where.has(url)) where.set(url, page.path)
   })
 
   hamur.hooks.hook("prerender:done", async () => {
@@ -154,7 +157,7 @@ export function setupVariants(options: ImageBuildOptions, hamur: HamurContext): 
     const cache = fileCache(join(hamur.options.rootDir, "node_modules/.cache/hamur/image"), () => created++)
     const publicDir = join(hamur.options.outputDir, "public")
     const answer = createImageEndpoint({
-      options: { baseURL, widths: options.widths, domains: options.domains, alias: options.alias },
+      options: { baseURL, path: route, widths: options.widths, domains: options.domains, alias: options.alias },
       sources,
       endpoint: {
         dev: false,

@@ -1,6 +1,6 @@
 import { localPath, REMOTE } from "../runtime/source.ts"
 import type { ImageFit, ImageProvider } from "../types.ts"
-import { JPG, option } from "./shared.ts"
+import { hex, JPG, option } from "./shared.ts"
 
 const FITS: Partial<Record<ImageFit, string>> = { cover: "fill", inside: "fit", fill: "force" }
 
@@ -9,7 +9,7 @@ export default {
   formats: ["avif", "webp", "jpeg", "png"],
   negotiates: true,
   fits: ["cover", "inside", "fill"],
-  modifiers: ["rotate"],
+  modifiers: ["rotate", "background", "blur"],
   getImage(src, { modifiers: m, options, baseURL }) {
     const origin = option("imgproxy", options, "origin")
     const steps: string[] = []
@@ -18,6 +18,8 @@ export default {
     if (m.quality !== undefined) steps.push(`q:${m.quality}`)
     if (m.format !== undefined) steps.push(`f:${JPG[m.format]}`)
     if (m.rotate !== undefined) steps.push(`rot:${m.rotate}`)
+    if (m.background !== undefined) steps.push(`bg:${hex(m.background)}`)
+    if (m.blur !== undefined) steps.push(`bl:${m.blur}`)
     const source = REMOTE.test(src) ? src.replace(/[%?@]/g, encodeURIComponent) : `local:///${localPath(src, baseURL)}`
     return `${origin}/insecure/${steps.length ? `${steps.join("/")}/` : ""}plain/${source}`
   },

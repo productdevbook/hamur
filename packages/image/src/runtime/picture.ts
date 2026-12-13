@@ -1,12 +1,13 @@
 import type { ImageMeta } from "hamur"
-import type { ImageFormat, ImageProvider, ImageRuntimeOptions } from "../types.ts"
-import { imagePreloadLink, type ImagePreloadLink, type ImgAttributes, type ImgOptions } from "./img.ts"
+import type { ImageFormat, ImageProvider, ImageProviderChoice, ImageRuntimeOptions } from "../types.ts"
+import { imagePreloadLink, type ImagePreloadLink, type ImgAttributes, type ImgCommonOptions } from "./img.ts"
 
 /** `Img`'s props, with a list of formats for the `<source>` elements and the format of the `<img>`. */
-export type PictureOptions = Omit<ImgOptions, "format"> & {
-  format?: ImageFormat | ImageFormat[]
-  legacyFormat?: ImageFormat
-}
+export type PictureOptions = Omit<ImgCommonOptions, "format"> &
+  ImageProviderChoice & {
+    format?: ImageFormat | ImageFormat[]
+    legacyFormat?: ImageFormat
+  }
 
 export interface PictureParts {
   sources: { type: string; srcset: string; sizes?: string }[]

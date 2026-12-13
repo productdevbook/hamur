@@ -348,3 +348,14 @@ test("a negotiating provider sends no format unless one is asked for", () => {
   expect(url(b, "/a.jpg")).toBe("/a.jpg?f=")
   expect(url(b, "/a.jpg", { format: "webp" })).toBe("/a.jpg?f=webp")
 })
+
+test("the hamur provider writes the route it is given, below the base URL", () => {
+  const provider = createHamurProvider(SOURCES, "img/")
+  expect(
+    provider.getImage("/base/photos/a.jpg", {
+      modifiers: { width: 640, format: "webp" },
+      options: {},
+      baseURL: "/base/",
+    }),
+  ).toBe("/base/img/v_3f9a01c2,w_640/photos/a.jpg.webp")
+})

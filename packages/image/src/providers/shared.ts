@@ -13,5 +13,12 @@ export function withQuery(url: string, pairs: string[]): string {
   return pairs.length ? `${url}${url.includes("?") ? "&" : "?"}${pairs.join("&")}` : url
 }
 
+/** A `background` modifier as six lower-case hex digits without `#`: `#FFF` is `ffffff`; another value is passed on as written. */
+export function hex(color: string): string {
+  const digits = color.replace(/^#/, "").toLowerCase()
+  if (/^[0-9a-f]{3}$/.test(digits)) return [...digits].map((digit) => digit + digit).join("")
+  return /^[0-9a-f]{6}$/.test(digits) ? digits : color
+}
+
 /** The name most services give an output format: `jpg` for `jpeg`. */
 export const JPG: Record<ImageFormat, string> = { avif: "avif", webp: "webp", jpeg: "jpg", png: "png" }

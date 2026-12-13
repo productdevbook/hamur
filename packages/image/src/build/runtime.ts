@@ -73,6 +73,7 @@ export function setupRuntime(options: ImageBuildOptions, hamur: HamurContext): v
     ...(options.quality === undefined ? {} : { quality: options.quality }),
     domains: options.domains,
     alias: options.alias,
+    ...(options.endpoint.path === "/_hamur/image/" ? {} : { path: options.endpoint.path.slice(1) }),
   }
   if (options.sources.blob !== undefined && blobsUntransformed(options, hamur)) {
     const named = Object.entries(options.providers).flatMap(([name, entry]) =>

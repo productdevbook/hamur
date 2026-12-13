@@ -85,6 +85,22 @@ test("a breakpoint written as a number of pixels starts its range there, beside 
   })
 })
 
+test("sizes as an object is the string of its entries, and its narrowest entry also holds below its screen", () => {
+  expect(planSizes({ sm: "100vw", md: "50vw" }, SCREENS)).toEqual(planSizes("sm:100vw md:50vw", SCREENS))
+  expect(planSizes({ xl: 400, 900: "50vw" }, SCREENS)).toEqual({
+    attribute: "(min-width: 1280px) 400px, (min-width: 900px) 50vw, 50vw",
+    slots: [450, 640, 400],
+  })
+  expect(error(() => planSizes({ tablet: "50vw" }, SCREENS))).toBe(
+    'image: sizes "tablet:50vw": "tablet" is not a key of image.screens or a number of pixels',
+  )
+  expect(sizes("/photos/a.jpg", { sizes: { sm: "100vw", md: "50vw" } })).toEqual(
+    sizes("/photos/a.jpg", { sizes: "sm:100vw md:50vw" }),
+  )
+  const input = { presets: { hero: { modifiers: {}, sizes: { md: "50vw" } } } }
+  expect(sizes("/photos/a.jpg", { preset: "hero" }, input)).toEqual(sizes("/photos/a.jpg", { sizes: "md:50vw" }))
+})
+
 test("a preset's sizes and densities stand in for the call's, and the call's win", () => {
   const input = { presets: { hero: { modifiers: {}, sizes: "100vw md:50vw", densities: [1] } } }
   expect(sizes("/other.jpg", { preset: "hero" }, input)).toEqual(

@@ -17,6 +17,7 @@ import {
 } from "@angular/core"
 import type { ImageMeta } from "hamur"
 import { injectHead } from "@hamur/adapter-angular"
+import type { SizesInput } from "../runtime/sizes.ts"
 import type { ImageFit, ImageFormat, ImageModifiers, HamurImagePreset, HamurImageProvider } from "../types.ts"
 import { imgAttributes } from "../runtime/index.ts"
 import { createImgEvents, imagePreloadLink, placeholderStyle } from "../runtime/img.ts"
@@ -63,7 +64,7 @@ export class Img implements OnInit {
   readonly alt = input<string>()
   readonly width = input<number | string>()
   readonly height = input<number | string>()
-  readonly sizes = input<string>()
+  readonly sizes = input<SizesInput>()
   readonly densities = input<number[]>()
   readonly format = input<ImageFormat>()
   readonly quality = input<number | undefined, unknown>(undefined, { transform: optionalNumber })

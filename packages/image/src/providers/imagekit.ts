@@ -1,6 +1,6 @@
 import { localPath, REMOTE } from "../runtime/source.ts"
 import type { ImageFit, ImageProvider } from "../types.ts"
-import { JPG, option, withQuery } from "./shared.ts"
+import { hex, JPG, option, withQuery } from "./shared.ts"
 
 const FITS: Partial<Record<ImageFit, string>> = {
   cover: "c-maintain_ratio",
@@ -15,7 +15,7 @@ export default {
   formats: ["avif", "webp", "jpeg", "png"],
   negotiates: true,
   fits: ["cover", "inside", "outside", "contain", "fill"],
-  modifiers: ["rotate"],
+  modifiers: ["rotate", "background", "blur"],
   getImage(src, { modifiers: m, options, baseURL }) {
     const origin = option("imagekit", options, "origin")
     const steps: string[] = []
@@ -25,6 +25,8 @@ export default {
     steps.push(`f-${m.format === undefined ? "auto" : JPG[m.format]}`)
     if (m.quality !== undefined) steps.push(`q-${m.quality}`)
     if (m.rotate !== undefined) steps.push(`rt-${m.rotate}`)
+    if (m.background !== undefined) steps.push(`bg-${hex(m.background).toUpperCase()}`)
+    if (m.blur !== undefined) steps.push(`bl-${m.blur}`)
     return withQuery(`${origin}/${REMOTE.test(src) ? src : localPath(src, baseURL)}`, [`tr=${steps.join(",")}`])
   },
 } satisfies ImageProvider

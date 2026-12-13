@@ -43,6 +43,12 @@ test("the conformance snippet renders the attribute string of the other librarie
   expect((await html(() => createElement(Img, SNIPPET))).toLowerCase()).toBe(`<img ${ATTRIBUTES}/>`)
 })
 
+test("sizes as an object renders as its string form", async () => {
+  expect((await html(() => createElement(Img, { ...SNIPPET, sizes: { sm: "100vw", md: "50vw" } }))).toLowerCase()).toBe(
+    `<img ${ATTRIBUTES}/>`,
+  )
+})
+
 test("fetchPriority and className are passed through", async () => {
   const out = (
     await html(() => createElement(Img, { ...SNIPPET, fetchPriority: "high", className: "hero" }))

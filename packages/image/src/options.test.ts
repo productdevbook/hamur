@@ -33,7 +33,41 @@ test("the defaults", () => {
     maxBytes: 26_214_400,
     prerender: [],
     sources: {},
+    endpoint: { path: "/_hamur/image/", maxAge: 3600 },
   })
+})
+
+test("image.endpoint keeps its path and max-age, and checks both", () => {
+  expect(resolveOptions({ endpoint: { path: "/img/", maxAge: 0 } }, env).endpoint).toEqual({ path: "/img/", maxAge: 0 })
+  expect(resolveOptions({ endpoint: { maxAge: 86400 } }, env).endpoint).toEqual({
+    path: "/_hamur/image/",
+    maxAge: 86400,
+  })
+  expect(error({ endpoint: "/img/" })).toBe('image.endpoint must be an object (got "/img/")')
+  expect(error({ endpoint: { path: "/img" } })).toBe(
+    'image.endpoint.path "/img" must start and end with "/" and hold only path segments',
+  )
+  expect(error({ endpoint: { path: "/a?b/" } })).toBe(
+    'image.endpoint.path "/a?b/" must start and end with "/" and hold only path segments',
+  )
+  expect(error({ endpoint: { path: "/_hamur/img/" } })).toBe(
+    'image.endpoint.path "/_hamur/img/" is below /_hamur/, where Hamur serves its own files',
+  )
+  expect(error({ endpoint: { maxAge: 1.5 } })).toBe("image.endpoint.maxAge must be a whole number of seconds (got 1.5)")
+})
+
+test("background and blur modifiers are checked", () => {
+  expect(
+    resolveOptions({ presets: { a: { modifiers: { background: "#fff", blur: 20 } } } }, env).presets.a,
+  ).toMatchObject({
+    modifiers: { background: "#fff", blur: 20 },
+  })
+  expect(error({ presets: { a: { modifiers: { background: "white" } } } })).toBe(
+    'image.presets.a.modifiers.background must be a hex colour such as "#ffffff" (got "white")',
+  )
+  expect(error({ presets: { a: { modifiers: { blur: 0 } } } })).toBe(
+    "image.presets.a.modifiers.blur must be a positive number (got 0)",
+  )
 })
 
 test("screens merge key by key, and widths follow screens and densities unless given", () => {
@@ -121,7 +155,7 @@ test("a provider's modifiers and a preset's sizes and densities are checked like
     'image.presets.hero.sizes "100vw tablet:50vw": "tablet" is not a key of image.screens or a number of pixels',
   )
   expect(error({ presets: { hero: { modifiers: {}, sizes: 100 } } })).toBe(
-    "image.presets.hero.sizes must be a string (got 100)",
+    "image.presets.hero.sizes must be a string or an object (got 100)",
   )
   expect(error({ presets: { hero: { modifiers: {}, densities: [5] } } })).toBe(
     "image.presets.hero.densities must be numbers from 1 to 4 (got 5)",
@@ -190,7 +224,7 @@ test("every load error names the key", () => {
     'image.sources.blob.prefix "/_hamur/image/" is below /_hamur/, where Hamur serves its own files',
   )
   expect(error({ useImage: true })).toBe(
-    'image has no "useImage" (it takes: provider, providers, presets, screens, densities, widths, format, quality, domains, alias, dir, maxPixels, maxBytes, prerender, sources)',
+    'image has no "useImage" (it takes: provider, providers, presets, screens, densities, widths, format, quality, domains, alias, dir, maxPixels, maxBytes, prerender, sources, endpoint)',
   )
   expect(error("x")).toBe('image must be an object (got "x")')
 })

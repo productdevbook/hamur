@@ -1,3 +1,6 @@
+/** `"100vw md:50vw"`, or the same as `{ md: "50vw" }` where the narrowest entry also holds below its screen; a number is pixels. */
+export type SizesInput = string | Readonly<Record<string, string | number>>
+
 export interface SizesPlan {
   /** The `sizes` attribute. */
   attribute: string
@@ -16,7 +19,13 @@ const PIXELS = /^\d+$/
 const text = (size: Size): string => `${size.value}${size.unit}`
 
 /** `[<screen>:]<size>` entries, `<screen>` a key of `screens` or a number of pixels; the attribute lists the conditions largest first and each slot is the widest viewport of its range times its size. */
-export function planSizes(sizes: string, screens: Record<string, number>): SizesPlan {
+export function planSizes(input: SizesInput, screens: Record<string, number>): SizesPlan {
+  const sizes =
+    typeof input === "string"
+      ? input
+      : Object.entries(input)
+          .map(([screen, size]) => `${screen}:${size}`)
+          .join(" ")
   const fail = (message: string): never => {
     throw new Error(`image: sizes ${JSON.stringify(sizes)}${message}`)
   }

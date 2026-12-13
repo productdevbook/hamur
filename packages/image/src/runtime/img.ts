@@ -1,25 +1,24 @@
 import type { ImageMeta } from "hamur"
 import type { HeadInput } from "hamur/app"
-import type { ImageFit, ImageFormat, ImageModifiers, HamurImagePreset, HamurImageProvider } from "../types.ts"
+import type { ImageFit, ImageFormat, ImageProviderChoice, HamurImagePreset } from "../types.ts"
 import type { ImageApi } from "./image.ts"
+import type { SizesInput } from "./sizes.ts"
 
 /** A number of CSS pixels: `300`, `"300"` or `"300px"`. */
 export type ImgPixels = number | `${number}` | `${number}px`
 
-/** The props every adapter's `Img` takes besides the `<img>` attributes it passes through. */
-export interface ImgOptions {
+/** `ImgOptions` but `provider` and `modifiers`. */
+export interface ImgCommonOptions {
   src: string | ImageMeta
   /** `""` for a decorative image. */
   alt: string
   width?: ImgPixels
   height?: ImgPixels
-  sizes?: string
+  sizes?: SizesInput
   densities?: number[]
   format?: ImageFormat
   quality?: number
   fit?: ImageFit
-  modifiers?: ImageModifiers
-  provider?: HamurImageProvider
   preset?: HamurImagePreset
   loading?: "lazy" | "eager"
   /** The LCP image; `loading="eager"`, `fetchpriority="high"` unless set, and a `<link rel="preload" as="image">` in the head. */
@@ -29,6 +28,9 @@ export interface ImgOptions {
   /** A class on the `<img>` until it loads. */
   placeholderClass?: string
 }
+
+/** The props every adapter's `Img` takes besides the `<img>` attributes it passes through; `modifiers` is typed by the `provider` beside it. */
+export type ImgOptions = ImgCommonOptions & ImageProviderChoice
 
 export type ImgAttributes = (props: object) => Record<string, unknown>
 
