@@ -564,4 +564,11 @@ export const DIAGNOSTICS = {
       "The call sets `maxBytes`, and its response declares a `Content-Length` above it or sent more bytes than it while the body was read. Hamur stopped reading and cancelled the body.",
     fix: "Raise `maxBytes`, or ask for less: a `query` that pages or filters, or a `Range` header the server honours.",
   },
+  HAMUR_E3077: {
+    title: "An island entry reads IslandContext.app although its adapter sets islandApp: false",
+    messages: ["IslandContext.app is not given to <library> islands: @hamur/adapter-<library> sets islandApp: false"],
+    cause:
+      "The adapter sets `islandApp: false`, so its islands start without the islands' app, and its island entry read `ctx.app` in `hydrateIsland` or `mountIsland`.",
+    fix: "Leave `islandApp` unset in the adapter when its island entry reads the app, or stop reading `ctx.app` there.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

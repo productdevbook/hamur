@@ -7524,11 +7524,16 @@ describe("the island chunk table of an island page's payload", () => {
   const Shown = markIsland(() => "", "islands/vue/Shown", "vue", {
     renderComponent: async () => ({ html: "<p>vue</p>" }),
   })
+  const Clock = markIsland(() => "", "islands/html/Clock", "html", {
+    renderComponent: async () => ({ html: "<p>html</p>" }),
+  })
   const tableManifest: Manifest = {
     publicPath: "/_hamur/",
     entry: "/_hamur/e.js",
     css: [],
-    routes: Object.fromEntries(["post", "waiting", "empty", "bare", "full"].map((name) => [name, { js: [], css: [] }])),
+    routes: Object.fromEntries(
+      ["post", "waiting", "empty", "bare", "full", "html"].map((name) => [name, { js: [], css: [] }]),
+    ),
     importMap: { "#hamur-chunk/entry": "/_hamur/e.js", "#hamur-chunk/graph": "/_hamur/g.js" },
     foreignIslands: ["full"],
     islands: {
@@ -7540,12 +7545,15 @@ describe("the island chunk table of an island page's payload", () => {
         "islands/Unused": { js: ["/_hamur/unused.js"], css: [] },
         "island-libraries/vue": { js: ["/_hamur/vue.js"], css: [] },
         "island-libraries/svelte": { js: ["/_hamur/svelte.js"], css: [] },
+        "islands/html/Clock": { js: ["/_hamur/clock.js"], css: [] },
+        "island-libraries/html": { js: ["/_hamur/html.js"], css: [] },
         "island-directives/visible": { js: ["/_hamur/visible.js"], css: [] },
         "island-directives/idle": { js: ["/_hamur/idle.js"], css: [] },
         "islands-runtime": { js: ["/_hamur/islands-runtime.js"], css: [] },
         "island-app": { js: ["/_hamur/island-app.js"], css: [] },
         swap: { js: ["/_hamur/swap.js"], css: [] },
       },
+      appLibraries: ["react", "vue", "svelte"],
     },
   }
   const tableHandler = (options: Partial<Parameters<typeof createAppHandler>[0]> = {}) =>
@@ -7560,6 +7568,7 @@ describe("the island chunk table of an island page's payload", () => {
           component: async () => ({ default: "bare", meta: { scripts: false } }) as PageModule,
         },
         route("full", "/full"),
+        { ...route("html", "/html"), islands: true },
       ],
       adapter: {
         renderComponent: async () => ({ html: "<p>own</p>" }),
@@ -7570,6 +7579,7 @@ describe("the island chunk table of an island page's payload", () => {
           }
           if (ctx.route.name === "waiting") renderIsland(ctx.app, ":r0:", Shown, { start: 2 }, "visible")
           if (ctx.route.name === "full") renderIsland(ctx.app, ":r0:", Shown, { start: 3 })
+          if (ctx.route.name === "html") renderIsland(ctx.app, ":r0:", Clock, { start: 4 })
           return { body: `<main>${ctx.route.name}</main>` }
         },
       },
@@ -7612,6 +7622,17 @@ describe("the island chunk table of an island page's payload", () => {
     expect(payloadOf(waiting)!.islandChunks!["#hamur-chunk/island-app"]).toBe("/_hamur/island-app.js")
     expect(preloads(waiting)).toContain("/_hamur/visible.js")
     expect(preloads(waiting)).not.toContain("/_hamur/island-app.js")
+  })
+
+  test("an island page whose load islands are all of a library that does not read the islands' app preloads no island-app, and its table still names it", async () => {
+    const html = await page("/html")
+    expect(preloads(html)).toContain("/_hamur/clock.js")
+    expect(preloads(html)).toContain("/_hamur/html.js")
+    expect(preloads(html)).not.toContain("/_hamur/island-app.js")
+    expect(payloadOf(html)!.islandChunks!["#hamur-chunk/island-app"]).toBe("/_hamur/island-app.js")
+    const react = await page("/post")
+    expect(preloads(react)).toContain("/_hamur/island-app.js")
+    expect(payloadOf(react)!.islandChunks!["#hamur-chunk/island-app"]).toBe("/_hamur/island-app.js")
   })
 
   test("carries authz and the module payload keys of the client plugins, and no other module data", async () => {

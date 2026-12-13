@@ -1,5 +1,5 @@
-import { setServerHTML } from "hamur/adapter"
 import type { IslandContext } from "hamur/adapter"
+import { setServerHTML } from "hamur/adapter/server-html"
 import type { HtmlIsland } from "../define-island.ts"
 
 const cleanups = new WeakMap<Element, () => void>()

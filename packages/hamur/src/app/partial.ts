@@ -1,4 +1,4 @@
-import { ISLAND_ELEMENT } from "./island.ts"
+import { ISLAND_ELEMENT } from "./island-keys.ts"
 
 /** A region of an island page that a swap may replace alone; its `name` is its identity across documents. */
 export const PARTIAL_ELEMENT = "hamur-partial"

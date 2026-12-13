@@ -12,6 +12,7 @@ import {
   buildsIslandPages,
   checkIslandPages,
   checkIslandRules,
+  islandAppLibraries,
   islandChunkEntries,
   islandDirectivesOption,
   islandPageFile,
@@ -164,7 +165,7 @@ test("an island's server module marks the real component with its chunk key", as
   expect(text).toContain(`export default markIsland(component, "islands/blog/Like");`)
 })
 
-test("#hamur/islands starts the runtime with the app's own library by name, and imports no island entry and no app entry", () => {
+test("#hamur/islands starts the runtime with the app's own library by name, imports no island entry, no app entry and no chunk graph, and imports the graph only when a chunk needs it", () => {
   const hamur = (dev: boolean) =>
     ({
       routes: [post],
@@ -173,9 +174,9 @@ test("#hamur/islands starts the runtime with the app's own library by name, and 
       options: { dev, rootDir: "/app", experimental: { islands: true } },
     }) as unknown as HamurContext
   const text = islandsRuntimeModule(hamur(false))
-  expect(text).toContain(`import "#hamur/chunk-graph";`)
+  expect(text).not.toContain(`import "#hamur/chunk-graph";`)
   expect(text).toContain(
-    `startIslands({ libraries: ["react"], baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, viewTransition: app.viewTransition });`,
+    `startIslands({ libraries: ["react"], appLibraries: ["react"], baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, chunkGraph: () => import("#hamur/chunk-graph"), viewTransition: app.viewTransition });`,
   )
   expect(text).not.toContain(import.meta.path)
   expect(text).not.toContain("client-entry")
@@ -270,7 +271,7 @@ test("#hamur/islands of an app whose islands are all of second libraries lists o
   } as unknown as HamurContext
   const text = islandsRuntimeModule(hamur)
   expect(text).toContain(
-    `startIslands({ libraries: ["svelte"], baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, viewTransition: app.viewTransition });`,
+    `startIslands({ libraries: ["svelte"], appLibraries: ["svelte"], baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, chunkGraph: () => import("#hamur/chunk-graph"), viewTransition: app.viewTransition });`,
   )
   expect(text).not.toContain(import.meta.path)
   expect(text).not.toContain("react-island")
@@ -301,7 +302,31 @@ test("each used second library's island entry is a chunk entry beside the island
     ])
   }
   const runtime = await readFile(join(rootDir, ".hamur/islands/runtime-client.js"), "utf8")
-  expect(runtime).toContain(`libraries: ["svelte"]`)
+  expect(runtime).toContain(`libraries: ["svelte"], appLibraries: ["svelte"]`)
+})
+
+test("the libraries whose islands read the islands' app leave out each one whose adapter sets islandApp: false", () => {
+  const html = { ...adapter("html", import.meta.path), islandApp: false }
+  const htmlApp = {
+    routes: [post],
+    adapter: html,
+    options: { dev: false, rootDir: "/app", experimental: { islands: true } },
+    islands: [{ name: "Counter", key: "islands/Counter", file: "/app/app/islands/Counter.ts" }],
+  } as unknown as HamurContext
+  expect(islandAppLibraries(htmlApp)).toEqual([])
+  expect(islandsRuntimeModule(htmlApp)).toContain(`libraries: ["html"], appLibraries: []`)
+  const reactApp = {
+    routes: [post],
+    adapter: adapter("react", import.meta.path),
+    options: { dev: false, rootDir: "/app", experimental: { islands: true } },
+    islands: [
+      { name: "Counter", key: "islands/Counter", file: "/app/app/islands/Counter.tsx" },
+      { name: "html/Clock", key: "islands/html/Clock", file: "/app/app/islands/html/Clock.ts", library: "html" },
+    ],
+    islandLibraries: [html],
+  } as unknown as HamurContext
+  expect(islandAppLibraries(reactApp)).toEqual(["react"])
+  expect(islandsRuntimeModule(reactApp)).toContain(`libraries: ["react","html"], appLibraries: ["react"]`)
 })
 
 test("a second library's island server module imports that library's server entry and hands it to markIsland", async () => {

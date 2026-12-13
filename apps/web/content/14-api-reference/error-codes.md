@@ -850,6 +850,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E3074](/errors/HAMUR_E3074) | A WebMCP tool's inputSchema has no JSON Schema |  |
 | [HAMUR_E3075](/errors/HAMUR_E3075) | An island the server bundle holds only for on="only" is rendered otherwise |  |
 | [HAMUR_E3076](/errors/HAMUR_E3076) | A $fetch response is over maxBytes |  |
+| [HAMUR_E3077](/errors/HAMUR_E3077) | An island entry reads IslandContext.app although its adapter sets islandApp: false |  |
 
 ## @hamur/adapter-react (4001 – 4100)
 

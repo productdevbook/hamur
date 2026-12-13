@@ -33,6 +33,7 @@
     "./adapter": "./src/adapter/index.ts",
     "./adapter/dev": "./src/adapter/dev.ts",
     "./adapter/build": "./src/adapter/build.ts",
+    "./adapter/server-html": "./src/app/server-html.ts",
     "./test": "./src/test/index.ts",
     "./test/preload": "./src/test/preload.ts",
     "./test/internal": "./src/test/internal.ts",

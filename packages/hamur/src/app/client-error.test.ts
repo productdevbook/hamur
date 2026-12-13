@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { createHooks } from "../hooks/index.ts"
-import { listenForWindowErrors, noteIslandCall, reportClientError, reportIslandError } from "./client-error.ts"
+import { listenForWindowErrors, reportClientError, reportIslandError } from "./client-error.ts"
+import { noteIslandCall } from "./island-run.ts"
 import { createError, type ErrorStore, type HamurError } from "./error.ts"
 import type { AppHooks } from "./hooks.ts"
 

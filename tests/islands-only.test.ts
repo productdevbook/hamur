@@ -5,6 +5,7 @@ import { addBuildLogSink, setBuildLogLevel } from "../packages/hamur/src/log/ind
 import { buildFixture, type Fixture } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { track } from "./utils/processes.ts"
+import { checkCeiling, hamurInputs, staticGraph } from "./utils/static-graph.ts"
 
 const FIXTURE = "islands-only"
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
@@ -30,39 +31,13 @@ const sources = (files: Map<string, string>) =>
 
 const REACT = /react\.transitional\.element/
 
-/** JS gzipped file by file, the document's static graph: a page whose islands all wait for a directive loads the runtime alone. */
-const RUNTIME_BUDGET = 16_000
-/** The same for a page whose only island is one html island that starts at load, with its library entry and the islands' app. */
-const HTML_ISLAND_BUDGET = 64_000
+/** JS gzipped file by file, the document's static graph: a page whose islands all wait for a directive loads the runtime and the directive chunk. */
+const RUNTIME_BUDGET = 10_000
+/** The same for a page whose only island is one html island that starts at load: the runtime, the html island entry and the island. */
+const HTML_ISLAND_BUDGET = 10_000
 
-const gzippedGraph = async (root: string, html: string) =>
-  (await staticGraph(root, html)).reduce((sum, code) => sum + Bun.gzipSync(code).length, 0)
-
-/** Every client JS file the document's scripts and preloads reach through static imports, as text. */
-async function staticGraph(root: string, html: string): Promise<string[]> {
-  const map = (
-    JSON.parse(/<script type="importmap"[^>]*>([^<]*)<\/script>/.exec(html)?.[1] ?? '{"imports":{}}') as {
-      imports: Record<string, string>
-    }
-  ).imports
-  const queue = [...html.matchAll(/<script type="module" src="([^"]+)"|<link rel="modulepreload" href="([^"]+)"/g)].map(
-    (match) => match[1] ?? match[2]!,
-  )
-  const seen = new Set<string>()
-  const codes: string[] = []
-  while (queue.length) {
-    const url = queue.shift()!
-    if (seen.has(url)) continue
-    seen.add(url)
-    const code = await readFile(join(root, ".output/public", url), "utf8")
-    codes.push(code)
-    for (const [, specifier] of code.matchAll(/(?:^|[;\s}])(?:import|export)\s*(?:[\w*{}\s,$]*from\s*)?"([^"]+)"/g)) {
-      const next = map[specifier!] ?? (specifier!.startsWith("/") ? specifier : undefined)
-      if (next) queue.push(next)
-    }
-  }
-  return codes
-}
+/** The modules of Hamur an island page whose islands read no app never loads. */
+const APP_MODULES = ["app/app.ts", "app/head.ts", "app/fetch.ts", "runtime/preload.ts", "adapter/index.ts"]
 
 const VUE_SERVER = /@vue\/server-renderer\//
 const SVELTE_SERVER = /svelte\/src\/(?:internal\/)?server\//
@@ -109,13 +84,16 @@ async function startDev(root: string): Promise<{ origin: string; stop(): Promise
 describe("islands that render only in the browser · a React app with four island libraries", () => {
   let app: Fixture
   let files: Map<string, string>
+  let metafile: Bun.BuildMetafile
   const logs: Array<{ level: string; msg: string }> = []
 
   beforeAll(async () => {
     const remove = addBuildLogSink({ write: (record) => void logs.push({ level: record.level, msg: record.msg }) })
     const level = setBuildLogLevel("debug")
     try {
-      app = await buildFixture(FIXTURE)
+      app = await buildFixture(FIXTURE, {
+        config: { hooks: { "build:done": ({ client }) => void (metafile = client.metafile!) } },
+      })
     } finally {
       setBuildLogLevel(level)
       remove()
@@ -141,7 +119,7 @@ describe("islands that render only in the browser · a React app with four islan
     const line = logs.find(({ msg }) => msg.includes("render only in the browser"))
     expect(line?.level).toBe("info")
     expect(line?.msg).toMatch(
-      /^5 of 11 islands render only in the browser: the server bundle holds their keys, not their code \([\d.]+ (?:B|kB) of source\)$/,
+      /^5 of 12 islands render only in the browser: the server bundle holds their keys, not their code \([\d.]+ (?:B|kB) of source\)$/,
     )
   })
 
@@ -155,7 +133,7 @@ describe("islands that render only in the browser · a React app with four islan
 
   test("an island page whose islands are all of other libraries loads no React, and the page with a React island preloads its entry", async () => {
     const visible = await app.html("/visible")
-    expect((await staticGraph(app.root, visible)).some((code) => REACT.test(code))).toBe(false)
+    expect((await staticGraph(app.root, visible)).some(({ code }) => REACT.test(code))).toBe(false)
     const own = await app.html("/own")
     const table = JSON.parse(
       /<script type="application\/json" id="__hamur_payload"[^>]*>([^<]*)<\/script>/.exec(own)![1]!,
@@ -163,15 +141,26 @@ describe("islands that render only in the browser · a React app with four islan
     expect(own).toContain(
       `<link rel="modulepreload" href="${table.islandChunks["#hamur-chunk/island-libraries/react"]}"`,
     )
-    expect((await staticGraph(app.root, own)).some((code) => REACT.test(code))).toBe(true)
+    expect((await staticGraph(app.root, own)).some(({ code }) => REACT.test(code))).toBe(true)
   })
 
-  test("an island page whose islands all wait for a directive loads under 16 KB of JS gzipped, and one whose html island starts at load under 64 KB", async () => {
-    const visible = await app.html("/visible")
-    expect(await gzippedGraph(app.root, visible)).toBeLessThan(RUNTIME_BUDGET)
+  test("an island page whose islands all wait for a directive, and one whose html island starts at load, each load under 10 KB of JS gzipped", async () => {
+    checkCeiling("/visible", await staticGraph(app.root, await app.html("/visible")), RUNTIME_BUDGET)
     const html = await app.html("/html")
     expect(html).toContain('component="#hamur-chunk/islands/html/Shown"')
-    expect(await gzippedGraph(app.root, html)).toBeLessThan(HTML_ISLAND_BUDGET)
+    checkCeiling("/html", await staticGraph(app.root, html), HTML_ISLAND_BUDGET)
+  })
+
+  test("the page of an html island loads neither the islands' app nor the app's modules, and a page with a React island beside it loads the app", async () => {
+    const manifest = (await Bun.file(join(app.root, ".output/server/manifest.json")).json()) as {
+      islands: { chunks: Record<string, { js: string[] }> }
+    }
+    const islandApp = manifest.islands.chunks["island-app"]!.js[0]!
+    const html = await staticGraph(app.root, await app.html("/html"))
+    expect(html.map(({ url }) => url)).not.toContain(islandApp)
+    expect(hamurInputs(metafile, html, APP_MODULES)).toEqual([])
+    const mixed = await staticGraph(app.root, await app.html("/mixed"))
+    expect(mixed.map(({ url }) => url)).toContain(islandApp)
   })
 
   test("an only island's element is the fallback and the attributes the module would give", async () => {

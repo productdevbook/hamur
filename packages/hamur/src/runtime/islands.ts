@@ -2,9 +2,8 @@ import type { AdapterIslandEntry, IslandContext, ResolvedRoute } from "../adapte
 import type { AppConfigs, AppContext } from "../app/app.ts"
 import type { AppPluginRecord } from "../app/plugin.ts"
 import type { HeadDocument } from "../app/head.ts"
-import { importChunk } from "./preload.ts"
-import { islandFailed, noteIslandCall, reportIslandError } from "../app/client-error.ts"
 import { logClient } from "../app/client-log.ts"
+import { islandFailed, noteIslandCall, noteIslandFailing } from "../app/island-run.ts"
 import {
   BUILT_IN_DIRECTIVES,
   DIRECTIVE_CHUNKS,
@@ -13,18 +12,24 @@ import {
   LIBRARY_CHUNKS,
   SLOT_ELEMENT,
   SLOT_UID,
-} from "../app/island.ts"
+} from "../app/island-keys.ts"
 import { PARTIAL_ELEMENT, SWAP_ATTRIBUTE } from "../app/partial.ts"
 import type { ViewTransitionOption } from "../app/view-transition-option.ts"
 import type { AuthzDecisions } from "../shared/authz.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { parse } from "../shared/serialize.ts"
-import { chunkPrefix, payloadId } from "../shared/app-id.ts"
+import { appGlobal, chunkPrefix, graphSpecifier, payloadId } from "../shared/app-id.ts"
+import { earlyImport } from "./early-import.ts"
 
 export interface IslandsOptions {
   /** The libraries with islands in the build, the app's own included; the island entry of one is its own chunk, loaded when the first island of that `library` starts. */
   libraries?: readonly string[]
+  /** The libraries of `libraries` whose island entry reads `IslandContext.app` (`Adapter.islandApp`); absent means all. An island of any other starts without the islands' app. */
+  appLibraries?: readonly string[]
   baseURL?: string
   buildAssetsDir?: string
+  /** Imports the chunk graph (`#hamur/chunk-graph`), the first time a chunk the island chunk table does not name loads; absent under `hamur dev`. */
+  chunkGraph?: () => Promise<unknown>
   /** The server-island element, imported only when the build has a server island. */
   serverIslands?: (app: AppContext) => void
   /** Config `app.viewTransition`, for swaps. */
@@ -44,7 +49,7 @@ export const PLUGIN_WAIT = 5000
 const noop = () => {}
 
 /** `promise` settled, or `ms` passed; never rejects. */
-function bounded(promise: Promise<unknown>, ms: number): Promise<void> {
+export function bounded(promise: Promise<unknown>, ms: number): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const waited = new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)))
   return Promise.race([promise.then(noop, noop), waited]).finally(() => clearTimeout(timer))
@@ -97,6 +102,35 @@ export interface IslandPayload {
 
 export type SharedIslandContext = Omit<IslandContext, "idPrefix" | "slots">
 
+/** The frozen route the server rendered the page's islands with, from its payload: `hash` is `""`, `meta` `{}` and `matched` `[]`. */
+export function islandRoute(payload: IslandPayload): ResolvedRoute {
+  return frozen({
+    name: "",
+    path: "/",
+    fullPath: "/",
+    params: {},
+    query: {},
+    search: {},
+    ...payload.route,
+    hash: "",
+    meta: {},
+    matched: [],
+  } as ResolvedRoute)
+}
+
+/** The shared context of an island whose library sets `islandApp: false`: the route and `baseURL`, and an `app` that throws. */
+export function contextWithoutApp(library: string, route: ResolvedRoute, baseURL: string): SharedIslandContext {
+  return Object.defineProperty({ route, baseURL }, "app", {
+    enumerable: true,
+    get(): never {
+      throw new DiagnosticError(
+        "HAMUR_E3077",
+        `IslandContext.app is not given to ${library} islands: @hamur/adapter-${library} sets islandApp: false`,
+      )
+    },
+  }) as SharedIslandContext
+}
+
 /** What `hydrateElement` takes as the islands' shared context: the context, or a function giving it, once its module loaded. */
 type ContextSource = SharedIslandContext | (() => SharedIslandContext | Promise<SharedIslandContext>)
 
@@ -145,29 +179,52 @@ export function adoptIslandChunks(text: string | null | undefined): IslandPayloa
   return payload
 }
 
-/** Imports an island's chunk by the URL the island chunk table gives, else through `importChunk`. */
+let chunkGraph: (() => Promise<unknown>) | undefined
+
+/** Imports an island's chunk by the URL the island chunk table gives, else through `importChunk`, once the chunk graph loaded. */
 export const loadIslandChunk: LoadIsland = (specifier) => {
   const url = islandChunkURLs.get(specifier)
-  return (url === undefined ? importChunk(specifier) : import(/* @hamur-ignore */ url)) as Promise<{
-    default?: unknown
-  }>
+  if (url !== undefined) return import(/* @hamur-ignore */ url) as Promise<{ default?: unknown }>
+  return Promise.resolve(chunkGraph?.())
+    .then(() => import("./preload.ts"))
+    .then(({ importChunk }) => importChunk(specifier) as Promise<{ default?: unknown }>)
 }
 
-/** The island's failure, reported through the app at once when its context is there, else once it loaded; without one, as when its module fails to load, logged. */
+/** The chunk graph's URL from the document's import maps. */
+function graphURL(): string | undefined {
+  const specifier = graphSpecifier()
+  for (const script of Array.from(document.querySelectorAll('script[type="importmap"]'))) {
+    try {
+      const url = (JSON.parse(script.textContent ?? "{}") as { imports?: Record<string, unknown> }).imports?.[specifier]
+      if (typeof url === "string") return url
+    } catch {
+      continue
+    }
+  }
+  return undefined
+}
+
+let failureModule: Promise<typeof import("../app/client-error.ts")> | undefined
+
+/**
+ * The island's failure, reported through the app once it and the failure module loaded; the island counts as failed meanwhile.
+ * Without the app, as when its module fails to load, logged.
+ */
 function reportThrough(
   context: () => SharedIslandContext | Promise<SharedIslandContext>,
   el: Element,
   error: unknown,
 ): void {
-  const report = ({ app }: SharedIslandContext) => reportIslandError(app, el, error, { render: true })
+  noteIslandFailing(el)
   let given: SharedIslandContext | Promise<SharedIslandContext>
   try {
     given = context()
   } catch {
     return logClient("error", error)
   }
-  if (given instanceof Promise) given.then(report, () => logClient("error", error))
-  else report(given)
+  Promise.all([given, (failureModule ??= import("../app/client-error.ts"))])
+    .then(([{ app }, { reportIslandError }]) => reportIslandError(app, el, error, { render: true }))
+    .catch(() => logClient("error", error))
 }
 
 /**
@@ -191,11 +248,14 @@ export async function hydrateElement(
     fresh = false,
     styles,
     taking,
+    failed,
   }: {
     fresh?: boolean
     styles?: (key: string) => Promise<void>
     /** Called as the element's nodes go to the adapter: until then they are the server's, untouched. */
     taking?: () => void
+    /** Reports a failure after the directive called `load`; by default through the app of `shared`. */
+    failed?: (error: unknown) => void
   } = {},
 ): Promise<void> {
   const specifier = el.getAttribute("component")
@@ -218,7 +278,10 @@ export async function hydrateElement(
       contextOf(),
     ])
     if (!el.isConnected) return
-    const ctx = { ...context, idPrefix: el.getAttribute("uid") ?? "", slots }
+    const ctx = Object.defineProperties(
+      { idPrefix: el.getAttribute("uid") ?? "", slots },
+      Object.getOwnPropertyDescriptors(context),
+    ) as IslandContext
     const unmount = (target: Element) => entry.unmountIsland(target)
     taking?.()
     if (mounting) {
@@ -244,20 +307,44 @@ export async function hydrateElement(
   const options = text === undefined || TEXT_OPTIONS.has(name) ? text : parse(text)
   const directive = (await load(`${chunkPrefix()}${DIRECTIVE_CHUNKS}${name}`)).default as IslandDirective
   let started: Promise<void> | undefined
-  directive(() => (started ??= start().catch((error: unknown) => reportThrough(contextOf, el, error))), options, el)
+  const report = failed ?? ((error: unknown) => reportThrough(contextOf, el, error))
+  directive(() => (started ??= start().catch(report)), options, el)
 }
 
-/** The chunk of the islands' app (`#<appId>-chunk/island-app`), loaded with the first island that starts. */
+/** The chunk of the islands' app (`#<appId>-chunk/island-app`), loaded when the first island whose library reads it starts. */
 export const ISLAND_APP_SPECIFIER = `${chunkPrefix()}${ISLAND_APP_CHUNK}`
 
 type IslandAppModule = typeof import("./island-app.ts")
+
+/** What the islands runtime gives the module that makes its `SwapHost` (`swap-host.ts`). */
+export interface SwapRuntime {
+  marked: WeakSet<Element>
+  baseURL: string
+  viewTransition?: ViewTransitionOption
+  pluginWait: number
+  /** Makes `text` the page's payload: its island chunk table, and the text an islands' app made later is made from; `sent` as `SwapHost.adopt`'s. */
+  adopt(text: string | null | undefined, sent: number): IslandPayload
+  /** The islands' app context, once something made it. */
+  app(): SharedIslandContext | Promise<SharedIslandContext> | undefined
+  /** Makes `next` the islands' app context. */
+  settle(next: Promise<SharedIslandContext>): Promise<SharedIslandContext>
+  loadIslandApp(): Promise<IslandAppModule>
+  /** Islands that start after this call wait on what `next` returns from what they waited on until now. */
+  hold(next: (waited: Promise<void>) => Promise<void>): void
+  /** The island entry that started the island of `el`, once loaded. */
+  entryOf(el: Element): AdapterIslandEntry | undefined
+  /** Reports a failure of the island of `el`. */
+  fail(el: Element, error: unknown): void
+}
 
 /** The islands runtime: defines `<hamur-island>`, whose every element hydrates on its own as it connects. */
 export function startIslands(
   {
     libraries = [],
+    appLibraries = libraries,
     baseURL: builtBaseURL = "/",
     buildAssetsDir,
+    chunkGraph: graph,
     serverIslands,
     viewTransition,
     plugins = [],
@@ -265,10 +352,18 @@ export function startIslands(
   }: IslandsOptions,
   load: LoadIsland = loadIslandChunk,
 ): void {
+  if (graph) {
+    chunkGraph = graph
+    const url = graphURL()
+    if (url !== undefined) earlyImport(appGlobal("_import"), url, chunkPrefix())
+  }
   const loadIslandApp = () => load(ISLAND_APP_SPECIFIER) as Promise<unknown> as Promise<IslandAppModule>
-  const text = document.getElementById(payloadId())?.textContent
-  const sent = (adoptIslandChunks(text) as { baseURL?: unknown }).baseURL
-  const baseURL = typeof sent === "string" ? sent : builtBaseURL
+  let text: string | null | undefined = document.getElementById(payloadId())?.textContent
+  let payload = adoptIslandChunks(text)
+  let sentCalls: number | undefined
+  const sentBase = (payload as { baseURL?: unknown }).baseURL
+  const baseURL = typeof sentBase === "string" ? sentBase : builtBaseURL
+  const base = `${baseURL.replace(/\/+$/, "")}/`
   // Read before any island renders, so an element an island writes is never taken for the server's.
   const marked = new WeakSet<Element>(serverMarked(document))
   // `current` is the context once `shared` resolved, so a failure after the first island started is reported at once.
@@ -282,6 +377,7 @@ export function startIslands(
     })
     return (shared = pending)
   }
+  // Made from the last payload adopted, the first time an island, a plugin, a server island or a failure reads it.
   const contextOf = (): SharedIslandContext | Promise<SharedIslandContext> =>
     current ??
     shared ??
@@ -291,6 +387,7 @@ export function startIslands(
           baseURL,
           ...(buildAssetsDir ? { buildAssetsDir } : {}),
           document: document as unknown as HeadDocument,
+          ...(sentCalls === undefined ? {} : { sent: sentCalls }),
         }),
       ),
     )
@@ -322,34 +419,30 @@ export function startIslands(
     const waited = ready
     return (): Promise<AdapterIslandEntry> => waited.then(() => libraryEntry(name))
   }
-  const appAndModule = () => Promise.all([contextOf(), loadIslandApp()])
-  // Each hook is called before `ready` settles, so it runs before the islands that wait on `ready` hydrate.
-  const thenHook = (waited: Promise<void>, name: "app:mounted" | "page:finish") => {
-    const loaded = appAndModule()
-    return waited
-      .then(() => loaded)
+  // The plugins and `app:mounted` wait on the islands' app, so a page without client plugins does not load it at start.
+  if (plugins.some((plugin) => plugin.load)) {
+    const made = Promise.all([contextOf(), loadIslandApp()])
+    // `app:mounted` is called before `ready` settles, so it runs before the islands that wait on `ready` hydrate.
+    ready = bounded(
+      made.then(([{ app }, { runIslandPlugins }]) => runIslandPlugins(plugins, app)),
+      pluginWait,
+    )
+      .then(() => made)
       .then(
-        ([{ app, route }, { callIslandHook }]) => void callIslandHook(app, name, route),
+        ([{ app, route }, { callIslandHook }]) => void callIslandHook(app, "app:mounted", route),
         (error: unknown) => logClient("error", error),
       )
   }
-  // The plugins and `app:mounted` wait on the islands' app, so a page without client plugins does not load it at start.
-  if (plugins.some((plugin) => plugin.load))
-    ready = thenHook(
-      bounded(
-        appAndModule().then(([{ app }, { runIslandPlugins }]) => runIslandPlugins(plugins, app)),
-        pluginWait,
-      ),
-      "app:mounted",
-    )
   class HamurIsland extends HTMLElement {
     connectedCallback(): void {
       const name = libraryOf(this)
       if (name === undefined || started.has(this)) return
       started.add(this)
-      hydrateElement(this, entryOf(name), contextOf, load, { fresh: emptied.has(this) }).catch((error: unknown) =>
-        reportThrough(contextOf, this, error),
-      )
+      const report = (error: unknown) => reportThrough(contextOf, this, error)
+      const context = appLibraries.includes(name)
+        ? contextOf
+        : () => contextWithoutApp(name, islandRoute(payload), base)
+      hydrateElement(this, entryOf(name), context, load, { fresh: emptied.has(this), failed: report }).catch(report)
     }
     disconnectedCallback(): void {
       const name = libraryOf(this)
@@ -368,43 +461,32 @@ export function startIslands(
       (error: unknown) => logClient("error", error),
     )
   if (!document.querySelector(`[${SWAP_ATTRIBUTE}]`)) return
-  const host: SwapHost = {
+  const runtime: SwapRuntime = {
     marked,
     baseURL,
     ...(viewTransition === undefined ? {} : { viewTransition }),
-    adopt(text, sent) {
-      const payload = adoptIslandChunks(text)
-      const before = contextOf()
-      settle(
-        Promise.all([before, loadIslandApp()]).then(([context, { swappedIslandContext }]) =>
-          swappedIslandContext(context, payload, sent),
-        ),
-      )
-      const after = ready
-      ready = thenHook(
-        bounded(
-          Promise.all([after, appAndModule()]).then(([, [{ app, route }, { callIslandHook }]]) =>
-            callIslandHook(app, "page:start", route),
-          ),
-          pluginWait,
-        ),
-        "page:finish",
-      )
+    pluginWait,
+    adopt(next, sent) {
+      text = next
+      sentCalls = sent
+      return (payload = adoptIslandChunks(next))
     },
-    updateIsland(el, props) {
+    app: () => current ?? shared,
+    settle,
+    loadIslandApp,
+    hold(next) {
+      ready = next(ready)
+    },
+    entryOf(el) {
       const name = libraryOf(el)
-      const entry = name === undefined ? undefined : loadedEntries.get(name)
-      if (!entry?.updateIsland || islandFailed(el)) return
-      const fail = (error: unknown) => reportThrough(contextOf, el, error)
-      noteIslandCall(el, "update")
-      try {
-        Promise.resolve(entry.updateIsland(el, props)).catch(fail)
-      } catch (error) {
-        fail(error)
-      }
+      return name === undefined ? undefined : loadedEntries.get(name)
     },
+    fail: (el, error) => reportThrough(contextOf, el, error),
   }
   load(SWAP_CHUNK)
-    .then((loaded) => (loaded.default as (host: SwapHost) => void)(host))
+    .then((loaded) => {
+      const swap = loaded as { default: (host: SwapHost) => void; swapHost: (runtime: SwapRuntime) => SwapHost }
+      swap.default(swap.swapHost(runtime))
+    })
     .catch((error: unknown) => logClient("error", error))
 }
