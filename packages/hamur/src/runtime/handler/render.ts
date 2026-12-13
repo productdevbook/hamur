@@ -21,6 +21,8 @@ import type { DocumentPolicy, StandaloneContext } from "./standalone.ts"
 import type { createPayloadSecretCheck } from "../../shared/payload-secrets.ts"
 import { type DeferredWrite, type PayloadTypes, stringify } from "../../shared/serialize.ts"
 import { diagnostic, DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2106 } from "../../shared/diagnostics/server/HAMUR_E2106.ts"
+import { HAMUR_E2122 } from "../../shared/diagnostics/server/HAMUR_E2122.ts"
 import { HAMUR_W2016 } from "../../shared/diagnostics/server/HAMUR_W2016.ts"
 import { HAMUR_W2018 } from "../../shared/diagnostics/server/HAMUR_W2018.ts"
 import { HAMUR_W2019 } from "../../shared/diagnostics/server/HAMUR_W2019.ts"
@@ -175,10 +177,7 @@ function carried(value: unknown, types: PayloadTypes | undefined): boolean {
 
 /** The render of a page's island children when the page's adapter has no `renderComponent`. */
 const noRender = (): Promise<{ html: string }> => {
-  throw new DiagnosticError(
-    "HAMUR_E2106",
-    "The app's adapter exports no renderComponent from its server entry, which an island's children need",
-  )
+  throw new DiagnosticError(HAMUR_E2106, { adapter: "app's", needs: "an island's children" })
 }
 
 /** A page's stylesheet preloads, for before the import map, and its asset tags. */
@@ -418,10 +417,7 @@ async function fileOnlyAnswer(
     }
   }
   if (answer) return answer
-  throw new DiagnosticError(
-    "HAMUR_E2122",
-    `${asked.pathname} is a prerendered page whose file this server could not read; its code is not in this server bundle. Deploy .output/public with .output/server`,
-  )
+  throw new DiagnosticError(HAMUR_E2122, { path: asked.pathname })
 }
 
 /**
@@ -537,7 +533,7 @@ export async function pageResponse(
     for (const line of emptySlots(match)) {
       if (warnedSlots.has(line)) continue
       warnedSlots.add(line)
-      log.hamur.warn(diagnostic("HAMUR_W2014", line))
+      log.hamur.warn(line)
     }
   }
   const resolved = lost && !leaf ? errorRoute(url) : toResolvedRoute(url, match, modules)
@@ -922,10 +918,7 @@ export async function pageResponse(
         })
       if (islandPage) {
         if (!adapter.renderComponent)
-          throw new DiagnosticError(
-            "HAMUR_E2106",
-            `The ${adapterName ?? "app's"} adapter exports no renderComponent from its server entry, which island pages need`,
-          )
+          throw new DiagnosticError(HAMUR_E2106, { adapter: adapterName ?? "app's", needs: "island pages" })
         const { file } = islandPage
         beginIslandPage(app, {
           file: file.slice(file.lastIndexOf("/app/") + 1),

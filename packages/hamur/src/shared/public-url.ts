@@ -1,3 +1,7 @@
+import { fill } from "./diagnostics/row.ts"
+import { HAMUR_E2120 } from "./diagnostics/server/HAMUR_E2120.ts"
+import { HAMUR_E2121 } from "./diagnostics/server/HAMUR_E2121.ts"
+
 /** `value` as a CDN URL ending in `/`, or `undefined` when it is not an absolute `http:`/`https:` URL without `?` or `#`. */
 export function cdnURLOf(value: unknown): string | undefined {
   if (typeof value !== "string" || value.includes("?") || value.includes("#")) return undefined
@@ -21,10 +25,10 @@ export function withOrigin(url: URL, origin: string): URL {
 }
 
 export const originError = (name: string, value: unknown): string =>
-  `${name} must be an origin such as "https://example.com" (got ${JSON.stringify(value)})`
+  fill(HAMUR_E2120.code, HAMUR_E2120.message, { name, value: JSON.stringify(value) })
 
 export const cdnURLError = (name: string, value: unknown): string =>
-  `${name} must be an absolute URL such as "https://cdn.example.com/" (got ${JSON.stringify(value)})`
+  fill(HAMUR_E2121.code, HAMUR_E2121.message, { name, value: JSON.stringify(value) })
 
 /** `HAMUR_APP_BASE_URL` as a base URL path ending in `/`, or `undefined` when it is not an absolute path. */
 export function basePathOf(value: string): string | undefined {
@@ -32,9 +36,6 @@ export function basePathOf(value: string): string | undefined {
   const trimmed = value.replace(/^\/+|\/+$/g, "")
   return trimmed ? `/${trimmed}/` : "/"
 }
-
-export const basePathError = (name: string, value: unknown): string =>
-  `${name} must be a path such as "/docs/" (got ${JSON.stringify(value)})`
 
 /** The prefix of every URL under `buildAssetsDir`: `<cdnURL || baseURL>` without its trailing `/`, then `buildAssetsDir` ending in `/`. */
 export function publicPathOf(prefix: string, buildAssetsDir: string): string {

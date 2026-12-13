@@ -5,7 +5,8 @@ import { loadPrerenderServer } from "../../shared/prerender.ts"
 import { csrf, CSRF_COOKIE, verifyCsrfToken } from "../csrf.ts"
 import { createEvent } from "../event.ts"
 import { openBytes, seal as sealSession, unseal as unsealSession, useSession } from "../session.ts"
-import { APP_KEY_NOT_SET, APP_KEY_PROCESS_WARNING, configureAppKey, parseAppKey } from "./app-key.ts"
+import { HAMUR_W2008 } from "../../shared/diagnostics/server/HAMUR_W2008.ts"
+import { APP_KEY_NOT_SET, configureAppKey, parseAppKey } from "./app-key.ts"
 import { seal, sealFor, unseal, unsealFor } from "./seal.ts"
 
 const password = "a-seal-password-of-at-least-32-chars"
@@ -354,10 +355,10 @@ describe("the app key HAMUR_KEY", () => {
     expect(run.stderr.toString()).toBe("")
     const out = JSON.parse(run.stdout.toString()) as { first: string; second: string; lines: string[] }
     expect([out.first, out.second]).toEqual(["v", "v"])
-    const warnings = out.lines.filter((line) => line.includes(APP_KEY_PROCESS_WARNING))
+    const warnings = out.lines.filter((line) => line.includes(HAMUR_W2008.message))
     expect(warnings).toHaveLength(1)
     expect(warnings[0]).toStartWith("warn ")
-    expect(APP_KEY_PROCESS_WARNING).toBe(
+    expect(HAMUR_W2008.message).toBe(
       "HAMUR_KEY is not set; using a key for this process: sealed values do not survive a restart",
     )
   })

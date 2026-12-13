@@ -130,14 +130,14 @@ test("every app events file error has its message", async () => {
         "server/events.ts": EVENTS,
         "server/listeners/send-welcome.ts": `import { defineListener } from "hamur/server";\nconst on = "user.registered";\nexport default defineListener({ on, run: () => 1 });`,
       },
-      "server/listeners/send-welcome.ts: HAMUR_E1252 on must be a string literal",
+      "server/listeners/send-welcome.ts: HAMUR_E1252 the on of defineListener must be a string literal",
     ],
     [
       {
         "server/events.ts": EVENTS,
         "server/listeners/send-welcome.ts": listener(`on: "user.registered", queue: flag,`),
       },
-      "server/listeners/send-welcome.ts: HAMUR_E1252 queue must be true or false",
+      "server/listeners/send-welcome.ts: HAMUR_E1252 the queue of defineListener must be true or false",
     ],
     [
       { "server/events.ts": EVENTS, "server/listeners/send-welcome.ts": `export const x = 1;` },
