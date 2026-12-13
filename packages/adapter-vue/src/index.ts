@@ -198,6 +198,7 @@ import { $fetch } from "hamur/app"
 import type { FetchOptions } from "hamur/app"
 import { deepToValue, hasReactive } from "./async-data.ts"
 import { defaultGetCachedData, keepCached, refreshCached, signalOf } from "hamur/adapter"
+import { HAMUR_E4104 } from "hamur/diagnostics/adapter-vue/HAMUR_E4104"
 
 export {
   addRouteMiddleware,
@@ -265,7 +266,7 @@ export function useRoute<N extends RouteName = never>(): RouteFor<N>
 export function useRoute(): RouteValue
 export function useRoute(name?: string): RouteValue {
   const route = inject(RouteKey, null)
-  if (!route) requireApp("useRoute", "HAMUR_E4104")
+  if (!route) requireApp("useRoute", HAMUR_E4104)
   return route
 }
 
@@ -285,7 +286,7 @@ export function useOutletContext<T = unknown>(): ComputedRef<T> {
 export function useLayoutSegments(): ComputedRef<string[]> {
   const route = inject(RouteKey, null)
   const entry = inject(EntryKey, null)
-  if (!route || !entry) requireApp("useLayoutSegments", "HAMUR_E4104")
+  if (!route || !entry) requireApp("useLayoutSegments", HAMUR_E4104)
   return computed(() => layoutSegments(route, entry()))
 }
 
@@ -296,46 +297,46 @@ export function useLayoutSegment(): ComputedRef<string | null> {
 
 export function useLayout(): ComputedRef<{ name: string | false; props: Record<string, unknown> }> {
   const layout = inject(LayoutKey, null)
-  if (!layout) requireApp("useLayout", "HAMUR_E4104")
+  if (!layout) requireApp("useLayout", HAMUR_E4104)
   return layout
 }
 
 export function useMarkdownPage(): ComputedRef<RenderEntry["markdownPage"]> {
   const page = inject(MarkdownPageKey, null)
-  if (!page) requireApp("useMarkdownPage", "HAMUR_E4104")
+  if (!page) requireApp("useMarkdownPage", HAMUR_E4104)
   return page
 }
 
 export function useRouter(): RouterApi {
   const router = inject(RouterKey, null)
-  if (!router) requireApp("useRouter", "HAMUR_E4104")
+  if (!router) requireApp("useRouter", HAMUR_E4104)
   return router
 }
 
 export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): ComputedRef<RouteLoaderData<T>> {
   const data = inject(DataKey, null)
   const key = inject(EntryKey, null)
-  if (!data || !key) requireApp("useData", "HAMUR_E4104")
+  if (!data || !key) requireApp("useData", HAMUR_E4104)
   return computed(() => (data.value[key()] ?? null) as RouteLoaderData<T>)
 }
 
 export function useRouteData<N extends RouteDataName>(name: N): ComputedRef<RouteDataOf<N>> {
   const route = inject(RouteKey, null)
   const data = inject(DataKey, null)
-  if (!route || !data) requireApp("useRouteData", "HAMUR_E4104")
+  if (!route || !data) requireApp("useRouteData", HAMUR_E4104)
   return computed(() => routeDataOf(route, data.value, name) as RouteDataOf<N>)
 }
 
 export function useMatches(): ComputedRef<MatchedRoute[]> {
   const route = inject(RouteKey, null)
   const data = inject(DataKey, null)
-  if (!route || !data) requireApp("useMatches", "HAMUR_E4104")
+  if (!route || !data) requireApp("useMatches", HAMUR_E4104)
   return computed(() => matchesOf(route, data.value))
 }
 
 export function useApp(): AppContext {
   const app = inject(AppKey, null)
-  if (!app) requireApp("useApp", "HAMUR_E4104")
+  if (!app) requireApp("useApp", HAMUR_E4104)
   return app
 }
 
@@ -673,7 +674,7 @@ export function useSiteConfig(): SiteConfig {
 
 export function useNavigation(): Readonly<ShallowRef<NavigationState>> {
   const navigation = inject(NavigationKey, null)
-  if (!navigation) requireApp("useNavigation", "HAMUR_E4104")
+  if (!navigation) requireApp("useNavigation", HAMUR_E4104)
   return navigation
 }
 
@@ -827,7 +828,7 @@ export function useSearch<S>(select?: (search: RouteValue["search"]) => S): {
 } {
   const route = inject(RouteKey, null)
   const router = inject(RouterKey, null)
-  if (!route || !router) requireApp("useSearch", "HAMUR_E4104")
+  if (!route || !router) requireApp("useSearch", HAMUR_E4104)
   const value = computed<S | RouteValue["search"]>((previous) => {
     const next = select ? select(route.search) : route.search
     return previous !== undefined && equalSearch(previous, next) ? previous : next
@@ -950,7 +951,7 @@ export function useOptimistic<T, A = PendingRun>(
 export function useError(): ShallowRef<RouteError | undefined>
 export function useError(): ShallowRef<ErrorPageProps | undefined> {
   const source = inject(ErrorKey, null)
-  if (!source) requireApp("useError", "HAMUR_E4104")
+  if (!source) requireApp("useError", HAMUR_E4104)
   const { store } = source
   const error = shallowRef(store ? store.get() : source.initial)
   if (store) onScopeDispose(store.subscribe(() => (error.value = store.get())))
@@ -982,7 +983,7 @@ const headValue = <T>(input: MaybeRefOrGetterDeep<T>) => deepToValue(input, true
 
 export function useHead(input: MaybeRefOrGetterDeep<HeadInput>): void {
   const head = inject(HeadKey, null)
-  if (!head) requireApp("useHead", "HAMUR_E4104")
+  if (!head) requireApp("useHead", HAMUR_E4104)
   const entry = head.push(headValue<HeadInput>(input))
   if (hasReactive(input)) inject(HeadPatchesKey, null)?.push(() => entry.patch(headValue<HeadInput>(input)))
   onMounted(() => scheduleApply(head))
@@ -1060,7 +1061,7 @@ export const BodyAttrs = headAttrsComponent<Record<string, string>>("BodyAttrs",
 export function useServerHead(input: MaybeRefOrGetterDeep<ServerHeadInput>): void {
   if (typeof document !== "undefined") return
   const head = inject(HeadKey, null)
-  if (!head) requireApp("useServerHead", "HAMUR_E4104")
+  if (!head) requireApp("useServerHead", HAMUR_E4104)
   const entry = head.push(headValue<ServerHeadInput>(input), { server: true })
   if (hasReactive(input)) inject(HeadPatchesKey, null)?.push(() => entry.patch(headValue<ServerHeadInput>(input)))
 }
@@ -1074,7 +1075,7 @@ export function useState<T>(key: string, init?: T | (() => T)): Ref<T>
 export function useState<T>(...args: unknown[]): Ref<T> {
   const { key, init } = stateArguments(args) as { key: string; init: T | (() => T) | undefined }
   const state = inject(StateKey, null)
-  if (!state) requireApp("useState", "HAMUR_E4104")
+  if (!state) requireApp("useState", HAMUR_E4104)
   state.use(key, init)
   return customRef<T>((track, trigger) => {
     if (getCurrentScope()) onScopeDispose(state.subscribe(key, trigger))
@@ -1262,7 +1263,7 @@ function keyedAsyncData<T, R, K extends keyof T & string = never, D = T>(
   release?: (key: string) => void,
 ): UseAsyncDataResult<PickFrom<T, K>, D> {
   const app = inject(AppKey, null)
-  if (!app) requireApp("useAsyncData", "HAMUR_E4104")
+  if (!app) requireApp("useAsyncData", HAMUR_E4104)
   const store = app.asyncData
   const never = inject(NeverHydratedKey, false)
   const {

@@ -55,6 +55,9 @@ import { startTrace, isStreamBody, inSpan, type TraceState } from "../../server/
 import { getRequestURL } from "../../server/utils.ts"
 import { upgradeSocket, type WebSocketHooks, type WebSocketOptions } from "../../server/websocket.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2111 } from "../../shared/diagnostics/server/HAMUR_E2111.ts"
+import { HAMUR_E2109 } from "../../shared/diagnostics/server/HAMUR_E2109.ts"
+import { HAMUR_E2110 } from "../../shared/diagnostics/server/HAMUR_E2110.ts"
 import { MANIFEST_FILE, manifestBody, MANIFEST_TYPE, type WebAppManifest } from "../../shared/manifest.ts"
 import { isPrerender, hasNonce, carryMarks } from "../../shared/prerender.ts"
 import { redirectKey } from "../../shared/redirects.ts"
@@ -571,7 +574,7 @@ async function handle(
     }
     const target = new URL(`${url.origin}${baseURL.replace(/\/+$/, "")}${path}`)
     if (target.origin !== url.origin || stripBase(target.pathname, baseURL) === undefined)
-      throw new DiagnosticError("HAMUR_E2109", `rewrite target ${path} resolves outside app.baseURL ${baseURL}`)
+      throw new DiagnosticError(HAMUR_E2109, { path, baseURL })
     const hasBody = request.method !== "GET" && request.method !== "HEAD" && request.body !== null
     const next = carryMarks(
       request,
@@ -964,17 +967,14 @@ async function handle(
     }
     const ranStages = new Set<StageName>()
     const unbind = bindSteps(event, (name, next) => {
-      if (ranStages.has(name)) throw new DiagnosticError("HAMUR_E2110", `${name}() ran twice for one request`)
+      if (ranStages.has(name)) throw new DiagnosticError(HAMUR_E2110, { stage: name })
       ranStages.add(name)
       return stages[name](next)
     })
     try {
       const answer = await run(request, { event, waitUntil: (promise) => event.waitUntil(promise) })
       if (!(answer instanceof Response))
-        throw new DiagnosticError(
-          "HAMUR_E2111",
-          `defineServer fetch must answer a Response (got ${answer === null ? "null" : typeof answer})`,
-        )
+        throw new DiagnosticError(HAMUR_E2111, { type: answer === null ? "null" : typeof answer })
       return answer
     } finally {
       unbind()

@@ -257,6 +257,7 @@ export function renderReport({ head, base, prBase }: ReportInput): string {
     for (const runtime of RUNTIMES) {
       const a = now?.load?.[runtime]
       const b = before?.load?.[runtime]
+      if (!a) continue
       for (const route of routeOrder([...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])])) {
         const value = figureCell(
           {

@@ -161,6 +161,7 @@ import {
   signalOf,
   valueOf,
 } from "hamur/adapter"
+import { HAMUR_E4501 } from "hamur/diagnostics/adapter-html/HAMUR_E4501"
 import {
   RERUN_STATE_KEY,
   CLIENT_MARKERS,
@@ -531,7 +532,7 @@ export type TimeProps = TimeInput & Record<string, unknown>
 
 export function Time(props: TimeProps): string {
   const current = currentState()
-  if (!current) requireApp("Time", "HAMUR_E4501")
+  if (!current) requireApp("Time", HAMUR_E4501)
   const view = timeView(current.app, current.route.path, props)
   const attributes: Array<[string, unknown]> = [
     ...Object.entries(timeAttributes(props)),
@@ -563,7 +564,7 @@ export function useLoadingIndicator(
   options?: LoadingIndicatorOptions,
 ): LoadingIndicatorState & LoadingIndicatorActions {
   const current = currentState()
-  if (!current) requireApp("useLoadingIndicator", "HAMUR_E4501")
+  if (!current) requireApp("useLoadingIndicator", HAMUR_E4501)
   const store = createLoadingIndicator(current.app, options)
   followNavigation(current.app, current.navigator)
   return {
@@ -605,7 +606,7 @@ export type { RouteAnnouncerProps }
 
 export function RouteAnnouncer(props: RouteAnnouncerProps = {}): string {
   const current = currentState()
-  if (!current) requireApp("RouteAnnouncer", "HAMUR_E4501")
+  if (!current) requireApp("RouteAnnouncer", HAMUR_E4501)
   markAnnouncerRendered()
   const store = createRouteAnnouncer(current.app)
   const key = {}
@@ -632,7 +633,7 @@ export function RouteAnnouncer(props: RouteAnnouncerProps = {}): string {
 
 export function useRouteAnnouncer(): RouteAnnouncerState & RouteAnnouncerActions {
   const current = currentState()
-  if (!current) requireApp("useRouteAnnouncer", "HAMUR_E4501")
+  if (!current) requireApp("useRouteAnnouncer", HAMUR_E4501)
   const store = createRouteAnnouncer(current.app)
   return {
     get message() {
@@ -648,7 +649,7 @@ export function useRouteAnnouncer(): RouteAnnouncerState & RouteAnnouncerActions
 }
 
 export function Announcer(): string {
-  if (!currentState()) requireApp("Announcer", "HAMUR_E4501")
+  if (!currentState()) requireApp("Announcer", HAMUR_E4501)
   markAnnouncerRendered()
   return [
     `<div${attributeString([
@@ -674,7 +675,7 @@ export function useAnnouncer({ politeness = "polite" }: { politeness?: Announcer
 > &
   AnnouncerActions {
   const current = currentState()
-  if (!current) requireApp("useAnnouncer", "HAMUR_E4501")
+  if (!current) requireApp("useAnnouncer", HAMUR_E4501)
   const store = createAnnouncer(current.app)
   return {
     get message() {
@@ -692,7 +693,7 @@ export function useRoute<N extends RouteName = never>(): RouteFor<N>
 export function useRoute(): RouteValue
 export function useRoute(name?: string): RouteValue {
   const route = currentRoute()
-  if (!route) requireApp("useRoute", "HAMUR_E4501")
+  if (!route) requireApp("useRoute", HAMUR_E4501)
   return route
 }
 
@@ -702,13 +703,13 @@ export function useResolvedPath(to: string, { relative }: { relative?: "route" }
 
 export function useRouter(): RouterApi {
   const state = currentState()
-  if (!state) requireApp("useRouter", "HAMUR_E4501")
+  if (!state) requireApp("useRouter", HAMUR_E4501)
   return routerOf(state.navigator, state.baseURL, state)
 }
 
 export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): RouteLoaderData<T> {
   const state = currentState()
-  if (!state) requireApp("useData", "HAMUR_E4501")
+  if (!state) requireApp("useData", HAMUR_E4501)
   const id = state.id
   return (id === undefined ? null : (state.data[id] ?? null)) as RouteLoaderData<T>
 }
@@ -716,7 +717,7 @@ export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): RouteLoad
 export function useError(): RouteError | undefined
 export function useError(): ErrorPageProps | undefined {
   const state = currentState()
-  if (!state) requireApp("useError", "HAMUR_E4501")
+  if (!state) requireApp("useError", HAMUR_E4501)
   if (state.boundaryError) return state.boundaryError
   const stored = state.app.error?.get()
   if (stored) return stored
@@ -725,13 +726,13 @@ export function useError(): ErrorPageProps | undefined {
 
 export function useRouteData<N extends RouteDataName>(name: N): RouteDataOf<N> {
   const state = currentState()
-  if (!state) requireApp("useRouteData", "HAMUR_E4501")
+  if (!state) requireApp("useRouteData", HAMUR_E4501)
   return routeDataOf(state.route, state.data, name) as RouteDataOf<N>
 }
 
 export function useMatches(): MatchedRoute[] {
   const state = currentState()
-  if (!state) requireApp("useMatches", "HAMUR_E4501")
+  if (!state) requireApp("useMatches", HAMUR_E4501)
   return matchesOf(state.route, state.data)
 }
 
@@ -740,7 +741,7 @@ const warnedSlots = new Set<string>()
 
 export function Outlet({ context, name }: { context?: unknown; name?: string } = {}): string {
   const state = currentState()
-  if (!state) requireApp("Outlet", "HAMUR_E4501")
+  if (!state) requireApp("Outlet", HAMUR_E4501)
   const render = (): string => {
     if (name === undefined) {
       if (isDev) noteOutlet(state.id)
@@ -765,13 +766,13 @@ export function Outlet({ context, name }: { context?: unknown; name?: string } =
 
 export function useOutletContext<T = unknown>(): T {
   const state = currentState()
-  if (!state) requireApp("useOutletContext", "HAMUR_E4501")
+  if (!state) requireApp("useOutletContext", HAMUR_E4501)
   return state.outletValue as T
 }
 
 export function useLayoutSegments(): string[] {
   const state = currentState()
-  if (!state) requireApp("useLayoutSegments", "HAMUR_E4501")
+  if (!state) requireApp("useLayoutSegments", HAMUR_E4501)
   return layoutSegments(state.route, state.id)
 }
 
@@ -781,13 +782,13 @@ export function useLayoutSegment(): string | null {
 
 export function useLayout(): { name: string | false; props: Record<string, unknown> } {
   const state = currentState()
-  if (!state) requireApp("useLayout", "HAMUR_E4501")
+  if (!state) requireApp("useLayout", HAMUR_E4501)
   return layoutOf(state.tree)
 }
 
 export function useMarkdownPage(): RenderEntry["markdownPage"] {
   const state = currentState()
-  if (!state) requireApp("useMarkdownPage", "HAMUR_E4501")
+  if (!state) requireApp("useMarkdownPage", HAMUR_E4501)
   return markdownPageOf(state.tree)
 }
 
@@ -887,13 +888,13 @@ export function DefaultErrorPage({ error }: { error: ErrorPageProps }): string {
 
 export function useApp(): AppContext {
   const state = currentState()
-  if (!state) requireApp("useApp", "HAMUR_E4501")
+  if (!state) requireApp("useApp", HAMUR_E4501)
   return state.app
 }
 
 export function useId(): string {
   const state = currentState()
-  if (!state) requireApp("useId", "HAMUR_E4501")
+  if (!state) requireApp("useId", HAMUR_E4501)
   return `s-${state.ids.next++}`
 }
 
@@ -1066,7 +1067,7 @@ export function useBlocker(
 
 export function useNavigation(): NavigationState {
   const state = currentState()
-  if (!state) requireApp("useNavigation", "HAMUR_E4501")
+  if (!state) requireApp("useNavigation", HAMUR_E4501)
   if (state.completesNavigation) return { state: "idle", pending: false }
   return state.navigator?.get?.() ?? { state: "idle", pending: false }
 }
@@ -1078,7 +1079,7 @@ export function useSearch<S>(select?: (search: RouteValue["search"]) => S): {
   set: SetSearch
 } {
   const state = currentState()
-  if (!state) requireApp("useSearch", "HAMUR_E4501")
+  if (!state) requireApp("useSearch", HAMUR_E4501)
   const router = useRouter()
   const value = select ? select(state.route.search) : state.route.search
   const set: SetSearch = (change, { replace = true } = {}) => {
@@ -1151,7 +1152,7 @@ const handlerForms = new WeakMap<AppContext, WeakMap<object, HandlerForm<any, an
 
 export function useForm<I, O>(fn: Handler<I, O>): HandlerForm<I, O> {
   const state = currentState()
-  if (!state) requireApp("useForm", "HAMUR_E4501")
+  if (!state) requireApp("useForm", HAMUR_E4501)
   let byFunction = handlerForms.get(state.app)
   if (!byFunction) handlerForms.set(state.app, (byFunction = new WeakMap()))
   let form = byFunction.get(fn)
@@ -1180,7 +1181,7 @@ export function useAction<I, O>(
   subscribe(listener: () => void): () => void
 } {
   const state = currentState()
-  if (!state) requireApp("useAction", "HAMUR_E4501")
+  if (!state) requireApp("useAction", HAMUR_E4501)
   let byFunction = actions.get(state.app)
   if (!byFunction) actions.set(state.app, (byFunction = new WeakMap()))
   let instances = byFunction.get(fn)
@@ -1222,7 +1223,7 @@ export function useAction<I, O>(
 
 function pushHead(name: string, input: HeadInput, options?: HeadPending["options"]): void {
   const state = currentState()
-  if (!state) requireApp(name, "HAMUR_E4501")
+  if (!state) requireApp(name, HAMUR_E4501)
   if (!options?.server && typeof document === "undefined") state.app.state?.set(RERUN_STATE_KEY, true)
   if (state.pending) {
     state.pending.push({ input, options })
@@ -1260,7 +1261,7 @@ export function useState<T = unknown>(key: string, init?: T | (() => T)): { valu
 export function useState<T = unknown>(...args: unknown[]): { value: T } {
   const { key, init } = stateArguments(args) as { key: string; init: T | (() => T) | undefined }
   const store = currentState()?.app.state
-  if (!store) requireApp("useState", "HAMUR_E4501")
+  if (!store) requireApp("useState", HAMUR_E4501)
   store.use(key, init)
   return {
     get value() {

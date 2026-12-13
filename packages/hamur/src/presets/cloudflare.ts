@@ -38,6 +38,7 @@ import { parse } from "../shared/serialize.ts"
 import type { AppHandler } from "./bun.ts"
 import { postPurge, purgeSecret } from "./cdn-purge.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { HAMUR_W2041 } from "../shared/diagnostics/server/HAMUR_W2041.ts"
 
 type PlatformHook = "cloudflare:scheduled" | "cloudflare:queue" | "cloudflare:email" | "cloudflare:tail"
 type HookArgument<K extends PlatformHook> = Parameters<ServerHooks[K]>[0]
@@ -432,12 +433,7 @@ function writeAttachment(ws: WorkersSocket, whole: SocketAttachment, warned: Set
     warned.add(whole.route)
     useLogger()
       .child({ name: "hamur" })
-      .warn(
-        diagnostic(
-          "HAMUR_W2041",
-          `peer context of ${whole.route} is above Cloudflare's 2048-byte socket attachment; it is not kept across hibernation`,
-        ),
-      )
+      .warn(diagnostic(HAMUR_W2041, { route: whole.route }))
   }
   return true
 }

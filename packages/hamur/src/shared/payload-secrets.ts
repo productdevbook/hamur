@@ -1,3 +1,6 @@
+import { diagnostic } from "./diagnostic-link.ts"
+import { HAMUR_W2011 } from "./diagnostics/server/HAMUR_W2011.ts"
+
 const MIN_LENGTH = 8
 const cache = new WeakMap<object, Array<{ key: string; value: string; escaped: string }>>()
 
@@ -47,7 +50,7 @@ export function createPayloadSecretCheck(
       const id = `${path}\0${key}`
       if (reported.has(id) || !(text.includes(value) || text.includes(escaped))) continue
       reported.add(id)
-      warn(`the payload of ${path} holds the value of ${key}: load returns what the browser may see`)
+      warn(diagnostic(HAMUR_W2011, { path, key }))
     }
   }
 }

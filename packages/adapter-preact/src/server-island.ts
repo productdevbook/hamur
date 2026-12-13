@@ -2,6 +2,7 @@ import { h } from "preact"
 import type { ComponentChild } from "preact"
 import { useContext, useId, useState } from "preact/hooks"
 import { DiagnosticError, SERVER_ISLAND_ELEMENT, renderServerIsland, serverIslandProps } from "hamur/adapter"
+import { HAMUR_E4401 } from "hamur/diagnostics/adapter-preact/HAMUR_E4401"
 import { AppContextContext } from "./context.ts"
 import { settledIsland } from "./island-html.ts"
 
@@ -23,7 +24,7 @@ export function ServerIsland<P extends Record<string, unknown> = Record<string, 
   fallback,
 }: ServerIslandProps<P>): ComponentChild {
   const app = useContext(AppContextContext)
-  if (!app) throw new DiagnosticError("HAMUR_E4401", "ServerIsland must be rendered inside a Hamur app")
+  if (!app) throw new DiagnosticError(HAMUR_E4401, { name: "ServerIsland" })
   const id = useId()
   const [kept] = useState(() => !isServer && app.asyncData.hydrating)
   if (isServer)

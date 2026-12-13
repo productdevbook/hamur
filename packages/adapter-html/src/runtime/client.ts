@@ -15,6 +15,7 @@ import {
 } from "hamur/adapter"
 import type { LoadingIndicatorLook, LoadingIndicatorOptions } from "hamur/adapter"
 import type { ClientContext, ServerComponentView } from "hamur/adapter"
+import { HAMUR_E4501 } from "hamur/diagnostics/adapter-html/HAMUR_E4501"
 import {
   RERUN_STATE_KEY,
   CLIENT_MARKERS,
@@ -334,7 +335,7 @@ const shown = new WeakMap<AppContext, Map<string, Shown>>()
 export function serverComponent(name: string): (props?: Record<string, unknown>) => string {
   return (props = {}) => {
     const state = currentState()
-    if (!state) throw new DiagnosticError("HAMUR_E4501", `${name}.server must be rendered inside a Hamur app`)
+    if (!state) throw new DiagnosticError(HAMUR_E4501, { name: `${name}.server` })
     const { app } = state
     const text = isPage(name) ? "" : serverComponentProps(name, props)
     const uid = serverComponentId(name, text)

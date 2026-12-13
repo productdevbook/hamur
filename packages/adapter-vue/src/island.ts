@@ -11,6 +11,7 @@ import {
   type IslandComponent,
   type IslandOn,
 } from "hamur/adapter"
+import { HAMUR_E4104 } from "hamur/diagnostics/adapter-vue/HAMUR_E4104"
 import { AppKey } from "./context.ts"
 
 const isServer = typeof document === "undefined"
@@ -44,7 +45,7 @@ export const Island = defineComponent({
   },
   setup(props, { slots }) {
     const app = inject(AppKey, null)
-    if (!app) throw new DiagnosticError("HAMUR_E4104", "Island must be rendered inside a Hamur app")
+    if (!app) throw new DiagnosticError(HAMUR_E4104, { name: "Island" })
     const id = useId()
     // In the browser an Island only runs inside an island that hydrates: Vue patches every prop of a custom element while hydrating, so the element has none, and no children to compare.
     if (!isServer) {

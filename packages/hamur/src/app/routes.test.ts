@@ -258,7 +258,10 @@ describe("slots", () => {
     const match = createRouteTable([dash(team)]).match("/dash/settings")!
     expect(slotEntryNames(match)).toEqual([])
     expect(emptySlots(match)).toEqual([
-      "slot @team of app/pages/dash.tsx has no page for /dash/settings and no default.<ext>; it renders nothing",
+      diagnostic(
+        "HAMUR_W2014",
+        "slot @team of app/pages/dash.tsx has no page for /dash/settings and no default.<ext>; it renders nothing",
+      ),
     ])
     const { components } = await tree([dash(team)], "/dash/settings")
     expect(components[0]!.outlets).toEqual({ team: { components: [] } })

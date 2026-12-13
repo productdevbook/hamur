@@ -12,6 +12,7 @@ import {
   type IslandComponent,
   type IslandOn,
 } from "hamur/adapter"
+import { HAMUR_E4302 } from "hamur/diagnostics/adapter-solid/HAMUR_E4302"
 import { AppContext } from "./context.ts"
 import { settledIsland } from "./island-html.ts"
 
@@ -39,7 +40,7 @@ export interface IslandProps<P extends Record<string, any>> {
  */
 export function Island<P extends Record<string, any>>(props: IslandProps<P>): JSX.Element {
   const state = useContext(AppContext)
-  if (!state) throw new DiagnosticError("HAMUR_E4302", "Island must be rendered inside a Hamur app")
+  if (!state) throw new DiagnosticError(HAMUR_E4302, { name: "Island" })
   const id = createUniqueId()
   // In the browser an element with no children keeps the server HTML: a foreign island's hydrates as its own root, and an Island inside an island is the inner one's.
   if (!isServer) {

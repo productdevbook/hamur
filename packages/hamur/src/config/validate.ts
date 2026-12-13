@@ -1,10 +1,11 @@
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { HAMUR_W2005 } from "../shared/diagnostics/server/HAMUR_W2005.ts"
 import { suggest } from "../shared/suggest.ts"
 import type { HamurHooks } from "../build/context.ts"
 import type { HamurConfig, RouteRuleKey, StorageMount } from "./types.ts"
 import { importName } from "./imports.ts"
 import { corsRuleProblems, ROUTE_RULE_CHECKS } from "./route-rule-checks.ts"
-import { corsPlan, looseOriginWarning, type CorsOptions } from "../server/cors.ts"
+import { corsPlan, type CorsOptions } from "../server/cors.ts"
 import { BUILTIN_CACHE_PROFILES, PROFILE_NAME } from "../server/cache-profile.ts"
 import { isRedisUrl } from "../server/storage/resp.ts"
 import { DRIVER_FUNCTIONS, isStorageMount, mountLayers } from "../storage/built-in.ts"
@@ -964,7 +965,10 @@ export function routeRuleWarnings(rules: unknown): string[] {
         continue
       for (const loose of corsPlan(rule.cors as CorsOptions).loose)
         warnings.push(
-          diagnostic("HAMUR_W2005", `routeRules[${JSON.stringify(pattern)}].cors: ${looseOriginWarning(loose)}`),
+          diagnostic(HAMUR_W2005, {
+            place: `routeRules[${JSON.stringify(pattern)}].cors`,
+            pattern: String(loose),
+          }),
         )
     }
   }

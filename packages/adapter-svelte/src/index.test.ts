@@ -279,7 +279,7 @@ describe("render", () => {
 
   test("useRoute outside a Hamur app throws", async () => {
     await expect(Promise.resolve(renderComponent(Bare))).rejects.toThrow(
-      "HAMUR_E4202 useRoute() must be called inside a Hamur app",
+      "HAMUR_E4202 useRoute() must be used inside a Hamur app",
     )
   })
 })
