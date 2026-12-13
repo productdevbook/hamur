@@ -263,11 +263,11 @@ async function dispatch(
   if (format.value !== undefined && !isOutputFormat(format.value))
     throw new CliError(
       "HAMUR_E0236",
-      `--format must be one of ${OUTPUT_FORMATS.join(", ")} (got ${JSON.stringify(format.value)})`,
+      diagnostic("HAMUR_E0236", { formats: OUTPUT_FORMATS.join(", "), value: JSON.stringify(format.value) }),
     )
   if (!command) {
     if (first?.startsWith("-")) throw new CliError("HAMUR_E0234", `Unknown option ${first}; run hamur --help`)
-    throw new CliError("HAMUR_E0233", `Unknown command ${JSON.stringify(first)}; run hamur --help for the commands`)
+    throw new CliError("HAMUR_E0233", diagnostic("HAMUR_E0233", { name: JSON.stringify(first) }))
   }
   if (beforeDashes(rest).some((arg) => arg === "--json" || arg.startsWith("--json=")))
     throw new CliError(

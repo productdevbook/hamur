@@ -12,7 +12,12 @@ import {
   type LogSink,
 } from "../log/index.ts"
 import { recordDiagnostic, rowOf, sameDiagnostic, toDiagnostic, type Diagnostic } from "./diagnostic.ts"
-import { DIAGNOSTICS, diagnosticURL, type DiagnosticCode } from "../shared/diagnostics/index.ts"
+import {
+  DIAGNOSTICS,
+  diagnostic as diagnosticText,
+  diagnosticURL,
+  type DiagnosticCode,
+} from "../shared/diagnostics/index.ts"
 import type { PromptIO } from "./prompt.ts"
 import type { Detection, OutputFormat } from "./reader.ts"
 import { drainAndExit } from "./exit.ts"
@@ -453,11 +458,7 @@ export function createOutput(options: {
     next: addNext,
     rerun,
     stream() {
-      if (format === "json")
-        throw new CliError(
-          "HAMUR_E0239",
-          `hamur ${words ?? ""} runs until it is stopped and has no JSON document; use --format jsonl`,
-        )
+      if (format === "json") throw new CliError("HAMUR_E0239", diagnosticText("HAMUR_E0239", { command: words ?? "" }))
       streaming = true
       stopListening()
       if (format === "agent")

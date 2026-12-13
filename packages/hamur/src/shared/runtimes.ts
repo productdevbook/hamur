@@ -1,4 +1,4 @@
-import { DiagnosticError } from "./diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "./diagnostics/index.ts"
 
 export const MIN_BUN = "1.4.4"
 export const MIN_NODE = "24.0.0"
@@ -23,7 +23,7 @@ export function atLeast(version: string, minimum: string): boolean {
 export function bunRefusal(version: string): DiagnosticError | undefined {
   return atLeast(version, MIN_BUN)
     ? undefined
-    : new DiagnosticError("HAMUR_E0251", `Hamur needs Bun ${MIN_BUN} or newer; this is Bun ${version}. Run bun upgrade`)
+    : new DiagnosticError("HAMUR_E0251", diagnostic("HAMUR_E0251", { minimum: MIN_BUN, version }))
 }
 
 /** The coded refusal of a Node older than `MIN_NODE`, or `undefined` when `version` is new enough. */

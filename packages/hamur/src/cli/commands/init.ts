@@ -600,8 +600,7 @@ export async function initWith({ root, values, out }: CommandContext<typeof init
 
   const dir = resolve(root)
   const existing = await readdir(dir).catch(() => undefined)
-  if (existing?.length && values.force !== true)
-    throw new CliError("HAMUR_E0171", root + " is not empty; pass --force to write into it")
+  if (existing?.length && values.force !== true) throw new CliError("HAMUR_E0171", diagnostic("HAMUR_E0171", { root }))
   const name = packageName(dir)
 
   let files: Map<string, Uint8Array>

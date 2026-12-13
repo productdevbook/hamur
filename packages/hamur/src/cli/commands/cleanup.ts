@@ -5,7 +5,7 @@ import { configFileOf, loadConfig } from "../../config/load.ts"
 import { liveDevLock } from "../../dev/lock.ts"
 import { buildLogger } from "../../log/index.ts"
 import { CliError, defineCommand } from "../types.ts"
-import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const DEFAULTS = [".hamur", ".output", "node_modules/.cache/hamur"]
 const DEFAULT_KEPT = ["app", "server", "public"]
@@ -30,7 +30,7 @@ export async function removeTree(path: string, expected?: Stats): Promise<void> 
   const stats = await lstat(path).catch(ignoreMissing)
   if (!stats) return
   if (expected && (stats.dev !== expected.dev || stats.ino !== expected.ino))
-    throw new CliError("HAMUR_E0185", path + " changed while it was being removed; stopped")
+    throw new CliError("HAMUR_E0185", diagnostic("HAMUR_E0185", { path }))
   if (!stats.isDirectory()) {
     await unlink(path).catch(ignoreMissing)
     return

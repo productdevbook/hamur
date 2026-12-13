@@ -20,7 +20,7 @@ import {
 } from "../upgrade.ts"
 import { configFileOf, loadConfig } from "../../config/load.ts"
 import { buildLogger } from "../../log/index.ts"
-import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 import { compatibleRange, isFrameworkPackage } from "../../shared/packages.ts"
 import { checkPlan, planDiff, planFixes, uncommitted, writePlan } from "../migrate/engine.ts"
 import { fixes } from "../migrate/deprecations.ts"
@@ -67,10 +67,7 @@ const upgradeOptions = {
 
 async function fix({ root, values, config: flags, out }: CommandContext<typeof upgradeOptions>): Promise<number> {
   if (values.to !== undefined || values.major === true || values["no-install"] === true) {
-    throw new CliError(
-      "HAMUR_E0214",
-      "--fix cannot be combined with --to, --major or --no-install; run hamur upgrade, then hamur upgrade --fix",
-    )
+    throw new CliError("HAMUR_E0214", diagnostic("HAMUR_E0214", {}))
   }
   const given = resolve(root)
   if (!(await stat(given).catch(() => undefined))?.isDirectory())
@@ -110,7 +107,7 @@ async function fix({ root, values, config: flags, out }: CommandContext<typeof u
   if (dry) for (const line of planDiff(plan)) out.line(line)
   else if (plan.changes.length) {
     if (values.force !== true && uncommitted(real))
-      throw new CliError("HAMUR_E0205", `${root} has uncommitted changes; commit them first, or pass --force`)
+      throw new CliError("HAMUR_E0205", diagnostic("HAMUR_E0205", { dir: root }))
     await writePlan(real, plan, "upgrade")
   }
   if (!plan.fixed.length && !plan.left.length) out.line("No deprecated API in use")
@@ -132,7 +129,7 @@ export const upgrade = defineCommand({
   options: upgradeOptions,
   async run(context) {
     const { root, values, out } = context
-    if (values.force === true && values.fix !== true) throw new CliError("HAMUR_E0216", "--force needs --fix")
+    if (values.force === true && values.fix !== true) throw new CliError("HAMUR_E0216", diagnostic("HAMUR_E0216", {}))
     if (values.fix === true) return fix(context)
     const rootDir = resolve(root)
     if (!(await stat(rootDir).catch(() => undefined))?.isDirectory())
@@ -160,13 +157,7 @@ export const upgrade = defineCommand({
     if (!own.length) throw new CliError("HAMUR_E0133", "No hamur or @hamur/* package in " + file)
     const ranges = own.map((span) => ({ span, lowest: lowestVersion(span.range) }))
     const cores = ranges.filter(({ span }) => span.name === "hamur")
-    if (!cores.length)
-      throw new CliError(
-        "HAMUR_E0230",
-        "No hamur in " +
-          file +
-          "; hamur upgrade picks the @hamur/* versions that accept a hamur version, so add hamur first",
-      )
+    if (!cores.length) throw new CliError("HAMUR_E0230", diagnostic("HAMUR_E0230", { file }))
     const readable = cores.flatMap(({ lowest }) => (lowest ? [lowest] : []))
     if (!readable.length)
       throw new CliError(
@@ -218,7 +209,7 @@ export const upgrade = defineCommand({
     const docs = new Map<string, Packument>()
     const names = [...new Set(ranges.filter(({ lowest }) => lowest).map(({ span }) => span.name))]
     for (const name of names.filter((item) => item !== "hamur")) {
-      const none = new CliError("HAMUR_E0231", "No version of " + name + " accepts hamur " + target)
+      const none = new CliError("HAMUR_E0231", diagnostic("HAMUR_E0231", { name, target }))
       const answer = await registryJson(registry, name.replace("/", "%2F"), { accept: ABBREVIATED, missing: none })
       if (!isPackument(answer, name))
         throw new CliError("HAMUR_E0135", registry.shown + " did not answer with a package for " + name)
@@ -233,19 +224,7 @@ export const upgrade = defineCommand({
         if (peer === "hamur" || other === undefined || Bun.semver.satisfies(other, range)) continue
         throw new CliError(
           "HAMUR_E0232",
-          name +
-            " " +
-            picks.get(name) +
-            " needs " +
-            peer +
-            " " +
-            range +
-            ", and hamur " +
-            target +
-            " takes " +
-            peer +
-            " " +
-            other,
+          diagnostic("HAMUR_E0232", { name, version: String(picks.get(name)), peer, range, target, other }),
         )
       }
     }
