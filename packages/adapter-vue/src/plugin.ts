@@ -8,16 +8,16 @@ import { DiagnosticError, diagnostic } from "hamur/kit"
 import { mergeMappings, type MapPiece } from "hamur/adapter/dev"
 
 const STYLE_NAMESPACE = "hamur-vue-style"
-const HASH_NAMESPACE = "hamur-vue-hash"
 
 /**
  * SFC hot hashes. Every version of the module shares one class-map object, so the registered component sees a new map;
  * a block turned `scoped` reloads, since Vue patches an existing element without adding its scope attribute; a block added or
  * removed loads the document again, since Bun 1.4.4 does not link a CSS import added to a self-accepting module.
- * One update can hold the component and a module it imports. Bun runs the component first, so what it imports is compared
- * once the update is done. Bun can also run the same compile again in an update that changed nothing it imports, so that
- * comparison alone decides whether such a run reloads, unless the component imports a module that cannot be compared: given
- * `compileId`, every run of the same compile reloads.
+ * Bun runs the component again, with the compile it holds, after a module it imports ran again, and also in an update that
+ * changed nothing it imports. A namespace import reads the module's latest namespace, so the component keeps the ones it saw
+ * when it ran (`__seen`), and those are compared once the update is done, since one update can run the component before a
+ * module it imports. Given `compileId`, for a component that imports a module that cannot be compared, every run of the same
+ * compile reloads.
  */
 function hmrFooter(
   id: string,
@@ -36,6 +36,7 @@ _sfc_main.__scriptHash = ${script};
 _sfc_main.__templateHash = ${template};
 _sfc_main.__cssModulesHash = ${cssModules};
 _sfc_main.__styleCount = ${styleCount};${compile === undefined ? "" : `\n_sfc_main.__compileId = ${compile};`}
+_sfc_main.__seen = _sfc_main.__dependencies();
 globalThis.__VUE_HMR_RUNTIME__?.createRecord(${hmrId}, _sfc_main);
 import.meta.hot.accept((mod) => {
   const hmr = globalThis.__VUE_HMR_RUNTIME__;
@@ -45,14 +46,14 @@ import.meta.hot.accept((mod) => {
   const maps = _sfc_main.__cssModules;
   for (const name of Object.keys(maps)) delete maps[name];
   next.__cssModules = Object.assign(maps, next.__cssModules);
-  if (${compile === undefined ? "" : `next.__compileId === ${compile} || `}next.__scriptHash !== ${script} || (next.__scopeId && !_sfc_main.__scopeId)) hmr.reload(${hmrId}, next);
-  else {
-    if (next.__templateHash !== ${template} || next.__cssModulesHash !== ${cssModules}) hmr.rerender(${hmrId}, next.render);
-    const before = _sfc_main.__dependencies();
-    setTimeout(() => {
-      if (next.__dependencies().some((module, index) => module !== before[index])) hmr.reload(${hmrId}, next);
-    });
-  }
+  const seen = _sfc_main.__seen;
+  const reload = ${compile === undefined ? "" : `next.__compileId === ${compile} || `}next.__scriptHash !== ${script} || (next.__scopeId && !_sfc_main.__scopeId);
+  if (reload) hmr.reload(${hmrId}, next);
+  else if (next.__templateHash !== ${template} || next.__cssModulesHash !== ${cssModules}) hmr.rerender(${hmrId}, next.render);
+  setTimeout(() => {
+    next.__seen = next.__dependencies();
+    if (!reload && next.__seen.some((module, index) => module !== seen[index])) hmr.reload(${hmrId}, next);
+  });
 });`
 }
 
@@ -61,12 +62,10 @@ const NOT_A_MODULE =
   /^#hamur\/|\.(?:vue|css|scss|sass|less|styl|svg|png|jpe?g|gif|webp|avif|ico|json|txt|md|wasm|html)(?:\?.*)?$|\?/i
 
 /**
- * `__dependencies` gives what changes with the app modules the script imports. A relative import gives its namespace: a new one
- * means that module ran again. Bun runs an import that a plugin's `onResolve` matched again on every update, as it does each `#`
- * import, and can run the component again without compiling it, so any other import that resolves to an app file gives the
- * hash of that file, read when the update runs by a module of `HASH_NAMESPACE`. A package or a plugin's virtual module gives
- * nothing. `untracked`: an import neither a relative path nor Bun resolves, such as an alias only another plugin's resolver
- * knows, so no value changes with it.
+ * `__dependencies` gives the namespaces of the app modules the script imports: a new one means that module ran again. A
+ * specifier Bun resolves to a file of the app, such as a `#` import, is read by its relative path, since Bun runs the module of a
+ * `#` namespace import again whenever the component runs. A package or a plugin's virtual module gives nothing. `untracked`: an import neither a relative path nor Bun resolves, such as an alias only another plugin's resolver
+ * knows.
  */
 function dependencyLines(
   script: string,
@@ -81,15 +80,14 @@ function dependencyLines(
   const imports: string[] = []
   let untracked = false
   for (const path of new Set(paths)) {
-    const name = `__hamurDep${imports.length}`
-    if (/^[./]/.test(path)) {
-      imports.push(`import * as ${name} from ${JSON.stringify(path)};`)
-      continue
+    let specifier = path
+    if (!/^[./]/.test(path)) {
+      const target = resolved(path, file)
+      if (target === undefined) untracked ||= !VIRTUAL.test(path)
+      if (target === undefined || appModule(target) === undefined) continue
+      specifier = relativeImport(file, target)
     }
-    const target = resolved(path, file)
-    if (target === undefined) untracked ||= !VIRTUAL.test(path)
-    else if (appModule(target) !== undefined)
-      imports.push(`import { hash as ${name} } from ${JSON.stringify(`${HASH_NAMESPACE}:${target}`)};`)
+    imports.push(`import * as __hamurDep${imports.length} from ${JSON.stringify(specifier)};`)
   }
   const values = imports.map((_, index) => `__hamurDep${index}`)
   const text = [...imports, `_sfc_main.__dependencies = () => [${values.join(", ")}];`].join("\n")
@@ -99,19 +97,16 @@ function dependencyLines(
 /** A specifier with a scheme, such as `virtual:made`: a plugin's virtual module, not a file of the app. */
 const VIRTUAL = /^[a-z][a-z\d+.-]*:/i
 
+function relativeImport(importer: string, target: string): string {
+  const path = relative(dirname(importer), target).split("\\").join("/")
+  return path.startsWith(".") ? path : `./${path}`
+}
+
 function resolved(specifier: string, importer: string): string | undefined {
   try {
     return Bun.resolveSync(specifier, dirname(importer))
   } catch {
     return undefined
-  }
-}
-
-async function fileHash(path: string): Promise<string> {
-  try {
-    return Bun.hash(await Bun.file(path).text()).toString(16)
-  } catch {
-    return ""
   }
 }
 
@@ -403,16 +398,6 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
         path: path.slice(STYLE_NAMESPACE.length + 1),
         namespace: STYLE_NAMESPACE,
       }))
-      if (ctx.hmr && !ssr) {
-        build.onResolve({ filter: new RegExp(`^${HASH_NAMESPACE}:`) }, ({ path }) => ({
-          path: path.slice(HASH_NAMESPACE.length + 1),
-          namespace: HASH_NAMESPACE,
-        }))
-        build.onLoad({ filter: /.*/, namespace: HASH_NAMESPACE }, async ({ path }) => ({
-          contents: `export const hash = ${JSON.stringify(await fileHash(path))};`,
-          loader: "js",
-        }))
-      }
       build.onLoad({ filter: /.*/, namespace: STYLE_NAMESPACE }, async ({ path }) => {
         if (ctx.dev) return { contents: await devBlock(path), loader: "css" }
         const block = blocks.get(path)

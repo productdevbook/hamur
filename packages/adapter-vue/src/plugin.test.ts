@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test"
-import type { OnLoadArgs, OnLoadCallback, OnLoadResult, OnResolveArgs, OnResolveCallback, PluginBuilder } from "bun"
+import type { OnLoadArgs, OnLoadCallback, OnLoadResult, PluginBuilder } from "bun"
 import { readFileSync } from "node:fs"
 import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -34,37 +34,6 @@ async function devClient(
   return result.contents
 }
 
-/** The `onResolve` and `onLoad` hooks the plugin registers for a dev client build. */
-function pluginHooks(hmr: boolean) {
-  const loads: Array<{ filter: RegExp; namespace?: string; callback: OnLoadCallback }> = []
-  const resolves: Array<{ filter: RegExp; namespace?: string; callback: OnResolveCallback }> = []
-  vuePlugin({ target: "client", dev: true, hmr, rootDir: dir, buildDir: join(dir, ".hamur") }).setup({
-    config: {},
-    onLoad: (constraints: { filter: RegExp; namespace?: string }, callback: OnLoadCallback) =>
-      void loads.push({ ...constraints, callback }),
-    onResolve: (constraints: { filter: RegExp; namespace?: string }, callback: OnResolveCallback) =>
-      void resolves.push({ ...constraints, callback }),
-  } as unknown as PluginBuilder)
-  return { loads, resolves }
-}
-
-/** The hash namespace's hooks: `load` gives the hash its module exports. */
-function hashModule() {
-  const { loads, resolves } = pluginHooks(true)
-  const resolver = resolves.find(({ filter }) => filter.test("hamur-vue-hash:"))!
-  const loader = loads.find(({ namespace }) => namespace === "hamur-vue-hash")!
-  return {
-    resolve: (path: string) =>
-      resolver.callback({ path, importer: join(dir, "page.vue"), namespace: "file" } as OnResolveArgs),
-    load: async (path: string) => {
-      const result = (await loader.callback({ path, namespace: "hamur-vue-hash" } as OnLoadArgs)) as {
-        contents: string
-      }
-      return /^export const hash = "([^"]*)";$/.exec(result.contents)?.[1]
-    },
-  }
-}
-
 interface Module {
   __scriptHash: string
   __templateHash: string
@@ -73,6 +42,7 @@ interface Module {
   __styleCount: number
   __compileId?: string
   __dependencies(): unknown[]
+  __seen?: unknown[]
   __scopeId?: string
   render?: unknown
 }
@@ -128,7 +98,6 @@ describe("vuePlugin dev client HMR footer", () => {
       "__cssModulesHash",
       "__VUE_HMR_RUNTIME__",
       "import.meta.hot",
-      "hamur-vue-hash",
       "__compileId",
     ])
       expect(off).not.toContain(marker)
@@ -154,12 +123,13 @@ describe("vuePlugin dev client HMR footer", () => {
     format = {}
     await Bun.sleep(1)
     expect(calls).toEqual(["rerender", "reload"])
+    expect(next.__seen![0]).toBe(format)
     const same = acceptWith(one, next, [format])
     await Bun.sleep(1)
     expect(same.calls).toEqual(["rerender"])
   })
 
-  test("a re-run of the same compile keeps the instance, and reloads when a module it imports ran again or the hash of a file it imports changed", async () => {
+  test("a re-run of the same compile keeps the instance, and reloads when a module it imports ran again since the component last ran", async () => {
     const one = await devClient(page("one"))
     const format = {}
     const run = async (before: unknown[], after: unknown[]) => {
@@ -169,11 +139,9 @@ describe("vuePlugin dev client HMR footer", () => {
     }
     expect(await run([format], [format])).toEqual([])
     expect(await run([format], [{}])).toEqual(["reload"])
-    expect(await run(["1a"], ["1a"])).toEqual([])
-    expect(await run(["1a"], ["2b"])).toEqual(["reload"])
   })
 
-  test("a package and a virtual module are no dependency, and a # import is the hash of its file, read again on every load", async () => {
+  test("a package and a virtual module are no dependency, and a # import is its file by a relative path", async () => {
     await writeFile(join(dir, "package.json"), `{ "imports": { "#format": "./format.ts" } }`)
     await writeFile(join(dir, "format.ts"), "export const a = 1")
     const source = page("one").replace(
@@ -181,16 +149,9 @@ describe("vuePlugin dev client HMR footer", () => {
       `from "#format";\nimport made from "virtual:made";\nimport { ref } from "vue";`,
     )
     const contents = await devClient(source)
-    const target = /import \{ hash as __hamurDep0 \} from "hamur-vue-hash:(.+)";/.exec(contents)![1]!
-    expect(target).toEndWith("format.ts")
+    expect(contents).toMatch(/import \* as __hamurDep0 from "\.\.?\/[^"]*format\.ts";/)
     expect(contents).toContain("_sfc_main.__dependencies = () => [__hamurDep0];")
-    const { resolve, load } = hashModule()
-    expect(resolve(`hamur-vue-hash:${target}`)).toEqual({ path: target, namespace: "hamur-vue-hash" })
-    const one = await load(target)
-    expect(one).toBeString()
-    expect(await load(target)).toBe(one!)
-    await writeFile(join(dir, "format.ts"), "export const a = 2")
-    expect(await load(target)).not.toBe(one!)
+    expect(hashes(contents).__compileId).toBeUndefined()
   })
 
   test("a component with an import only another plugin resolves reloads on a re-run of the same compile; one with a virtual module keeps the instance", async () => {
@@ -208,12 +169,6 @@ describe("vuePlugin dev client HMR footer", () => {
     )
     expect(hashes(virtual).__compileId).toBeUndefined()
     expect(accept(virtual, hashes(virtual))).toEqual([])
-  })
-
-  test("without hot updates the plugin resolves and loads no module of the hash namespace", () => {
-    const { loads, resolves } = pluginHooks(false)
-    expect(resolves.some(({ filter }) => filter.test("hamur-vue-hash:/x.ts"))).toBe(false)
-    expect(loads.some(({ namespace }) => namespace === "hamur-vue-hash")).toBe(false)
   })
 })
 
