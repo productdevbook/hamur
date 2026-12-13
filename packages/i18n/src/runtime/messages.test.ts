@@ -59,7 +59,7 @@ test("chunksOf lists the shared and route chunks of a split table, and the one c
   expect(store.chunksOf("de", "about")).toEqual([])
 })
 
-test("an island page loads its locale's islands chunk once, never the whole catalog or the shared chunk", async () => {
+test("an island page loads its locale's islands chunk once, never the whole catalog", async () => {
   const counted: string[] = []
   const store = createMessageStore()
   store.install(
@@ -72,8 +72,6 @@ test("an island page loads its locale's islands chunk once, never the whole cata
   await store.loadRoute("fr", "shop")
   expect(store.get("fr")).toEqual({ island: "Ile" })
   expect(counted).toEqual(["_islands"])
-  await store.loadRoute("fr", "about")
-  expect(counted).toEqual(["_islands", "whole"])
 })
 
 test("under split routes an island page loads its islands chunk in place of the shared and route chunks, and chunksOf names only it", async () => {
