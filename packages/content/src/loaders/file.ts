@@ -1,3 +1,4 @@
+import { diagnostic } from "hamur/kit"
 import { relative, resolve, sep } from "node:path"
 import { ContentError } from "../error.ts"
 import type { ContentLoader } from "../types.ts"
@@ -18,7 +19,7 @@ export function file(path: string): ContentLoader {
       if (!(DATA_FORMATS as readonly string[]).includes(extension))
         throw new ContentError("HAMUR_E5355", `${shown}: .${extension} is not a data file (${DATA_FORMATS.join(", ")})`)
       const source = Bun.file(absolute)
-      if (!(await source.exists())) throw new ContentError("HAMUR_E5358", `${shown}: file not found`)
+      if (!(await source.exists())) throw new ContentError("HAMUR_E5358", diagnostic("HAMUR_E5358", { shown }))
       const value = parseDataText(
         await ctx.beforeParse({
           id: path.slice(0, -extension.length - 1),

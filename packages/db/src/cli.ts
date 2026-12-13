@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { join, relative } from "node:path"
-import { DiagnosticError, useLogger, type HamurContext } from "hamur/kit"
+import { DiagnosticError, diagnostic, useLogger, type HamurContext } from "hamur/kit"
 import { openDatabases } from "./build/databases.ts"
 import { loadMigrations } from "./build/migrations.ts"
 import { queueOptions } from "./build/queue.ts"
@@ -41,10 +41,9 @@ export async function runDbCommand(args: DbCommand, hamur: HamurContext): Promis
 
   if (args.command === "new") {
     const { name } = args
-    if (name === undefined)
-      throw new DiagnosticError("HAMUR_E5503", "hamur db new needs a migration name (hamur db new add_users)")
+    if (name === undefined) throw new DiagnosticError("HAMUR_E5503", diagnostic("HAMUR_E5503", {}))
     if (!MIGRATION_NAME.test(name))
-      throw new DiagnosticError("HAMUR_E5504", `Migration name ${JSON.stringify(name)} may hold only a-z, 0-9 and _`)
+      throw new DiagnosticError("HAMUR_E5504", diagnostic("HAMUR_E5504", { name: JSON.stringify(name) }))
     const target = connection ?? "default"
     if (!Object.hasOwn(options.connections, target))
       throw new DiagnosticError(
@@ -125,11 +124,14 @@ export async function runQueueCommand(args: QueueCommand, hamur: HamurContext): 
       const id = args.id ?? ""
       const retried = await table.retry(id)
       if (retried.state === "missing")
-        throw new DiagnosticError("HAMUR_E5523", `No failed task run ${JSON.stringify(id)} in ${queue.table}`)
+        throw new DiagnosticError(
+          "HAMUR_E5523",
+          diagnostic("HAMUR_E5523", { id: JSON.stringify(id), table: queue.table }),
+        )
       if (retried.state === "locked")
         throw new DiagnosticError(
           "HAMUR_E5524",
-          `Task run ${JSON.stringify(id)} is still locked by a run until ${new Date(retried.until).toISOString()}; retry it after that`,
+          diagnostic("HAMUR_E5524", { id: JSON.stringify(id), until: new Date(retried.until).toISOString() }),
         )
       args.out(`Task run ${id} is due again`)
       return 0

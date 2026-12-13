@@ -1,5 +1,5 @@
 import { join, relative, sep } from "node:path"
-import { DiagnosticError, addServer, addTemplate, createResolver, type HamurContext } from "hamur/kit"
+import { DiagnosticError, diagnostic, addServer, addTemplate, createResolver, type HamurContext } from "hamur/kit"
 import type { StandardJSONSchemaV1 } from "hamur/server"
 import type { CollectionDefinition, ContentConfig } from "../types.ts"
 
@@ -28,9 +28,8 @@ export function resolveApi(
       throw new DiagnosticError("HAMUR_E5335", `content.api.${key} must be a boolean (got ${shown(value[key])})`)
   const rest = value.rest === true
   const graphql = value.graphql === true
-  if (rest && preset === "static")
-    throw new DiagnosticError("HAMUR_E5336", "content.api.rest needs a server; the static preset serves no route")
-  if (graphql && !serverGraphQL) throw new DiagnosticError("HAMUR_E5337", "content.api.graphql needs server.graphql on")
+  if (rest && preset === "static") throw new DiagnosticError("HAMUR_E5336", diagnostic("HAMUR_E5336", {}))
+  if (graphql && !serverGraphQL) throw new DiagnosticError("HAMUR_E5337", diagnostic("HAMUR_E5337", {}))
   return { rest, graphql }
 }
 

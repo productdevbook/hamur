@@ -60,7 +60,7 @@ async function declaredD1Bindings(rootDir: string, env: string | undefined): Pro
         `Cannot parse ${name}: ${error instanceof Error ? error.message : String(error)}`,
       )
     }
-    if (!isObject(parsed)) throw new DiagnosticError("HAMUR_E5513", `${name} must contain a JSON object`)
+    if (!isObject(parsed)) throw new DiagnosticError("HAMUR_E5513", diagnostic("HAMUR_E5513", { name }))
     config = parsed
     break
   }
@@ -138,9 +138,7 @@ export const setupConnections: DbSetup = (options, hamur) => {
 
   for (const [name, connection] of Object.entries(connections)) {
     if (typeof connection.url === "string" && hasPassword(connection.url))
-      useLogger("hamur").warn(
-        diagnostic("HAMUR_W5520", `db.connections.${name}.url holds a password; read it from the env with env("NAME")`),
-      )
+      useLogger("hamur").warn(diagnostic("HAMUR_W5520", { name }))
   }
 
   const protection = hamur.options.build.importProtection

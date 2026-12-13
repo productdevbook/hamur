@@ -1,4 +1,12 @@
-import { DiagnosticError, addAppPlugin, addServer, addTemplate, createResolver, type HamurContext } from "hamur/kit"
+import {
+  DiagnosticError,
+  diagnostic,
+  addAppPlugin,
+  addServer,
+  addTemplate,
+  createResolver,
+  type HamurContext,
+} from "hamur/kit"
 import type { ContentConfig, ContentEntry, ContentOptions } from "../types.ts"
 import { chunkFile, publicIn, signedIn } from "./access.ts"
 import { resolveApi, setupRest } from "./api.ts"
@@ -12,12 +20,8 @@ const SERVER = "@hamur/content/server"
 export function resolveClientQuery(value: unknown, preset: string): "api" | "local" {
   if (value === undefined) return preset === "static" ? "local" : "api"
   if (value !== "api" && value !== "local")
-    throw new DiagnosticError(
-      "HAMUR_E5332",
-      `content.clientQuery must be "api" or "local" (got ${JSON.stringify(value)})`,
-    )
-  if (value === "api" && preset === "static")
-    throw new DiagnosticError("HAMUR_E5333", 'content.clientQuery "api" needs a server; the static preset uses "local"')
+    throw new DiagnosticError("HAMUR_E5332", diagnostic("HAMUR_E5332", { value: JSON.stringify(value) }))
+  if (value === "api" && preset === "static") throw new DiagnosticError("HAMUR_E5333", diagnostic("HAMUR_E5333", {}))
   return value
 }
 

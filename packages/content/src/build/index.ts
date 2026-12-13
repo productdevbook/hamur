@@ -2,6 +2,7 @@ import { rename } from "node:fs/promises"
 import { join, relative, sep } from "node:path"
 import {
   DiagnosticError,
+  diagnostic,
   addTemplate,
   createResolver,
   useLogger,
@@ -100,7 +101,7 @@ export function toJson(value: unknown, shown: string, path: string[] = []): unkn
     }
   }
   const kind = typeof value === "object" ? ((value as object).constructor?.name ?? "object") : typeof value
-  throw new ContentError("HAMUR_E5343", `${at(shown, path.join("."))}a schema output must be JSON (got ${kind})`)
+  throw new ContentError("HAMUR_E5343", diagnostic("HAMUR_E5343", { at: at(shown, path.join(".")), kind }))
 }
 
 async function validate(
@@ -123,15 +124,14 @@ async function validate(
     }
     output = result.value
   }
-  if (!isObject(output))
-    throw new ContentError("HAMUR_E5345", `${at(shown, item ?? "")}a schema output must be an object`)
+  if (!isObject(output)) throw new ContentError("HAMUR_E5345", diagnostic("HAMUR_E5345", { at: at(shown, item ?? "") }))
   return toJson(output, shown, item === undefined ? [] : [item]) as Fields
 }
 
 function checkReserved(data: Fields, shown: string, kind: string): void {
   for (const field of RESERVED)
     if (Object.hasOwn(data, field))
-      throw new ContentError("HAMUR_E5346", `${shown}: ${kind} field "${field}" is reserved`)
+      throw new ContentError("HAMUR_E5346", diagnostic("HAMUR_E5346", { shown, kind, field }))
 }
 
 const without = (data: Fields, keys: Set<string>): Fields =>
@@ -226,7 +226,11 @@ async function finishEntry(
     } catch (error) {
       throw new ContentError(
         "HAMUR_E5347",
-        `${shown}: transformer "${transformer.name}" failed: ${error instanceof Error ? error.message : String(error)}`,
+        diagnostic("HAMUR_E5347", {
+          shown,
+          transformer: transformer.name,
+          error: error instanceof Error ? error.message : String(error),
+        }),
       )
     }
     if (!isObject(result))
@@ -246,7 +250,7 @@ async function finishEntry(
     } catch (error) {
       throw new ContentError(
         "HAMUR_E5349",
-        `${shown}: content:file:afterParse failed: ${error instanceof Error ? error.message : String(error)}`,
+        diagnostic("HAMUR_E5349", { shown, error: error instanceof Error ? error.message : String(error) }),
       )
     }
   }
@@ -326,11 +330,11 @@ export async function collectionEntries(
       } catch (error) {
         throw new ContentError(
           "HAMUR_E5351",
-          `${file.path}: content:file:beforeParse failed: ${error instanceof Error ? error.message : String(error)}`,
+          diagnostic("HAMUR_E5351", { file: file.path, error: error instanceof Error ? error.message : String(error) }),
         )
       }
       if (typeof file.body !== "string")
-        throw new ContentError("HAMUR_E5352", `${file.path}: content:file:beforeParse must leave file.body a string`)
+        throw new ContentError("HAMUR_E5352", diagnostic("HAMUR_E5352", { file: file.path }))
       return file.body
     },
   }
@@ -338,7 +342,10 @@ export async function collectionEntries(
     await loader.load(loaderContext)
   } catch (error) {
     if (error instanceof ContentError) throw error
-    throw new ContentError("HAMUR_E5353", `content: loader "${loader.name}" failed: ${(error as Error).message}`)
+    throw new ContentError(
+      "HAMUR_E5353",
+      diagnostic("HAMUR_E5353", { loader: loader.name, error: (error as Error).message }),
+    )
   }
   const built: Array<{ input: LoaderEntry; entry: ContentEntry; shown: string }> = []
   for (const input of inputs.values()) {
@@ -372,8 +379,7 @@ export async function collectionEntries(
   for (const { entry, shown } of kept) {
     const path = (entry as PageEntry).path
     const other = paths.get(path)
-    if (other !== undefined)
-      throw new ContentError("HAMUR_E5354", `content: ${other} and ${shown} both have path ${path}`)
+    if (other !== undefined) throw new ContentError("HAMUR_E5354", diagnostic("HAMUR_E5354", { other, shown, path }))
     paths.set(path, shown)
   }
   return kept.map(({ entry }) => entry)
@@ -442,10 +448,7 @@ const DEFAULT_CHUNK_SIZE = 1000
 export function resolveChunkSize(value: unknown): number {
   if (value === undefined) return DEFAULT_CHUNK_SIZE
   if (typeof value !== "number" || !Number.isInteger(value) || value < 1)
-    throw new DiagnosticError(
-      "HAMUR_E5338",
-      `content.chunkSize must be a positive integer (got ${JSON.stringify(value)})`,
-    )
+    throw new DiagnosticError("HAMUR_E5338", diagnostic("HAMUR_E5338", { value: JSON.stringify(value) }))
   return value
 }
 

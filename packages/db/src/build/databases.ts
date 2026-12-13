@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises"
 import { join, relative, resolve } from "node:path"
-import { DiagnosticError, readEnvValues, type HamurContext } from "hamur/kit"
+import { DiagnosticError, diagnostic, readEnvValues, type HamurContext } from "hamur/kit"
 import { createDatabases, type ClientLoaders, type ConnectorLoaders, type Databases } from "../runtime/registry.ts"
 import type { ResolvedConnection, ResolvedDbOptions } from "../types.ts"
 
@@ -53,10 +53,13 @@ function importClient(hamur: HamurContext, file: string): Promise<unknown> {
       if (!result.success) {
         throw new DiagnosticError(
           "HAMUR_E5518",
-          `Cannot build database client ${relative(hamur.options.rootDir, file)}:\n${result.logs
-            .filter((log) => log.level === "error")
-            .map((log) => log.message)
-            .join("\n")}`,
+          diagnostic("HAMUR_E5518", {
+            relative: relative(hamur.options.rootDir, file),
+            result: result.logs
+              .filter((log) => log.level === "error")
+              .map((log) => log.message)
+              .join("\n"),
+          }),
         )
       }
       const entry = result.outputs.find((output) => output.kind === "entry-point")!

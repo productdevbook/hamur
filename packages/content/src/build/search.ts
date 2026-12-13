@@ -1,4 +1,4 @@
-import { DiagnosticError, addAppPlugin, addTemplate, createResolver, type HamurContext } from "hamur/kit"
+import { DiagnosticError, diagnostic, addAppPlugin, addTemplate, createResolver, type HamurContext } from "hamur/kit"
 import { buildSearchIndex, type SearchIndex } from "../runtime/search.ts"
 import { resolveSectionOptions, sectionsOf, type SearchSection } from "../runtime/sections.ts"
 import type { ContentConfig, ContentEntry, ContentOptions, PageEntry } from "../types.ts"
@@ -17,14 +17,9 @@ export function resolveSearch(value: ContentOptions["search"] | undefined, confi
   collections.forEach((name: string, index) => {
     const at = `content.search.collections[${index}] ${JSON.stringify(name)}`
     const collection = Object.hasOwn(config.collections, name) ? config.collections[name] : undefined
-    if (!collection) throw new DiagnosticError("HAMUR_E5324", `${at} is not a collection of content.config.ts`)
-    if (collection.expose === false)
-      throw new DiagnosticError(
-        "HAMUR_E5325",
-        `${at} is not exposed to the client (expose: false); the search index is served to the browser`,
-      )
-    if (collection.type !== "page")
-      throw new DiagnosticError("HAMUR_E5326", `${at} is not a page collection; only pages have sections`)
+    if (!collection) throw new DiagnosticError("HAMUR_E5324", diagnostic("HAMUR_E5324", { at }))
+    if (collection.expose === false) throw new DiagnosticError("HAMUR_E5325", diagnostic("HAMUR_E5325", { at }))
+    if (collection.type !== "page") throw new DiagnosticError("HAMUR_E5326", diagnostic("HAMUR_E5326", { at }))
   })
   return [...new Set(collections as string[])]
 }
