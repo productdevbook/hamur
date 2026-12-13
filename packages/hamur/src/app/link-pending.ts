@@ -1,5 +1,5 @@
 import { withBase, withoutBase } from "./location.ts"
-import type { NavigationState } from "./navigator.ts"
+import type { NavigationState } from "./navigator/index.ts"
 
 export const PENDING_CLASS_ATTRIBUTE = "data-hamur-pending-class"
 

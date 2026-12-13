@@ -1,8 +1,8 @@
-import type { HandlerReference } from "./async-data.ts"
-import type { DataResult } from "./data.ts"
-import type { HamurRedirect, HamurRewrite } from "./redirect.ts"
-import type { LazyRoute, PageModule } from "./routes.ts"
-import type { NavigatorHost } from "./navigator-host.ts"
+import type { HandlerReference } from "../async-data.ts"
+import type { DataResult } from "../data.ts"
+import type { HamurRedirect, HamurRewrite } from "../redirect.ts"
+import type { LazyRoute, PageModule } from "../routes.ts"
+import type { NavigatorHost } from "./host.ts"
 
 /** The navigator's data refresh: `refresh()`, `refresh(key)`, the re-run of marked routes, and the focus and reconnect refreshes. */
 export interface Refresh {

@@ -1,9 +1,9 @@
-import type { Payload, RenderTree, ResolvedRoute } from "../adapter/types.ts"
-import type { HamurError } from "./error.ts"
-import type { LoaderCacheEntry } from "./loader-cache.ts"
-import type { EntryType } from "./navigator-history.ts"
-import type { Attempt, HookChain, NavigationState, NavigatorOptions, PaintedPage } from "./navigator-types.ts"
-import type { LazyRoute } from "./routes.ts"
+import type { Payload, RenderTree, ResolvedRoute } from "../../adapter/types.ts"
+import type { HamurError } from "../error.ts"
+import type { LoaderCacheEntry } from "../loader-cache.ts"
+import type { EntryType } from "./history.ts"
+import type { Attempt, HookChain, NavigationState, NavigatorOptions, PaintedPage } from "./types.ts"
+import type { LazyRoute } from "../routes.ts"
 
 /** What `createNavigator` and its parts read and write while the navigator lives: one object, handed to each part. */
 export interface NavigatorState {

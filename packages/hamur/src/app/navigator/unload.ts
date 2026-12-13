@@ -1,9 +1,9 @@
-import type { History as SessionHistory } from "./history.ts"
-import type { NavigationType } from "./navigation.ts"
-import type { EntryState } from "./navigator-history.ts"
-import type { Attempt } from "./navigator.ts"
-import type { ScrollPosition } from "./scroll.ts"
-import type { NavigatorState } from "./navigator-state.ts"
+import type { History as SessionHistory } from "../history.ts"
+import type { NavigationType } from "../navigation.ts"
+import type { EntryState } from "./history.ts"
+import type { Attempt } from "./index.ts"
+import type { ScrollPosition } from "../scroll.ts"
+import type { NavigatorState } from "./state.ts"
 
 /** What `beforeunload` reads of `createNavigator`'s closure: `unloading` and `currentRoute` on the navigator state, which takes `unloading` back; whether the unload was let go is private. */
 export interface UnloadState {

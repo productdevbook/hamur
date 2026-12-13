@@ -1,14 +1,14 @@
-import type { Payload, ResolvedRoute } from "../adapter/types.ts"
-import type { AppErrorSource } from "../shared/client-reports.ts"
-import { runtimeConfigOf } from "./app.ts"
-import { logRenderFailure, logShownError } from "./client-error.ts"
-import { chainHeads, setRouteHeads } from "./client-loader.ts"
-import { toPageError } from "./error.ts"
-import { $fetch } from "./fetch.ts"
-import type { Head, HeadInput } from "./head.ts"
-import type { NavigatorHost } from "./navigator-host.ts"
-import type { Attempt, Navigator, NavigatorOptions } from "./navigator-types.ts"
-import { createRouteContextValues } from "./route-context.ts"
+import type { Payload, ResolvedRoute } from "../../adapter/types.ts"
+import type { AppErrorSource } from "../../shared/client-reports.ts"
+import { runtimeConfigOf } from "../app.ts"
+import { logRenderFailure, logShownError } from "../client-error.ts"
+import { chainHeads, setRouteHeads } from "../client-loader.ts"
+import { toPageError } from "../error.ts"
+import { $fetch } from "../fetch.ts"
+import type { Head, HeadInput } from "../head.ts"
+import type { NavigatorHost } from "./host.ts"
+import type { Attempt, Navigator, NavigatorOptions } from "./types.ts"
+import { createRouteContextValues } from "../route-context.ts"
 import {
   appRootOf,
   loadAppRoot,
@@ -27,8 +27,8 @@ import {
   type PageModule,
   type ResolvedLayout,
   type TableMatch,
-} from "./routes.ts"
-import type { NavigatorState } from "./navigator-state.ts"
+} from "../routes.ts"
+import type { NavigatorState } from "./state.ts"
 
 /** What repainting the page on screen and rebuilding a resumed one read of `createNavigator`'s closure: the navigator state, which they read and write. */
 export interface RepaintContext {

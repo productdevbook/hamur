@@ -1,11 +1,11 @@
-import type { Payload, ResolvedRoute } from "../adapter/types.ts"
-import type { AppErrorSource } from "../shared/client-reports.ts"
-import type { RouteAnnouncerStore } from "./announcer.ts"
-import { callAppError } from "./client-error.ts"
-import { logClient } from "./client-log.ts"
-import { toPageError } from "./error.ts"
-import type { ClientFeatures } from "./features.ts"
-import type { createLinkMarks } from "./link-pending.ts"
+import type { Payload, ResolvedRoute } from "../../adapter/types.ts"
+import type { AppErrorSource } from "../../shared/client-reports.ts"
+import type { RouteAnnouncerStore } from "../announcer.ts"
+import { callAppError } from "../client-error.ts"
+import { logClient } from "../client-log.ts"
+import { toPageError } from "../error.ts"
+import type { ClientFeatures } from "../features.ts"
+import type { createLinkMarks } from "../link-pending.ts"
 import type {
   AfterNavigateHook,
   BeforeNavigateHook,
@@ -13,10 +13,10 @@ import type {
   Navigation,
   NavigateHook,
   NavigationType,
-} from "./navigation.ts"
-import type { EntryState } from "./navigator-history.ts"
-import { ownParams } from "./navigator-payload.ts"
-import type { createPrefetch } from "./navigator-prefetch.ts"
+} from "../navigation.ts"
+import type { EntryState } from "./history.ts"
+import { ownParams } from "./payload.ts"
+import type { createPrefetch } from "./prefetch.ts"
 import type {
   Attempt,
   HookChain,
@@ -25,10 +25,10 @@ import type {
   Outcome,
   PendingGate,
   PendingStart,
-} from "./navigator-types.ts"
-import type { AfterEachHook, RouterErrorHandler } from "./router-api.ts"
-import { errorRoute, loadPending, type LazyRoute, type PageModule, type TableMatch } from "./routes.ts"
-import type { NavigatorState } from "./navigator-state.ts"
+} from "./types.ts"
+import type { AfterEachHook, RouterErrorHandler } from "../router-api.ts"
+import { errorRoute, loadPending, type LazyRoute, type PageModule, type TableMatch } from "../routes.ts"
+import type { NavigatorState } from "./state.ts"
 
 const DEFAULT_PENDING_MS = 1000
 const DEFAULT_PENDING_MIN_MS = 500

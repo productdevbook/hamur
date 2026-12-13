@@ -1,9 +1,9 @@
-import { logClient } from "./client-log.ts"
-import { enhancedOptions } from "./forms.ts"
-import { decideSubmit, type InterceptContext } from "./intercept.ts"
-import type { NavigationType } from "./navigation.ts"
-import type { NavigateOptions } from "./navigator.ts"
-import { nearestRoot } from "../shared/app-id.ts"
+import { logClient } from "../client-log.ts"
+import { enhancedOptions } from "../forms.ts"
+import { decideSubmit, type InterceptContext } from "../intercept.ts"
+import type { NavigationType } from "../navigation.ts"
+import type { NavigateOptions } from "./index.ts"
+import { nearestRoot } from "../../shared/app-id.ts"
 
 /** What form submission reads of `createNavigator`'s closure. */
 export interface FormsState {

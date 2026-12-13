@@ -1,16 +1,16 @@
-import type { ResolvedRoute } from "../adapter/types.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
-import type { AppContext } from "./app.ts"
-import { logClient } from "./client-log.ts"
-import type { ClientFeatures } from "./features.ts"
-import type { GoOptions } from "./navigator.ts"
+import type { ResolvedRoute } from "../../adapter/types.ts"
+import { diagnostic } from "../../shared/diagnostic-link.ts"
+import type { AppContext } from "../app.ts"
+import { logClient } from "../client-log.ts"
+import type { ClientFeatures } from "../features.ts"
+import type { GoOptions } from "./index.ts"
 import {
   isViewTransitionOption,
   resolveViewTransition,
   type ViewTransitionHandle,
   type ViewTransitionOption,
-} from "./view-transition-option.ts"
-import type { NavigatorState } from "./navigator-state.ts"
+} from "../view-transition-option.ts"
+import type { NavigatorState } from "./state.ts"
 
 /** What view transitions read of `createNavigator`'s closure: `errorPageRendered` on the navigator state. */
 export interface ViewTransitionState {

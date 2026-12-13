@@ -1,7 +1,7 @@
-import type { ResolvedRoute } from "../adapter/types.ts"
-import type { HeadInput, Head } from "./head.ts"
-import type { Covering, LoadedSlot, PageModule, ResolvedLayout, TableMatch } from "./routes.ts"
-import type { Attempt, NavigatorHost } from "./navigator-host.ts"
+import type { ResolvedRoute } from "../../adapter/types.ts"
+import type { HeadInput, Head } from "../head.ts"
+import type { Covering, LoadedSlot, PageModule, ResolvedLayout, TableMatch } from "../routes.ts"
+import type { Attempt, NavigatorHost } from "./host.ts"
 
 /** New query and hash for the page on screen, through the adapter's `update`, without middleware, loaders, hooks, requests or scroll. */
 export type Shallow = (

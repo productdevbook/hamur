@@ -1,27 +1,27 @@
-import type { AdapterClientEntry, Payload, ResolvedRoute } from "../adapter/types.ts"
-import type { AppErrorSource } from "../shared/client-reports.ts"
-import type { RouteAnnouncerStore } from "./announcer.ts"
-import type { ClientPaths, PageProbe } from "./client-paths.ts"
-import type { DataResult } from "./data.ts"
-import type { ErrorPageProps } from "./error.ts"
-import type { HeadInput } from "./head.ts"
-import type { History as SessionHistory } from "./history.ts"
-import type { PageHookInfo } from "./hooks.ts"
-import type { LoaderCache, LoaderCacheEntry } from "./loader-cache.ts"
-import type { createHref, RouteLocation } from "./location.ts"
-import type { MiddlewareRecord } from "./middleware.ts"
-import type { Navigation, NavigationType } from "./navigation.ts"
-import type { createBlockers } from "./navigator-blockers.ts"
-import type { EntryState } from "./navigator-history.ts"
-import type { NavigatorHost } from "./navigator-host.ts"
-import type { ShowIntercept } from "./navigator-intercept.ts"
-import type { ShowPending } from "./navigator-pending.ts"
-import type { createPrefetch } from "./navigator-prefetch.ts"
-import type { Refresh } from "./navigator-refresh.ts"
-import type { createRouteGuards } from "./navigator-route-guards.ts"
-import type { createScrollFocus } from "./navigator-scroll-focus.ts"
-import type { Shallow } from "./navigator-shallow.ts"
-import type { createViewTransitions } from "./navigator-view-transition.ts"
+import type { AdapterClientEntry, Payload, ResolvedRoute } from "../../adapter/types.ts"
+import type { AppErrorSource } from "../../shared/client-reports.ts"
+import type { RouteAnnouncerStore } from "../announcer.ts"
+import type { ClientPaths, PageProbe } from "../client-paths.ts"
+import type { DataResult } from "../data.ts"
+import type { ErrorPageProps } from "../error.ts"
+import type { HeadInput } from "../head.ts"
+import type { History as SessionHistory } from "../history.ts"
+import type { PageHookInfo } from "../hooks.ts"
+import type { LoaderCache, LoaderCacheEntry } from "../loader-cache.ts"
+import type { createHref, RouteLocation } from "../location.ts"
+import type { MiddlewareRecord } from "../middleware.ts"
+import type { Navigation, NavigationType } from "../navigation.ts"
+import type { createBlockers } from "./blockers.ts"
+import type { EntryState } from "./history.ts"
+import type { NavigatorHost } from "./host.ts"
+import type { ShowIntercept } from "./intercept.ts"
+import type { ShowPending } from "./pending.ts"
+import type { createPrefetch } from "./prefetch.ts"
+import type { Refresh } from "./refresh.ts"
+import type { createRouteGuards } from "./route-guards.ts"
+import type { createScrollFocus } from "./scroll-focus.ts"
+import type { Shallow } from "./shallow.ts"
+import type { createViewTransitions } from "./view-transition.ts"
 import type {
   Attempt,
   GoOptions,
@@ -33,9 +33,9 @@ import type {
   Outcome,
   PendingGate,
   PendingStart,
-} from "./navigator.ts"
-import type { DataCache, HeldPayloads } from "./prefetch.ts"
-import type { NavigationGuard } from "./router-api.ts"
+} from "./index.ts"
+import type { DataCache, HeldPayloads } from "../prefetch.ts"
+import type { NavigationGuard } from "../router-api.ts"
 import type {
   Covering,
   LayoutMap,
@@ -44,11 +44,11 @@ import type {
   ResolvedLayout,
   ShouldRefreshArgs,
   TableMatch,
-} from "./routes.ts"
-import type { Leaving, SwapTargets } from "./swap-targets.ts"
-import type { PageTransition, Swap, TransitionLevel } from "./transition.ts"
-import type { UrlReads } from "./url-reads.ts"
-import type { NavigatorState } from "./navigator-state.ts"
+} from "../routes.ts"
+import type { Leaving, SwapTargets } from "../swap-targets.ts"
+import type { PageTransition, Swap, TransitionLevel } from "../transition.ts"
+import type { UrlReads } from "../url-reads.ts"
+import type { NavigatorState } from "./state.ts"
 
 /** What a navigation reads of `createNavigator`'s closure: the navigator state, which it reads and writes. */
 export interface NavigateState {

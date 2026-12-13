@@ -691,10 +691,10 @@ describe("client features reach the client only when asked for", () => {
     { file: "app/transition.ts", marker: "out-in" },
     { file: "app/view-transition.ts", marker: "hamurDirection" },
     { file: "app/keepalive.ts", marker: undefined },
-    { file: "app/navigator-refresh.ts", marker: undefined },
-    { file: "app/navigator-shallow.ts", marker: undefined },
+    { file: "app/navigator/refresh.ts", marker: undefined },
+    { file: "app/navigator/shallow.ts", marker: undefined },
   ]
-  const BUILD_ONLY = ["app/navigator-intercept.ts", "app/navigator-pending.ts"]
+  const BUILD_ONLY = ["app/navigator/intercept.ts", "app/navigator/pending.ts"]
   const RULES_MARKER = "the method is upper case"
 
   async function built(
@@ -776,9 +776,9 @@ describe("client features reach the client only when asked for", () => {
       "on",
       `app: { pageTransition: { name: "page" }, viewTransition: true, keepalive: true, data: { refreshOnFocus: 1000 } }, experimental: { offlineRetry: true }, routeRules: { "/legal": { scripts: false } }`,
     )
-    expect(holders(metafile, "app/navigator-shallow.ts").filter((path) => closure.has(path))).toEqual([])
+    expect(holders(metafile, "app/navigator/shallow.ts").filter((path) => closure.has(path))).toEqual([])
     for (const file of [
-      ...RUN_TIME.map(({ file }) => file).filter((file) => file !== "app/navigator-shallow.ts"),
+      ...RUN_TIME.map(({ file }) => file).filter((file) => file !== "app/navigator/shallow.ts"),
       "app/offline-retry.ts",
     ]) {
       expect({ file, static: holders(metafile, file).some((path) => closure.has(path)) }).toEqual({

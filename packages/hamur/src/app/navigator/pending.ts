@@ -1,6 +1,6 @@
-import type { ResolvedRoute } from "../adapter/types.ts"
-import type { Covering, PageModule, ResolvedLayout, TableMatch } from "./routes.ts"
-import type { NavigatorHost, PendingStart } from "./navigator-host.ts"
+import type { ResolvedRoute } from "../../adapter/types.ts"
+import type { Covering, PageModule, ResolvedLayout, TableMatch } from "../routes.ts"
+import type { NavigatorHost, PendingStart } from "./host.ts"
 
 /** Paints the pending tree once `PENDING_MS` passed and its chunks loaded, while `live()`; the layout must be the one on screen. */
 export type ShowPending = (

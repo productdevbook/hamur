@@ -59,10 +59,10 @@ const FEATURE_FILES: Record<Exclude<keyof ClientFeatures, "routeRules" | "keepAl
   viewTransitions: join(import.meta.dir, "../../app/view-transition.ts"),
   keepAlive: join(import.meta.dir, "../../app/keepalive.ts"),
   offlineRetry: join(import.meta.dir, "../../app/offline-retry.ts"),
-  refresh: join(import.meta.dir, "../../app/navigator-refresh.ts"),
-  shallow: join(import.meta.dir, "../../app/navigator-shallow.ts"),
-  intercepts: join(import.meta.dir, "../../app/navigator-intercept.ts"),
-  pendingComponents: join(import.meta.dir, "../../app/navigator-pending.ts"),
+  refresh: join(import.meta.dir, "../../app/navigator/refresh.ts"),
+  shallow: join(import.meta.dir, "../../app/navigator/shallow.ts"),
+  intercepts: join(import.meta.dir, "../../app/navigator/intercept.ts"),
+  pendingComponents: join(import.meta.dir, "../../app/navigator/pending.ts"),
 }
 
 /** Every route record, with the pages and intercepting routes of each slot. */

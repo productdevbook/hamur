@@ -1,7 +1,7 @@
-import type { ResolvedRoute } from "../adapter/types.ts"
-import { logClient } from "./client-log.ts"
-import { deepActive, focusAfterNavigation, isTextEntry } from "./focus.ts"
-import type { GoOptions, NavigatorOptions } from "./navigator.ts"
+import type { ResolvedRoute } from "../../adapter/types.ts"
+import { logClient } from "../client-log.ts"
+import { deepActive, focusAfterNavigation, isTextEntry } from "../focus.ts"
+import type { GoOptions, NavigatorOptions } from "./index.ts"
 import {
   containerElement,
   createScrollStore,
@@ -12,9 +12,9 @@ import {
   type ScrollAction,
   type ScrollInput,
   type ScrollPosition,
-} from "./scroll.ts"
-import type { TransitionLevel } from "./transition.ts"
-import type { NavigatorState } from "./navigator-state.ts"
+} from "../scroll.ts"
+import type { TransitionLevel } from "../transition.ts"
+import type { NavigatorState } from "./state.ts"
 
 /** What scroll and focus read of `createNavigator`'s closure: `key`, `rendered`, `errorPageRendered` and `unpainted` on the navigator state. */
 export interface ScrollFocusState {

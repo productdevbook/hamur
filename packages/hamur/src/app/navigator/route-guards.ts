@@ -1,11 +1,11 @@
-import type { ResolvedRoute } from "../adapter/types.ts"
-import type { RouteLocation } from "./location.ts"
-import type { RouteGuardKind } from "./navigation.ts"
-import type { Attempt, HookChain } from "./navigator.ts"
-import { redirect as redirectTo, type HamurRedirect } from "./redirect.ts"
-import type { NavigationGuard } from "./router-api.ts"
-import type { LazyRoute } from "./routes.ts"
-import type { NavigatorState } from "./navigator-state.ts"
+import type { ResolvedRoute } from "../../adapter/types.ts"
+import type { RouteLocation } from "../location.ts"
+import type { RouteGuardKind } from "../navigation.ts"
+import type { Attempt, HookChain } from "./index.ts"
+import { redirect as redirectTo, type HamurRedirect } from "../redirect.ts"
+import type { NavigationGuard } from "../router-api.ts"
+import type { LazyRoute } from "../routes.ts"
+import type { NavigatorState } from "./state.ts"
 
 /** What leave and update guards read of `createNavigator`'s closure: `guardChain` on the navigator state. */
 export interface RouteGuardsState {
