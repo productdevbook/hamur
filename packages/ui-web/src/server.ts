@@ -44,4 +44,4 @@ export function renderAttributes<P extends Primitive, K extends SlotName<P>>(
  * option, a part's `aria-label`) and an id the author did not write, with the attributes that name
  * one, are the browser's to write.
  */
-export { renderFragment } from '@hamur/ui-dom/server-dom'
+export { getSidebarPrehydrationScript, renderFragment } from '@hamur/ui-dom/server-dom'

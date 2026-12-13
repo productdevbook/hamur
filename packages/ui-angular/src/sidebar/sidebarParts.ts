@@ -16,6 +16,7 @@ export const toOptionalBoolean = (value: unknown) =>
   value === undefined ? undefined : booleanAttribute(value)
 
 const scripts = new WeakMap<HTMLElement, () => void>()
+const SCRIPT_OPTIONS = 'storageKey storage open width collapsedTo minWidth maxWidth'.split(' ')
 
 /** With a local storage key, the prehydration script is the Root's last child (5.7). */
 export function injectSidebarRoot(owner: Owner): PartHooks {
@@ -23,13 +24,9 @@ export function injectSidebarRoot(owner: Owner): PartHooks {
   const ssr = injectSsrState()
   const csp = injectCSP()
   scripts.set(host, () => {
-    const source = getSidebarPrehydrationScript({
-      storageKey: untracked(owner.storageKey),
-      storage: untracked(owner.storage),
-      collapsedTo: untracked(owner.collapsedTo),
-      minWidth: untracked(owner.minWidth),
-      maxWidth: untracked(owner.maxWidth),
-    })
+    const source = getSidebarPrehydrationScript(
+      Object.fromEntries(SCRIPT_OPTIONS.map((key) => [key, untracked(owner[key])])),
+    )
     if (!source) return
     if (ssr.server) {
       appendNodes(host, createPrehydrationScript(host.ownerDocument, source, untracked(csp).nonce))

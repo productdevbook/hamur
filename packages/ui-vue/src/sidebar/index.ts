@@ -20,7 +20,7 @@ import { getSidebarPrehydrationScript } from '@hamur/ui-dom/sidebar-prehydration
 import { defineComponent, h } from 'vue'
 import { usePrehydrationScript } from '../prehydration'
 import { createBareParts, injectInstance } from '../primitive'
-import type { RootCapability } from '../primitive'
+import type { PartLife, RootCapability } from '../primitive'
 
 export type { SidebarActions } from '@hamur/ui-dom/sidebar'
 export { readSidebarStorage } from '@hamur/ui-core'
@@ -83,31 +83,29 @@ const section: RootCapability = {
 /** The script in a component of its own: its `hydrating` flag flips once mounted. */
 const PrehydrationScript = defineComponent({
   props: { script: { type: String, required: true } },
-  setup(props) {
-    const script = usePrehydrationScript(props.script)
-    return () => script()
-  },
+  setup: (props) => usePrehydrationScript(props.script),
 })
 
 /** The attributes the server's script and the first client render may disagree on. */
-function allowMismatch(attrs: Record<string, unknown>) {
-  return new Proxy(attrs, {
-    get: (target, name, receiver) =>
-      name === 'data-allow-mismatch' ? 'style,attribute' : Reflect.get(target, name, receiver),
-    has: (target, name) => name === 'data-allow-mismatch' || Reflect.has(target, name),
-    ownKeys: (target) => [...new Set([...Reflect.ownKeys(target), 'data-allow-mismatch'])],
-    getOwnPropertyDescriptor: (target, name) =>
-      name === 'data-allow-mismatch'
-        ? { value: 'style,attribute', enumerable: true, configurable: true, writable: true }
-        : Reflect.getOwnPropertyDescriptor(target, name),
-  })
-}
+const allowMismatch = (options: object, attrs: Record<string, unknown>) =>
+  getSidebarPrehydrationScript(options as never)
+    ? new Proxy(attrs, {
+        get: (target, name, receiver) =>
+          name === 'data-allow-mismatch' ? 'style,attribute' : Reflect.get(target, name, receiver),
+        has: (target, name) => name === 'data-allow-mismatch' || Reflect.has(target, name),
+        ownKeys: (target) => [...new Set([...Reflect.ownKeys(target), 'data-allow-mismatch'])],
+        getOwnPropertyDescriptor: (target, name) =>
+          name === 'data-allow-mismatch'
+            ? { value: 'style,attribute', enumerable: true, configurable: true, writable: true }
+            : Reflect.getOwnPropertyDescriptor(target, name),
+      })
+    : attrs
 
 /** With a local storage key, the prehydration script as the Root's last child (5.7). */
 const root: RootCapability = {
   props: {},
   setup: (_instance, props) => ({
-    attrs: (attrs) => (getSidebarPrehydrationScript(props as never) ? allowMismatch(attrs) : attrs),
+    attrs: (attrs) => allowMismatch(props, attrs),
     after: () => [],
     end: () => {
       const script = getSidebarPrehydrationScript(props as never)
@@ -116,7 +114,9 @@ const root: RootCapability = {
   }),
 }
 
-const parts = createBareParts(sidebarPrimitive, sidebarTags, root)
+const scripted: PartLife = (part, _, attrs) => ({ attrs: allowMismatch(part.options, attrs) })
+const lives = { trigger: scripted, panel: scripted, resizeHandle: scripted }
+const parts = createBareParts(sidebarPrimitive, sidebarTags, root, lives)
 const groupParts = createBareParts(sidebarGroupPrimitive, sidebarGroupTags, section)
 const itemParts = createBareParts(sidebarMenuItemPrimitive, sidebarMenuItemTags, section)
 
