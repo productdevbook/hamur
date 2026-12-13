@@ -49,8 +49,9 @@ export function errorPage(code: DiagnosticCode, override?: string): string {
     "",
   ]
   if (override !== undefined) return `${lines.join("\n")}\n${override.trimStart()}`
-  if (row.messages?.length)
-    lines.push("## Message", ...row.messages.flatMap((message) => ["", "```text", `${code} ${message}`, "```"]), "")
+  const messages = row.message === undefined ? row.messages : [row.message.replace(/\{(\w+)\}/g, "<$1>")]
+  if (messages?.length)
+    lines.push("## Message", ...messages.flatMap((message) => ["", "```text", `${code} ${message}`, "```"]), "")
   lines.push("## Cause", "", row.cause, "", "## Fix", "", row.fix, "")
   return lines.join("\n")
 }
