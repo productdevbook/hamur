@@ -1,4 +1,3 @@
-import { layoutRenderKey, ROOT_RENDER_KEY } from "../shared/render-keys.ts"
 import type { AdapterClientEntry, Payload, RenderTree, ResolvedRoute } from "../adapter/types.ts"
 import { reloadsOnNavigate } from "./app-update.ts"
 import {
@@ -26,15 +25,13 @@ import {
   setRenderFailureHandler,
 } from "./client-error.ts"
 import type { AppErrorSource } from "../shared/client-reports.ts"
-import { runtimeConfigOf, siteConfigOf, type AppContext } from "./app.ts"
-import { syncSiteHead } from "./head-defaults.ts"
-import { chainHeads, localRoutes, redirectHold, setFilesHead, setRouteHeads, statusNote } from "./client-loader.ts"
+import { runtimeConfigOf, type AppContext } from "./app.ts"
+import { chainHeads, localRoutes, redirectHold, setRouteHeads, statusNote } from "./client-loader.ts"
 import type { LoaderModule } from "./loader.ts"
 import { $fetch } from "./fetch.ts"
-import type { Head, HeadEntry, HeadInput } from "./head.ts"
+import type { Head, HeadInput } from "./head.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { anchorLike, decideIntercept } from "./intercept.ts"
-import { stringify } from "../shared/serialize.ts"
 import {
   createPageProbe,
   emptyClientPaths,
@@ -115,18 +112,8 @@ import { searchCodecFor } from "./search-codec.ts"
 import { trimSearch, trimSearchSync } from "./search-query.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { createRouteAnnouncer, disposeAnnouncers } from "./announcer.ts"
-import { restoreContainers, type ScrollPosition } from "./scroll.ts"
 import { appHistory, isHashHistory, type History as SessionHistory } from "./history.ts"
-import {
-  appGlobal,
-  appRoots,
-  bundleAppId,
-  chunkPrefix,
-  DEFAULT_APP_ID,
-  historyField,
-  nearestRoot,
-  scopedApp,
-} from "../shared/app-id.ts"
+import { appRoots, bundleAppId, nearestRoot, scopedApp } from "../shared/app-id.ts"
 import type { RouterOptions } from "./router-options.ts"
 import { asyncDataKeys, type HandlerReference } from "./async-data.ts"
 import { automatically, isAutomatic, isOnline } from "./online.ts"
@@ -138,24 +125,8 @@ import {
   type ViewTransitionCall,
   type ViewTransitionOption,
 } from "./view-transition-option.ts"
-import type { PageTransition, Swap, TransitionLevel } from "./transition.ts"
-import {
-  outermost,
-  SWAP_BASE,
-  targetsFromList,
-  targetsFromRecords,
-  type Leaving,
-  type SwapTargets,
-} from "./swap-targets.ts"
-import {
-  asksKeepAlive,
-  asksTransition,
-  asksViewTransition,
-  featureOf,
-  FEATURE_CHUNKS,
-  keepAliveOf,
-  type ClientFeatures,
-} from "./features.ts"
+import type { PageTransition } from "./transition.ts"
+import { featureOf, FEATURE_CHUNKS, type ClientFeatures } from "./features.ts"
 import { trustedHTML } from "./trusted.ts"
 import type { NavigatorHost } from "./navigator-host.ts"
 import type { Refresh } from "./navigator-refresh.ts"
@@ -171,9 +142,21 @@ import { createBlockers } from "./navigator-blockers.ts"
 import { createUnload } from "./navigator-unload.ts"
 import { createNavigate, type Run } from "./navigator-navigate.ts"
 import { createPayload, everyParam, ownParams, underRuns } from "./navigator-payload.ts"
+import {
+  browserHistory,
+  checkedState,
+  createHistory,
+  entryState,
+  newKey,
+  sameState,
+  type EntryState,
+  type EntryType,
+} from "./navigator-history.ts"
+import { createSwap, sameParams } from "./navigator-swap.ts"
+import { createAssets } from "./navigator-assets.ts"
 import type { KeepAlive } from "./keepalive.ts"
-import { KEEP_ALIVE_BASE, type KeepAliveOption } from "./keepalive-key.ts"
-import { cspNonce, linkTakesNonce, setAssetAttributes, type AssetAttributes } from "../shared/csp.ts"
+import type { KeepAliveOption } from "./keepalive-key.ts"
+import type { AssetAttributes } from "../shared/csp.ts"
 import { setLayoutTarget } from "./page-layout.ts"
 import {
   setNavigationHookTarget,
@@ -187,7 +170,6 @@ import {
   type RouteGuardKind,
   type HamurNavigationDetail,
 } from "./navigation.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
 import { publicPathOf } from "../shared/public-url.ts"
 
 export interface NavigateOptions {
@@ -566,11 +548,6 @@ export type Outcome = { commit: true } | { failure: NavigationFailure } | { erro
 
 const now = () => globalThis.performance?.now() ?? Date.now()
 const noop = () => {}
-const PREFETCHED_MARK = "data-hamur-prefetched"
-/** A stylesheet is a link or an inlined `<style data-hamur-href>`; route CSS carries `data-hamur-css` on either. */
-const STYLESHEETS = 'link[rel="stylesheet"], style[data-hamur-href]'
-const ROUTE_SHEETS = "link[data-hamur-css], style[data-hamur-css]"
-const sheetURL = (sheet: Element) => sheet.getAttribute("href") ?? sheet.getAttribute("data-hamur-href") ?? ""
 
 type Where = { href_matches?: string; not?: { or: Where[] } }
 type PatternClass = new (input: string, base: string) => { test(input: string): boolean }
@@ -637,86 +614,11 @@ function withoutFormState(payload: Payload): Payload {
   return rest
 }
 
-export interface EntryState {
-  hamurKey?: string
-  hamurIndex?: number
-  hamurScroll?: { x: number; y: number; containers?: ScrollPosition["containers"] }
-  hamurState?: Record<string, unknown>
-  /** Written by `pushState`/`replaceState`: the key of the entry whose page was on screen. */
-  hamurShallow?: string
-  /** The path and query of that page, so a pop to the entry repaints the state while the same page is on screen. */
-  hamurPage?: string
-  /** The entry shows `to` under the URL of its mask. */
-  hamurMask?: { to: string; unmaskOnReload: boolean }
-  /** The href of the page an intercepting route was shown over. */
-  hamurBackground?: string
-}
-
-const MAX_STATE = 65_536
-
-/** `state` when the history can hold it: payload-serializable, structured-cloneable and at most `MAX_STATE` characters serialized. */
-function checkedState<T extends Record<string, unknown> | undefined>(state: T): T {
-  if (state === undefined) return state
-  let size: number
-  try {
-    structuredClone(state)
-    size = stringify(state).length
-  } catch (error) {
-    throw new DiagnosticError(
-      "HAMUR_E3042",
-      `The history state is not serializable: ${error instanceof Error ? error.message : String(error)}`,
-    )
-  }
-  if (size > MAX_STATE)
-    throw new DiagnosticError(
-      "HAMUR_E3042",
-      `The history state is ${size} characters serialized; at most ${MAX_STATE} are kept`,
-    )
-  return state
-}
-
-const isBare = (state: Record<string, unknown> | undefined) =>
-  state === undefined || (Object.getPrototypeOf(state) === Object.prototype && Reflect.ownKeys(state).length === 0)
-/** Two entries' states are the same only when both are empty: they are clones, so anything else may differ. */
-const sameState = (a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined) =>
-  a === b || (isBare(a) && isBare(b))
-
-export type EntryType = NonNullable<ResolvedRoute["navigationType"]>
-
-const entryState = (state: unknown): EntryState => (state && typeof state === "object" ? (state as EntryState) : {})
-const newKey = () => Math.random().toString(36).slice(2)
-const sameParams = (a: ResolvedRoute["params"], b: ResolvedRoute["params"]) =>
-  JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
 /** A string matches itself and, without a `?`, every URL dependency whose part before `?` it is. */
 function stringMatcher(key: string): (dependency: string) => boolean {
   if (key.includes("?")) return (dependency) => dependency === key
   return (dependency) =>
     dependency === key || (dependency.includes("?") && dependency.slice(0, dependency.indexOf("?")) === key)
-}
-
-/**
- * The browser's history; its writes call the `pushState` and `replaceState` of the moment it is made, so the app's wrapped ones never see them.
- * An app sharing its page writes through `History.prototype`, past the wrappers of every app on it.
- */
-function browserHistory(scoped: boolean): SessionHistory {
-  const push = scoped ? History.prototype.pushState : history.pushState
-  const replace = scoped ? History.prototype.replaceState : history.replaceState
-  return {
-    get location() {
-      return location.href
-    },
-    get state() {
-      return history.state
-    },
-    push: (href, state) => push.call(history, state, "", href),
-    replace: (href, state) => replace.call(history, state, "", href),
-    go: (delta) => history.go(delta),
-    listen(listener) {
-      const onPop = (event: PopStateEvent) => listener(event.state)
-      addEventListener("popstate", onPop)
-      return () => removeEventListener("popstate", onPop)
-    },
-  }
 }
 
 /** `ClientContext.setRootHTML`, which writes `root` and nothing else, through the `hamur` policy. */
@@ -884,36 +786,6 @@ export function createNavigator({
   /** The payload files visible and render links asked for since the page on screen was shown. */
   let visibleFiles = 0
   const sharedPrefetches = new Map<string, { page: string; held: Record<string, unknown>; run: AbortController }>()
-  /**
-   * Preloads the render imports of the routes `chain` names and the app root, and of `layout` when the page on screen shows another.
-   * Until a navigation has rendered, the layout on screen of a resumed page never ran in the browser, so it is preloaded too.
-   */
-  function preloadRender(chain: LazyRoute[] | undefined, layout?: string): void {
-    const render = (globalThis as unknown as Record<string, ((names: string[]) => void) | undefined>)[
-      appGlobal("_render", appId)
-    ]
-    if (!render) return
-    const shown = currentRoute && layoutOf(currentRoute)
-    if (chain)
-      render([
-        ...chain.map((record) => record.name),
-        ROOT_RENDER_KEY,
-        ...(!layoutRendered && shown !== undefined ? [layoutRenderKey(shown)] : []),
-      ])
-    if (layout !== undefined && (!layoutRendered || layout !== shown)) render([layoutRenderKey(layout)])
-  }
-  /** Preloads the chunks of the islands a payload file names, each with its static closure, and prefetches their stylesheets; `__<appId>_preload` links each chunk once per document. */
-  function preloadIslands(result: DataResult): void {
-    if (result.type !== "data" || !result.islandKeys) return
-    const preload = (
-      globalThis as unknown as Record<string, ((specifier: string, withRoot?: boolean) => void) | undefined>
-    )[appGlobal("_preload", appId)]
-    if (!preload) return
-    const keys = [...new Set(result.islandKeys)]
-    for (const key of keys) preload(`${chunkPrefix(appId)}${key}`, true)
-    if (cssURL && keys.length)
-      void Promise.all(keys.map((key) => cssURL(key))).then((urls) => prefetchStyles(cssList(urls)), noop)
-  }
   let dropped: Element[] = []
   const cleanups: Array<() => void> = []
   const roots = scoped && dom ? appRoots() : undefined
@@ -986,7 +858,124 @@ export function createNavigator({
   let loadedPage = rendered
   /** The entries a shallow update painted, with the `loadedPage` they show. */
   const shallowEntries = new Map<string, string>()
-  let currentRoute = initialRoute && withEntry(initialRoute)
+  const { writeEntry, withEntry, pageURL, writeShallow, showEntryState, watchHistory } = createHistory({
+    app,
+    entries,
+    baseURL,
+    scoped,
+    browser,
+    dom,
+    discovery,
+    cleanups,
+    first,
+    loadType,
+    rewrittenEntries,
+    shallowEntries,
+    linkMarks,
+    get state() {
+      return state
+    },
+    get destroyed() {
+      return destroyed
+    },
+    get counter() {
+      return counter
+    },
+    get errorPageRendered() {
+      return errorPageRendered
+    },
+    get rendered() {
+      return rendered
+    },
+    get loadedPage() {
+      return loadedPage
+    },
+    get shownPayload() {
+      return shownPayload
+    },
+    get scrolls() {
+      return scrolls
+    },
+    get scrollSlot() {
+      return scrollSlot
+    },
+    get saveScroll() {
+      return saveScroll
+    },
+    get scrollFor() {
+      return scrollFor
+    },
+    get key() {
+      return key
+    },
+    set key(value) {
+      key = value
+    },
+    get index() {
+      return index
+    },
+    set index(value) {
+      index = value
+    },
+    get at() {
+      return at
+    },
+    set at(value) {
+      at = value
+    },
+    get screenKey() {
+      return screenKey
+    },
+    set screenKey(value) {
+      screenKey = value
+    },
+    get entryType() {
+      return entryType
+    },
+    set entryType(value) {
+      entryType = value
+    },
+    get restoring() {
+      return restoring
+    },
+    set restoring(value) {
+      restoring = value
+    },
+    get restoreLanded() {
+      return restoreLanded
+    },
+    set restoreLanded(value) {
+      restoreLanded = value
+    },
+    get replaying() {
+      return replaying
+    },
+    set replaying(value) {
+      replaying = value
+    },
+    get currentRoute() {
+      return currentRoute
+    },
+    set currentRoute(value) {
+      currentRoute = value
+    },
+    get interception() {
+      return interception
+    },
+    set interception(value) {
+      interception = value
+    },
+    appLocation,
+    pageOf,
+    checkedTarget,
+    matchPath,
+    onScreen,
+    go,
+    shallow,
+    cancelPending,
+    repaint,
+  })
+  let currentRoute: ResolvedRoute | undefined = initialRoute && withEntry(initialRoute)
   const guards: Array<Registered<NavigationGuard>> = []
   const afterHooks: Array<Registered<AfterEachHook>> = []
   const errorHandlers: Array<Registered<RouterErrorHandler>> = []
@@ -1151,259 +1140,45 @@ export function createNavigator({
   /** The navigation (its id) or revalidation whose `restore` made the store hydrate; only it ends that hydration. */
   let hydratingFor: number | object | undefined
   const errorListeners = new Set<() => void>()
-  let errorTitle: HeadEntry | undefined
-  // Read on the first navigation, before it adds a link: the stylesheets of the page the document was loaded with.
-  let shownCss: Set<string> | undefined
-  const shown = () => (shownCss ??= new Set(Array.from(document.querySelectorAll(ROUTE_SHEETS), sheetURL)))
-  let wantedCss: { id: number; urls: Set<string> } | undefined
-  const cssLoads = new WeakMap<Element, Promise<void>>()
-
-  /** Each CSS key `cssURL` answered, with its URL; a rejection is not kept, so the next navigation asks again. */
-  const knownCss = new Map<string, string | undefined>()
-
-  function cssKeys(chain: LazyRoute[], layout: string | undefined, slots: string[]): string[] {
-    return [
-      "root",
-      ...(layout === undefined ? [] : [`layout/${layout}`]),
-      ...[...chain.map((record) => record.name), ...slots].flatMap((name) => [
-        `route/${name}`,
-        `error/${name}`,
-        `not-found/${name}`,
-        `template/${name}`,
-        `pending/${name}`,
-      ]),
-    ]
-  }
-
-  const cssList = (urls: Array<string | undefined>): string[] => [
-    ...new Set(urls.filter((url): url is string => url !== undefined)),
-  ]
-
-  /** The CSS URLs of the root, the layout and each route of `chain`, each once. */
-  async function targetCss(chain: LazyRoute[], layout: string | undefined, slots: string[] = []): Promise<string[]> {
-    if (!cssURL) return []
-    const urls = await Promise.all(
-      cssKeys(chain, layout, slots).map((key) =>
-        knownCss.has(key) ? knownCss.get(key) : cssURL(key).then((url) => (knownCss.set(key, url), url)),
-      ),
-    )
-    return cssList(urls)
-  }
-
-  /** `targetCss` known now without awaiting, or `undefined` while a key is not answered yet. */
-  function heldCss(chain: LazyRoute[], layout: string | undefined): string[] | undefined {
-    if (!cssURL) return []
-    const keys = cssKeys(chain, layout, [])
-    return keys.every((key) => knownCss.has(key)) ? cssList(keys.map((key) => knownCss.get(key))) : undefined
-  }
-
-  function stylesheet(url: string): Element | undefined {
-    return Array.from(document.querySelectorAll(STYLESHEETS)).find((sheet) => sheetURL(sheet) === url)
-  }
-
-  /** Links each URL of `urls` the document lacks, in cascade order, and resolves with the added links once every one loaded or failed. */
-  async function addStyles(id: number, urls: string[]): Promise<Element[]> {
-    if (!cssURL) return []
-    shown()
-    wantedCss = { id, urls: new Set([...(wantedCss?.id === id ? wantedCss.urls : []), ...urls]) }
-    const added: Element[] = []
-    const waits: Promise<void>[] = []
-    let nonce: string | undefined
-    urls.forEach((url, at) => {
-      const existing = stylesheet(url)
-      if (existing) {
-        const wait = cssLoads.get(existing)
-        if (wait) waits.push(wait)
-        return
-      }
-      const link = document.createElement("link")
-      link.rel = "stylesheet"
-      link.href = url
-      link.setAttribute("data-hamur-css", "")
-      nonce ??= cspNonce()
-      setAssetAttributes(link, { ...subresource?.(url), ...(nonce ? { nonce } : {}) })
-      const wait = new Promise<void>((resolve) => {
-        link.addEventListener("load", () => resolve(), { once: true })
-        link.addEventListener(
-          "error",
-          () => {
-            logClient("error", `[hamur] The stylesheet ${url} did not load.`)
-            resolve()
-          },
-          { once: true },
-        )
-      })
-      cssLoads.set(link, wait)
-      waits.push(wait)
-      const next = urls
-        .slice(at + 1)
-        .map(stylesheet)
-        .find((element) => element !== undefined)
-      const last = Array.from(document.querySelectorAll(ROUTE_SHEETS)).at(-1)
-      if (next) next.before(link)
-      else if (last) last.after(link)
-      else document.head.append(link)
-      added.push(link)
-    })
-    await Promise.all(waits)
-    return added
-  }
-
-  const keptForNewer = (id: number, url: string) =>
-    wantedCss !== undefined && wantedCss.id !== id && wantedCss.urls.has(url)
-
-  /** A stopped navigation removes the links it added that the page on screen does not list. */
-  function dropStyles(id: number, added: Element[]): void {
-    for (const link of added) {
-      const url = sheetURL(link)
-      if (!shown().has(url) && !keptForNewer(id, url)) link.remove()
-    }
-  }
-
-  /** After `update`, the page has the stylesheets a direct load of it has. */
-  function settleStyles(id: number, urls: string[]): void {
-    if (!cssURL) return
-    const kept = (shownCss = new Set(urls))
-    for (const link of document.querySelectorAll(ROUTE_SHEETS)) {
-      const url = sheetURL(link)
-      if (!kept.has(url) && !keptForNewer(id, url)) link.remove()
-    }
-  }
-
-  /** A target the navigator loads as a document is prefetched as one document, once per URL; a link the speculation rules select never gets here (`speculated`). */
-  function prefetchDocument(url: URL): PrefetchResult {
-    if (!dom) return { type: "chunks" }
-    const href = url.href
-    if (
-      Array.from(document.querySelectorAll('link[rel="prefetch"]')).some((link) => link.getAttribute("href") === href)
-    )
-      return { type: "chunks" }
-    announcePrefetch(url)
-    const link = document.createElement("link")
-    link.rel = "prefetch"
-    link.as = "document"
-    link.href = href
-    document.head.append(link)
-    return { type: "chunks" }
-  }
-
-  function announcePrefetch(url: URL): void {
-    void app.hooks
-      ?.callHook("link:prefetch", `${appPathname(url)}${url.search}`)
-      .catch((error) => logClient("error", error))
-  }
-
-  function prefetchStyles(urls: string[]): void {
-    for (const url of urls) {
-      if (
-        stylesheet(url) ||
-        Array.from(document.querySelectorAll('link[rel="prefetch"]')).some((link) => link.getAttribute("href") === url)
-      )
-        continue
-      const link = document.createElement("link")
-      link.rel = "prefetch"
-      link.as = "style"
-      link.href = url
-      const nonce = linkTakesNonce(link.rel, link.as) ? cspNonce() : undefined
-      if (nonce) link.nonce = nonce
-      // The stylesheet link that follows carries crossorigin; a prefetch without it is another request mode and is fetched again.
-      const crossOrigin = subresource?.(url).crossOrigin
-      if (crossOrigin) link.setAttribute("crossorigin", crossOrigin)
-      document.head.append(link)
-    }
-  }
-
-  /** The `link rel="preload"` of the `head` exports of the loads a prefetch ran, added to the document as `rel="prefetch"`; the next head sync removes them. */
-  async function forwardPreloads(
-    url: URL,
-    match: NonNullable<ReturnType<typeof matchPath>>,
-    loaders: Parameters<typeof chainHeads>[0],
-    data: Record<string, unknown>,
-  ): Promise<void> {
-    const ran = loaders.filter((record) => Object.hasOwn(data, record.name))
-    if (!ran.some((record) => record.hasLoader && record.sharedLoader)) return
-    const modules = await loadModules(match.chain, false)
-    const route = await resolveSearch(toResolvedRoute(url, match, modules), modules)
-    const heads = await chainHeads(ran, data, {
-      params: route.params,
-      query: route.query,
-      search: route.search,
-      url,
-      route,
-      fetch: $fetch,
-      setHeaders: noop,
-      runtimeConfig: runtimeConfigOf(app) as never,
-      signal: new AbortController().signal,
-      context: createRouteContextValues("prefetching"),
-    })
-    for (const link of heads.flatMap((input) => input.link ?? [])) {
-      const href = link.href
-      if (
-        !href ||
-        !String(link.rel ?? "")
-          .toLowerCase()
-          .split(/\s+/)
-          .includes("preload")
-      )
-        continue
-      if (
-        Array.from(document.querySelectorAll('link[rel="prefetch"]')).some(
-          (found) => found.getAttribute("href") === href,
-        )
-      )
-        continue
-      const el = document.createElement("link")
-      el.rel = "prefetch"
-      el.href = href
-      if (link.as) el.as = link.as
-      if (link.type) el.type = String(link.type)
-      if (link.crossorigin !== undefined) el.crossOrigin = String(link.crossorigin)
-      el.setAttribute(PREFETCHED_MARK, "")
-      const nonce = linkTakesNonce(el.rel, el.as) ? cspNonce() : undefined
-      if (nonce) el.nonce = nonce
-      document.head.append(el)
-    }
-  }
-
-  /** The load heads and the site defaults of the page at `url`; true when the document needs `apply()`. */
-  function syncHead(url: URL, loadHeads: HeadInput[], error = false, files?: HeadInput): boolean {
-    if (prefetchPreloadTags)
-      for (const hint of Array.from(document.querySelectorAll(`link[${PREFETCHED_MARK}]`))) hint.remove()
-    const routed = setRouteHeads(app.head as Partial<Head> | undefined, loadHeads)
-    const filed = setFilesHead(app.head as Partial<Head> | undefined, files)
-    const site =
-      !!app.head &&
-      !!app.config &&
-      syncSiteHead(app.head as Partial<Head>, siteConfigOf(app), {
-        baseURL,
-        trailingSlash,
-        pathname: url.pathname,
-        search: url.search,
-        error,
-      })
-    return routed || filed || site
-  }
-
-  /** The title the server gives an error page, at the bottom of the stack so the app's head and the error page's own `useHead` win. */
-  function pushErrorTitle(error: HamurError): void {
-    errorTitle?.dispose()
-    errorTitle = (app.head as Partial<Head> | undefined)?.push?.(
-      { title: `${error.status} ${error.message}` },
-      { layer: "base" },
-    )
-  }
-
-  function dropErrorTitle(): void {
-    if (!errorTitle) return
-    errorTitle.dispose()
-    errorTitle = undefined
-    ;(app.head as Partial<Head> | undefined)?.apply?.()
-  }
+  const appPathname = (url: URL): string => stripBase(url.pathname, baseURL) ?? url.pathname
+  const {
+    preloadRender,
+    preloadIslands,
+    targetCss,
+    heldCss,
+    stylesheet,
+    addStyles,
+    dropStyles,
+    settleStyles,
+    prefetchDocument,
+    announcePrefetch,
+    prefetchStyles,
+    forwardPreloads,
+    syncHead,
+    pushErrorTitle,
+    dropErrorTitle,
+  } = createAssets({
+    app,
+    appId,
+    dom,
+    baseURL,
+    trailingSlash,
+    cssURL,
+    subresource,
+    prefetchPreloadTags,
+    get currentRoute() {
+      return currentRoute
+    },
+    get layoutRendered() {
+      return layoutRendered
+    },
+    noop,
+    layoutOf,
+    appPathname,
+    loadModules,
+  })
 
   if (initialError) pushErrorTitle(toPageError(initialError))
-
-  if (dom && !scoped) history.scrollRestoration = "manual"
-  entries.replace(entries.location, { ...(entries.state as object), hamurKey: key, hamurIndex: index })
 
   function href(to: string | RouteLocation, relative?: "route"): string {
     if (typeof to !== "string") return locationHref(named, to, baseURL)
@@ -1633,75 +1408,6 @@ export function createNavigator({
     }
   }
 
-  function writeEntry(
-    href: string,
-    replace: boolean | undefined,
-    state?: Record<string, unknown>,
-    extra?: EntryState,
-  ): void {
-    const nextKey = newKey()
-    const nextIndex = replace ? at : at + 1
-    ;(replace ? entries.replace : entries.push)(href, {
-      hamurKey: nextKey,
-      hamurIndex: nextIndex,
-      ...(state ? { hamurState: state } : {}),
-      ...extra,
-    })
-    key = screenKey = nextKey
-    index = at = nextIndex
-    entryType = replace ? "replace" : "push"
-  }
-
-  /** `route` with the state, key, navigation type and mask of the history entry on screen. */
-  function withEntry(route: ResolvedRoute): ResolvedRoute {
-    const entry = entryState(entries.state)
-    return {
-      ...route,
-      state: entry.hamurState ?? {},
-      key,
-      navigationType: entryType,
-      mask: entry.hamurMask || rewrittenEntries.has(key) ? maskOf(new URL(appLocation())) : undefined,
-    }
-  }
-
-  /** The URL of the page on screen: the location, unless a `pushState` entry moved it away from the page. */
-  function maskOf(url: URL): string {
-    return `${stripBase(url.pathname, baseURL) ?? url.pathname}${url.search}${url.hash}`
-  }
-
-  function pageURL(): URL {
-    return pageOf(appLocation()) === rendered ? new URL(appLocation()) : new URL(rendered, appLocation())
-  }
-
-  /** `pushState` and `replaceState`: a history entry marked as shallow over the page on screen, which repaints with the new state. */
-  function writeShallow(to: string, state: Record<string, unknown>, replace: boolean): void {
-    if (destroyed) return
-    checkedState(state)
-    const href = to === "" ? appLocation() : new URL(checkedTarget(to), appLocation()).href
-    const nextKey = replace ? key : newKey()
-    const nextIndex = replace ? index : at + 1
-    saveScroll()
-    ;(replace ? entries.replace : entries.push)(href, {
-      hamurKey: nextKey,
-      hamurIndex: nextIndex,
-      hamurState: state,
-      hamurShallow: screenKey,
-      hamurPage: rendered,
-    })
-    key = nextKey
-    index = nextIndex
-    if (!replace) at = nextIndex
-    entryType = replace ? "replace" : "push"
-    void showEntryState().catch((error) => logClient("error", error))
-  }
-
-  async function showEntryState(): Promise<void> {
-    if (!currentRoute || errorPageRendered) return
-    currentRoute = withEntry(currentRoute)
-    const id = counter
-    await repaint(() => id !== counter || destroyed, shownPayload)
-  }
-
   /** The navigation that left its pending tree on screen ended without painting, so the page on screen paints again. */
   function restoreScreen(): void {
     if (!pendingShown || unloading || destroyed) return
@@ -1810,33 +1516,6 @@ export function createNavigator({
     )
   }
 
-  let swapping: Swap | undefined
-  let keepAlive = givenKeepAlive
-  let rootWatch: MutationObserver | undefined
-  let watchedRecords: MutationRecord[] = []
-  let watchOwner = -1
-  const warnedTransitions = new Set<string>()
-
-  function abortSwap(): void {
-    swapping?.abort()
-    swapping = undefined
-  }
-
-  /** Only the navigation that started the observer stops it; without an id it is stopped whoever owns it. */
-  function stopWatching(owner?: number): void {
-    if (owner !== undefined && owner !== watchOwner) return
-    rootWatch?.disconnect()
-    rootWatch = undefined
-  }
-
-  const devWarn = (key: string, message: string) => {
-    if ((import.meta as { dev?: boolean }).dev !== true || warnedTransitions.has(key)) return
-    warnedTransitions.add(key)
-    logClient("warn", `[hamur] ${message}`)
-  }
-
-  const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches
-
   function layoutOf(route: ResolvedRoute): string | undefined {
     try {
       return layoutName(route.meta, layouts)
@@ -1845,34 +1524,46 @@ export function createNavigator({
     }
   }
 
-  /** `"layout"` when the layout or the app root changes, `undefined` when the page on screen stays (same records and params). */
-  function swapLevel(to: ResolvedRoute, from: ResolvedRoute): TransitionLevel | undefined {
-    const layoutSwap = layoutOf(to) !== layoutOf(from) || appRootOf(appRoot, to.meta) !== appRootOf(appRoot, from.meta)
-    if (!layoutSwap && to.name === from.name && sameParams(to.params, from.params)) return undefined
-    return layoutSwap ? "layout" : "page"
-  }
-
-  /** The transition a swap from `from` to `to` runs, or none; a layout swap runs the layout transition only. */
-  function transitionFor(
-    to: ResolvedRoute,
-    from: ResolvedRoute | null | undefined,
-  ): { transition: PageTransition; level: TransitionLevel } | undefined {
-    const feature = features.transitions
-    if (!dom || !from || errorPageRendered || !feature) return undefined
-    const config = { pageTransition, layoutTransition }
-    for (const key of ["pageTransition", "layoutTransition"] as const) {
-      if ((import.meta as { dev?: boolean }).dev && !feature.isTransitionMeta(to.meta[key]))
-        devWarn(
-          `${key}:${to.name}`,
-          diagnostic("HAMUR_W3001", `meta.${key} of ${to.name} is not false or { name, … }; ignored`),
-        )
-    }
-    const level = swapLevel(to, from)
-    if (!level) return undefined
-    const transition = feature.resolveTransition(config, to.meta, level)
-    if (!transition || reducedMotion()) return undefined
-    return { transition, level }
-  }
+  const swapPart = createSwap({
+    app,
+    adapter,
+    root,
+    dom,
+    features,
+    appRoot,
+    pageTransition,
+    layoutTransition,
+    viewTransition,
+    keepalive,
+    givenKeepAlive,
+    loadKeepAliveOutlet,
+    hydrated,
+    initialError,
+    get errorPageRendered() {
+      return errorPageRendered
+    },
+    get counter() {
+      return counter
+    },
+    get destroyed() {
+      return destroyed
+    },
+    layoutOf,
+  })
+  const {
+    abortSwap,
+    stopWatching,
+    devWarn,
+    reducedMotion,
+    swapLevel,
+    transitionFor,
+    missingFeatures,
+    featuresFor,
+    collectTargets,
+    beginSwap,
+    watchRoot,
+    appear,
+  } = swapPart
 
   const { skipView, viewTransitionFor, startView } = createViewTransitions({
     dom,
@@ -1885,112 +1576,6 @@ export function createNavigator({
       return errorPageRendered
     },
   })
-
-  /** What a navigation to `to` asks for that is not installed yet. */
-  function missingFeatures(
-    to: ResolvedRoute,
-    call: unknown,
-  ): Record<"transitions" | "viewTransitions" | "keepAlive", boolean> {
-    return {
-      transitions: dom && !features.transitions && asksTransition({ pageTransition, layoutTransition }, to.meta),
-      viewTransitions:
-        dom && !features.viewTransitions && asksViewTransition(viewTransition, to.meta.viewTransition, call),
-      keepAlive: !keepAlive && asksKeepAlive(to.meta, keepalive),
-    }
-  }
-
-  /** Loads what a navigation to `to` asks for and the entry did not install; `undefined` when it asks for nothing more, so it awaits nothing. */
-  function featuresFor(to: ResolvedRoute, call: unknown): Promise<unknown> | undefined {
-    const loads: Promise<unknown>[] = []
-    const missing = missingFeatures(to, call)
-    if (missing.transitions) loads.push(featureOf(features, "transitions", FEATURE_CHUNKS.transitions))
-    if (missing.viewTransitions) loads.push(featureOf(features, "viewTransitions", FEATURE_CHUNKS.viewTransitions))
-    if (missing.keepAlive)
-      loads.push(
-        Promise.resolve(keepAliveOf(features, adapter, loadKeepAliveOutlet)).then(
-          (feature) =>
-            void (keepAlive ??= feature.createKeepAlive(KEEP_ALIVE_BASE, keepalive, () => app.asyncData.retain())),
-        ),
-      )
-    return loads.length ? Promise.all(loads) : undefined
-  }
-
-  /** The elements the update that just settled put on screen and took off it, from the adapter's `transitionTargets` or the observer `watchRoot` started; stops the observer. */
-  function collectTargets(
-    owner: number,
-    level: TransitionLevel,
-    before: Leaving[] | undefined,
-    paint: Parameters<typeof adapter.update>[0],
-  ): SwapTargets | undefined {
-    let targets: SwapTargets | undefined
-    if (before) targets = targetsFromList(before, adapter.transitionTargets?.(paint)[level] ?? [])
-    else if (rootWatch && watchOwner === owner)
-      targets = targetsFromRecords([...watchedRecords, ...rootWatch.takeRecords()])
-    stopWatching(owner)
-    return targets
-  }
-
-  /** Starts the leave and the enter of the update that just settled; none when it added and removed no element. */
-  function beginSwap(
-    plan: { transition: PageTransition; level: TransitionLevel },
-    route: ResolvedRoute,
-    targets: SwapTargets | undefined,
-  ): Swap | undefined {
-    if (!targets) return undefined
-    if (!targets.leaving.length && !targets.entering.length) {
-      if ((import.meta as { dev?: boolean }).dev)
-        devWarn(
-          `none:${plan.level}:${route.name}`,
-          diagnostic(
-            "HAMUR_W3002",
-            `${plan.level}Transition on ${route.path} needs an element: the update added or removed none`,
-          ),
-        )
-      return undefined
-    }
-    return (swapping = features.transitions!.startSwap(plan.transition, targets, SWAP_BASE))
-  }
-
-  function watchRoot(owner: number): void {
-    stopWatching()
-    if (typeof MutationObserver !== "function") return
-    watchOwner = owner
-    watchedRecords = []
-    rootWatch = new MutationObserver((records) => watchedRecords.push(...records))
-    rootWatch.observe(root, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["hidden", "style"],
-      attributeOldValue: true,
-    })
-  }
-
-  /** `appear`: the first mount (never a hydration) enters the element children of `root`. */
-  function appear(route: ResolvedRoute): void {
-    const config = { pageTransition, layoutTransition }
-    if (!dom || hydrated || errorPageRendered || initialError !== undefined || !asksTransition(config, route.meta))
-      return
-    const mark = counter
-    void featureOf(features, "transitions", FEATURE_CHUNKS.transitions)
-      .then((feature) => {
-        const transition = feature.resolveTransition(config, route.meta, "page")
-        if (!transition?.appear || reducedMotion()) return
-        return feature.whenChildren(root).then((children) => {
-          const entering = outermost(children)
-          if (destroyed || counter !== mark || swapping || !entering.length) return
-          const started = (swapping = feature.startSwap(
-            { ...transition, mode: "default" },
-            { leaving: [], entering },
-            SWAP_BASE,
-          ))
-          return started.entered.then(() =>
-            started.aborted ? undefined : app.hooks?.callHook("page:transition:finish", route),
-          )
-        })
-      })
-      .catch((error) => logClient("error", error))
-  }
 
   const { scrolls, pathKeyed, scrollSlot, scrollSnapshot, saveScroll, focusSkipped, moveFocus, scrollFor, onScroll } =
     createScrollFocus({
@@ -2022,8 +1607,6 @@ export function createNavigator({
     entries.go(0)
   }
 
-  const appPathname = (url: URL): string => stripBase(url.pathname, baseURL) ?? url.pathname
-
   function setError(next: ErrorPageProps | undefined): void {
     if (errorValue === next) return
     errorValue = next
@@ -2051,7 +1634,7 @@ export function createNavigator({
               params: context.route.params,
               meta: context.route.meta,
             }
-    const kept = keepAlive
+    const kept = swapPart.keepAlive
     kept?.paint(context.tree, context.route, context.payload)
     try {
       const painted = timed("navigation", context.route.path, () => adapter.update(context), { phase: "update" })
@@ -3415,145 +2998,7 @@ export function createNavigator({
   })
   listen("submit", onSubmit)
 
-  /** Gives an entry the navigator did not write (a native `#hash` link) a history key; the scroll listener already kept the previous entry's position. */
-  function stamp(): EntryState {
-    const stamped = { hamurKey: newKey(), hamurIndex: at + 1 }
-    entries.replace(entries.location, { ...(entries.state as object), ...stamped })
-    return stamped
-  }
-
-  const onPop = (state: unknown) => {
-    let popped = entryState(state)
-    const expected = restoring
-    restoring = undefined
-    restoreLanded?.()
-    restoreLanded = undefined
-    if (replaying && popped.hamurIndex === replaying.index) {
-      const { landed } = replaying
-      replaying = undefined
-      at = popped.hamurIndex
-      return landed()
-    }
-    // A history.go that leaves the session history fires nothing, so only the popstate landing on the rendered entry is ours.
-    if (expected !== undefined && popped.hamurIndex === expected && pageOf(appLocation()) === rendered)
-      return void (at = expected)
-    const fresh = !popped.hamurKey
-    if (fresh) popped = stamp()
-    at = popped.hamurIndex ?? at
-    if (
-      popped.hamurShallow !== undefined &&
-      (popped.hamurShallow === screenKey || popped.hamurPage === rendered) &&
-      !errorPageRendered
-    ) {
-      cancelPending()
-      saveScroll()
-      key = popped.hamurKey!
-      index = popped.hamurIndex ?? index
-      entryType = "pop"
-      interception = undefined
-      return void showEntryState()
-    }
-    const mask = popped.hamurMask && new URL(popped.hamurMask.to, appLocation())
-    if (mask && (pageOf(mask.href) !== rendered || errorPageRendered)) return void go(mask.href, {}, true, popped)
-    if (
-      popped.hamurBackground !== undefined &&
-      pageOf(new URL(popped.hamurBackground, appLocation()).href) !== rendered
-    )
-      return void go(popped.hamurBackground, { intercept: appLocation() }, true, popped)
-    const target = new URL(appLocation())
-    const shown = mask ? undefined : onScreen(target)
-    const same =
-      shown && (pageOf(target.href) === loadedPage || shallowEntries.get(popped.hamurKey!) === loadedPage)
-        ? shown
-        : undefined
-    if (!same && !mask && (shown || pageOf(appLocation()) !== rendered)) return void go(appLocation(), {}, true, popped)
-    cancelPending()
-    if (!fresh) saveScroll()
-    const direction = popped.hamurIndex !== undefined && popped.hamurIndex < index ? "back" : "forward"
-    key = screenKey = popped.hamurKey!
-    index = popped.hamurIndex ?? index
-    entryType = "pop"
-    const stay = currentRoute
-    if (
-      same &&
-      stay &&
-      !errorPageRendered &&
-      !interception &&
-      pageOf(target.href) === rendered &&
-      target.hash !== stay.hash
-    ) {
-      currentRoute = withEntry({ ...stay, hash: target.hash, fullPath: `${stay.path}${target.search}${target.hash}` })
-      if (!sameState(stay.state, currentRoute.state)) void showEntryState().catch((error) => logClient("error", error))
-    } else if (same)
-      void shallow(counter, target, same, undefined, undefined, undefined, undefined, direction).catch((error) =>
-        logClient("error", error),
-      )
-    else if (mask) void showEntryState().catch((error) => logClient("error", error))
-    if (fresh) return
-    const id = counter
-    const shownRoute = currentRoute ?? errorRoute(target)
-    void scrollFor(
-      { ...shownRoute, hash: target.hash, fullPath: `${shownRoute.path}${target.search}${target.hash}` },
-      shownRoute,
-      { hash: target.hash, saved: scrolls.get(scrollSlot(target.pathname)), popstate: true },
-      () => id === counter,
-    )
-  }
-  cleanups.push(entries.listen(onPop))
-  // A scoped app writes past every wrapper; a default app's navigator writes through the ones made before it.
-  const isNavigatorEntry = (state: unknown) =>
-    typeof state === "object" && state !== null && historyField("Key", DEFAULT_APP_ID) in state
-  const wrapHistory = (name: "pushState" | "replaceState", original: History["pushState"]) => {
-    const wrapped = function (this: History, state: unknown, unused: string, url?: string | URL | null) {
-      original.call(history, state, unused, url)
-      if (
-        destroyed ||
-        (scoped && (stripBase(new URL(location.href).pathname, baseURL) === undefined || isNavigatorEntry(state)))
-      )
-        return
-      fromApp(name === "replaceState")
-    }
-    history[name] = wrapped
-    cleanups.push(() => {
-      if (history[name] === wrapped) history[name] = original
-    })
-  }
-  // The navigator's own writes go through `entries`, which kept the originals; the wrappers only see calls from the app.
-  if (browser) {
-    wrapHistory("pushState", history.pushState)
-    wrapHistory("replaceState", history.replaceState)
-  }
-
-  /** A `history.pushState` or `replaceState` of the app: the entry gets the history key, and the route store follows the new URL. */
-  function fromApp(replace: boolean): void {
-    saveScroll()
-    if (!replace) {
-      key = newKey()
-      index = at = at + 1
-    }
-    screenKey = key
-    entryType = replace ? "replace" : "push"
-    const state = entries.state && typeof entries.state === "object" ? entries.state : {}
-    entries.replace(entries.location, { ...state, hamurKey: key, hamurIndex: index })
-    const url = new URL(appLocation())
-    const same = onScreen(url)
-    if (same) return void shallow(counter, url, same).catch((error) => logClient("error", error))
-    const path = stripBase(url.pathname, baseURL)
-    if (path === undefined || matchPath(url.pathname) || discovery?.unread(path))
-      void go(url.href, { replace: true, scroll: false }, false)
-  }
-
-  const onHashChange = () => {
-    if (entryState(entries.state).hamurKey) return
-    const stamped = stamp()
-    key = screenKey = stamped.hamurKey!
-    index = at = stamped.hamurIndex!
-    entryType = "push"
-  }
-  if (browser) {
-    addEventListener("hashchange", onHashChange)
-    cleanups.push(() => removeEventListener("hashchange", onHashChange))
-  }
+  watchHistory()
 
   const { onBeforeUnload, unloadLetGo } = createUnload({
     entries,
@@ -3574,31 +3019,6 @@ export function createNavigator({
     cleanups.push(() => removeEventListener("beforeunload", onBeforeUnload))
   }
 
-  if (first.hamurScroll && (loadType === "reload" || loadType === "back_forward")) {
-    const { x, y } = first.hamurScroll
-    const slot = scrollSlot(rendered.split("?")[0]!)
-    scrolls.save(slot, { x, y, containers: first.hamurScroll.containers })
-    const { containers } = scrolls.get(slot)!
-    const restore = () => {
-      scrollTo(x, y)
-      restoreContainers(globalThis.document, containers)
-    }
-    if (app.hooks) app.hooks.hookOnce("app:mounted", restore)
-    else restore()
-  }
-
-  if (dom && linkMarks) {
-    const unmark = () => linkMarks.clear()
-    const remark = (event: Event) => {
-      if ((event as PageTransitionEvent).persisted && !destroyed) linkMarks.sync(state)
-    }
-    addEventListener("pagehide", unmark)
-    addEventListener("pageshow", remark)
-    cleanups.push(() => {
-      removeEventListener("pagehide", unmark)
-      removeEventListener("pageshow", remark)
-    })
-  }
   if (dom) {
     addEventListener("scroll", onScroll, { passive: true })
     cleanups.push(() => removeEventListener("scroll", onScroll))

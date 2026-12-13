@@ -12,6 +12,7 @@ import type { createHref, RouteLocation } from "./location.ts"
 import type { MiddlewareRecord } from "./middleware.ts"
 import type { Navigation, NavigationType } from "./navigation.ts"
 import type { createBlockers } from "./navigator-blockers.ts"
+import type { EntryState, EntryType } from "./navigator-history.ts"
 import type { NavigatorHost } from "./navigator-host.ts"
 import type { ShowIntercept } from "./navigator-intercept.ts"
 import type { ShowPending } from "./navigator-pending.ts"
@@ -23,8 +24,6 @@ import type { Shallow } from "./navigator-shallow.ts"
 import type { createViewTransitions } from "./navigator-view-transition.ts"
 import type {
   Attempt,
-  EntryState,
-  EntryType,
   GoOptions,
   HookChain,
   Intercepted,
