@@ -56,12 +56,11 @@ function applyBlock(text: string, block: string, name: string): { next: string }
   }
   if (begins.length === 0 || ends.length === 0) {
     if (begins.length) return { error: new CliError("HAMUR_E0217", diagnostic("HAMUR_E0217", {})) }
-    return { error: new CliError("HAMUR_E0218", `AGENTS.md has ${END} before ${BEGIN}; fix it by hand`) }
+    return { error: new CliError("HAMUR_E0218", diagnostic("HAMUR_E0218", {})) }
   }
   const begin = begins[0]!
   const end = ends.find((index) => index > begin)
-  if (end === undefined)
-    return { error: new CliError("HAMUR_E0218", `AGENTS.md has ${END} before ${BEGIN}; fix it by hand`) }
+  if (end === undefined) return { error: new CliError("HAMUR_E0218", diagnostic("HAMUR_E0218", {})) }
   const tail = /[\r\n]+$/.exec(lines[end]!)?.[0] ?? ""
   const next = lines.slice(0, begin).join("") + block.replaceAll("\n", eol) + tail + lines.slice(end + 1).join("")
   return { next }

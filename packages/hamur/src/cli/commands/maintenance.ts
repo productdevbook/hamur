@@ -86,7 +86,10 @@ async function switchRun(
       if (!maintenance) throw new CliError("HAMUR_E0223", MISSING(name))
       const mount = hamur.options.storage[maintenance.storage]
       if (!mount || builtInName(mount) === "memory")
-        throw new CliError("HAMUR_E0227", diagnostic("HAMUR_E0227", { command: name, storage: maintenance.storage }))
+        throw new CliError(
+          "HAMUR_E0227",
+          diagnostic("HAMUR_E0227", { command: name, quoted: q(maintenance.storage), storage: maintenance.storage }),
+        )
       await printAnswer(task, await inProcess(hamur, task, payload), () => {})
     } finally {
       await hamur.hooks.callHook("close")

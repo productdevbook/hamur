@@ -1593,7 +1593,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0227: {
     title: "hamur down or hamur up in process with a mount that is not shared",
     message:
-      "hamur {command} needs a shared storage mount: storage {storage} is in memory, so the running server would not see the flag; set storage.{storage} to a shared driver or pass --url",
+      "hamur {command} needs a shared storage mount: storage {quoted} is in memory, so the running server would not see the flag; set storage.{storage} to a shared driver or pass --url",
     cause:
       "`hamur down` or `hamur up` without `--url` writes the flag in its own process. The mount of `server.maintenance` is in memory, so the running server never reads it.",
     fix: "Set the mount to a shared driver such as `fs`, `redis` or `cloudflareKV`, or pass `--url` to run the task on the deployed server.",
