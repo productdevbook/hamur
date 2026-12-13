@@ -128,7 +128,7 @@ jobs:
     needs: gate
     if: ${{ !cancelled() && github.event_name != 'schedule' && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'check') }}
     runs-on:
-      - nscloud-ubuntu-24.04-amd64-8x16-with-cache
+      - nscloud-ubuntu-24.04-amd64-16x32-with-cache
       - nscloud-cache-tag-hamur-public
       - nscloud-cache-allow-commit-from-main
       - nscloud-cache-size-20gb
@@ -184,7 +184,7 @@ jobs:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: |
           files=$(bun scripts/shard-tests.ts "$SHARD" tests/timings/check.json $TESTS)
-          bun run test --update-timings $files
+          bun scripts/published.ts bun test --parallel=14 --timeout 60000 --timings=tests/timings/check.json --update-timings $files
       - name: Upload how long each file took, for scripts/refresh-timings.ts
         if: needs.gate.outputs.tests == ''
         continue-on-error: true
@@ -379,18 +379,18 @@ jobs:
     needs: gate
     if: ${{ !cancelled() && github.event_name != 'schedule' && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'conformance') }}
     runs-on:
-      - nscloud-ubuntu-24.04-amd64-4x8-with-cache
+      - nscloud-ubuntu-24.04-amd64-16x32-with-cache
       - nscloud-cache-tag-hamur-public
       - nscloud-cache-allow-commit-from-main
       - nscloud-cache-size-20gb
       - nscloud-container-image-cache
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        preset: [bun, node, static, cloudflare, vercel, netlify, standard, aws-lambda]
+        presets: ["bun cloudflare vercel aws-lambda", "node static netlify standard"]
     env:
-      CONFORMANCE_PRESET: ${{ matrix.preset }}
+      PRESETS: ${{ matrix.presets }}
       # @hamur/og-image rasterises the prerendered OG images with Bun.WebView.
       BUN_CHROME_PATH: /usr/bin/google-chrome
       WORKERD_VERSION: v1.20261010.1
@@ -410,7 +410,7 @@ jobs:
           node-version: 24
       - run: bun install --frozen-lockfile
       - name: Install workerd
-        if: matrix.preset == 'cloudflare'
+        if: contains(matrix.presets, 'cloudflare')
         run: |
           curl -fsSL -o "$RUNNER_TEMP/workerd.gz" "https://github.com/cloudflare/workerd/releases/download/${WORKERD_VERSION}/workerd-linux-64.gz"
           echo "${WORKERD_SHA256}  $RUNNER_TEMP/workerd.gz" | sha256sum --check
@@ -419,8 +419,23 @@ jobs:
           chmod +x "$RUNNER_TEMP/bin/workerd"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/bin/workerd" --version
-      - run: bun scripts/published.ts bun test --parallel=4 --timeout 60000 --timings=tests/timings/check.json tests/conformance/conformance-
+      - name: Run the presets side by side
+        run: |
+          declare -A pids
+          for preset in $PRESETS; do
+            CONFORMANCE_PRESET=$preset bun scripts/published.ts bun test --parallel=4 --timeout 60000 --timings=tests/timings/check.json tests/conformance/conformance- > "$RUNNER_TEMP/conformance-$preset.log" 2>&1 &
+            pids[$preset]=$!
+          done
+          status=0
+          for preset in $PRESETS; do
+            wait "${pids[$preset]}" || { echo "::error::conformance of preset $preset failed"; status=1; }
+            echo "::group::preset $preset"
+            cat "$RUNNER_TEMP/conformance-$preset.log"
+            echo "::endgroup::"
+          done
+          exit $status
       - name: third-party adapter conformance
+        if: contains(matrix.presets, 'bun')
         run: bun scripts/published.ts bun test tests/conformance/conformance-fixtures.test.ts
         env:
           HAMUR_CONFORMANCE_ADAPTER: tests/fixtures/adapter-third-party
@@ -429,7 +444,7 @@ jobs:
     needs: gate
     if: ${{ !cancelled() && github.event_name != 'schedule' && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'browser') }}
     runs-on:
-      - nscloud-ubuntu-24.04-amd64-4x8-with-cache
+      - nscloud-ubuntu-24.04-amd64-8x16-with-cache
       - nscloud-cache-tag-hamur-public
       - nscloud-cache-allow-commit-from-main
       - nscloud-cache-size-20gb
@@ -438,7 +453,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -462,7 +477,7 @@ jobs:
         run: |
           "$CHROME_PATH" --version
           files=$(bun scripts/shard-tests.ts "$SHARD" tests/timings/browser.json tests/browser/)
-          bun scripts/published.ts bun test --parallel=3 --no-isolate --preload ./tests/browser/setup.ts --timings=tests/timings/browser.json --update-timings $files
+          bun scripts/published.ts bun test --parallel=6 --no-isolate --preload ./tests/browser/setup.ts --timings=tests/timings/browser.json --update-timings $files
       - name: Upload how long each file took, for scripts/refresh-timings.ts
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
