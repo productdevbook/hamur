@@ -1,15 +1,15 @@
 # Migration report: Next.js
 
-`hamur migrate next` read 9 files: 30 uses, 6 same, 18 manual, 6 none. `--write` rewrites 12 of them.
+`hamur migrate next` read 10 files: 32 uses, 7 same, 19 manual, 6 none. `--write` rewrites 14 of them.
 
 | Source | Hamur | Status | Where | Rewrite | Note |
 |---|---|---|---|---|---|
 | `app/**/page.*` | `app/pages/blog/[slug].tsx` | same | `app/blog/[slug]/page.tsx:1` | yes | – |
 | `next/image` | `Img` (`@hamur/image/react`) | manual | `app/blog/[slug]/page.tsx:1` | no | with `@hamur/image` in `modules`; `alt` is required |
 | `notFound` | `notFound` (`hamur/app`) | same | `app/blog/[slug]/page.tsx:2` | yes | – |
-| `metadata` | `head` (`x.load.ts`) | manual | `app/blog/[slug]/page.tsx:5` | no | a `head` beside `load` returns the page's head; Open Graph and Twitter tags go under `seo` |
+| `metadata` | `useHead` (`@hamur/adapter-react`) | manual | `app/blog/[slug]/page.tsx:5` | no | a static `metadata` is `useHead` in the page; a root layout's is `app.head`, and `useSeoMeta` writes Open Graph and Twitter tags |
 | `generateStaticParams` | `entries` (`x.load.ts`) | manual | `app/blog/[slug]/page.tsx:7` | no | it returns the params of each path |
-| `async default` | `load` (`x.load.ts`) | manual | `app/blog/[slug]/page.tsx:11` | no | an async Server Component reads its data in a `load`, and renders what `useData()` returns |
+| `async default` | `useAsyncData(handler, input)` in the page | manual | `app/blog/[slug]/page.tsx:11` | no | move the data read into a handler in `server/` and call it in the page with `useAsyncData`, with no `load`; only a component that calls `notFound()` or `redirect()`, or otherwise decides the response from its data, reads it in a `load` (`x.load.ts`) that calls the handler |
 | `"use server"` | `defineHandler` (`hamur/server`) | manual | `app/blog/actions.ts:1` | no | there is no directive; a handler is an export of `server/index.ts`, and a form posts to it with `Form action={fn}` |
 | `"use client"` | – | none | `app/blog/like-button.tsx:1` | yes | remove it; every component renders on the server and hydrates in the browser |
 | `NextRequest` | `event.request` | manual | `middleware.ts:1` | no | a plain `Request`, on the event |
@@ -33,4 +33,6 @@
 | `pages/**` | `app/pages/posts/[id].tsx` | same | `pages/posts/[id].tsx:1` | yes | – |
 | `next/head` | `useHead` (`@hamur/adapter-react`) | manual | `pages/posts/[id].tsx:2` | yes | a hook the component calls, not an element |
 | `next/link` | `Link` (`@hamur/adapter-react`) | same | `pages/posts/[id].tsx:3` | yes | – |
-| `getServerSideProps` | `load` (`x.load.ts`) calling a `GET` handler | manual | `pages/posts/[id].tsx:10` | yes | the handler gets `{ params, query }`; `{ notFound: true }` and `{ redirect }` become `createError` and `redirect` |
+| `getServerSideProps` | `useAsyncData(handler, input)` in the page | manual | `pages/posts/[id].tsx:10` | yes | the handler gets `{ params, query }` and the page calls it with `useAsyncData`; `{ notFound: true }` and `{ redirect }` become `createError` and `redirect`, and a function that returns one keeps a `load` (`x.load.ts`) that calls the handler |
+| `getServerSideProps` | `useAsyncData(handler, input)` in the page | manual | `pages/posts/index.tsx:1` | yes | the handler gets `{ params, query }` and the page calls it with `useAsyncData`; `{ notFound: true }` and `{ redirect }` become `createError` and `redirect`, and a function that returns one keeps a `load` (`x.load.ts`) that calls the handler |
+| `pages/**` | `app/pages/posts/index.tsx` | same | `pages/posts/index.tsx:1` | yes | – |
