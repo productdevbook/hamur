@@ -1,4 +1,6 @@
 import type { AppContext, SeoMetaInput } from "hamur/app"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6111 } from "hamur/diagnostics/og-image/HAMUR_E6111"
 
 /** The payload state the server render leaves for the client's tags. */
 export const OG_STATE = "hamur:og-image"
@@ -24,7 +26,7 @@ export function appOfCall(useApp: () => AppContext): AppContext {
   try {
     return useApp()
   } catch {
-    throw new Error("defineOgImage() must be called inside a Hamur app")
+    throw new DiagnosticError(HAMUR_E6111, {})
   }
 }
 

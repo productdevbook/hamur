@@ -1,4 +1,7 @@
 import { timingSafeEqual } from "hamur/server/internal"
+import { DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E6120 } from "hamur/diagnostics/og-image/HAMUR_E6120"
+import { HAMUR_E6121 } from "hamur/diagnostics/og-image/HAMUR_E6121"
 
 export const SECRET_NAME = "HAMUR_OG_SECRET"
 const MIN_LENGTH = 32
@@ -8,8 +11,8 @@ let keyed: { secret: string; key: Promise<CryptoKey> } | undefined
 /** The run-time secret of `env`, or the load error when it is unset or short. */
 export function ogSecret(env: Record<string, string | undefined>): string {
   const secret = env[SECRET_NAME]
-  if (!secret) throw new Error(`og-image: set ${SECRET_NAME} to render images at run time`)
-  if (secret.length < MIN_LENGTH) throw new Error(`og-image: ${SECRET_NAME} must be at least ${MIN_LENGTH} characters`)
+  if (!secret) throw new DiagnosticError(HAMUR_E6120, { name: SECRET_NAME })
+  if (secret.length < MIN_LENGTH) throw new DiagnosticError(HAMUR_E6121, { name: SECRET_NAME, min: MIN_LENGTH })
   return secret
 }
 

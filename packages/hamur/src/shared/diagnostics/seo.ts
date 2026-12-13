@@ -1,7 +1,12 @@
 import type { DiagnosticRow } from "./row.ts"
+import { HAMUR_E6418 } from "./seo/HAMUR_E6418.ts"
+import { HAMUR_E6417 } from "./seo/HAMUR_E6417.ts"
+import { HAMUR_E6416 } from "./seo/HAMUR_E6416.ts"
+import { HAMUR_E6415 } from "./seo/HAMUR_E6415.ts"
+import { HAMUR_E6414 } from "./seo/HAMUR_E6414.ts"
 import { HAMUR_W6412 } from "./seo/HAMUR_W6412.ts"
 
-export { HAMUR_W6412 }
+export { HAMUR_W6412, HAMUR_E6414, HAMUR_E6415, HAMUR_E6416, HAMUR_E6417, HAMUR_E6418 }
 
 export const DIAGNOSTICS = {
   HAMUR_E6401: {
@@ -78,5 +83,35 @@ export const DIAGNOSTICS = {
     message: "seo.schemaOrg.{key} is not an option",
     cause: "`seo.schemaOrg` has a key other than `identity`.",
     fix: "Remove the key, or use `identity`.",
+  },
+  HAMUR_E6414: {
+    title: "useSchemaOrg runs without @hamur/seo",
+    message: HAMUR_E6414,
+    cause: "`useSchemaOrg` is called in an app where `@hamur/seo` is not in `modules`.",
+    fix: "Add `@hamur/seo` to `modules`.",
+  },
+  HAMUR_E6415: {
+    title: "useSchemaOrg is called outside an app",
+    message: HAMUR_E6415,
+    cause: "`useSchemaOrg` is called where no app is running.",
+    fix: "Call it in a page, a layout or a plugin.",
+  },
+  HAMUR_E6416: {
+    title: "A shareLinks url is not absolute",
+    message: HAMUR_E6416,
+    cause: "The `url` given to `shareLinks` is not an `http:` or `https:` URL.",
+    fix: "Pass an absolute URL.",
+  },
+  HAMUR_E6417: {
+    title: "A shareLinks mastodon is not a host name",
+    message: HAMUR_E6417,
+    cause: "The `mastodon` given to `shareLinks` is not a host name.",
+    fix: "Pass the host of your instance.",
+  },
+  HAMUR_E6418: {
+    title: "A sitemap source did not answer an array of entries",
+    message: HAMUR_E6418,
+    cause: "A route in `seo.sitemap.sources` answered something that is not an array of sitemap entries.",
+    fix: "Return an array of entries.",
   },
 } as const satisfies Record<string, DiagnosticRow>

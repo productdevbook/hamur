@@ -1,4 +1,10 @@
 import { isSide, MAX_SIDE } from "../options.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6112 } from "hamur/diagnostics/og-image/HAMUR_E6112"
+import { HAMUR_E6113 } from "hamur/diagnostics/og-image/HAMUR_E6113"
+import { HAMUR_E6114 } from "hamur/diagnostics/og-image/HAMUR_E6114"
+import { HAMUR_E6115 } from "hamur/diagnostics/og-image/HAMUR_E6115"
+import { HAMUR_E6116 } from "hamur/diagnostics/og-image/HAMUR_E6116"
 
 export interface CallDefaults {
   template: string
@@ -60,20 +66,18 @@ function firstNonJson(value: unknown, path: string, seen: Set<object>): [string,
 export function resolveCall(input: Record<string, unknown>, defaults: CallDefaults): ResolvedCall {
   const template = input.template ?? defaults.template
   if (typeof template !== "string" || !defaults.names.includes(template))
-    throw new Error(`og-image: no template ${show(template)} in app/og/ (have: ${defaults.names.join(", ")})`)
+    throw new DiagnosticError(HAMUR_E6112, { template: show(template), names: defaults.names.join(", ") })
   const props = input.props ?? {}
   if (typeof props !== "object" || props === null || Array.isArray(props))
-    throw new Error(`og-image: props of ${show(template)} must be an object of JSON values (got ${show(props)})`)
+    throw new DiagnosticError(HAMUR_E6113, { template: show(template), shown: show(props) })
   const found = firstNonJson(props, "props", new Set())
-  if (found)
-    throw new Error(`og-image: props of ${show(template)} must be JSON values (got ${found[0]} at ${found[1]})`)
+  if (found) throw new DiagnosticError(HAMUR_E6114, { template: show(template), kind: found[0], path: found[1] })
   const sides = { width: input.width ?? defaults.width, height: input.height ?? defaults.height }
   for (const [key, value] of Object.entries(sides)) {
-    if (!isSide(value))
-      throw new Error(`og-image: ${key} must be an integer from 1 to ${MAX_SIDE} (got ${show(value)})`)
+    if (!isSide(value)) throw new DiagnosticError(HAMUR_E6115, { key, max: MAX_SIDE, shown: show(value) })
   }
   if (input.alt !== undefined && typeof input.alt !== "string")
-    throw new Error(`og-image: alt must be a string (got ${show(input.alt)})`)
+    throw new DiagnosticError(HAMUR_E6116, { shown: show(input.alt) })
   return {
     template,
     props: JSON.parse(JSON.stringify(props)) as Record<string, unknown>,

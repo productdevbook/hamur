@@ -3,6 +3,9 @@ import type { AppContext, HeadEntry } from "hamur/app"
 import type { ResolvedConfig } from "hamur"
 import { buildGraph } from "../schema/graph.ts"
 import type { IdentityNode, SchemaNode } from "../schema.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6414 } from "hamur/diagnostics/seo/HAMUR_E6414"
+import { HAMUR_E6415 } from "hamur/diagnostics/seo/HAMUR_E6415"
 
 export interface SchemaOrgRuntime {
   enabled: boolean
@@ -129,7 +132,7 @@ export function setSchemaStore(app: AppContext, store: SchemaStore): void {
 
 export function schemaStoreOf(app: AppContext): SchemaStore {
   const store = stores.get(app)
-  if (!store) throw new Error('useSchemaOrg() needs the "@hamur/seo" module in modules')
+  if (!store) throw new DiagnosticError(HAMUR_E6414, {})
   return store
 }
 
@@ -140,6 +143,6 @@ export function appOfCall(useApp: () => AppContext): AppContext {
   try {
     return useApp()
   } catch {
-    throw new Error("useSchemaOrg() must be called inside a Hamur app")
+    throw new DiagnosticError(HAMUR_E6415, {})
   }
 }

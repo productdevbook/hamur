@@ -114,6 +114,7 @@ test("an html facade takes no promise trigger", async () => {
   await expect(render(ctx)).rejects.toThrow(
     'scripts: YouTubePlayer trigger must be "click", "visible" or "mouseover" in html (got a Promise)',
   )
+  await expect(render(ctx)).rejects.toMatchObject({ code: "HAMUR_E6315" })
 })
 
 test("the chat facades render a fixed bottom-right button on the server, load nothing from the vendors and write the click script once, and describe themselves for the enhancer", async () => {

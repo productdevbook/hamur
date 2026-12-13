@@ -2,6 +2,9 @@ import type { AppContext } from "hamur/app"
 import type { PostConsentTrigger, ScriptConsent } from "../types.ts"
 import { idle } from "./script.ts"
 import { describeTrigger } from "./triggers.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6324 } from "hamur/diagnostics/scripts/HAMUR_E6324"
+import { HAMUR_E6325 } from "hamur/diagnostics/scripts/HAMUR_E6325"
 
 /** What a registry entry with a consent API is told; Google's maps it to Consent Mode v2. */
 export interface ConsentListener {
@@ -20,7 +23,7 @@ const EVERY = new Proxy<Record<string, boolean>>({}, { get: (_, name) => typeof 
 /** `"onIdle"`, a promise or nothing; anything else throws. */
 export function checkPostConsentTrigger(value: unknown): PostConsentTrigger | undefined {
   if (value === undefined || value === "onIdle" || isThenable(value)) return value
-  throw new Error(`scripts: postConsentTrigger must be "onIdle" or a Promise (got ${shown(value)})`)
+  throw new DiagnosticError(HAMUR_E6324, { shown: shown(value) })
 }
 
 /** A promise whose `then` waits on the gate as it is when called, so a trigger read after `revoke()` waits for the next `accept()`. */
@@ -220,7 +223,7 @@ export function peekConsent(app: AppContext): ReturnType<ConsentState["peek"]> |
 
 const stateOf = (consent: ScriptConsent): ConsentState => {
   const state = states.get(consent)
-  if (!state) throw new Error("scripts: the consent object must be the one useScriptTriggerConsent returns")
+  if (!state) throw new DiagnosticError(HAMUR_E6325, {})
   return state
 }
 
