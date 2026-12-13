@@ -1,0 +1,56 @@
+{
+  "name": "@hamur/ui-nuxt",
+  "version": "0.4.0",
+  "description": "Nuxt module for @hamur/ui-vue: every component and composable auto-imported, only the used ones bundled.",
+  "keywords": [
+    "accessibility",
+    "headless",
+    "nuxt",
+    "nuxt-module",
+    "ui",
+    "vue"
+  ],
+  "homepage": "https://hamur.dev",
+  "bugs": {
+    "url": "https://github.com/productdevbook/hamur/issues"
+  },
+  "license": "MIT",
+  "author": "productdevbook",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/productdevbook/hamur.git",
+    "directory": "packages/ui-nuxt"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/module.ts",
+    "./components/*": "./src/components/*.ts"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "bun ../../scripts/ui/nuxt-exports.ts --check && tsdown && bun ../../scripts/ui/release/finalize.ts"
+  },
+  "dependencies": {
+    "@hamur/ui-vue": "workspace:*"
+  },
+  "devDependencies": {
+    "@nuxt/kit": "4.7.1",
+    "@nuxt/schema": "4.7.1",
+    "@types/node": "26.6.5",
+    "tsdown": "latest",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "vue": "3.5.44"
+  },
+  "peerDependencies": {
+    "@nuxt/kit": "^4.7.1",
+    "nuxt": "^4.7.1"
+  },
+  "peerDependenciesMeta": {
+    "nuxt": {
+      "optional": true
+    }
+  }
+}

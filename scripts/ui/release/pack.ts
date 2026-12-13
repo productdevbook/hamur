@@ -24,6 +24,7 @@ export const PACKAGES = [
   'ui-dom',
   'ui-react',
   'ui-vue',
+  'ui-nuxt',
   'ui-svelte',
   'ui-angular',
   'ui-solid',
