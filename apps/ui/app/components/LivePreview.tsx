@@ -31,7 +31,7 @@ import { setPlay, type Library } from '../lib/examples'
 import { runtimeVersion } from '../lib/runtimes'
 import { useMountedMs } from './mounted'
 import type { Ctx, ExampleTab } from '../lib/sections'
-import { hasWebExample, isWeb, webExampleOf, webFramework, type DocsFramework } from '../lib/web'
+import { hasWebExample, isWeb, webFramework, type DocsFramework } from '../lib/web'
 import { Stage } from './Stage'
 
 /* Copy feedback. */
@@ -154,7 +154,6 @@ export function Preview({
     setPlay(library, rootPlan(data, root, library, (label, args) => onEventRef.current(label, args)))
     return () => setPlay(library, {})
   }, [fw.id, web, data, root])
-  const Web = web && file ? webExampleOf(file) : null
   const stage = useRef<HTMLDivElement>(null)
   const ms = useMountedMs(stage, fw.id, `${fw.id}/${ctx.comp.id}`)
   const readout = pairs
@@ -188,12 +187,8 @@ export function Preview({
           data-stage=""
           ref={stage}
         >
-          {web ? (
-            <div className="cp-mount">{Web && <Web />}</div>
-          ) : (
-            ctx.comp.file && (
-              <Stage page={ctx.comp.id} file={ctx.comp.file} library={fw.id} className="cp-mount" />
-            )
+          {ctx.comp.file && (
+            <Stage page={ctx.comp.id} file={ctx.comp.file} library={fw.id} className="cp-mount" />
           )}
           {!file && (
             <p className="cp-stage-note">
