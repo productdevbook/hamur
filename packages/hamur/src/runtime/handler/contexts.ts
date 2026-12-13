@@ -57,7 +57,7 @@ import { renderIsolated, standaloneResponse, type StandaloneContext } from "./st
 import { pageResponse, resolveScripts, type FormPost, type PageRenderContext } from "./render.ts"
 import { documentMode, documentPolicy, documentTags, respond, type DocumentContext } from "./document.ts"
 import { loadFileOf, loaderChain, loadersOf, type LoadersContext } from "./loaders.ts"
-import { routeHandler, type ServerFunctionContext } from "./server-function.ts"
+import type { ServerFunctionContext } from "./server-function.ts"
 import type { CacheContext, InvalidateContext } from "./cache.ts"
 import type { FormContext } from "./form.ts"
 import { answersPage, findRoute, functionIdOf, matchRoute, routeOf, type MatchContext } from "./match.ts"
@@ -1102,7 +1102,7 @@ export function buildContexts(values: HandlerValues) {
     serverRouter,
     rules,
     cacheContext,
-    routeHandler: (route) => routeHandler(serverFunctionContext, route),
+    serverFunctionContext,
   }
 
   return {

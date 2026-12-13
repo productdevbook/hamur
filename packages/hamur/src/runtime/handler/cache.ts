@@ -21,6 +21,7 @@ import { isrSeconds, ruleCache, type RouteRules } from "../../shared/route-rules
 import { stripBase } from "../../shared/url.ts"
 import { cacheTagsOf, isPrerender } from "../../shared/prerender.ts"
 import { isServerFunction, runsPerCaller } from "../function.ts"
+import { routeHandler, type ServerFunctionContext } from "./server-function.ts"
 
 /** Presets whose CDN keeps an `isr` answer, so the function keeps no page cache of its own for it. */
 const CDN_ISR = new Set(["vercel", "netlify"])
@@ -216,12 +217,12 @@ export interface InvalidateContext {
   serverRouter: ServerRouter
   rules: RouteRules
   cacheContext: CacheContext
-  routeHandler: (route: LazyServerRoute) => EventHandler
+  serverFunctionContext: ServerFunctionContext
 }
 
 /** The page and server-route entries the route rules cached for `url`; true when one is in a `memory` mount, and `remote` clears only those. */
 export async function invalidateRoutes(context: InvalidateContext, url: URL, remote: boolean): Promise<boolean> {
-  const { baseURL, serverRouter, rules, cacheContext, routeHandler } = context
+  const { baseURL, serverRouter, rules, cacheContext, serverFunctionContext } = context
   const path = stripBase(url.pathname, baseURL)
   if (path === undefined) return false
   const request = new Request(url)
@@ -237,7 +238,13 @@ export async function invalidateRoutes(context: InvalidateContext, url: URL, rem
     if (!page) continue
     caches.add(page)
     if (!match) continue
-    const cached = routeCache(cacheContext, match.route, routeHandler(match.route), rule, request)
+    const cached = routeCache(
+      cacheContext,
+      match.route,
+      routeHandler(serverFunctionContext, match.route),
+      rule,
+      request,
+    )
     if ("invalidate" in cached) caches.add(cached as CachedHandler)
   }
   return (await Promise.all([...caches].map((cache) => invalidateCachedHandler(cache, url.href, remote)))).some(Boolean)
