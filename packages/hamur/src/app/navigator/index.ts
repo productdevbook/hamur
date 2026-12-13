@@ -425,7 +425,7 @@ export function createNavigator({
     navigateHooks,
     afterNavigateHooks,
     errorHandlers,
-    prefetchChunkGraph,
+    prefetchChunkGraph: app.config.link?.prefetch === false ? noop : prefetchChunkGraph,
     state,
     now,
     noop,
