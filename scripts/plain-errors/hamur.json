@@ -1575,10 +1575,6 @@
   ],
   "packages/hamur/src/server/graphql/execute.ts": [
     {
-      "message": "`Expected Iterable, but did not find one for field ${group.info.coordinate}.`",
-      "reason": "protocol"
-    },
-    {
       "message": "`The schema has no ${kind} root type.`",
       "reason": "protocol"
     },

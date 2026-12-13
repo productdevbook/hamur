@@ -144,6 +144,7 @@ import { HAMUR_E2650 } from "./server/HAMUR_E2650.ts"
 import { HAMUR_E2651 } from "./server/HAMUR_E2651.ts"
 import { HAMUR_E2652 } from "./server/HAMUR_E2652.ts"
 import { HAMUR_E2653 } from "./server/HAMUR_E2653.ts"
+import { HAMUR_E2654 } from "./server/HAMUR_E2654.ts"
 
 export {
   HAMUR_E2004,
@@ -291,6 +292,7 @@ export {
   HAMUR_E2651,
   HAMUR_E2652,
   HAMUR_E2653,
+  HAMUR_E2654,
 }
 
 export const DIAGNOSTICS = {
@@ -1748,5 +1750,11 @@ export const DIAGNOSTICS = {
     message: HAMUR_E2653,
     cause: "A subscription was run for a field that has no `subscribe` resolver.",
     fix: "Add a `subscribe` resolver for the field.",
+  },
+  HAMUR_E2654: {
+    title: "A GraphQL list field returned something that is not a list",
+    message: HAMUR_E2654,
+    cause: "A resolver returned a string, or a value with no iterator, for a field whose type is a list.",
+    fix: "Return an array or another iterable for the field.",
   },
 } as const satisfies Record<string, DiagnosticRow>

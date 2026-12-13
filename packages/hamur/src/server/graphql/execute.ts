@@ -3,6 +3,7 @@ import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2649 } from "../../shared/diagnostics/server/HAMUR_E2649.ts"
 import { HAMUR_E2650 } from "../../shared/diagnostics/server/HAMUR_E2650.ts"
 import { HAMUR_E2651 } from "../../shared/diagnostics/server/HAMUR_E2651.ts"
+import { HAMUR_E2654 } from "../../shared/diagnostics/server/HAMUR_E2654.ts"
 import type {
   ArgumentNode,
   DirectiveNode,
@@ -623,7 +624,7 @@ function completeList(
   value: unknown,
 ): MaybePromise<unknown> {
   if (typeof value === "string" || typeof (value as Iterable<unknown>)[Symbol.iterator] !== "function") {
-    throw new Error(`Expected Iterable, but did not find one for field ${group.info.coordinate}.`)
+    throw new DiagnosticError(HAMUR_E2654, { coordinate: group.info.coordinate })
   }
   const out: unknown[] = []
   let pending: Array<Promise<void>> | undefined

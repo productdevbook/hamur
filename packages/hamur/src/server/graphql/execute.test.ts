@@ -279,6 +279,13 @@ describe("resolvers that return what the schema cannot hold", () => {
     })
   }
 
+  test("a list field that returns a string is HAMUR_E2654", async () => {
+    const result = await serve("type Query { names: [String] }", "{ names }", { names: () => "abc" })
+    expect(result.errors![0]!.cause).toEqual(
+      new DiagnosticError("HAMUR_E2654", "Expected Iterable, but did not find one for field Query.names."),
+    )
+  })
+
   test("an enum field that returns a value the enum lacks is HAMUR_E2649", async () => {
     const result = await serve("type Query { color: Color } enum Color { RED }", "{ color }", { color: () => "BLUE" })
     expect(result.errors![0]!.cause).toEqual(
