@@ -1,0 +1,169 @@
+
+.keys {
+  margin: 0;
+  padding: 4px 0 4px 20px;
+  line-height: 1.8;
+}/* Select, Combobox and Autocomplete */
+.select-label {
+  font-size: 14px;
+  font-weight: 500;
+  cursor: default;
+}
+.select {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 180px;
+  height: 40px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: 0;
+}
+.select:hover,
+.select[data-popup-open] {
+  background: var(--demo-hover);
+}
+.select:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.select-value[data-placeholder] {
+  color: var(--demo-muted);
+}
+.select-icon {
+  display: inline-flex;
+  font-size: 9px;
+  color: var(--demo-muted);
+}
+.select-positioner {
+  z-index: 50;
+  outline: 0;
+}
+.select-popup {
+  box-sizing: border-box;
+  min-width: var(--anchor-width);
+  border: 1px solid var(--demo-border);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform-origin: var(--transform-origin);
+  outline: 0;
+  transition:
+    opacity 0.12s,
+    transform 0.12s;
+}
+.select-popup[data-starting-style],
+.select-popup[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.select-popup[data-side='none'] {
+  transition: none;
+  transform: none;
+  opacity: 1;
+}
+.select-list {
+  box-sizing: border-box;
+  position: relative;
+  max-height: min(var(--available-height), 260px);
+  padding: 5px;
+  overflow-y: auto;
+  scroll-padding-block: 20px;
+}
+.select-item {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 7px 8px;
+  font-size: 14px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: 0;
+}
+.select-item.plain {
+  display: block;
+  padding-left: 10px;
+}
+.select-item[data-highlighted] {
+  background: var(--demo-hover);
+}
+.select-item-indicator {
+  grid-column: 1;
+  font-size: 12px;
+}
+.select-item-text {
+  grid-column: 2;
+}
+.select-scroll-arrow {
+  left: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 18px;
+  background: var(--demo-surface);
+  color: var(--demo-muted);
+  font-size: 9px;
+  cursor: default;
+}
+.select-scroll-arrow[data-direction='up'] {
+  top: 0;
+}
+.select-scroll-arrow[data-direction='down'] {
+  bottom: 0;
+}
+.combobox-popup .select-list:empty {
+  padding: 0;
+}/* Select demos: group headings, a separator between groups, a two-line value. */
+.select-group-label {
+  padding: 8px 10px 4px 32px;
+  color: var(--demo-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: default;
+}
+.select-separator {
+  height: 1px;
+  margin: 5px 0;
+  background: var(--demo-border);
+}
+.select-tall {
+  height: auto;
+  min-height: 40px;
+  padding-block: 6px;
+  text-align: left;
+}
+.select-value-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.select-value-secondary {
+  color: var(--demo-muted);
+  font-size: 12px;
+}
+.combobox-virtual .select-item {
+  box-sizing: border-box;
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 32px;
+  padding-block: 0;
+}
+.mention-input-popup .select-list:empty {
+  padding: 0;
+}

@@ -49,10 +49,10 @@ test.each([
   ['{ "a": null }', 'locales/fr.json: HAMUR_E5810 "a" must be a string or an object'],
   [
     '{ "a.b": "x" }',
-    'locales/fr.json: HAMUR_E5809 key "a.b" contains "."; "." nests keys ({ "a": { "b": … } } is "a.b"), so use a key without it and put the text in the value: "Type to search": "Type to search..."',
+    'locales/fr.json: HAMUR_E5835 key "a.b" contains "."; "." nests keys ({ "a": { "b": … } } is "a.b"), so use a key without it and put the text in the value: "Type to search": "Type to search..."',
   ],
   ['{ "x": { "": "y" } }', 'locales/fr.json: HAMUR_E5809 key "x." must not be empty or contain "."'],
-  ['{ "Type to search...": "x" }', 'locales/fr.json: HAMUR_E5809 key "Type to search..." contains "."; "." nests keys'],
+  ['{ "Type to search...": "x" }', 'locales/fr.json: HAMUR_E5835 key "Type to search..." contains "."; "." nests keys'],
   ['{ "a": "x", "b": { "c": "1", "c": "2" } }', 'locales/fr.json: HAMUR_E5813 "b.c" is defined twice'],
   ['{ "a": "x", "a": "y" }', 'locales/fr.json: HAMUR_E5813 "a" is defined twice'],
   ['["x"]', "locales/fr.json: HAMUR_E5811 must be a JSON object"],

@@ -1,0 +1,69 @@
+
+
+.popover,
+.tooltip {
+  position: relative;
+  z-index: 50;
+  box-sizing: border-box;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform-origin: var(--transform-origin);
+  outline: 0;
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+.popover {
+  width: 240px;
+  padding: 14px 16px;
+  border-radius: 0;
+}
+.popover[data-starting-style],
+.popover[data-ending-style],
+.tooltip[data-starting-style],
+.tooltip[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.arrow {
+  width: 10px;
+  height: 10px;
+  border: inherit;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.arrow[data-side='bottom'] {
+  top: -6px;
+  border-right: 0;
+  border-bottom: 0;
+}
+.arrow[data-side='top'] {
+  bottom: -6px;
+  border-top: 0;
+  border-left: 0;
+}
+.arrow[data-side='left'] {
+  right: -6px;
+  border-bottom: 0;
+  border-left: 0;
+}
+.arrow[data-side='right'] {
+  left: -6px;
+  border-top: 0;
+  border-right: 0;
+}
+.popup-morph .arrow {
+  transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.popup-morph .arrow[data-instant] {
+  transition: none;
+}
+.focus-trap-panel .actions,
+.focus-trap-region .actions {
+  margin-top: 4px;
+}
+.la-dialog .actions {
+  margin-top: 16px;
+}

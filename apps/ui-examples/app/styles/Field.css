@@ -1,0 +1,5 @@
+
+.error {
+  color: var(--demo-error);
+  font-size: 13px;
+}

@@ -1,0 +1,276 @@
+
+.error {
+  color: var(--demo-error);
+  font-size: 13px;
+}
+.output {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: var(--demo-hover);
+  font: 12px/1.5 var(--demo-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.select-positioner {
+  z-index: 50;
+  outline: 0;
+}
+.select-popup {
+  box-sizing: border-box;
+  min-width: var(--anchor-width);
+  border: 1px solid var(--demo-border);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform-origin: var(--transform-origin);
+  outline: 0;
+  transition:
+    opacity 0.12s,
+    transform 0.12s;
+}
+.select-popup[data-starting-style],
+.select-popup[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.select-popup[data-side='none'] {
+  transition: none;
+  transform: none;
+  opacity: 1;
+}
+.select-list {
+  box-sizing: border-box;
+  position: relative;
+  max-height: min(var(--available-height), 260px);
+  padding: 5px;
+  overflow-y: auto;
+  scroll-padding-block: 20px;
+}
+.select-item {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 7px 8px;
+  font-size: 14px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: 0;
+}
+.select-item.plain {
+  display: block;
+  padding-left: 10px;
+}
+.select-item[data-highlighted] {
+  background: var(--demo-hover);
+}
+.combobox-popup {
+  width: var(--anchor-width);
+}
+.combobox-popup .select-list:empty {
+  padding: 0;
+}
+.combobox-empty:empty {
+  display: none;
+}
+.combobox-empty {
+  padding: 12px;
+  color: var(--demo-muted);
+  font-size: 14px;
+}
+.combobox-virtual .select-item {
+  box-sizing: border-box;
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 32px;
+  padding-block: 0;
+}/* Tags Input: the input's box around the tags and the text field; focus in the field rings the
+box, focus on a tag rings its chip. */
+.tags-input {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 40px;
+  padding: 5px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font-size: 14px;
+  cursor: text;
+}
+.tags-input:has(.tags-input-input:focus-visible) {
+  border-color: var(--demo-accent);
+}
+.tags-input[data-invalid],
+.tags-input:has(.tags-input-input[data-rejected]) {
+  border-color: var(--demo-error);
+}
+.tags-input[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.tags-input-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.tags-input-list[data-empty] {
+  display: none;
+}
+.tags-input-tag,
+.tag-group-tag {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  outline: 0;
+  cursor: default;
+}/* A tag is a 28px chip; a disabled one is dashed and unfilled, so it differs by its shape too. */
+.tags-input-chip,
+.tag-group-chip {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  background: var(--demo-hover);
+  color: var(--demo-text);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tags-input-chip[data-removable],
+.tag-group-chip[data-removable] {
+  padding-inline-end: 1px;
+}
+.tags-input-chip[data-disabled],
+.tag-group-chip[data-disabled] {
+  border: 1px dashed var(--demo-border-strong);
+  background: transparent;
+  color: var(--demo-muted);
+}
+.tags-input-chip[data-editing] {
+  border-color: var(--demo-accent);
+  background: var(--demo-surface);
+}
+.tags-input-tag:focus-visible > .tags-input-chip,
+.tag-group-tag:focus-visible > .tag-group-chip {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 1px;
+}
+.tags-input-text,
+.tag-group-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}/* The remove button is 24 by 24 CSS px, the minimum of WCAG 2.5.8. */
+.tags-input-remove,
+.tag-group-remove,
+.tags-input-clear {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--demo-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.tags-input-remove:hover,
+.tag-group-remove:hover,
+.tags-input-clear:hover {
+  background: var(--demo-surface);
+  color: var(--demo-text);
+}
+.tags-input-remove:focus-visible,
+.tag-group-remove:focus-visible,
+.tags-input-clear:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.tags-input-remove[aria-disabled='true'],
+.tag-group-remove[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.tags-input-icon {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.tags-input-edit {
+  box-sizing: content-box;
+  min-width: 32px;
+  max-width: 160px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: 0;
+  field-sizing: content;
+}
+.tags-input-input {
+  flex: 1;
+  min-width: 64px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--demo-text);
+  font: inherit;
+  outline: 0;
+}
+.tags-input-input::placeholder {
+  color: var(--demo-muted);
+}
+.tags-input-clear {
+  margin-inline-start: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tags-input-clear {
+    transition: opacity 150ms;
+  }
+}
+.tags-input-clear[data-starting-style],
+.tags-input-clear[data-ending-style] {
+  opacity: 0;
+}/* Editable: the preview has the input's box with a transparent border, so starting an edit moves
+no text; hover shows the border, focus rings it, and an empty preview keeps a 24px target. */
+.editable {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  font-size: 14px;
+}
+.editable:has(textarea) {
+  align-items: flex-start;
+}
+.editable:has(textarea) .editable-trigger {
+  margin-top: 8px;
+}
+.mention-input-popup .select-list:empty {
+  padding: 0;
+}

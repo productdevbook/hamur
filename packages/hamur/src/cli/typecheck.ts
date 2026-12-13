@@ -179,8 +179,16 @@ async function assertTypescriptSupported(root: string, checker: Checker): Promis
   throw new CliError(
     "HAMUR_E0202",
     checker === NGC
-      ? `hamur typecheck: ngc cannot run with typescript ${version} (the Angular compiler needs typescript 6.0); set "typescript": "~6.0.3" in devDependencies and run bun install`
-      : `hamur typecheck: ${checker.package} cannot run with typescript ${version} (it loads typescript/lib/tsc.js, which TypeScript 7 does not ship); set "typescript": "~6.0.3" in devDependencies and run bun install`,
+      ? diagnostic("HAMUR_E0202", {
+          checker: "ngc",
+          version,
+          reason: "the Angular compiler needs typescript 6.0",
+        })
+      : diagnostic("HAMUR_E0202", {
+          checker: checker.package,
+          version,
+          reason: "it loads typescript/lib/tsc.js, which TypeScript 7 does not ship",
+        }),
   )
 }
 

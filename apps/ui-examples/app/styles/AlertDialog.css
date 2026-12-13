@@ -1,0 +1,133 @@
+
+
+.backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  background: rgb(0 0 0 / 0.62);
+  transition: opacity 0.2s;
+}
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+.dialog {
+  position: fixed;
+  z-index: 50;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--demo-border);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+.dialog[data-starting-style],
+.dialog[data-ending-style] {
+  opacity: 0;
+  transform: translate(-50%, -48%) scale(0.97);
+}
+.dialog-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.menu {
+  position: relative;
+  z-index: 50;
+  box-sizing: border-box;
+  min-width: 190px;
+  padding: 5px;
+  border: 1px solid var(--demo-border);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform-origin: var(--transform-origin);
+  outline: 0;
+  transition:
+    opacity 0.12s,
+    transform 0.12s;
+}
+.menu[data-starting-style],
+.menu[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.menu-item {
+  display: block;
+  padding: 7px 10px;
+  border-radius: 0;
+  font-size: 14px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: 0;
+}
+.menu-item[data-highlighted],
+.menu-item[data-popup-open] {
+  background: var(--demo-hover);
+}
+.menu-item[aria-haspopup] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.menu-item[aria-haspopup]::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-top: 1.5px solid currentcolor;
+  border-right: 1.5px solid currentcolor;
+  transform: rotate(45deg);
+}
+.menu-item[data-checked]::before {
+  content: '\2713\00a0';
+}/* Dialog examples (BN-258): upstream's docs demos. */
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.dialog-intro .dialog-title {
+  margin-bottom: 4px;
+}
+.menu-separator {
+  height: 1px;
+  margin: 5px 0;
+  background: var(--demo-border);
+}
+.backdrop.contained,
+.sheet-viewport.contained,
+.drawer-viewport.contained {
+  position: absolute;
+  z-index: 2;
+}
+.menu-filter-section > .menu-separator {
+  display: none;
+}
+.menu-filter-section:not([hidden]) ~ .menu-filter-section:not([hidden]) > .menu-separator {
+  display: block;
+}
+.focus-trap-panel .dialog-title,
+.focus-trap-region .dialog-title {
+  margin: 0;
+}
+.focus-trap-panel .actions,
+.focus-trap-region .actions {
+  margin-top: 4px;
+}
+.la-dialog .actions {
+  margin-top: 16px;
+}

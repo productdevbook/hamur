@@ -16,6 +16,7 @@ import type { SitemapUrl } from "../sitemap/xml.ts"
 import { render } from "./render.ts"
 import { sitemapUrls } from "./sitemap.ts"
 import { diagnostic } from "hamur/server/internal"
+import { HAMUR_W6412 } from "hamur/diagnostics/seo/HAMUR_W6412"
 
 const NEEDS_URL = "@hamur/seo: /llms.txt needs site.url (set site.url or HAMUR_SITE_URL)"
 const CONCURRENCY = 8
@@ -69,12 +70,7 @@ const cachedFiles = defineCachedFunction(
       warned.add(origin)
       useLogger(event)
         .child({ name: "seo" })
-        .warn(
-          diagnostic(
-            "HAMUR_W6412",
-            `/llms.txt renders ${pages.length} pages per refresh; seo.llms.exclude narrows the list`,
-          ),
-        )
+        .warn(diagnostic(HAMUR_W6412, { pages: pages.length }))
     }
     const found = await each(pages, async ({ path, url }) => {
       const html = await render(path, "text/html")

@@ -10,7 +10,7 @@ import {
   type Compiled,
   type CompilerSetup,
 } from "./shared.ts"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 
 export type SassSyntax = "scss" | "indented"
 export type SassSetup = CompilerSetup
@@ -31,7 +31,7 @@ interface SassException {
   span: { start: { line: number; column: number }; url?: URL }
 }
 
-export const MISSING_SASS = '@hamur/css needs "sass" or "sass-embedded" installed in the app'
+export const MISSING_SASS = diagnostic("HAMUR_E5409", { packages: '"sass" or "sass-embedded"' })
 
 const COMPILERS = ["sass-embedded", "sass"]
 

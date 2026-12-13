@@ -21,6 +21,7 @@ import {
 import { nf } from '../lib/data'
 import { starsOf } from '../lib/stars'
 import type { HomeData } from './index.load'
+import { DEMOS } from '../lib/demos'
 import { groups, pages } from '../lib/pages'
 import { runtimeVersion } from '../lib/runtimes'
 import { hrefOf } from '../lib/sections'
@@ -56,7 +57,10 @@ export default function Home() {
   const d = useData<HomeData>()
   useHead({
     title: 'Unstyled UI for every framework',
-    titleTemplate: '%site.name %separator %s', meta: [{ name: 'description', content: DESCRIPTION }] })
+    titleTemplate: '%site.name %separator %s',
+    meta: [{ name: 'description', content: DESCRIPTION }],
+    link: d.styles.map((href) => ({ rel: 'stylesheet', href })),
+  })
   const [fw, setFramework] = useFrameworkParam()
   const { navigate } = useRouter()
   // Links from the showcase's first site (`/?framework=vue&component=dialog`) open the docs.
@@ -184,14 +188,6 @@ const STAR_ICON = (
   </svg>
 )
 
-/** The preview's examples: registered showcase examples, mounted in the selected framework. */
-const DEMOS = [
-  { label: 'Switch', file: 'Switch' },
-  { label: 'Slider', file: 'Slider' },
-  { label: 'Tabs', file: 'Tabs' },
-  { label: 'Dialog', file: 'Dialog' },
-]
-
 function WebDemo({ file }: { file: string }) {
   const Web = webExampleOf(file)
   return <div className="u-row hp-card-body">{Web && <Web />}</div>
@@ -224,7 +220,12 @@ function Preview({ fw, setFramework }: { fw: DocsFramework; setFramework: (id: s
                 {isWeb(fw) ? (
                   <WebDemo file={demo.file} />
                 ) : (
-                  <Stage file={demo.file} library={fw.id} className="u-row hp-card-body" />
+                  <Stage
+                    page={demo.page}
+                    file={demo.file}
+                    library={fw.id}
+                    className="u-row hp-card-body"
+                  />
                 )}
               </div>
             ))}

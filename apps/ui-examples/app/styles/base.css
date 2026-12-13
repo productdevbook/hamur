@@ -1,0 +1,369 @@
+/* Styles for the examples. They use the data attributes the parts render. */
+:root {
+  --demo-text: #f2f2ee;
+  --demo-muted: #8a8a90;
+  --demo-border: #2e2e32;
+  --demo-border-strong: #3a3a3f;
+  --demo-surface: #17171a;
+  --demo-hover: #27272b;
+  --demo-accent: #f2f2ee;
+  --demo-on-accent: #0b0b0c;
+  --demo-track: #2e2e32;
+  --demo-thumb: #8a8a90;
+  --demo-danger: #ff5a4e;
+  --demo-on-danger: #0b0b0c;
+  --demo-error: #ff7a70;
+  --demo-ring: #f2f2ee;
+  --demo-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.7);
+  --demo-font: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --demo-mono: 'Geist Mono', ui-monospace, monospace;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.field > label:not(.row) {
+  font-size: 14px;
+  font-weight: 500;
+}
+.muted {
+  margin: 0;
+  color: var(--demo-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+  outline: 0;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.input::placeholder {
+  color: var(--demo-muted);
+}
+.input:focus-visible {
+  border-color: var(--demo-accent);
+}
+.input[data-invalid] {
+  border-color: var(--demo-error);
+}
+.input[data-invalid]:focus-visible {
+  border-color: var(--demo-error);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    transform 0.1s;
+}
+.button:hover,
+.button[data-popup-open] {
+  background: var(--demo-hover);
+}
+.button:active {
+  transform: scale(0.98);
+}
+.button:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.button[type='submit'] {
+  border-color: var(--demo-accent);
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+}
+.button[type='submit']:hover {
+  opacity: 0.88;
+}
+.button.danger {
+  border-color: var(--demo-danger);
+  background: var(--demo-danger);
+  color: var(--demo-on-danger);
+  font-weight: 600;
+}
+.button.danger:hover {
+  opacity: 0.88;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+.popover-title {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.button[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.toggle {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.toggle:hover {
+  background: var(--demo-hover);
+}
+.toggle[data-pressed] {
+  border-color: var(--demo-accent);
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+}
+.toggle[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.toggle:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.toast-content {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  align-items: start;
+}
+.toast-content .muted {
+  grid-column: 1;
+}
+.popover-profile {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 8px;
+  width: max-content;
+}
+.popover-profile .popover-title {
+  grid-row: 1;
+  grid-column: 2;
+  margin: 0;
+}
+.popover-profile .muted {
+  grid-row: 2;
+  grid-column: 2;
+}
+.button .icon,
+.icon {
+  display: block;
+  flex: none;
+}
+.button:has(.icon) {
+  gap: 8px;
+}
+.actions.start {
+  justify-content: flex-start;
+}
+.vk-header-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.vk-header-actions .button {
+  min-width: 0;
+}
+.vk-header-actions .button:first-child {
+  justify-self: start;
+}
+.vk-header-actions .button:last-child {
+  justify-self: end;
+}/* BN-258 · Upstream's docs demos: Menu, Context Menu, Navigation Menu, Tabs, Toggle Group,
+   Button, Accordion and Scroll Area. */
+.button .caret {
+  display: block;
+  flex: none;
+  margin-right: -4px;
+  margin-left: 6px;
+}/* A square button for an icon; `.icon-button` is the Dialog demos' borderless one. The menus use
+   the Dialog demos' `.menu-separator`. */
+.button-square {
+  width: 40px;
+  padding: 0;
+}
+.button-square svg,
+.toggle svg {
+  display: block;
+}
+.color-picker-channel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--demo-muted);
+  font: 13px var(--demo-mono);
+}
+.color-picker-channel .input {
+  min-width: 0;
+  padding: 0 8px;
+  font-family: var(--demo-mono);
+  text-align: right;
+}
+.tour-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.tour-footer .button {
+  height: 32px;
+  padding: 0 12px;
+}
+.tour-footer > .button:first-child {
+  margin-inline-start: auto;
+}
+.virtualizer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.virtualizer-controls .input {
+  width: 96px;
+}
+.floating-panel-grid,
+.floating-panel-nudge {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.floating-panel-nudge {
+  grid-template-columns: repeat(4, 1fr);
+}
+.floating-panel-grid .button,
+.floating-panel-nudge .button {
+  height: 32px;
+  padding: 0 8px;
+}
+.scheduler-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.scheduler-toolbar .button,
+.scheduler-toolbar .toggle {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.textarea-autosize {
+  box-sizing: border-box;
+  display: block;
+  width: min(360px, 100vw - 48px);
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  outline: 0;
+  resize: none;
+  transition: border-color 0.15s;
+}
+.textarea-autosize::placeholder {
+  color: var(--demo-muted);
+}
+.textarea-autosize:focus-visible {
+  border-color: var(--demo-accent);
+}
+.textarea-autosize[data-invalid],
+.textarea-autosize[data-invalid]:focus-visible {
+  border-color: var(--demo-error);
+}
+.textarea-autosize-chat-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px;
+  border-top: 1px solid var(--demo-border);
+}
+.textarea-autosize-chat-composer .textarea-autosize {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.textarea-autosize-chat-composer .button {
+  flex: none;
+  height: 38px;
+}
+.json-tree-path {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--demo-muted);
+  font-family: var(--demo-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.button[data-pending] {
+  cursor: progress;
+}
+.button.danger[data-pending] {
+  opacity: 0.6;
+}
+.lightbox-play {
+  --lightbox-glyph: '▶';
+  font-size: 13px;
+}
+.lightbox-play[data-playing] {
+  --lightbox-glyph: '❚❚';
+}

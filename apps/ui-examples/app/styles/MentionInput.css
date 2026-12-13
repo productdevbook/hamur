@@ -1,0 +1,126 @@
+
+.keys {
+  margin: 0;
+  padding: 4px 0 4px 20px;
+  line-height: 1.8;
+}/* Select, Combobox and Autocomplete */
+.select-label {
+  font-size: 14px;
+  font-weight: 500;
+  cursor: default;
+}
+.select-positioner {
+  z-index: 50;
+  outline: 0;
+}
+.select-popup {
+  box-sizing: border-box;
+  min-width: var(--anchor-width);
+  border: 1px solid var(--demo-border);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform-origin: var(--transform-origin);
+  outline: 0;
+  transition:
+    opacity 0.12s,
+    transform 0.12s;
+}
+.select-popup[data-starting-style],
+.select-popup[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.select-popup[data-side='none'] {
+  transition: none;
+  transform: none;
+  opacity: 1;
+}
+.select-list {
+  box-sizing: border-box;
+  position: relative;
+  max-height: min(var(--available-height), 260px);
+  padding: 5px;
+  overflow-y: auto;
+  scroll-padding-block: 20px;
+}
+.select-item {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 7px 8px;
+  font-size: 14px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: 0;
+}
+.select-item.plain {
+  display: block;
+  padding-left: 10px;
+}
+.select-item[data-highlighted] {
+  background: var(--demo-hover);
+}
+.combobox-popup .select-list:empty {
+  padding: 0;
+}
+.combobox-empty:empty {
+  display: none;
+}
+.combobox-empty {
+  padding: 12px;
+  color: var(--demo-muted);
+  font-size: 14px;
+}
+.textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 88px;
+  padding: 8px 12px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+  outline: 0;
+  resize: vertical;
+}
+.textarea::placeholder {
+  color: var(--demo-muted);
+}
+.textarea:focus-visible {
+  border-color: var(--demo-accent);
+}
+.combobox-virtual .select-item {
+  box-sizing: border-box;
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 32px;
+  padding-block: 0;
+}/* Mention Input: a comment box; the popup opens at the caret, so it takes its own width. */
+.mention-input {
+  width: 360px;
+  max-width: 100%;
+}
+.mention-input-popup {
+  width: 240px;
+}
+.mention-input-popup .select-list:empty {
+  padding: 0;
+}
+.mention-input-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 10px;
+}
+.mention-input-handle {
+  margin-inline-start: auto;
+  color: var(--demo-muted);
+  font-size: 12px;
+}

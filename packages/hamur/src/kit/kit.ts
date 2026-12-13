@@ -1033,14 +1033,15 @@ export function reportPageRules(hamur: HamurContext): void {
               "HAMUR_E1286",
               diagnostic("HAMUR_E1286", { problem, origin: `meta.rules of ${shown}` }),
             )
-          for (const line of unknownRuleKeyLines({ [pattern]: route.rules }, ruleKeys.keys()))
-            logger.warn(diagnostic("HAMUR_W0259", `${line} (from meta.rules of ${shown})`))
+          const from = ` (from meta.rules of ${shown})`
+          for (const line of unknownRuleKeyLines({ [pattern]: route.rules }, ruleKeys.keys(), from))
+            logger.warn(diagnostic("HAMUR_W0259", line))
           if (config[pattern] !== undefined)
             logger.warn(
               diagnostic("HAMUR_W1233", diagnostic("HAMUR_W1233", { pattern: JSON.stringify(pattern), shown })),
             )
-          const buffered = streamRuleWarning(pattern, route.rules)
-          if (buffered) logger.warn(diagnostic("HAMUR_W0194", `${buffered} (from meta.rules of ${shown})`))
+          const buffered = streamRuleWarning(pattern, route.rules, from)
+          if (buffered) logger.warn(diagnostic("HAMUR_W0194", buffered))
         }
       }
       walk(route.children)

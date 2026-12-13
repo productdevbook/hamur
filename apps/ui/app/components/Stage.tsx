@@ -2,40 +2,44 @@
  * An example of the five libraries on the server and in the browser: React's as a component of
  * the page, the others as islands (`../ui-examples`).
  */
-import { useHydrated } from '@hamur/adapter-react'
 import { Suspense, useEffect, useReducer } from 'react'
 import { exampleOf, onPlay, type Library } from '../lib/examples'
 
-const LIBRARIES: Library[] = ['react', 'vue', 'svelte', 'solid', 'angular']
-
 /**
- * The example `file` in `library`, the one the page shows. A prerendered page cannot know which
- * that is, so its HTML and its hydration hold every library's example, the shown one visible;
- * once hydrated only `library`'s stays, and choosing another tab renders that one in its place
- * (an island hydrates when it shows, `on="visible"`).
+ * The example `file` in `library`, the one the page shows. The server renders the page's first
+ * library only (React: the address's `?framework=` is read once the page has hydrated); choosing
+ * another tab renders that library's example in its place, and an island hydrates when it shows
+ * (`on="visible"`).
  */
-export function Stage({ file, library, className }: { file: string; library: string; className: string }) {
-  const hydrated = useHydrated()
+export function Stage({
+  page,
+  file,
+  library,
+  className,
+}: {
+  page: string
+  file: string
+  library: string
+  className: string
+}) {
   return (
     <div className={className}>
-      {(hydrated ? [library as Library] : LIBRARIES).map((lib) => (
-        <div key={lib} data-library={lib} style={{ display: lib === library ? 'contents' : 'none' }}>
-          <Example file={file} library={lib} />
-        </div>
-      ))}
+      <div key={library} data-library={library} style={{ display: 'contents' }}>
+        <Example page={page} file={file} library={library as Library} />
+      </div>
     </div>
   )
 }
 
-/** The example `file` of `library`, or nothing when the library has none. */
-export function Example({ file, library }: { file: string; library: Library }) {
+/** The example `file` of `library` on docs page `page`, or nothing when the library has none. */
+export function Example({ page, file, library }: { page: string; file: string; library: Library }) {
   // A React example reads its play props as it renders: a change of them renders it again.
   const [, rerender] = useReducer((n: number) => n + 1, 0)
   useEffect(() => (library === 'react' ? onPlay('react', rerender) : undefined), [library])
-  const Component = exampleOf(library, file)
-  return Component ? (
+  const Component = exampleOf(page, library, file)
+  return (
     <Suspense>
       <Component />
     </Suspense>
-  ) : null
+  )
 }

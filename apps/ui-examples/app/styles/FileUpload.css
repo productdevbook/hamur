@@ -1,0 +1,216 @@
+
+.error {
+  color: var(--demo-error);
+  font-size: 13px;
+}
+.output {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: var(--demo-hover);
+  font: 12px/1.5 var(--demo-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}/* File Upload. The drop zone is dashed; a solid frame and a ground mark files over it, a dashed
+   danger frame and a "not accepted" line files it would reject, so the state is not colour alone. */
+.file-upload {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(100%, 420px);
+}
+.file-upload-label {
+  font-size: 14px;
+  font-weight: 500;
+}
+.file-upload-dropzone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 112px;
+  padding: 20px;
+  border: 1px dashed var(--demo-border-strong);
+  color: var(--demo-muted);
+  font-size: 14px;
+  text-align: center;
+}
+.file-upload-dropzone[role='button'] {
+  cursor: pointer;
+}
+.file-upload-dropzone[role='button']:hover {
+  background: var(--demo-hover);
+  color: var(--demo-text);
+}
+.file-upload-dropzone:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.file-upload-dropzone[data-dragging] {
+  border-style: solid;
+  border-color: var(--demo-accent);
+  background: var(--demo-hover);
+  color: var(--demo-text);
+}
+.file-upload-dropzone[data-drag-reject] {
+  border-style: dashed;
+  border-width: 2px;
+  border-color: var(--demo-danger);
+  color: var(--demo-error);
+}
+.file-upload-dropzone[data-drag-reject]::after {
+  content: 'Not accepted here';
+  flex-basis: 100%;
+  font-size: 13px;
+}
+.file-upload-dropzone[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.file-upload-dropzone[data-invalid] {
+  border-color: var(--demo-error);
+}
+.file-upload-list,
+.file-upload-grid,
+.file-upload-inline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.file-upload-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.file-upload-list[data-empty],
+.file-upload-grid[data-empty],
+.file-upload-inline[data-empty] {
+  display: none;
+}
+.file-upload-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+}
+.file-upload-item[data-rejected] {
+  border-style: dashed;
+  border-color: var(--demo-danger);
+}
+.file-upload-name {
+  overflow: hidden;
+  color: var(--demo-text);
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-upload-size {
+  grid-column: 1;
+  color: var(--demo-muted);
+  font-family: var(--demo-mono);
+  font-size: 12px;
+}
+.file-upload-error {
+  grid-column: 1;
+  color: var(--demo-error);
+  font-size: 12px;
+}
+.file-upload-remove {
+  display: inline-flex;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--demo-muted);
+  cursor: pointer;
+}
+.file-upload-remove svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.file-upload-remove:hover {
+  background: var(--demo-hover);
+  color: var(--demo-text);
+}
+.file-upload-remove:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.file-upload-clear {
+  align-self: flex-end;
+}
+.file-upload-clear[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.file-upload-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.file-upload-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+}
+.file-upload-preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: var(--demo-track);
+}
+.file-upload-tile .file-upload-name {
+  font-size: 12px;
+}
+.file-upload-tile .file-upload-remove {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+}
+.file-upload-compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.file-upload-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.file-upload-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 0 10px;
+  border: 1px solid var(--demo-border-strong);
+}
+.file-upload-chip[data-rejected] {
+  border-style: dashed;
+  border-color: var(--demo-danger);
+}
+.file-upload-chip .file-upload-remove {
+  grid-row: auto;
+}

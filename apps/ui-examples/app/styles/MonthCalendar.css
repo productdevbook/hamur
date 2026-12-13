@@ -1,0 +1,198 @@
+/*
+ * Calendar and RangeCalendar. The cell (td) is the focus holder and a 36 by 36 px target
+ * (WCAG 2.5.8 asks for 24); the Day inside draws the state. Every state has a shape of its own,
+ * not only a colour: selected is filled, today has a bar under the number, unavailable is struck
+ * through, an outside-month day is smaller and dimmed, the committed range has a solid band and
+ * the pending preview a dashed one.
+ */
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: max-content;
+  max-width: 100%;
+  color: var(--demo-text);
+  font-size: 14px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.calendar-heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+}
+.calendar-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.calendar-nav:hover {
+  background: var(--demo-hover);
+}
+.calendar-nav:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}/* At the min or max bound: still focusable (aria-disabled), dashed and dimmed. */
+.calendar-nav[data-disabled] {
+  border-style: dashed;
+  color: var(--demo-muted);
+  cursor: not-allowed;
+}
+.calendar-nav[data-disabled]:hover {
+  background: transparent;
+}/* The arrows point the way the months move in right to left. */
+.calendar[dir='rtl'] .calendar-nav {
+  transform: scaleX(-1);
+}
+.calendar-grid {
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.calendar-cell {
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  padding: 1px;
+  text-align: center;
+  cursor: pointer;
+  outline: 0;
+}
+.calendar-cell:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -1px;
+}
+.calendar-cell[data-disabled],
+.calendar-cell[data-unavailable] {
+  cursor: not-allowed;
+}
+.calendar-cell:hover .calendar-day:not([data-disabled], [data-selected]) {
+  background: var(--demo-hover);
+}/*
+ * Month and year views: MonthCalendar, YearCalendar, their ranges and pickers, and Calendar's
+ * views. The cell is the focus holder and a 64 by 40 px target (WCAG 2.5.8 asks for 24); the Month
+ * or Year inside draws the state with the day's shapes: selected is filled, the current month or
+ * year has a bar under the text, unavailable is struck through, a month or year that holds the
+ * selection has a dot, and the range has the day's solid and dashed bands. The ViewTrigger beside
+ * the Heading is a 32 by 32 px button whose chevron turns while the years are shown.
+ */
+.calendar-caption {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.calendar-view-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-text);
+  cursor: pointer;
+}
+.calendar-view-trigger svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  transition: transform 0.15s;
+}
+.calendar-view-trigger:hover {
+  background: var(--demo-hover);
+}
+.calendar-view-trigger:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.calendar-view-trigger[data-view='year'] svg {
+  transform: rotate(180deg);
+}
+.calendar-view-trigger[data-disabled] {
+  color: var(--demo-muted);
+  cursor: not-allowed;
+}
+.calendar-period-cell {
+  width: 64px;
+  height: 40px;
+}
+.calendar-period {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 1px solid transparent;
+  font-variant-numeric: tabular-nums;
+}
+.calendar-cell:hover .calendar-period:not([data-disabled], [data-selected]) {
+  background: var(--demo-hover);
+}
+.calendar-period[data-current]::after {
+  content: '';
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  width: 16px;
+  height: 2px;
+  margin-left: -8px;
+  background: currentColor;
+}
+.calendar-period[data-has-selection]::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.calendar-period[data-unavailable] {
+  color: var(--demo-muted);
+  text-decoration: line-through;
+}
+.calendar-period[data-disabled] {
+  opacity: 0.35;
+}
+.calendar-period[data-in-range] {
+  border-block-color: var(--demo-border-strong);
+  background: var(--demo-surface);
+}
+.calendar-period[data-preview] {
+  border-block: 1px dashed var(--demo-thumb);
+}
+.calendar-period[data-preview-start],
+.calendar-period[data-preview-end] {
+  border: 1px dashed var(--demo-accent);
+}
+.calendar-period[data-selected] {
+  border-color: var(--demo-accent);
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+  font-weight: 600;
+}

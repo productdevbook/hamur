@@ -1,4 +1,4 @@
 import { definePlugin } from 'hamur/app'
-import '../examples.css'
+import '../../../ui-examples/app/examples.css'
 
 export default definePlugin(() => {})

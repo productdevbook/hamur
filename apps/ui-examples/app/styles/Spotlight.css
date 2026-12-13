@@ -1,0 +1,139 @@
+
+
+.backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  background: rgb(0 0 0 / 0.62);
+  transition: opacity 0.2s;
+}
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+.dialog {
+  position: fixed;
+  z-index: 50;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--demo-border);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+.dialog[data-starting-style],
+.dialog[data-ending-style] {
+  opacity: 0;
+  transform: translate(-50%, -48%) scale(0.97);
+}
+.dialog-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.keys {
+  margin: 0;
+  padding: 4px 0 4px 20px;
+  line-height: 1.8;
+}/* Select, Combobox and Autocomplete */
+.select-label {
+  font-size: 14px;
+  font-weight: 500;
+  cursor: default;
+}
+.select-list {
+  box-sizing: border-box;
+  position: relative;
+  max-height: min(var(--available-height), 260px);
+  padding: 5px;
+  overflow-y: auto;
+  scroll-padding-block: 20px;
+}
+.select-item {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 7px 8px;
+  font-size: 14px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: 0;
+}
+.select-item.plain {
+  display: block;
+  padding-left: 10px;
+}
+.select-item[data-highlighted] {
+  background: var(--demo-hover);
+}
+.combobox-popup .select-list:empty {
+  padding: 0;
+}
+.combobox-empty:empty {
+  display: none;
+}
+.combobox-empty {
+  padding: 12px;
+  color: var(--demo-muted);
+  font-size: 14px;
+}
+.dialog-intro .dialog-title {
+  margin-bottom: 4px;
+}
+.backdrop.contained,
+.sheet-viewport.contained,
+.drawer-viewport.contained {
+  position: absolute;
+  z-index: 2;
+}/* Select demos: group headings, a separator between groups, a two-line value. */
+.select-group-label {
+  padding: 8px 10px 4px 32px;
+  color: var(--demo-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: default;
+}
+.combobox-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  color: var(--demo-muted);
+  font-size: 14px;
+}
+.combobox-status:empty {
+  display: none;
+}
+.combobox-virtual .select-item {
+  box-sizing: border-box;
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 32px;
+  padding-block: 0;
+}
+.focus-trap-panel .dialog-title,
+.focus-trap-region .dialog-title {
+  margin: 0;
+}
+.focus-trap-panel .actions,
+.focus-trap-region .actions {
+  margin-top: 4px;
+}
+.mention-input-popup .select-list:empty {
+  padding: 0;
+}
+.la-dialog .actions {
+  margin-top: 16px;
+}

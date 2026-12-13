@@ -1,35 +1,54 @@
 /**
- * The examples of `../ui-examples`, each loaded when a page renders it. React is the site's
- * framework, so its examples are plain components; the other libraries' are islands.
+ * The examples of `../ui-examples`, loaded with the docs page they belong to (`virtual:docs/examples`,
+ * made by `docs-vite.ts`). React is the site's framework, so its examples are plain components; the
+ * other libraries' are islands.
  */
+/// <reference path="./ui-virtual.d.ts" />
 import { Island } from '@hamur/adapter-react'
 import { createElement, lazy, type ComponentType, type LazyExoticComponent } from 'react'
-import { examples, type ExampleLibrary } from '../../../ui-examples/app/examples'
+import { registries, sources } from 'virtual:docs/examples'
 import type { IslandComponent } from 'hamur/adapter'
 
-export { hasExample, readExample } from '../../../ui-examples/app/examples'
 export { onPlay, setPlay, type Library, type PartProps } from '../../../ui-examples/app/play'
+
+export type ExampleLibrary = 'react' | 'vue' | 'svelte' | 'solid' | 'angular'
+
+/** The examples of docs page `page` by library and file name, and the URL of its stylesheet; null for a page with none. */
+export const registryOf = async (page: string) => (await registries[page]?.()) ?? null
 
 const loaded = new Map<string, LazyExoticComponent<ComponentType>>()
 
 /**
- * The example `file` of `library` as a component of the page, rendered when its module has loaded;
- * null when the library has none. A hidden island hydrates when it shows (`on="visible"`).
+ * The example `file` of `library` on docs page `page`, as a component rendered when its module has
+ * loaded; it renders nothing when the library has none. A hidden island hydrates when it shows
+ * (`on="visible"`).
  */
-export function exampleOf(library: ExampleLibrary, file: string): LazyExoticComponent<ComponentType> | null {
-  const load = examples[library][file]
-  if (!load) return null
-  const key = `${library}/${file}`
+export function exampleOf(
+  page: string,
+  library: ExampleLibrary,
+  file: string,
+): LazyExoticComponent<ComponentType> {
+  const key = `${page}/${library}/${file}`
   let component = loaded.get(key)
   if (!component) {
-    component =
-      library === 'react'
-        ? lazy(async () => ({ default: (await load()) as ComponentType }))
-        : lazy(async () => {
-            const island = (await load()) as IslandComponent
-            return { default: () => createElement(Island, { component: island, on: 'visible' }) }
-          })
+    component = lazy(async (): Promise<{ default: ComponentType }> => {
+      const load = (await registryOf(page))?.examples[library]?.[file]
+      if (!load) return { default: () => null }
+      const example = await load()
+      if (library === 'react') return { default: example as ComponentType }
+      return {
+        default: () =>
+          createElement(Island, { component: example as IslandComponent, on: 'visible' }),
+      }
+    })
     loaded.set(key, component)
   }
   return component
 }
+
+/** The example `file` of `library` as written, with its play marks; `''` when it has none. */
+export const readExample = async (
+  page: string,
+  library: ExampleLibrary,
+  file: string,
+): Promise<string> => (await sources[page]?.())?.default[library]?.[file] ?? ''

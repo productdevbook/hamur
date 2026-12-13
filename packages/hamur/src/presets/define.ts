@@ -1,6 +1,6 @@
 import { isAbsolute } from "node:path"
 import type { Preset } from "./index.ts"
-import { DiagnosticError, type DiagnosticCode } from "../shared/diagnostics/index.ts"
+import { diagnostic, DiagnosticError, type DiagnosticCode } from "../shared/diagnostics/index.ts"
 
 /** What `definePreset` takes; `publicDir` defaults to `"public"` and `serveStatic` to `false`. */
 export type PresetInput = Omit<Preset, "publicDir" | "serveStatic"> & Partial<Pick<Preset, "publicDir" | "serveStatic">>
@@ -16,7 +16,7 @@ export class PresetError extends DiagnosticError {
     readonly problem: string,
     label?: string,
   ) {
-    super(code, `Preset${label ? ` ${q(label)}` : ""} ${problem}`)
+    super(code, diagnostic("HAMUR_E2001", { label: label ? ` ${q(label)}` : "", problem }))
   }
 }
 

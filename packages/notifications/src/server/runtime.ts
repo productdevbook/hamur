@@ -1,5 +1,6 @@
 /// <reference path="../env.d.ts" />
 import { DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E6804 } from "hamur/diagnostics/notifications/HAMUR_E6804"
 import {
   loadBroadcast,
   loadDatabase,
@@ -32,7 +33,7 @@ export const deliverDeps: DeliverDeps = {
     return (await notifications[name]!()).default as NotificationOptions<unknown, unknown>
   },
   async deliverMail(message, delivery, log) {
-    if (!loadMail) throw new DiagnosticError("HAMUR_E6804", "the mail channel needs @hamur/mail in modules")
+    if (!loadMail) throw new DiagnosticError(HAMUR_E6804, { place: "" })
     return (await loadMail()).deliverMail(message, delivery, log)
   },
   storeRow: async (delivery) => (await useInbox("The delivery")).add(delivery),

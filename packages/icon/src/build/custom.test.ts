@@ -124,7 +124,7 @@ describe("readCustomCollection", () => {
     mkdirSync(join(root, "bad"), { recursive: true })
     writeFileSync(join(root, "bad/Arrow_Left.svg"), svg("a"))
     expect(() => readCustomCollection(root, { prefix: "brand", dir: join(root, "bad"), recursive: false })).toThrow(
-      'bad/Arrow_Left.svg: HAMUR_E5906 icon name "Arrow_Left" must match /^[a-z0-9]+(-[a-z0-9]+)*$/',
+      'bad/Arrow_Left.svg: HAMUR_E5906 custom icon name "Arrow_Left" must match /^[a-z0-9]+(-[a-z0-9]+)*$/',
     )
   })
 

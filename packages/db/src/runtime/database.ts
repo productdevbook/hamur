@@ -1,4 +1,5 @@
 import { DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E5537 } from "hamur/diagnostics/db/HAMUR_E5537"
 import { withSpan } from "hamur/server"
 import type { Database, Dialect, Query, Transaction } from "../types.ts"
 import type { Connector, ConnectorSession, ReservedSession, TransactionSession } from "./connector.ts"
@@ -120,7 +121,7 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
   let closed = false
 
   const connection = (): Promise<Connector> => {
-    if (closing) return Promise.reject(new DiagnosticError("HAMUR_E5537", `Database "${name}" is closed`))
+    if (closing) return Promise.reject(new DiagnosticError(HAMUR_E5537, { name }))
     connector ??= Promise.resolve()
       .then(open)
       .catch((error: unknown) => {
@@ -156,7 +157,7 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
     misuse(method)
     const session = await connection()
     return serial(session, () => {
-      if (closed) throw new DiagnosticError("HAMUR_E5537", `Database "${name}" is closed`)
+      if (closed) throw new DiagnosticError(HAMUR_E5537, { name })
       return perform(session, kind, text, params)
     })
   }
@@ -206,7 +207,7 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
   const transaction = async <R>(body: (session: TransactionSession) => Promise<R>): Promise<R> => {
     const session = await connection()
     return serial(session, () => {
-      if (closed) throw new DiagnosticError("HAMUR_E5537", `Database "${name}" is closed`)
+      if (closed) throw new DiagnosticError(HAMUR_E5537, { name })
       return session.transaction(body)
     })
   }
@@ -223,7 +224,7 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
       params: info.params,
     }))
     const results = await serial(session, () => {
-      if (closed) throw new DiagnosticError("HAMUR_E5537", `Database "${name}" is closed`)
+      if (closed) throw new DiagnosticError(HAMUR_E5537, { name })
       return withSpan(`db.query ${name}`, () => session.batch(statements), {
         kind: "client",
         attributes: {
@@ -288,7 +289,7 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
   const reserve: Reserve = async (fn) => {
     const session = await connection()
     return serial(session, () => {
-      if (closed) throw new DiagnosticError("HAMUR_E5537", `Database "${name}" is closed`)
+      if (closed) throw new DiagnosticError(HAMUR_E5537, { name })
       return session.reserve(fn)
     })
   }

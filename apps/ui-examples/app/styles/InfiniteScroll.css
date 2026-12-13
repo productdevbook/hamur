@@ -1,0 +1,62 @@
+
+.error {
+  color: var(--demo-error);
+  font-size: 13px;
+}
+
+.infinite-scroll {
+  width: min(420px, calc(100vw - 48px));
+}
+.infinite-scroll-scroller {
+  box-sizing: border-box;
+  height: 320px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.infinite-scroll-feed[aria-busy='true'] {
+  opacity: 0.85;
+}
+.infinite-scroll-article {
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--demo-border);
+}
+.infinite-scroll-article:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.infinite-scroll-fixed {
+  height: 72px;
+  overflow: hidden;
+}
+.infinite-scroll-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.infinite-scroll-body {
+  margin: 2px 0 0;
+  color: var(--demo-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+.infinite-scroll-edge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 1px;
+}
+.infinite-scroll-status {
+  padding: 12px 14px;
+  color: var(--demo-muted);
+  font-size: 13px;
+  text-align: center;
+}
+.infinite-scroll-trigger {
+  margin: 8px 0 12px;
+}

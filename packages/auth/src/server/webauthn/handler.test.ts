@@ -113,7 +113,7 @@ describe("the session mount is checked at the first call", () => {
     const error = await run(registerHandler(), post({ step: "options", user: { userName: "ada" } }))
     expect((error as Error).message).toBe(
       diagnostic(
-        "HAMUR_E5103",
+        "HAMUR_E5122",
         "@hamur/auth: webAuthnRegister needs the session storage mount for single-use challenges; set storage.session",
       ),
     )

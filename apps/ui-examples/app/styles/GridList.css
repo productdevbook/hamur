@@ -1,0 +1,270 @@
+
+.keys {
+  margin: 0;
+  padding: 4px 0 4px 20px;
+  line-height: 1.8;
+}/* The stack at the top center (Toast Position). */
+.toast-stack-viewport.top {
+  top: 16px;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  max-width: 360px;
+}
+.toast-stack.top {
+  --offset-y: calc(
+    var(--toast-offset-y) + (var(--toast-index) * var(--gap)) + var(--toast-swipe-movement-y)
+  );
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  margin: 0 auto;
+  transform-origin: top center;
+  transform: translateX(var(--toast-swipe-movement-x))
+    translateY(
+      calc(
+        var(--toast-swipe-movement-y) + (var(--toast-index) * var(--peek)) +
+          (var(--shrink) * var(--height))
+      )
+    )
+    scale(var(--scale));
+}
+.toast-stack.top[data-expanded] {
+  transform: translateX(var(--toast-swipe-movement-x)) translateY(var(--offset-y));
+}
+.toast-stack.top[data-starting-style],
+.toast-stack.top[data-ending-style] {
+  transform: translateY(-150%);
+}
+.toast-stack.top[data-ending-style][data-swipe-direction='up'] {
+  transform: translateY(calc(var(--toast-swipe-movement-y) - 150%));
+}
+.toast-stack.top::after {
+  top: auto;
+  bottom: 100%;
+}/*
+ * Grid List. The row (role=row) takes focus and draws nothing; its one cell is the box, so the ring
+ * is drawn on the cell of the focused row. A drop line sits in the gap before or after the row.
+ */
+.grid-list {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 380px;
+  max-width: 100%;
+  color: var(--demo-text);
+  outline: 0;
+}
+.grid-list-label {
+  font-size: 14px;
+  font-weight: 500;
+  cursor: default;
+}
+.grid-list-item {
+  outline: 0;
+}
+.grid-list-item[data-dragging],
+.grid-list-item[data-moving] {
+  opacity: 0.5;
+}
+.grid-list-cell {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  font-size: 14px;
+  cursor: default;
+}
+.grid-list-cell:hover:not([data-disabled]),
+.grid-list-cell[data-highlighted] {
+  background: var(--demo-hover);
+}
+.grid-list-cell[data-selected] {
+  border-color: var(--demo-accent);
+}
+.grid-list-item:focus-visible > .grid-list-cell {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 1px;
+}
+.grid-list-cell[data-disabled] {
+  color: var(--demo-muted);
+}
+.grid-list-cell[data-drop-target]::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--demo-accent);
+}
+.grid-list-cell[data-drop-target='before']::before {
+  top: -4px;
+}
+.grid-list-cell[data-drop-target='after']::before {
+  bottom: -4px;
+}
+.grid-list-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.grid-list-text {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.grid-list-description {
+  color: var(--demo-muted);
+  font-size: 13px;
+}
+.grid-list-cell[data-disabled] .grid-list-description {
+  color: inherit;
+}/* A control in a row: 28px high, past the 24px of WCAG 2.5.8. */
+.grid-list-action {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.grid-list-action:hover {
+  background: var(--demo-surface);
+}
+.grid-list-action:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 1px;
+}
+.grid-list-empty {
+  padding: 16px;
+  border: 1px dashed var(--demo-border-strong);
+  color: var(--demo-muted);
+  font-size: 14px;
+  text-align: center;
+}
+.grid-list-check {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-on-accent);
+}
+.grid-list-check[data-selected] {
+  border-color: var(--demo-accent);
+  background: var(--demo-accent);
+}
+.grid-list-check svg {
+  visibility: hidden;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.grid-list-check[data-selected] svg {
+  visibility: visible;
+}
+.grid-list-handle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--demo-muted);
+  cursor: grab;
+}
+.grid-list-handle[data-dragging] {
+  cursor: grabbing;
+}
+.grid-list-handle svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.grid-list-number {
+  width: 16px;
+  color: var(--demo-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}/* The wrapped layout: as many 120px columns as fit; the list measures them at each key press. */
+.grid-list-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+  width: 420px;
+}
+.grid-list-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  height: 100%;
+  padding: 8px;
+}
+.grid-list-cover {
+  display: block;
+  height: 64px;
+  margin-bottom: 4px;
+  background: linear-gradient(135deg, #3b3b42, #1f1f24);
+}
+.grid-list-cards .grid-list-item:nth-child(4n + 2) .grid-list-cover {
+  background: linear-gradient(135deg, #2f4250, #1c242b);
+}
+.grid-list-cards .grid-list-item:nth-child(4n + 3) .grid-list-cover {
+  background: linear-gradient(135deg, #3a4a35, #1e261c);
+}
+.grid-list-cards .grid-list-item:nth-child(4n + 4) .grid-list-cover {
+  background: linear-gradient(135deg, #4d3f2e, #28211a);
+}
+.grid-list-scroller {
+  box-sizing: border-box;
+  width: 280px;
+  max-width: 100%;
+  height: 280px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.grid-list-virtual {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.grid-list-virtual .grid-list-item {
+  box-sizing: border-box;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 40px;
+}
+.grid-list-virtual .grid-list-cell {
+  min-height: 0;
+  height: 100%;
+  padding-block: 0;
+  border-color: transparent;
+}
+.grid-list-virtual .grid-list-item:focus-visible > .grid-list-cell {
+  outline-offset: -2px;
+}

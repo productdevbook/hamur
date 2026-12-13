@@ -313,10 +313,18 @@ export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<
   const queue = platformQueue(hamur)
   if (queue && !checks.reads?.queue)
     buildLogger("hamur").warn(
-      diagnostic("HAMUR_W2076", "tasks.queue is used on the cloudflare and vercel presets only"),
+      diagnostic(
+        "HAMUR_W2076",
+        diagnostic("HAMUR_W2076", { option: "tasks.queue", verb: "used", presets: "cloudflare and vercel presets" }),
+      ),
     )
   if (queue?.binding !== undefined && checks.reads?.queue && !checks.reads.queueBinding)
-    buildLogger("hamur").warn(diagnostic("HAMUR_W2076", "tasks.queue.binding is read on the cloudflare preset only"))
+    buildLogger("hamur").warn(
+      diagnostic(
+        "HAMUR_W2076",
+        diagnostic("HAMUR_W2076", { option: "tasks.queue.binding", verb: "read", presets: "cloudflare preset" }),
+      ),
+    )
   for (const [host, credentials] of Object.entries(hamur.options.server?.cdnPurge ?? {})) {
     if (credentials === undefined) continue
     if (host !== runtimeName(preset.name))
@@ -332,13 +340,20 @@ export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<
   for (const warning of features.warnings) buildLogger("hamur").warn(diagnostic("HAMUR_W2079", warning))
   for (const key of ["https", "unix"] as const) {
     if (hamur.options.server?.[key] !== undefined && !checks.reads?.tls)
-      buildLogger("hamur").warn(diagnostic("HAMUR_W2080", `server.${key} is read by the bun and node presets only`))
+      buildLogger("hamur").warn(
+        diagnostic(
+          "HAMUR_W2080",
+          diagnostic("HAMUR_W2080", { option: `server.${key}`, presets: "bun and node presets" }),
+        ),
+      )
   }
   const server = hamur.options.server
   const readsProtocols = checks.reads?.protocols === true
   for (const key of ["http2", "http3"] as const) {
     if (server?.[key] !== undefined && !readsProtocols)
-      buildLogger("hamur").warn(diagnostic("HAMUR_W2080", `server.${key} is read by the bun preset only`))
+      buildLogger("hamur").warn(
+        diagnostic("HAMUR_W2080", diagnostic("HAMUR_W2080", { option: `server.${key}`, presets: "bun preset" })),
+      )
   }
   if (
     readsProtocols &&
@@ -350,6 +365,9 @@ export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<
   if (hamur.options.node?.cluster !== undefined) {
     if (checks.reads?.cluster)
       buildLogger("hamur").info("node.cluster: memory storage and in-process caches are per worker")
-    else buildLogger("hamur").warn(diagnostic("HAMUR_W2080", "node.cluster is read by the node preset only"))
+    else
+      buildLogger("hamur").warn(
+        diagnostic("HAMUR_W2080", diagnostic("HAMUR_W2080", { option: "node.cluster", presets: "node preset" })),
+      )
   }
 }

@@ -64,24 +64,32 @@ export const migrate = defineCommand({
     const write = values.write === true
     const dry = values["dry-run"] === true
     if (values.force === true && !write) throw new CliError("HAMUR_E0203", diagnostic("HAMUR_E0203", {}))
-    if (from === undefined) throw new CliError("HAMUR_E0199", `hamur migrate needs a source: ${listed}`)
+    if (from === undefined) throw new CliError("HAMUR_E0199", diagnostic("HAMUR_E0199", { given: "", sources: listed }))
     const source = Object.hasOwn(SOURCES, from) ? SOURCES[from]! : undefined
     if (!source)
-      throw new CliError("HAMUR_E0199", `Unknown source ${JSON.stringify(from)}; hamur migrate reads ${listed}`)
+      throw new CliError(
+        "HAMUR_E0199",
+        diagnostic("HAMUR_E0199", { given: ` (got ${JSON.stringify(from)})`, sources: listed }),
+      )
     const real = await realpath(dir).catch(() => undefined)
     if (!real || !(await stat(real)).isDirectory())
       throw new CliError("HAMUR_E0200", diagnostic("HAMUR_E0200", { dir }))
     if (source.older) {
       const names = await packagesOf(real)
       if (source.older.packages.some((name) => names.has(name)))
-        throw new CliError("HAMUR_E0201", source.older.message(dir))
+        throw new CliError("HAMUR_E0260", source.older.message(dir))
     }
     if (!(await recognised(real, source))) {
       if (source.missing) throw new CliError("HAMUR_E0201", source.missing(dir))
       const config = source.config[0]!.replace(/\.[^.]+$/, ".*")
       throw new CliError(
         "HAMUR_E0201",
-        `${dir} has no ${config} and no ${JSON.stringify(source.packages[0])} in package.json; is it ${/^[AEIOU]/.test(source.name) ? "an" : "a"} ${source.name} app?`,
+        diagnostic("HAMUR_E0201", {
+          dir,
+          missing: `${config} and no ${JSON.stringify(source.packages[0])}`,
+          article: /^[AEIOU]/.test(source.name) ? "an" : "a",
+          name: source.name,
+        }),
       )
     }
     const plan = await planApp(real, source)

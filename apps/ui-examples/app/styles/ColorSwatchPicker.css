@@ -1,0 +1,37 @@
+
+.color-swatch-picker-label {
+  font-size: 14px;
+  font-weight: 500;
+}
+.color-swatch-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.color-swatch-picker-item {
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  background:
+    linear-gradient(var(--color), var(--color)),
+    repeating-conic-gradient(#8a8a90 0 25%, #f2f2ee 0 50%) 0 0 / 8px 8px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
+  cursor: pointer;
+  outline: 0;
+}
+.color-swatch-picker-item[data-checked] {
+  box-shadow:
+    0 0 0 2px var(--demo-surface),
+    0 0 0 4px var(--demo-accent);
+}
+.color-swatch-picker-item:focus-visible {
+  outline: 2px dashed var(--demo-ring);
+  outline-offset: 6px;
+}
+.color-swatch-picker-item[data-disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.color-swatch-picker[data-readonly] .color-swatch-picker-item {
+  cursor: default;
+}

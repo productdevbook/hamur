@@ -71,9 +71,7 @@ export async function loadRedirects(options: RedirectOptions): Promise<RedirectE
         at: place,
       })
     if (!STATUSES.includes(status))
-      throw new ConfigError("HAMUR_E0043", `status ${status} is not a redirect status; use 301, 302, 307 or 308`, {
-        at: place,
-      })
+      throw new ConfigError("HAMUR_E0043", diagnostic("HAMUR_E0043", { status }), { at: place })
     let target: string
     try {
       target = redirectTarget(to)
@@ -126,8 +124,7 @@ function jsonRows(text: string, shown: string): Row[] {
   } catch (error) {
     throw new ConfigError("HAMUR_E0048", (error as Error).message, { at: shown })
   }
-  if (!Array.isArray(value))
-    throw new ConfigError("HAMUR_E0049", `${shown} must hold an array of { from, to, status? }`)
+  if (!Array.isArray(value)) throw new ConfigError("HAMUR_E0049", diagnostic("HAMUR_E0049", { shown }))
   return value.map((entry: unknown, index): Row => {
     const number = String(index + 1)
     const place = `${shown} entry ${number}`
@@ -141,10 +138,7 @@ function jsonRows(text: string, shown: string): Row[] {
       typeof record.to !== "string" ||
       (record.status !== undefined && typeof record.status !== "number")
     ) {
-      throw new ConfigError(
-        "HAMUR_E0050",
-        `${place} must be { from: string, to: string, status?: 301 | 302 | 307 | 308 }`,
-      )
+      throw new ConfigError("HAMUR_E0050", diagnostic("HAMUR_E0050", { place }))
     }
     return {
       kind: "entry",
@@ -207,9 +201,7 @@ function csvRows(text: string, shown: string): Row[] {
     const [from, to, written = ""] = fields.map((field) => field.trim())
     const status = written === "" ? 307 : /^\d+$/.test(written) ? Number(written) : Number.NaN
     if (Number.isNaN(status))
-      throw new ConfigError("HAMUR_E0043", `status ${written} is not a redirect status; use 301, 302, 307 or 308`, {
-        at: place,
-      })
+      throw new ConfigError("HAMUR_E0043", diagnostic("HAMUR_E0043", { status: written }), { at: place })
     rows.push({ kind: "line", place, number, from: from!, to: to!, status })
   }
   return rows

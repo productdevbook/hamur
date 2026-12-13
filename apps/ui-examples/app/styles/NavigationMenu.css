@@ -1,0 +1,360 @@
+
+.dialog {
+  position: fixed;
+  z-index: 50;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--demo-border);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+.dialog[data-starting-style],
+.dialog[data-ending-style] {
+  opacity: 0;
+  transform: translate(-50%, -48%) scale(0.97);
+}
+
+.menu {
+  position: relative;
+  z-index: 50;
+  box-sizing: border-box;
+  min-width: 190px;
+  padding: 5px;
+  border: 1px solid var(--demo-border);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform-origin: var(--transform-origin);
+  outline: 0;
+  transition:
+    opacity 0.12s,
+    transform 0.12s;
+}
+.menu[data-starting-style],
+.menu[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+.popover,
+.tooltip {
+  position: relative;
+  z-index: 50;
+  box-sizing: border-box;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform-origin: var(--transform-origin);
+  outline: 0;
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+.popover {
+  width: 240px;
+  padding: 14px 16px;
+  border-radius: 0;
+}
+.tooltip {
+  padding: 5px 9px;
+  border-radius: 0;
+  font-size: 13px;
+}
+.popover[data-starting-style],
+.popover[data-ending-style],
+.tooltip[data-starting-style],
+.tooltip[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.tooltip[data-instant] {
+  transition: none;
+}
+.arrow {
+  width: 10px;
+  height: 10px;
+  border: inherit;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.arrow[data-side='bottom'] {
+  top: -6px;
+  border-right: 0;
+  border-bottom: 0;
+}
+.arrow[data-side='top'] {
+  bottom: -6px;
+  border-top: 0;
+  border-left: 0;
+}
+.arrow[data-side='left'] {
+  right: -6px;
+  border-bottom: 0;
+  border-left: 0;
+}
+.arrow[data-side='right'] {
+  left: -6px;
+  border-top: 0;
+  border-right: 0;
+}/* Navigation Menu */
+.nav-list {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nav-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+.nav-trigger:hover,
+.nav-trigger[data-popup-open] {
+  background: var(--demo-hover);
+}
+.nav-trigger:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}/* The icon renders a ▼ unless it is given children. */
+.nav-icon {
+  display: inline-block;
+  font-size: 8px;
+  color: var(--demo-muted);
+  transition: transform 0.15s;
+}
+.nav-icon[data-popup-open] {
+  transform: rotate(180deg);
+}/* On the top or left side the popup is pinned to the positioner's far edge (position: absolute),
+   so the positioner takes the popup's size from these variables. Without them it collapses to 0,
+   fits below, flips back and the popup alternates sides every frame (BN-285). */
+.nav-positioner {
+  box-sizing: border-box;
+  width: var(--positioner-width);
+  height: var(--positioner-height);
+}
+.nav-popup {
+  position: relative;
+  z-index: 50;
+  box-sizing: border-box;
+  width: var(--popup-width);
+  height: var(--popup-height);
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 0.15s,
+    transform 0.15s,
+    width 0.2s,
+    height 0.2s;
+}
+.nav-popup[data-starting-style],
+.nav-popup[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.nav-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.nav-content {
+  box-sizing: border-box;
+  display: grid;
+  gap: 2px;
+  width: min(300px, calc(100vw - 48px));
+  padding: 8px;
+}
+.nav-link {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  color: var(--demo-text);
+  text-decoration: none;
+  outline: 0;
+}
+.nav-link:hover,
+.nav-link:focus-visible {
+  background: var(--demo-hover);
+}
+.nav-link-title {
+  font-size: 14px;
+  font-weight: 500;
+}
+.select-item.plain {
+  display: block;
+  padding-left: 10px;
+}/* The stack at the top center (Toast Position). */
+.toast-stack-viewport.top {
+  top: 16px;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  max-width: 360px;
+}
+.toast-stack.top {
+  --offset-y: calc(
+    var(--toast-offset-y) + (var(--toast-index) * var(--gap)) + var(--toast-swipe-movement-y)
+  );
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  margin: 0 auto;
+  transform-origin: top center;
+  transform: translateX(var(--toast-swipe-movement-x))
+    translateY(
+      calc(
+        var(--toast-swipe-movement-y) + (var(--toast-index) * var(--peek)) +
+          (var(--shrink) * var(--height))
+      )
+    )
+    scale(var(--scale));
+}
+.toast-stack.top[data-expanded] {
+  transform: translateX(var(--toast-swipe-movement-x)) translateY(var(--offset-y));
+}
+.toast-stack.top[data-starting-style],
+.toast-stack.top[data-ending-style] {
+  transform: translateY(-150%);
+}
+.toast-stack.top[data-ending-style][data-swipe-direction='up'] {
+  transform: translateY(calc(var(--toast-swipe-movement-y) - 150%));
+}
+.toast-stack.top::after {
+  top: auto;
+  bottom: 100%;
+}
+.popup-morph .arrow {
+  transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.popup-morph .arrow[data-instant] {
+  transition: none;
+}
+.tooltip .popup-morph-viewport {
+  --viewport-inline-padding: 9px;
+  padding: 5px var(--viewport-inline-padding);
+}
+.sheet-actions.end {
+  justify-content: flex-end;
+}
+.pc-positioner.animated {
+  transition-property: top, left, right, bottom, transform;
+  transition-timing-function: var(--easing);
+  transition-duration: var(--animation-duration);
+}
+.pc-popup.animated {
+  transition-property: width, height, opacity, transform;
+  transition-timing-function: var(--easing);
+  transition-duration: var(--animation-duration);
+}/* A navigation menu with a second level. */
+.nav-card-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+}
+.nav-card-list.wide {
+  grid-template-columns: 1fr 1fr;
+  width: min(480px, calc(100vw - 48px));
+}
+.nav-card-list.narrow {
+  width: min(320px, calc(100vw - 48px));
+}
+.nav-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--demo-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  outline: 0;
+}
+.nav-card:hover,
+.nav-card:focus-visible,
+.nav-card[data-popup-open] {
+  background: var(--demo-hover);
+}
+.nav-card-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+.nav-card-text {
+  margin: 0;
+  color: var(--demo-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.nav-card .nav-icon {
+  align-self: flex-end;
+  transform: rotate(-90deg);
+}
+.nav-inline {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 8px;
+  width: min(560px, calc(100vw - 48px));
+  padding: 8px;
+}
+.nav-inline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nav-inline-viewport {
+  position: relative;
+  min-width: 0;
+}
+.nav-inline-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 6px;
+}
+@media (max-width: 699px) {
+  .nav-inline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nav-inline-list {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+}

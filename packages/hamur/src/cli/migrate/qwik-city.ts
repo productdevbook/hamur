@@ -16,6 +16,7 @@ import { MENU_READER } from "./qwik-menu.ts"
 import { attributesAt, qwikLinkHref, visible } from "./renames.ts"
 import { CONTINUES_AFTER, CONTINUES_BEFORE, ENDPOINT_METHODS, lift, routeOf } from "./sveltekit.ts"
 import type { FixResult, MigrationRow, MigrationSource, SourceFile } from "./types.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const QWIK = "@hamur/adapter-qwik"
 const APP = "hamur/app"
@@ -864,10 +865,10 @@ export const qwikCity: MigrationSource = {
   alias: { prefix: "#app/", dir: "src", to: "app" },
   older: {
     packages: ["@builder.io/qwik-city"],
-    message: (dir) =>
-      `${dir} is a Qwik 1 app (@builder.io/qwik-city); move it to Qwik 2 first with ${MIGRATE_V2}, then run hamur migrate qwik-city again`,
+    message: (dir) => diagnostic("HAMUR_E0260", { dir, command: MIGRATE_V2 }),
   },
-  missing: (dir) => `${dir} has no "@qwik.dev/router" in package.json; is it a Qwik Router app?`,
+  missing: (dir) =>
+    diagnostic("HAMUR_E0201", { dir, missing: '"@qwik.dev/router"', article: "a", name: "Qwik Router" }),
   specifiers: SPECIFIERS,
   place,
   rows: [

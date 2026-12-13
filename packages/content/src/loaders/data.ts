@@ -14,7 +14,14 @@ export const DATA_FORMATS = ["yml", "yaml", "json", "json5", "toml", "csv"] as c
 export function resolveCsv(value: unknown): CsvOptions {
   if (value === undefined) return DEFAULT_CSV
   if (value === null || typeof value !== "object" || Array.isArray(value))
-    throw new DiagnosticError("HAMUR_E5342", "content.csv must be { delimiter?: string; header?: boolean }")
+    throw new DiagnosticError(
+      "HAMUR_E5342",
+      diagnostic("HAMUR_E5342", {
+        field: "",
+        shape: "{ delimiter?: string; header?: boolean }",
+        shown: JSON.stringify(value),
+      }),
+    )
   const { delimiter = DEFAULT_CSV.delimiter, header = DEFAULT_CSV.header } = value as {
     delimiter?: unknown
     header?: unknown
@@ -28,11 +35,18 @@ export function resolveCsv(value: unknown): CsvOptions {
   ) {
     throw new DiagnosticError(
       "HAMUR_E5342",
-      `content.csv.delimiter must be one character other than a quote or a line break (got ${JSON.stringify(delimiter)})`,
+      diagnostic("HAMUR_E5342", {
+        field: ".delimiter",
+        shape: "one character other than a quote or a line break",
+        shown: JSON.stringify(delimiter),
+      }),
     )
   }
   if (typeof header !== "boolean")
-    throw new DiagnosticError("HAMUR_E5342", `content.csv.header must be a boolean (got ${JSON.stringify(header)})`)
+    throw new DiagnosticError(
+      "HAMUR_E5342",
+      diagnostic("HAMUR_E5342", { field: ".header", shape: "a boolean", shown: JSON.stringify(header) }),
+    )
   return { delimiter, header }
 }
 

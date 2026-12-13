@@ -1,0 +1,288 @@
+
+.error {
+  color: var(--demo-error);
+  font-size: 13px;
+}
+
+.range {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 320px;
+}
+.select {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 180px;
+  height: 40px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: 0;
+}
+.select:hover,
+.select[data-popup-open] {
+  background: var(--demo-hover);
+}
+.select:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.sheet-actions.end {
+  justify-content: flex-end;
+}/* Listbox: an always visible list; the focused option is highlighted, the selected ones checked. */
+.listbox-label {
+  font-size: 14px;
+  font-weight: 500;
+  cursor: default;
+}
+.listbox {
+  box-sizing: border-box;
+  width: 220px;
+  max-width: 100%;
+  padding: 5px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  outline: 0;
+}
+.listbox[data-disabled] {
+  opacity: 0.5;
+}
+.listbox-item {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 7px 8px;
+  font-size: 14px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: 0;
+}
+.listbox-item:hover:not([data-disabled]),
+.listbox-item[data-highlighted] {
+  background: var(--demo-hover);
+}
+.listbox-item:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.listbox-item[data-disabled] {
+  color: var(--demo-muted);
+}
+.listbox-item-indicator {
+  grid-column: 1;
+  font-size: 12px;
+}
+.listbox-item-text {
+  grid-column: 2;
+}
+.listbox-virtual .listbox-item {
+  box-sizing: border-box;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 32px;
+  padding-block: 0;
+}/*
+ * Calendar and RangeCalendar. The cell (td) is the focus holder and a 36 by 36 px target
+ * (WCAG 2.5.8 asks for 24); the Day inside draws the state. Every state has a shape of its own,
+ * not only a colour: selected is filled, today has a bar under the number, unavailable is struck
+ * through, an outside-month day is smaller and dimmed, the committed range has a solid band and
+ * the pending preview a dashed one.
+ */
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: max-content;
+  max-width: 100%;
+  color: var(--demo-text);
+  font-size: 14px;
+  user-select: none;
+  -webkit-user-select: none;
+}/* The arrows point the way the months move in right to left. */
+.calendar[dir='rtl'] .calendar-nav {
+  transform: scaleX(-1);
+}/*
+ * Data Table. A plain table: the rows draw a line under each other, the header row a stronger one.
+ * In grid mode the focused cell (or row) takes the ring, drawn inside it so the table's edge does
+ * not clip it.
+ */
+.data-table {
+  box-sizing: border-box;
+  width: 440px;
+  max-width: 100%;
+  border-collapse: collapse;
+  color: var(--demo-text);
+  font-size: 14px;
+}
+.data-table-head {
+  height: 36px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--demo-border-strong);
+  color: var(--demo-muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+.data-table-row {
+  border-bottom: 1px solid var(--demo-border);
+  outline: 0;
+}
+.data-table-row:hover:not([data-disabled]),
+.data-table-row[data-highlighted] {
+  background: var(--demo-hover);
+}
+.data-table-row[data-selected] {
+  background: var(--demo-surface);
+}
+.data-table-row[data-disabled] {
+  color: var(--demo-muted);
+}
+.data-table-cell {
+  height: 40px;
+  padding: 0 10px;
+  font-weight: 400;
+  text-align: left;
+  outline: 0;
+}
+.data-table-row:focus-visible,
+.data-table-cell:focus-visible,
+.data-table-head:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.data-table-number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.data-table-virtual .data-table-head,
+.data-table-virtual .data-table-cell {
+  display: flex;
+  align-items: center;
+  height: 36px;
+}
+.data-table-virtual .data-table-number {
+  justify-content: flex-end;
+}/* Virtualizer: every scroller has a bounded height; rows are measured as they render. */
+.virtualizer-list {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  overscroll-behavior: contain;
+}
+.virtualizer-list:focus-visible,
+.virtualizer-chat:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.virtualizer-row {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--demo-border);
+  font-size: 14px;
+  line-height: 20px;
+}
+.virtualizer-row-meta {
+  color: var(--demo-muted);
+  font-family: var(--demo-mono);
+  font-size: 12px;
+  line-height: 16px;
+}
+.virtualizer-listbox {
+  padding: 0;
+}
+.virtualizer-listbox-scroller {
+  overscroll-behavior: contain;
+}
+.virtualizer-listbox .listbox-item {
+  box-sizing: border-box;
+  height: 32px;
+}
+.virtualizer-table-scroller {
+  box-sizing: border-box;
+  width: 440px;
+  max-width: 100%;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.virtualizer-table {
+  max-width: none;
+  table-layout: fixed;
+}
+.virtualizer-table-head,
+.virtualizer-table-cell {
+  box-sizing: border-box;
+  width: 96px;
+  height: 36px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.virtualizer-table-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--demo-surface);
+}
+.virtualizer-table-cell {
+  transform: translateX(var(--column-offset));
+}
+.virtualizer-chat-log {
+  display: flex;
+  flex-direction: column;
+}
+.virtualizer-chat {
+  box-sizing: border-box;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  overscroll-behavior: contain;
+}
+.virtualizer-message {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: fit-content;
+  max-width: 80%;
+  height: 56px;
+  overflow: hidden;
+  margin: 6px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-hover);
+  font-size: 14px;
+  line-height: 20px;
+}
+.virtualizer-message > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.virtualizer-message[data-author='Grace'] {
+  margin-left: auto;
+  background: transparent;
+}

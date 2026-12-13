@@ -1,6 +1,7 @@
 import { notFound, type Entries, type Load } from 'hamur/app'
 import { frameworks } from '../../../../ui-showcase/src/site'
 import { frameworkOf } from '../../lib/code-blocks'
+import { registryOf } from '../../lib/examples'
 import { loadPage, redirectOf, type PageData } from '../../lib/model'
 import { codeURL, extraEntries, pageOf, pages } from '../../lib/pages'
 import { hasWebExample, webFramework } from '../../lib/web'
@@ -17,6 +18,8 @@ export interface Redirect {
  */
 export type DocsPageData = PageData & {
   ui?: string | null
+  /** The stylesheet of the page's examples, or null. */
+  styles: string | null
   highlighted: Record<string, Record<string, string>>
 }
 
@@ -46,8 +49,9 @@ export const load = (async ({ params, query, fetch }): Promise<DocsPageData | Re
   const file = pageOf(id)?.file ?? null
   const asked = typeof query.framework === 'string' ? query.framework : ''
   const wanted = [frameworkOf(asked, file).id]
-  const [page, ...html] = await Promise.all([
+  const [page, registry, ...html] = await Promise.all([
     loadPage(id),
+    registryOf(id),
     ...wanted.map((framework) =>
       fetch<Record<string, string>>(codeURL(id, framework)).catch(() => undefined),
     ),
@@ -57,5 +61,5 @@ export const load = (async ({ params, query, fetch }): Promise<DocsPageData | Re
   wanted.forEach((framework, i) => {
     if (html[i]) highlighted[framework] = html[i]
   })
-  return { ...page, highlighted }
+  return { ...page, styles: registry?.styles ?? null, highlighted }
 }) satisfies Load

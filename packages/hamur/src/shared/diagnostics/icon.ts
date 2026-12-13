@@ -1,4 +1,7 @@
 import type { DiagnosticRow } from "./row.ts"
+import { HAMUR_E5906 } from "./icon/HAMUR_E5906.ts"
+
+export { HAMUR_E5906 }
 
 export const DIAGNOSTICS = {
   HAMUR_E5901: {
@@ -8,15 +11,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5902: {
     title: "An icon:collections entry is not Iconify JSON",
-    messages: ['icon:collections: collections["<prefix>"] must be Iconify JSON, { prefix, icons }'],
+    message: "icon:collections: collections[{prefix}] must be Iconify JSON, {{ prefix, icons }}",
     cause: "An entry of the `icon:collections` hook is not Iconify JSON.",
     fix: "Pass `{ prefix, icons }`.",
   },
   HAMUR_E5903: {
     title: "appConfig.icon.customize is a function",
-    messages: [
+    message:
       "appConfig.icon.customize is a function, and the app config is sent to the browser as data; pass customize as a prop of Icon",
-    ],
     cause: "`appConfig.icon.customize` is a function. The app config is sent to the browser as data.",
     fix: "Pass `customize` as a prop of `Icon`.",
     retired: true,
@@ -34,7 +36,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5906: {
     title: "A custom icon name is not a valid name",
-    messages: ['icon name "<name>" must match <NAME_PATTERN>'],
+    message: HAMUR_E5906,
     cause: "A custom icon name does not match the allowed pattern.",
     fix: "Rename the file.",
   },
