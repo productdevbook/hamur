@@ -45,19 +45,27 @@ export function collectImageUrls(html: string, baseURL: string): string[] {
   return [...found]
 }
 
-/** The URLs `getSizes` gives for `path`: every width of `widths` up to the source's, and the source's own, in each format `hamur` makes. */
+/** The URLs `getSizes` gives for `path`: every width of `widths` up to the source's, and the source's own, in each format `hamur` makes, with the `hamur` provider's own modifiers. */
 export function sourceUrls(
   path: string,
   entry: ImageSources[string],
-  options: Pick<ResolvedImageOptions, "widths" | "format" | "quality">,
+  options: Pick<ResolvedImageOptions, "widths" | "format" | "quality"> &
+    Partial<Pick<ResolvedImageOptions, "providers">>,
   baseURL: string,
 ): string[] {
   const widths = [...new Set([...options.widths.filter((width) => width <= entry[0]), entry[0]])].sort((a, b) => a - b)
   const extensions = [
     ...new Set(options.format.map((format) => EXTENSIONS[format]).filter((extension) => extension !== undefined)),
   ]
-  const modifiers = (width: number) =>
-    [...(options.quality === undefined ? [] : [`q_${options.quality}`]), `v_${entry[3]}`, `w_${width}`].join(",")
+  const own = options.providers?.hamur?.modifiers ?? {}
+  const quality = own.quality ?? options.quality
+  const fixed = [
+    ...(own.flip === true ? ["flip"] : []),
+    ...(own.flop === true ? ["flop"] : []),
+    ...(quality === undefined ? [] : [`q_${quality}`]),
+    ...(own.rotate === undefined ? [] : [`rot_${own.rotate}`]),
+  ]
+  const modifiers = (width: number) => [...fixed, `v_${entry[3]}`, `w_${width}`].join(",")
   return widths.flatMap((width) =>
     extensions.map(
       (extension) =>

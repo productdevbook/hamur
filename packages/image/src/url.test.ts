@@ -31,9 +31,9 @@ function build(
     baseURL,
     provider: resolved.provider,
     providers: Object.fromEntries(
-      Object.entries(resolved.providers).map(([name, { file, options: own }]) => [
+      Object.entries(resolved.providers).map(([name, { file, options: own, modifiers }]) => [
         name,
-        { ...(file === undefined ? {} : { file }), options: own },
+        { ...(file === undefined ? {} : { file }), options: own, ...(modifiers === undefined ? {} : { modifiers }) },
       ]),
     ),
     presets: resolved.presets,
@@ -200,6 +200,51 @@ test("a source the hamur provider does not transform gives its own URL", () => {
   for (const src of ["/logo.svg", "/anim.webp", "/a.gif", "/a.avif", "/a.heic", "/a.ico", "/a.tiff", "/noextension"])
     expect(url(b, src, { width: 100 })).toBe(src)
   expect(url(build({ domains: ["x.test"] }), "https://x.test/a.svg")).toBe("https://x.test/a.svg")
+})
+
+test("a data or blob URL is its own URL, whatever the provider and the modifiers", () => {
+  const b = build()
+  const data = "data:image/png;base64,iVBORw0KGgo/AAAA"
+  expect(url(b, data, { width: 300, rotate: 90 })).toBe(data)
+  expect(url(b, "blob:https://app.test/0b1c", { width: 300 })).toBe("blob:https://app.test/0b1c")
+  expect(b.api.getSizes(data, { width: 300, sizes: "100vw" })).toEqual({ src: data, width: 300 })
+  expect(b.warnings).toEqual([])
+})
+
+test("a provider's own modifiers start every image of it; a preset's and the call's win key by key", () => {
+  const b = build({
+    providers: { hamur: { modifiers: { quality: 60, flop: true } } },
+    presets: { sharp: { modifiers: { quality: 90 } } },
+  })
+  expect(url(b, "/photos/a.jpg", { width: 64 })).toBe("/_hamur/image/flop,q_60,v_3f9a01c2,w_64/photos/a.jpg.webp")
+  expect(url(b, "/photos/a.jpg", { width: 64 }, { preset: "sharp" })).toBe(
+    "/_hamur/image/flop,q_90,v_3f9a01c2,w_64/photos/a.jpg.webp",
+  )
+  expect(url(b, "/photos/a.jpg", { width: 64, quality: 70, flop: false })).toBe(
+    "/_hamur/image/q_70,v_3f9a01c2,w_64/photos/a.jpg.webp",
+  )
+  expect(url(b, "/photos/a.jpg", { width: 64 }, { provider: "none" })).toBe("/photos/a.jpg")
+})
+
+test("getMeta gives what the build knows of a source: an ImageMeta as given, a file of the source dir, else nothing", () => {
+  const b = build({ alias: { "/cms": "https://cms.example.com" } }, "/app/")
+  const meta: ImageMeta = { src: "/_hamur/hero-abc123.png", width: 300, height: 200, format: "png" }
+  expect(b.api.getMeta(meta)).toBe(meta)
+  expect(b.api.getMeta("/app/photos/a.jpg?v=2")).toEqual({
+    src: "/app/photos/a.jpg?v=2",
+    width: 1200,
+    height: 800,
+    format: "jpeg",
+  })
+  expect(b.api.getMeta("/anim.webp")).toEqual({
+    src: "/anim.webp",
+    width: 100,
+    height: 100,
+    format: "webp",
+    animated: true,
+  })
+  for (const src of ["/missing.jpg", "/cms/a.jpg", "https://cms.example.com/a.jpg", "data:image/png;base64,AAAA"])
+    expect(b.api.getMeta(src)).toBeUndefined()
 })
 
 test("a local source below a reserved segment throws", () => {

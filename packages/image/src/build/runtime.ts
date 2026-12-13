@@ -60,9 +60,9 @@ export function setupRuntime(options: ImageBuildOptions, hamur: HamurContext): v
     baseURL,
     provider: options.provider,
     providers: Object.fromEntries(
-      Object.entries(options.providers).map(([name, { file, options: own }]) => [
+      Object.entries(options.providers).map(([name, { file, options: own, modifiers }]) => [
         name,
-        { ...(file === undefined ? {} : { file }), options: own },
+        { ...(file === undefined ? {} : { file }), options: own, ...(modifiers === undefined ? {} : { modifiers }) },
       ]),
     ),
     presets: options.presets,

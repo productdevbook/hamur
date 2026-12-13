@@ -64,11 +64,41 @@ test("sizes entries become conditions largest first, with a slot per range", () 
 
 test("every sizes error names the string", () => {
   expect(error(() => planSizes("100vw tablet:50vw", SCREENS))).toBe(
-    'image: sizes "100vw tablet:50vw": "tablet" is not a key of image.screens',
+    'image: sizes "100vw tablet:50vw": "tablet" is not a key of image.screens or a number of pixels',
+  )
+  expect(error(() => planSizes("0:50vw", SCREENS))).toBe(
+    'image: sizes "0:50vw": "0" is not a key of image.screens or a number of pixels',
   )
   expect(error(() => planSizes("50%", SCREENS))).toBe('image: sizes "50%": a size is <n>vw, <n>px or <n>')
   expect(error(() => planSizes("md:50vw md:30vw", SCREENS))).toBe('image: sizes "md:50vw md:30vw" names md twice')
   expect(error(() => planSizes("100vw 50vw", SCREENS))).toBe('image: sizes "100vw 50vw" has two sizes without a screen')
+})
+
+test("a breakpoint written as a number of pixels starts its range there, beside the named screens", () => {
+  expect(planSizes("100vw 900:50vw xl:400px", SCREENS)).toEqual({
+    attribute: "(min-width: 1280px) 400px, (min-width: 900px) 50vw, 100vw",
+    slots: [900, 640, 400],
+  })
+  expect(planSizes("100vw 2000:50vw", SCREENS)).toEqual({
+    attribute: "(min-width: 2000px) 50vw, 100vw",
+    slots: [2000, 1000],
+  })
+})
+
+test("a preset's sizes and densities stand in for the call's, and the call's win", () => {
+  const input = { presets: { hero: { modifiers: {}, sizes: "100vw md:50vw", densities: [1] } } }
+  expect(sizes("/other.jpg", { preset: "hero" }, input)).toEqual(
+    sizes("/other.jpg", { sizes: "100vw md:50vw", densities: [1] }),
+  )
+  expect(sizes("/other.jpg", { preset: "hero", sizes: "50vw" }, input)).toEqual(
+    sizes("/other.jpg", { sizes: "50vw", densities: [1] }),
+  )
+  expect(sizes("/other.jpg", { preset: "hero", width: 300 }, input).srcset).toBe(
+    "/_hamur/image/w_768/other.jpg.webp 768w",
+  )
+  expect(sizes("/other.jpg", { preset: "hero", densities: [1, 2] }, input)).toEqual(
+    sizes("/other.jpg", { sizes: "100vw md:50vw" }),
+  )
 })
 
 test("sizes gives w descriptors from every slot and density, rounded, capped and de-duplicated", () => {

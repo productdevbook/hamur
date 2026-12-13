@@ -89,6 +89,48 @@ test("providers and presets resolve against the built-ins and the config", () =>
   })
 })
 
+test("a provider's modifiers, and a preset's sizes and densities, are kept as given", () => {
+  const options = resolveOptions(
+    {
+      screens: { tablet: 900 },
+      providers: { cloudinary: { options: { cloudName: "demo" }, modifiers: { quality: 60, flip: true } } },
+      presets: { hero: { modifiers: { quality: 80 }, sizes: "100vw tablet:50vw 1400:800px", densities: [2, 1] } },
+    },
+    env,
+  )
+  expect(options.providers.cloudinary).toEqual({
+    builtIn: "cloudinary",
+    options: { cloudName: "demo" },
+    modifiers: { quality: 60, flip: true },
+  })
+  expect(options.presets.hero).toEqual({
+    modifiers: { quality: 80 },
+    sizes: "100vw tablet:50vw 1400:800px",
+    densities: [1, 2],
+  })
+})
+
+test("a provider's modifiers and a preset's sizes and densities are checked like their image keys", () => {
+  expect(error({ providers: { hamur: { modifiers: { quality: 0 } } } })).toBe(
+    "image.providers.hamur.modifiers.quality must be an integer from 1 to 100 (got 0)",
+  )
+  expect(error({ providers: { hamur: { modifiers: "q_80" } } })).toBe(
+    'image.providers.hamur.modifiers must be an object (got "q_80")',
+  )
+  expect(error({ presets: { hero: { modifiers: {}, sizes: "100vw tablet:50vw" } } })).toBe(
+    'image.presets.hero.sizes "100vw tablet:50vw": "tablet" is not a key of image.screens or a number of pixels',
+  )
+  expect(error({ presets: { hero: { modifiers: {}, sizes: 100 } } })).toBe(
+    "image.presets.hero.sizes must be a string (got 100)",
+  )
+  expect(error({ presets: { hero: { modifiers: {}, densities: [5] } } })).toBe(
+    "image.presets.hero.densities must be numbers from 1 to 4 (got 5)",
+  )
+  expect(error({ presets: { hero: { modifiers: {}, densities: [] } } })).toBe(
+    "image.presets.hero.densities must list at least one density",
+  )
+})
+
 test("every load error names the key", () => {
   expect(error({ provider: "imgx" })).toBe(
     'image.provider "imgx" is not "auto", "hamur", "none", a built-in provider or a key of image.providers',

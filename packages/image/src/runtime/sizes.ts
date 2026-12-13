@@ -11,10 +11,11 @@ interface Size {
 }
 
 const SIZE = /^(\d+(?:\.\d+)?)(vw|px)?$/
+const PIXELS = /^\d+$/
 
 const text = (size: Size): string => `${size.value}${size.unit}`
 
-/** `[<screen>:]<size>` entries; the attribute lists the conditions largest first and each slot is the widest viewport of its range times its size. */
+/** `[<screen>:]<size>` entries, `<screen>` a key of `screens` or a number of pixels; the attribute lists the conditions largest first and each slot is the widest viewport of its range times its size. */
 export function planSizes(sizes: string, screens: Record<string, number>): SizesPlan {
   const fail = (message: string): never => {
     throw new Error(`image: sizes ${JSON.stringify(sizes)}${message}`)
@@ -32,11 +33,14 @@ export function planSizes(sizes: string, screens: Record<string, number>): Sizes
       base = size
       continue
     }
-    if (!Object.hasOwn(screens, screen)) return fail(`: ${JSON.stringify(screen)} is not a key of image.screens`)
+    if (!Object.hasOwn(screens, screen) && !(PIXELS.test(screen) && Number(screen) > 0))
+      return fail(`: ${JSON.stringify(screen)} is not a key of image.screens or a number of pixels`)
     if (named.has(screen)) return fail(` names ${screen} twice`)
     named.set(screen, size)
   }
-  const ranged = [...named].map(([screen, size]) => ({ min: screens[screen]!, size })).sort((a, b) => a.min - b.min)
+  const ranged = [...named]
+    .map(([screen, size]) => ({ min: Object.hasOwn(screens, screen) ? screens[screen]! : Number(screen), size }))
+    .sort((a, b) => a.min - b.min)
   const ranges: { min: number; size: Size }[] = [{ min: 0, size: base ?? ranged[0]!.size }, ...ranged]
   const widest = Math.max(...Object.values(screens))
   const slots = ranges.map(({ min, size }, i) => {

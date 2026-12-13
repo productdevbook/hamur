@@ -64,11 +64,17 @@ export interface ImageProviderConfig {
   /** A built-in provider name (default: the key) or the path of a custom provider file. */
   provider?: string
   options?: Record<string, unknown>
+  /** The modifiers every image of this provider starts from; a preset's and the call's win key by key. */
+  modifiers?: ImageModifiers
 }
 
 export interface ImagePreset {
   provider?: string
   modifiers: ImageModifiers
+  /** `getSizes`' `sizes` when the call gives none. */
+  sizes?: string
+  /** `getSizes`' `densities` when the call gives none. */
+  densities?: number[]
 }
 
 export interface ImageOptions {
@@ -104,6 +110,7 @@ export interface ResolvedProvider {
   /** The custom provider's file as written in the config. */
   file?: string
   options: Record<string, unknown>
+  modifiers?: ImageModifiers
 }
 
 export interface ResolvedImageOptions {
@@ -140,7 +147,7 @@ export interface ImageRuntimeOptions {
   baseURL: string
   /** Never `auto`: the build wrote the name it resolved to. */
   provider: string
-  providers: Record<string, { file?: string; options: Record<string, unknown> }>
+  providers: Record<string, { file?: string; options: Record<string, unknown>; modifiers?: ImageModifiers }>
   presets: Record<string, ImagePreset>
   screens: Record<string, number>
   densities: number[]

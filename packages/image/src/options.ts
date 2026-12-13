@@ -1,5 +1,6 @@
 import { resolve } from "node:path"
 import { checkDomain } from "./domains.ts"
+import { planSizes } from "./runtime/sizes.ts"
 import type {
   ImageFit,
   ImageFormat,
@@ -128,14 +129,13 @@ function resolveScreens(input: unknown): Record<string, number> {
   return screens
 }
 
-function resolveDensities(input: unknown): number[] {
+function resolveDensities(input: unknown, at = "image.densities"): number[] {
   if (input === undefined) return [...DEFAULT_DENSITIES]
-  if (!Array.isArray(input))
-    return fail(`image.densities must be an array of numbers from 1 to 4 (got ${shown(input)})`)
-  if (!input.length) fail("image.densities must list at least one density")
+  if (!Array.isArray(input)) return fail(`${at} must be an array of numbers from 1 to 4 (got ${shown(input)})`)
+  if (!input.length) fail(`${at} must list at least one density`)
   for (const density of input)
     if (typeof density !== "number" || !(density >= 1 && density <= 4))
-      fail(`image.densities must be numbers from 1 to 4 (got ${shown(density)})`)
+      fail(`${at} must be numbers from 1 to 4 (got ${shown(density)})`)
   return [...new Set(input as number[])].sort((a, b) => a - b)
 }
 
@@ -203,7 +203,9 @@ function resolveProviders(input: unknown, env: ResolveEnvironment): Record<strin
   for (const [key, entry] of Object.entries(input)) {
     const at = `image.providers.${key}`
     if (!isObject(entry)) return fail(`${at} must be an object (got ${shown(entry)})`)
-    onlyKeys(at, entry, ["provider", "options"])
+    onlyKeys(at, entry, ["provider", "options", "modifiers"])
+    const modifiers = entry.modifiers === undefined ? undefined : checkModifiers(`${at}.modifiers`, entry.modifiers)
+    const own = modifiers === undefined ? {} : { modifiers }
     const options = entry.options ?? {}
     if (!isObject(options)) return fail(`${at}.options must be an object (got ${shown(options)})`)
     for (const name of SECRET_OPTIONS) {
@@ -215,9 +217,9 @@ function resolveProviders(input: unknown, env: ResolveEnvironment): Record<strin
     const provider = (named ?? key) as string
     if (named !== undefined && /^\.{0,2}\/|\.[cm]?[jt]s$/.test(named)) {
       if (!env.exists(resolve(env.rootDir, named))) fail(`${at}.provider ${shown(named)} does not exist`)
-      providers[key] = { file: named, options }
+      providers[key] = { file: named, options, ...own }
     } else if (BUILT_IN_PROVIDERS.includes(provider)) {
-      providers[key] = { builtIn: provider, options }
+      providers[key] = { builtIn: provider, options, ...own }
     } else {
       fail(
         named === undefined
@@ -229,14 +231,18 @@ function resolveProviders(input: unknown, env: ResolveEnvironment): Record<strin
   return providers
 }
 
-function resolvePresets(input: unknown, providers: Record<string, ResolvedProvider>): Record<string, ImagePreset> {
+function resolvePresets(
+  input: unknown,
+  providers: Record<string, ResolvedProvider>,
+  screens: Record<string, number>,
+): Record<string, ImagePreset> {
   if (input === undefined) return {}
   if (!isObject(input)) return fail(`image.presets must be an object (got ${shown(input)})`)
   const presets: Record<string, ImagePreset> = {}
   for (const [name, entry] of Object.entries(input)) {
     const at = `image.presets.${name}`
     if (!isObject(entry)) return fail(`${at} must be an object (got ${shown(entry)})`)
-    onlyKeys(at, entry, ["provider", "modifiers"])
+    onlyKeys(at, entry, ["provider", "modifiers", "sizes", "densities"])
     const provider = entry.provider
     if (
       provider !== undefined &&
@@ -245,7 +251,21 @@ function resolvePresets(input: unknown, providers: Record<string, ResolvedProvid
       fail(`${at}.provider ${shown(provider)} is not "hamur", "none", a built-in provider or a key of image.providers`)
     }
     const modifiers = checkModifiers(`${at}.modifiers`, entry.modifiers ?? {})
-    presets[name] = { ...(provider === undefined ? {} : { provider: provider as string }), modifiers }
+    const sizes = entry.sizes
+    if (sizes !== undefined) {
+      if (typeof sizes !== "string") fail(`${at}.sizes must be a string (got ${shown(sizes)})`)
+      try {
+        planSizes(sizes, screens)
+      } catch (error) {
+        fail(`${at}.${(error as Error).message.replace(/^image: /, "")}`)
+      }
+    }
+    presets[name] = {
+      ...(provider === undefined ? {} : { provider: provider as string }),
+      modifiers,
+      ...(sizes === undefined ? {} : { sizes: sizes as string }),
+      ...(entry.densities === undefined ? {} : { densities: resolveDensities(entry.densities, `${at}.densities`) }),
+    }
   }
   return presets
 }
@@ -284,8 +304,8 @@ export function resolveOptions(input: unknown, env: ResolveEnvironment): Resolve
       `image.provider ${shown(provider)} is not "auto", "hamur", "none", a built-in provider or a key of image.providers`,
     )
   }
-  const presets = resolvePresets(image.presets, providers)
   const screens = resolveScreens(image.screens)
+  const presets = resolvePresets(image.presets, providers, screens)
   const densities = resolveDensities(image.densities)
   const widths = resolveWidths(image.widths, screens, densities)
   const format = resolveFormat(image.format)
