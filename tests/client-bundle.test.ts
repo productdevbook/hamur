@@ -28,7 +28,7 @@ test('build.clientBundle "single" writes one client JS file and one CSS file hol
     expect(sheet).toContain(".pattern")
     const html = await Bun.file(join(app.root, ".output/public/index.html")).text()
     expect(html).not.toContain('<script type="importmap"')
-    expect(html).toContain(`<script type="module" src="/_hamur/${js[0]}"></script>`)
+    expect(html).toContain(`<script type="module" src="/_hamur/${js[0]}" fetchpriority="low"></script>`)
     expect(html).toContain(`href="/_hamur/${css[0]}"`)
     expect(html).not.toContain("data-hamur-css")
   } finally {

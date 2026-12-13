@@ -31,7 +31,7 @@ test("the document carries the payload and the client entry", async () => {
   const html = await fixture.html("/about")
   expect(html).toContain('<div id="__hamur"><main>')
   expect(html).toContain('id="__hamur_payload"')
-  expect(html).toMatch(/<script type="module" src="\/_hamur\/[0-9a-f]{16}\.js"><\/script>/)
+  expect(html).toMatch(/<script type="module" src="\/_hamur\/[0-9a-f]{16}\.js" fetchpriority="low"><\/script>/)
 })
 
 test("the build lives in a temp dir, not in the fixture", async () => {
