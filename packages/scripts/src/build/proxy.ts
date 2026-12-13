@@ -56,12 +56,9 @@ export function proxiedEntries(
     if (!entry?.proxy) continue
     const { vendor, upstream } = entry.proxy
     if (!/^[a-z0-9][a-z0-9-]*$/.test(vendor))
-      throw new DiagnosticError(
-        "HAMUR_E6307",
-        `scripts: ${name}.proxy.vendor ${JSON.stringify(vendor)} must match /^[a-z0-9][a-z0-9-]*$/`,
-      )
+      throw new DiagnosticError("HAMUR_E6307", diagnostic("HAMUR_E6307", { name, vendor: JSON.stringify(vendor) }))
     if (!upstream.length || !upstream.every((origin) => URL.canParse(origin) && new URL(origin).protocol === "https:"))
-      throw new DiagnosticError("HAMUR_E6307", `scripts: ${name}.proxy.upstream must be a list of https URLs`)
+      throw new DiagnosticError("HAMUR_E6313", diagnostic("HAMUR_E6313", { name }))
     const other = vendors.get(vendor)
     if (other !== undefined)
       throw new DiagnosticError("HAMUR_E6308", diagnostic("HAMUR_E6308", { other, name, vendor }))

@@ -8,7 +8,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6202: {
     title: "A pwa icon source file does not exist",
-    messages: ["<at> does not exist"],
+    message: "{at} does not exist or is not a file",
     cause: "The source file of a pwa icon does not exist.",
     fix: "Fix the path.",
   },

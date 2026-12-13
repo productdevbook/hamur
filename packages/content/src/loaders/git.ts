@@ -144,11 +144,7 @@ async function unpack(
       : bytes.byteLength > maxUnpacked
         ? undefined
         : bytes
-    if (!tar)
-      throw new ContentError(
-        "HAMUR_E5362",
-        `content: cannot read the archive of ${shown} (larger than ${maxUnpacked} bytes unpacked)`,
-      )
+    if (!tar) throw new ContentError("HAMUR_E5362", diagnostic("HAMUR_E5362", { shown, maxUnpacked }))
     files = await new Bun.Archive(tar).files()
     version = new Bun.CryptoHasher("sha256").update(tar).digest("hex")
   } catch (error) {
@@ -163,11 +159,7 @@ async function unpack(
     if (unsafe(name)) throw new ContentError("HAMUR_E5364", diagnostic("HAMUR_E5364", { shown, name }))
     total += file.size
   }
-  if (total > maxUnpacked)
-    throw new ContentError(
-      "HAMUR_E5362",
-      `content: cannot read the archive of ${shown} (larger than ${maxUnpacked} bytes unpacked)`,
-    )
+  if (total > maxUnpacked) throw new ContentError("HAMUR_E5362", diagnostic("HAMUR_E5362", { shown, maxUnpacked }))
   const dir = join(base, version)
   if (!(await isDirectory(dir))) {
     const temp = join(base, `${version}.${random()}.tmp`)
@@ -255,10 +247,6 @@ export async function fetchRepository(
     if (error instanceof ContentError) throw error
     return fallback(error instanceof Error ? error.message : String(error))
   }
-  if (!bytes)
-    throw new ContentError(
-      "HAMUR_E5362",
-      `content: cannot fetch ${shown} (the archive is larger than ${maxBytes} bytes)`,
-    )
+  if (!bytes) throw new ContentError("HAMUR_E5373", diagnostic("HAMUR_E5373", { shown, maxBytes }))
   return unpack(bytes, base, shown, maxUnpackedBytes)
 }

@@ -297,7 +297,11 @@ export async function loadPreset(spec: string, rootDir: string): Promise<string>
   try {
     mod = await import(pathToFileURL(file).href)
   } catch (error) {
-    if (isPresetError(error)) throw new ConfigError("HAMUR_E2001", `Preset ${JSON.stringify(spec)} ${error.problem}`)
+    if (isPresetError(error))
+      throw new ConfigError(
+        "HAMUR_E2001",
+        diagnostic("HAMUR_E2001", { label: ` ${JSON.stringify(spec)}`, problem: error.problem }),
+      )
     throw new ConfigError(
       "HAMUR_E2002",
       diagnostic("HAMUR_E2002", {
@@ -307,7 +311,8 @@ export async function loadPreset(spec: string, rootDir: string): Promise<string>
     )
   }
   const problem = presetProblem(mod.default)
-  if (problem) throw new ConfigError("HAMUR_E2001", `Preset ${JSON.stringify(spec)} ${problem}`)
+  if (problem)
+    throw new ConfigError("HAMUR_E2001", diagnostic("HAMUR_E2001", { label: ` ${JSON.stringify(spec)}`, problem }))
   const preset = definePreset(mod.default as PresetInput)
   if (isBuiltIn(preset.name))
     throw new ConfigError(

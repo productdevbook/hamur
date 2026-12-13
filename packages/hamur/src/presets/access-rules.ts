@@ -78,7 +78,7 @@ export async function checkPlatformServed(hamur: HamurContext, platform: string)
           `Route rule ${JSON.stringify(found.pattern)} ${found.key} does not protect ${file}, which the ${platform} platform serves itself; drop prerender for these paths`,
         ]
   })
-  const warned = new Map<string, string>()
+  const warned = new Map<string, { pattern: string; key: string }>()
   for (const file of await scanPublicFiles(join(hamur.options.outputDir, "public"))) {
     const path = file.split("/").map(encodeURIComponent).join("/")
     const found = ruleOf(path)
@@ -87,13 +87,11 @@ export async function checkPlatformServed(hamur: HamurContext, platform: string)
       problems.push(
         `Route rule ${JSON.stringify(found.pattern)} ${found.key} does not protect ${path}, which the ${platform} platform serves itself; serve the file from a server route instead`,
       )
-    else warned.set(`${found.pattern} ${found.key}`, `Route rule ${JSON.stringify(found.pattern)} ${found.key}`)
+    else warned.set(`${found.pattern} ${found.key}`, { pattern: JSON.stringify(found.pattern), key: found.key })
   }
   if (problems.length) throw new Error(problems.join("\n"))
-  for (const rule of warned.values())
-    buildLogger("hamur").warn(
-      diagnostic("HAMUR_W2045", `${rule} does not protect files the ${platform} platform serves itself`),
-    )
+  for (const { pattern, key } of warned.values())
+    buildLogger("hamur").warn(diagnostic("HAMUR_W2045", diagnostic("HAMUR_W2045", { pattern, key, platform })))
 }
 
 const rateLimitPatterns = (hamur: HamurContext): string[] =>
@@ -114,7 +112,7 @@ export function functionRuleIgnored(hamur: HamurContext, preset: string): void {
   const keys = new Set(everyRouteRule(hamur.routeRules).flatMap(([pattern, rule]) => (rule.function ? [pattern] : [])))
   for (const pattern of keys)
     buildLogger("hamur").warn(
-      diagnostic("HAMUR_W2047", `Route rule ${JSON.stringify(pattern)} function is ignored on the ${preset} preset`),
+      diagnostic("HAMUR_W2047", diagnostic("HAMUR_W2047", { pattern: JSON.stringify(pattern), preset, detail: "" })),
     )
 }
 

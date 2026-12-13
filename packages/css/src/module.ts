@@ -15,7 +15,7 @@ import { createPostcss } from "./postcss.ts"
 import { createSass, type SassCompiler } from "./sass.ts"
 import { createStylus, type StylusCompiler } from "./stylus.ts"
 import type { CssCompilers } from "./types.ts"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 
 const COMPILERS = ["sass", "less", "stylus", "postcss"]
 const LANGUAGES = ["sass", "less", "stylus"] as const
@@ -34,10 +34,7 @@ export function checkOptions(options: CssCompilers): CssCompilers {
     const given = input[name]
     if (given === undefined) continue
     if (!isObject(given))
-      throw new DiagnosticError(
-        "HAMUR_E5402",
-        `cssCompilers.${name} must be { additionalData?, loadPaths? } (got ${shown(given)})`,
-      )
+      throw new DiagnosticError("HAMUR_E5402", diagnostic("HAMUR_E5402", { name, shown: shown(given) }))
     const { additionalData, loadPaths } = given
     if (additionalData !== undefined && typeof additionalData !== "string" && typeof additionalData !== "function") {
       throw new DiagnosticError("HAMUR_E5403", diagnostic("HAMUR_E5403", { name, shown: shown(additionalData) }))
@@ -48,10 +45,7 @@ export function checkOptions(options: CssCompilers): CssCompilers {
   }
   const { postcss } = input
   if (postcss !== undefined && typeof postcss !== "boolean" && !isObject(postcss))
-    throw new DiagnosticError(
-      "HAMUR_E5405",
-      `cssCompilers.postcss must be a boolean or { config?, plugins? } (got ${shown(postcss)})`,
-    )
+    throw new DiagnosticError("HAMUR_E5405", diagnostic("HAMUR_E5405", { shown: shown(postcss) }))
   if (isObject(postcss)) {
     if (postcss.config !== undefined && typeof postcss.config !== "string")
       throw new DiagnosticError("HAMUR_E5406", diagnostic("HAMUR_E5406", { shown: shown(postcss.config) }))

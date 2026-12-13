@@ -236,7 +236,7 @@ async function finishEntry(
     if (!isObject(result))
       throw new ContentError(
         "HAMUR_E5348",
-        `${shown}: transformer "${transformer.name}" must return an object from transform`,
+        diagnostic("HAMUR_E5348", { shown, transformer: transformer.name, hook: "transform" }),
       )
     entry = result as ContentEntry
   }
@@ -305,7 +305,7 @@ export async function collectionEntries(
     meta: { get: (key) => meta.get(key), set: (key, value) => void meta.set(key, value) },
     async parseData({ id, data, file }) {
       const shown = shownOf(ctx, loader.name, id, file)
-      if (!isObject(data)) throw new ContentError("HAMUR_E5350", `${at(shown, "")}a data entry is an object`)
+      if (!isObject(data)) throw new ContentError("HAMUR_E5350", diagnostic("HAMUR_E5350", { place: shown }))
       checkReserved(data, shown, "data")
       const images = entryImages(file, ctx.images)
       const output = await validate(collection.schema, data, shown, undefined, images)

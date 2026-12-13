@@ -28,7 +28,7 @@ describe("the session mount is checked at the first call", () => {
     const error = await failure(consumeAuthToken(event("/verify"), "x", "verify-email"))
     expect((error as Error).message).toBe(
       diagnostic(
-        "HAMUR_E5103",
+        "HAMUR_E5122",
         "@hamur/auth: consumeAuthToken needs the session storage mount for single-use tokens; set storage.session",
       ),
     )

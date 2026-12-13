@@ -83,7 +83,7 @@ export function checkBuild(
     if (!sendEmailBindings.includes(transport.binding))
       throw new DiagnosticError(
         "HAMUR_E6709",
-        `mail.transport.binding ${JSON.stringify(transport.binding)} is not a send_email binding of the app's wrangler config; add send_email: [{ name: ${JSON.stringify(transport.binding)} }]`,
+        diagnostic("HAMUR_E6709", { binding: JSON.stringify(transport.binding) }),
       )
   }
   if (WORKERS.has(preset)) {

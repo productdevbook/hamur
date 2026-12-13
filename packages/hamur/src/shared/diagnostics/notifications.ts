@@ -1,4 +1,7 @@
 import type { DiagnosticRow } from "./row.ts"
+import { HAMUR_E6804 } from "./notifications/HAMUR_E6804.ts"
+
+export { HAMUR_E6804 }
 
 export const DIAGNOSTICS = {
   HAMUR_E6801: {
@@ -8,7 +11,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6802: {
     title: "A notification file without defineNotification",
-    messages: ["<file> must default-export defineNotification({ ... })"],
+    message: "{file} must default-export defineNotification({{ ... }})",
     cause: "A file of `server/notifications/` does not export a notification as its default export.",
     fix: "Export `defineNotification({ ... })` as the default, or start the file's name with `_` if it is a helper.",
   },
@@ -20,7 +23,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6804: {
     title: "A mail channel without @hamur/mail",
-    messages: ["<file>: the mail channel needs @hamur/mail in modules"],
+    message: HAMUR_E6804,
     cause: "The notification has a `mail` channel and the app has no `@hamur/mail` to send it.",
     fix: "Add `@hamur/mail` to `modules`, or remove the `mail` channel.",
   },
@@ -33,10 +36,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6806: {
     title: "A broadcast channel on a preset that does not publish",
-    messages: [
-      "<file>: the broadcast channel needs a preset that publishes (bun, node, cloudflare)",
-      '<file>: the broadcast channel needs cloudflare.websocket: "durable"',
-    ],
+    message: "{file}: the broadcast channel needs {need}",
     cause:
       'The notification has a `broadcast` channel and the preset has no publish and subscribe, as `cloudflare` with `cloudflare.websocket: "worker"` has none.',
     fix: 'Build for `bun`, `node` or `cloudflare` with `"durable"` sockets, or remove the `broadcast` channel.',
@@ -57,7 +57,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6809: {
     title: "The notifications table lacks a column",
-    messages: ['@hamur/notifications: table "notifications" has no column "<column>"'],
+    message: "@hamur/notifications: {problem}",
     cause: "A notification has a `database` channel, and the migrations create its table without a column it needs.",
     fix: "Add a migration that gives the table the column, as the `@hamur/notifications` reference lists it.",
   },

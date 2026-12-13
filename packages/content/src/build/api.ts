@@ -18,14 +18,17 @@ export function resolveApi(
   if (!isRecord(value))
     throw new DiagnosticError(
       "HAMUR_E5335",
-      `content.api must be { rest?: boolean, graphql?: boolean } (got ${shown(value)})`,
+      diagnostic("HAMUR_E5335", { field: "", shape: "{ rest?: boolean, graphql?: boolean }", shown: shown(value) }),
     )
   for (const key of Object.keys(value))
     if (key !== "rest" && key !== "graphql")
-      throw new DiagnosticError("HAMUR_E5335", `content.api has no key ${shown(key)}; it takes rest and graphql`)
+      throw new DiagnosticError("HAMUR_E5371", diagnostic("HAMUR_E5371", { key: shown(key) }))
   for (const key of ["rest", "graphql"])
     if (value[key] !== undefined && typeof value[key] !== "boolean")
-      throw new DiagnosticError("HAMUR_E5335", `content.api.${key} must be a boolean (got ${shown(value[key])})`)
+      throw new DiagnosticError(
+        "HAMUR_E5335",
+        diagnostic("HAMUR_E5335", { field: `.${key}`, shape: "a boolean", shown: shown(value[key]) }),
+      )
   const rest = value.rest === true
   const graphql = value.graphql === true
   if (rest && preset === "static") throw new DiagnosticError("HAMUR_E5336", diagnostic("HAMUR_E5336", {}))

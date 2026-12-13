@@ -1,4 +1,5 @@
 import type { DiagnosticRow } from "./row.ts"
+import { HAMUR_E2004 } from "./server/HAMUR_E2004.ts"
 import { HAMUR_W2005 } from "./server/HAMUR_W2005.ts"
 import { HAMUR_W2007 } from "./server/HAMUR_W2007.ts"
 import { HAMUR_W2008 } from "./server/HAMUR_W2008.ts"
@@ -77,6 +78,7 @@ import { HAMUR_E2128 } from "./server/HAMUR_E2128.ts"
 import { HAMUR_E2129 } from "./server/HAMUR_E2129.ts"
 
 export {
+  HAMUR_E2004,
   HAMUR_W2005,
   HAMUR_W2007,
   HAMUR_W2008,
@@ -158,7 +160,7 @@ export {
 export const DIAGNOSTICS = {
   HAMUR_E2001: {
     title: "A preset breaks the preset contract",
-    messages: ['Preset "<name>" <the problem found>'],
+    message: "Preset{label} {problem}",
     cause:
       "A preset (`definePreset`, or a preset module named in `preset`) lacks a field the preset contract needs, or a field has the wrong type. The message names the problem, for example that it has no entry.",
     fix: "Fix the preset as the message says.",
@@ -178,7 +180,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E2004: {
     title: "Environment variables fail app/env.ts validation",
-    messages: ["Invalid environment variables:\n<one line for each variable: its name and what is wrong>"],
+    message: HAMUR_E2004,
     cause:
       "An environment variable is missing or invalid against the schema of `app/env.ts`, at the start of the server, in the build or while it prerenders. Each line names a variable and the reason.",
     fix: "Set or fix the variables the message lists.",
@@ -191,7 +193,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2006: {
     title: "A runtimeConfig value names an environment variable that is not set",
-    messages: ["<path> uses ${<name>}, which is not set"],
+    message: "{path} uses ${{{name}}}, which is not set",
     cause: "A `runtimeConfig` value uses `${NAME}`, and the environment variable `NAME` is not set.",
     fix: "Set the variable, or remove the reference.",
     retired: true,
@@ -439,7 +441,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2045: {
     title: "A route rule does not protect files the platform serves itself",
-    messages: ['Route rule "<pattern>" <key> does not protect files the <platform> platform serves itself'],
+    message: "Route rule {pattern} {key} does not protect files the {platform} platform serves itself",
     cause: "A route rule with `basicAuth` or `ipRestriction` does not protect the files the platform serves itself.",
     fix: "Serve the files through the app, or protect them on the platform.",
   },
@@ -451,7 +453,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2047: {
     title: "A route rule's function is ignored on the preset",
-    messages: ['Route rule "<pattern>" function is ignored on the <preset> preset'],
+    message: "Route rule {pattern} function is ignored on the {preset} preset{detail}",
     cause: "A route rule sets `function` and the preset does not read it.",
     fix: "Remove it, or use a preset that reads it.",
   },
@@ -485,7 +487,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2052: {
     title: "websocket options are ignored on the cloudflare preset",
-    messages: ["websocket <set> of <path> (<label>) <set> ignored on the cloudflare preset: workerd decides <set>"],
+    message: "websocket {options} of {path} ({label}) {are} ignored on the cloudflare preset: workerd decides {them}",
     cause: "Options of `websocket` are ignored on the `cloudflare` preset, where workerd decides them.",
     fix: "Remove the options.",
   },
@@ -536,10 +538,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2060: {
     title: "The cloudflare preset replaces assets keys of the app's wrangler config",
-    messages: [
-      'assets.not_found_handling "<handling>" is replaced by "none": Hamur answers a miss itself',
-      'assets.base_path "<path>" is left out: the public files are already below app.baseURL "<base>"',
-    ],
+    message: "assets.{key} {value} {outcome}",
     cause:
       "The app's wrangler config sets an `assets` key that the `cloudflare` preset replaces, for example `assets.not_found_handling`. Hamur answers a miss itself.",
     fix: "Remove the key from the wrangler config.",
@@ -627,18 +626,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2075: {
     title: "Azure Static Web Apps runs the API on Node 22",
-    messages: [
+    message:
       "Azure Static Web Apps runs the API on Node 22, below Hamur's Node 24; the build targets Node 22 APIs only",
-    ],
     cause: "Azure Static Web Apps runs the API on Node 22, below Hamur's Node 24.",
     fix: "Use Node 22 APIs only.",
   },
   HAMUR_W2076: {
     title: "tasks.queue is set on a preset that does not read it",
-    messages: [
-      "tasks.queue is used on the cloudflare and vercel presets only",
-      "tasks.queue.binding is read on the cloudflare preset only",
-    ],
+    message: "{option} is {verb} on the {presets} only",
     cause:
       "`tasks.queue` is set on a preset that does not read it. Only `cloudflare` and `vercel` do, and `binding` is read on `cloudflare` only.",
     fix: "Use one of those presets, or remove the option.",
@@ -665,11 +660,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2080: {
     title: "A server or node option is set on a preset that does not read it",
-    messages: [
-      "server.<key> is read by the bun and node presets only",
-      "server.http2 is read by the bun preset only",
-      "node.cluster is read by the node preset only",
-    ],
+    message: "{option} is read by the {presets} only",
     cause:
       "Options such as `server.port`, `server.http3` and `node.cluster` configure the server that the `bun` and `node` presets start; other presets run on a platform that starts its own.",
     fix: "Use the preset that reads it (`bun` or `node`), or remove the option.",
@@ -952,21 +943,15 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2123: {
     title: "The server's source maps are larger than Cloudflare takes",
-    messages: [
-      'The server source maps are <size>, over the <limit> Cloudflare takes (<source>); wrangler.json sets upload_source_maps to false so the deploy is not refused. The maps hold the sources of your files: set build.sourcemap.serverSources to false (the default) to write them without, set build.sourcemap.server to "none" to stop writing them, or set upload_source_maps in your wrangler config to decide yourself',
-      'The server source maps are <size>, over the <limit> Cloudflare takes (<source>); wrangler.json sets upload_source_maps to false so the deploy is not refused. The maps hold the sources of your files, which the string form of build.sourcemap writes: use the object form, { server: "linked" }, to write them without, or { server: "none" } to stop writing them, or set upload_source_maps in your wrangler config to decide yourself',
-      'The server source maps are <size>, over the <limit> Cloudflare takes (<source>); wrangler.json sets upload_source_maps to false so the deploy is not refused. Set build.sourcemap.server to "none" to stop writing them, or set upload_source_maps in your wrangler config to decide yourself',
-    ],
+    message:
+      "The server source maps are {size} Cloudflare takes ({source}); wrangler.json sets upload_source_maps to false so the deploy is not refused. {advice}",
     cause:
       "Wrangler uploads the source maps of the Worker beside it, and Cloudflare refuses a version whose maps are over 60 MiB encoded or 15 MiB gzipped. The server build wrote maps past that, so the cloudflare preset writes `upload_source_maps: false` into `.output/wrangler.json`; the Worker deploys and an uncaught exception names the bundle instead of the source. Maps written with `build.sourcemap.serverSources` set to `true` hold the full text of every source file, about three quarters of their size.",
     fix: 'Set `build.sourcemap.serverSources` to `false` (the default) to write the maps without the sources, set `build.sourcemap.server` to `"none"`, make the server bundle smaller, or set `upload_source_maps` in your own wrangler config, which the build keeps as written.',
   },
   HAMUR_W2124: {
     title: "Server source maps are asked for on a preset that deploys none",
-    messages: [
-      "<setting> is <value>, but the <preset> preset deploys no server source maps; none are written",
-      'build.sourcemap.server is "linked", but the Edge Function of a routeRules function: { runtime: "edge" } rule deploys no server source maps; none are written',
-    ],
+    message: "{setting} is {value}, but {deployer} deploys no server source maps; none are written",
     cause:
       "`build.sourcemap.server` (or `serverSources`, or a `build.sourcemap` string) asks for server source maps, and the preset's deployed output cannot hold them: its copy of the server leaves them out, or it deploys no server. The build writes none.",
     fix: 'Remove `build.sourcemap.server` for this preset, or set it to `"none"`. To publish the client maps alone, set `build.sourcemap` to `{ client: "linked" }`.',

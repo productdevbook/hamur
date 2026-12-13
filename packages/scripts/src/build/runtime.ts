@@ -72,10 +72,7 @@ export function setupRuntime(
     await hamur.hooks.callHook("scripts:registry", entries)
     for (const [name, entry] of Object.entries(entries)) {
       if (!isEntry(entry))
-        throw new DiagnosticError(
-          "HAMUR_E6309",
-          `scripts:registry: entries[${JSON.stringify(name)}] must be a registry entry { name, schema, script, use, trigger, hosts }`,
-        )
+        throw new DiagnosticError("HAMUR_E6309", diagnostic("HAMUR_E6309", { name: JSON.stringify(name) }))
     }
     checkRegistry(options.registry, entries, Object.keys(options.registry), options.globals)
     for (const name of names) {

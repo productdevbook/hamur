@@ -72,15 +72,13 @@ export function flattenMessages(value: unknown, file: string): Record<string, st
     for (const [name, child] of Object.entries(node)) {
       const key = prefix + name
       if (name === "")
-        throw new DiagnosticError("HAMUR_E5809", `key ${JSON.stringify(key)} must not be empty or contain "."`, {
+        throw new DiagnosticError("HAMUR_E5809", diagnostic("HAMUR_E5809", { key: JSON.stringify(key) }), {
           at: file,
         })
       if (name.includes("."))
-        throw new DiagnosticError(
-          "HAMUR_E5809",
-          `key ${JSON.stringify(key)} contains "."; "." nests keys ({ "a": { "b": … } } is "a.b"), so use a key without it and put the text in the value: "Type to search": "Type to search..."`,
-          { at: file },
-        )
+        throw new DiagnosticError("HAMUR_E5835", diagnostic("HAMUR_E5835", { key: JSON.stringify(key) }), {
+          at: file,
+        })
       if (typeof child === "string") out[key] = child
       else if (child !== null && typeof child === "object" && !Array.isArray(child))
         walk(child as Record<string, unknown>, `${key}.`)

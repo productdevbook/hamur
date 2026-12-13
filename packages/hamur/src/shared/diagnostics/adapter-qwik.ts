@@ -25,7 +25,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E4703: {
     title: "The Qwik optimizer reports errors in a file",
-    messages: ["<file>:<line>:<column>: <message>"],
+    message: "The Qwik optimizer reports errors:\n{errors}",
     cause: "The Qwik optimizer found an error in a component file, as a value a `$` function cannot capture.",
     fix: "Fix each error the message lists.",
   },

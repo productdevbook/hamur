@@ -37,14 +37,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E4605: {
     title: "The Angular compiler reports problems in the app's components",
-    messages: ["<file>(<line>,<column>): error <code>: <text>"],
+    message: "The Angular compiler reports problems:\n{problems}",
     cause:
       "The Angular compiler found an error in a component, a template or a program file, and the message lists each problem with its file and line.",
     fix: "Fix each problem the message lists.",
   },
   HAMUR_E4606: {
     title: "A tsconfig file cannot be read",
-    messages: ["<file>: <text>"],
+    message: "{file}: the tsconfig cannot be read: {text}",
     cause: "A `tsconfig.json` the Angular compiler reads has a syntax error or an unreadable `extends`.",
     fix: "Fix the file the message names.",
   },

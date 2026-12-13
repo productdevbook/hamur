@@ -63,6 +63,7 @@ import {
   type PrerenderServer,
 } from "./prerender-server.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { HAMUR_E2004 } from "../shared/diagnostics/server/HAMUR_E2004.ts"
 
 export const ORIGIN = "http://localhost"
 const HREF = /<a\b[^>]*?\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi
@@ -431,10 +432,10 @@ function omittedRoutes(html: string, appId: string): string[] {
 /** The prerender starts the built server in this process, so `app/env.ts` is validated with the build's env. */
 function envFailure(error: unknown): never {
   if (error instanceof Error && error.name === "EnvError")
-    throw new ConfigError(
-      "HAMUR_E2004",
-      `Prerendering runs the server with the build's environment.\n${(error as EnvError).text}`,
-    )
+    throw new ConfigError(HAMUR_E2004, {
+      intro: "Prerendering runs the server with the build's environment.\n",
+      lines: (error as EnvError).lines,
+    })
   throw error
 }
 

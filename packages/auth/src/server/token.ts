@@ -50,12 +50,12 @@ let singleUseChecked = false
 /** At the first call the `session` mount must give an atomic increment. */
 async function checkSingleUse(): Promise<void> {
   if (singleUseChecked) return
-  const problem = singleUseProblem(await storageMountDriver("session"), {
+  const problem = singleUseProblem(DiagnosticError, await storageMountDriver("session"), {
     name: "consumeAuthToken",
     preset: singleUse.preset,
     dev: Boolean(import.meta.dev),
   })
-  if (problem) throw new DiagnosticError("HAMUR_E5103", problem)
+  if (problem) throw problem
   singleUseChecked = true
 }
 

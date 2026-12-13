@@ -17,7 +17,10 @@ export function file(path: string): ContentLoader {
       const dot = absolute.lastIndexOf(".")
       const extension = absolute.slice(dot + 1)
       if (!(DATA_FORMATS as readonly string[]).includes(extension))
-        throw new ContentError("HAMUR_E5355", `${shown}: .${extension} is not a data file (${DATA_FORMATS.join(", ")})`)
+        throw new ContentError(
+          "HAMUR_E5355",
+          diagnostic("HAMUR_E5355", { shown, extension, kind: "a data file", formats: DATA_FORMATS.join(", ") }),
+        )
       const source = Bun.file(absolute)
       if (!(await source.exists())) throw new ContentError("HAMUR_E5358", diagnostic("HAMUR_E5358", { shown }))
       const value = parseDataText(
@@ -32,12 +35,13 @@ export function file(path: string): ContentLoader {
         ctx.csv,
       )
       if (value === null || typeof value !== "object")
-        throw new ContentError("HAMUR_E5357", `${shown}: expected an array or an object of entries`)
+        throw new ContentError("HAMUR_E5372", diagnostic("HAMUR_E5372", { shown }))
       const items: Array<[string, unknown]> = Array.isArray(value)
         ? value.map((item, index) => [isObject(item) && typeof item.id === "string" ? item.id : String(index), item])
         : Object.entries(value)
       for (const [id, item] of items) {
-        if (!isObject(item)) throw new ContentError("HAMUR_E5350", `${shown}: ${id}: a data entry is an object`)
+        if (!isObject(item))
+          throw new ContentError("HAMUR_E5350", diagnostic("HAMUR_E5350", { place: `${shown}: ${id}` }))
         const data = Array.isArray(value)
           ? Object.fromEntries(Object.entries(item).filter(([key]) => key !== "id"))
           : item

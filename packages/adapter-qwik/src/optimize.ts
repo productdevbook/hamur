@@ -357,7 +357,11 @@ export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
         ...options,
       })
       const errors = output.diagnostics.filter((diagnostic) => diagnostic.category !== "warning")
-      if (errors.length) throw new DiagnosticError("HAMUR_E4703", errors.map(diagnosticLine).join("\n"))
+      if (errors.length)
+        throw new DiagnosticError(
+          "HAMUR_E4703",
+          diagnostic("HAMUR_E4703", { errors: errors.map(diagnosticLine).join("\n") }),
+        )
       for (const warning of output.diagnostics.filter((diagnostic) => diagnostic.category === "warning"))
         useLogger("qwik").warn(diagnosticLine(warning))
       const parent = output.modules.find((module) => module.segment === null)
