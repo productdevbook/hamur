@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { DiagnosticError, addTemplate, createResolver, type HamurContext } from "hamur/kit"
+import { DiagnosticError, addTemplate, diagnostic, createResolver, type HamurContext } from "hamur/kit"
 import { DEFAULT_FS, DEFAULT_R2, DRIVERS, type ResolvedBlobOptions } from "../options.ts"
 import type { ResolvedBlobDriver } from "../types.ts"
 
@@ -67,10 +67,7 @@ async function writeR2Bucket(hamur: HamurContext, binding: string): Promise<void
   if (!id || wrangler.r2_buckets?.some((bucket) => bucket.binding === binding)) return
   const taken = bindingKey(wrangler as Record<string, unknown>, binding)
   if (taken)
-    throw new DiagnosticError(
-      "HAMUR_E5202",
-      `blob.binding ${JSON.stringify(binding)} is already the ${taken} binding of the app's wrangler config; set blob.binding to another name`,
-    )
+    throw new DiagnosticError("HAMUR_E5202", diagnostic("HAMUR_E5202", { binding: JSON.stringify(binding), taken }))
   ;(wrangler.r2_buckets ??= []).push({ binding, bucket_name: id })
   await writeFile(file, `${JSON.stringify(wrangler, null, 2)}\n`)
 }
@@ -99,34 +96,23 @@ export function setupBlob(options: ResolvedBlobOptions, hamur: HamurContext): vo
   })
 
   hamur.hooks.hook("build:before", async () => {
-    if (!main)
-      throw new DiagnosticError(
-        "HAMUR_E5203",
-        `@hamur/blob needs blob.driver on the ${preset} preset: its file system does not keep files; use "s3"`,
-      )
+    if (!main) throw new DiagnosticError("HAMUR_E5203", diagnostic("HAMUR_E5203", { preset }))
     if (dev) {
-      if (main.driver === "cloudflare-r2")
-        throw new DiagnosticError(
-          "HAMUR_E5204",
-          '@hamur/blob: the "cloudflare-r2" driver cannot run under hamur dev (it runs on: cloudflare); set blob.dev',
-        )
+      if (main.driver === "cloudflare-r2") throw new DiagnosticError("HAMUR_E5204", diagnostic("HAMUR_E5204", {}))
       return
     }
     const { presets } = DRIVERS[main.driver]
     if (!presets.includes(preset))
       throw new DiagnosticError(
         "HAMUR_E5205",
-        `@hamur/blob: the "${main.driver}" driver cannot run on the "${preset}" preset (it runs on: ${presets.join(", ")})`,
+        diagnostic("HAMUR_E5205", { driver: main.driver, preset, presets: presets.join(", ") }),
       )
     if (
       main.driver === "cloudflare-r2" &&
       !(await declaredR2Bindings(hamur.options.rootDir, hamur.options.cloudflare.env)).includes(main.binding) &&
       !cloudflareId(hamur, main.binding)
     ) {
-      throw new DiagnosticError(
-        "HAMUR_E5206",
-        `blob uses the cloudflare-r2 binding "${main.binding}", which the app's wrangler config does not declare; add an r2_buckets entry with binding "${main.binding}"`,
-      )
+      throw new DiagnosticError("HAMUR_E5206", diagnostic("HAMUR_E5206", { binding: main.binding }))
     }
   })
 

@@ -269,11 +269,11 @@ export function resolveMaintenance(value: boolean | { storage?: string } | undef
 export function createDefaults(dev: boolean): HamurConfig {
   const topLevel = sectionDefaults(TOP_LEVEL_CONFIG)
   return {
-    ssr: true,
+    ssr: topLevel.ssr,
     dev,
-    ignore: [],
-    ignorePrefix: "_",
-    agentRules: true,
+    ignore: topLevel.ignore,
+    ignorePrefix: topLevel.ignorePrefix,
+    agentRules: topLevel.agentRules,
     dir: sectionDefaults(DIR_CONFIG),
     app: sectionDefaults(APP_CONFIG),
     runtimeConfig: { public: {} },
@@ -301,13 +301,13 @@ export function createDefaults(dev: boolean): HamurConfig {
     hooks: {},
     experimental: sectionDefaults(EXPERIMENTAL_CONFIG),
     future: sectionDefaults(FUTURE_CONFIG),
-    appId: "hamur",
+    appId: topLevel.appId,
     react: sectionDefaults(REACT_CONFIG),
     markdown: sectionDefaults(MARKDOWN_CONFIG),
     serviceWorker: sectionDefaults(SERVICE_WORKER_CONFIG),
     skewProtection: sectionDefaults(SKEW_PROTECTION_CONFIG),
     typescript: sectionDefaults(TYPESCRIPT_CONFIG),
-    logLevel: "info",
+    logLevel: topLevel.logLevel,
     debug: false,
   }
 }

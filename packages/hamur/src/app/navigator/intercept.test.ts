@@ -1,0 +1,283 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { navigatorReady, type Navigator, type NavigatorOptions } from "./index.ts"
+import type { LazyRoute } from "../routes.ts"
+import type { LoaderContext } from "../loader.ts"
+import { createRouterApi } from "../router-api.ts"
+import { routeStateOf } from "../../adapter/route-state.ts"
+import type { ResolvedRoute } from "../../adapter/types.ts"
+import {
+  bindNavigator,
+  browserReplaceState,
+  documentListeners,
+  install,
+  makeNavigator,
+  page,
+  pop,
+  root,
+  uninstall,
+  until,
+  windowListeners,
+} from "./test-helpers.ts"
+
+let navigator: Navigator | undefined
+beforeEach(install)
+beforeEach(() =>
+  bindNavigator((made) => {
+    navigator = made
+  }),
+)
+afterEach(() => {
+  uninstall(navigator)
+  navigator = undefined
+})
+
+describe("intercepting routes and route masks", () => {
+  type Outlet = { components: Array<{ id: string }>; route?: ResolvedRoute }
+  const settle = () => Bun.sleep(5)
+  const pathname = () => new URL(location.href).pathname
+  const at = (name: string, path: string, params: ResolvedRoute["params"] = {}): ResolvedRoute => ({
+    name,
+    path,
+    fullPath: path,
+    params,
+    query: {},
+    search: {},
+    hash: "",
+    meta: {},
+    matched: [],
+  })
+  const photo = page("photo-id", "/photo/:id")
+  /** A client record, as `#hamur/routes` writes one for the browser: `hasLoader` and the shared `x.load.ts`, no server `loader`. */
+  const modal: LazyRoute = {
+    ...page("feed@modal-photo-id", "/photo/:id"),
+    intercept: "..",
+    hasLoader: true,
+    sharedLoader: async () => ({ load: (context: LoaderContext) => ({ photo: context.params.id }) }),
+  }
+  const feed: LazyRoute = {
+    ...page("feed", "/feed"),
+    slots: { modal: { routes: [], default: async () => ({ default: "modal-default" }), intercepts: [modal] } },
+  }
+
+  function open(
+    path: string,
+    route: ResolvedRoute,
+    routes: LazyRoute[] = [feed, photo, page("photos", "/photos")],
+    features?: NavigatorOptions["features"],
+  ) {
+    browserReplaceState.call(history, history.state, "", path)
+    // A new document: the fake removeEventListener keeps a destroyed navigator's listeners.
+    windowListeners.clear()
+    documentListeners.clear()
+    const updates: Array<{ route: string; outlet?: Outlet; data: Record<string, unknown>; mask?: string }> = []
+    navigator = makeNavigator({
+      root,
+      routes,
+      route,
+      baseURL: "/",
+      payload: { route: route.name, data: {}, state: {}, config: {}, serverRendered: true },
+      ...(features ? { features } : {}),
+      adapter: {
+        update: (ctx) =>
+          void updates.push({
+            route: ctx.route.name,
+            outlet: ctx.tree.components.find((entry) => entry.id === "feed")?.outlets?.modal as Outlet | undefined,
+            data: { ...(ctx.payload.data as Record<string, unknown>) },
+            mask: routeStateOf(ctx).mask,
+          }),
+      },
+    })
+    return { updates, navigator }
+  }
+
+  test("from /feed, /photo/1 keeps feed and renders the intercepting page in its slot; back restores /feed, forward the slot", async () => {
+    const { updates, navigator } = open("/feed", at("feed", "/feed"))
+    const feedEntry = history.state
+    await navigator.navigate("/photo/1")
+    expect(pathname()).toBe("/photo/1")
+    expect(navigator.currentRoute.name).toBe("feed")
+    const shown = updates.at(-1)!
+    expect(shown.route).toBe("feed")
+    expect(shown.outlet!.components.map((entry) => entry.id)).toEqual(["feed@modal-photo-id"])
+    expect(shown.outlet!.route).toMatchObject({ name: "feed@modal-photo-id", path: "/photo/1", params: { id: "1" } })
+    expect(shown.data["feed@modal-photo-id"]).toEqual({ photo: "1" })
+    const photoEntry = history.state as { hamurKey: string; hamurBackground?: string }
+    expect(photoEntry.hamurBackground).toBe("/feed")
+
+    pop("/feed", feedEntry)
+    await settle()
+    expect(pathname()).toBe("/feed")
+    expect(updates.at(-1)!.route).toBe("feed")
+    expect(updates.at(-1)!.outlet).toEqual({
+      components: [{ id: "feed@modal:default", component: "modal-default" }],
+    } as never)
+
+    pop("/photo/1", photoEntry)
+    await settle()
+    expect(updates.at(-1)!.route).toBe("feed")
+    expect(updates.at(-1)!.outlet!.components.map((entry) => entry.id)).toEqual(["feed@modal-photo-id"])
+    expect((history.state as { hamurKey: string }).hamurKey).toBe(photoEntry.hamurKey)
+  })
+
+  test("without the intercepts feature, /photo/1 from /feed renders the photo page itself", async () => {
+    const { updates, navigator } = open("/feed", at("feed", "/feed"), undefined, { intercepts: undefined })
+    await navigator.navigate("/photo/1")
+    expect(pathname()).toBe("/photo/1")
+    expect(navigator.currentRoute.name).toBe("photo-id")
+    expect(updates.at(-1)!.route).toBe("photo-id")
+    expect((history.state as { hamurBackground?: string }).hamurBackground).toBeUndefined()
+  })
+
+  test("a navigation that is not intercepted clears the slot", async () => {
+    const { updates, navigator } = open("/feed", at("feed", "/feed"))
+    await navigator.navigate("/photo/1")
+    await navigator.navigate("/feed?tab=2")
+    expect(updates.at(-1)!.outlet!.components.map((entry) => entry.id)).toEqual(["feed@modal:default"])
+    expect(updates.at(-1)!.data["feed@modal-photo-id"]).toBeUndefined()
+  })
+
+  test("a hash link to the page kept is no hash-only navigation while the slot shows an intercepting route: it clears the slot", async () => {
+    const { updates, navigator } = open("/feed", at("feed", "/feed"))
+    await navigator.navigate("/photo/1")
+    await navigator.navigate("/feed#comments")
+    expect(new URL(location.href).hash).toBe("#comments")
+    expect(pathname()).toBe("/feed")
+    expect(updates.at(-1)!.outlet!.components.map((entry) => entry.id)).toEqual(["feed@modal:default"])
+  })
+
+  test("back to a pushState entry of the page kept clears the slot", async () => {
+    const { updates, navigator } = open("/feed", at("feed", "/feed"))
+    navigator.pushState("/feed?tab=2", { tab: 2 })
+    await settle()
+    const shallowEntry = history.state
+    await navigator.navigate("/photo/1")
+    expect(updates.at(-1)!.outlet!.components.map((entry) => entry.id)).toEqual(["feed@modal-photo-id"])
+    pop("/feed?tab=2", shallowEntry)
+    await settle()
+    expect(updates.at(-1)!.route).toBe("feed")
+    expect(updates.at(-1)!.outlet!.components.map((entry) => entry.id)).toEqual(["feed@modal:default"])
+  })
+
+  test("a reload of /photo/1 resolves /photo/1 alone, and history no longer brings the slot back", async () => {
+    const first = open("/feed", at("feed", "/feed"))
+    const feedEntry = history.state
+    await first.navigator.navigate("/photo/1")
+    first.navigator.destroy()
+    const { updates } = open("/photo/1", at("photo-id", "/photo/1", { id: "1" }))
+    const reloaded = history.state as { hamurBackground?: string }
+    expect(reloaded.hamurBackground).toBeUndefined()
+    expect(navigator!.currentRoute.name).toBe("photo-id")
+    pop("/feed", feedEntry)
+    await settle()
+    expect(updates.at(-1)!.route).toBe("feed")
+    pop("/photo/1", reloaded)
+    await settle()
+    expect(updates.at(-1)!.route).toBe("photo-id")
+    expect(updates.at(-1)!.outlet).toBeUndefined()
+  })
+
+  test("navigate(to, { mask }) renders to under the mask's URL; back and forward restore it; useRoute().mask is the address bar", async () => {
+    const { updates, navigator } = open("/feed", at("feed", "/feed"), [
+      page("feed", "/feed"),
+      photo,
+      page("photos", "/photos"),
+    ])
+    const feedEntry = history.state
+    await navigator.navigate("/photo/1", { mask: "/photos" })
+    expect(pathname()).toBe("/photos")
+    expect(updates.at(-1)).toMatchObject({ route: "photo-id", mask: "/photos" })
+    expect(navigator.currentRoute).toMatchObject({ name: "photo-id", params: { id: "1" }, mask: "/photos" })
+    const masked = history.state as { hamurMask?: unknown }
+    expect(masked.hamurMask).toEqual({ to: "http://localhost/photo/1", unmaskOnReload: true })
+    pop("/feed", feedEntry)
+    await settle()
+    expect(updates.at(-1)).toMatchObject({ route: "feed", mask: undefined })
+    pop("/photos", masked)
+    await settle()
+    expect(pathname()).toBe("/photos")
+    expect(updates.at(-1)).toMatchObject({ route: "photo-id", mask: "/photos" })
+  })
+
+  test("a reload of a masked entry keeps the mask's own page, unless unmaskOnReload: false", async () => {
+    const routes = [page("feed", "/feed"), photo, page("photos", "/photos")]
+    const first = open("/feed", at("feed", "/feed"), routes)
+    await first.navigator.navigate("/photo/1", { mask: "/photos" })
+    first.navigator.destroy()
+    const kept = open("/photos", at("photos", "/photos"), routes)
+    navigatorReady(kept.navigator)
+    await settle()
+    expect((history.state as { hamurMask?: unknown }).hamurMask).toBeUndefined()
+    expect(kept.updates).toEqual([])
+    expect(kept.navigator.currentRoute.mask).toBeUndefined()
+    kept.navigator.destroy()
+
+    const again = open("/feed", at("feed", "/feed"), routes)
+    await again.navigator.navigate("/photo/1", { mask: "/photos", unmaskOnReload: false })
+    again.navigator.destroy()
+    const unmasked = open("/photos", at("photos", "/photos"), routes)
+    navigatorReady(unmasked.navigator)
+    await settle()
+    expect(pathname()).toBe("/photos")
+    expect(unmasked.updates.at(-1)).toMatchObject({ route: "photo-id", mask: "/photos" })
+    expect((history.state as { hamurMask?: unknown }).hamurMask).toEqual({
+      to: "http://localhost/photo/1",
+      unmaskOnReload: false,
+    })
+  })
+
+  test("a click on a link with data-hamur-mask navigates with the mask, unmaskOnReload false from data-hamur-unmask; an external mask is dropped", async () => {
+    const routes = [page("feed", "/feed"), photo, page("photos", "/photos")]
+    const { navigator } = open("/feed", at("feed", "/feed"), routes)
+    const link = (mask: string, attributes: Record<string, string> = {}) => ({
+      getAttribute: (name: string) =>
+        name === "href" ? "/photo/1" : name === "data-hamur-mask" ? mask : (attributes[name] ?? null),
+      hasAttribute: () => false,
+    })
+    const click = async (target: unknown, goesTo: string) => {
+      Object.defineProperty(globalThis, "HTMLAnchorElement", { value: Object, configurable: true, writable: true })
+      for (const fn of documentListeners.get("click") ?? [])
+        fn({ target: { closest: () => target }, button: 0, defaultPrevented: false, preventDefault() {} } as never)
+      await until(() => pathname() === goesTo && navigator.get().state === "idle")
+    }
+    try {
+      await click(link("/photos"), "/photos")
+      expect(pathname()).toBe("/photos")
+      expect((history.state as { hamurMask?: unknown }).hamurMask).toEqual({
+        to: "http://localhost/photo/1",
+        unmaskOnReload: true,
+      })
+      await navigator.navigate("/feed")
+      await click(link("/photos", { "data-hamur-unmask": "false" }), "/photos")
+      expect((history.state as { hamurMask?: unknown }).hamurMask).toEqual({
+        to: "http://localhost/photo/1",
+        unmaskOnReload: false,
+      })
+      await navigator.navigate("/feed")
+      await click(link("https://other.site/x"), "/photo/1")
+      expect(pathname()).toBe("/photo/1")
+    } finally {
+      delete (globalThis as Record<string, unknown>).HTMLAnchorElement
+    }
+  })
+
+  test('navigate(to, { relative: "route" }) resolves against the filled pattern of the route on screen; without it the URL decides', async () => {
+    const routes = [page("user", "/users/:id"), page("users", "/users"), page("user-edit", "/users/:id/edit")]
+    const user = { ...at("user", "/users/5/", { id: "5" }), matched: [{ name: "user", path: "/users/:id", meta: {} }] }
+    const { navigator } = open("/users/5/", user, routes)
+    await navigator.navigate("..", { relative: "route" })
+    expect(pathname()).toBe("/users")
+    await navigator.navigate("/users/5/")
+    await navigator.navigate("./edit", { relative: "route" })
+    expect(pathname()).toBe("/users/5/edit")
+  })
+
+  test("useRouter().navigate puts mask under app.baseURL as it does to", async () => {
+    const calls: unknown[] = []
+    const api = createRouterApi({
+      navigator: { navigate: async (...args: unknown[]) => void calls.push(args) } as never,
+      baseURL: "/base/",
+    })
+    await api.navigate("/photo/1", { mask: "/photos" })
+    expect(calls).toEqual([["/base/photo/1", { mask: "/base/photos" }]])
+  })
+})

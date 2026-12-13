@@ -21,6 +21,7 @@ import {
   type TlsMaterial,
 } from "./listen.ts"
 import { clusterSize, drainOnMessage, isHamurWorker, runPrimary } from "./node-cluster.ts"
+import { failStart } from "./node-start.ts"
 import { compressing } from "./encode.ts"
 import { nodeWebSockets, writeRawResponse } from "./node-ws.ts"
 
@@ -394,6 +395,7 @@ export default function serve(handler: AppHandler, options: NodeEntryOptions = {
       drainOnSignal({ stop, closeAll: () => (server.closeAllConnections(), sockets.destroyAll()) }, handler),
     )
   }
+  process.off("uncaughtException", failStart)
   return { fetch: (request: Request) => handler.fetch(request) }
 }
 

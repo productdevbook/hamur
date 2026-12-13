@@ -5,7 +5,7 @@ import { createImageEndpoint, readFromDirs, type ImageCache } from "../server/en
 import type { ImageBuildOptions, ImageFormat, ImageSources, ResolvedImageOptions } from "../types.ts"
 import { providersUsed, transformsAtRunTime } from "./endpoint.ts"
 import { normalizedBase, readSources } from "./runtime.ts"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 import { accessRuleOf, hasPlatformFiles } from "hamur/server/internal"
 import { isRefusal, parseImagePath } from "../server/parse.ts"
 
@@ -114,10 +114,7 @@ export function setupVariants(options: ImageBuildOptions, hamur: HamurContext): 
         ([key, source]) => !source[4] && TRANSFORMABLE.test(key) && new Bun.Glob(path).match(key.slice(1)),
       )
       if (!matched.length && !isGlob(path))
-        throw new DiagnosticError(
-          "HAMUR_E6003",
-          `image: image.prerender ${JSON.stringify(entry)}: source ${JSON.stringify(entry)} not found`,
-        )
+        throw new DiagnosticError("HAMUR_E6003", diagnostic("HAMUR_E6003", { entry: JSON.stringify(entry) }))
       for (const [key, source] of matched)
         for (const url of sourceUrls(key.slice(1), source, options, baseURL))
           if (!where.has(url)) where.set(url, "image.prerender")

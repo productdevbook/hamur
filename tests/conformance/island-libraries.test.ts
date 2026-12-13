@@ -148,7 +148,7 @@ describe("island libraries · a React app hosting six other libraries", () => {
       }
     const solid = await read("tsconfig.islands-solid.json")
     expect(solid.compilerOptions.jsxImportSource).toBe("@solidjs/web")
-    expect(solid.include).toEqual(["../app/islands/solid", "../layers/base/app/islands/solid", "./types"])
+    expect(solid.include).toEqual(["../app/islands/solid", "../layers/base/app/islands/solid", "../shared", "./types"])
     expect(solid.compilerOptions.paths["#app/islands/solid/*"]).toBeUndefined()
     expect(solid.compilerOptions.paths["#app/islands/vue/*"]).toEqual(["./islands/vue/*"])
     expect(solid.compilerOptions.paths["#base/islands/solid/*"]).toBeUndefined()
@@ -157,7 +157,7 @@ describe("island libraries · a React app hosting six other libraries", () => {
     expect(layer.compilerOptions.paths["#base/islands/solid/*"]).toEqual(["./islands/solid/*"])
     expect(layer.exclude).toContain("../layers/base/app/islands/solid")
     const vue = await read("tsconfig.islands-vue.json")
-    expect(vue.include).toEqual(["../app/islands/vue", "./types"])
+    expect(vue.include).toEqual(["../app/islands/vue", "../shared", "./types"])
     const page = await read("tsconfig.app.json")
     expect(page.compilerOptions.paths["#app/islands/solid/*"]).toEqual(["./islands/solid/*"])
     expect(page.exclude).toContain("../app/islands/solid")

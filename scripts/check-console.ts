@@ -26,7 +26,7 @@ export const ALLOWED = [
 export const PENDING: string[] = []
 
 const CONSOLE = /(?<![\w$.])console\s*\./g
-const TEST_FILE = /\.test\.[cm]?[jt]sx?$/
+const TEST_FILE = /(?:\.test|(?:^|\/)test-helpers)\.[cm]?[jt]sx?$/
 
 export function checkConsole(root: string, pending: readonly string[] = PENDING): Violation[] {
   const base = join(root, SOURCE)

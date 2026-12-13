@@ -108,11 +108,6 @@ export function setupRuntime(options: ImageBuildOptions, hamur: HamurContext): v
     getContents: async () => `export default ${JSON.stringify(await readSources(options.dirs, warn))};\n`,
   })
   if (options.format.includes("avif") && options.provider === "hamur") {
-    useLogger("image").warn(
-      diagnostic(
-        "HAMUR_W6006",
-        'the hamur provider makes no AVIF; image.format "avif" is used by the other providers only',
-      ),
-    )
+    useLogger("image").warn(diagnostic("HAMUR_W6006", diagnostic("HAMUR_W6006", {})))
   }
 }

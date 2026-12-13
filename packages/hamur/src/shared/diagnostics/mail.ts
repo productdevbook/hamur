@@ -8,44 +8,44 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6702: {
     title: "A build has no mail transport",
-    messages: ["@hamur/mail needs mail.transport on the <preset> preset; outbox is for hamur dev and tests"],
+    message: "@hamur/mail needs mail.transport on the {preset} preset; outbox is for hamur dev and tests",
     cause: "`mail.transport` is not set, and only `hamur dev` and tests fall back to the `outbox` transport.",
     fix: "Set `mail.transport` to the transport the deployment sends with, such as `smtp` or `resend`.",
   },
   HAMUR_E6703: {
     title: "@hamur/mail is used without site.url",
-    messages: ["@hamur/mail needs site.url: a mail holds absolute links"],
+    message: "@hamur/mail needs site.url: a mail holds absolute links",
     cause:
       "A mail is read outside the site, so its links and its Message-ID need the site's origin, and `site.url` is not set.",
     fix: "Set `site.url` in `hamur.config.ts`, or `HAMUR_SITE_URL` in the build's environment.",
   },
   HAMUR_W6704: {
     title: "A build writes mail to the outbox",
-    messages: ["mail.transport is outbox in a build: messages are written to <dir> and never sent"],
+    message: "mail.transport is outbox in a build: messages are written to {dir} and never sent",
     cause: "`mail.transport` is `outbox` in a build, so every message lands in files and none is delivered.",
     fix: "Set `mail.transport` to a sending transport, and keep `outbox` in the `$development` block.",
   },
   HAMUR_E6705: {
     title: "An SMTP port Workers do not use",
-    messages: ["mail.transport smtp on the <preset> preset uses ports 465 or 587; Workers refuse port 25 (got <port>)"],
+    message: "mail.transport smtp on the {preset} preset uses ports 465 or 587; Workers refuse port 25 (got {port})",
     cause: "`mail.transport.port` is not 465 or 587, the ports SMTP uses on Cloudflare Workers.",
     fix: "Set `mail.transport.port` to 587 (STARTTLS) or 465 (TLS), whichever the relay offers.",
   },
   HAMUR_E6706: {
     title: "The mail outbox on a preset without files",
-    messages: ["mail.transport outbox writes files, which the <preset> preset has none of"],
+    message: "mail.transport outbox writes files, which the {preset} preset has none of",
     cause: "The `outbox` transport writes each message to files, and Cloudflare Workers have no file system.",
     fix: "Set `mail.transport` to a sending transport, and keep `outbox` in the `$development` block.",
   },
   HAMUR_W6707: {
     title: "A mail template has a style block",
-    messages: ["<file> has a <style> block; mail clients drop it, so write styles inline"],
+    message: "{file} has a <style> block; mail clients drop it, so write styles inline",
     cause: "The template's styles are in a `<style>` block, which mail clients remove from a message.",
     fix: "Write each style in the element's `style` attribute and remove the block.",
   },
   HAMUR_E6708: {
     title: "The Cloudflare mail transport on another preset",
-    messages: ['mail.transport cloudflare runs on the cloudflare preset only (got "<preset>")'],
+    message: "mail.transport cloudflare runs on the cloudflare preset only (got {preset})",
     cause:
       "The `cloudflare` transport sends through a Worker's `send_email` binding, which only the `cloudflare` preset has.",
     fix: "Build for the `cloudflare` preset, or set `mail.transport` to `smtp` or an HTTP provider.",
@@ -60,7 +60,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W6710: {
     title: "DKIM keys on a mail transport that does not read them",
-    messages: ["mail.dkim is read by the smtp transport only"],
+    message: "mail.dkim is read by the smtp transport only",
     cause: "`mail.dkim` is set, and `mail.transport` is not `smtp`. The HTTP providers and Cloudflare sign themselves.",
     fix: "Remove `mail.dkim` and set up DKIM at the provider, or send through `smtp`.",
   },

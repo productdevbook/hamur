@@ -1,15 +1,15 @@
 import type { AppContext } from "../app/app.ts"
 import type { FetchOptions } from "../shared/fetch.ts"
-import type { Navigator } from "../app/navigator.ts"
+import type { Navigator } from "../app/navigator/index.ts"
 import type { CheckedTarget, RouteLocation, HamurRoutes } from "../app/location.ts"
-import type { NavigateOptions } from "../app/navigator.ts"
+import type { NavigateOptions } from "../app/navigator/index.ts"
 import type { PrefetchOptions, PrefetchResult } from "../app/prefetch.ts"
 import type { LoaderData, HamurErrors, HamurLoaders, HamurSearch } from "../app/registry.ts"
 import type { Serialized } from "../app/serialized.ts"
 import type { ErrorPageProps } from "../app/error.ts"
 import type { ResolvedRoute, RouteMatch } from "./types.ts"
 
-export type { NavigateOptions, NavigationState } from "../app/navigator.ts"
+export type { NavigateOptions, NavigationState } from "../app/navigator/index.ts"
 export type {
   AfterEachHook,
   NavigationFailure,

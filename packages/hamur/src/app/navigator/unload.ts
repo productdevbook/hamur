@@ -1,0 +1,41 @@
+import type { History as SessionHistory } from "../history.ts"
+import type { NavigationType } from "../navigation.ts"
+import type { EntryState } from "./history.ts"
+import type { Attempt } from "./index.ts"
+import type { ScrollPosition } from "../scroll.ts"
+import type { NavigatorState } from "./state.ts"
+
+/** What `beforeunload` reads of `createNavigator`'s closure: `unloading` and `currentRoute` on the navigator state, which takes `unloading` back; whether the unload was let go is private. */
+export interface UnloadState {
+  readonly entries: SessionHistory
+  readonly state: NavigatorState
+  scrollSnapshot(): ScrollPosition
+  submitUnload(): boolean
+  openAttempt(type: NavigationType, pop: EntryState | undefined, parent: Attempt | undefined): Attempt
+  beforeNavigate(record: Attempt): boolean
+}
+
+export function createUnload(context: UnloadState) {
+  const { entries, scrollSnapshot, submitUnload, openAttempt, beforeNavigate, state } = context
+  /** The unload that runs is one the navigator let go, or a form submission's. */
+  let unloadLetGo = false
+
+  // Not pagehide: Chrome drops a replaceState made there on reload.
+  const onBeforeUnload = (event: Event) => {
+    entries.replace(entries.location, { ...(entries.state as object), hamurScroll: scrollSnapshot() })
+    const submits = submitUnload()
+    unloadLetGo = state.unloading || submits
+    if (state.unloading) return void (state.unloading = false)
+    const record = openAttempt("leave", undefined, undefined)
+    record.nav = {
+      ...record.nav,
+      from: state.currentRoute ?? null,
+      willUnload: true,
+      complete: new Promise<void>(() => {}),
+      cancel: () => record.cancellable && event.preventDefault(),
+    }
+    beforeNavigate(record)
+  }
+
+  return { onBeforeUnload, unloadLetGo: () => unloadLetGo }
+}

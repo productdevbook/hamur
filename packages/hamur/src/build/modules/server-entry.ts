@@ -105,6 +105,10 @@ const NODE_HANDLER = join(import.meta.dir, "../../presets/node-handler.ts")
 /** Asks Node to read the server's linked maps; the first import of the entry, so a load-time error of any module is mapped. */
 const SOURCE_MAPS = join(import.meta.dir, "../../presets/source-maps.ts")
 
+/** Prints a start error of the node entry without the throw site's source line; imported before any app module, so a load-time error is covered. */
+const NODE_START = join(import.meta.dir, "../../presets/node-start.ts")
+const NODE_ENTRY = join(import.meta.dir, "../../presets/node.ts")
+
 /** Fills `hamur/app`'s server side; imported first, so it is filled before any app module evaluates. */
 const APP_SIDE = join(import.meta.dir, "../../server/app-side.ts")
 
@@ -403,6 +407,7 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
   const seeds = ISR_SEED_PRESETS.has(runtimeName(options.preset)) && hasIsrRule(hamur.routeRules)
   return [
     ...(!edge && nodeReadsMaps(options, "server") ? [`import ${q(SOURCE_MAPS)};`] : []),
+    ...(entryOf(view) === NODE_ENTRY ? [`import ${q(NODE_START)};`] : []),
     `import ${q(APP_SIDE)};`,
     ...mcpImport(hamur),
     ...(preset.runtimeEnv ? [`import ${q(preset.runtimeEnv)};`] : []),

@@ -5,7 +5,7 @@ import type { Navigation } from "./navigation.ts"
 import type { AppContext } from "./app.ts"
 import { prefetchAttribute, type PrefetchOn, type PrefetchProps, type PrefetchResult } from "./prefetch.ts"
 import { viewTransitionAttribute, type ViewTransitionCall } from "./view-transition-option.ts"
-import type { NavigateOptions } from "./navigator.ts"
+import type { NavigateOptions } from "./navigator/index.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { warnOnce } from "../shared/deprecate.ts"
 

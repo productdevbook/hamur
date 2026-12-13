@@ -1,6 +1,5 @@
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { suggest } from "../shared/suggest.ts"
-import { APP_ID_PATTERN } from "../shared/app-id.ts"
 import type { HamurHooks } from "../build/context.ts"
 import type { HamurConfig, StorageMount } from "./types.ts"
 import { importName } from "./imports.ts"
@@ -36,7 +35,6 @@ import {
   isRemovedSecret,
   isSecretOption,
   originOf,
-  quoted,
   show,
 } from "./checks.ts"
 import {
@@ -56,7 +54,6 @@ import {
   FIREBASE_CONFIG,
   FUTURE_CONFIG,
   GITLAB_PAGES_CONFIG,
-  LOG_LEVELS,
   MARKDOWN_CONFIG,
   NODE_CONFIG,
   PRERENDER_CONFIG,
@@ -362,21 +359,6 @@ function highlightProblems(value: unknown, problems: string[]): void {
   }
 }
 
-/** Type and enum problems of the merged config, one line each. Defaults are valid, so a line always names a user value. */
-function ignoreProblems(ignore: unknown, prefix: unknown): string[] {
-  const problems: string[] = []
-  if (ignore !== undefined) {
-    if (!Array.isArray(ignore) || ignore.some((entry) => typeof entry !== "string"))
-      problems.push(`ignore must be an array of glob strings (got ${show(ignore)})`)
-    else
-      for (const entry of ignore)
-        if (entry === "" || entry === "!") problems.push(`ignore entry ${show(entry)} is empty`)
-  }
-  if (prefix !== undefined && !(typeof prefix === "string" && prefix !== ""))
-    problems.push(`ignorePrefix must be a non-empty string (got ${show(prefix)})`)
-  return problems
-}
-
 /** The first string of `modules`, as an entry or the module of a pair, with the import line to write in its place. */
 export function stringModuleProblem(modules: unknown): string | undefined {
   if (!Array.isArray(modules)) return undefined
@@ -388,6 +370,7 @@ export function stringModuleProblem(modules: unknown): string | undefined {
   return undefined
 }
 
+/** Type and enum problems of the merged config, one line each. Defaults are valid, so a line always names a user value. */
 export function validateConfig(config: HamurConfig): string[] {
   const problems: string[] = [
     ...removedImportKeyProblems(config),
@@ -405,10 +388,8 @@ export function validateConfig(config: HamurConfig): string[] {
   const at = (path: string): unknown =>
     path.split(".").reduce<unknown>((value, key) => (isObject(value) ? value[key] : undefined), config)
 
-  checkBoolean("agentRules", at("agentRules"), problems)
-  const ssr = at("ssr")
-  if (ssr !== undefined && typeof ssr !== "boolean" && ssr !== "data-only")
-    problems.push(`ssr must be true, false or "data-only" (got ${show(ssr)})`)
+  topLevelProblems("agentRules", config as Record<string, unknown>, problems)
+  topLevelProblems("ssr", config as Record<string, unknown>, problems)
   sectionProblems("build", BUILD_CONFIG, config.build, config as Record<string, unknown>, problems)
   sectionProblems("server", SERVER_CONFIG, config.server, config as Record<string, unknown>, problems)
   // the schema reaches the client entry, so the checks that need a src/server module stay here
@@ -425,9 +406,7 @@ export function validateConfig(config: HamurConfig): string[] {
   if (dir !== undefined && !isObject(dir))
     problems.push(`dir must be an object { pages?, layouts?, middleware? } (got ${show(dir)})`)
   else closedSectionProblems("dir", DIR_CONFIG, dir, config as Record<string, unknown>, problems)
-  const cacheDir = at("cacheDir")
-  if (cacheDir !== undefined && (typeof cacheDir !== "string" || cacheDir === ""))
-    problems.push(`cacheDir must be a non-empty string (got ${show(cacheDir)})`)
+  topLevelProblems("cacheDir", config as Record<string, unknown>, problems)
 
   for (const key of ["storage", "devStorage"]) {
     const mounts = at(key)
@@ -449,9 +428,7 @@ export function validateConfig(config: HamurConfig): string[] {
   }
   problems.push(...mountShapeProblems({ storage: at("storage"), devStorage: at("devStorage") }))
 
-  const logLevel = at("logLevel")
-  if (logLevel !== undefined && !LOG_LEVELS.includes(logLevel as string))
-    problems.push(`logLevel must be one of ${quoted(LOG_LEVELS)} (got ${show(logLevel)})`)
+  topLevelProblems("logLevel", config as Record<string, unknown>, problems)
   const debug = at("debug")
   if (isObject(debug)) closedSectionProblems("debug", DEBUG_CONFIG, debug, config as Record<string, unknown>, problems)
   else if (debug !== undefined && typeof debug !== "boolean")
@@ -516,9 +493,7 @@ export function validateConfig(config: HamurConfig): string[] {
   if (future !== undefined && !isObject(future)) problems.push(`future must be an object (got ${show(future)})`)
   sectionProblems("future", FUTURE_CONFIG, future, config as Record<string, unknown>, problems)
 
-  const appId = at("appId")
-  if (appId !== undefined && (typeof appId !== "string" || !APP_ID_PATTERN.test(appId)))
-    problems.push(`appId must be lower-case letters, digits and "-", starting with a letter (got ${show(appId)})`)
+  topLevelProblems("appId", config as Record<string, unknown>, problems)
 
   closedSectionProblems("react", REACT_CONFIG, config.react, config as Record<string, unknown>, problems)
   closedSectionProblems("typescript", TYPESCRIPT_CONFIG, config.typescript, config as Record<string, unknown>, problems)
@@ -553,11 +528,10 @@ export function validateConfig(config: HamurConfig): string[] {
         pagesFolderOf(at("srcDir"), at("dir.pages")),
       ),
     )
-  problems.push(...ignoreProblems(at("ignore"), at("ignorePrefix")))
+  topLevelProblems("ignore", config as Record<string, unknown>, problems)
+  topLevelProblems("ignorePrefix", config as Record<string, unknown>, problems)
   topLevelProblems("publicAssets", config as Record<string, unknown>, problems)
-  const redirects = at("redirects")
-  if (redirects !== undefined && !(typeof redirects === "string" && /\.(?:json|csv)$/.test(redirects)))
-    problems.push(`redirects must name a .json or .csv file (got ${show(redirects)})`)
+  topLevelProblems("redirects", config as Record<string, unknown>, problems)
   return problems
 }
 

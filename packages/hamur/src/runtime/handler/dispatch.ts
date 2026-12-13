@@ -56,15 +56,7 @@ import { getRequestURL } from "../../server/utils.ts"
 import { upgradeSocket, type WebSocketHooks, type WebSocketOptions } from "../../server/websocket.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { MANIFEST_FILE, manifestBody, MANIFEST_TYPE, type WebAppManifest } from "../../shared/manifest.ts"
-import {
-  isPrerender,
-  hasNonce,
-  carryMarks,
-  entriesAsk,
-  isMarkedNotFound,
-  markedErrorPage,
-  markedRedirectPage,
-} from "../../shared/prerender.ts"
+import { isPrerender, hasNonce, carryMarks } from "../../shared/prerender.ts"
 import { redirectKey } from "../../shared/redirects.ts"
 import { rerouteInput } from "../../shared/reroute.ts"
 import {
@@ -80,7 +72,7 @@ import type { SiteBase, SiteConfig } from "../../shared/site.ts"
 import { stripBase, rewriteTarget, type TrailingSlash } from "../../shared/url.ts"
 import { isWarmup } from "../../shared/warmup.ts"
 import { setFunctionFailure } from "../function.ts"
-import type { AppHandlerOptions, GraphQLEndpoint, RenderedPage, RenderPageOptions } from "../handler.ts"
+import type { AppHandlerOptions, GraphQLEndpoint, RenderedPage, RenderPageOptions } from "./options.ts"
 import { ruleRequest } from "../rule-request.ts"
 import { serverComponentNameOf } from "../server-components.ts"
 import { serverIslandNameOf } from "../server-islands.ts"
@@ -99,10 +91,10 @@ import {
 } from "./cache.ts"
 import { cdnCacheControl, keptFromCdn, withCdnTags, type CdnContext } from "./cdn.ts"
 import { NOINDEX_VALUE, responseHooks, type DocumentContext } from "./document.ts"
-import { errorResponse, type ErrorPageContext } from "./error-page.ts"
+import type { ErrorPageContext } from "./error-page.ts"
 import { FALL_THROUGH, withSessionsWritten, report, rendered, failed, type ErrorsContext } from "./errors.ts"
 import { post, type FormContext } from "./form.ts"
-import { entriesAnswer, type LoadersContext } from "./loaders.ts"
+import type { LoadersContext } from "./loaders.ts"
 import {
   actionCallOf,
   runsCode,
@@ -146,8 +138,9 @@ import {
   type ServerFunctionContext,
 } from "./server-function.ts"
 import { ready, setup, type SetupContext, type ServerLog } from "./setup.ts"
-import { redirectPageResponse, type StandaloneContext } from "./standalone.ts"
+import type { StandaloneContext } from "./standalone.ts"
 import { staticStep, type StaticContext } from "./static.ts"
+import type { StepAnswer, StepInput } from "./step.ts"
 import { withServerTiming, endRequestSpan, sampledTrace, timed, type TracingContext } from "./tracing.ts"
 import { CDN_CACHE_HEADERS } from "../../shared/shells.ts"
 
@@ -213,6 +206,7 @@ export interface DispatchContext {
   fallbackPrefix: string | undefined
   maintenance: { storage: string } | undefined
   steps: RequestStep[]
+  handlerSteps: StepAnswer[]
   serverRoutes: LazyServerRoute[]
   graphql: GraphQLEndpoint | undefined
   synced: { path: string } | undefined
@@ -476,7 +470,7 @@ async function serve(
       .catch((error) => report(errorsContext, error, event, "hook", { handled: false })),
   )
   if (eventInternals(event).deadline) response = timedBody(event, response)
-  if (holdAfterWork(event, response.body !== null && isStreamBody(response)))
+  if (holdAfterWork(event, isStreamBody(response) && response.body !== null))
     response = afterSent(event, request, response, platform)
   if (proxied.has(event)) markNetworkAnswer(response)
   return response
@@ -515,16 +509,12 @@ async function handle(
     rewrittenPaths,
     at,
     buildId,
-    loadersContext,
     errorsContext,
     documentContext,
     render,
-    errorPageContext,
-    standaloneContext,
     devTasks,
     taskEndpoint,
     runsStage,
-    cronEndpoint,
     noStoreAnswers,
     accessContext,
     originCheck,
@@ -544,6 +534,7 @@ async function handle(
     proxied,
     redirectAnswer,
     steps,
+    handlerSteps,
     serverRoutes,
     serverComponentContext,
     siteOf,
@@ -556,10 +547,6 @@ async function handle(
     appFetch,
     routes,
     dev,
-    rootNotFound,
-    redirectPage,
-    mcpMetadata,
-    hooks,
     redirects,
     caseSensitive,
     serverMiddleware,
@@ -567,7 +554,6 @@ async function handle(
     siteDefaults,
     openapi,
     trailingSlash,
-    noPage,
   } = context
   const url = new URL(request.url)
   const { rule } = matched
@@ -613,52 +599,20 @@ async function handle(
     at(event, "request")
     await ready(setupContext)
     if (!pass && !isPrerender(request)) await readDraftMode(event, { buildId: await buildId, dev, path: baseURL })
-    const entriesAsked = entriesAsk(request)
-    if (entriesAsked) return await entriesAnswer(loadersContext, entriesAsked)
-    if (isMarkedNotFound(request)) {
-      if (!rootNotFound) throw noPage()
-      at(event, "render")
-      return await rendered(errorsContext, event, async () =>
-        responseHooks(documentContext, await render(event, rule, false, undefined, true), event),
-      )
+    const input: StepInput = {
+      request,
+      event,
+      url,
+      rule,
+      pass: pass !== undefined,
+      answersApi: (value) => {
+        api = value
+      },
     }
-    const errorStatus = markedErrorPage(request)
-    if (errorStatus !== undefined)
-      return await rendered(errorsContext, event, async () =>
-        responseHooks(
-          documentContext,
-          await errorResponse(errorPageContext, url, createError({ status: errorStatus }), event, false),
-          event,
-        ),
-      )
-    const redirecting = markedRedirectPage(request)
-    if (redirecting && redirectPage !== undefined)
-      return await rendered(errorsContext, event, async () =>
-        responseHooks(documentContext, await redirectPageResponse(standaloneContext, url, event, redirecting), event),
-      )
-    // `hamur task run` reaches the dev endpoints, so no app middleware, hook or origin rule may refuse them.
-    const devTask = devTasks && !pass ? taskEndpoint(event, stripBase(url.pathname, baseURL) ?? "") : undefined
-    if (devTask) {
-      api = true
-      return await devTask
+    for (const step of handlerSteps) {
+      const answer = await step(input)
+      if (answer) return answer
     }
-    const cron =
-      pass || !runsStage("serverRoutes", event)
-        ? undefined
-        : cronEndpoint?.(event, stripBase(url.pathname, baseURL) ?? "")
-    if (cron) {
-      api = true
-      noStoreAnswers.add(event)
-      return await cron
-    }
-    // Discovery must reach a client that has no token yet, so no request step may refuse it.
-    if (mcpMetadata && !pass && runsStage("serverRoutes", event)) {
-      api = true
-      const metadata = mcpMetadata.serve(event, url.pathname, baseURL)
-      if (metadata) return metadata
-      api = false
-    }
-    if (!pass) await hooks.callHook("request", event)
     const below = stripBase(url.pathname, baseURL)
     const asked = ruleRequest(request, url, () => getRequestURL(event).hostname)
     const access = accessStep(accessContext, request, event, rule, below, asked, (value) => {
