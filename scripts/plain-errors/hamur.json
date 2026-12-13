@@ -2439,10 +2439,6 @@
     {
       "message": "`transport \"${name}\" in ${file} needs encode and decode functions`",
       "reason": "unreviewed"
-    },
-    {
-      "message": "`transport \"${name}\" is defined in ${files.get(name)} and in ${file}`",
-      "reason": "fault"
     }
   ]
 }

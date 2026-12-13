@@ -79,15 +79,12 @@ export function isTransportType(name: string): boolean {
 export function setTransport(sources: ReadonlyArray<readonly [file: string, transport: Transport | undefined]>): void {
   const reducers = new Map<string, PayloadReducer>()
   const revivers = new Map<string, PayloadReviver>()
-  const files = new Map<string, string>()
   for (const [file, entries] of sources) {
     for (const name of Object.keys(entries ?? {})) {
       assertPayloadTypeName(name)
       const entry = entries![name]!
-      if (files.has(name)) throw new Error(`transport "${name}" is defined in ${files.get(name)} and in ${file}`)
       if (typeof entry?.encode !== "function" || typeof entry.decode !== "function")
         throw new TypeError(`transport "${name}" in ${file} needs encode and decode functions`)
-      files.set(name, file)
       reducers.set(name, (value) => entry.encode(value))
       revivers.set(name, (data) => entry.decode(data))
     }
