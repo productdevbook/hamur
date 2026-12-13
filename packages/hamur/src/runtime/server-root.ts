@@ -74,13 +74,17 @@ export function defineServer(definition: ServerDefinition, door = "server/index.
       throw new DiagnosticError(HAMUR_E2089, {
         entry: `middleware[${index}]`,
         owner: door,
-        alternative: " or { route, handler }",
+        expected: "defineMiddleware(…) or { route, handler }",
       })
     if (middleware.client) throw new DiagnosticError(HAMUR_E2113, { file: door, index })
   }
   for (const [index, entry] of (definition.handlerMiddleware ?? []).entries()) {
     if (!isFunctionMiddleware(entry))
-      throw new DiagnosticError(HAMUR_E2089, { entry: `handlerMiddleware[${index}]`, owner: door, alternative: "" })
+      throw new DiagnosticError(HAMUR_E2089, {
+        entry: `handlerMiddleware[${index}]`,
+        owner: door,
+        expected: "defineMiddleware(…)",
+      })
   }
   if (definition.error !== undefined && typeof definition.error !== "function")
     throw new DiagnosticError(HAMUR_E2114, {

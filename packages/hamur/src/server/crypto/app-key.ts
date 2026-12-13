@@ -5,7 +5,6 @@ import { toBase64Url } from "./base64url.ts"
 const MAX_KEYS = 8
 const KEY_BYTES = 32
 export const APP_KEY_NOT_SET = "HAMUR_KEY is not set; run hamur create-key --env, or set it in the deployment"
-export const APP_KEY_PROCESS_WARNING = HAMUR_W2008.message
 
 /** The variable `hamur dev` hands its runner: one key for the whole `hamur dev`, used where `HAMUR_KEY` is unset. */
 export const DEV_KEY_ENV = "HAMUR_DEV_KEY"

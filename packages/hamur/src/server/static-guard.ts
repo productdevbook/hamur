@@ -1,6 +1,4 @@
 import { diagnostic } from "../shared/diagnostic-link.ts"
-import { fill } from "../shared/diagnostics/row.ts"
-import { HAMUR_E2108 } from "../shared/diagnostics/server/HAMUR_E2108.ts"
 import { HAMUR_W2088 } from "../shared/diagnostics/server/HAMUR_W2088.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
 
@@ -110,11 +108,6 @@ export function staticReadValues(
     (frame ? fromApp(frame.file) : "a page load")
   const at = frame ? ` (at ${frame.name ? `${frame.name} ` : ""}${fromApp(frame.file)}:${frame.line})` : ""
   return { file: named, what, at }
-}
-
-/** The message of a read of the request while an `ensureStatic` page loads. */
-export function staticReadMessage(files: readonly string[], what: string, stack: string | undefined): string {
-  return fill(HAMUR_E2108.code, HAMUR_E2108.message, staticReadValues(files, what, stack))
 }
 
 /** Called by every read of the cookie, a header, the session and the client address; does nothing unless the handler guards this event's loads. */

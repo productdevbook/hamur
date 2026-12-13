@@ -399,7 +399,7 @@ export function defineHandler(
       throw new DiagnosticError(HAMUR_E2089, {
         entry: `middleware[${index}]`,
         owner: "a server function",
-        alternative: "",
+        expected: "defineMiddleware(…)",
       })
   }
   if (options.output && typeof options.output["~standard"]?.validate !== "function")
@@ -538,11 +538,14 @@ function sharedKey(state: Internals, method: string | undefined, input: unknown)
 
 function checkErrors(errors: unknown): void {
   if (typeof errors !== "object" || errors === null || Array.isArray(errors))
-    throw new DiagnosticError(HAMUR_E2096, { key: "", expected: "an object of statuses to Standard Schemas" })
+    throw new DiagnosticError(HAMUR_E2096, { subject: "errors", expected: "an object of statuses to Standard Schemas" })
   for (const [key, schema] of Object.entries(errors)) {
     const status = Number(key)
     if (!/^[1-9]\d*$/.test(key) || status < 400 || status > 599)
-      throw new DiagnosticError(HAMUR_E2096, { key: ` key "${key}"`, expected: "a status from 400 to 599" })
+      throw new DiagnosticError(HAMUR_E2096, {
+        subject: `errors key ${JSON.stringify(key)}`,
+        expected: "a status from 400 to 599",
+      })
     if (typeof (schema as StandardSchemaV1 | undefined)?.["~standard"]?.validate !== "function")
       throw new DiagnosticError(HAMUR_E2090, { what: `errors[${key}]` })
   }
@@ -784,7 +787,11 @@ function sharedList(meta: HandlerBuildMeta | undefined): Promise<readonly Functi
   if (!list) {
     list = load().then((value) => {
       if (!Array.isArray(value) || !value.every(isFunctionMiddleware))
-        throw new DiagnosticError(HAMUR_E2089, { entry: "handlerMiddleware", owner: "defineServer", alternative: "" })
+        throw new DiagnosticError(HAMUR_E2089, {
+          entry: "handlerMiddleware",
+          owner: "defineServer",
+          expected: "a list of defineMiddleware(…)",
+        })
       return value
     })
     list.catch(() => sharedLists.delete(load))
