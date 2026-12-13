@@ -8,7 +8,6 @@ import {
   holdApply,
   inlineScriptsOf,
   sanitizeHead,
-  setHeadNoindex,
   scriptDigestsOf,
   seoMetaToHead,
   SEO_META_KEYS,
@@ -18,6 +17,7 @@ import {
   type HeadInput,
   type SeoMetaInput,
 } from "./head.ts"
+import { setHeadNoindex } from "./head-noindex.ts"
 import type { SiteConfig } from "../shared/site.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 

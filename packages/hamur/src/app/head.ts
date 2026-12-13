@@ -7,7 +7,6 @@ import {
   type TrustedScriptURL,
 } from "./trusted.ts"
 import { logClient } from "./client-log.ts"
-import { NOINDEX } from "../shared/robots.ts"
 import type { SiteConfig } from "../shared/site.ts"
 import {
   escapeHtml,
@@ -136,8 +135,17 @@ export interface CreateHeadOptions {
   /** The twitter card and absolute URL rules read `site`; `baseURL` is `app.baseURL`, the path under `site.url` a relative URL resolves against. */
   site?: SiteConfig
   baseURL?: string
-  /** The page's route rule says `noindex`: the hreflang links and `og:locale:alternate` are dropped as for a robots meta. */
+  /** The page's route rule says `noindex`; the noindex alternates rule reads it when it is loaded. */
   noindex?: boolean
+}
+
+/** A rule that reads the final tags; the server and the full-app client register theirs with `addHeadRule`. */
+export type HeadRule = (tags: HeadTag[], site: SiteConfig | undefined, noindex: boolean) => HeadTag[]
+
+const headRules: HeadRule[] = []
+
+export function addHeadRule(rule: HeadRule): void {
+  headRules.push(rule)
 }
 
 const ATTR_NAME = /^[A-Za-z_:][-A-Za-z0-9_:.]*$/
@@ -599,8 +607,6 @@ function elementSignature(el: HeadElement): string {
   return signatureOf(tag, attrs, tag === "meta" || tag === "link" || tag === "base" ? "" : (el.textContent ?? ""))
 }
 
-const LINK_REL = /(^|\s)(canonical|alternate)(\s|$)/i
-
 const ABSOLUTE_PROPERTIES = new Set([
   "og:image",
   "og:image:url",
@@ -633,7 +639,11 @@ function siteRules(tags: HeadTag[], site: SiteConfig | undefined, baseURL: strin
               const content = absolute(t.attrs.content)
               return content === t.attrs.content ? t : { ...t, attrs: { ...t.attrs, content } }
             }
-          } else if (t.tag === "link" && typeof t.attrs.rel === "string" && LINK_REL.test(t.attrs.rel)) {
+          } else if (
+            t.tag === "link" &&
+            typeof t.attrs.rel === "string" &&
+            /(^|\s)(canonical|alternate)(\s|$)/i.test(t.attrs.rel)
+          ) {
             const href = absolute(t.attrs.href)
             return href === t.attrs.href ? t : { ...t, attrs: { ...t.attrs, href } }
           }
@@ -646,26 +656,6 @@ function siteRules(tags: HeadTag[], site: SiteConfig | undefined, baseURL: strin
   const card: HeadTag = { tag: "meta", attrs: { name: "twitter:card", content: "summary_large_image" } }
   if (images.every((t) => t.server)) card.server = true
   return [...out, card]
-}
-
-let screenNoindex = false
-
-/** Client: whether the route rule of the screen says `noindex`; true when the head changed. */
-export function setHeadNoindex(noindex: boolean): boolean {
-  const changed = screenNoindex !== noindex
-  screenNoindex = noindex
-  return changed
-}
-
-/** On a noindex page a `link rel="alternate"` with `hreflang` and every `og:locale:alternate` go; the canonical, `og:locale`, `lang` and `dir` stay. */
-function noindexRule(tags: HeadTag[], off: boolean): HeadTag[] {
-  return off ||
-    tags.some((t) => /^(robots|googlebot)$/i.test(t.attrs.name as string) && NOINDEX.test(t.attrs.content as string))
-    ? tags.filter(
-        (t) =>
-          !(LINK_REL.test(t.attrs.rel as string) && t.attrs.hreflang) && t.attrs.property !== "og:locale:alternate",
-      )
-    : tags
 }
 
 const fixed = new WeakSet<HeadInput>()
@@ -812,9 +802,9 @@ export function createHead({
   const inputs = () => entries.map((entry) => entry.input)
   const clientInputs = () => entries.flatMap((entry) => (entry.server ? [] : [entry.input]))
   const resolved = (all: HeadInput[], server?: readonly boolean[]) =>
-    noindexRule(
+    headRules.reduce(
+      (tags, rule) => rule(tags, site, noindex),
       siteRules(paramTags(resolveTags(all, server), paramsOf(all, site)), site, baseURL),
-      noindex || screenNoindex || site?.indexable === false,
     )
 
   let originalTitle: string | undefined
