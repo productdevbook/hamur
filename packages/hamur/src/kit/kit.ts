@@ -209,7 +209,9 @@ export async function mergeModuleTools(hamur: HamurContext, scanned: ToolEntry[]
     const name = added.name ?? tool.name
     const winner = owner.get(name)
     if (winner) {
-      buildLogger("hamur").warn(diagnostic("HAMUR_W1232", { name, module: added.module ?? "unknown", winner }))
+      buildLogger("hamur").warn(
+        diagnostic("HAMUR_W1232", diagnostic("HAMUR_W1232", { name, module: added.module ?? "unknown", winner })),
+      )
       continue
     }
     owner.set(name, file)
