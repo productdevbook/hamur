@@ -2849,6 +2849,50 @@ test("a catch-all page answers a request that takes HTML; one that prefers JSON 
   }
 })
 
+test("under a server route prefix a URL no page matches answers JSON unless HTML is preferred; a page path keeps the page", async () => {
+  const handler = createAppHandler({
+    routes: [route("index", "/")],
+    notFound: async () => ({ default: () => "<h1>lost</h1>" }),
+    adapter: throwingAdapter,
+    rootId: "r",
+    serverRoutes: rawRoutes([
+      {
+        name: "users",
+        path: "/api/users/:id",
+        method: "GET",
+        handler: async () => ({ default: () => "user" }) as never,
+      },
+    ]),
+  })
+  const type = async (path: string, accept?: string) => {
+    const answer = await handler.fetch(new Request(`http://localhost${path}`, accept ? { headers: { accept } } : {}))
+    expect([path, accept, answer.status]).toEqual([path, accept, 404])
+    return answer.headers.get("content-type")
+  }
+  for (const accept of [undefined, "*/*", "application/json"])
+    expect(await type("/api/nope", accept)).toBe("application/json; charset=utf-8")
+  expect(await type("/api/nope", "text/html")).toBe("text/html; charset=utf-8")
+  for (const accept of [undefined, "*/*", "text/html"])
+    expect(await type("/nope", accept)).toBe("text/html; charset=utf-8")
+  expect(await type("/apis", "*/*")).toBe("text/html; charset=utf-8")
+  const shared = createAppHandler({
+    routes: [route("index", "/"), route("api-docs", "/api/docs")],
+    notFound: async () => ({ default: () => "<h1>lost</h1>" }),
+    adapter: throwingAdapter,
+    rootId: "r",
+    serverRoutes: rawRoutes([
+      {
+        name: "users",
+        path: "/api/users/:id",
+        method: "GET",
+        handler: async () => ({ default: () => "user" }) as never,
+      },
+    ]),
+  })
+  const page = await shared.fetch(new Request("http://localhost/api/nope", { headers: { accept: "*/*" } }))
+  expect([page.status, page.headers.get("content-type")]).toEqual([404, "text/html; charset=utf-8"])
+})
+
 test("a URL no page matches answers the not-found page to Accept */* and to no Accept, and JSON to a request that ranks another type above HTML", async () => {
   const handler = createAppHandler({
     routes: [route("index", "/")],

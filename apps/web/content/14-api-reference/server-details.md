@@ -193,7 +193,7 @@ Return a `Response` to end the request early:
 7. A path with routes but none for the method: 405 with `allow`.
 8. `/_hamur/fn/<id>`, the endpoint of a handler a page calls.
 9. With `app.trailingSlash: "redirect"`, a 308 to the path without its trailing slash when that path is a page; with `"always"`, a 308 to the path with one.
-10. A request whose `Accept` ranks another type above `text/html`, or as high while it names HTML only through `*/*`, and matches no page: a JSON 404. No `Accept` and `*/*` go on to step 12.
+10. A request whose `Accept` ranks another type above `text/html`, or as high while it names HTML only through `*/*`, and matches no page: a JSON 404. No `Accept` and `*/*` go on to step 12, except under a first path segment that only server routes use (`/api`), where only a request that prefers `text/html` does.
 11. A `POST` to a page with `?_fn=<id>` runs that handler and renders the page ([Forms](/forms-and-login#without-javascript)); any other `POST` to a page answers 405.
 12. The page, or the HTML 404 error page when no page matches.
 

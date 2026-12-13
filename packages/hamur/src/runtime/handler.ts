@@ -156,7 +156,7 @@ import { cacheFetch } from "../server/fetch-cache.ts"
 import "../server/app-side.ts"
 import { createForwardedCookies, type ForwardedCookies } from "../server/cookie.ts"
 import { isDraftRequest, readDraftMode } from "../server/draft.ts"
-import { acceptsPage, runHandler, toResponse } from "../server/handler.ts"
+import { runHandler, toResponse } from "../server/handler.ts"
 import type { HamurServer, ServerHooks } from "../server/plugin.ts"
 import { disposeStorage } from "../server/storage/index.ts"
 import { maintenanceAnswer, setMaintenanceStorage } from "../server/maintenance.ts"
@@ -262,9 +262,11 @@ import {
   lowerCased,
   matchRoute,
   matchServerRoute,
+  pageMayAnswer,
   pageRouteOf,
   routeOf,
   runsCode,
+  serverPrefixesOf,
   withoutTrailingSlash,
   withTrailingSlash,
   type MatchContext,
@@ -1412,6 +1414,10 @@ export function createAppHandler({
     baseURL,
     serverRouter,
     serverFunctions,
+    serverPrefixes: serverPrefixesOf(
+      serverRoutes.map((route) => route.path),
+      routes,
+    ),
   }
 
   if (makeClientReports && (server.clientReports || csp?.report) && !prerenderServer) {
@@ -2156,7 +2162,9 @@ export function createAppHandler({
           }
           if (
             !concretePageExists(matchContext, url) &&
-            (fallingThrough.has(event) || (forwards() && !state.negotiated) || !acceptsPage(request))
+            (fallingThrough.has(event) ||
+              (forwards() && !state.negotiated) ||
+              !pageMayAnswer(matchContext, request, url))
           )
             return await next()
           if (!findRoute(matchContext, url)) return await next()
@@ -2176,7 +2184,7 @@ export function createAppHandler({
             )
           }
           if (fallingThrough.has(event) && !concrete) throw FALL_THROUGH
-          if (!acceptsPage(request) && !concrete) {
+          if (!concrete && !pageMayAnswer(matchContext, request, url)) {
             api = true
             throw createError({ status: 404 })
           }
