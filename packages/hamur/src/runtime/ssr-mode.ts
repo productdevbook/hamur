@@ -1,4 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2118 } from "../shared/diagnostics/server/HAMUR_E2118.ts"
 import { metaOf, pageNameOf, type PageModule } from "../app/routes.ts"
 
 /** How a page renders on the server; `true` < `"data-only"` < `false` in how much it leaves to the browser. */
@@ -34,19 +35,17 @@ function ownMode(value: unknown, page: string, input: SsrInput): SsrMode | undef
   if (value === undefined) return undefined
   if (typeof value !== "function") {
     if (!isMode(value))
-      throw new DiagnosticError(
-        "HAMUR_E2118",
-        `meta.ssr of ${page} must be true, false, "data-only" or a function (got ${got(value)})`,
-      )
+      throw new DiagnosticError(HAMUR_E2118, {
+        page,
+        rule: 'be true, false, "data-only" or a function',
+        value: got(value),
+      })
     return value
   }
   const result: unknown = value({ params: input.params, query: input.query })
   if (isMode(result)) return result
   if (isThenable(result)) Promise.resolve(result).catch(() => {})
-  throw new DiagnosticError(
-    "HAMUR_E2118",
-    `meta.ssr of ${page} must return true, false or "data-only" (got ${got(result)})`,
-  )
+  throw new DiagnosticError(HAMUR_E2118, { page, rule: 'return true, false or "data-only"', value: got(result) })
 }
 
 /**

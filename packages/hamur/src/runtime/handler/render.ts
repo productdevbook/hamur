@@ -21,6 +21,12 @@ import type { DocumentPolicy, StandaloneContext } from "./standalone.ts"
 import type { createPayloadSecretCheck } from "../../shared/payload-secrets.ts"
 import { type DeferredWrite, type PayloadTypes, stringify } from "../../shared/serialize.ts"
 import { diagnostic, DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2106 } from "../../shared/diagnostics/server/HAMUR_E2106.ts"
+import { HAMUR_E2122 } from "../../shared/diagnostics/server/HAMUR_E2122.ts"
+import { HAMUR_W2016 } from "../../shared/diagnostics/server/HAMUR_W2016.ts"
+import { HAMUR_W2018 } from "../../shared/diagnostics/server/HAMUR_W2018.ts"
+import { HAMUR_W2019 } from "../../shared/diagnostics/server/HAMUR_W2019.ts"
+import { HAMUR_E2107 } from "../../shared/diagnostics/server/HAMUR_E2107.ts"
 import {
   type AppRootLoader,
   appRootOf,
@@ -169,10 +175,7 @@ function carried(value: unknown, types: PayloadTypes | undefined): boolean {
 
 /** The render of a page's island children when the page's adapter has no `renderComponent`. */
 const noRender = (): Promise<{ html: string }> => {
-  throw new DiagnosticError(
-    "HAMUR_E2106",
-    "The app's adapter exports no renderComponent from its server entry, which an island's children need",
-  )
+  throw new DiagnosticError(HAMUR_E2106, { adapter: "app's", needs: "an island's children" })
 }
 
 /** A page's stylesheet preloads, for before the import map, and its asset tags. */
@@ -413,10 +416,7 @@ async function fileOnlyAnswer(
     }
   }
   if (answer) return answer
-  throw new DiagnosticError(
-    "HAMUR_E2122",
-    `${asked.pathname} is a prerendered page whose file this server could not read; its code is not in this server bundle. Deploy .output/public with .output/server`,
-  )
+  throw new DiagnosticError(HAMUR_E2122, { path: asked.pathname })
 }
 
 /**
@@ -533,7 +533,7 @@ export async function pageResponse(
     for (const line of emptySlots(match)) {
       if (warnedSlots.has(line)) continue
       warnedSlots.add(line)
-      log.hamur.warn(diagnostic("HAMUR_W2014", line))
+      log.hamur.warn(line)
     }
   }
   const resolved = lost && !leaf ? errorRoute(url) : toResolvedRoute(url, match, modules)
@@ -839,10 +839,10 @@ export async function pageResponse(
       const cut = chosen.at !== undefined && (!failure || chosen.at < failure.index) ? chosen.at : undefined
       const dataOnlyAt = bare ? undefined : cut
       if (dev && bare && cut !== undefined) {
-        const line = diagnostic(
-          "HAMUR_W2016",
-          `${pageNameOf(modules[cut]!) ?? chain[cut]!.name} is "data-only" on the script-free page ${url.pathname}, where no client renders it; it renders in full`,
-        )
+        const line = diagnostic(HAMUR_W2016, {
+          name: pageNameOf(modules[cut]!) ?? chain[cut]!.name,
+          path: url.pathname,
+        })
         if (!warnedSsr.has(line)) {
           warnedSsr.add(line)
           log.hamur.warn(line)
@@ -918,10 +918,7 @@ export async function pageResponse(
         })
       if (islandPage) {
         if (!adapter.renderComponent)
-          throw new DiagnosticError(
-            "HAMUR_E2106",
-            `The ${adapterName ?? "app's"} adapter exports no renderComponent from its server entry, which island pages need`,
-          )
+          throw new DiagnosticError(HAMUR_E2106, { adapter: adapterName ?? "app's", needs: "island pages" })
         const { file } = islandPage
         beginIslandPage(app, {
           file: file.slice(file.lastIndexOf("/app/") + 1),
@@ -1009,13 +1006,7 @@ export async function pageResponse(
             if (typeof result.body !== "string") void result.body.cancel().catch(() => {})
             return redirectResponse(redirected, ctx.event.response.headers)
           }
-          if (dev)
-            log.hamur.warn(
-              diagnostic(
-                "HAMUR_W2018",
-                `redirect(${JSON.stringify(redirected.to)}) from useAsyncData after the response started streaming on ${url.pathname}; the browser follows it after hydration`,
-              ),
-            )
+          if (dev) log.hamur.warn(diagnostic(HAMUR_W2018, { to: JSON.stringify(redirected.to), path: url.pathname }))
         }
         payload.state = app.state.dump()
         const signedCookies = app.cookies?.signedValues?.(lateSignedCookie(url)) ?? {}
@@ -1059,10 +1050,7 @@ export async function pageResponse(
       shipped && islands && manifest.islands ? islandChunkTable(manifest.islands, islands.keys, appId) : undefined
     const devIslands =
       dev && islands && islands.keys.length > 0 && !manifest.islands
-        ? diagnostic(
-            "HAMUR_W2019",
-            `island pages do not hydrate under hamur dev yet; ${url.pathname} shows its islands' server HTML`,
-          )
+        ? diagnostic(HAMUR_W2019, { path: url.pathname })
         : undefined
     if (devIslands && !warnedSsr.has(devIslands)) {
       warnedSsr.add(devIslands)
@@ -1464,11 +1452,7 @@ async function applyRouteHeaders(
         params,
       }),
     )
-    if (result.has("set-cookie"))
-      throw new DiagnosticError(
-        "HAMUR_E2107",
-        `headers() of ${loadFileOf(route)} returned set-cookie; set a cookie with setCookie in the handler`,
-      )
+    if (result.has("set-cookie")) throw new DiagnosticError(HAMUR_E2107, { file: loadFileOf(route) })
     for (const [name, value] of result) target.set(name, value)
     parentHeaders = result
   }

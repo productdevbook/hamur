@@ -2089,10 +2089,6 @@
     {
       "message": "`server.openapi.prerender must be a boolean (got ${JSON.stringify(config.prerender)})`",
       "reason": "unreviewed"
-    },
-    {
-      "message": "`${route.file ?? route.path} is not defined with defineHandler`",
-      "reason": "unreviewed"
     }
   ],
   "packages/hamur/src/server/password/index.ts": [

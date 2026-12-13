@@ -3,6 +3,7 @@ import type { ServerStep } from "../app/server-function.ts"
 import type { HamurEvent } from "./event.ts"
 import { getRequestIP } from "./utils.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { HAMUR_W2027 } from "../shared/diagnostics/server/HAMUR_W2027.ts"
 
 export interface IPRestrictionOptions {
   /** Ranges that may pass (`10.0.0.0/8`, `2001:db8::/32`, or one address); omit it to allow every address the deny list passes. */
@@ -131,10 +132,10 @@ function check(event: HamurEvent, plan: Plan): void {
         .child({ name: "hamur" })
         .warn(
           diagnostic(
-            "HAMUR_W2027",
+            HAMUR_W2027,
             given === undefined
-              ? "ipRestriction: a request has no readable client address; refusing it (set server.requestIP)"
-              : `ipRestriction: the client address ${JSON.stringify(given)} does not parse; refusing it`,
+              ? { problem: "a request has no readable client address", hint: " (set server.requestIP)" }
+              : { problem: `the client address ${JSON.stringify(given)} does not parse`, hint: "" },
           ),
         )
     }

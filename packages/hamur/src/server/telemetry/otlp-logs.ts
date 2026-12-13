@@ -12,6 +12,7 @@ import {
 } from "./otlp.ts"
 import type { SpanAttributes } from "./trace.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { HAMUR_W2037 } from "../../shared/diagnostics/server/HAMUR_W2037.ts"
 import { perOwner } from "../in-flight.ts"
 
 export const LOG_BATCH = 512
@@ -134,12 +135,7 @@ export function createOtlpLogSink(
   if (config === false || config === undefined) return undefined
   const endpoint = otlpEndpoint(config, env, "logs")
   if (!endpoint) {
-    log.warn(
-      diagnostic(
-        "HAMUR_W2037",
-        "server.logOtlp has no endpoint; set server.logOtlp.endpoint or OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
-      ),
-    )
+    log.warn(diagnostic(HAMUR_W2037, {}))
     return undefined
   }
   const post = createOtlpPost(LOGS, config, endpoint, env, log)

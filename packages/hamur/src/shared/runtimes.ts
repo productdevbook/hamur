@@ -1,4 +1,5 @@
 import { DiagnosticError, diagnostic } from "./diagnostics/index.ts"
+import { HAMUR_E2086 } from "./diagnostics/server/HAMUR_E2086.ts"
 
 export const MIN_BUN = "1.4.4"
 export const MIN_NODE = "24.0.0"
@@ -29,7 +30,5 @@ export function bunRefusal(version: string): DiagnosticError | undefined {
 /** The coded refusal of a Node older than `MIN_NODE`, or `undefined` when `version` is new enough. */
 export function nodeRefusal(version: string): DiagnosticError | undefined {
   const major = MIN_NODE.split(".")[0]
-  return atLeast(version, MIN_NODE)
-    ? undefined
-    : new DiagnosticError("HAMUR_E2086", `This server needs Node ${major} or newer; this is Node ${version}`)
+  return atLeast(version, MIN_NODE) ? undefined : new DiagnosticError(HAMUR_E2086, { major: major!, version })
 }

@@ -15,6 +15,7 @@ import { sealResponse, unsealResponse } from "../../app/response.ts"
 import { errorRoute } from "../../app/routes.ts"
 import { requestNonce } from "../../server/csp.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2106 } from "../../shared/diagnostics/server/HAMUR_E2106.ts"
 import { isDraftRequest } from "../../server/draft.ts"
 import { taintCheck } from "../../server/taint.ts"
 import { isPrerender, type RedirectPageProps } from "../../shared/prerender.ts"
@@ -242,10 +243,7 @@ export async function standaloneResponse(
   unsealResponse(app)
   if (island) {
     if (!adapter.renderComponent)
-      throw new DiagnosticError(
-        "HAMUR_E2106",
-        `The ${adapterName ?? "app's"} adapter exports no renderComponent from its server entry, which island pages need`,
-      )
+      throw new DiagnosticError(HAMUR_E2106, { adapter: adapterName ?? "app's", needs: "island pages" })
     beginIslandPage(app, {
       file: "",
       library: adapterName ?? "",

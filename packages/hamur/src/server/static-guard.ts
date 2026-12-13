@@ -1,4 +1,5 @@
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { HAMUR_W2088 } from "../shared/diagnostics/server/HAMUR_W2088.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
 
 const INTERNAL =
@@ -94,15 +95,19 @@ export function watchRequest(request: Request, read: (what: string, stack: strin
 
 const fromApp = (file: string) => (file.includes("/app/") ? file.slice(file.lastIndexOf("/app/") + 1) : file)
 
-/** The message of a read of the request while an `ensureStatic` page loads; `files` are the load files of its chain, `what` is `the cookie "x"`. */
-export function staticReadMessage(files: readonly string[], what: string, stack: string | undefined): string {
+/** The values of the message of a read of the request while an `ensureStatic` page loads; `files` are the load files of its chain, `what` is `the cookie "x"`. */
+export function staticReadValues(
+  files: readonly string[],
+  what: string,
+  stack: string | undefined,
+): { file: string; what: string; at: string } {
   const frame = userFrame(stack)
   const named =
     (frame && files.find((file) => frame.file.endsWith(file))) ??
     files.at(-1) ??
     (frame ? fromApp(frame.file) : "a page load")
   const at = frame ? ` (at ${frame.name ? `${frame.name} ` : ""}${fromApp(frame.file)}:${frame.line})` : ""
-  return `${named} reads ${what}; a static page cannot read the request${at}`
+  return { file: named, what, at }
 }
 
 /** Called by every read of the cookie, a header, the session and the client address; does nothing unless the handler guards this event's loads. */
@@ -148,14 +153,7 @@ export function watchForkReads(fork: HamurEvent, reads: ForkReads): void {
     if (warnedForks.has(key)) return
     warnedForks.add(key)
     const rule = `routeRules[${JSON.stringify(reads.pattern)}].cache.varies`
-    fork.log
-      .child({ name: "hamur" })
-      .warn(
-        diagnostic(
-          "HAMUR_W2088",
-          `${reads.pattern} read ${what} in a cached render, which drops it; list it in ${rule} or read it outside the cached render`,
-        ),
-      )
+    fork.log.child({ name: "hamur" }).warn(diagnostic(HAMUR_W2088, { pattern: reads.pattern, what, rule }))
   }
   eventInternals(fork).staticGuard = (what, stack) => {
     const lines = (stack ?? "").split("\n")

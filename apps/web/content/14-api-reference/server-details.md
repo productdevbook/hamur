@@ -254,7 +254,7 @@ The server logs a warning for each configured feature whose stage is missing; th
 
 - A JSON-RPC route has no client stub: `import { rpc } from "#server"` in client code fails with `<file> imports rpc from "#server", but it is a JSON-RPC route: it answers a URL, not a call`, and the OpenAPI document lists none.
 - A method keeps its own stub when `server/index.ts` exports it too.
-- `defineHandler` and the build refuse what cannot run: `jsonRpc needs a route`; `jsonRpc cannot be used with handler, input, output, raw, status, events, cache, prerender, batch or live: its methods answer`; `jsonRpc needs method "POST"`; `jsonRpc method "add" must be a handler made with defineHandler`; `jsonRpc method "add" cannot have route, raw, websocket, batch, live or jsonRpc`; `jsonRpc maxBatchSize must be a positive integer (got 0)`; and `websocket message cannot be used with jsonRpc: the methods answer each message`.
+- `defineHandler` and the build refuse what cannot run: `jsonRpc needs a route`; `jsonRpc cannot be used with handler, input, output, raw, status, events, cache, prerender, batch or live: its methods answer`; `jsonRpc needs method "POST"`; `jsonRpc method "add" must be a handler made with defineHandler`; `jsonRpc method "add" cannot be used with route, raw, websocket, batch, live or jsonRpc: a method answers a call by its name`; `jsonRpc maxBatchSize must be a positive integer (got 0)`; and `websocket message cannot be used with jsonRpc: the methods answer each message`.
 
 ## Validated routes
 

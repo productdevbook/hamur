@@ -1,6 +1,8 @@
 import type { Logger } from "../../log/index.ts"
 import type { ReadonlySpan, SpanAttributes, SpanAttributeValue, SpanExporter } from "./trace.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { HAMUR_W2038 } from "../../shared/diagnostics/server/HAMUR_W2038.ts"
+import { HAMUR_W2039 } from "../../shared/diagnostics/server/HAMUR_W2039.ts"
 
 export const OTLP_BATCH = 512
 export const OTLP_TIMEOUT = 10_000
@@ -176,17 +178,14 @@ export function createOtlpPost(
   log: Logger,
 ): (body: string, count: number) => Promise<void> {
   const protocol = env.OTEL_EXPORTER_OTLP_PROTOCOL?.trim()
-  if (protocol && protocol !== "http/json")
-    log.warn(
-      diagnostic("HAMUR_W2038", `${signal.label}: OTLP protocol "${protocol}" is not supported; Hamur sends http/json`),
-    )
+  if (protocol && protocol !== "http/json") log.warn(diagnostic(HAMUR_W2038, { signal: signal.label, protocol }))
   const custom = options.headers ?? parsePairs(env[signal.headersEnv] ?? env.OTEL_EXPORTER_OTLP_HEADERS)
   const headers = new Headers()
   for (const [name, value] of Object.entries(custom)) {
     try {
       headers.set(name, value)
     } catch {
-      log.warn(diagnostic("HAMUR_W2039", `${signal.label}: OTLP header "${name}" is not valid and was left out`))
+      log.warn(diagnostic(HAMUR_W2039, { signal: signal.label, name }))
     }
   }
   headers.set("content-type", "application/json")
