@@ -1,7 +1,7 @@
 import { join } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { buildLogger } from "../log/index.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 
 const FILE = "web.config"
 const SHIM = "index.cjs"
@@ -192,7 +192,7 @@ const child = (element: XmlElement, name: string): XmlElement | undefined =>
 export function mergeWebConfig(own: string, preset: IisPreset): { text: string; warnings: string[] } {
   const root = parseXml(own)
   if (root.name !== "configuration")
-    throw new Error(`${FILE} has <${root.name}> as its root element; expected <configuration>`)
+    throw new DiagnosticError("HAMUR_E2142", diagnostic("HAMUR_E2142", { file: FILE, root: root.name }))
   const ours = parts(preset)
   const warnings: string[] = []
   // one edit per element: two appends into the same self-closed element would each replace it
@@ -201,7 +201,7 @@ export function mergeWebConfig(own: string, preset: IisPreset): { text: string; 
     appends.set(element, [...(appends.get(element) ?? []), ...lines])
   const servers = root.children.filter((candidate) => candidate.name === "system.webServer")
   if (servers.length > 1)
-    throw new Error(`${FILE} has ${servers.length} <system.webServer> elements in <configuration>; merge them into one`)
+    throw new DiagnosticError("HAMUR_E2168", diagnostic("HAMUR_E2168", { file: FILE, count: servers.length }))
   const server = servers[0]
   if (!server) into(root, block("system.webServer", webServerLines(ours)))
   else {

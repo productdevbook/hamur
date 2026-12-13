@@ -76,6 +76,22 @@ import { HAMUR_E2126 } from "./server/HAMUR_E2126.ts"
 import { HAMUR_E2127 } from "./server/HAMUR_E2127.ts"
 import { HAMUR_E2128 } from "./server/HAMUR_E2128.ts"
 import { HAMUR_E2129 } from "./server/HAMUR_E2129.ts"
+import { HAMUR_E2152 } from "./server/HAMUR_E2152.ts"
+import { HAMUR_E2153 } from "./server/HAMUR_E2153.ts"
+import { HAMUR_E2154 } from "./server/HAMUR_E2154.ts"
+import { HAMUR_E2155 } from "./server/HAMUR_E2155.ts"
+import { HAMUR_E2156 } from "./server/HAMUR_E2156.ts"
+import { HAMUR_E2157 } from "./server/HAMUR_E2157.ts"
+import { HAMUR_E2158 } from "./server/HAMUR_E2158.ts"
+import { HAMUR_E2159 } from "./server/HAMUR_E2159.ts"
+import { HAMUR_E2160 } from "./server/HAMUR_E2160.ts"
+import { HAMUR_E2161 } from "./server/HAMUR_E2161.ts"
+import { HAMUR_E2162 } from "./server/HAMUR_E2162.ts"
+import { HAMUR_E2163 } from "./server/HAMUR_E2163.ts"
+import { HAMUR_E2164 } from "./server/HAMUR_E2164.ts"
+import { HAMUR_E2165 } from "./server/HAMUR_E2165.ts"
+import { HAMUR_E2166 } from "./server/HAMUR_E2166.ts"
+import { HAMUR_E2169 } from "./server/HAMUR_E2169.ts"
 
 export {
   HAMUR_E2004,
@@ -155,6 +171,22 @@ export {
   HAMUR_E2127,
   HAMUR_E2128,
   HAMUR_E2129,
+  HAMUR_E2152,
+  HAMUR_E2153,
+  HAMUR_E2154,
+  HAMUR_E2155,
+  HAMUR_E2156,
+  HAMUR_E2157,
+  HAMUR_E2158,
+  HAMUR_E2159,
+  HAMUR_E2160,
+  HAMUR_E2161,
+  HAMUR_E2162,
+  HAMUR_E2163,
+  HAMUR_E2164,
+  HAMUR_E2165,
+  HAMUR_E2166,
+  HAMUR_E2169,
 }
 
 export const DIAGNOSTICS = {
@@ -990,5 +1022,284 @@ export const DIAGNOSTICS = {
     cause:
       "`jsonSchema.input` or `jsonSchema.output` of a `std` schema was called with a target other than `draft-2020-12`.",
     fix: 'Call it with `{ target: "draft-2020-12" }`.',
+  },
+  HAMUR_E2130: {
+    title: "The app's staticwebapp.config.json is not an object",
+    message: "{file} must hold a JSON object",
+    cause: "The `staticwebapp.config.json` of the app is valid JSON but not a JSON object.",
+    fix: "Make the file a JSON object, or remove it.",
+  },
+  HAMUR_E2131: {
+    title: "A preset name is not known",
+    message: 'Unknown preset "{name}". Known: {known}',
+    cause: "`preset` names something that is not a built-in preset, an alias or a preset module that was loaded.",
+    fix: "Use a name from the list in the message, or the path of a preset module.",
+  },
+  HAMUR_E2132: {
+    title: "wrangler.json has a compatibility_date that is not a date",
+    message: "compatibility_date {given} in wrangler.json is not a YYYY-MM-DD date",
+    cause:
+      "The wrangler config of the app sets `compatibility_date` to something other than a string of the form `YYYY-MM-DD`.",
+    fix: "Set `compatibility_date` to a date such as `2026-01-01`, or remove it to use the date the cloudflare preset writes.",
+  },
+  HAMUR_E2133: {
+    title: "tasks.queue.name is not the queue the app's producer sends to",
+    message:
+      "tasks.queue.name is {name}, but the app's wrangler config sends the {binding} producer to queue {declared}; set tasks.queue.name to the same queue, or remove that producer",
+    cause:
+      "The wrangler config of the app already has a queue producer with the binding of `tasks.queue.binding`, and it sends to another queue than `tasks.queue.name`.",
+    fix: "Set `tasks.queue.name` to the queue of that producer, or remove the producer from the wrangler config.",
+  },
+  HAMUR_E2134: {
+    title: "tasks.queue.binding is a binding of the app's wrangler config already",
+    message:
+      "tasks.queue.binding {binding} is already the {taken} binding of the app's wrangler config; set tasks.queue.binding to another name",
+    cause:
+      "The binding name of `tasks.queue.binding` is used by another kind of binding in the wrangler config of the app.",
+    fix: "Set `tasks.queue.binding` to a name that no binding of the wrangler config has.",
+  },
+  HAMUR_E2135: {
+    title: "A Durable Object class needs a binding name the app's wrangler config uses",
+    message:
+      "defineServer exports {name} needs the binding {binding}, which the app's wrangler config uses for another binding; bind the class in durable_objects yourself",
+    cause:
+      "`defineServer` exports a Durable Object class, and the binding name the cloudflare preset gives it is the name of another binding in the wrangler config of the app.",
+    fix: "Add a binding for the class to `durable_objects` in the wrangler config, under a name of your own.",
+  },
+  HAMUR_E2136: {
+    title: "A Durable Object class has no migration",
+    message:
+      'defineServer exports {name} is a Durable Object with no migration in the app\'s wrangler config; add {{ "tag": "<tag>", "new_sqlite_classes": [{name}] }} to migrations',
+    cause:
+      "`defineServer` exports a Durable Object class, and the wrangler config of the app declares migrations that do not name it, so Cloudflare would refuse to create the object.",
+    fix: "Add a migration with the class in `new_sqlite_classes` to `migrations` in the wrangler config.",
+  },
+  HAMUR_E2137: {
+    title: "The binding of the WebSocket object is taken by the app's wrangler config",
+    message:
+      "the binding {binding} of the {class} object is taken by the app's wrangler config; rename the app's binding",
+    cause:
+      '`cloudflare.websocket` is `"durable"`, and the wrangler config of the app already uses the binding name of the object the preset writes for sockets.',
+    fix: "Rename the binding of the app in the wrangler config.",
+  },
+  HAMUR_E2138: {
+    title: "The WebSocket object has no migration",
+    message:
+      'the {class} object has no migration in the app\'s wrangler config, which declares its own; add {{ "tag": "{migration}", "new_sqlite_classes": ["{class}"] }} to migrations in its deploy order',
+    cause:
+      '`cloudflare.websocket` is `"durable"`, and the wrangler config of the app declares migrations of its own that do not name the object the preset writes for sockets.',
+    fix: "Add the migration the message shows to `migrations` in the wrangler config, in the order you deploy them.",
+  },
+  HAMUR_E2139: {
+    title: "A Cloudflare path pattern excludes paths a route rule protects",
+    message:
+      "{source} pattern {path} excludes paths that route rule {pattern} protects with {open}, which Cloudflare would then serve without the worker; narrow the pattern, or set {first}: false on that path",
+    cause:
+      "A path pattern that Cloudflare serves from assets alone covers paths that a route rule protects with `basicAuth` or `ipRestriction`, so those paths would be served without the check.",
+    fix: "Narrow the pattern so it leaves the protected paths out, or turn the protection off for that path with the key the message names.",
+  },
+  HAMUR_E2140: {
+    title: "The app's staticwebapp.config.json is not valid JSON",
+    message: "{file} is not valid JSON: {reason}",
+    cause: "The `staticwebapp.config.json` of the app cannot be parsed as JSON.",
+    fix: "Fix the JSON syntax of the file as the message says.",
+  },
+  HAMUR_E2141: {
+    title: "staticwebapp.config.json is larger than Azure Static Web Apps takes",
+    message:
+      "{file} is {size} bytes; Azure Static Web Apps allows at most {limit} (20 KB); drop route rules or routes of the app's own file",
+    cause:
+      "The `staticwebapp.config.json` the azure preset writes, with the route rules and the routes of the app's own file, is over the 20 KB limit of Azure Static Web Apps.",
+    fix: "Drop route rules, or routes of the app's own `staticwebapp.config.json`.",
+  },
+  HAMUR_E2142: {
+    title: "The app's web.config has no configuration root",
+    message: "{file} has <{root}> as its root element; expected <configuration>",
+    cause: "The root element of the `web.config` of the app is not `configuration`.",
+    fix: "Make `configuration` the root element of `web.config`.",
+  },
+  HAMUR_E2143: {
+    title: "The Netlify config file is not a JSON object",
+    message: "{path} is not a JSON object; fix or remove it so the build can add its images settings",
+    cause:
+      "`.netlify/v1/config.json` exists and holds something other than a JSON object, so the build cannot add `netlify.config.images` to it.",
+    fix: "Fix the file so it is a JSON object, or remove it.",
+  },
+  HAMUR_E2144: {
+    title: "gitlabPages.publicDir would overwrite a folder",
+    message: "gitlabPages.publicDir would overwrite {what}; {advice}",
+    cause:
+      "`gitlabPages.publicDir` copies the output to `public/` of the app, and that folder is the app's own `public/` or a folder Hamur did not write.",
+    fix: "Set `publicDir` in `hamur.config.ts` to another folder, or move or remove the folder.",
+  },
+  HAMUR_E2145: {
+    title: "A cloudflarePages route entry is too long",
+    message: "cloudflarePages.routes.{side} entry {rule} is {length} characters; Cloudflare allows {limit}",
+    cause:
+      "An entry of `cloudflarePages.routes.include` or `exclude` is longer than the 100 characters Cloudflare Pages allows.",
+    fix: "Shorten the entry, or cover it with a shorter pattern.",
+  },
+  HAMUR_E2146: {
+    title: "cloudflarePages.routes has more rules than Cloudflare takes",
+    message: "cloudflarePages.routes has {count} rules; Cloudflare allows {limit} include and exclude rules together",
+    cause: "`include` and `exclude` of `cloudflarePages.routes` hold more rules together than Cloudflare Pages allows.",
+    fix: "Remove rules, or replace several with a pattern that covers them.",
+  },
+  HAMUR_E2147: {
+    title: "cloudflarePages.routes would serve paths without the worker",
+    message: "cloudflarePages.routes.{problem}",
+    cause:
+      "An entry of `cloudflarePages.routes.exclude` excludes paths that route rules need the worker for, or `cloudflarePages.routes.include` does not cover a path they need it for, so Pages would serve the path without the worker.",
+    fix: "Narrow the `exclude` entry, or add an `include` entry that covers the path the message names.",
+  },
+  HAMUR_E2148: {
+    title: "A route rule has a line break in a header or a target",
+    message: "Route rule {what} {text} cannot contain a line break",
+    cause:
+      "A header name, a header value or a redirect target of a route rule has a line break, which would end its line in `_headers` or `_redirects`.",
+    fix: "Remove the line break from the route rule.",
+  },
+  HAMUR_E2149: {
+    title: "A route rule has white space where _headers or _redirects cannot",
+    message: "{subject} cannot contain whitespace for {files}",
+    cause:
+      "A pattern or a redirect target of a route rule, or an entry of `redirects`, has white space, which separates the fields of a line in `_headers` and `_redirects`.",
+    fix: "Remove the white space, or encode it as `%20`.",
+  },
+  HAMUR_E2150: {
+    title: "A route rule target starts with a wildcard",
+    message: "{kind} target {to} starts with **, so the request would choose the {chosen}; put a {before} before **",
+    cause:
+      "The target of a redirect or a proxy route rule starts with `**`, so the request's own path would decide where it goes.",
+    fix: "Put a path or a host before `**` for a redirect, and a host before `**` for a proxy.",
+  },
+  HAMUR_E2151: {
+    title: "HAMUR_ISR_BYPASS_TOKEN is too short",
+    message: "HAMUR_ISR_BYPASS_TOKEN must be at least 32 characters (got {length})",
+    cause:
+      "`HAMUR_ISR_BYPASS_TOKEN` is set to a value of fewer than 32 characters, which is too easy to guess for the token that lets a request skip the ISR cache.",
+    fix: "Set it to at least 32 random characters, or unset it so the build makes one.",
+  },
+  HAMUR_E2152: {
+    title: "A Lambda handler is called with an event it does not take",
+    message: HAMUR_E2152,
+    cause:
+      "The function runs behind a trigger whose event the preset cannot read: the awsLambda preset takes API Gateway REST (v1), API Gateway HTTP API (v2) and Function URL events, and lambdaEdge takes CloudFront origin-request events.",
+    fix: "Put the function behind a trigger of a kind the preset takes, or build for the preset that matches it.",
+  },
+  HAMUR_E2153: {
+    title: "awsLambda.streaming runs where Lambda has no awslambda global",
+    message: HAMUR_E2153,
+    cause:
+      "`awsLambda.streaming` is on, and the function runs where the `awslambda` global of Lambda's Node.js runtime is not set, such as a local process or a runtime other than Node.js.",
+    fix: "Run the function on Lambda's Node.js runtime, or turn `awsLambda.streaming` off.",
+  },
+  HAMUR_E2154: {
+    title: "WebSocketPair is not defined where cloudflare WebSockets run",
+    message: HAMUR_E2154,
+    cause:
+      "The code of the cloudflare preset opened a WebSocket in a runtime without `WebSocketPair`, which only workerd has.",
+    fix: "Run the build of the cloudflare preset on workerd, with `wrangler dev` or on Cloudflare.",
+  },
+  HAMUR_E2155: {
+    title: "A stateless Worker socket takes no topics",
+    message: HAMUR_E2155,
+    cause:
+      '`subscribe`, `peer.publish` or `publish` was called on a socket of `cloudflare.websocket: "worker"`, and workerd lets only the request that accepted a socket send on it.',
+    fix: 'Set `cloudflare.websocket` to `"durable"`, or leave topics out of a socket route.',
+  },
+  HAMUR_E2156: {
+    title: "A WebSocket peer's topics are too large for a Cloudflare socket attachment",
+    message: HAMUR_E2156,
+    cause:
+      'The topics and the state of a socket of `cloudflare.websocket: "durable"` no longer fit the 2048 bytes Cloudflare keeps with a socket.',
+    fix: "Subscribe the peer to fewer topics, or to topics with shorter names.",
+  },
+  HAMUR_E2157: {
+    title: "A queue message arrives for a queue no hook takes",
+    message: HAMUR_E2157,
+    cause:
+      "The Worker is bound as the consumer of a queue other than `tasks.queue`, and the app registers no `cloudflare:queue` hook.",
+    fix: "Register a `cloudflare:queue` hook, or remove the consumer from the wrangler config.",
+  },
+  HAMUR_E2158: {
+    title: "HAMUR_CLUSTER_WORKERS is not a worker count",
+    message: HAMUR_E2158,
+    cause:
+      '`HAMUR_CLUSTER_WORKERS`, or `node.cluster`, is set to something other than a positive whole number or `"auto"`.',
+    fix: 'Set it to a whole number above 0 or to `"auto"`, or unset it.',
+  },
+  HAMUR_E2159: {
+    title: "A file named by server.https cannot be read",
+    message: HAMUR_E2159,
+    cause: "`server.https.key`, `cert` or `ca` is a path, and the file does not exist or cannot be read.",
+    fix: "Give the path of a PEM file the server can read, or the PEM text itself.",
+  },
+  HAMUR_E2160: {
+    title: "server.https has a key without a cert, or the cert without a key",
+    message: HAMUR_E2160,
+    cause: "Only one of the key and the cert is set, in `server.https` or in `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT`.",
+    fix: "Set both, or neither to serve plain HTTP.",
+  },
+  HAMUR_E2161: {
+    title: "A boolean environment variable is not 1, true, 0 or false",
+    message: HAMUR_E2161,
+    cause: "`HAMUR_HTTP2` or `HAMUR_HTTP3` is set to a value other than `1`, `true`, `0` or `false`.",
+    fix: "Set it to one of those values, or unset it to use the config.",
+  },
+  HAMUR_E2162: {
+    title: "A WebSocket close reason is too long",
+    message: HAMUR_E2162,
+    cause:
+      "`close` of a socket was called with a reason of more than 123 bytes of UTF-8, which a close frame cannot hold.",
+    fix: "Shorten the reason to 123 bytes or fewer.",
+  },
+  HAMUR_E2163: {
+    title: "A Vercel Queues region is not a region code",
+    message: HAMUR_E2163,
+    cause: "The `region` given to a queue call, or `VERCEL_REGION`, is not a Vercel region code such as `iad1`.",
+    fix: "Use a Vercel region code, or leave the region out.",
+  },
+  HAMUR_E2164: {
+    title: "Vercel Queues has no OIDC token",
+    message: HAMUR_E2164,
+    cause:
+      "A queue call ran where Vercel's OIDC token is not available: at module load, or outside a function invocation.",
+    fix: "Call `enqueue` while a request, a cron or a queue message is handled.",
+  },
+  HAMUR_E2165: {
+    title: "ISR revalidation has no VERCEL_URL",
+    message: HAMUR_E2165,
+    cause:
+      "A page was revalidated on the vercel preset where `VERCEL_URL` is not set, which is outside a Vercel deployment.",
+    fix: "Run the build on Vercel, or set `VERCEL_URL` to the deployment's host.",
+  },
+  HAMUR_E2166: {
+    title: "A host resolves to no address or to a private one",
+    message: HAMUR_E2166,
+    cause:
+      "The host of a fetch made with the pinned fetch has no address, or resolves to a private, loopback or link-local address, which the check refuses so a name cannot reach the server's own network.",
+    fix: "Use a host that resolves to a public address.",
+  },
+  HAMUR_E2167: {
+    title: "A key of the app's staticwebapp.config.json has the wrong type",
+    message: "{file} {key} must be {kind}",
+    cause:
+      "`routes` of the `staticwebapp.config.json` of the app is not an array, or `globalHeaders`, `platform` or `navigationFallback` is not an object.",
+    fix: "Give the key the type the message names.",
+  },
+  HAMUR_E2168: {
+    title: "The app's web.config has more than one system.webServer element",
+    message: "{file} has {count} <system.webServer> elements in <configuration>; merge them into one",
+    cause:
+      "The `web.config` of the app has more than one `system.webServer` element under `configuration`, and Hamur adds its settings to one.",
+    fix: "Merge the `system.webServer` elements into one.",
+  },
+  HAMUR_E2169: {
+    title: "A route rule target has ** right after its host",
+    message: HAMUR_E2169,
+    cause:
+      "The target of a redirect or a proxy route rule has `**` directly after the host, so the request's own path could extend the host and send it elsewhere.",
+    fix: "Put a `/` before `**`.",
   },
 } as const satisfies Record<string, DiagnosticRow>

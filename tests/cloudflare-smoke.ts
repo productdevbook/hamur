@@ -10,7 +10,7 @@ const ATTEMPTS = 45
 const DELAY = 4_000
 const WAIT = 10_000
 const RANGE_ERROR =
-  "RangeError: WebSocket peer state of /ws/:who is above Cloudflare's 2048-byte socket attachment; subscribe to fewer topics"
+  "Error: HAMUR_E2156 WebSocket peer state of /ws/:who is above Cloudflare's 2048-byte socket attachment; subscribe to fewer topics; see https://server.hamur.dev/errors/HAMUR_E2156"
 
 async function get(path: string, init: RequestInit = {}): Promise<Response> {
   return fetch(base + path, { redirect: "manual", ...init })
@@ -193,7 +193,7 @@ await check("a route's publish from /api/announce reaches both subscribers", () 
   }),
 )
 
-await check("a subscribe above the 2048-byte attachment answers the RangeError and adds no topic", () =>
+await check("a subscribe above the 2048-byte attachment answers HAMUR_E2156 and adds no topic", () =>
   withClients(["f"], async ([f]) => {
     f!.ws.send("fill")
     const answer = JSON.parse(await f!.next())
@@ -203,7 +203,7 @@ await check("a subscribe above the 2048-byte attachment answers the RangeError a
   }),
 )
 
-await check("subscribes of 100-byte topics are kept up to the 2048-byte estimate, then answer the RangeError", () =>
+await check("subscribes of 100-byte topics are kept up to the 2048-byte estimate, then answer HAMUR_E2156", () =>
   withClients(["g"], async ([g]) => {
     g!.ws.send("grow")
     const answer = JSON.parse(await g!.next())

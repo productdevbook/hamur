@@ -107,10 +107,10 @@ describe("resolveHttps and unixSocketPath", () => {
 
   test("a path that cannot be read, and a key without a cert, fail", () => {
     expect(() => resolveHttps({ HAMUR_SSL_KEY: "-----BEGIN X-----", HAMUR_SSL_CERT: "/etc/x.pem" })).toThrow(
-      /^server\.https\.cert: cannot read \/etc\/x\.pem: .+/,
+      /^HAMUR_E2159 server\.https\.cert: cannot read \/etc\/x\.pem: .+/,
     )
     expect(() => resolveHttps({ HAMUR_SSL_KEY: "-----BEGIN X-----" })).toThrow(
-      "server.https needs both a key and a cert (cert is missing; set HAMUR_SSL_CERT or server.https.cert)",
+      "HAMUR_E2160 server.https needs both a key and a cert (cert is missing; set HAMUR_SSL_CERT or server.https.cert)",
     )
   })
 
@@ -189,10 +189,10 @@ describe("resolveProtocols", () => {
 
   test("any other value of a variable stops the start", () => {
     expect(() => resolveProtocols({ HAMUR_HTTP3: "yes" }, undefined, plain)).toThrow(
-      'HAMUR_HTTP3 must be 1, true, 0 or false (got "yes")',
+      'HAMUR_E2161 HAMUR_HTTP3 must be 1, true, 0 or false (got "yes")',
     )
     expect(() => resolveProtocols({ HAMUR_HTTP2: "on" }, undefined, plain)).toThrow(
-      'HAMUR_HTTP2 must be 1, true, 0 or false (got "on")',
+      'HAMUR_E2161 HAMUR_HTTP2 must be 1, true, 0 or false (got "on")',
     )
   })
 
@@ -797,7 +797,9 @@ describe("the bun server with HTTP/2 and HTTP/3", () => {
         .trim()
         .split("\n")
         .map((line) => JSON.parse(line).msg),
-    ).toEqual(['HAMUR_HTTP3 must be 1, true, 0 or false (got "yes")'])
+    ).toEqual([
+      'HAMUR_E2161 HAMUR_HTTP3 must be 1, true, 0 or false (got "yes"); see https://server.hamur.dev/errors/HAMUR_E2161',
+    ])
   }, 60_000)
 
   test("a UDP port in use stops the HTTP/3 start with one line and no stack", async () => {

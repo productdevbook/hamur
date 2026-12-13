@@ -2,6 +2,8 @@ import { createHash } from "node:crypto"
 import { STATUS_CODES, type IncomingMessage } from "node:http"
 import type { Duplex } from "node:stream"
 import { constants, deflateRaw, inflateRaw } from "node:zlib"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2162 } from "../shared/diagnostics/server/HAMUR_E2162.ts"
 import { useLogger, type Upgrade } from "../server/event.ts"
 import {
   addPublisher,
@@ -244,7 +246,7 @@ export function encodeFrame(opcode: number, payload: Uint8Array, compressed = fa
 function closePayload(code: number | undefined, reason: string): Uint8Array {
   if (code === undefined) return new Uint8Array(0)
   const text = encoder.encode(reason)
-  if (text.byteLength > 123) throw new RangeError("WebSocket close reason must be 123 bytes or fewer")
+  if (text.byteLength > 123) throw new DiagnosticError(HAMUR_E2162, {})
   const payload = new Uint8Array(2 + text.byteLength)
   payload[0] = (code >>> 8) & 0xff
   payload[1] = code & 0xff

@@ -126,10 +126,17 @@ describe("_routes.json limits", () => {
     }
   }, 60_000)
 
+  test("a cloudflarePages.routes entry longer than Cloudflare allows fails", () => {
+    const exclude = [`/${"a".repeat(ROUTE_LENGTH)}`]
+    expect(() => pagesRoutes({ files: [], needed: [], routes: [], given: { exclude } })).toThrow(
+      "HAMUR_E2145 cloudflarePages.routes.exclude entry",
+    )
+  })
+
   test("cloudflarePages.routes with more than 100 rules fails", () => {
     const exclude = Array.from({ length: 100 }, (_, n) => `/p${n}/*`)
     expect(() => pagesRoutes({ files: [], needed: [], routes: [], given: { exclude } })).toThrow(
-      "cloudflarePages.routes has 101 rules; Cloudflare allows 100 include and exclude rules together",
+      "HAMUR_E2146 cloudflarePages.routes has 101 rules; Cloudflare allows 100 include and exclude rules together",
     )
   })
 })
@@ -168,7 +175,7 @@ describe("paths the route rules need on the worker are never excluded", () => {
     )
     try {
       await expect(build(await createContext({ rootDir: app.root }))).rejects.toThrow(
-        'cloudflarePages.routes.exclude entry "/private/*" excludes paths that route rules need the worker for',
+        'HAMUR_E2147 cloudflarePages.routes.exclude entry "/private/*" excludes paths that route rules need the worker for',
       )
     } finally {
       await app.cleanup()
@@ -239,7 +246,7 @@ describe("review fixes", () => {
 
   test("an include that leaves a protected pattern out fails the build; one that covers it passes", () => {
     expect(() => pagesRoutes({ files: [], needed: needs, routes: [], given: { include: ["/api/*"] } })).toThrow(
-      'cloudflarePages.routes.include does not cover "/private/*", which route rules need the worker for',
+      'HAMUR_E2147 cloudflarePages.routes.include does not cover "/private/*", which route rules need the worker for',
     )
     expect(
       pagesRoutes({ files: [], needed: needs, routes: [], given: { include: ["/api/*", "/private*"] } }).include,

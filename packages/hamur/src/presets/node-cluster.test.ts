@@ -74,7 +74,7 @@ describe("clusterSize and respawnDelay", () => {
   test("a bad HAMUR_CLUSTER_WORKERS is refused with the value", () => {
     for (const value of ["0", "-1", "1.5", "two", " 2"]) {
       expect(() => clusterSize(value, undefined)).toThrow(
-        `HAMUR_CLUSTER_WORKERS must be a positive integer or "auto" (got ${JSON.stringify(value)})`,
+        `HAMUR_E2158 HAMUR_CLUSTER_WORKERS must be a positive integer or "auto" (got ${JSON.stringify(value)})`,
       )
     }
   })

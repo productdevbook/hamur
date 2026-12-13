@@ -1,6 +1,8 @@
 import type { LookupAddress } from "node:dns"
 import type { RequestOptions } from "node:https"
 import type { LookupFunction } from "node:net"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2166 } from "../shared/diagnostics/server/HAMUR_E2166.ts"
 import { privateAddress } from "../server/private-address.ts"
 
 type Resolve = (host: string) => Promise<LookupAddress[]>
@@ -10,9 +12,10 @@ type Send = (url: URL, init: RequestInit, address: LookupAddress) => Promise<Res
 export function createHostCheck(resolve: Resolve): (host: string) => Promise<LookupAddress> {
   return async (host) => {
     const addresses = await resolve(host)
-    if (!addresses.length) throw new Error("resolves to no address")
+    if (!addresses.length) throw new DiagnosticError(HAMUR_E2166, { to: "no address" })
     const blocked = addresses.find(({ address }) => privateAddress(address))
-    if (blocked) throw new Error(`resolves to ${blocked.address}, a private, loopback or link-local address`)
+    if (blocked)
+      throw new DiagnosticError(HAMUR_E2166, { to: `${blocked.address}, a private, loopback or link-local address` })
     return addresses[0]!
   }
 }
