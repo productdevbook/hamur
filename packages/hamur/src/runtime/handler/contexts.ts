@@ -486,9 +486,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
   }
 
   /** `payloadScript`, and in dev a warning for each private runtime config value its text holds. */
-  const checkPayloadSecrets = dev
-    ? createPayloadSecretCheck((message) => log.hamur.warn(diagnostic("HAMUR_W2011", message)))
-    : undefined
+  const checkPayloadSecrets = dev ? createPayloadSecretCheck((message) => log.hamur.warn(message)) : undefined
   const checkSecrets = (event: HamurEvent, url: URL, text: string) => {
     if (!checkPayloadSecrets) return
     const resolved = useRuntimeConfig(event)

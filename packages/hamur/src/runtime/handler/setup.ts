@@ -49,6 +49,7 @@ import {
 import { resolveServerTiming } from "../../server/telemetry/server-timing.ts"
 import { startOrigin } from "../public-path.ts"
 import { diagnostic, DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_W2023 } from "../../shared/diagnostics/server/HAMUR_W2023.ts"
 import { closeTasks } from "../../server/task.ts"
 import { closeAfterTasks } from "../../server/after.ts"
 import { disposeStorage } from "../../server/storage/index.ts"
@@ -250,7 +251,7 @@ function readAppKey(context: SetupContext, env?: unknown): void {
   configureAppKey(typeof value === "string" ? value : undefined, {
     dev,
     devKey: typeof devKey === "string" ? devKey : undefined,
-    warn: (message) => log.hamur.warn(diagnostic("HAMUR_W2008", message)),
+    warn: (message) => log.hamur.warn(message),
   })
   context.appKeyRead = true
 }
@@ -407,7 +408,7 @@ export async function startPlugins(context: SetupContext): Promise<void> {
       context.pluginsRunning = false
     }
     context.pluginsDone = true
-    for (const line of unusedStages(context)) log.hamur.warn(diagnostic("HAMUR_W2023", line))
+    for (const [stage, ignored] of unusedStages(context)) log.hamur.warn(diagnostic(HAMUR_W2023, { stage, ignored }))
   }
   try {
     await (context.requestContext ? context.requestContext.run({ plugins: true } as RequestStore, run) : run())
@@ -426,8 +427,8 @@ export function ready(context: SetupContext): Promise<void> {
 const ROUTE_RULES_IGNORED =
   "redirects, rewrites, proxies, CORS, rate limits, body limits, timeouts and headers from route rules are ignored"
 
-/** One line per configured feature whose stage the composed `fetch` lacks; a `fetch` written by hand is not read. */
-function unusedStages(context: SetupContext): string[] {
+/** The stage and what is ignored for each configured feature whose stage the composed `fetch` lacks; a `fetch` written by hand is not read. */
+function unusedStages(context: SetupContext): Array<[stage: StageName, ignored: string]> {
   const {
     appStages,
     files,
@@ -468,7 +469,7 @@ function unusedStages(context: SetupContext): string[] {
   ]
   return features
     .filter(([name, configured]) => configured && !held.has(name))
-    .map(([name, , ignored]) => `defineServer fetch never calls ${name}(); ${ignored}`)
+    .map(([name, , ignored]): [StageName, string] => [name, ignored])
 }
 
 /** A plugin that awaits a task would wait for itself; a timer a plugin set inherits the mark, so the flag bounds it. */

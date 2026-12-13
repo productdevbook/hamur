@@ -1623,7 +1623,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1252: {
     title: "A listener's on or queue is not a literal",
-    message: "{name} must be {form}",
+    message: "the {name} of defineListener must be {form}",
     cause:
       "The `on` of a listener is not a string literal or its `queue` is not `true` or `false`. The build reads them.",
     fix: "Write the value out.",

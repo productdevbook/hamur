@@ -15,9 +15,11 @@ import { fetchDependency } from "../../app/fetch-dependency.ts"
 import { requestStore, withEvent } from "../../server/context.ts"
 import { eventInternals, type HamurEvent } from "../../server/event.ts"
 import { requestMemo } from "../../server/memo.ts"
-import { staticReadMessage, watchRequest } from "../../server/static-guard.ts"
+import { staticReadValues, watchRequest } from "../../server/static-guard.ts"
 import { addServerTiming } from "../../server/telemetry/server-timing.ts"
 import { diagnostic, DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { fill } from "../../shared/diagnostics/row.ts"
+import { HAMUR_E2108 } from "../../shared/diagnostics/server/HAMUR_E2108.ts"
 import { HAMUR_W2020 } from "../../shared/diagnostics/server/HAMUR_W2020.ts"
 import { keepsImports, memoImport } from "../../shared/memo-import.ts"
 import { addStaticRead, isPrerender, type EntriesAsk } from "../../shared/prerender.ts"
@@ -153,10 +155,11 @@ function staticWindow(context: LoadersContext, event: HamurEvent): StaticWindow 
   const building = isPrerender(event.request)
   const files = new Set<string>()
   const guard = (what: string, stack: string | undefined) => {
-    const message = staticReadMessage([...files], what, stack)
+    const values = staticReadValues([...files], what, stack)
+    const message = fill(HAMUR_E2108.code, HAMUR_E2108.message, values)
     if (building) {
       addStaticRead(event.request, message)
-      throw new DiagnosticError("HAMUR_E2108", message)
+      throw new DiagnosticError(HAMUR_E2108, values)
     }
     if (warnedStatic.has(message)) return
     warnedStatic.add(message)
