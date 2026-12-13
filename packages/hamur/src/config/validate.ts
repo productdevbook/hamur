@@ -31,7 +31,6 @@ import { THEME_NAMES } from "../markdown/highlight/themes.ts"
 import {
   checkBoolean,
   HEADER_NAME,
-  isHttpUrl,
   isInteger,
   isObject,
   isOrigin,
@@ -46,15 +45,21 @@ import {
 import {
   APP_CONFIG,
   BUILD_CONFIG,
+  closedSectionProblems,
   CSP_DIRECTIVE_NAME,
   CSP_DIRECTIVES,
+  DEBUG_CONFIG,
   DEV_SERVER_CONFIG,
   EXPERIMENTAL_CONFIG,
   LOG_LEVELS,
   PRERENDER_CONFIG,
   PUBSUB_KEYS,
+  REACT_CONFIG,
   SERVER_CONFIG,
+  SERVICE_WORKER_CONFIG,
+  SKEW_PROTECTION_CONFIG,
   sectionProblems,
+  TYPESCRIPT_CONFIG,
 } from "./schema.ts"
 
 /** The top-level keys of `HamurConfig`; a module's `configKey` is the only other key that does not warn. */
@@ -346,42 +351,8 @@ const COMPILE_TARGET =
   /^bun-(?:(?:darwin|linux)-(?:x64|arm64|aarch64)(?:-(?:baseline|modern))?|linux-(?:x64|arm64|aarch64)(?:-(?:baseline|modern))?-(?:glibc|musl)|windows-(?:x64|arm64|aarch64)|windows-x64-(?:baseline|modern))$/
 const REDIRECT_STATUS = [301, 302, 303, 307, 308]
 
-const DEBUG_KEYS = ["hooks", "templates", "modules"]
-
 const QUEUE_NAME = /^[a-z0-9][a-z0-9_-]*$/
 const BINDING_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
-
-/** `serviceWorker.register` and `serviceWorker.dev` are booleans; `serviceWorker.generate` is `false`, `"precache"` or `"unregister"`. */
-function serviceWorkerProblems(value: unknown, problems: string[]): void {
-  if (value === undefined) return
-  if (!isObject(value)) return void problems.push(`serviceWorker must be an object (got ${show(value)})`)
-  for (const key of Object.keys(value))
-    if (key !== "register" && key !== "dev" && key !== "generate")
-      problems.push(`serviceWorker.${key} is not an option`)
-  for (const key of ["register", "dev"]) checkBoolean(`serviceWorker.${key}`, value[key], problems)
-  const { generate } = value
-  if (generate !== undefined && generate !== false && generate !== "precache" && generate !== "unregister")
-    problems.push(`serviceWorker.generate must be false, "precache" or "unregister" (got ${show(generate)})`)
-}
-
-/** `skewProtection.keep` is an integer from 0 to 10, and above 0 needs an `app.buildAssetsDir` that is not the root. */
-function skewProtectionProblems(value: unknown, assetsDir: unknown, problems: string[]): void {
-  if (value === undefined) return
-  if (!isObject(value)) return void problems.push(`skewProtection must be an object (got ${show(value)})`)
-  for (const key of Object.keys(value)) if (key !== "keep") problems.push(`skewProtection.${key} is not an option`)
-  const { keep } = value
-  if (keep !== undefined && !(isInteger(keep) && keep >= 0 && keep <= 10))
-    problems.push(`skewProtection.keep must be an integer from 0 to 10 (got ${show(keep)})`)
-  else if (
-    typeof keep === "number" &&
-    keep > 0 &&
-    typeof assetsDir === "string" &&
-    assetsDir.replace(/^\/+|\/+$/g, "") === ""
-  )
-    problems.push(
-      `skewProtection.keep needs an app.buildAssetsDir below the root, such as "/_hamur/" (got ${show(assetsDir)})`,
-    )
-}
 
 /** The keys `parseMarkdown` and the build read; later keys are checked by the items that build them. */
 function markdownProblems(value: unknown, problems: string[]): void {
@@ -485,32 +456,6 @@ function highlightProblems(value: unknown, problems: string[]): void {
     if (name === undefined && key === "dark") continue
     if (typeof name !== "string" || !THEME_NAMES.includes(name))
       problems.push(`markdown.highlight.theme.${key} ${show(name)} is not a theme (have: ${THEME_NAMES.join(", ")})`)
-  }
-}
-
-export const OPENAPI_NAME = /^[a-z][a-z0-9-]*$/
-const URL_SCHEME = /^[a-z][a-z\d+.-]+:/i
-
-/** Each `typescript.openapi` entry has a lower-case name, a file path or `https:` URL as `source` and an absolute `http(s)` `baseURL`. */
-function openApiProblems(openapi: unknown, problems: string[]): void {
-  if (openapi === undefined) return
-  if (!isObject(openapi)) return void problems.push(`typescript.openapi must be an object (got ${show(openapi)})`)
-  for (const [name, entry] of Object.entries(openapi)) {
-    if (!OPENAPI_NAME.test(name)) {
-      problems.push(`typescript.openapi name ${JSON.stringify(name)} must be lower-case letters, digits and "-"`)
-      continue
-    }
-    const path = `typescript.openapi.${name}`
-    if (!isObject(entry)) {
-      problems.push(`${path} must be an object with source and baseURL (got ${show(entry)})`)
-      continue
-    }
-    for (const key of Object.keys(entry))
-      if (!["source", "baseURL"].includes(key)) problems.push(`${path}.${key} is not an option`)
-    const { source, baseURL } = entry
-    if (typeof source !== "string" || !source || (URL_SCHEME.test(source) && !source.startsWith("https://")))
-      problems.push(`${path}.source must be a file path or an https: URL`)
-    if (!isHttpUrl(baseURL)) problems.push(`${path}.baseURL must be an absolute http(s) URL`)
   }
 }
 
@@ -682,12 +627,8 @@ export function validateConfig(config: HamurConfig): string[] {
   if (logLevel !== undefined && !LOG_LEVELS.includes(logLevel as string))
     problems.push(`logLevel must be one of ${quoted(LOG_LEVELS)} (got ${show(logLevel)})`)
   const debug = at("debug")
-  if (isObject(debug)) {
-    for (const [key, value] of Object.entries(debug)) {
-      if (DEBUG_KEYS.includes(key)) checkBoolean(`debug.${key}`, value, problems)
-      else problems.push(`debug.${key} is not an option`)
-    }
-  } else if (debug !== undefined && typeof debug !== "boolean")
+  if (isObject(debug)) closedSectionProblems("debug", DEBUG_CONFIG, debug, config as Record<string, unknown>, problems)
+  else if (debug !== undefined && typeof debug !== "boolean")
     problems.push(`debug must be a boolean or { hooks?, templates?, modules? } (got ${show(debug)})`)
   sectionProblems("devServer", DEV_SERVER_CONFIG, config.devServer, config as Record<string, unknown>, problems)
   validateTasks(at, problems)
@@ -843,33 +784,24 @@ export function validateConfig(config: HamurConfig): string[] {
   if (appId !== undefined && (typeof appId !== "string" || !APP_ID_PATTERN.test(appId)))
     problems.push(`appId must be lower-case letters, digits and "-", starting with a letter (got ${show(appId)})`)
 
-  const react = at("react")
-  if (react !== undefined && !isObject(react)) problems.push(`react must be an object (got ${show(react)})`)
-  else if (react !== undefined) {
-    for (const key of Object.keys(react))
-      if (!["strictMode", "identifierPrefix"].includes(key)) problems.push(`react.${key} is not an option`)
-    checkBoolean("react.strictMode", react.strictMode, problems)
-    if (react.identifierPrefix !== undefined && typeof react.identifierPrefix !== "string")
-      problems.push(`react.identifierPrefix must be a string (got ${show(react.identifierPrefix)})`)
-  }
-
-  const typescript = at("typescript")
-  if (typescript !== undefined && !isObject(typescript))
-    problems.push(`typescript must be an object (got ${show(typescript)})`)
-  else if (typescript !== undefined) {
-    for (const key of Object.keys(typescript))
-      if (!["strict", "tsConfig", "typedPaths", "openapi"].includes(key))
-        problems.push(`typescript.${key} is not an option`)
-    checkBoolean("typescript.strict", typescript.strict, problems)
-    checkBoolean("typescript.typedPaths", typescript.typedPaths, problems)
-    if (typescript.tsConfig !== undefined && !isObject(typescript.tsConfig))
-      problems.push(`typescript.tsConfig must be an object (got ${show(typescript.tsConfig)})`)
-    openApiProblems(typescript.openapi, problems)
-  }
+  closedSectionProblems("react", REACT_CONFIG, config.react, config as Record<string, unknown>, problems)
+  closedSectionProblems("typescript", TYPESCRIPT_CONFIG, config.typescript, config as Record<string, unknown>, problems)
 
   markdownProblems(at("markdown"), problems)
-  serviceWorkerProblems(at("serviceWorker"), problems)
-  skewProtectionProblems(at("skewProtection"), at("app.buildAssetsDir"), problems)
+  closedSectionProblems(
+    "serviceWorker",
+    SERVICE_WORKER_CONFIG,
+    config.serviceWorker,
+    config as Record<string, unknown>,
+    problems,
+  )
+  closedSectionProblems(
+    "skewProtection",
+    SKEW_PROTECTION_CONFIG,
+    config.skewProtection,
+    config as Record<string, unknown>,
+    problems,
+  )
 
   const cache = at("server.cache")
   const profiles =

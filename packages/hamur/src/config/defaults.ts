@@ -19,8 +19,12 @@ import {
   DEV_SERVER_CONFIG,
   EXPERIMENTAL_CONFIG,
   PRERENDER_CONFIG,
+  REACT_CONFIG,
   SERVER_CONFIG,
+  SERVICE_WORKER_CONFIG,
+  SKEW_PROTECTION_CONFIG,
   sectionDefaults,
+  TYPESCRIPT_CONFIG,
 } from "./schema.ts"
 
 /** The security headers every answer of the handler gets unless it already has that header. */
@@ -283,11 +287,11 @@ export function createDefaults(dev: boolean): HamurConfig {
     experimental: sectionDefaults(EXPERIMENTAL_CONFIG),
     future: {},
     appId: "hamur",
-    react: { strictMode: true },
+    react: sectionDefaults(REACT_CONFIG),
     markdown: {},
-    serviceWorker: { register: true, dev: false, generate: false },
-    skewProtection: { keep: 0 },
-    typescript: { strict: true, typedPaths: true, openapi: {} },
+    serviceWorker: sectionDefaults(SERVICE_WORKER_CONFIG),
+    skewProtection: sectionDefaults(SKEW_PROTECTION_CONFIG),
+    typescript: sectionDefaults(TYPESCRIPT_CONFIG),
     logLevel: "info",
     debug: false,
   }
