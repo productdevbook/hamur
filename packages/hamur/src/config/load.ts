@@ -11,13 +11,11 @@ import {
   allowsInlineStyles,
   createDefaults,
   hashPagesNeedSri,
-  INLINE_STYLES_CSP_ERROR,
   resolveClientReports,
   resolveCsp,
   resolveHealth,
   resolveMaintenance,
   resolveSri,
-  SRI_REQUIRED_ERROR,
   resolveMetrics,
   resolveLogOtlp,
   resolveETag,
@@ -378,9 +376,10 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
   const reportPath = clientReports ? clientReports.path : "/_hamur/reports"
   const reportURL = `${merged.app!.baseURL!.replace(/\/+$/, "")}${reportPath.startsWith("/") ? reportPath : `/${reportPath}`}`
   const csp = resolveCsp(merged.server?.csp, reportURL)
-  if (merged.build?.sri === false && hashPagesNeedSri(csp)) throw new ConfigError("HAMUR_E0026", SRI_REQUIRED_ERROR)
+  if (merged.build?.sri === false && hashPagesNeedSri(csp))
+    throw new ConfigError("HAMUR_E0026", diagnostic("HAMUR_E0026", {}))
   if (merged.build?.inlineStyles && !allowsInlineStyles(csp))
-    throw new ConfigError("HAMUR_E0027", INLINE_STYLES_CSP_ERROR)
+    throw new ConfigError("HAMUR_E0027", diagnostic("HAMUR_E0027", {}))
   const subresources = resolveSri(
     merged.build?.sri,
     merged.app?.crossOrigin ?? (merged.app?.cdnURL && !dev ? "anonymous" : undefined),
