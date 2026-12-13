@@ -58,6 +58,7 @@ import { setSocketRoutes } from "../app/websocket.ts"
 import { setSyncedRoute } from "../app/synced-state.ts"
 import { createHref, withBase } from "../app/location.ts"
 import { createHead, holdApply, type HeadDocument, type HeadInput } from "../app/head.ts"
+import { setHeadNoindex } from "../app/head-noindex.ts"
 import { abortedError, runMiddleware, type MiddlewareRecord } from "../app/middleware.ts"
 import { createRouteContextValues, type RouteContextValues } from "../app/route-context.ts"
 import {
@@ -1185,6 +1186,7 @@ async function startApp(
       }
     }
     setFilesHead(app.head, match.chain.at(-1)?.files)
+    setHeadNoindex(match.rule?.noindex === true)
     const heads = metaHeads(route)
     if (loaderRecords().some((record) => record.hasLoader && record.sharedLoader)) {
       heads.push(

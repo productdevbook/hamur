@@ -60,7 +60,13 @@ export interface StandaloneContext {
   appPathField: (url: URL) => { path?: string }
   originField: () => { origin?: string }
   siteOf: (event: HamurEvent) => SiteConfig | undefined
-  createRequestHead: (site: SiteConfig | undefined, nonce?: string, error?: HamurError, url?: URL) => Head
+  createRequestHead: (
+    site: SiteConfig | undefined,
+    nonce?: string,
+    error?: HamurError,
+    url?: URL,
+    noindex?: boolean,
+  ) => Head
   setupApp: (event: HamurEvent, head?: Head) => Promise<AppContext>
   report: (raw: unknown, event: HamurEvent, phase: ErrorPhase, options?: Parameters<ErrorReporter>[3]) => Promise<void>
   documentMode: (event: HamurEvent, cached: boolean) => "nonce" | "hash" | undefined

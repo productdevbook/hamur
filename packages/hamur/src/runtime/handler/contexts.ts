@@ -44,6 +44,7 @@ import { getRequestURL } from "../../server/utils.ts"
 import { sealServerIslandProps } from "../server-islands.ts"
 import { skewAnswer } from "../skew.ts"
 import { beginServerIslands } from "../../app/server-island.ts"
+import "../../app/head-noindex.ts"
 import { createAccessRules } from "../../shared/route-rules.ts"
 import { addServerIslands, isPrerender, markMiddlewareRedirect, sharedPrerenderRun } from "../../shared/prerender.ts"
 import type { DeferredWrite } from "../../shared/serialize.ts"
@@ -377,11 +378,18 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     basicAuthRules: createAccessRules(routeRules, "basicAuth"),
   }
   const errorHeads = new WeakMap<Head, () => void>()
-  const createRequestHead = (site: SiteConfig | undefined, nonce?: string, error?: HamurError, url?: URL) => {
+  const createRequestHead = (
+    site: SiteConfig | undefined,
+    nonce?: string,
+    error?: HamurError,
+    url?: URL,
+    noindex?: boolean,
+  ) => {
     const manager = createHead({
       nonce,
       ...(headSubresource ? { subresource: headSubresource } : {}),
       ...(site ? { site, baseURL } : {}),
+      ...(noindex ? { noindex } : {}),
     })
     const page = url && { baseURL, trailingSlash, pathname: url.pathname, search: url.search }
     const siteHead = site && page && siteHeadInput(site, { ...page, error: error !== undefined })

@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import type { RenderContext } from "../adapter/types.ts"
 import type { RouteRuleTable } from "../shared/route-rules.ts"
 import { invalidateRouteCache } from "../server/cache.ts"
+import type { HeadInput } from "../app/head.ts"
 import type { LazyRoute } from "../app/routes.ts"
 import { createAppHandler } from "./handler.ts"
 
@@ -24,7 +25,7 @@ afterEach(() => {
   for (const server of servers.splice(0)) server.stop(true)
 })
 
-function setup(routeRules: RouteRuleTable, options: { ssr?: boolean; baseURL?: string } = {}) {
+function setup(routeRules: RouteRuleTable, options: { ssr?: boolean; baseURL?: string; head?: HeadInput } = {}) {
   const renders: RenderContext[] = []
   let count = 0
   const handler = createAppHandler({
@@ -67,6 +68,42 @@ test("headers and noindex are added to the response, also to errors under the pa
   expect(missing.status).toBe(404)
   expect(missing.headers.get("x-frame-options")).toBe("DENY")
   expect(missing.headers.get("x-robots-tag")).toBeNull()
+})
+
+test("a page under a noindex rule or an x-robots-tag noindex header is rendered without hreflang links and og:locale:alternate", async () => {
+  const { get } = setup(
+    {
+      "/about": { noindex: true },
+      "/news": { headers: { "X-Robots-Tag": "none" } },
+      "/admin": { headers: { "x-robots-tag": "index, follow" } },
+    },
+    {
+      head: {
+        meta: [
+          { property: "og:locale", content: "en_US" },
+          { property: "og:locale:alternate", content: "fr_FR" },
+        ],
+        link: [
+          { rel: "canonical", href: "https://example.com/p" },
+          { rel: "alternate", hreflang: "fr", href: "https://example.com/fr/p" },
+          { rel: "alternate", type: "application/rss+xml", href: "/feed.xml" },
+        ],
+      },
+    },
+  )
+  for (const path of ["/about", "/news"]) {
+    const html = await (await get(path)).text()
+    expect(html, path).toContain('<link rel="canonical" href="https://example.com/p"')
+    expect(html, path).toContain('<meta property="og:locale" content="en_US"')
+    expect(html, path).toContain('href="/feed.xml"')
+    expect(html, path).not.toContain("hreflang")
+    expect(html, path).not.toContain("og:locale:alternate")
+  }
+  for (const path of ["/", "/admin"]) {
+    const html = await (await get(path)).text()
+    expect(html, path).toContain('hreflang="fr"')
+    expect(html, path).toContain('property="og:locale:alternate"')
+  }
 })
 
 test("redirect answers 307 by default, takes a status, and substitutes ** keeping the query", async () => {
