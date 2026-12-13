@@ -28,7 +28,8 @@ import { withBase } from "./location.ts"
 import { runMiddleware } from "./middleware.ts"
 import { setNavigationTiming } from "./navigation.ts"
 import type { NavigateState } from "./navigator-navigate-state.ts"
-import type { HookChain, Attempt, EntryState, GoOptions, PopControl } from "./navigator.ts"
+import type { EntryState } from "./navigator-history.ts"
+import type { HookChain, Attempt, GoOptions, PopControl } from "./navigator.ts"
 import {
   redirectKey,
   type HamurRedirect,
