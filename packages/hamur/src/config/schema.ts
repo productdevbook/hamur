@@ -2092,6 +2092,14 @@ function msKey(): ConfigKey<number, number, true> {
   })
 }
 
+function optionalDefaultFlag(fallback: boolean): ConfigKey<boolean, boolean, true> {
+  return key<boolean>({
+    default: fallback,
+    optional: true,
+    check: (value, path, problems) => checkBoolean(path, value, problems),
+  })
+}
+
 /** The `vercel` section. */
 export const VERCEL_CONFIG = {
   functions: /* @__PURE__ */ key<VercelFunctionsConfig>({ default: {} }),
@@ -2117,11 +2125,18 @@ export const CLOUDFLARE_CONFIG = {
     },
   }),
   /** Where sockets run: `"durable"` (default) in the generated `HamurWebSocket` Durable Object, bound as `HAMUR_WS`; `"worker"` in the isolate that took the upgrade. */
-  websocket: /* @__PURE__ */ oneOf(["durable", "worker"], "durable"),
+  websocket: /* @__PURE__ */ key<"durable" | "worker">({
+    default: "durable",
+    optional: true,
+    check(value, path, problems) {
+      if (value !== "durable" && value !== "worker")
+        problems.push(`${path} must be "durable" or "worker" (got ${show(value)})`)
+    },
+  }),
   /** `hamur dev` gives events the bindings of the app's wrangler config through the app's own `wrangler`; default `true`. */
-  devBindings: /* @__PURE__ */ flag(true),
+  devBindings: /* @__PURE__ */ optionalDefaultFlag(true),
   /** `true` writes `observability: { enabled: true }` into `.output/wrangler.json` (Workers Logs and traces) unless the app's wrangler config sets `observability`; default `false`. Not written for `cloudflare-pages`. */
-  observability: /* @__PURE__ */ flag(false),
+  observability: /* @__PURE__ */ optionalDefaultFlag(false),
   /** `assets.run_worker_first` patterns added to the computed ones, in Cloudflare's syntax (`*` matches `/`, a `!` prefix excludes); `true` sends every request to the worker. */
   runWorkerFirst: /* @__PURE__ */ key<string[] | true>({
     optional: true,
@@ -2185,6 +2200,7 @@ export const BUN_COMPILE_CONFIG = {
   /** The name of the executable below `.output/` (`app`, plus `.exe` for a Windows target). */
   name: /* @__PURE__ */ key<string>({
     default: "app",
+    optional: true,
     check(value, path, problems) {
       if (!(typeof value === "string" && /^[^/\\\0]+$/.test(value) && value !== "." && value !== ".."))
         problems.push(`${path} must be a file name without "/" or "\\" (got ${show(value)})`)
@@ -2195,13 +2211,13 @@ export const BUN_COMPILE_CONFIG = {
 /** The `awsLambda` section. */
 export const AWS_LAMBDA_CONFIG = {
   /** `true` exports the handler through `awslambda.streamifyResponse`. */
-  streaming: /* @__PURE__ */ flag(false),
+  streaming: /* @__PURE__ */ optionalDefaultFlag(false),
 } as const
 
 /** The `gitlabPages` section. */
 export const GITLAB_PAGES_CONFIG = {
   /** `true` also copies the `gitlab-pages` output to `<rootDir>/public/`, where GitLab Pages reads its artifact. */
-  publicDir: /* @__PURE__ */ flag(false),
+  publicDir: /* @__PURE__ */ optionalDefaultFlag(false),
 } as const
 
 /** The `firebase` section. */

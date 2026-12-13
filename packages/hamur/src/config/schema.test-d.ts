@@ -107,6 +107,47 @@ export type DeclaredOnce = [
   Expect<Equal<keyof NonNullable<HamurConfig["awsLambda"]>, keyof typeof AWS_LAMBDA_CONFIG>>,
   Expect<Equal<keyof NonNullable<HamurConfig["firebase"]>, keyof typeof FIREBASE_CONFIG>>,
   Expect<Equal<keyof NonNullable<HamurConfig["gitlabPages"]>, keyof typeof GITLAB_PAGES_CONFIG>>,
+  Expect<Equal<Pick<ResolvedConfig["node"], keyof ResolvedConfig["node"]>, Partial<ResolvedConfig["node"]>>>,
+  Expect<
+    Equal<Pick<ResolvedConfig["cloudflare"], keyof ResolvedConfig["cloudflare"]>, Partial<ResolvedConfig["cloudflare"]>>
+  >,
+  Expect<
+    Equal<
+      Pick<ResolvedConfig["cloudflarePages"], keyof ResolvedConfig["cloudflarePages"]>,
+      Partial<ResolvedConfig["cloudflarePages"]>
+    >
+  >,
+  Expect<
+    Equal<Pick<ResolvedConfig["bunCompile"], keyof ResolvedConfig["bunCompile"]>, Partial<ResolvedConfig["bunCompile"]>>
+  >,
+  Expect<
+    Equal<Pick<ResolvedConfig["awsLambda"], keyof ResolvedConfig["awsLambda"]>, Partial<ResolvedConfig["awsLambda"]>>
+  >,
+  Expect<
+    Equal<Pick<ResolvedConfig["firebase"], keyof ResolvedConfig["firebase"]>, Partial<ResolvedConfig["firebase"]>>
+  >,
+  Expect<
+    Equal<
+      Pick<ResolvedConfig["gitlabPages"], keyof ResolvedConfig["gitlabPages"]>,
+      Partial<ResolvedConfig["gitlabPages"]>
+    >
+  >,
+  Expect<Equal<Pick<ResolvedConfig["vercel"], keyof ResolvedConfig["vercel"]>, Required<ResolvedConfig["vercel"]>>>,
+  Expect<
+    Equal<
+      Pick<ResolvedConfig["netlify"], "functions" | "config">,
+      Required<Pick<ResolvedConfig["netlify"], "functions" | "config">>
+    >
+  >,
+  Expect<
+    Equal<
+      Pick<ResolvedConfig["cloudflare"], "websocket" | "devBindings" | "observability">,
+      { websocket?: "durable" | "worker"; devBindings?: boolean; observability?: boolean }
+    >
+  >,
+  Expect<Equal<Pick<ResolvedConfig["bunCompile"], "name">, { name?: string }>>,
+  Expect<Equal<Pick<ResolvedConfig["awsLambda"], "streaming">, { streaming?: boolean }>>,
+  Expect<Equal<Pick<ResolvedConfig["gitlabPages"], "publicDir">, { publicDir?: boolean }>>,
 ]
 
 // @ts-expect-error the app section declares no such key
