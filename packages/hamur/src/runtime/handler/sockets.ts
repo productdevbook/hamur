@@ -46,19 +46,7 @@ export async function socketRoute(
   context: Record<string, unknown>,
   platform: Pick<Platform, "waitUntil"> & { env?: unknown; synced?: SyncedStore } = {},
 ): Promise<SocketBinding | undefined> {
-  const {
-    baseURL,
-    runtime,
-    telemetry,
-    server,
-    publicOrigin,
-    resolvedConfig,
-    synced,
-    serverFunctionContext,
-    syncedHooks,
-    setup,
-    ready,
-  } = sockets
+  const { baseURL, runtime, telemetry, server, synced, serverFunctionContext, syncedHooks, setup, ready } = sockets
   setup(platform.env)
   await ready()
   const hooks = synced && path === synced.path ? syncedHooks(platform.synced) : await routeSocket(sockets, path)
@@ -70,9 +58,9 @@ export async function socketRoute(
     trustProxy: server.trustProxy,
     requestIP: server.requestIP,
     allowedHosts: server.allowedHosts,
-    origin: publicOrigin,
+    origin: sockets.publicOrigin,
     maxBodySize: server.maxBodySize,
-    runtimeConfig: resolvedConfig,
+    runtimeConfig: sockets.resolvedConfig,
     baseURL,
     waitUntil: platform.waitUntil,
   })
