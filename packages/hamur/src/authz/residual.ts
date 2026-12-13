@@ -340,7 +340,3 @@ export function withoutSqlForm(policy: Policy, resource: ResolvedEntityType): st
     throw error
   }
 }
-
-/** The refusal, after the call it refuses. */
-export const refusal = (action: string, resourceType: string, policy: { id: string; source: string }, use: string) =>
-  `authorizedWhere(${JSON.stringify(action)}, ${JSON.stringify(resourceType)}): Cedar policy ${JSON.stringify(policy.id)} (${policy.source}) uses ${use}, which has no SQL form; list with canEach instead`

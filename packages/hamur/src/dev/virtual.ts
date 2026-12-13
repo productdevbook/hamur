@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import type { BunPlugin } from "bun"
 import { mkdirSync, realpathSync } from "node:fs"
 import { dirname, join } from "node:path"
@@ -113,12 +113,16 @@ const RELOAD_DELAY = 200
 /** The text `client.send(name, value)` sends to the page; a name or data the dev channel does not take throws. */
 export function devClientMessage(name: string, value: unknown): string {
   const problem = devEventNameProblem(name)
-  if (problem) throw new DiagnosticError("HAMUR_E1316", `hamur/kit: ${problem}`)
+  if (problem)
+    throw new DiagnosticError("HAMUR_E1316", diagnostic("HAMUR_E1316", { name: JSON.stringify(name), problem }))
   const answer = devEventMessage(name, value)
   if ("problem" in answer)
     throw new DiagnosticError(
       "HAMUR_E1316",
-      `hamur/kit: client.send(${JSON.stringify(name)}): data is not JSON (${answer.problem})`,
+      diagnostic("HAMUR_E1316", {
+        name: JSON.stringify(name),
+        problem: `data is not JSON (${answer.problem})`,
+      }),
     )
   return answer.text
 }

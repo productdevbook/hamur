@@ -824,7 +824,7 @@ import audit from "./modules/audit.ts";
 export default { framework: "fake", modules: [early, audit] };`,
   )
   await expect(createContext({ rootDir: failing.root })).rejects.toThrow(
-    diagnostic("HAMUR_E1286", 'hamur/kit: addRouteRules: routeRules["/y"].audit must be a boolean (got "yes")'),
+    diagnostic("HAMUR_E1286", 'routeRules["/y"].audit must be a boolean (got "yes") (from addRouteRules)'),
   )
   const warn = spyOn(console, "warn").mockImplementation(() => {})
   try {

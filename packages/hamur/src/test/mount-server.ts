@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { existsSync } from "node:fs"
 import { basename, join, resolve } from "node:path"
 import type { BunPlugin } from "bun"
@@ -239,7 +239,10 @@ export async function startMountServer(rootDir: string): Promise<MountServer> {
   const stubFile = (path: string): string => {
     const file = resolve(rootDir, path)
     if (!existsSync(file))
-      throw new DiagnosticError("HAMUR_E1341", `hamur/test: mountSuspended ${q(path)} does not resolve from ${rootDir}`)
+      throw new DiagnosticError(
+        "HAMUR_E1341",
+        diagnostic("HAMUR_E1341", { subject: "hamur/test: mountSuspended", path: q(path), directory: rootDir }),
+      )
     return file
   }
 
@@ -280,7 +283,11 @@ export async function startMountServer(rootDir: string): Promise<MountServer> {
       if (typeof mount.route !== "string" || !mount.route.startsWith("/"))
         throw new DiagnosticError(
           "HAMUR_E1342",
-          `hamur/test: mountSuspended route must be a path starting with "/" (got ${q(mount.route)})`,
+          diagnostic("HAMUR_E1342", {
+            subject: "mountSuspended route",
+            rule: 'be a path starting with "/"',
+            value: q(mount.route),
+          }),
         )
       const stub = typeof mount.component === "string" ? undefined : mount.component
       for (const path of stub ? stubComponents(stub.routes) : [mount.component as string]) stubFile(path)

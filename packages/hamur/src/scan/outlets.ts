@@ -55,16 +55,20 @@ function hidesChildren(page: string, rootDir: string): boolean {
  * The page is judged by its own text and the text of the files it imports, packages aside. An import the build cannot
  * resolve may render the `Outlet`, and then the page is not judged.
  */
-export function hiddenChildren(routes: RouteRecord[], rootDir: string): string[] {
-  const warnings: string[] = []
+export function hiddenOutlets(routes: RouteRecord[], rootDir: string): Array<{ parent: string; child: string }> {
+  const warnings: Array<{ parent: string; child: string }> = []
   const visit = (records: RouteRecord[]) => {
     for (const route of records) {
       const child = route.children[0]
       if (child && (isMarkdownPage(route.file) || hidesChildren(route.file, rootDir)))
-        warnings.push(outletMessage(route.name, child.name))
+        warnings.push({ parent: route.name, child: child.name })
       visit(route.children)
     }
   }
   visit(routes)
   return warnings
+}
+
+export function hiddenChildren(routes: RouteRecord[], rootDir: string): string[] {
+  return hiddenOutlets(routes, rootDir).map(({ parent, child }) => outletMessage(parent, child))
 }

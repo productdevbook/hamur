@@ -66,7 +66,10 @@ export const deploy = defineCommand({
     if (Array.isArray(info?.routeFilter))
       throw new CliError(
         "HAMUR_E0119",
-        `${relative(config.rootDir, config.outputDir) || "."} was built with --routes ${JSON.stringify(info.routeFilter.join(","))}; build again without --routes before deploying`,
+        diagnostic("HAMUR_E0119", {
+          relative: relative(config.rootDir, config.outputDir) || ".",
+          info: JSON.stringify(info.routeFilter.join(",")),
+        }),
       )
     const preset = await builtPreset(info, config)
     if (!preset.deploy) {

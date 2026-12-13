@@ -68,7 +68,10 @@ export async function applyRouteTable(options: ResolvedConfig, scanned: RouteRec
   } catch (error) {
     throw new ScanError(
       "HAMUR_E1130",
-      `Cannot load ${shown}: ${(error instanceof Error ? error.message : String(error)).replaceAll(copy, file)}`,
+      diagnostic("HAMUR_E1130", {
+        shown,
+        reason: (error instanceof Error ? error.message : String(error)).replaceAll(copy, file),
+      }),
     )
   } finally {
     await rm(copy, { force: true })

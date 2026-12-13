@@ -6,9 +6,9 @@ A Worker reads its bindings (KV, D1, R2, Queues, Workers AI and the rest) from `
 
 `cloudflare.devBindings` is `true` by default. With the `cloudflare` preset and `wrangler` installed in the app, `hamur dev` loads it and gives every event `event.runtime.env`, `event.runtime.ctx` and `event.runtime.caches` from wrangler's `getPlatformProxy`. Hamur depends on no wrangler package: it resolves the copy in your app at run time, so install it as a dev dependency of the app.
 
-- The wrangler config is the one the build reads: `wrangler.json`, else `wrangler.jsonc`, else `wrangler.toml`, with the block `cloudflare.env` names. A file that does not parse fails with `Cannot parse wrangler.toml: <message>`.
+- The wrangler config is the one the build reads: `wrangler.json`, else `wrangler.jsonc`, else `wrangler.toml`, with the block `cloudflare.env` names. A file that does not parse fails with `Cannot parse the wrangler config wrangler.toml: <message>`.
 - Dev is local only. The proxy runs with `remoteBindings: false`, so dev never reaches your Cloudflare account and a Workers AI call from dev does not bill it. A binding that exists only remotely is absent, and dev logs once: `[hamur] Cloudflare bindings AI, DB of the wrangler config are not in event.runtime.env in dev: remote bindings are off and dev never reaches your Cloudflare account`.
-- Without `wrangler`, dev starts and logs once `[hamur] Cloudflare bindings are not available in dev; install wrangler in the app to use them`. If the proxy fails, dev logs `wrangler's getPlatformProxy failed under Bun: <message>` and goes on without bindings.
+- Without `wrangler`, dev starts and logs once `[hamur] Cloudflare bindings are not available in dev; install wrangler in the app to use them`. If the proxy fails, dev logs `<wrangler> cannot give a platform proxy: getPlatformProxy failed under Bun: <message>` and goes on without bindings.
 - `cloudflare.devBindings: false` skips all of it. Any value that is not a boolean fails the load.
 
 In a deployed Worker `event.runtime.ctx` is the call's `ExecutionContext` and `event.runtime.caches` is `globalThis.caches`, so code written against dev works deployed. A scheduled, queue, email or tail invocation has no event; its hook gets `context`.

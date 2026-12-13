@@ -1,5 +1,6 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E1301 } from "../shared/diagnostics/build/HAMUR_E1301.ts"
+import { HAMUR_E1317 } from "../shared/diagnostics/build/HAMUR_E1317.ts"
 export interface SplitFrontmatter {
   frontmatter: Record<string, unknown>
   /** The source with the frontmatter lines blanked, so line numbers stay those of the file. */
@@ -26,7 +27,7 @@ export function splitFrontmatter(
   if (lines[0] !== "---") return { frontmatter: {}, body: text }
   const close = lines.indexOf("---", 1)
   if (close === -1)
-    throw new DiagnosticError("HAMUR_E1317", "frontmatter is not closed by a --- line", atOf(at(file, 1)))
+    throw new DiagnosticError(HAMUR_E1317, { problem: "is not closed by a --- line" }, atOf(at(file, 1)))
   const yamlLines = lines.slice(1, close)
   const yaml = yamlLines.join("\n")
   let value: unknown
@@ -40,16 +41,16 @@ export function splitFrontmatter(
   if (value === null || value === undefined) value = {}
   if (typeof value !== "object" || Array.isArray(value)) {
     throw new DiagnosticError(
-      "HAMUR_E1317",
-      `frontmatter must be a mapping (got ${Array.isArray(value) ? "array" : typeof value})`,
+      HAMUR_E1317,
+      { problem: `must be a mapping (got ${Array.isArray(value) ? "array" : typeof value})` },
       atOf(at(file, 1)),
     )
   }
   if (cyclic(value)) {
     const alias = cyclicAlias(yaml, parseYaml)
     throw new DiagnosticError(
-      "HAMUR_E1317",
-      `frontmatter: alias ${alias ? `*${alias} ` : ""}makes a cycle; the value must be JSON`,
+      HAMUR_E1317,
+      { problem: `has ${alias ? `the alias *${alias}` : "an alias"}, which makes a cycle; the value must be JSON` },
       atOf(at(file, 1)),
     )
   }

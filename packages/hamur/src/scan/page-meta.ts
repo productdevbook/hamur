@@ -328,7 +328,6 @@ export function metaLiteralsOf(file: string, source: string, shown: string): Met
         else throw new ScanError("HAMUR_E1053", diagnostic("HAMUR_E1053", { shown }))
       } else if (entry.key === "redirect") {
         seen.add("redirect")
-        const form = `meta.redirect in ${shown} must be a literal string or a literal { to, status } object`
         if (typeof value === "string") found.redirect = { to: value, status: 307 }
         else if (
           isObject(value) &&
@@ -340,7 +339,7 @@ export function metaLiteralsOf(file: string, source: string, shown: string): Met
           if (!REDIRECT_STATUS.includes(status as number))
             throw new ScanError("HAMUR_E1054", diagnostic("HAMUR_E1054", { shown, status }))
           found.redirect = { to: value.to, status: status as 301 | 302 | 303 | 307 | 308 }
-        } else throw new ScanError("HAMUR_E1055", form)
+        } else throw new ScanError("HAMUR_E1055", diagnostic("HAMUR_E1055", { shown }))
       } else if (entry.key === "rules") {
         seen.add("rules")
         if (!isObject(value)) throw rulesError(entry.rest, shown)

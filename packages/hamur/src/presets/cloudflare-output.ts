@@ -37,13 +37,13 @@ export function appWranglerConfig(rootDir: string): Record<string, unknown> {
   } catch (error) {
     throw new DiagnosticError(
       "HAMUR_E1180",
-      `Cannot parse ${name}: ${error instanceof Error ? error.message : String(error)}`,
+      diagnostic("HAMUR_E1180", { name, reason: error instanceof Error ? error.message : String(error) }),
     )
   }
   if (typeof value !== "object" || value === null || Array.isArray(value))
     throw new DiagnosticError(
       "HAMUR_E1181",
-      `${name} must contain a ${name.endsWith(".toml") ? "table" : "JSON object"}`,
+      diagnostic("HAMUR_E1181", { name, kind: name.endsWith(".toml") ? "table" : "JSON object" }),
     )
   return value as Record<string, unknown>
 }
@@ -56,7 +56,7 @@ export function selectEnvironment(own: Record<string, unknown>, name: string | u
   if (!Object.hasOwn(envs, name) || typeof chosen !== "object" || chosen === null || Array.isArray(chosen)) {
     throw new DiagnosticError(
       "HAMUR_E1182",
-      `cloudflare.env ${JSON.stringify(name)} is not in wrangler.json (envs: ${Object.keys(envs).sort().join(", ") || "none"})`,
+      diagnostic("HAMUR_E1182", { name: JSON.stringify(name), envs: Object.keys(envs).sort().join(", ") || "none" }),
     )
   }
   return { ...top, ...(chosen as Record<string, unknown>) }

@@ -5,6 +5,7 @@ import type { DefinitionNode, FieldDefinitionNode, NameNode } from "../server/gr
 import { GraphQLSyntaxError } from "../server/graphql/lexer.ts"
 import { parse } from "../server/graphql/parser.ts"
 import { buildSchema, formatSchemaError, type CompactSchema, type SchemaSource } from "../server/graphql/schema.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import type { HamurContext } from "./context.ts"
 import { buildOperations, type GraphQLOperation } from "./graphql-operations.ts"
 
@@ -196,7 +197,5 @@ export async function refreshGraphQL(hamur: HamurContext): Promise<void> {
 export async function graphqlOffWarning(hamur: HamurContext): Promise<string | undefined> {
   if (hamur.options.server.graphql !== false) return undefined
   const count = await countSchemaFiles({ serverDir: hamur.options.serverDir })
-  return count
-    ? `server/graphql has ${count} .graphql file${count === 1 ? "" : "s"} but server.graphql is off`
-    : undefined
+  return count ? diagnostic("HAMUR_W1192", { count, files: count === 1 ? "file" : "files" }) : undefined
 }

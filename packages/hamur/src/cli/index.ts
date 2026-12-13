@@ -106,7 +106,7 @@ function checkValues(argv: string[], flags: string[]): void {
   argv.forEach((arg, index) => {
     for (const flag of flags) {
       const bare = arg === flag && (index === argv.length - 1 || argv[index + 1]!.startsWith("-"))
-      if (bare || arg === flag + "=") throw new CliError("HAMUR_E0067", flag + " needs a value")
+      if (bare || arg === flag + "=") throw new CliError("HAMUR_E0067", diagnostic("HAMUR_E0067", { flag }))
     }
   })
 }
@@ -214,10 +214,7 @@ async function runCommand(command: Command, given: string[], out: CommandOutput)
     const named = values as Record<string, unknown>
     const logLevel = named["log-level"] as string | undefined
     if (logLevel !== undefined && !isLogLevel(logLevel))
-      throw new CliError(
-        "HAMUR_E0069",
-        "--log-level must be one of " + LEVELS + " (got " + JSON.stringify(logLevel) + ")",
-      )
+      throw new CliError("HAMUR_E0069", diagnostic("HAMUR_E0069", { LEVELS, logLevel: JSON.stringify(logLevel) }))
     if (logLevel !== undefined) setBuildLogLevel(logLevel)
     else if (debug && !buildLogger().enabled("debug")) setBuildLogLevel("debug")
     const config = command.loadsConfig
@@ -267,7 +264,7 @@ async function dispatch(
   format: ReturnType<typeof takeFormat>,
   out: CommandOutput,
 ): Promise<number> {
-  if (format.missing) throw new CliError("HAMUR_E0067", "--format needs a value")
+  if (format.missing) throw new CliError("HAMUR_E0067", diagnostic("HAMUR_E0067", { flag: "--format" }))
   if (format.value !== undefined && !isOutputFormat(format.value))
     throw new CliError(
       "HAMUR_E0236",

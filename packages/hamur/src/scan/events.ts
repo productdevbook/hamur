@@ -66,14 +66,14 @@ export function readEventNames(code: string, shown: string): string[] {
 /** `on` and `queue` of `export default defineListener({ … })`, read from the file's text. */
 export function readListener(code: string, shown: string): { on: string; queue: boolean } {
   const object = defaultCall(code, "defineListener", jsxOf(shown))
-  if (!object) throw new ScanError("HAMUR_E1253", `${shown} must default-export defineListener({ ... })`)
+  if (!object) throw new ScanError("HAMUR_E1253", diagnostic("HAMUR_E1253", { file: shown }))
   const { masked, open, close } = object
   let on: string | undefined
   let queue = false
   for (const part of members(masked, open, close)) {
     const text = masked.slice(part.start, part.end)
     if (/^\s*\.\.\./.test(text))
-      throw new ScanError("HAMUR_E1253", "the options of defineListener are written out, not spread", { at: shown })
+      throw new ScanError("HAMUR_E1253", diagnostic("HAMUR_E1253", { file: shown }), { at: shown })
     const { name, after: colon } = memberKey(code, masked, part) ?? { name: undefined, after: part.end }
     if (name !== "on" && name !== "queue") continue
     if (masked[colon] !== ":") {

@@ -8,7 +8,7 @@ import {
   type Loc,
   type Policy,
 } from "../authz/parse.ts"
-import { refusal, withoutSqlForm } from "../authz/residual.ts"
+import { withoutSqlForm } from "../authz/residual.ts"
 import { parseSchema, type Schema } from "../authz/schema.ts"
 import {
   CedarValidationError,
@@ -239,10 +239,9 @@ const sourceOf = (type: string) => (isIdentifier(type) ? `sources.${type}` : `so
 /** The keys of `sources` of `export default defineEntities({ … })`, read from the file's text. */
 export function readEntitySources(code: string, shown: string): string[] {
   const object = defaultCall(code, "defineEntities", jsxOf(shown))
-  if (!object) throw new ScanError("HAMUR_E1260", `${shown} must default-export defineEntities({ ... })`)
+  if (!object) throw new ScanError("HAMUR_E1260", diagnostic("HAMUR_E1260", { file: shown }))
   const { masked } = object
-  const spread = () =>
-    new ScanError("HAMUR_E1260", "the sources of defineEntities are written out, not spread", { at: shown })
+  const spread = () => new ScanError("HAMUR_E1260", diagnostic("HAMUR_E1260", { file: shown }), { at: shown })
   const keysOf = (open: number, close: number) =>
     members(masked, open, close).map((part) => {
       const key = memberKey(code, masked, part)
@@ -330,9 +329,19 @@ async function checkListCalls(options: ResolvedConfig, state: AuthzState): Promi
           if (use === undefined) continue
           const line = code.slice(0, call.start).split("\n").length
           errors.push(
-            new ScanError("HAMUR_E1264", refusal(action, resource.name, entry, use), {
-              at: `${shownTaskFile(options.rootDir, file)}:${line}`,
-            }),
+            new ScanError(
+              "HAMUR_E1264",
+              diagnostic("HAMUR_E1264", {
+                action: JSON.stringify(action),
+                type: JSON.stringify(resource.name),
+                id: JSON.stringify(entry.id),
+                source: entry.source,
+                use,
+              }),
+              {
+                at: `${shownTaskFile(options.rootDir, file)}:${line}`,
+              },
+            ),
           )
           break
         }

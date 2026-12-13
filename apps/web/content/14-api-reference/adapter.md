@@ -43,7 +43,7 @@ function defineAdapter(adapter: Adapter): Adapter
 
 ### `ADAPTER_CONTRACT`
 
-The version of the adapter contract this `hamur` implements, `1`. It goes up only when a change breaks an adapter that type-checked before (a field removed, made required or given another meaning); a new optional field keeps it. An adapter without `contract` fails the build with `@hamur/adapter-lit/adapter (<file>) sets no contract; this hamur supports adapter contract 1`, one with another value with `Adapter "lit" (<file>) implements contract 2; this hamur supports 1`. A third-party adapter is registered by a module with kit [`addAdapter`](/api-reference/kit#addadapter).
+The version of the adapter contract this `hamur` implements, `1`. It goes up only when a change breaks an adapter that type-checked before (a field removed, made required or given another meaning); a new optional field keeps it. An adapter without `contract` fails the build with `@hamur/adapter-lit/adapter (<file>) sets no contract; this hamur supports adapter contract 1`, one with another value with `Adapter "lit" (<file>) implements contract 2; this hamur supports adapter contract 1`. A third-party adapter is registered by a module with kit [`addAdapter`](/api-reference/kit#addadapter).
 
 ```ts
 const ADAPTER_CONTRACT: 1

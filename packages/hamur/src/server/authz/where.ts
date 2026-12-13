@@ -1,8 +1,10 @@
 import { evaluate, type EntityStore, type PolicyEntry } from "../../authz/evaluate.ts"
 import type { Expr, Policy } from "../../authz/parse.ts"
-import { NoSqlForm, refusal, residual, type Condition, type Facts, type Known } from "../../authz/residual.ts"
+import { NoSqlForm, residual, type Condition, type Facts, type Known } from "../../authz/residual.ts"
 import { show, type ResolvedEntityType } from "../../authz/validate.ts"
 import { CedarSet, uidKey, type CedarRecord, type EntityRef, type Value } from "../../authz/values.ts"
+import { HAMUR_E1264 } from "../../shared/diagnostics/build/HAMUR_E1264.ts"
+import { fill } from "../../shared/diagnostics/row.ts"
 import type { HamurEvent } from "../event.ts"
 import { createSqlFragment, type SqlFragment } from "../sql-fragment.ts"
 import { candidatesOf, checkAction, checkResourceType, contextOf } from "./check.ts"
@@ -329,7 +331,14 @@ export async function where(
         const condition = residual(entry.policy, facts)
         if (condition.kind !== "const" || condition.value) conditions[entry.policy.effect].add(entry.id, condition)
       } catch (error) {
-        if (error instanceof NoSqlForm) return refusal(action, resourceType, entry, error.message)
+        if (error instanceof NoSqlForm)
+          return fill(HAMUR_E1264.code, HAMUR_E1264.message, {
+            action: JSON.stringify(action),
+            type: JSON.stringify(resourceType),
+            id: JSON.stringify(entry.id),
+            source: entry.source,
+            use: error.message,
+          })
         throw error
       }
     }

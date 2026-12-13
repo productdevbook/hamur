@@ -44,19 +44,37 @@ export function addHighlightLanguage({
   if (typeof name !== "string" || name === "")
     throw new DiagnosticError(
       "HAMUR_E1272",
-      `addHighlightLanguage: name must be a non-empty string (got ${JSON.stringify(name)})`,
+      diagnostic("HAMUR_E1272", {
+        fn: "addHighlightLanguage",
+        name: JSON.stringify(name),
+        rule: "must be a non-empty string",
+      }),
     )
   if (!Array.isArray(aliases) || aliases.some((alias) => typeof alias !== "string" || alias === ""))
     throw new DiagnosticError(
       "HAMUR_E1279",
-      `addHighlightLanguage: aliases of "${name}" must be an array of non-empty strings`,
+      diagnostic("HAMUR_E1279", {
+        fn: "addHighlightLanguage",
+        subject: `aliases of "${name}"`,
+        problem: "must be an array of non-empty strings",
+      }),
     )
   if (typeof tokenize !== "function")
-    throw new DiagnosticError("HAMUR_E1279", `addHighlightLanguage: "${name}" needs a tokenize function`)
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      diagnostic("HAMUR_E1279", {
+        fn: "addHighlightLanguage",
+        subject: `"${name}"`,
+        problem: "needs a tokenize function",
+      }),
+    )
   const state = kitState(hamur)
   for (const taken of [name, ...aliases])
     if (tokenizerLanguage(taken, state.highlightLanguages))
-      throw new DiagnosticError("HAMUR_E1274", `addHighlightLanguage: "${taken}" is already a language`)
+      throw new DiagnosticError(
+        "HAMUR_E1274",
+        diagnostic("HAMUR_E1274", { fn: "addHighlightLanguage", subject: `"${taken}"`, by: "an existing language" }),
+      )
   state.highlightLanguages.push({
     name,
     aliases,

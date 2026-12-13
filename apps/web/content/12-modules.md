@@ -102,7 +102,7 @@ The kit also works inside the build hooks, so a module can wait for the others w
 `addServer(file, { root? })` takes one `.ts` file, read like `server/index.ts` (see [Server](/server#the-one-door)): its named exports are the module's handlers, and its default export, `defineServer`, adds the module's plugins and middleware.
 
 - `meta.name` names the door, and a module without it fails with `addServer(file) needs meta.name in defineModule`. The app takes one of the module's handlers by re-exporting it from its own door: `export { sitemap } from "#server/sitemap"`.
-- A module has one door. A second call fails with `Module "sitemap" has one door; list its handlers in <file>`. A file that is not `.ts`, `.js` or `.mjs` fails with `addServer("x.json"): a door is a .ts, .js or .mjs file`.
+- A module has one door. A second call fails with `hamur/kit: addServer door of module "sitemap" is already registered by <file>; list its handlers in that file`. A file that is not `.ts`, `.js` or `.mjs` fails with `hamur/kit: addServer file "x.json" must be a .ts, .js or .mjs file`.
 - `root` (default the file's folder) holds the module's client code, whose `#server` is this door.
 - A module's plugins and `middleware` join the lists in module order, before the app's; its `handlerMiddleware` governs its own handlers, with a re-exporting door's list outside it ([Handlers](/handlers#layers-and-modules)).
 - A route of the door is checked with the app's. A pattern that does not parse, a route that matches the same URLs as another with different param names, or the same method and path as another route, the app's included, fails the build and names both sides. In `hamur dev` the error is printed and the previous routes keep serving.

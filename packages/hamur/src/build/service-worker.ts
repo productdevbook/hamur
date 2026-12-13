@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, isAbsolute, join, resolve, sep } from "node:path"
 import { shownPath } from "../config/errors.ts"
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { findPublicFile } from "./layers.ts"
 import { generatedServiceWorkerEntry, serviceWorkerEntry } from "../scan/service-worker.ts"
 import { importsPlugin, mapImport } from "./imports.ts"
@@ -94,10 +94,7 @@ export function checkServiceWorkerRegistered(hamur: HamurContext): void {
   const { app, dev, serviceWorker } = hamur.options
   if (app.scripts || dev || !serviceWorker.register || serviceWorkerOf(hamur) === undefined) return
   const worker = serviceWorkerEntry(hamur.options.srcDir) !== undefined ? "app/sw.ts" : "serviceWorker.generate"
-  throw new DiagnosticError(
-    "HAMUR_E1366",
-    `${worker} is built but never registered: app.scripts is false, so no page runs a script; set serviceWorker.register: false and register it yourself, or remove ${worker}`,
-  )
+  throw new DiagnosticError("HAMUR_E1366", diagnostic("HAMUR_E1366", { worker }))
 }
 
 /** `app/sw.ts` beside `serviceWorker.generate`, and `public/sw.js` beside either, are two definitions of one file. */

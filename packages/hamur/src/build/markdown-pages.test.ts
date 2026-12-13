@@ -522,10 +522,10 @@ test("a module's highlight language colours its fences", async () => {
           ),
     })
     expect(() => addHighlightLanguage({ name: "ts", tokenize: () => [] })).toThrow(
-      'addHighlightLanguage: "ts" is already a language',
+      'addHighlightLanguage "ts" is already registered by an existing language',
     )
     expect(() => addHighlightLanguage({ name: "other", aliases: ["mn"], tokenize: () => [] })).toThrow(
-      'addHighlightLanguage: "mn" is already a language',
+      'addHighlightLanguage "mn" is already registered by an existing language',
     )
     expect(() => addHighlightLanguage({ name: "bad", tokenize: () => [[{ text: "x" }]] })).not.toThrow()
   })

@@ -114,7 +114,11 @@ export async function scanTasks({ tasksDir, rootDir }: { tasksDir: string; rootD
     if (clash)
       throw new ScanError(
         "HAMUR_E1095",
-        `Task ${JSON.stringify(name)} is defined twice: ${shownTaskFile(rootDir, clash.file)} and ${shown}`,
+        diagnostic("HAMUR_E1095", {
+          name: JSON.stringify(name),
+          first: shownTaskFile(rootDir, clash.file),
+          second: shown,
+        }),
       )
     const description = readTaskDescription(await readFile(file, "utf8"), shown)
     tasks.push({ name, file, ...(description !== undefined ? { description } : {}) })

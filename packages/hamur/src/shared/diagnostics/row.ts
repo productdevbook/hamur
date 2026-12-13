@@ -7,10 +7,8 @@ export interface DiagnosticText {
 /** One row per diagnostic code; append-only, a row nothing writes any more is retired, never removed. */
 export interface DiagnosticRow {
   readonly title: string
-  /** The text every site writes after the code, `{name}` for a part that changes; `diagnostic(code, values)` fills it in. */
+  /** The text every site writes after the code, `{name}` for a part that changes, left out where no site writes a fixed text; `diagnostic(code, values)` fills it in. */
   readonly message?: string | DiagnosticText
-  /** The text each site writes after the code, `<name>` for a part that changes; left out where no site writes a fixed text. */
-  readonly messages?: readonly string[]
   /** The command's own arguments cause it: the call must change, so the CLI exits with 2. Errors only. */
   readonly usage?: true
   readonly cause: string
