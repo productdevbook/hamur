@@ -393,10 +393,7 @@ test(
         `route "/hooks/**" has an unnamed catch-all; name it ("/hooks/**:rest") so input can hold it`,
       ],
       [`route: "v1/x"`, `route must start with "/" (got "v1/x")`],
-      [
-        `route: "/v1/*/x"`,
-        `route "/v1/*/x" uses "*"; name the segment (":id") or end the route with "/**"`,
-      ],
+      [`route: "/v1/*/x"`, `route "/v1/*/x" uses "*"; name the segment (":id") or end the route with "/**"`],
       [`status: 201`, "status needs route"],
       [`route: "/x", status: 404`, "status must be an integer from 200 to 299"],
     ]
