@@ -413,10 +413,16 @@ test("reducer output holding </script> or <!-- stays escaped in the inline paylo
   })
 })
 
-test("transport names must match the identifier pattern, and keep mode passes values through", () => {
+test("transport names must match the identifier pattern, a key in two files throws, and keep mode passes values through", () => {
   expect(() => setTransport([["app/transport.ts", { "x y": moneyTransport.Money! }]])).toThrow(
     new TypeError('payload type name "x y" must match /^[A-Za-z_$][\\w$]*$/'),
   )
+  expect(() =>
+    setTransport([
+      ["app/transport.ts", moneyTransport],
+      ["layers/base/app/transport.ts", moneyTransport],
+    ]),
+  ).toThrow('transport "Money" is defined in app/transport.ts and layers/base/app/transport.ts')
   setTransport([])
   const wire = { a: ["$P", "Money", { c: 1, a: "EUR" }], again: ["$R", 1] }
   const kept = parse(JSON.stringify(wire), undefined, KEEP_PAYLOAD_TYPES) as { a: ReducedValue; again: unknown }

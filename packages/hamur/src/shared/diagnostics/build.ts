@@ -2601,7 +2601,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1389: {
     title: "Two files define one transport",
-    message: 'transport "{key}" is defined in {owner} and {shown}',
+    message: "{transport} is defined in {owner} and {shown}",
     cause: "Two files define a transport with the same key, so the build cannot tell which one the key names.",
     fix: "Rename the key in one of the files, or remove one definition.",
   },
