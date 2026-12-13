@@ -62,6 +62,12 @@ describe('getSidebarPrehydrationScript', () => {
     expect(trigger.hasAttribute('data-panel-open')).toBe(false)
   })
 
+  it('keeps the stored width within pixel bounds written as strings', () => {
+    window.localStorage.setItem('sb', '{"open":true,"width":200}')
+    const script = getSidebarPrehydrationScript({ ...local, minWidth: '320px' })
+    expect(run(FRAMEWORK, script).root.style.getPropertyValue('--sidebar-width')).toBe('320px')
+  })
+
   it('ignores a malformed stored `collapsedTo` and shows the prop`s', () => {
     window.localStorage.setItem('sb', '{"open":false,"collapsedTo":"none"}')
     const { root, panel } = run(

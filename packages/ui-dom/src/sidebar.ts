@@ -379,6 +379,7 @@ function createSidebarApi(context: Context<any, any>): SidebarApi {
     else fn()
   }
 
+  let collapsedTo: SidebarCollapsedTo | undefined
   const store = () => {
     const key = options.storageKey
     if (!key || !root || isControlled(options)) return
@@ -552,7 +553,6 @@ function createSidebarApi(context: Context<any, any>): SidebarApi {
       let stopQuery: (() => void) | undefined
       let hotkey: (() => void) | undefined
       let shortcut: string | null | undefined | false = false
-      let collapsedTo: SidebarCollapsedTo | undefined
       restartHotkey = () => {
         hotkey?.()
         hotkey = syncHotkey()

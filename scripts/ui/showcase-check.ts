@@ -12352,8 +12352,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     // The first frame that shows the sidebar after the reload, sampled before it is painted.
     await page.addInitScript(`(() => {
       const tick = () => {
-        const root = document.querySelector('.host .sidebar')
-        const panel = document.querySelector('.host .sidebar-panel')
+        const root = document.querySelector('hamur-island .sidebar')
+        const panel = document.querySelector('hamur-island .sidebar-panel')
         if (!root || !panel) return requestAnimationFrame(tick)
         window.__sidebarFirstFrame = {
           collapsed: root.getAttribute('data-collapsed'),

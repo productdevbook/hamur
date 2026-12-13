@@ -1,4 +1,4 @@
-import { SIDEBAR_DEFAULTS } from '@hamur/ui-core'
+import { SIDEBAR_DEFAULTS, resolveSidebarLength } from '@hamur/ui-core'
 import type { SidebarCollapsedTo, SidebarLength, SidebarStorage } from '@hamur/ui-core'
 
 export interface SidebarPrehydrationOptions {
@@ -12,8 +12,8 @@ export interface SidebarPrehydrationOptions {
 }
 
 const px = (length: SidebarLength | undefined, fallback: SidebarLength) => {
-  const value = length ?? fallback
-  return typeof value === 'number' ? value : null
+  const value = resolveSidebarLength(length ?? fallback, null, Number.NaN)
+  return Number.isNaN(value) ? null : value
 }
 
 /**

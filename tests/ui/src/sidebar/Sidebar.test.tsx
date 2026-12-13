@@ -275,11 +275,17 @@ describe('Sidebar', () => {
         // What each frame paints while the page hydrates: sampled before the frame is drawn.
         const frames: string[] = []
         let sampling = true
+        const live = () => ({
+          root: container.querySelector('[data-slot="sidebar"]') as HTMLElement,
+          panel: container.querySelector('[data-slot="sidebar-panel"]') as HTMLElement,
+        })
         const sample = () => {
+          if (!sampling) return
+          const now = live()
           frames.push(
-            `${root.getAttribute('data-collapsed')} ${root.hasAttribute('data-open')} ${panel.hasAttribute('inert')}`,
+            `${now.root.getAttribute('data-collapsed')} ${now.root.hasAttribute('data-open')} ${now.panel.hasAttribute('inert')}`,
           )
-          if (sampling) requestAnimationFrame(sample)
+          requestAnimationFrame(sample)
         }
         requestAnimationFrame(sample)
         await hydrate()
@@ -288,10 +294,11 @@ describe('Sidebar', () => {
         sampling = false
         expect(frames.length).toBeGreaterThan(0)
         expect(new Set(frames)).toEqual(new Set(['hidden false true']))
-        expect(root).toHaveAttribute('data-collapsed', 'hidden')
-        expect(root).not.toHaveAttribute('data-open')
-        expect(panel).toHaveAttribute('inert')
-        expect(root.style.getPropertyValue('--sidebar-width')).toBe('320px')
+        const hydrated = live()
+        expect(hydrated.root).toHaveAttribute('data-collapsed', 'hidden')
+        expect(hydrated.root).not.toHaveAttribute('data-open')
+        expect(hydrated.panel).toHaveAttribute('inert')
+        expect(hydrated.root.style.getPropertyValue('--sidebar-width')).toBe('320px')
       },
     )
   })

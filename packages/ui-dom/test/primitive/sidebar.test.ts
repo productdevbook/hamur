@@ -174,6 +174,19 @@ describe('sidebarPrimitive', () => {
     )
   })
 
+  it('drops the stored `collapsedTo` when the app changes the prop while the Root is detached', () => {
+    document.cookie = `sb=${encodeURIComponent('{"open":false,"collapsedTo":"rail"}')}; path=/`
+    const instance = create({ drawerQuery: null, storageKey: 'sb', collapsedTo: 'hidden' })
+    const root = mount(instance, 'root', { tag: 'div' })
+    render(instance, 'panel', { tag: 'div' })
+    instance.hydrated()
+    expect(root.element.getAttribute('data-collapsed')).toBe('rail')
+    root.unmount()
+    instance.update({ drawerQuery: null, storageKey: 'sb', collapsedTo: 'rail' })
+    render(instance, 'root', { tag: 'div' })
+    expect(instance.state.storedCollapsedTo).toBe(null)
+  })
+
   it.each([
     { name: 'open', options: { open: true } },
     { name: 'width', options: { width: 300 } },
