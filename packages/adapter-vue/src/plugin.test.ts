@@ -35,7 +35,6 @@ async function devClient(
 }
 
 interface Module {
-  __compileId: string
   __scriptHash: string
   __templateHash: string
   __cssModulesHash: string
@@ -75,7 +74,6 @@ const page = (template: string) =>
   `<script setup lang="ts">\nimport { label } from "./format";\n</script>\n\n<template>\n  <p>${template} {{ label }}</p>\n</template>\n`
 const field = (contents: string, name: string) => contents.match(new RegExp(`_sfc_main\\.${name} = "([^"]+)"`))?.[1]
 const hashes = (contents: string): Module => ({
-  __compileId: field(contents, "__compileId")!,
   __scriptHash: field(contents, "__scriptHash")!,
   __templateHash: field(contents, "__templateHash")!,
   __cssModulesHash: field(contents, "__cssModulesHash")!,
@@ -95,25 +93,17 @@ describe("vuePlugin dev client HMR footer", () => {
       "__scriptHash",
       "__templateHash",
       "__cssModulesHash",
-      "__compileId",
       "__VUE_HMR_RUNTIME__",
       "import.meta.hot",
     ])
       expect(off).not.toContain(marker)
   })
 
-  test("bakes an id of each compile beside the script hash", async () => {
-    const one = await devClient(page("one"))
-    const again = await devClient(page("one"))
-    expect(hashes(one).__compileId).not.toBe(hashes(again).__compileId)
-    expect(hashes(one).__scriptHash).toBe(hashes(again).__scriptHash)
-  })
-
-  test("a template edit rerenders; a second compile of the same source calls nothing; a re-run of the same compile and a script edit reload", async () => {
+  test("a template edit rerenders; a second compile of the same source and a re-run of the same compile call nothing; a script edit reloads", async () => {
     const one = await devClient(page("one"))
     expect(accept(one, hashes(await devClient(page("two"))))).toEqual(["rerender"])
     expect(accept(one, hashes(await devClient(page("one"))))).toEqual([])
-    expect(accept(one, hashes(one))).toEqual(["reload"])
+    expect(accept(one, hashes(one))).toEqual([])
     const script = await devClient(page("one").replace(`from "./format";`, `from "./format";\nconst extra = 1;`))
     expect(accept(one, hashes(script))).toEqual(["reload"])
   })
@@ -132,6 +122,17 @@ describe("vuePlugin dev client HMR footer", () => {
     const same = acceptWith(one, next, [format])
     await Bun.sleep(1)
     expect(same.calls).toEqual(["rerender"])
+  })
+
+  test("a re-run of the same compile keeps the instance, and reloads when a module it imports ran again", async () => {
+    const one = await devClient(page("one"))
+    const format = {}
+    const kept = acceptWith(one, { ...hashes(one), __dependencies: () => [format] }, [format])
+    await Bun.sleep(1)
+    expect(kept.calls).toEqual([])
+    const reloaded = acceptWith(one, { ...hashes(one), __dependencies: () => [{}] }, [format])
+    await Bun.sleep(1)
+    expect(reloaded.calls).toEqual(["reload"])
   })
 
   test("a package and a virtual module are no dependency, and a # import is its file's hash", async () => {

@@ -14,26 +14,24 @@ const STYLE_NAMESPACE = "hamur-vue-style"
  * a block turned `scoped` reloads, since Vue patches an existing element without adding its scope attribute; a block added or
  * removed loads the document again, since Bun 1.4.4 does not link a CSS import added to a self-accepting module.
  * One update can hold the component and a module it imports. Bun runs the component first, so what it imports is compared
- * once the update is done.
+ * once the update is done. Bun can also run the same compile again in an update that changed nothing it imports, so that
+ * comparison alone decides whether such a run reloads.
  */
 function hmrFooter(
   id: string,
   hashes: { script: string; template: string; cssModules: string },
   styleCount: number,
-  compileId: string,
 ): string {
   const hmrId = JSON.stringify(id)
   const script = JSON.stringify(hashes.script)
   const template = JSON.stringify(hashes.template)
   const cssModules = JSON.stringify(hashes.cssModules)
-  const compile = JSON.stringify(compileId)
   return `
 _sfc_main.__hmrId = ${hmrId};
 _sfc_main.__scriptHash = ${script};
 _sfc_main.__templateHash = ${template};
 _sfc_main.__cssModulesHash = ${cssModules};
 _sfc_main.__styleCount = ${styleCount};
-_sfc_main.__compileId = ${compile};
 globalThis.__VUE_HMR_RUNTIME__?.createRecord(${hmrId}, _sfc_main);
 import.meta.hot.accept((mod) => {
   const hmr = globalThis.__VUE_HMR_RUNTIME__;
@@ -43,7 +41,7 @@ import.meta.hot.accept((mod) => {
   const maps = _sfc_main.__cssModules;
   for (const name of Object.keys(maps)) delete maps[name];
   next.__cssModules = Object.assign(maps, next.__cssModules);
-  if (next.__compileId === ${compile} || next.__scriptHash !== ${script} || (next.__scopeId && !_sfc_main.__scopeId)) hmr.reload(${hmrId}, next);
+  if (next.__scriptHash !== ${script} || (next.__scopeId && !_sfc_main.__scopeId)) hmr.reload(${hmrId}, next);
   else {
     if (next.__templateHash !== ${template} || next.__cssModulesHash !== ${cssModules}) hmr.rerender(${hmrId}, next.render);
     const before = _sfc_main.__dependencies();
@@ -112,9 +110,6 @@ function resolveSrc(src: string, dir: string): string {
 
 const scopeIdOf = (path: string) => `data-v-${Bun.hash(path).toString(16).slice(0, 8)}`
 const moduleIdOf = (path: string, index: number) => Bun.hash(`${path}?${index}`).toString(36).slice(0, 6)
-
-const SESSION = Date.now().toString(36)
-let compiles = 0
 
 interface TemplateNode {
   type: number
@@ -346,7 +341,7 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
             cssModules: hash(JSON.stringify(cssModules)),
           }
           parts.push({ text: await dependencyLines(script.content, loader, path) })
-          parts.push({ text: hmrFooter(id, hashes, descriptor.styles.length, `${SESSION}.${++compiles}`) })
+          parts.push({ text: hmrFooter(id, hashes, descriptor.styles.length) })
         }
 
         parts.push({ text: "export default _sfc_main;" })
