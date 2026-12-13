@@ -118,6 +118,8 @@ import {
   dataOnlyTree,
   notFoundTree,
   outletNotFoundId,
+  type PageModule,
+  type StandaloneMeta,
   renderTree,
   ROOT_NOT_FOUND_ID,
   toResolvedRoute,
@@ -175,6 +177,8 @@ export interface ClientOptions {
   middleware?: MiddlewareRecord[]
   plugins?: AppPluginRecord[]
   errorPage?: unknown
+  /** The `meta` of the error page module. */
+  errorPageMeta?: StandaloneMeta
   adapter: AdapterClientEntry
   rootId: string
   baseURL?: string
@@ -544,6 +548,7 @@ async function startApp(
     middleware = [],
     plugins = [],
     errorPage,
+    errorPageMeta,
     adapter,
     rootId,
     baseURL = "/",
@@ -585,7 +590,7 @@ async function startApp(
   painted: Promise<void>,
 ): Promise<void> {
   const { payload, deferred, pending } = readPayload()
-  const loadErrorPage = resumes ? (errorPage as (() => Promise<{ default?: unknown }>) | undefined) : undefined
+  const loadErrorPage = resumes ? (errorPage as (() => Promise<PageModule>) | undefined) : undefined
   if (resumes) errorPage = undefined
   if (typeof payload.baseURL === "string") baseURL = payload.baseURL
   setPublicOrigin(typeof payload.origin === "string" ? payload.origin : undefined)
@@ -641,7 +646,11 @@ async function startApp(
   const removeSpaLoader = () => document.getElementById(spaLoaderId())?.remove()
   const hydrating = payload.serverRendered === undefined ? root.hasChildNodes() : payload.serverRendered === true
   const resumed = resumes && hydrating && typeof payload.dataOnly !== "string"
-  if (loadErrorPage && !resumed) errorPage = (await loadErrorPage()).default
+  if (loadErrorPage && !resumed) {
+    const loaded = await loadErrorPage()
+    errorPage = loaded.default
+    errorPageMeta = loaded.meta
+  }
   const buildFile = (url: string) => {
     const integrity = integrityOf(url)
     return integrity ? { integrity, crossOrigin } : undefined
@@ -760,6 +769,7 @@ async function startApp(
     payload,
     app,
     errorPage,
+    errorPageMeta,
     paths,
     trailingSlash,
     cssURL,

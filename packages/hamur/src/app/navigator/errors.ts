@@ -243,7 +243,8 @@ export function createErrors(context: ErrorsState) {
       if (state.errorPage === undefined && state.resumePending && loadErrorPage) {
         void loadErrorPage().then(
           (page) => {
-            state.errorPage ??= (page as { default?: unknown } | undefined)?.default
+            state.errorPage ??= (page as PageModule | undefined)?.default
+            state.errorPageMeta ??= (page as PageModule | undefined)?.meta
             if (!showErrorPage(error, url)) logClient("error", error)
           },
           (pageError: unknown) => logClient("error", pageError),

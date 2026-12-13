@@ -35,7 +35,7 @@ const APP_HISTORY = join(import.meta.dir, "../../app/history.ts")
  */
 export const devGlobalImports = (hamur: HamurContext): string[] => [
   `import middleware from "#hamur/middleware";`,
-  `import errorPage from "#hamur/error-page";`,
+  `import errorPage, { meta as errorPageMeta } from "#hamur/error-page";`,
   `import plugins from "#hamur/plugins";`,
   ...globalCssImports(hamur),
 ]
@@ -208,8 +208,13 @@ export default {
           "notFound",
           "notFoundMode: app.notFoundMode",
           ...(options.dev
-            ? ["middleware", "plugins", "errorPage"]
-            : ["middleware: modules.middleware", "plugins: modules.plugins", "errorPage: modules.errorPage"]),
+            ? ["middleware", "plugins", "errorPage", "errorPageMeta"]
+            : [
+                "middleware: modules.middleware",
+                "plugins: modules.plugins",
+                "errorPage: modules.errorPage",
+                ...(resumes(hamur) ? [] : ["errorPageMeta: modules.errorPageMeta"]),
+              ]),
           "adapter",
           "rootId: app.rootId",
           "baseURL: app.baseURL",

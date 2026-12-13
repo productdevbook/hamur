@@ -1,3 +1,4 @@
+import type { ResolvedRoute } from "../../adapter/types.ts"
 import type { Manifest } from "../../build/context.ts"
 import { type LazyRoute, ROOT_NOT_FOUND_ID } from "../../app/routes.ts"
 import { chunkClosure } from "../chunk-closure.ts"
@@ -104,6 +105,20 @@ export function foreignIslandAssets(
 }
 
 const FOREIGN_RUNTIME = "islands-runtime"
+
+/** An island page's `modules`: `authz` and the keys the client plugins read, the rest of the module data staying on the server. */
+export function islandModules(
+  modulePayload: Record<string, unknown> | undefined,
+  keys: readonly string[],
+): { modules?: Record<string, unknown> } {
+  const modules: Record<string, unknown> = {}
+  for (const key of ["authz", ...keys]) if (modulePayload && key in modulePayload) modules[key] = modulePayload[key]
+  return Object.keys(modules).length ? { modules } : {}
+}
+
+/** The route every island reads, on the server and in the browser: `meta` and `matched` stay on the server and the server never sees the hash. */
+export const islandRoute = ({ name, path, fullPath, params, query, search }: ResolvedRoute): ResolvedRoute =>
+  ({ name, path, fullPath, params, query, search, hash: "", meta: {}, matched: [] }) as ResolvedRoute
 
 export interface Registration {
   /** The registration script's file and the chunks it imports, its imports first. */

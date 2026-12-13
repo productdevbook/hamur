@@ -137,7 +137,15 @@ import { hasHook, hookEach, type Hooks } from "../../hooks/index.ts"
 import { CDN_CACHE_HEADERS, type ShellHole } from "../../shared/shells.ts"
 import { cachesAnswers, ruleNoindex } from "../../shared/route-rules.ts"
 import { formatTraceparent } from "../../server/telemetry/traceparent.ts"
-import { foreignIslandAssets, islandAssets, islandChunkTable, registrationOf, routeAssets } from "./assets.ts"
+import {
+  foreignIslandAssets,
+  islandAssets,
+  islandChunkTable,
+  islandModules,
+  islandRoute,
+  registrationOf,
+  routeAssets,
+} from "./assets.ts"
 
 export const HTML_HEADERS = { "content-type": "text/html; charset=utf-8" }
 
@@ -148,16 +156,6 @@ function resumedRoute(
 ): Pick<ResolvedRoute, "meta" | "search"> & Partial<Pick<ResolvedRoute, "params">> {
   const meta = Object.fromEntries(Object.entries(route.meta).filter(([, value]) => carried(value, types)))
   return { meta, ...(carried(route.params, types) ? { params: route.params } : {}), search: route.search }
-}
-
-/** An island page's `modules`: `authz` and the keys the client plugins read, the rest of the module data staying on the server. */
-function islandModules(
-  modulePayload: Record<string, unknown> | undefined,
-  keys: readonly string[],
-): { modules?: Record<string, unknown> } {
-  const modules: Record<string, unknown> = {}
-  for (const key of ["authz", ...keys]) if (modulePayload && key in modulePayload) modules[key] = modulePayload[key]
-  return Object.keys(modules).length ? { modules } : {}
 }
 
 function carried(value: unknown, types: PayloadTypes | undefined): boolean {
@@ -182,10 +180,6 @@ interface RouteTags {
   styles: string[]
   assets: string[]
 }
-
-/** The route every island reads, on the server and in the browser: `meta` and `matched` stay on the server and the server never sees the hash. */
-const islandRoute = ({ name, path, fullPath, params, query, search }: ResolvedRoute): ResolvedRoute =>
-  ({ name, path, fullPath, params, query, search, hash: "", meta: {}, matched: [] }) as ResolvedRoute
 
 /** What a handler's form post leaves for the render of the page. */
 export type FormPost = {

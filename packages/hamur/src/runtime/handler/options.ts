@@ -11,6 +11,7 @@ import {
   type LayoutMap,
   type LayoutModule,
   type LazyRoute,
+  type StandaloneMeta,
   type FixedSource,
   type RouteTable,
 } from "../../app/routes.ts"
@@ -173,8 +174,10 @@ export interface AppHandlerOptions {
   /** The static step asks `env.ASSETS.fetch` for a GET or HEAD, where `files` is absent: the cloudflare preset with a non-empty `assets.run_worker_first`. */
   assetsBinding?: boolean
   errorPage?: unknown
-  /** Imports the module of `errorPage` on the first error page instead, so a server starts without it. */
-  loadErrorPage?: () => Promise<{ default?: unknown }>
+  /** The `meta` of the error page's module: `hydrate: "islands"` makes it an island page and `scripts: false` a page with no scripts. */
+  errorPageMeta?: StandaloneMeta
+  /** Imports the module of `errorPage` on the first error page instead, so a server starts without it; its `meta` is `errorPageMeta`. */
+  loadErrorPage?: () => Promise<{ default?: unknown; meta?: StandaloneMeta }>
   /** `app/redirect.<ext>`, rendered for the redirect pages the prerender writes. */
   redirectPage?: unknown
   serverRoutes?: LazyServerRoute[]
@@ -391,6 +394,7 @@ export function handlerOptions({
   files,
   assetsBinding = false,
   errorPage,
+  errorPageMeta,
   loadErrorPage,
   redirectPage,
   serverRoutes: builtServerRoutes = [],
@@ -505,6 +509,7 @@ export function handlerOptions({
     files,
     assetsBinding,
     errorPage,
+    errorPageMeta,
     loadErrorPage,
     redirectPage,
     builtServerRoutes,

@@ -20,7 +20,15 @@ import type {
   RouteGuardKind,
 } from "../navigation.ts"
 import type { ViewTransitionCall, ViewTransitionOption } from "../view-transition-option.ts"
-import type { AppRootLoader, FixedSource, LayoutMap, LazyRoute, PageModule, TableMatch } from "../routes.ts"
+import type {
+  AppRootLoader,
+  FixedSource,
+  LayoutMap,
+  LazyRoute,
+  PageModule,
+  StandaloneMeta,
+  TableMatch,
+} from "../routes.ts"
 import type { LoaderModule } from "../loader.ts"
 import type { MiddlewareRecord } from "../middleware.ts"
 import type { ErrorPageProps } from "../error.ts"
@@ -177,6 +185,8 @@ export interface NavigatorOptions {
   app: AppContext
   route?: ResolvedRoute
   errorPage?: unknown
+  /** The `meta` of the error page's module. */
+  errorPageMeta?: StandaloneMeta
   error?: ErrorPageProps
   /** The page on screen shows a route boundary, so its data is not kept for the next navigation. */
   boundary?: boolean

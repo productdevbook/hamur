@@ -14,6 +14,12 @@ Create `app/error.tsx` to design the page that visitors see when something fails
 
 `useError()` is the error, with its `status`, `message` and `data`. `clearError()` tries the page again, and with `redirect` it goes to another one. Without this file, Hamur shows its own page. The built server imports `app/error.tsx` the first time it renders an error page, not when it starts; if the module fails to load, Hamur shows its own page with the error's status.
 
+The file takes `meta.hydrate` and `meta.scripts` as a page does, and `app/pages/_not-found.tsx` takes them too:
+
+@include samples/rendering/app/error.tsx
+
+With `hydrate: "islands"` the error page is an [island page](/rendering-modes#island-pages): an `Island` in it renders, the document loads the islands runtime only when one did, and it loads no app entry. Its payload is the island payload with the `error` added. With `scripts: false` the document has no payload and no script. Both hold for the `<status>.html` files of `prerender.errorPages`. `hydrate` needs `experimental.islands` and `ssr` on, as it does on a page. A navigation whose error shows the page, such as a `load` that throws, loads the target URL as a document when the page says `"islands"` or `scripts: false`, so the server answers it as above; an error with no navigation, such as `showError()`, shows the page in place.
+
 ## Status helpers
 
 For the common cases there is a shorter way: `notFound()`, `forbidden()` and `unauthorized()` throw a 404, a 403 and a 401.

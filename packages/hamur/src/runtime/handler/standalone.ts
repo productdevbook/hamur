@@ -8,19 +8,24 @@ import type { HamurEvent } from "../../server/event.ts"
 import type { ServerHooks } from "../../server/plugin.ts"
 import type { SiteConfig } from "../../shared/site.ts"
 import type { ErrorPageProps, HamurError } from "../../app/error.ts"
+import { beginIslandPage, renderedIslands } from "../../app/island.ts"
+import { renderedServerIslands } from "../../app/server-island.ts"
 import { createHead, withoutPrehydrate, type Head, type HeadRender } from "../../app/head.ts"
 import { sealResponse, unsealResponse } from "../../app/response.ts"
 import { errorRoute } from "../../app/routes.ts"
 import { requestNonce } from "../../server/csp.ts"
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { isDraftRequest } from "../../server/draft.ts"
 import { taintCheck } from "../../server/taint.ts"
 import { isPrerender, type RedirectPageProps } from "../../shared/prerender.ts"
 import { chunkClosure } from "../chunk-closure.ts"
+import { islandAssets, islandChunkTable, islandModules, islandRoute, registrationOf } from "./assets.ts"
 import { withCspMeta } from "../csp.ts"
 import {
   assetTags,
   entryScript,
   envScript,
+  importMapTag,
   stylePreloads,
   withImportMap,
   type RenderHtmlParts,
@@ -52,6 +57,11 @@ export interface StandaloneContext {
   apps: WeakMap<HamurEvent, AppContext>
   sent: WeakSet<HamurEvent>
   adapter: AdapterServerEntry
+  adapterName: string | undefined
+  islandDirectives: readonly string[]
+  islandPayload: readonly string[]
+  /** In dev, warns of a private runtime config value in `text`. */
+  checkSecrets: (event: HamurEvent, url: URL, text: string) => void
   renderBase: string
   href: RenderContext["href"]
   configsOf: (event: HamurEvent) => { config: AppConfigs }
@@ -142,6 +152,8 @@ export interface StandalonePage {
   statusText?: string
   /** No payload, no environment and no entry script: the page never hydrates. */
   bare?: boolean
+  /** An island page (`meta.hydrate: "islands"`): its `Island`s render, the islands runtime loads only when one did, and the app entry never does. */
+  islands?: true
 }
 
 /** A page that is one component, no layout and no app root; the error page and `app/redirect.<ext>`. */
@@ -166,6 +178,10 @@ export async function standaloneResponse(
     apps,
     sent,
     adapter,
+    adapterName,
+    islandDirectives,
+    islandPayload,
+    checkSecrets,
     renderBase,
     href,
     configsOf,
@@ -189,9 +205,12 @@ export async function standaloneResponse(
     respond,
   } = context
   const { error } = page
-  const scripted = scripts && !page.bare
+  const bare = !scripts || page.bare === true
+  const island = page.islands === true
+  const scripted = !bare && !island
   const route = errorRoute(url)
-  if (!scripted) route.meta.scripts = false
+  if (bare) route.meta.scripts = false
+  if (island) route.meta.hydrate = "islands"
   const payload: Payload = {
     route: route.name,
     data: {},
@@ -221,6 +240,29 @@ export async function standaloneResponse(
       .callHook("page:error", error)
       .catch((hookError) => report(hookError, event, "hook", { handled: false }))
   unsealResponse(app)
+  if (island) {
+    if (!adapter.renderComponent)
+      throw new DiagnosticError(
+        "HAMUR_E2106",
+        `The ${adapterName ?? "app's"} adapter exports no renderComponent from its server entry, which island pages need`,
+      )
+    beginIslandPage(app, {
+      file: "",
+      library: adapterName ?? "",
+      render: adapter.renderComponent.bind(adapter),
+      context: {
+        app,
+        url,
+        route: islandRoute(route),
+        baseURL: renderBase,
+        ...(nonce ? { nonce } : {}),
+        ...(scriptHashes ? { scriptHashes } : {}),
+      },
+      taint: taintCheck(event, dev),
+      directives: islandDirectives,
+      ...(dev ? { checkText: (text: string) => checkSecrets(event, url, text) } : {}),
+    })
+  }
   const rendered = await adapter.render({
     url,
     route,
@@ -234,7 +276,7 @@ export async function standaloneResponse(
     ...(nonce ? { nonce } : {}),
     ...(scriptHashes ? { scriptHashes } : {}),
   })
-  const result = scripted ? await placePrehydrate(rendered, app, nonce, scriptHashes) : rendered
+  const result = bare ? rendered : await placePrehydrate(rendered, app, nonce, scriptHashes)
   sealResponse(app, ignoredWrite(url))
   const signedCookies = app.cookies?.signedValues?.(lateSignedCookie(url)) ?? {}
   if (Object.keys(signedCookies).length) payload.signedCookies = signedCookies
@@ -245,12 +287,20 @@ export async function standaloneResponse(
     payload,
     route,
   })
-  const documentHead = scripted ? requestHead.render() : withoutPrehydrate(requestHead.render())
+  const documentHead = bare ? withoutPrehydrate(requestHead.render()) : requestHead.render()
   const assets = withGraph({
     entry: manifest.entry,
     js: chunkClosure(manifest, manifest.app?.js ?? []),
     css: manifest.css,
   })
+  const islands = island ? renderedIslands(app) : undefined
+  const shipped =
+    !bare && islands && (islands.keys.length > 0 || renderedServerIslands(app).length > 0) && manifest.islands
+      ? islandAssets(manifest, manifest.islands, islands.keys, islands.lazy)
+      : undefined
+  const islandChunks =
+    shipped && islands && manifest.islands ? islandChunkTable(manifest.islands, islands.keys, appId) : undefined
+  const unscripted = !scripted && !shipped
   const policy =
     mode &&
     (await documentPolicy(
@@ -259,18 +309,22 @@ export async function standaloneResponse(
       nonce,
       documentHead,
       scriptHashes ?? [],
-      !scripted,
+      unscripted,
       url.pathname,
-      assets,
-      scripted,
+      island ? (shipped ?? { entry: "", js: [] }) : assets,
+      !bare,
     ))
+  const registration = bare ? undefined : registrationOf(manifest)
   const head = [
     ...withImportMap(
-      documentTags(event, documentHead.head, nonce, !scripted),
+      documentTags(event, documentHead.head, nonce, unscripted),
       ...(scripted && importMap ? stylePreloads(assets, nonce, subresources) : []),
+      ...(registration && unscripted ? [importMapTag(registration.importMapSource, nonce)] : []),
     ),
     ...(result.head ? [result.head] : []),
     ...assetTags(assets, nonce, !scripted, subresources),
+    ...(islands?.head ?? []),
+    ...(shipped ? assetTags(shipped, nonce, false, subresources) : []),
   ]
   const parts: RenderHtmlParts = {
     htmlAttrs: documentHead.htmlAttrs,
@@ -278,15 +332,47 @@ export async function standaloneResponse(
     bodyAttrs: documentHead.bodyAttrs,
     bodyPrepend: documentHead.bodyOpen,
     body: typeof result.body === "string" ? minifyBody(result.body) : "",
-    bodyAppend: scripted
+    bodyAppend: shipped
       ? [
-          payloadTag(event, url, payload, nonce, app),
+          payloadTag(
+            event,
+            url,
+            {
+              route: islandRoute(route),
+              state: payload.state,
+              config: payload.config,
+              islands: true,
+              ...(islandChunks ? { islandChunks } : {}),
+              ...(page.props ? { error: page.props } : {}),
+              ...islandModules(app.modulePayload, islandPayload),
+              ...baseField,
+              ...originField(),
+            },
+            nonce,
+            app,
+          ),
           envScript(env, nonce, taintCheck(event, dev), appId),
-          entryScript(manifest.entry, nonce, subresources),
+          entryScript(shipped.entry, nonce, subresources),
           entryScript(manifest.registerSW ?? "", nonce, subresources),
           ...documentHead.bodyClose,
         ]
-      : documentHead.bodyClose,
+      : scripted
+        ? [
+            payloadTag(event, url, payload, nonce, app),
+            envScript(env, nonce, taintCheck(event, dev), appId),
+            entryScript(manifest.entry, nonce, subresources),
+            entryScript(manifest.registerSW ?? "", nonce, subresources),
+            ...documentHead.bodyClose,
+          ]
+        : [
+            ...(registration
+              ? [
+                  ...(baseField.baseURL === undefined ? [] : [payloadTag(event, url, baseField, nonce, app)]),
+                  entryScript(manifest.registerSW!, nonce, subresources),
+                ]
+              : []),
+            ...documentHead.bodyClose,
+          ],
     ...(nonce ? { nonce } : {}),
   }
   await hooks.callHook("render:html", parts)

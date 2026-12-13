@@ -6,7 +6,7 @@ import type { ErrorPhase, ErrorReporter } from "../../server/error-context.ts"
 import type { HamurEvent } from "../../server/event.ts"
 import type { Hooks } from "../../hooks/index.ts"
 import { createError, type ErrorPageProps, type HamurError } from "../../app/error.ts"
-import { errorTree, matchedRouteName, type RouteTable } from "../../app/routes.ts"
+import { errorTree, matchedRouteName, type RouteTable, type StandaloneMeta } from "../../app/routes.ts"
 import { wireStatusText } from "../../server/handler.ts"
 import { isPrerender } from "../../shared/prerender.ts"
 import { stripBase } from "../../shared/url.ts"
@@ -24,8 +24,9 @@ export interface ErrorPageContext {
   dev: boolean
   hooks: Hooks<ServerHooks & AppHooks>
   errorPage: unknown
-  loadErrorPage: (() => Promise<{ default?: unknown }>) | undefined
-  loadedErrorPage?: Promise<unknown>
+  errorPageMeta: StandaloneMeta | undefined
+  loadErrorPage: (() => Promise<ErrorPageModule>) | undefined
+  loadedErrorPage?: Promise<ErrorPageModule>
   csp: ResolvedCsp | undefined
   cspHeader: string | undefined
   reportingHeader: Array<[string, string]>
@@ -38,8 +39,21 @@ export interface ErrorPageContext {
   standaloneResponse: (
     url: URL,
     event: HamurEvent,
-    page: { tree: RenderTree; error: HamurError; props: ErrorPageProps; status: number; statusText: string },
+    page: {
+      tree: RenderTree
+      error: HamurError
+      props: ErrorPageProps
+      status: number
+      statusText: string
+      bare?: boolean
+      islands?: true
+    },
   ) => Promise<Response>
+}
+
+interface ErrorPageModule {
+  default?: unknown
+  meta?: StandaloneMeta
 }
 
 /** Adapters read `tree.error` itself, so in production it must not carry the throw's stack. */
@@ -55,11 +69,11 @@ function withoutStack(error: HamurError): HamurError {
   return copy
 }
 
-const errorPageOf = (context: ErrorPageContext): Promise<unknown> => {
-  const { errorPage, loadErrorPage } = context
+const errorPageOf = (context: ErrorPageContext): Promise<ErrorPageModule> => {
+  const { errorPage, errorPageMeta, loadErrorPage } = context
   return loadErrorPage
-    ? (context.loadedErrorPage ??= loadErrorPage().then((module) => module.default))
-    : Promise.resolve(errorPage)
+    ? (context.loadedErrorPage ??= loadErrorPage())
+    : Promise.resolve({ default: errorPage, meta: errorPageMeta })
 }
 
 export async function errorResponse(
@@ -102,7 +116,7 @@ export async function errorResponse(
   await hooks.callHook("page:error", error).catch((hookError) => report(hookError, event, "hook", { handled: false }))
   if (errorPage !== undefined || loadErrorPage) {
     try {
-      const page = await errorPageOf(context)
+      const { default: page, meta } = await errorPageOf(context)
       if (page !== undefined)
         return await standaloneResponse(url, event, {
           tree: errorTree(page, dev ? error : withoutStack(error), props, async () => {}),
@@ -110,6 +124,8 @@ export async function errorResponse(
           props,
           status: error.status,
           statusText: wireStatusText(error),
+          ...(meta?.scripts === false ? { bare: true } : {}),
+          ...(meta?.hydrate === "islands" ? { islands: true as const } : {}),
         })
     } catch (renderError) {
       await report(renderError, event, "error-page", { masked: { status: error.status, message: error.message } })

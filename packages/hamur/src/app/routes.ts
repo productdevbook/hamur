@@ -1106,6 +1106,16 @@ export async function loadNotFound(found: NotFoundMatch, retry = true): Promise<
   return module.default
 }
 
+/** The `meta` keys the error page and the root not-found component read. */
+export interface StandaloneMeta {
+  hydrate?: "full" | "islands"
+  scripts?: false
+}
+
+/** Whether the `meta` of the error page or the root not-found component makes it a document of its own: an island page or one with no scripts. */
+export const ownsDocument = (meta: StandaloneMeta | undefined): boolean =>
+  meta?.hydrate === "islands" || meta?.scripts === false
+
 /** The `meta` of a `NotFoundMatch`'s component module. */
 export async function notFoundMeta(found: NotFoundMatch, retry = true): Promise<PageModule["meta"]> {
   return ((await loadChunk(found.component, retry)) as PageModule).meta

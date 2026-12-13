@@ -7740,6 +7740,74 @@ describe("the island chunk table of an island page's payload", () => {
     expect(page404).not.toContain('src="/_hamur/e.js"')
   })
 
+  test('a loader that throws answers the app error page as an island page when its meta.hydrate is "islands"', async () => {
+    const failing: LazyRoute = {
+      ...route("bad", "/bad"),
+      loader: async () => ({
+        load: () => {
+          throw createError({ status: 500, message: "boom" })
+        },
+      }),
+      hasLoader: true,
+    }
+    const answer = async (meta: PageModule["meta"], island: boolean) => {
+      const response = await tableHandler({
+        routes: [failing],
+        errorPage: "broken",
+        errorPageMeta: meta,
+        adapter: {
+          renderComponent: async () => ({ html: "<p>own</p>" }),
+          render: async (ctx: RenderContext) => {
+            if (island && ctx.route.name === "error") renderIsland(ctx.app, ":r0:", Counter, { start: 1 })
+            return { body: `<main>${ctx.route.name}</main>` }
+          },
+        },
+      }).fetch(new Request("http://localhost/bad", { headers: { accept: "text/html" } }))
+      return { status: response.status, text: await response.text() }
+    }
+    const rendered = await answer({ hydrate: "islands" }, true)
+    expect(rendered.status).toBe(500)
+    expect(rendered.text).toContain("<main>error</main>")
+    expect(payloadOf(rendered.text)).toMatchObject({
+      islands: true,
+      error: { status: 500, message: "boom", url: "/bad" },
+    })
+    expect(payloadOf(rendered.text)!.islandChunks?.["#hamur-chunk/islands/Counter"]).toBe("/_hamur/counter.js")
+    expect(rendered.text).toContain('<script type="module" src="/_hamur/islands.js"')
+    expect(rendered.text).not.toContain('src="/_hamur/e.js"')
+    expect(preloads(rendered.text)).not.toContain("/_hamur/e.js")
+    const idle = await answer({ hydrate: "islands" }, false)
+    expect(idle.status).toBe(500)
+    expect(idle.text).toContain("<main>error</main>")
+    expect(idle.text).not.toContain("__hamur_payload")
+    expect(idle.text).not.toContain("/_hamur/islands.js")
+    expect(idle.text).not.toContain('src="/_hamur/e.js"')
+    const bare = await answer({ scripts: false }, false)
+    expect(bare.status).toBe(500)
+    expect(bare.text).not.toContain("__hamur_payload")
+    expect(bare.text).not.toContain('src="/_hamur/e.js"')
+    expect(bare.text).not.toContain("/_hamur/islands.js")
+    const full = await answer(undefined, false)
+    expect(full.status).toBe(500)
+    expect(payloadOf(full.text)!.islands).toBeUndefined()
+    expect(payloadOf(full.text)).toMatchObject({ error: { status: 500 } })
+    expect(full.text).toContain('src="/_hamur/e.js"')
+    const loaded = await tableHandler({
+      routes: [failing],
+      loadErrorPage: async () => ({ default: "broken", meta: { hydrate: "islands" } }),
+      adapter: {
+        renderComponent: async () => ({ html: "<p>own</p>" }),
+        render: async (ctx: RenderContext) => {
+          renderIsland(ctx.app, ":r0:", Counter, { start: 1 })
+          return { body: `<main>${ctx.route.name}</main>` }
+        },
+      },
+    }).fetch(new Request("http://localhost/bad", { headers: { accept: "text/html" } }))
+    const text = await loaded.text()
+    expect(payloadOf(text)!.islands).toBe(true)
+    expect(text).not.toContain('src="/_hamur/e.js"')
+  })
+
   test("a fully hydrated page with a foreign island, a script-free island page and an island page with no island write none", async () => {
     const full = await page("/full")
     expect(full).toContain("<main>full</main>")

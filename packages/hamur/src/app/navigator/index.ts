@@ -230,6 +230,7 @@ export function createNavigator({
   app,
   route: initialRoute,
   errorPage,
+  errorPageMeta,
   error: initialError,
   boundary: initialBoundary = false,
   fetch: fetcher,
@@ -275,6 +276,7 @@ export function createNavigator({
   const state = createNavigatorState({
     routes: discovery?.routes ?? entryRoutes,
     errorPage,
+    errorPageMeta,
     shownPayload: payload,
     errorPageRendered: initialBoundary,
     resumePending: resumed,
