@@ -27,6 +27,7 @@ test("ssr: false in the config answers every page with the shell: head, empty ro
     config: { public: { api: "/api" } },
     serverRendered: false,
     buildId: expect.stringMatching(/^[0-9a-f]{16}$/),
+    chunks: expect.any(Object),
   })
   expect(html).not.toContain("LOADER_RAN")
   expect(html).not.toContain("SPA_SECRET")

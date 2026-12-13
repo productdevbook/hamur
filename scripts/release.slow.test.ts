@@ -188,6 +188,7 @@ test("the published hamur has no runtime export but still ships the runtime file
       "asset-base",
       "build-id",
       "chunk-closure",
+      "chunk-table",
       "client-bundle",
       "client",
       "config",
