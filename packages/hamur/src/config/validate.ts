@@ -3,6 +3,7 @@ import { suggest } from "../shared/suggest.ts"
 import type { HamurHooks } from "../build/context.ts"
 import type { HamurConfig, RouteRuleKey, StorageMount } from "./types.ts"
 import { importName } from "./imports.ts"
+import { corsRuleProblems, ROUTE_RULE_CHECKS } from "./route-rule-checks.ts"
 import { corsPlan, looseOriginWarning, type CorsOptions } from "../server/cors.ts"
 import { BUILTIN_CACHE_PROFILES, PROFILE_NAME } from "../server/cache-profile.ts"
 import { isRedisUrl } from "../server/storage/resp.ts"
@@ -26,7 +27,6 @@ import {
   closedSectionProblems,
   CLOUDFLARE_CONFIG,
   CLOUDFLARE_PAGES_CONFIG,
-  corsRuleProblems,
   CSP_DIRECTIVE_NAME,
   CSP_DIRECTIVES,
   DEBUG_CONFIG,
@@ -753,7 +753,13 @@ function ruleProblems(
 ): string[] {
   const at = `routeRules[${JSON.stringify(pattern)}]`
   const problems: string[] = []
-  sectionProblems(at, ROUTE_RULE_KEYS, rule, { pattern, rule, captures, profiles, maxRequestBodySize }, problems)
+  const scope = { pattern, rule, captures, profiles, maxRequestBodySize }
+  for (const name of Object.keys(ROUTE_RULE_KEYS) as Array<keyof typeof ROUTE_RULE_KEYS>) {
+    const value = rule[name]
+    if (value === undefined) continue
+    ROUTE_RULE_KEYS[name].check?.(value, `${at}.${name}`, problems, scope)
+    ROUTE_RULE_CHECKS[name]?.(value, `${at}.${name}`, problems, scope)
+  }
   if ("appMiddleware" in rule)
     problems.push(`${at}.appMiddleware was removed; put the middleware in ${folderConfigOf(pattern, pagesFolder)}`)
   return problems
