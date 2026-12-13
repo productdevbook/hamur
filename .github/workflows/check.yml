@@ -137,7 +137,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.gate.outputs.shards || '[1,2,3]') }}
+        shard: ${{ fromJSON(needs.gate.outputs.shards || '[1,2]') }}
     services:
       postgres:
         image: postgres:17-alpine
