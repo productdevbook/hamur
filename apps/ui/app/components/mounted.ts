@@ -3,8 +3,8 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 /**
  * How long the stage in `host` took to show `library`'s examples, from the render that asked for
  * them (in render, not an effect: the examples' own effects run before this hook's) to React's
- * commit, or for islands to the moment each island in `host` that `library` shows holds its
- * library's output. Null until then, and again when `key` changes.
+ * commit, or for islands to the moment `library`'s example is in `host` and each of its islands holds
+ * its library's output. Null until then, and again when `key` changes.
  */
 export function useMountedMs(
   host: RefObject<HTMLElement | null>,
@@ -23,7 +23,9 @@ export function useMountedMs(
       [...element.querySelectorAll('hamur-island')].filter(
         (island) => (island.closest('[data-library]')?.getAttribute('data-library') ?? library) === library,
       )
-    const ready = () => islands().every((island) => island.firstElementChild)
+    const ready = () =>
+      !!element.querySelector(`[data-library="${library}"]`) &&
+      islands().every((island) => island.firstElementChild)
     if (ready()) return done()
     const observer = new MutationObserver(() => {
       if (!ready()) return
