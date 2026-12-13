@@ -1951,17 +1951,16 @@ describe("failures around the HamurWebSocket object are reported, never left sil
     expect((pair[1]!.attachment as { url: string; params: unknown }).url).toBe("http://x/_ws/lobby")
   })
 
-  test("without WebSocketPair the upgrade is reported with its code", async () => {
+  test("without WebSocketPair the upgrade rejects with its code", async () => {
     const globals = globalThis as { WebSocketPair?: unknown }
     const previous = globals.WebSocketPair
     delete globals.WebSocketPair
     try {
-      const text = await logged(async () => {
-        await objectOf(async () => binding()).fetch(
+      await expect(
+        objectOf(async () => binding()).fetch(
           new Request("http://x/_ws/lobby", { headers: FORWARDED({ room: "lobby" }) }),
-        )
-      })
-      expect(text).toContain("HAMUR_E2154 WebSocketPair is not defined")
+        ),
+      ).rejects.toThrow(new DiagnosticError(HAMUR_E2154, {}).message)
     } finally {
       globals.WebSocketPair = previous
     }

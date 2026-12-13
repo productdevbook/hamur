@@ -1,6 +1,6 @@
 /// <reference path="../../env.d.ts" />
 import { hostFetch } from "#hamur/auth/atproto"
-import { urlProblem } from "hamur/server/internal"
+import { DiagnosticError, urlProblem } from "hamur/server/internal"
 
 export { hostProblem, urlProblem } from "hamur/server/internal"
 
@@ -61,7 +61,7 @@ export async function atprotoFetch(url: string, init: RequestInit = {}): Promise
     text = await readBody(response, url)
   } catch (error) {
     if (error instanceof AtprotoResolveError) throw error
-    throw new AtprotoResolveError(`${url}: ${(error as Error).message}`)
+    throw new AtprotoResolveError(`${url}: ${error instanceof DiagnosticError ? error.text : (error as Error).message}`)
   }
   return { status: response.status, ok: response.ok, headers: response.headers, text }
 }

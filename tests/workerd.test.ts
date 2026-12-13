@@ -655,7 +655,7 @@ if (!findWorkerd()) {
       }
     }, 30_000)
 
-    test("a subscribe above the 2048-byte attachment throws the RangeError and adds no topic, with ASCII and non-Latin-1 topics", async () => {
+    test("a subscribe above the 2048-byte attachment throws HAMUR_E2156 and adds no topic, with ASCII and non-Latin-1 topics", async () => {
       for (const fill of ["fill", "fill ığüşöç"]) {
         const client = connect(roomsUrl("c"))
         try {
@@ -664,7 +664,7 @@ if (!findWorkerd()) {
           client.ws.send(fill)
           expect(JSON.parse(await client.next())).toEqual({
             error:
-              "RangeError: WebSocket peer state of /_rooms/:who is above Cloudflare's 2048-byte socket attachment; subscribe to fewer topics",
+              "Error: HAMUR_E2156 WebSocket peer state of /_rooms/:who is above Cloudflare's 2048-byte socket attachment; subscribe to fewer topics; see https://server.hamur.dev/errors/HAMUR_E2156",
             added: false,
           })
         } finally {
