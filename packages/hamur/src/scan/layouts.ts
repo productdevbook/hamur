@@ -114,9 +114,7 @@ export async function unknownLayouts(routes: RouteRecord[], layouts: Layout[], r
       )
       for (const match of source.matchAll(LAYOUT_NAME)) {
         if (!known.has(match[2]!))
-          warnings.push(
-            `Page ${slashPath(relative(rootDir, route.file))} uses layout "${match[2]}", which is not in app/layouts`,
-          )
+          warnings.push(diagnostic("HAMUR_W1190", { file: slashPath(relative(rootDir, route.file)), name: match[2]! }))
       }
       await visit(route.children)
     }

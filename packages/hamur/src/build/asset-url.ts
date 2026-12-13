@@ -10,7 +10,7 @@ import { applyEdits, closing, findCalls, mask, members, type Edit } from "./sour
 import type { ChainStep } from "./transform-chain.ts"
 import { buildLogger } from "../log/index.ts"
 import type { BuildTarget } from "./vfs.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const RUNTIME = join(import.meta.dir, "../runtime/asset-base.ts")
 const SCRIPT = /\.[cm]?[jt]sx?$/
@@ -103,7 +103,11 @@ export async function rewriteAssetUrls(
             rootDir,
             diagnostic(
               "HAMUR_W1217",
-              `new URL(${first.length > 60 ? `${first.slice(0, 57)}...` : first}, ${BASE}): ${message}`,
+              diagnostic("HAMUR_W1217", {
+                first: first.length > 60 ? `${first.slice(0, 57)}...` : first,
+                base: BASE,
+                message,
+              }),
             ),
             { file: shown(file), ...at },
           ),

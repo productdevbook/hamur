@@ -2,7 +2,7 @@ import { isAbsolute, join } from "node:path"
 import { OPENAPI_NAME } from "../config/schema.ts"
 import { buildLogger } from "../log/index.ts"
 import type { OpenApiSource } from "../config/types.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 type Json = Record<string, unknown>
 
@@ -146,13 +146,7 @@ export async function readOpenApiDocuments(options: {
           parseDocument(name, await cached.text(), false, openApiCache(options.buildDir, name)),
           entry,
         ])
-      else
-        warnOnce(
-          diagnostic(
-            "HAMUR_W1219",
-            `typescript.openapi.${name}: ${entry.source} is not fetched yet; run hamur typegen`,
-          ),
-        )
+      else warnOnce(diagnostic("HAMUR_W1219", diagnostic("HAMUR_W1219", { name, source: entry.source })))
       continue
     }
     const file = isAbsolute(entry.source) ? entry.source : join(options.rootDir, entry.source)
@@ -230,9 +224,7 @@ class Converter {
     }
     for (const keyword of Object.keys(node)) {
       if (HANDLED.has(keyword) || ANNOTATIONS.has(keyword) || keyword.startsWith("x-")) continue
-      this.warn(
-        diagnostic("HAMUR_W1220", `typescript.openapi.${this.name} ${pointer}: ${q(keyword)} is typed as unknown`),
-      )
+      this.warn(diagnostic("HAMUR_W1220", diagnostic("HAMUR_W1220", { name: this.name, pointer, keyword: q(keyword) })))
       return "unknown"
     }
     const nullable = node.nullable === true

@@ -977,25 +977,25 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1151: {
     title: "A door re-exports a name the other door lacks",
-    messages: ["export <q> from <q>: that door does not export it"],
+    message: "export {name} from {specifier}: that door does not export it",
     cause: "A door re-exports a name from another door, and the other door does not export it.",
     fix: "Fix the name.",
   },
   HAMUR_E1152: {
     title: "A door re-exports a default export",
-    messages: ["export <q> is a default export; a definition is a named const"],
+    message: "export {name} is a default export; a definition is a named const",
     cause: "A door re-exports a default export. A definition is a named `const`.",
     fix: "Export a named `const`.",
   },
   HAMUR_E1153: {
     title: "A door re-exports a name the file lacks",
-    messages: ["export <q> from <q>: that file does not export it"],
+    message: "export {name} from {specifier}: that file does not export it",
     cause: "A door re-exports a name that its file does not export.",
     fix: "Fix the name.",
   },
   HAMUR_E1154: {
     title: "A door re-exports a namespace",
-    messages: ["export * as <namespace>: the door holds names, not namespaces; list them"],
+    message: "export * as {namespace}: the door holds names, not namespaces; list them",
     cause: "A door has `export * as name from …`. A door holds names, not namespaces.",
     fix: "List the names.",
   },
@@ -1015,28 +1015,27 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1157: {
     title: "A server entry holds code besides imports and defineServer",
-    messages: [
+    message:
       "this file is split by the build; it holds imports, re-exports and export default defineServer(…); move other code to a file it imports",
-    ],
     cause:
       "The server entry holds code other than imports, re-exports and `export default defineServer(…)`. The build splits the file.",
     fix: "Move the other code to a file the entry imports.",
   },
   HAMUR_E1158: {
     title: "defineServer exports is not an object literal of imported names",
-    messages: ["exports must be an object literal of imported names; the build reads it"],
+    message: "exports must be an object literal of imported names; the build reads it",
     cause: "`exports` of `defineServer` is not an object literal of imported names.",
     fix: "Write it as an object literal of names you imported.",
   },
   HAMUR_E1159: {
     title: "A defineServer export collides with an entry export",
-    messages: ["exports.<name> collides with an entry export of the built server; rename it"],
+    message: "exports.{name} collides with an entry export of the built server; rename it",
     cause: "A name in `exports` of `defineServer` is also an export of the built server.",
     fix: "Rename it.",
   },
   HAMUR_E1160: {
     title: "A server function's route is not a string literal",
-    messages: ["<name>.route must be a string literal"],
+    message: "{name}.route must be a string literal",
     cause: "The `route` of a server function is not a string literal.",
     fix: "Write a string literal.",
   },
@@ -1047,50 +1046,50 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1162: {
     title: "defineServer has no object literal",
-    messages: ["defineServer needs an object literal"],
+    message: "defineServer needs an object literal",
     cause: "`defineServer` is called without an object literal.",
     fix: "Pass an object literal.",
   },
   HAMUR_E1163: {
     title: "The options of defineServer are spread",
-    messages: ["the options of defineServer are written out, not spread"],
+    message: "the options of defineServer are written out, not spread",
     cause: "The options of `defineServer` are spread. The build reads them without running the file.",
     fix: "Write the options out.",
   },
   HAMUR_E1164: {
     title: "defineServer has an unknown option",
-    messages: ["defineServer has no <q>; it takes <ROOT_FIELDS>"],
+    message: "defineServer has no {name}; it takes {fields}",
     cause: "`defineServer` has an option it does not know.",
     fix: "Use one of the options the message lists.",
   },
   HAMUR_E1165: {
     title: "A defineServer list is not an array literal",
-    messages: ["<name> must be an array literal; the build reads it"],
+    message: "{name} must be an array literal; the build reads it",
     cause: "A list option of `defineServer` is not an array literal.",
     fix: "Write an array literal.",
   },
   HAMUR_E1166: {
     title: "A handler middleware is not an imported name",
-    messages: ["handlerMiddleware <q> is not an imported name; the client build reads this list"],
+    message: "handlerMiddleware {entry} is not an imported name; the client build reads this list",
     cause: "An entry of `handlerMiddleware` is not a name imported into the file.",
     fix: "Import the middleware and list its name.",
   },
   HAMUR_E1167: {
     title: "A door defines a function in place",
-    messages: ["export <q> is defined here; define it in a file and re-export it"],
+    message: "export {name} is defined here; define it in a file and re-export it",
     cause:
       "The door is never bundled, so the build reads its exports without running it and can only follow a re-export to the file that defines it.",
     fix: "Define it in a file of its own, and re-export it from the door.",
   },
   HAMUR_E1168: {
     title: "Two layers have one name",
-    messages: ["Two layers are named <q>: <shownPath> and <shownPath>; set name in one"],
+    message: "Two layers are named {name}: {first} and {second}; set name in one",
     cause: "Two layers have the same name.",
     fix: "Set `name` in one of them.",
   },
   HAMUR_E1169: {
     title: "A layer and a module have one name",
-    messages: ["Layer <q> and module <q> have one door specifier; set name in the layer"],
+    message: "Layer {name} and module {name} have one door specifier; set name in the layer",
     cause: "A layer and a module have the same door specifier.",
     fix: "Set `name` in the layer.",
   },
@@ -1114,28 +1113,27 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1173: {
     title: "A middleware is declared in a handler file",
-    messages: [
-      'export "<owner>": middleware "<declared>" is declared in a handler file; declare it in a file that holds only imports and defineMiddleware',
-    ],
+    message:
+      'export "{owner}": middleware "{declared}" is declared in a handler file; declare it in a file that holds only imports and defineMiddleware',
     cause: "A handler file declares a middleware with `defineMiddleware`.",
     fix: "Declare the middleware in a file that holds only imports and `defineMiddleware`.",
   },
   HAMUR_E1174: {
     title: "Two server functions have one id",
-    messages: ["Two server functions have the id <entry>: <twin> and <shown>#<entry>"],
+    message: "Two server functions have the id {id}: {twin} and {file}#{export}",
     cause:
       "A server function's id is a hash of its file and export name, and the client calls it at `/_hamur/fn/<id>`; two functions with one id would share that URL.",
     fix: "Rename one.",
   },
   HAMUR_E1175: {
     title: "Two doors export one name in defineServer exports",
-    messages: ["exports <q> is exported by <label> and by <label>"],
+    message: "exports {name} is exported by {first} and by {second}",
     cause: "Two doors export the same name under `exports` of `defineServer`.",
     fix: "Rename one.",
   },
   HAMUR_E1176: {
     title: "A dev server handler default-exports no function",
-    messages: ["devServer.handlers[<index>].handler <shown> has no default export function"],
+    message: "devServer.handlers[{index}].handler {shown} has no default export function",
     cause: "A file named in `devServer.handlers` has no default export that is a function.",
     fix: "Export the handler function as default.",
   },
@@ -1153,7 +1151,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1179: {
     title: "Client code reads process.env",
-    messages: ["The client build failed:\n<envReads>"],
+    message: "The client build failed:\n{reads}",
     cause:
       "A file in the client bundle reads `process.env`. The message lists each read with its file, line and column.",
     fix: "Use `useRuntimeConfig().public`, `import.meta.env` or `#hamur/env/public`.",
@@ -1178,20 +1176,20 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W1183: {
     title: "An installed package's peer range is not met",
-    messages: ["<name> <version> needs <peer> <range>; found <found>"],
+    message: "{name} {version} needs {peer} {range}; found {found}",
     cause: "A package in `node_modules` lists a peer dependency, and the installed version is outside its range.",
     fix: "Install a version in the range.",
   },
   HAMUR_W1184: {
     title: "An @hamur package is out of step with hamur",
-    messages: ["<name> <version> and hamur <core> are out of step (it accepts hamur <range>); run hamur upgrade"],
+    message: "{name} {version} and hamur {core} are out of step (it accepts hamur {range}); run hamur upgrade",
     cause:
       "The `hamur` peer range of an installed `@hamur/*` package does not hold the installed `hamur`. A package that uses only public API accepts `hamur` from the version it was released with up to the next minor below 1.0 (`>=0.0.9 <0.1.0`); one that imports an internal entry accepts exactly the `hamur` it was released with. The UI kit's packages (`@hamur/react`, `@hamur/vue` and the rest) have their own versions and are not checked.",
     fix: "Run `hamur upgrade`, which moves each `@hamur/*` package to its newest version that accepts `hamur`.",
   },
   HAMUR_W1185: {
     title: "A dotfile in public/ is not published",
-    messages: ["public/<path> is not published (dotfiles are skipped; only public/.well-known/ is)"],
+    message: "public/{path} is not published (dotfiles are skipped; only public/.well-known/ is)",
     cause: "A file in `public/` that starts with `.` is not published. Only `public/.well-known/` is.",
     fix: "Rename the file, or put it in `public/.well-known/`.",
   },
@@ -1203,33 +1201,33 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W1187: {
     title: "Server assets come close to the Workers size limit",
-    messages: ["server assets add <size> MiB to the worker; Workers allow 64 MiB uncompressed"],
+    message: "server assets add {size} MiB to the worker; Workers allow 64 MiB uncompressed",
     cause:
       "The preset is `cloudflare` and the server assets add more than the warning limit to the worker. Workers allow 64 MiB uncompressed.",
     fix: "Serve large files from `public/` or a bucket, not from server assets.",
   },
   HAMUR_W1188: {
     title: "build.extractAsyncDataHandlers is set on a preset other than static",
-    messages: ["build.extractAsyncDataHandlers applies to the static preset only"],
+    message: "build.extractAsyncDataHandlers applies to the static preset only",
     cause: "`build.extractAsyncDataHandlers` is set with a preset other than `static`.",
     fix: "Use the `static` preset, or remove the option.",
   },
   HAMUR_W1189: {
     title: "The app has no pages",
-    messages: ["No pages in <pagesLabel>; the build serves server routes only"],
+    message: "No pages in {label}; the build serves server routes only",
     cause: "The pages folder has no pages. The build serves server routes only.",
     fix: "Add a page, or ignore the warning for an API-only app.",
   },
   HAMUR_W1190: {
     title: "A page names a layout that is not in app/layouts",
-    messages: ['Page <file> uses layout "<name>", which is not in app/layouts'],
+    message: 'Page {file} uses layout "{name}", which is not in app/layouts',
     cause:
       'The page source writes `layout: "<name>"`, and no file in `app/layouts/` of the app or its layers has that name.',
     fix: "Add the layout or fix the name.",
   },
   HAMUR_W1191: {
     title: "A page names a document that is not in app/documents",
-    messages: ['Page <file> uses document "<name>", which is not in app/documents'],
+    message: 'Page {file} uses document "{name}", which is not in app/documents',
     cause:
       'The page source writes `document: "<name>"`, and no file in `app/documents/` of the app or its layers has that name.',
     fix: "Add the document or fix the name.",
@@ -1242,29 +1240,27 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W1193: {
     title: "A client plugin never runs because the app ships no client",
-    messages: ["Plugin <file> never runs: app.scripts is false and the app ships no client"],
+    message: "Plugin {file} never runs: app.scripts is false and the app ships no client",
     cause: "A client plugin never runs, because `app.scripts` is `false` and the app ships no client.",
     fix: "Set `app.scripts` to `true`, or remove the plugin.",
   },
   HAMUR_W1194: {
     title: "A server route and a page share a path",
-    messages: [
-      "Server route <file> and page <file> share the path <path>: GET requests accepting text/html render the page",
-    ],
+    message:
+      "Server route {route} and page {page} share the path {path}: GET requests accepting text/html render the page",
     cause: "A server route and a page have the same path. A GET request that accepts `text/html` renders the page.",
     fix: "Change one path if you want the server route to answer browsers.",
   },
   HAMUR_W1195: {
     title: "A definition's route is not exported by its door",
-    messages: ['<file>#<name> has route "<route>", but <door> does not export it, so the route does not exist'],
+    message: "{file}#{name} has route {route}, but {door} does not export it, so the route does not exist",
     cause: "A definition has a `route` and no door exports it, so the route does not exist.",
     fix: "Export the definition from the door.",
   },
   HAMUR_W1196: {
     title: "A server function has meta but no route",
-    messages: [
-      "<file>#<name> has meta but no route, so no OpenAPI operation lists it; give it a route, or list it in the tools of an mcp endpoint",
-    ],
+    message:
+      "{file}#{name} has meta but no route, so no OpenAPI operation lists it; give it a route, or list it in the tools of an mcp endpoint",
     cause: "A server function has `meta` and no `route`, so no OpenAPI operation lists it.",
     fix: "Give it a route, or list it in the `tools` of an `mcp` endpoint.",
   },
@@ -1280,22 +1276,21 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W1198: {
     title: "build.serverBundles names no page",
-    messages: ["build.serverBundles.<id> names no page"],
+    message: "build.serverBundles.{id} names no page",
     cause: "A key of `build.serverBundles` names no page.",
     fix: "Fix the key.",
   },
   HAMUR_W1199: {
     title: "Prerendered paths render on demand for a tenant host",
-    messages: [
-      "site.tenants: <servedFiles> prerendered <servedFiles> on demand for a tenant host; the prerendered files carry the base site",
-    ],
+    message:
+      "site.tenants: {count} prerendered {paths} on demand for a tenant host; the prerendered files carry the base site",
     cause:
       "`site.tenants` is set and prerendered paths render on demand for a tenant host. The prerendered files carry the base site only.",
     fix: "Do not prerender paths that differ per tenant.",
   },
   HAMUR_W1200: {
     title: "The output of --routes is not for deployment",
-    messages: ["--routes: this output serves <routeFilter> of <routeFilter> pages and is not for deployment"],
+    message: "--routes: this output serves {served} of {total} pages and is not for deployment",
     cause: "The build ran with `--routes`, so the output holds some of the pages only.",
     fix: "Build again without `--routes` before you deploy.",
   },
@@ -1307,88 +1302,79 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W1202: {
     title: "A client chunk is larger than build.chunkSizeWarningLimit",
-    messages: [
-      "<large> <noun> larger than <limit> KiB after minification: <parts>; split them with import() or raise build.chunkSizeWarningLimit",
-    ],
+    message:
+      "{count} {noun} larger than {limit} KiB after minification: {parts}; split them with import() or raise build.chunkSizeWarningLimit",
     cause: "One or more client chunks are larger than `build.chunkSizeWarningLimit` after minification.",
     fix: "Split the code with `import()`, or raise `build.chunkSizeWarningLimit`.",
   },
   HAMUR_W1203: {
     title: "A form toolname has the name of a WebMCP tool",
-    messages: [
-      'Form toolname "<name>" (<file>:<line>) has the name of the WebMCP tool <file>; the browser keeps whichever registers first',
-    ],
+    message:
+      'Form toolname "{name}" ({where}) has the name of the WebMCP tool {tool}; the browser keeps whichever registers first',
     cause:
       "A form's `toolname` is the name of a WebMCP tool of the app. The browser keeps the one that registers first.",
     fix: "Rename the form's `toolname` or the tool.",
   },
   HAMUR_W1204: {
     title: "prerender.errorPages is set on a preset other than static",
-    messages: [
-      "prerender.errorPages is read by the static preset; on the <options> preset the server renders error pages",
-    ],
+    message: "prerender.errorPages is read by the static preset; on the {preset} preset the server renders error pages",
     cause: "`prerender.errorPages` is set on a preset other than `static`. Only the static preset reads it.",
     fix: "Remove it, or use the `static` preset.",
   },
   HAMUR_W1205: {
     title: "A route rule's ensureStatic has no effect",
-    messages: ['routeRules["<key>"].ensureStatic has no effect: the path is not prerendered'],
+    message: "routeRules[{key}].ensureStatic has no effect: the path is not prerendered",
     cause: "A route rule sets `ensureStatic`, and the path is not prerendered.",
     fix: "Prerender the path, or remove `ensureStatic`.",
   },
   HAMUR_W1206: {
     title: "A route marked for prerender gets no path",
-    messages: [
-      'Prerender wrote no path for routes marked for prerender: <paths>; give them entries, link to them, or set prerender.onUnseenRoutes: "ignore"',
-    ],
+    message:
+      'Prerender wrote no path for routes marked for prerender: {paths}; give them entries, link to them, or set prerender.onUnseenRoutes: "ignore"',
     cause: "A page is marked for prerender, and the prerender wrote no path for it.",
     fix: 'Give the page `entries`, link to it from a prerendered page, or set `prerender.onUnseenRoutes: "ignore"`.',
   },
   HAMUR_W1207: {
     title: "Two routes produce one prerendered path",
-    messages: ["Prerender: <path> is produced by <file> and <file>; kept <file>"],
+    message: "Prerender: {path} is produced by {files}; kept {kept}",
     cause: 'Two routes write one prerendered file, and `prerender.conflict` is not `"ignore"`. The first is kept.',
     fix: "Change one of the routes.",
   },
   HAMUR_W1208: {
     title: "A server function that is not GET runs while prerendering",
-    messages: [
-      'Prerender: <fn> ran while prerendering <recorded>, but it is a <fn> handler and a static site has no server: the page renders, and a refresh or a new input fails. Declare it method: "GET".',
-    ],
+    message:
+      'Prerender: {fn} ran while prerendering {path}, but it is a {method} handler and a static site has no server: the page renders, and a refresh or a new input fails. Declare it method: "GET".',
     cause:
       "A server function that is not a `GET` ran while a page prerendered. A static site has no server, so a refresh or a new input fails.",
     fix: 'Declare it `method: "GET"`.',
   },
   HAMUR_W1209: {
     title: "The prerender skips a server function call that answers an error",
-    messages: [
-      "Prerender skipped <fn>(<input>): the call answered <kind> (<response>), which is not written; the static page gets a 404 for it",
-    ],
+    message:
+      "Prerender skipped {fn}({input}): the call answered {kind} ({status}), which is not written; the static page gets a 404 for it",
     cause:
       "A server function called while a page prerendered answered an error. The call is not written, and the static page gets a 404 for it.",
     fix: "Make the call answer without an error, or load the data another way.",
   },
   HAMUR_W1210: {
     title: "The prerender skips a path that route middleware redirects",
-    messages: [
-      "Prerender skipped <path> (route middleware redirects it to <target>; middleware depends on the request). Give the route ssr: false to ship it as a client-rendered page.",
-    ],
+    message:
+      "Prerender skipped {path} (route middleware redirects it to {target}; middleware depends on the request). Give the route ssr: false to ship it as a client-rendered page.",
     cause:
       "Route middleware redirects a path, and middleware depends on the request, so the prerender does not write the path.",
     fix: "Give the route `ssr: false` to ship it as a client-rendered page.",
   },
   HAMUR_W1211: {
     title: "A page sets a cookie while prerendering",
-    messages: [
-      "<path> set a cookie while prerendering; a static page cannot set it, so a token rendered into it is the same for every visitor",
-    ],
+    message:
+      "{path} set a cookie while prerendering; a static page cannot set it, so a token rendered into it is the same for every visitor",
     cause:
       "A page set a cookie while it prerendered. A static page cannot set it, so any token rendered into it is the same for every visitor.",
     fix: "Do not render per-visitor tokens in a prerendered page.",
   },
   HAMUR_W1212: {
     title: "server.csp.reportOnly does not reach prerendered pages",
-    messages: ["server.csp.reportOnly: prerendered pages carry no policy, since a <meta> policy cannot be report-only"],
+    message: "server.csp.reportOnly: prerendered pages carry no policy, since a <meta> policy cannot be report-only",
     cause:
       "`server.csp.reportOnly` is set and the page is prerendered. A prerendered page carries its policy in a `<meta>` element, which cannot be report-only.",
     fix: "Serve the policy as a header, or do not prerender the page.",
@@ -1407,77 +1393,77 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W1215: {
     title: "A prerendered link names an id the target page lacks",
-    messages: ['<page> links to <target>#<id>, but <target> has no element with id "<id>"'],
+    message: '{page} links to {target}#{id}, but {target} has no element with id "{id}"',
     cause: "A prerendered link has a `#id` fragment, and the target page has no element with the id.",
     fix: "Fix the id, or the link. Set `prerender.onMissingId` to change what happens.",
   },
   HAMUR_W1216: {
     title: "A useAsyncData handler is not extracted",
-    messages: ['useAsyncData("<key>") handler is not extracted: <reason>'],
+    message: "useAsyncData({key}) handler is not extracted: {reason}",
     cause:
       "A `useAsyncData` call's handler cannot be moved out of the page by `build.extractAsyncDataHandlers`, so it stays in the page's code. The message gives the reason.",
     fix: "Change the handler as the reason says, or leave it.",
   },
   HAMUR_W1217: {
     title: "A new URL(…, import.meta.url) is left as written",
-    messages: ["new URL(<first>, <BASE>): <message>"],
+    message: "new URL({first}, {base}): {message}",
     cause:
       "A `new URL(path, import.meta.url)` call that the build cannot follow is left as written. The message gives the reason.",
     fix: "Write the first argument as a string literal, or accept that the URL is read at run time.",
   },
   HAMUR_W1218: {
     title: "An import() with a computed specifier is not bundled",
-    messages: ["import() with a computed specifier is not bundled; it loads at run time from the page's URL"],
+    message: "import() with a computed specifier is not bundled; it loads at run time from the page's URL",
     cause:
       "An `import()` has a specifier that is computed, so the build cannot bundle it. It loads at run time from the page's URL.",
     fix: "Write the specifier as a string literal if you want it bundled.",
   },
   HAMUR_W1219: {
     title: "An OpenAPI document of typescript.openapi is not fetched yet",
-    messages: ["typescript.openapi.<name>: <entry> is not fetched yet; run hamur typegen"],
+    message: "typescript.openapi.{name}: {source} is not fetched yet; run hamur typegen",
     cause: "A document under `typescript.openapi` has not been fetched yet.",
     fix: "Run `hamur typegen`.",
   },
   HAMUR_W1220: {
     title: "An OpenAPI schema keyword is typed as unknown",
-    messages: ["typescript.openapi.<this> <pointer>: <q> is typed as unknown"],
+    message: "typescript.openapi.{name} {pointer}: {keyword} is typed as unknown",
     cause: "A keyword of an OpenAPI schema is not one Hamur types. It is typed `unknown` there.",
     fix: "Nothing needs to change unless you need the type; then write the type by hand.",
   },
   HAMUR_W1221: {
     title: "og:image needs site.url for an absolute URL",
-    messages: ["og:image needs site.url for an absolute URL; the path is written"],
+    message: "og:image needs site.url for an absolute URL; the path is written",
     cause: "A metadata image sets `og:image` and `site.url` is not set, so the URL is written as a path.",
     fix: "Set `site.url`.",
   },
   HAMUR_W1222: {
     title: "A metadata image is over the size limit of its kind",
-    messages: ["<shownPath> is <image> MB, over the <LIMITS> MB limit of <image> images"],
+    message: "{file} is {size} MB, over the {limit} MB limit of {kind} images",
     cause: "A metadata image file is larger than the limit for its kind.",
     fix: "Make the file smaller.",
   },
   HAMUR_W1223: {
     title: "A Markdown page names a component that app/components/content does not have",
-    messages: ['no component for "<name>" (<shownPath>.<ext>)'],
+    message: 'no component for "{name}" ({file}.<ext>)',
     cause: "A Markdown page uses a component that `app/components/content` does not have.",
     fix: "Add the component file, or fix the name.",
   },
   HAMUR_W1224: {
     title: "A bundled package has no license file",
-    messages: ["<name>@<version> has no license file"],
+    message: "{name}@{version} has no license file",
     cause:
       "`build.license` is on, and a package the build bundles has no license file, so its text is missing from the license file.",
     fix: "Add the license text for the package to the file by hand, or use a package that ships its license.",
   },
   HAMUR_W1225: {
     title: "A traced external is not found in node_modules",
-    messages: ['traced external "<name>" was not found in node_modules from <from>; it is not copied'],
+    message: 'traced external "{name}" was not found in node_modules from {from}; it is not copied',
     cause: "A package in the trace list of `build.traceExternals` is not found in `node_modules`, so it is not copied.",
     fix: "Install the package, or remove it from the list.",
   },
   HAMUR_W1226: {
     title: "A traced external exists in two versions",
-    messages: ['traced external "<name>" exists in two versions; the copy at <relative> is kept'],
+    message: 'traced external "{name}" exists in two versions; the copy at {copy} is kept',
     cause: "A traced external exists in two versions in `node_modules`. The first copy is kept.",
     fix: "Deduplicate the install so only one version remains.",
   },
@@ -1496,7 +1482,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W1229: {
     title: "Cloudflare bindings are not available in dev",
-    messages: ["Cloudflare bindings are not available in dev; install wrangler in the app to use them"],
+    message: "Cloudflare bindings are not available in dev; install wrangler in the app to use them",
     cause:
       "The app's wrangler config has bindings and `wrangler` is not installed, so the dev server cannot provide them.",
     fix: "Install `wrangler` in the app.",
@@ -1512,19 +1498,19 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W1231: {
     title: "The dev certificate leaves out a host that is not a valid host name",
-    messages: ['The dev certificate leaves out "<name>": it is not a valid host name'],
+    message: "The dev certificate leaves out {name}: it is not a valid host name",
     cause: "A host listed for the dev certificate is not a valid host name, so the certificate leaves it out.",
     fix: "Fix the host name.",
   },
   HAMUR_W1232: {
     title: "A module's WebMCP tool is shadowed by another tool of the same name",
-    messages: ['WebMCP tool "<name>" from module "<added>" is shadowed by <winner>'],
+    message: 'WebMCP tool "{name}" from module "{module}" is shadowed by {winner}',
     cause: "A module adds a WebMCP tool with a name that another tool already has. The other tool wins.",
     fix: "Rename the tool.",
   },
   HAMUR_W1233: {
     title: "A routeRules entry overrides a page's meta.rules",
-    messages: ['routeRules["<pattern>"] overrides meta.rules of <shown>'],
+    message: "routeRules[{pattern}] overrides meta.rules of {shown}",
     cause: "A `routeRules` entry in the config has the same pattern as a page's `meta.rules`, and overrides it.",
     fix: "Keep the rule in one place.",
   },
@@ -1539,21 +1525,20 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W1235: {
     title: "A module needs a version of hamur that is not installed",
-    messages: ['Module "<loaded>" needs hamur <wants>; this is <pkg>'],
+    message: 'Module "{loaded}" needs hamur {wants}; this is {version}',
     cause: "A module needs a version of `hamur` the app does not have.",
     fix: "Run `hamur upgrade`, or use an older version of the module.",
   },
   HAMUR_W1236: {
     title: "A module's setup is slow",
-    messages: ['Module "<loaded>" setup took <entryInfo> s'],
+    message: 'Module "{loaded}" setup took {seconds} s',
     cause: "A module's `setup` took longer than the limit for a setup.",
     fix: "Make the setup faster.",
   },
   HAMUR_W1237: {
     title: "The wrangler config binds a kind Hamur does not type",
-    messages: [
-      'the wrangler config binds "<kind>", which Hamur does not type; its bindings are typed unknown on event.runtime.env',
-    ],
+    message:
+      'the wrangler config binds "{kind}", which Hamur does not type; its bindings are typed unknown on event.runtime.env',
     cause:
       "The wrangler config has a binding of a kind Hamur does not type. Its bindings are typed `unknown` on `event.runtime.env`.",
     fix: "Write the type by hand.",
@@ -1593,9 +1578,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W1243: {
     title: "The mode makes every page noindex",
-    messages: [
-      'site.env is "<env>" (from --mode), so every page is noindex unless HAMUR_SITE_ENV changes it at run time; set site.env: "production" or HAMUR_SITE_ENV=production for a production deploy',
-    ],
+    message:
+      'site.env is {env} (from --mode), so every page is noindex unless HAMUR_SITE_ENV changes it at run time; set site.env: "production" or HAMUR_SITE_ENV=production for a production deploy',
     cause:
       "`hamur build --mode <name>` with `site.url` set and neither `site.env` nor `site.indexable` in the config: `site.env` defaults to the mode, so `site.indexable` is false and every page carries `noindex, nofollow`. A mode that only picks a preset through `$env.<name>` does not make the build production.",
     fix: 'For a production deploy, set `site.env: "production"` in the config or `HAMUR_SITE_ENV=production` where the server runs. For a staging deploy that should stay out of search, set `site.env` to the mode name, which silences the warning.',
@@ -1648,14 +1632,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1249: {
     title: "App event names are not written out",
-    messages: ["event names are written out (the build reads them)"],
+    message: "event names are written out (the build reads them)",
     cause:
       "The object of `defineAppEvents` has a spread or a computed key. The build reads the names without running the file.",
     fix: "Write each event name as a key of the object.",
   },
   HAMUR_E1250: {
     title: "An app event name is invalid",
-    messages: ['"<name>" is not an app event name (lower case, dot-separated)'],
+    message: "{name} is not an app event name (lower case, dot-separated)",
     cause: "A key of `defineAppEvents` does not match `/^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$/`.",
     fix: "Rename the event, for example `user.registered`.",
   },
@@ -1684,7 +1668,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1254: {
     title: "A task name starts with hamur:",
-    messages: ['task names starting "hamur:" are Hamur\'s own'],
+    message: 'task names starting "hamur:" are Hamur\'s own',
     cause:
       "A file of `server/tasks/hamur/` or a task a module adds has a name that starts with `hamur:`, which Hamur reserves.",
     fix: "Rename the task.",
@@ -1709,14 +1693,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1258: {
     title: "Cedar policies without an authorization schema",
-    messages: ["server/policies has policies and no schema; write server/policies/schema.cedarschema"],
+    message: "server/policies has policies and no schema; write server/policies/schema.cedarschema",
     cause:
       "`server/policies/` of the app or a layer has `.cedar` policies, and no `.cedarschema` file declares the entity types and actions they use.",
     fix: "Write `server/policies/schema.cedarschema` with the entity types and actions of the policies.",
   },
   HAMUR_E1259: {
     title: "A Cedar policy id is used twice",
-    messages: ['Cedar policy id "<id>" is used twice: <first> and <second>'],
+    message: "Cedar policy id {id} is used twice: {first} and {second}",
     cause:
       'Two policies have the same id, from `@id("…")` or from their file and line. The id names a policy in logs, explanations and test results, so it is unique.',
     fix: 'Give one of them another `@id("…")`.',
@@ -1742,9 +1726,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1262: {
     title: "An entity type has no source",
-    messages: [
-      '<shown> has no source for "<type>", an entity type of the schema with attributes or parents; add sources.<type>',
-    ],
+    message: "{shown} has no source for {type}, an entity type of the schema with attributes or parents; add {source}",
     cause:
       "The authorization schema declares an entity type with attributes, parents or tags, and `sources` in `server/policies/entities.ts` has no key for it, so its entities cannot be loaded.",
     fix: "Add the source: a function from ids to entities.",
@@ -1769,46 +1751,44 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1265: {
     title: "An MDX page with an adapter that cannot render it",
-    messages: ["MDX needs an adapter that renders JSX; <label> does not"],
+    message: "MDX needs an adapter that renders JSX; {label} does not",
     cause:
       "The app has an `.mdx` page and its adapter has no `mdx`. React, Preact, Vue and Solid set it; Svelte, Angular and html have no JSX runtime for MDX's output.",
     fix: "Write the page as Markdown (`.md`), with MDC components for the JSX, or use an adapter that sets `mdx`.",
   },
   HAMUR_E1266: {
     title: "An MDX page exports meta",
-    messages: ["an MDX page takes its meta from frontmatter, not export const meta"],
+    message: "an MDX page takes its meta from frontmatter, not export const meta",
     cause:
       "An `.mdx` page has a line `export const meta`. The build writes an MDX page's `meta` from its frontmatter, as for a Markdown page.",
     fix: "Move `layout` and the keys of `meta` into the frontmatter (`layout: wide`, `meta:` with the keys under it) and remove the export.",
   },
   HAMUR_E1267: {
     title: "A kit function is called outside a module",
-    messages: ["hamur/kit used outside a module"],
+    message: "hamur/kit used outside a module",
     cause:
       "A function of `hamur/kit` runs where no module or hook is running, for example at the top level of a file or in a callback after `setup` returned.",
     fix: "Call it in a module's `setup` or in a hook, or keep the context with `useHamur()` in `setup` and run the work through it.",
   },
   HAMUR_E1268: {
     title: "A kit function is called after the server routes were read",
-    messages: [
-      'hamur/kit: <function>() was called in the "<hook>" hook, after server routes were read; call it in setup or in modules:done',
-    ],
+    message:
+      'hamur/kit: {function}() was called in the "{hook}" hook, after server routes were read; call it in setup or in modules:done',
     cause:
       "A kit function that adds server routes, rules or files runs in a hook that comes after the build read them, so its addition would be lost.",
     fix: "Call it in `setup` or in the `modules:done` hook.",
   },
   HAMUR_E1269: {
     title: "A kit function is called after the public files were written",
-    messages: [
-      'hamur/kit: <function>() was called in the "<hook>" hook, after the public files were written; call it by prerender:done',
-    ],
+    message:
+      'hamur/kit: {function}() was called in the "{hook}" hook, after the public files were written; call it by prerender:done',
     cause:
       "`emitPublicAsset` or `emitFile` runs in `build:done`, `dev:ready` or `close`, after the public files were written, so the file would be lost.",
     fix: "Call it by the `prerender:done` hook.",
   },
   HAMUR_E1270: {
     title: "A kit function is called after the config is frozen",
-    messages: ["hamur/kit: <function>() needs the config unfrozen; call it in setup"],
+    message: "hamur/kit: {function}() needs the config unfrozen; call it in setup",
     cause:
       "`addAdapter`, `updateRuntimeConfig`, `setGlobalHead` or `installModule` runs in a hook after `setup`, when the config is frozen.",
     fix: "Call it in the module's `setup`.",

@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { createPrivateKey, X509Certificate } from "node:crypto"
 import { chmod, lstat, mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
 import { isIP } from "node:net"
@@ -6,7 +6,6 @@ import { join } from "node:path"
 import { domainToASCII } from "node:url"
 import { buildLogger } from "../log/index.ts"
 import { isWildcardHost, networkAddresses } from "./listen.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -147,12 +146,7 @@ export function devCertificateNames(host: string | undefined): string[] {
     if (isIP(name.replace(/^\[(.*)\]$/, "$1").replace(/%.*$/, "")) !== 0) return [name]
     const ascii = domainToASCII(name)
     if (ascii !== "") return [ascii]
-    buildLogger("hamur").warn(
-      diagnostic(
-        "HAMUR_W1231",
-        "The dev certificate leaves out " + JSON.stringify(name) + ": it is not a valid host name",
-      ),
-    )
+    buildLogger("hamur").warn(diagnostic("HAMUR_W1231", diagnostic("HAMUR_W1231", { name: JSON.stringify(name) })))
     return []
   })
   return [...BASE_NAMES, ...extra.filter((name) => !BASE_NAMES.includes(name)).sort()]

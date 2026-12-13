@@ -105,7 +105,7 @@ export const mdxStylesheets = (source: string): string[] =>
 export function mdxMetaSource(source: string, shown: string): string {
   const { frontmatter } = splitFrontmatter(source, (text) => Bun.YAML.parse(text), shown)
   if (mdxExportNames(source).includes("meta"))
-    throw new ScanError("HAMUR_E1266", "an MDX page takes its meta from frontmatter, not export const meta", {
+    throw new ScanError("HAMUR_E1266", diagnostic("HAMUR_E1266", {}), {
       at: shown,
     })
   return metaExport(markdownPageMeta(frontmatter, shown))
@@ -148,7 +148,7 @@ export function checkMdxPages(
   if (adapter.mdx) return
   const page = records(routes).find((route) => isMdxPage(route.file))
   if (page)
-    throw new ScanError("HAMUR_E1265", `MDX needs an adapter that renders JSX; ${label} does not`, {
+    throw new ScanError("HAMUR_E1265", diagnostic("HAMUR_E1265", { label }), {
       at: relative(rootDir, page.file).split(sep).join("/"),
     })
 }

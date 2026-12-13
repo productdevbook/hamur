@@ -2,7 +2,7 @@ import { readdir, readFile, realpath } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 import type { HamurContext } from "./context.ts"
 import { buildLogger } from "../log/index.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export interface LicensePackage {
   name: string
@@ -112,7 +112,8 @@ export async function writeLicenses(
   const packages = await collectLicenses(hamur.options.rootDir, inputs)
   const log = buildLogger("hamur")
   for (const entry of packages)
-    if (!entry.text) log.warn(diagnostic("HAMUR_W1224", `${entry.name}@${entry.version} has no license file`))
+    if (!entry.text)
+      log.warn(diagnostic("HAMUR_W1224", diagnostic("HAMUR_W1224", { name: entry.name, version: entry.version })))
   const file = licenseFile(packages, options.fileName)
   await Bun.write(join(hamur.options.outputDir, file.path), file.text)
 }
