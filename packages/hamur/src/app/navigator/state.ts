@@ -1,5 +1,5 @@
 import type { Payload, RenderTree, ResolvedRoute } from "../../adapter/types.ts"
-import type { PayloadList } from "../data.ts"
+import type { PayloadList } from "./payload-list.ts"
 import type { HamurError } from "../error.ts"
 import type { LoaderCacheEntry } from "../loader-cache.ts"
 import type { EntryType } from "./history.ts"

@@ -8,16 +8,13 @@ import { hasPayloadFile, isEmptyPayload, type ClientPaths } from "../client-path
 import {
   createPartReader,
   depsOf,
-  EMPTY_PAYLOAD,
   fetchData,
   fetchPayload,
-  fetchPayloadList,
   isPrerenderedData,
   payloadListURL,
   payloadURL,
   type DataResult,
   type PartReader,
-  type PayloadList,
 } from "../data.ts"
 import type { ClientFeatures } from "../features.ts"
 import { fetchDependency } from "../fetch-dependency.ts"
@@ -26,6 +23,7 @@ import { createLoaderCache, type LoaderCacheEntry } from "../loader-cache.ts"
 import { settledDeps } from "../loader.ts"
 import type { MiddlewareRecord } from "../middleware.ts"
 import type { DataCacheOptions, NavigatorOptions } from "./index.ts"
+import { EMPTY_PAYLOAD, fetchPayloadList, type PayloadList } from "./payload-list.ts"
 import type { NavigatorState } from "./state.ts"
 import { createHeldPayloads, type DataCache } from "../prefetch.ts"
 import { isPreviewMode, previewDraft } from "../preview.ts"

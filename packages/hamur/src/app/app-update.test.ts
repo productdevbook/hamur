@@ -13,7 +13,8 @@ import {
   type AppUpdateEnvironment,
   type AppUpdateStartOptions,
 } from "./app-update.ts"
-import { fetchPayloadList, setBuildId } from "./data.ts"
+import { setBuildId } from "./data.ts"
+import { fetchPayloadList } from "./navigator/payload-list.ts"
 import type { AppHooks } from "./hooks.ts"
 
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
