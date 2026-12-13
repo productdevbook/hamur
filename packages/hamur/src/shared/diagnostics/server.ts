@@ -76,8 +76,8 @@ import { HAMUR_E2126 } from "./server/HAMUR_E2126.ts"
 import { HAMUR_E2127 } from "./server/HAMUR_E2127.ts"
 import { HAMUR_E2128 } from "./server/HAMUR_E2128.ts"
 import { HAMUR_E2129 } from "./server/HAMUR_E2129.ts"
-import { HAMUR_E2130 } from "./server/HAMUR_E2130.ts"
-import { HAMUR_E2131 } from "./server/HAMUR_E2131.ts"
+import { HAMUR_E2170 } from "./server/HAMUR_E2170.ts"
+import { HAMUR_E2171 } from "./server/HAMUR_E2171.ts"
 
 export {
   HAMUR_E2004,
@@ -157,8 +157,8 @@ export {
   HAMUR_E2127,
   HAMUR_E2128,
   HAMUR_E2129,
-  HAMUR_E2130,
-  HAMUR_E2131,
+  HAMUR_E2170,
+  HAMUR_E2171,
 }
 
 export const DIAGNOSTICS = {
@@ -995,16 +995,16 @@ export const DIAGNOSTICS = {
       "`jsonSchema.input` or `jsonSchema.output` of a `std` schema was called with a target other than `draft-2020-12`.",
     fix: 'Call it with `{ target: "draft-2020-12" }`.',
   },
-  HAMUR_E2130: {
+  HAMUR_E2170: {
     title: "A stage of hamur/pipeline is called outside the server's fetch",
-    message: HAMUR_E2130,
+    message: HAMUR_E2170,
     cause:
       "A built-in stage such as `staticFiles()` was called, not by `pipeline()` inside the `fetch` of `defineServer`, so it has no `ctx` the server passed.",
     fix: "Call the stage only from the `fetch` of `defineServer`, with the `ctx` the server passed it.",
   },
-  HAMUR_E2131: {
+  HAMUR_E2171: {
     title: "pipeline() is given something that is not a stage",
-    message: HAMUR_E2131,
+    message: HAMUR_E2171,
     cause: "An argument of `pipeline()` is not a function of `(request, ctx, next)`.",
     fix: "Pass the built-in stages and your own stage functions.",
   },
