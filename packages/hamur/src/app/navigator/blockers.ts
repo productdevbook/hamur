@@ -1,7 +1,7 @@
-import { logClient } from "./client-log.ts"
-import { setBlockedNavigation, type BlockerArgs, type NavigationBlocker } from "./navigation.ts"
-import type { Attempt, NavigationState, PendingGate, PopControl } from "./navigator.ts"
-import type { NavigatorState } from "./navigator-state.ts"
+import { logClient } from "../client-log.ts"
+import { setBlockedNavigation, type BlockerArgs, type NavigationBlocker } from "../navigation.ts"
+import type { Attempt, NavigationState, PendingGate, PopControl } from "./index.ts"
+import type { NavigatorState } from "./state.ts"
 
 /** What navigation blockers read of `createNavigator`'s closure: the navigation state on the navigator state, written back through `setState`; the list of blockers is private. */
 export interface BlockersState {

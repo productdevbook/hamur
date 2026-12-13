@@ -1,20 +1,20 @@
-import type { AdapterClientEntry, Payload, RenderTree, ResolvedRoute } from "../adapter/types.ts"
-import type { AppErrorSource } from "../shared/client-reports.ts"
-import type { appTarget } from "../shared/url.ts"
-import type { AppContext } from "./app.ts"
-import type { asyncDataKeys } from "./async-data.ts"
-import type { logClient } from "./client-log.ts"
-import type { logRenderFailure, logShownError } from "./client-error.ts"
-import type { DataResult, fetchData, Fetcher, isPrerenderedData, PartReader, payloadURL } from "./data.ts"
-import type { toPageError } from "./error.ts"
-import type { ClientFeatures } from "./features.ts"
-import type { HeadInput } from "./head.ts"
-import type { PageHookInfo } from "./hooks.ts"
-import type { LoaderCacheEntry } from "./loader-cache.ts"
-import type { createHref, RouteLocation } from "./location.ts"
-import type { MiddlewareRecord, runMiddleware } from "./middleware.ts"
-import type { Navigation } from "./navigation.ts"
-import type { EntryState } from "./navigator-history.ts"
+import type { AdapterClientEntry, Payload, RenderTree, ResolvedRoute } from "../../adapter/types.ts"
+import type { AppErrorSource } from "../../shared/client-reports.ts"
+import type { appTarget } from "../../shared/url.ts"
+import type { AppContext } from "../app.ts"
+import type { asyncDataKeys } from "../async-data.ts"
+import type { logClient } from "../client-log.ts"
+import type { logRenderFailure, logShownError } from "../client-error.ts"
+import type { DataResult, fetchData, Fetcher, isPrerenderedData, PartReader, payloadURL } from "../data.ts"
+import type { toPageError } from "../error.ts"
+import type { ClientFeatures } from "../features.ts"
+import type { HeadInput } from "../head.ts"
+import type { PageHookInfo } from "../hooks.ts"
+import type { LoaderCacheEntry } from "../loader-cache.ts"
+import type { createHref, RouteLocation } from "../location.ts"
+import type { MiddlewareRecord, runMiddleware } from "../middleware.ts"
+import type { Navigation } from "../navigation.ts"
+import type { EntryState } from "./history.ts"
 import type {
   Attempt,
   DataCacheOptions,
@@ -23,12 +23,12 @@ import type {
   NavigationState,
   Navigator,
   NavigatorOptions,
-} from "./navigator.ts"
-import type { automatically, isAutomatic, isOnline } from "./online.ts"
-import type { assertSameOrigin, isRewrite, redirect, resolveRedirect } from "./redirect.ts"
-import type { reloadApp } from "./reload.ts"
-import type { createRouteContextValues, RouteContextValues } from "./route-context.ts"
-import type { NavigationFailure, NavigationGuard } from "./router-api.ts"
+} from "./index.ts"
+import type { automatically, isAutomatic, isOnline } from "../online.ts"
+import type { assertSameOrigin, isRewrite, redirect, resolveRedirect } from "../redirect.ts"
+import type { reloadApp } from "../reload.ts"
+import type { createRouteContextValues, RouteContextValues } from "../route-context.ts"
+import type { NavigationFailure, NavigationGuard } from "../router-api.ts"
 import type {
   appRootOf,
   LayoutMap,
@@ -48,12 +48,12 @@ import type {
   ShouldRefreshArgs,
   TableMatch,
   toResolvedRoute,
-} from "./routes.ts"
-import type { UrlReads } from "./url-reads.ts"
-import type { NavigatorState } from "./navigator-state.ts"
+} from "../routes.ts"
+import type { UrlReads } from "../url-reads.ts"
+import type { NavigatorState } from "./state.ts"
 
-export type { EntryState } from "./navigator-history.ts"
-export type { Attempt, GoOptions, Intercepted, PendingStart } from "./navigator.ts"
+export type { EntryState } from "./history.ts"
+export type { Attempt, GoOptions, Intercepted, PendingStart } from "./index.ts"
 
 /**
  * What a part of the navigator in a chunk of its own (`app/navigator-*.ts`) reads of `createNavigator`'s closure: the

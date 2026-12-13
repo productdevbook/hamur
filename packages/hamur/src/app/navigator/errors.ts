@@ -1,11 +1,11 @@
-import type { AdapterClientEntry, Payload, ResolvedRoute } from "../adapter/types.ts"
-import type { AppErrorSource } from "../shared/client-reports.ts"
-import { isReporting, logRenderFailure, markShown } from "./client-error.ts"
-import { logClient } from "./client-log.ts"
-import { toPageError, type ErrorPageProps, type ErrorStore, type HamurError } from "./error.ts"
-import type { Head, HeadInput } from "./head.ts"
-import type { createHref } from "./location.ts"
-import type { GoOptions, HookChain, Navigator, NavigatorOptions } from "./navigator.ts"
+import type { AdapterClientEntry, Payload, ResolvedRoute } from "../../adapter/types.ts"
+import type { AppErrorSource } from "../../shared/client-reports.ts"
+import { isReporting, logRenderFailure, markShown } from "../client-error.ts"
+import { logClient } from "../client-log.ts"
+import { toPageError, type ErrorPageProps, type ErrorStore, type HamurError } from "../error.ts"
+import type { Head, HeadInput } from "../head.ts"
+import type { createHref } from "../location.ts"
+import type { GoOptions, HookChain, Navigator, NavigatorOptions } from "./index.ts"
 import {
   boundaryTree,
   errorRoute,
@@ -18,8 +18,8 @@ import {
   type ResolvedLayout,
   type RouteTable,
   type TableMatch,
-} from "./routes.ts"
-import type { NavigatorState } from "./navigator-state.ts"
+} from "../routes.ts"
+import type { NavigatorState } from "./state.ts"
 
 /** What the error page and route boundaries read of `createNavigator`'s closure: the navigator state, which they read and write. */
 export interface ErrorsState {

@@ -1,6 +1,6 @@
-import type { ResolvedRoute } from "../adapter/types.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
-import { logClient } from "./client-log.ts"
+import type { ResolvedRoute } from "../../adapter/types.ts"
+import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { logClient } from "../client-log.ts"
 import {
   asksKeepAlive,
   asksTransition,
@@ -9,11 +9,11 @@ import {
   FEATURE_CHUNKS,
   keepAliveOf,
   type ClientFeatures,
-} from "./features.ts"
-import type { KeepAlive } from "./keepalive.ts"
-import { KEEP_ALIVE_BASE, type KeepAliveOption } from "./keepalive-key.ts"
-import type { NavigatorOptions } from "./navigator.ts"
-import { appRootOf } from "./routes.ts"
+} from "../features.ts"
+import type { KeepAlive } from "../keepalive.ts"
+import { KEEP_ALIVE_BASE, type KeepAliveOption } from "../keepalive-key.ts"
+import type { NavigatorOptions } from "./index.ts"
+import { appRootOf } from "../routes.ts"
 import {
   outermost,
   SWAP_BASE,
@@ -21,9 +21,9 @@ import {
   targetsFromRecords,
   type Leaving,
   type SwapTargets,
-} from "./swap-targets.ts"
-import type { PageTransition, Swap, TransitionLevel } from "./transition.ts"
-import type { NavigatorState } from "./navigator-state.ts"
+} from "../swap-targets.ts"
+import type { PageTransition, Swap, TransitionLevel } from "../transition.ts"
+import type { NavigatorState } from "./state.ts"
 
 export const sameParams = (a: ResolvedRoute["params"], b: ResolvedRoute["params"]) =>
   JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())

@@ -1,17 +1,17 @@
-import type { ResolvedRoute } from "../adapter/types.ts"
-import { appGlobal, nearestRoot, nodePath } from "../shared/app-id.ts"
-import { loadChunk } from "./chunk.ts"
-import { localRoutes } from "./client-loader.ts"
-import { hasRedirectRule, type ClientPaths } from "./client-paths.ts"
-import { hasLoaders, isPrerenderedData, payloadURL, type DataResult } from "./data.ts"
-import { toPageError } from "./error.ts"
-import { linkOption } from "./link.ts"
-import { withBase } from "./location.ts"
-import type { createAssets } from "./navigator-assets.ts"
-import type { NavigatorHost } from "./navigator-host.ts"
-import type { NavigateState } from "./navigator-navigate-state.ts"
-import type { NavigatorState } from "./navigator-state.ts"
-import type { NavigatorOptions } from "./navigator-types.ts"
+import type { ResolvedRoute } from "../../adapter/types.ts"
+import { appGlobal, nearestRoot, nodePath } from "../../shared/app-id.ts"
+import { loadChunk } from "../chunk.ts"
+import { localRoutes } from "../client-loader.ts"
+import { hasRedirectRule, type ClientPaths } from "../client-paths.ts"
+import { hasLoaders, isPrerenderedData, payloadURL, type DataResult } from "../data.ts"
+import { toPageError } from "../error.ts"
+import { linkOption } from "../link.ts"
+import { withBase } from "../location.ts"
+import type { createAssets } from "./assets.ts"
+import type { NavigatorHost } from "./host.ts"
+import type { NavigateState } from "./navigate-state.ts"
+import type { NavigatorState } from "./state.ts"
+import type { NavigatorOptions } from "./types.ts"
 import {
   canAutoPrefetch,
   createPrefetchQueue,
@@ -22,8 +22,8 @@ import {
   type HeldPayloads,
   type PrefetchOptions,
   type PrefetchResult,
-} from "./prefetch.ts"
-import { createRouteContextValues } from "./route-context.ts"
+} from "../prefetch.ts"
+import { createRouteContextValues } from "../route-context.ts"
 import {
   layoutName,
   resolveSearch,
@@ -32,7 +32,7 @@ import {
   type LazyRoute,
   type PageModule,
   type TableMatch,
-} from "./routes.ts"
+} from "../routes.ts"
 
 /** What link prefetch reads of `createNavigator`'s closure: `destroyed` on the navigator state. */
 export interface PrefetchState {

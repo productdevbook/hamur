@@ -1,29 +1,29 @@
-import type { Payload, ResolvedRoute } from "../adapter/types.ts"
-import { fetchData, getCacheDropper, isPrerenderedData, payloadURL, setCacheDropper, type DataResult } from "./data.ts"
-import { dropPrimedReads, getFunctionPage, setFunctionPage, type FunctionPage } from "./function-page.ts"
-import { toPageError } from "./error.ts"
-import { logClient } from "./client-log.ts"
-import { reloadApp } from "./reload.ts"
-import { callAppError, logRenderFailure, logShownError, setRenderFailureHandler } from "./client-error.ts"
-import type { AppErrorSource } from "../shared/client-reports.ts"
-import { redirectHold, statusNote } from "./client-loader.ts"
-import type { HeadInput } from "./head.ts"
-import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { createPageProbe, emptyClientPaths, nativeReason, type PageProbe } from "./client-paths.ts"
-import { createHref, locationHref, withBase, type RouteLocation } from "./location.ts"
-import { getReroute, rerouteInput, rerouteOrigin, rerouteOutput } from "../shared/reroute.ts"
-import { resolveRelative, setLinkCheck } from "./link.ts"
-import { createLinkCheck } from "./link-check.ts"
-import { matchRoute } from "./route-paths.ts"
-import { createLinkMarks } from "./link-pending.ts"
-import { runMiddleware } from "./middleware.ts"
-import { timed, timedEnd } from "./timing.ts"
-import { createRouteContextValues } from "./route-context.ts"
-import { createDataCache, type PrefetchResult } from "./prefetch.ts"
-import { assertSameOrigin, isRewrite, redirect as redirectTo, resolveRedirect } from "./redirect.ts"
-import { createRouteLookup, type AfterEachHook, type NavigationGuard, type RouterErrorHandler } from "./router-api.ts"
-import { MalformedPathError } from "../router/index.ts"
-import { appTarget, externalTargetError, isExternal, slashForm, stripBase } from "../shared/url.ts"
+import type { Payload, ResolvedRoute } from "../../adapter/types.ts"
+import { fetchData, getCacheDropper, isPrerenderedData, payloadURL, setCacheDropper, type DataResult } from "../data.ts"
+import { dropPrimedReads, getFunctionPage, setFunctionPage, type FunctionPage } from "../function-page.ts"
+import { toPageError } from "../error.ts"
+import { logClient } from "../client-log.ts"
+import { reloadApp } from "../reload.ts"
+import { callAppError, logRenderFailure, logShownError, setRenderFailureHandler } from "../client-error.ts"
+import type { AppErrorSource } from "../../shared/client-reports.ts"
+import { redirectHold, statusNote } from "../client-loader.ts"
+import type { HeadInput } from "../head.ts"
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { createPageProbe, emptyClientPaths, nativeReason, type PageProbe } from "../client-paths.ts"
+import { createHref, locationHref, withBase, type RouteLocation } from "../location.ts"
+import { getReroute, rerouteInput, rerouteOrigin, rerouteOutput } from "../../shared/reroute.ts"
+import { resolveRelative, setLinkCheck } from "../link.ts"
+import { createLinkCheck } from "../link-check.ts"
+import { matchRoute } from "../route-paths.ts"
+import { createLinkMarks } from "../link-pending.ts"
+import { runMiddleware } from "../middleware.ts"
+import { timed, timedEnd } from "../timing.ts"
+import { createRouteContextValues } from "../route-context.ts"
+import { createDataCache, type PrefetchResult } from "../prefetch.ts"
+import { assertSameOrigin, isRewrite, redirect as redirectTo, resolveRedirect } from "../redirect.ts"
+import { createRouteLookup, type AfterEachHook, type NavigationGuard, type RouterErrorHandler } from "../router-api.ts"
+import { MalformedPathError } from "../../router/index.ts"
+import { appTarget, externalTargetError, isExternal, slashForm, stripBase } from "../../shared/url.ts"
 import {
   createRouteTable,
   errorRoute,
@@ -46,40 +46,35 @@ import {
   type TableMatch,
   type PageModule,
   type ShouldRefreshArgs,
-} from "./routes.ts"
-import { searchCodecFor } from "./search-codec.ts"
-import { trimSearch, trimSearchSync } from "./search-query.ts"
-import type { StandardSchemaV1 } from "../server/standard-schema.ts"
-import { createRouteAnnouncer, disposeAnnouncers } from "./announcer.ts"
-import { appHistory, isHashHistory } from "./history.ts"
-import { appRoots, bundleAppId, nearestRoot, scopedApp } from "../shared/app-id.ts"
-import { asyncDataKeys, type HandlerReference } from "./async-data.ts"
-import { automatically, isAutomatic, isOnline } from "./online.ts"
-import type { PageHookInfo } from "./hooks.ts"
-import { isViewTransitionCall } from "./view-transition-option.ts"
-import { featureOf, FEATURE_CHUNKS } from "./features.ts"
-import { trustedHTML } from "./trusted.ts"
-import type { NavigatorHost } from "./navigator-host.ts"
-import type { Refresh } from "./navigator-refresh.ts"
-import type { Shallow } from "./navigator-shallow.ts"
-import type { ShowIntercept } from "./navigator-intercept.ts"
-import type { ShowPending } from "./navigator-pending.ts"
-import { createScrollFocus } from "./navigator-scroll-focus.ts"
-import { createForms } from "./navigator-forms.ts"
-import {
-  createPagePrefetch,
-  createPrefetch,
-  type PagePrefetchContext,
-  type PrefetchState,
-} from "./navigator-prefetch.ts"
-import { createViewTransitions } from "./navigator-view-transition.ts"
-import { createRouteGuards } from "./navigator-route-guards.ts"
-import { createBlockers } from "./navigator-blockers.ts"
-import { createUnload } from "./navigator-unload.ts"
-import { createNavigate, type Run } from "./navigator-navigate.ts"
-import { createPayload, everyParam, underRuns } from "./navigator-payload.ts"
-import { createErrors } from "./navigator-errors.ts"
-import { createClicks } from "./navigator-clicks.ts"
+} from "../routes.ts"
+import { searchCodecFor } from "../search-codec.ts"
+import { trimSearch, trimSearchSync } from "../search-query.ts"
+import type { StandardSchemaV1 } from "../../server/standard-schema.ts"
+import { createRouteAnnouncer, disposeAnnouncers } from "../announcer.ts"
+import { appHistory, isHashHistory } from "../history.ts"
+import { appRoots, bundleAppId, nearestRoot, scopedApp } from "../../shared/app-id.ts"
+import { asyncDataKeys, type HandlerReference } from "../async-data.ts"
+import { automatically, isAutomatic, isOnline } from "../online.ts"
+import type { PageHookInfo } from "../hooks.ts"
+import { isViewTransitionCall } from "../view-transition-option.ts"
+import { featureOf, FEATURE_CHUNKS } from "../features.ts"
+import { trustedHTML } from "../trusted.ts"
+import type { NavigatorHost } from "./host.ts"
+import type { Refresh } from "./refresh.ts"
+import type { Shallow } from "./shallow.ts"
+import type { ShowIntercept } from "./intercept.ts"
+import type { ShowPending } from "./pending.ts"
+import { createScrollFocus } from "./scroll-focus.ts"
+import { createForms } from "./forms.ts"
+import { createPagePrefetch, createPrefetch, type PagePrefetchContext, type PrefetchState } from "./prefetch.ts"
+import { createViewTransitions } from "./view-transition.ts"
+import { createRouteGuards } from "./route-guards.ts"
+import { createBlockers } from "./blockers.ts"
+import { createUnload } from "./unload.ts"
+import { createNavigate, type Run } from "./navigate.ts"
+import { createPayload, everyParam, underRuns } from "./payload.ts"
+import { createErrors } from "./errors.ts"
+import { createClicks } from "./clicks.ts"
 import {
   browserHistory,
   checkedState,
@@ -88,10 +83,10 @@ import {
   newKey,
   sameState,
   type EntryState,
-} from "./navigator-history.ts"
-import { createSwap, sameParams } from "./navigator-swap.ts"
-import { createAssets } from "./navigator-assets.ts"
-import { setLayoutTarget } from "./page-layout.ts"
+} from "./history.ts"
+import { createSwap, sameParams } from "./swap.ts"
+import { createAssets } from "./assets.ts"
+import { setLayoutTarget } from "../page-layout.ts"
 import {
   setNavigationHookTarget,
   navigationHookTarget,
@@ -99,13 +94,13 @@ import {
   type BeforeNavigateHook,
   type NavigateHook,
   type NavigationType,
-} from "./navigation.ts"
-import { publicPathOf } from "../shared/public-url.ts"
-import { createAttempts, register, runRouteHooks, stayChanged, type Registered } from "./navigator-attempts.ts"
-import type { NavigateState } from "./navigator-navigate-state.ts"
-import { createRepaint, type RepaintContext } from "./navigator-repaint.ts"
-import { createNavigatorState } from "./navigator-state.ts"
-import { createSlots } from "./navigator-slots.ts"
+} from "../navigation.ts"
+import { publicPathOf } from "../../shared/public-url.ts"
+import { createAttempts, register, runRouteHooks, stayChanged, type Registered } from "./attempts.ts"
+import type { NavigateState } from "./navigate-state.ts"
+import { createRepaint, type RepaintContext } from "./repaint.ts"
+import { createNavigatorState } from "./state.ts"
+import { createSlots } from "./slots.ts"
 import type {
   Attempt,
   GoOptions,
@@ -114,7 +109,7 @@ import type {
   NavigateOptions,
   Navigator,
   NavigatorOptions,
-} from "./navigator-types.ts"
+} from "./types.ts"
 
 export type {
   Attempt,
@@ -131,7 +126,7 @@ export type {
   PendingGate,
   PendingStart,
   PopControl,
-} from "./navigator-types.ts"
+} from "./types.ts"
 
 /** The page's answer; `undefined` when it exports no rule. */
 function askPage(page: PageModule | undefined, args: ShouldRefreshArgs): boolean | undefined {

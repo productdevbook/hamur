@@ -1,6 +1,6 @@
-import type { RenderTree, ResolvedRoute } from "../adapter/types.ts"
-import { slotEntryNames, withOutlets, type LoadedSlot, type TableMatch } from "./routes.ts"
-import type { NavigatorState } from "./navigator-state.ts"
+import type { RenderTree, ResolvedRoute } from "../../adapter/types.ts"
+import { slotEntryNames, withOutlets, type LoadedSlot, type TableMatch } from "../routes.ts"
+import type { NavigatorState } from "./state.ts"
 
 /** What the slots read of `createNavigator`'s closure: `interception` on the navigator state. */
 export interface SlotsContext {

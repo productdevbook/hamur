@@ -1,5 +1,5 @@
-import type { AdapterClientEntry, Payload, ResolvedRoute } from "../adapter/types.ts"
-import type { RouteLocation } from "./location.ts"
+import type { AdapterClientEntry, Payload, ResolvedRoute } from "../../adapter/types.ts"
+import type { RouteLocation } from "../location.ts"
 import type {
   AfterEachHook,
   NavigationFailure,
@@ -7,9 +7,9 @@ import type {
   ResolvedLocation,
   RouteListEntry,
   RouterErrorHandler,
-} from "./router-api.ts"
-import type { PrefetchOptions, PrefetchResult } from "./prefetch.ts"
-import type { HandlerReference } from "./async-data.ts"
+} from "../router-api.ts"
+import type { PrefetchOptions, PrefetchResult } from "../prefetch.ts"
+import type { HandlerReference } from "../async-data.ts"
 import type {
   AfterNavigateHook,
   BeforeNavigateHook,
@@ -18,25 +18,25 @@ import type {
   NavigationBlocker,
   NavigationType,
   RouteGuardKind,
-} from "./navigation.ts"
-import type { ViewTransitionCall, ViewTransitionOption } from "./view-transition-option.ts"
-import type { AppRootLoader, FixedSource, LayoutMap, LazyRoute, PageModule, TableMatch } from "./routes.ts"
-import type { LoaderModule } from "./loader.ts"
-import type { MiddlewareRecord } from "./middleware.ts"
-import type { ErrorPageProps } from "./error.ts"
-import type { AppContext } from "./app.ts"
-import type { Fetcher, PartReader } from "./data.ts"
-import type { ClientPaths } from "./client-paths.ts"
-import type { TrailingSlash } from "../shared/url.ts"
-import type { History as SessionHistory } from "./history.ts"
-import type { RouterOptions } from "./router-options.ts"
-import type { AssetAttributes } from "../shared/csp.ts"
-import type { PageTransition } from "./transition.ts"
-import type { KeepAliveOption } from "./keepalive-key.ts"
-import type { KeepAlive } from "./keepalive.ts"
-import type { ClientFeatures } from "./features.ts"
-import type { RouteDiscovery } from "./route-manifest.ts"
-import type { LinkBeforeNavigate } from "./link.ts"
+} from "../navigation.ts"
+import type { ViewTransitionCall, ViewTransitionOption } from "../view-transition-option.ts"
+import type { AppRootLoader, FixedSource, LayoutMap, LazyRoute, PageModule, TableMatch } from "../routes.ts"
+import type { LoaderModule } from "../loader.ts"
+import type { MiddlewareRecord } from "../middleware.ts"
+import type { ErrorPageProps } from "../error.ts"
+import type { AppContext } from "../app.ts"
+import type { Fetcher, PartReader } from "../data.ts"
+import type { ClientPaths } from "../client-paths.ts"
+import type { TrailingSlash } from "../../shared/url.ts"
+import type { History as SessionHistory } from "../history.ts"
+import type { RouterOptions } from "../router-options.ts"
+import type { AssetAttributes } from "../../shared/csp.ts"
+import type { PageTransition } from "../transition.ts"
+import type { KeepAliveOption } from "../keepalive-key.ts"
+import type { KeepAlive } from "../keepalive.ts"
+import type { ClientFeatures } from "../features.ts"
+import type { RouteDiscovery } from "../route-manifest.ts"
+import type { LinkBeforeNavigate } from "../link.ts"
 
 export interface NavigateOptions {
   replace?: boolean

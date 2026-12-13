@@ -1,7 +1,7 @@
 import type { ResolvedRoute } from "../adapter/types.ts"
 import type { RouterApi, SearchUpdate } from "../adapter/api.ts"
 import type { HamurError } from "./error.ts"
-import type { NavigateOptions, Navigator } from "./navigator.ts"
+import type { NavigateOptions, Navigator } from "./navigator/index.ts"
 import type { PrefetchOptions } from "./prefetch.ts"
 import { locationHref, routesOfHref, withBase, type NamedRoute, type RouteLocation } from "./location.ts"
 import { encodeSearch, retainTarget, uncoveredQuery, withRetained } from "./search-query.ts"

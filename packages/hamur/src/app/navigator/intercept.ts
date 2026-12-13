@@ -1,5 +1,5 @@
-import type { RenderTree } from "../adapter/types.ts"
-import type { Attempt, EntryState, GoOptions, Intercepted, NavigatorHost } from "./navigator-host.ts"
+import type { RenderTree } from "../../adapter/types.ts"
+import type { Attempt, EntryState, GoOptions, Intercepted, NavigatorHost } from "./host.ts"
 
 /**
  * A navigation to `url` that keeps the page on screen and puts the intercepting chain in its owner's slot, with

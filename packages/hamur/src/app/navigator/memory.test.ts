@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test"
-import { createHooks } from "../hooks/index.ts"
-import type { AppContext } from "./app.ts"
-import { createAsyncData } from "./async-data.ts"
-import type { Head } from "./head.ts"
-import { memoryHistory } from "./history.ts"
-import type { AppHooks } from "./hooks.ts"
-import { createNavigator } from "./navigator.ts"
-import type { LazyRoute } from "./routes.ts"
-import { createState } from "./state.ts"
+import { createHooks } from "../../hooks/index.ts"
+import type { AppContext } from "../app.ts"
+import { createAsyncData } from "../async-data.ts"
+import type { Head } from "../head.ts"
+import { memoryHistory } from "../history.ts"
+import type { AppHooks } from "../hooks.ts"
+import { createNavigator } from "./index.ts"
+import type { LazyRoute } from "../routes.ts"
+import { createState } from "../state.ts"
 
 const page = (name: string, path: string): LazyRoute => ({
   name,

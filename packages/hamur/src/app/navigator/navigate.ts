@@ -1,10 +1,10 @@
-import type { ResolvedRoute } from "../adapter/types.ts"
-import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { rewriteQuery } from "../shared/rewrite-query.ts"
-import { stripBase, rewriteTarget, appTarget } from "../shared/url.ts"
-import { pageAnnouncement } from "./announcer.ts"
-import { reloadsOnNavigate } from "./app-update.ts"
-import { runtimeConfigOf } from "./app.ts"
+import type { ResolvedRoute } from "../../adapter/types.ts"
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { rewriteQuery } from "../../shared/rewrite-query.ts"
+import { stripBase, rewriteTarget, appTarget } from "../../shared/url.ts"
+import { pageAnnouncement } from "../announcer.ts"
+import { reloadsOnNavigate } from "../app-update.ts"
+import { runtimeConfigOf } from "../app.ts"
 import {
   CHUNK_FAILED_MESSAGE,
   reloadedRecently,
@@ -12,24 +12,24 @@ import {
   reserveChunkReload,
   callChunkError,
   isChunkError,
-} from "./chunk.ts"
-import { logShownError, logRenderFailure } from "./client-error.ts"
-import { localRoutes, chainHeads } from "./client-loader.ts"
-import { logClient } from "./client-log.ts"
-import { hasRedirectRule, ruleRewrite, nativeReason } from "./client-paths.ts"
-import { isPrerenderedData, type DataResult } from "./data.ts"
-import { noteBlocked } from "./dev-warn.ts"
-import { toPageError, createError } from "./error.ts"
-import { $fetch } from "./fetch.ts"
-import { deepActive } from "./focus.ts"
-import type { Head } from "./head.ts"
-import type { LoaderCacheEntry } from "./loader-cache.ts"
-import { withBase } from "./location.ts"
-import { runMiddleware } from "./middleware.ts"
-import { setNavigationTiming } from "./navigation.ts"
-import type { NavigateState } from "./navigator-navigate-state.ts"
-import type { EntryState } from "./navigator-history.ts"
-import type { HookChain, Attempt, GoOptions, PopControl } from "./navigator.ts"
+} from "../chunk.ts"
+import { logShownError, logRenderFailure } from "../client-error.ts"
+import { localRoutes, chainHeads } from "../client-loader.ts"
+import { logClient } from "../client-log.ts"
+import { hasRedirectRule, ruleRewrite, nativeReason } from "../client-paths.ts"
+import { isPrerenderedData, type DataResult } from "../data.ts"
+import { noteBlocked } from "../dev-warn.ts"
+import { toPageError, createError } from "../error.ts"
+import { $fetch } from "../fetch.ts"
+import { deepActive } from "../focus.ts"
+import type { Head } from "../head.ts"
+import type { LoaderCacheEntry } from "../loader-cache.ts"
+import { withBase } from "../location.ts"
+import { runMiddleware } from "../middleware.ts"
+import { setNavigationTiming } from "../navigation.ts"
+import type { NavigateState } from "./navigate-state.ts"
+import type { EntryState } from "./history.ts"
+import type { HookChain, Attempt, GoOptions, PopControl } from "./index.ts"
 import {
   redirectKey,
   type HamurRedirect,
@@ -43,9 +43,9 @@ import {
   redirect as redirectTo,
   isRewrite,
   type RedirectFlags,
-} from "./redirect.ts"
-import { reloadApp, saveReloadState } from "./reload.ts"
-import { createRouteContextValues, RouteContextUnavailableError } from "./route-context.ts"
+} from "../redirect.ts"
+import { reloadApp, saveReloadState } from "../reload.ts"
+import { createRouteContextValues, RouteContextUnavailableError } from "../route-context.ts"
 import {
   type PageModule,
   boundaryCatch,
@@ -67,11 +67,11 @@ import {
   slotInput,
   metaHeads,
   renderTree,
-} from "./routes.ts"
-import { fetchServerPage, setServerPageHTML } from "./server-component.ts"
-import { type Leaving, leavingFrom } from "./swap-targets.ts"
-import type { Swap } from "./transition.ts"
-import type { ViewTransitionHandle } from "./view-transition-option.ts"
+} from "../routes.ts"
+import { fetchServerPage, setServerPageHTML } from "../server-component.ts"
+import { type Leaving, leavingFrom } from "../swap-targets.ts"
+import type { Swap } from "../transition.ts"
+import type { ViewTransitionHandle } from "../view-transition-option.ts"
 
 /** What `navigate` tells `go` about the navigation it ran. */
 export interface Run {

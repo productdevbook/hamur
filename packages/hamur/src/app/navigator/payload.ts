@@ -1,10 +1,10 @@
-import type { Payload, ResolvedRoute } from "../adapter/types.ts"
-import { parsePattern } from "../router/index.ts"
-import { narrowSearch } from "../shared/payload-key.ts"
-import { runtimeConfigOf } from "./app.ts"
-import { peekChunk } from "./chunk.ts"
-import { chainData } from "./client-loader.ts"
-import { hasPayloadFile, type ClientPaths } from "./client-paths.ts"
+import type { Payload, ResolvedRoute } from "../../adapter/types.ts"
+import { parsePattern } from "../../router/index.ts"
+import { narrowSearch } from "../../shared/payload-key.ts"
+import { runtimeConfigOf } from "../app.ts"
+import { peekChunk } from "../chunk.ts"
+import { chainData } from "../client-loader.ts"
+import { hasPayloadFile, type ClientPaths } from "../client-paths.ts"
 import {
   createPartReader,
   depsOf,
@@ -16,21 +16,21 @@ import {
   payloadURL,
   type DataResult,
   type PartReader,
-} from "./data.ts"
-import type { ClientFeatures } from "./features.ts"
-import { fetchDependency } from "./fetch-dependency.ts"
-import { $fetch } from "./fetch.ts"
-import { createLoaderCache, type LoaderCacheEntry } from "./loader-cache.ts"
-import { settledDeps } from "./loader.ts"
-import type { MiddlewareRecord } from "./middleware.ts"
-import type { DataCacheOptions, NavigatorOptions } from "./navigator.ts"
-import type { NavigatorState } from "./navigator-state.ts"
-import { createHeldPayloads, type DataCache } from "./prefetch.ts"
-import { isPreviewMode, previewDraft } from "./preview.ts"
-import { whenAppReady } from "./ready.ts"
-import type { RouteContextValues } from "./route-context.ts"
-import { metaOf, type LazyRoute, type PageModule, type ShouldRefreshArgs, type TableMatch } from "./routes.ts"
-import { urlReadsOf, type UrlReads } from "./url-reads.ts"
+} from "../data.ts"
+import type { ClientFeatures } from "../features.ts"
+import { fetchDependency } from "../fetch-dependency.ts"
+import { $fetch } from "../fetch.ts"
+import { createLoaderCache, type LoaderCacheEntry } from "../loader-cache.ts"
+import { settledDeps } from "../loader.ts"
+import type { MiddlewareRecord } from "../middleware.ts"
+import type { DataCacheOptions, NavigatorOptions } from "./index.ts"
+import type { NavigatorState } from "./state.ts"
+import { createHeldPayloads, type DataCache } from "../prefetch.ts"
+import { isPreviewMode, previewDraft } from "../preview.ts"
+import { whenAppReady } from "../ready.ts"
+import type { RouteContextValues } from "../route-context.ts"
+import { metaOf, type LazyRoute, type PageModule, type ShouldRefreshArgs, type TableMatch } from "../routes.ts"
+import { urlReadsOf, type UrlReads } from "../url-reads.ts"
 
 const ownParamNames = /* @__PURE__ */ new WeakMap<LazyRoute, string[]>()
 

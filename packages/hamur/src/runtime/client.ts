@@ -66,7 +66,7 @@ import {
   takeClicks,
   type DataCacheOptions,
   type Navigator,
-} from "../app/navigator.ts"
+} from "../app/navigator/index.ts"
 import { anchorLike, decideIntercept } from "../app/intercept.ts"
 import { chainData, chainHeads, setFilesHead, setRouteHeads } from "../app/client-loader.ts"
 import type { LoaderModule } from "../app/loader.ts"
