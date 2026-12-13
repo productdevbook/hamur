@@ -19,6 +19,7 @@ import { qwikCity } from "../migrate/qwik-city.ts"
 import { sveltekit } from "../migrate/sveltekit.ts"
 import type { MigrationSource } from "../migrate/types.ts"
 import { CliError, defineCommand } from "../types.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const SOURCES: Record<string, MigrationSource> = { nuxt, next, sveltekit, astro, "qwik-city": qwikCity }
 
@@ -62,13 +63,14 @@ export const migrate = defineCommand({
     const [from, dir = "."] = positionals
     const write = values.write === true
     const dry = values["dry-run"] === true
-    if (values.force === true && !write) throw new CliError("HAMUR_E0203", "--force needs --write")
+    if (values.force === true && !write) throw new CliError("HAMUR_E0203", diagnostic("HAMUR_E0203", {}))
     if (from === undefined) throw new CliError("HAMUR_E0199", `hamur migrate needs a source: ${listed}`)
     const source = Object.hasOwn(SOURCES, from) ? SOURCES[from]! : undefined
     if (!source)
       throw new CliError("HAMUR_E0199", `Unknown source ${JSON.stringify(from)}; hamur migrate reads ${listed}`)
     const real = await realpath(dir).catch(() => undefined)
-    if (!real || !(await stat(real)).isDirectory()) throw new CliError("HAMUR_E0200", `Directory not found: ${dir}`)
+    if (!real || !(await stat(real)).isDirectory())
+      throw new CliError("HAMUR_E0200", diagnostic("HAMUR_E0200", { dir }))
     if (source.older) {
       const names = await packagesOf(real)
       if (source.older.packages.some((name) => names.has(name)))
@@ -108,7 +110,7 @@ export const migrate = defineCommand({
       return 0
     }
     if (values.force !== true && uncommitted(real, REPORT))
-      throw new CliError("HAMUR_E0205", `${dir} has uncommitted changes; commit them first, or pass --force`)
+      throw new CliError("HAMUR_E0205", diagnostic("HAMUR_E0205", { dir }))
     await writePlan(real, plan)
     await writeReport(real, reportText(source, migration, true))
     out.line(summaryLine(source, migration))

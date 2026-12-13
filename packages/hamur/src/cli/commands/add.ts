@@ -27,6 +27,7 @@ import {
 } from "../add-templates.ts"
 import { insertDoorLine } from "../door-line.ts"
 import { CliError, defineCommand, type OptionValues } from "../types.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const TEMPLATES = [
   "page",
@@ -68,21 +69,20 @@ const addOptions = {
 function checkFlags(template: string, values: OptionValues<typeof addOptions>): void {
   if (template !== "handler") {
     for (const flag of ["route", "method"] as const)
-      if (values[flag] !== undefined) throw new CliError("HAMUR_E0173", `--${flag} is for the handler template`)
+      if (values[flag] !== undefined) throw new CliError("HAMUR_E0173", diagnostic("HAMUR_E0173", { flag }))
   }
-  if (template !== "page" && values.loader === true)
-    throw new CliError("HAMUR_E0174", "--loader is for the page template")
+  if (template !== "page" && values.loader === true) throw new CliError("HAMUR_E0174", diagnostic("HAMUR_E0174", {}))
   const route = values.route
   if (route !== undefined && (typeof route !== "string" || !route.startsWith("/")))
-    throw new CliError("HAMUR_E0175", `--route must be a path starting with "/" (got ${JSON.stringify(route)})`)
+    throw new CliError("HAMUR_E0175", diagnostic("HAMUR_E0175", { route: JSON.stringify(route) }))
   const method = values.method
   if (method !== undefined && (typeof method !== "string" || !METHODS.includes(method)))
-    throw new CliError("HAMUR_E0176", `--method must be one of ${METHODS.join(", ")} (got ${JSON.stringify(method)})`)
-  if (typeof method === "string" && method !== "get" && method !== "post" && route === undefined)
     throw new CliError(
-      "HAMUR_E0177",
-      `--method ${method} needs --route: only GET and POST handlers have no public route`,
+      "HAMUR_E0176",
+      diagnostic("HAMUR_E0176", { METHODS: METHODS.join(", "), method: JSON.stringify(method) }),
     )
+  if (typeof method === "string" && method !== "get" && method !== "post" && route === undefined)
+    throw new CliError("HAMUR_E0177", diagnostic("HAMUR_E0177", { method }))
 }
 
 function exportedNames(door: string): Set<string> {
@@ -153,7 +153,7 @@ export const add = defineCommand({
     }
     const takesName = !NO_NAME.includes(template)
     const name = takesName ? rest.shift() : undefined
-    if (takesName && name === undefined) throw new CliError("HAMUR_E0179", `hamur add ${template} needs a name`)
+    if (takesName && name === undefined) throw new CliError("HAMUR_E0179", diagnostic("HAMUR_E0179", { template }))
     if (rest.length > 1) throw new CliError("HAMUR_E0068", `Unexpected argument: ${rest[1]}`)
     if (name !== undefined) checkName(name)
     checkFlags(template, values)
@@ -164,8 +164,7 @@ export const add = defineCommand({
       throw new CliError("HAMUR_E0178", 'Unknown template "tool"; set experimental.webmcp to add tools')
     const library = config.framework as Library
     const extension = EXTENSIONS[library]
-    if (!extension)
-      throw new CliError("HAMUR_E0180", `hamur add has no templates for the library "${config.framework}"`)
+    if (!extension) throw new CliError("HAMUR_E0180", diagnostic("HAMUR_E0180", { config: String(config.framework) }))
 
     const shown = (path: string) => posix(relative(root, path))
     const force = values.force === true
@@ -215,7 +214,7 @@ export const add = defineCommand({
         if (!dir)
           throw new CliError(
             "HAMUR_E0181",
-            `${shown(join(pagesDir, `${name}.${extension}`))} does not exist; run hamur add page ${name} first`,
+            diagnostic("HAMUR_E0181", { shown: shown(join(pagesDir, `${name}.${extension}`)), name: String(name) }),
           )
         file(join(dir, `${name}.load.ts`), loaderSource(leaf))
         break
@@ -249,7 +248,7 @@ export const add = defineCommand({
     for (const target of plan.files) {
       await assertNoLinks(root, target.path)
       if (!force && (await Bun.file(target.path).exists()))
-        throw new CliError("HAMUR_E0182", `${shown(target.path)} exists; pass --force to replace it`)
+        throw new CliError("HAMUR_E0182", diagnostic("HAMUR_E0182", { shown: shown(target.path) }))
     }
 
     if (doorLine) {
@@ -259,7 +258,10 @@ export const add = defineCommand({
         door !== undefined &&
         (exportedNames(door).has(doorLine.exportName) || followsDoor(root, doorLine.path, doorLine.exportName))
       if (present && !force)
-        throw new CliError("HAMUR_E0183", `${shown(doorLine.path)} already exports "${doorLine.exportName}"`)
+        throw new CliError(
+          "HAMUR_E0183",
+          diagnostic("HAMUR_E0183", { shown: shown(doorLine.path), doorLine: doorLine.exportName }),
+        )
       if (!present) plan.edits.push({ path: doorLine.path, content: insertDoorLine(door, doorLine.specifier) })
     }
 

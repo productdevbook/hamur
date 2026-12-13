@@ -48,10 +48,7 @@ function entryOf(item: unknown, index: number): string {
   }
   if (isArchiveSpec(item)) {
     const display = archiveDisplay(item)
-    throw new ConfigError(
-      "HAMUR_E0221",
-      `extends[${index}] "${display}" is a remote layer, which was removed; add it as a dependency (bun add ${display}) and extend its package name`,
-    )
+    throw new ConfigError("HAMUR_E0221", diagnostic("HAMUR_E0221", { index, display }))
   }
   return item
 }

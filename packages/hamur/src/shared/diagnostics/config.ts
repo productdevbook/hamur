@@ -1161,7 +1161,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0171: {
     title: "The target folder is not empty",
-    messages: ["<root> is not empty; pass --force to write into it"],
+    message: "{root} is not empty; pass --force to write into it",
     cause: "The target folder has files and `--force` is not given.",
     fix: "Use an empty folder, or pass `--force` to write into it.",
   },
@@ -1178,7 +1178,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0173: {
     title: "--route or --method is passed to a template other than handler",
-    messages: ["--<flag> is for the handler template"],
+    message: "--{flag} is for the handler template",
     usage: true,
     cause:
       "`--route` and `--method` set the route and method of a server handler, so only the `handler` template takes them.",
@@ -1186,28 +1186,28 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0174: {
     title: "--loader is passed to a template other than page",
-    messages: ["--loader is for the page template"],
+    message: "--loader is for the page template",
     usage: true,
     cause: "`--loader` adds a `.load.ts` file next to a page, so only the `page` template takes it.",
     fix: "Remove the flag, or use the `page` template.",
   },
   HAMUR_E0175: {
     title: "--route is not an app path",
-    messages: ['--route must be a path starting with "/" (got "<route>")'],
+    message: '--route must be a path starting with "/" (got {route})',
     usage: true,
     cause: "The value of `--route` does not start with `/`.",
     fix: "Pass an app path such as `/api/users`.",
   },
   HAMUR_E0176: {
     title: "--method is not an HTTP method",
-    messages: ['--method must be one of <METHODS> (got "<method>")'],
+    message: "--method must be one of {METHODS} (got {method})",
     usage: true,
     cause: "The value of `--method` is not one of the HTTP methods the message lists.",
     fix: "Use one of them.",
   },
   HAMUR_E0177: {
     title: "--method other than get or post has no --route",
-    messages: ["--method <method> needs --route: only GET and POST handlers have no public route"],
+    message: "--method {method} needs --route: only GET and POST handlers have no public route",
     usage: true,
     cause: "A handler with a method other than GET or POST has no public route unless `--route` says one.",
     fix: "Pass `--route`.",
@@ -1226,32 +1226,32 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0179: {
     title: "hamur add has no name",
-    messages: ["hamur add <template> needs a name"],
+    message: "hamur add {template} needs a name",
     usage: true,
     cause: "`hamur add <template>` is run without a name.",
     fix: "Pass the name of the file to add.",
   },
   HAMUR_E0180: {
     title: "hamur add has no templates for the library",
-    messages: ['hamur add has no templates for the library "<config>"'],
+    message: 'hamur add has no templates for the library "{config}"',
     cause: "The app's library has no templates in `hamur add`.",
     fix: "Write the file by hand.",
   },
   HAMUR_E0181: {
     title: "hamur add finds no page to add the file to",
-    messages: ["<shown> does not exist; run hamur add page <name> first"],
+    message: "{shown} does not exist; run hamur add page {name} first",
     cause: "`hamur add loader` needs the page it belongs to, and the page file does not exist.",
     fix: "Run `hamur add page <name>` first.",
   },
   HAMUR_E0182: {
     title: "hamur add would replace an existing file",
-    messages: ["<shown> exists; pass --force to replace it"],
+    message: "{shown} exists; pass --force to replace it",
     cause: "The file `hamur add` would write exists.",
     fix: "Pass `--force` to replace it, or choose another name.",
   },
   HAMUR_E0183: {
     title: "The door already exports the name",
-    messages: ['<shown> already exports "<doorLine>"'],
+    message: '{shown} already exports "{doorLine}"',
     cause: "The door file (such as `app/pages/index.ts`) already exports the name `hamur add` would write.",
     fix: "Pass `--force`, or choose another name.",
   },
@@ -1266,7 +1266,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0185: {
     title: "A folder changes while hamur cleanup removes it",
-    messages: ["<path> changed while it was being removed; stopped"],
+    message: "{path} changed while it was being removed; stopped",
     cause:
       "A path `hamur cleanup` removes was replaced by another file or folder while the command ran, so the command stopped.",
     fix: "Stop the process that writes into the folder, then run the command again.",
@@ -1285,21 +1285,21 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0187: {
     title: "--inspect and --inspect-brk are combined",
-    messages: ["--inspect and --inspect-brk cannot be combined"],
+    message: "--inspect and --inspect-brk cannot be combined",
     usage: true,
     cause: "`--inspect` and `--inspect-brk` are both given.",
     fix: "Use one.",
   },
   HAMUR_E0188: {
     title: "An --inspect IPv6 host has no brackets",
-    messages: ['<flag> takes an IPv6 host in brackets, as [::1]:9229 (got "<value>")'],
+    message: "{flag} takes an IPv6 host in brackets, as [::1]:9229 (got {value})",
     usage: true,
     cause: "The host of `--inspect` or `--inspect-brk` is an IPv6 address without brackets.",
     fix: "Write it as `[::1]:9229`.",
   },
   HAMUR_E0189: {
     title: "An --inspect port is out of range",
-    messages: ['<flag> port must be an integer from 1 to 65535 (got "<portText>")'],
+    message: "{flag} port must be an integer from 1 to 65535 (got {portText})",
     usage: true,
     cause: "The port of `--inspect` or `--inspect-brk` is not an integer from 1 to 65535.",
     fix: "Pass a port in that range.",
@@ -1377,7 +1377,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0200: {
     title: "The directory given to hamur migrate does not exist",
-    messages: ["Directory not found: <dir>"],
+    message: "Directory not found: {dir}",
     cause: "The `dir` argument of `hamur migrate` is not a directory.",
     fix: "Pass the app's folder, or run the command from it without `dir`.",
   },
@@ -1403,7 +1403,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0203: {
     title: "hamur migrate got --force without --write",
-    messages: ["--force needs --write"],
+    message: "--force needs --write",
     usage: true,
     cause:
       "`--force` skips the clean work tree check of `--write`, and the command was run without `--write`, so there was nothing to skip.",
@@ -1411,21 +1411,21 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0204: {
     title: "hamur migrate --write would write outside the app",
-    messages: ["Refusing to write <path>: it is outside <dir>"],
+    message: "Refusing to write {path}: it is outside {dir}",
     cause:
       "A file `--write` would move or create resolves outside the app's folder, through `..` or a symbolic link of a folder on its way. Nothing was written.",
     fix: "Replace the symbolic link with a real folder, or move the file by hand; a path from the migration table itself is a bug to report.",
   },
   HAMUR_E0205: {
     title: "hamur migrate --write found uncommitted changes",
-    messages: ["<dir> has uncommitted changes; commit them first, or pass --force"],
+    message: "{dir} has uncommitted changes; commit them first, or pass --force",
     cause:
       "The app is in a git work tree and `git status` lists changes under it, so the rewrite could not be told apart from them or undone with git.",
     fix: "Commit or stash the changes and run the command again, or pass `--force` to rewrite anyway.",
   },
   HAMUR_E0206: {
     title: "A file rewritten by hamur migrate does not parse",
-    messages: ["<file>: the rewrite does not parse (<message>); nothing was written"],
+    message: "{file}: the rewrite does not parse ({message}); nothing was written",
     cause:
       "A script `--write` rewrote fails Bun's parser, so one of the migration table's rewrites wrote broken code. Nothing was written.",
     fix: "Report the file and the message as a bug of the migration table; until it is fixed, rewrite the file by hand and run the command again.",
@@ -1442,13 +1442,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0208: {
     title: "Two rewrites of hamur migrate overlap",
-    messages: ["edits overlap at <file>:<line>; this is a bug in the <from> table"],
+    message: "edits overlap at {file}:{line}; this is a bug in the {from} table",
     cause: "Two rows of the migration table rewrite the same characters of a file, so neither can be made safely.",
     fix: "Report the file and line, with the code around them, as a bug of the migration table.",
   },
   HAMUR_E0209: {
     title: "hamur dev --background is combined with --inspect-brk",
-    messages: ["--background cannot be combined with --inspect-brk"],
+    message: "--background cannot be combined with --inspect-brk",
     usage: true,
     cause:
       "`--inspect-brk` stops the server on its first line until a debugger attaches, so a detached start would never serve.",
@@ -1456,35 +1456,33 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0210: {
     title: "hamur dev --background ended before it served",
-    messages: ["hamur dev exited with <code>; see <log>"],
+    message: "hamur dev exited with {code}; see {log}",
     cause:
       "The dev server that `hamur dev --background` started ended before it served; the lines printed above are the end of its log.",
     fix: "Fix the error the log shows and start it again.",
   },
   HAMUR_E0211: {
     title: "hamur dev --background did not start in time",
-    messages: ["hamur dev did not start within <seconds> s; see <log>"],
+    message: "hamur dev did not start within {seconds} s; see {log}",
     cause: "The dev server that `hamur dev --background` started did not serve within 60 s, so it was stopped.",
     fix: "Read the log for what it was waiting on, or run `hamur dev` in a terminal.",
   },
   HAMUR_E0212: {
     title: "hamur dev logs finds no log",
-    messages: ["No dev log at <log>; start the server with hamur dev --background"],
+    message: "No dev log at {log}; start the server with hamur dev --background",
     cause: "Only a dev server started with `hamur dev --background` writes `<buildDir>/dev.log`.",
     fix: "Start the server with `hamur dev --background`.",
   },
   HAMUR_E0213: {
     title: "hamur dev logs -n is not a positive integer",
-    messages: ['-n must be a positive integer (got "<value>")'],
+    message: "-n must be a positive integer (got {value})",
     usage: true,
     cause: "`-n` (`--lines`) of `hamur dev logs` is the number of lines to print.",
     fix: "Pass a whole number of 1 or more, as `-n 100`.",
   },
   HAMUR_E0214: {
     title: "hamur upgrade --fix is combined with a version option",
-    messages: [
-      "--fix cannot be combined with --to, --major or --no-install; run hamur upgrade, then hamur upgrade --fix",
-    ],
+    message: "--fix cannot be combined with --to, --major or --no-install; run hamur upgrade, then hamur upgrade --fix",
     usage: true,
     cause:
       "`--fix` rewrites the app's uses of deprecated APIs and moves no version, reads no registry and installs nothing, so the options of a version move have nothing to act on.",
@@ -1499,7 +1497,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0216: {
     title: "hamur upgrade got --force without --fix",
-    messages: ["--force needs --fix"],
+    message: "--force needs --fix",
     usage: true,
     cause:
       "`--force` skips the clean work tree check of `--fix`, and the command was run without `--fix`, so there was nothing to skip.",
@@ -1507,21 +1505,21 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0217: {
     title: "AGENTS.md has a hamur begin line without an end line",
-    messages: ["AGENTS.md has <!-- hamur:begin --> without <!-- hamur:end -->; fix it by hand"],
+    message: "AGENTS.md has <!-- hamur:begin --> without <!-- hamur:end -->; fix it by hand",
     cause:
       "`hamur agents` found the line that starts the agent rules block and no line that ends it, so it cannot tell which text is the block.",
     fix: "Add the `<!-- hamur:end -->` line after the block, or delete the begin line, and run `hamur agents` again.",
   },
   HAMUR_E0218: {
     title: "AGENTS.md has a hamur end line before the begin line",
-    messages: ["AGENTS.md has <!-- hamur:end --> before <!-- hamur:begin -->; fix it by hand"],
+    message: "AGENTS.md has <!-- hamur:end --> before <!-- hamur:begin -->; fix it by hand",
     cause:
       "`hamur agents` found the line that ends the agent rules block before the line that starts it, or an end line and no begin line.",
     fix: "Put `<!-- hamur:begin -->` above `<!-- hamur:end -->`, or delete the stray line, and run `hamur agents` again.",
   },
   HAMUR_E0219: {
     title: "AGENTS.md has more than one hamur block",
-    messages: ["AGENTS.md has more than one hamur block; keep one"],
+    message: "AGENTS.md has more than one hamur block; keep one",
     cause: "`AGENTS.md` has two `<!-- hamur:begin -->` lines, and `hamur agents` writes one block.",
     fix: "Delete all but one block, and run `hamur agents` again.",
   },
@@ -1536,9 +1534,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0221: {
     title: "An extends entry is a remote layer",
-    messages: [
-      'extends[<index>] "<display>" is a remote layer, which was removed; add it as a dependency (bun add <display>) and extend its package name',
-    ],
+    message:
+      'extends[{index}] "{display}" is a remote layer, which was removed; add it as a dependency (bun add {display}) and extend its package name',
     cause:
       "An entry of `extends` starts with `github:`, `gh:`, `gitlab:` or `https:`. Hamur no longer downloads layers while the config loads: a layer from git or a tarball is a package dependency, installed and locked by the package manager.",
     fix: 'Add the layer as a dependency with the command the message shows, for example `bun add github:acme/base#v2`, and list its package name in `extends`, as in `extends: ["@acme/base"]`. A private repository authenticates through `.npmrc` or `bunfig.toml`.',
@@ -1595,9 +1592,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0227: {
     title: "hamur down or hamur up in process with a mount that is not shared",
-    messages: [
-      'hamur down needs a shared storage mount: storage "<name>" is in memory, so the running server would not see the flag; set storage.<name> to a shared driver or pass --url',
-    ],
+    message:
+      "hamur {command} needs a shared storage mount: storage {quoted} is in memory, so the running server would not see the flag; set storage.{storage} to a shared driver or pass --url",
     cause:
       "`hamur down` or `hamur up` without `--url` writes the flag in its own process. The mount of `server.maintenance` is in memory, so the running server never reads it.",
     fix: "Set the mount to a shared driver such as `fs`, `redis` or `cloudflareKV`, or pass `--url` to run the task on the deployed server.",
@@ -1611,37 +1607,36 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0229: {
     title: "hamur task retry has no run id",
-    messages: ["hamur task retry needs the id of a failed run (hamur task failed lists them)"],
+    message: "hamur task retry needs the id of a failed run (hamur task failed lists them)",
     usage: true,
     cause: "`hamur task retry` is run without the id of a failed queue row.",
     fix: "Run `hamur task failed`, then pass one of the ids it prints.",
   },
   HAMUR_E0230: {
     title: "hamur upgrade finds @hamur packages without hamur",
-    messages: [
-      "No hamur in <file>; hamur upgrade picks the @hamur/* versions that accept a hamur version, so add hamur first",
-    ],
+    message:
+      "No hamur in {file}; hamur upgrade picks the @hamur/* versions that accept a hamur version, so add hamur first",
     cause:
       "`package.json` lists `@hamur/*` packages but not `hamur`. Each `@hamur/*` package has a version of its own, and `hamur upgrade` picks the one whose `hamur` peer accepts the `hamur` it moves to.",
     fix: "Add `hamur` to `package.json`, then run `hamur upgrade` again.",
   },
   HAMUR_E0231: {
     title: "No version of an @hamur package accepts the target hamur",
-    messages: ["No version of <name> accepts hamur <target>"],
+    message: "No version of {name} accepts hamur {target}",
     cause:
       "The registry has no version of the package that is not deprecated, is no prerelease (unless the target is one) and has a `hamur` peer range that holds the target.",
     fix: "Move `hamur` to a version the package supports with `--to`, or remove the package.",
   },
   HAMUR_E0232: {
     title: "Two @hamur packages picked by hamur upgrade do not fit",
-    messages: ["<name> <version> needs <peer> <range>, and hamur <target> takes <peer> <other>"],
+    message: "{name} {version} needs {peer} {range}, and hamur {target} takes {peer} {other}",
     cause:
       "The newest version of one `@hamur/*` package of the app names another one as a peer, and the version `hamur upgrade` picked for that other package is outside the range.",
     fix: "Move `hamur` with `--to` to a version both support, or change one of the two packages by hand.",
   },
   HAMUR_E0233: {
     title: "Hamur has no such command",
-    messages: ['Unknown command "<name>"; run hamur --help for the commands'],
+    message: "Unknown command {name}; run hamur --help for the commands",
     usage: true,
     cause: "The first argument is not a command of `hamur`.",
     fix: "Check the spelling, or run `hamur --help`.",
@@ -1665,7 +1660,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0236: {
     title: "--format names no output format",
-    messages: ['--format must be one of text, agent, json, jsonl, github (got "<value>")'],
+    message: "--format must be one of {formats} (got {value})",
     usage: true,
     cause: "`--format` has a value Hamur does not print.",
     fix: "Pass one of the five formats.",
@@ -1688,7 +1683,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0239: {
     title: "A command that runs until stopped is given --format json",
-    messages: ["hamur <command> runs until it is stopped and has no JSON document; use --format jsonl"],
+    message: "hamur {command} runs until it is stopped and has no JSON document; use --format jsonl",
     usage: true,
     cause: "`dev`, `preview`, `--watch` and `dev logs -f` never end, so there is no moment to write one document.",
     fix: "Pass `--format jsonl` to read records as they happen.",
@@ -1761,7 +1756,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0251: {
     title: "Bun is older than Hamur supports",
-    messages: ["Hamur needs Bun <minimum> or newer; this is Bun <version>. Run bun upgrade"],
+    message: "Hamur needs Bun {minimum} or newer; this is Bun {version}. Run bun upgrade",
     cause:
       "`hamur` runs under a Bun older than the minimum. An older Bun lacks APIs Hamur calls, and would fail on the first of them with that API's own message.",
     fix: "Run `bun upgrade`, or install a newer Bun, then run the command again.",
@@ -1780,13 +1775,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0253: {
     title: "server.graphql.path is not a path",
-    messages: ['server.graphql.path must start with "/", hold no "?" or "#"; got <value>'],
+    message: 'server.graphql.path must start with "/", hold no "?" or "#"; got {value}',
     cause: "`server.graphql.path` does not start with `/`, or holds a `?` or `#`, so it cannot name a route.",
     fix: 'Write the path as `"/graphql"` does: a `/`, then the segments.',
   },
   HAMUR_E0254: {
     title: "The GraphQL and OpenAPI endpoints share a path",
-    messages: ["server.graphql.path and server.openapi.path are both <path>; they must differ"],
+    message: "server.graphql.path and server.openapi.path are both {path}; they must differ",
     cause: "`server.graphql.path` and `server.openapi.path` are the same, so one route would answer both.",
     fix: "Give one of the two options another path.",
   },
@@ -1806,14 +1801,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0256: {
     title: "The GraphQL document limit is above the body limit",
-    messages: ["server.graphql.limits.documentBytes (<bytes>) is above server.maxBodySize (<bytes>)"],
+    message: "server.graphql.limits.documentBytes ({bytes}) is above server.maxBodySize ({maxBodySize})",
     cause:
       "`server.graphql.limits.documentBytes` is larger than `server.maxBodySize`, so a body that passes the first limit would be refused by the second.",
     fix: "Lower `documentBytes`, or raise `server.maxBodySize`.",
   },
   HAMUR_E0257: {
     title: "A GraphQL cost key is not a schema coordinate",
-    messages: ['server.graphql.cost key <key> is not a schema coordinate; use "Type" or "Type.field"'],
+    message: 'server.graphql.cost key {key} is not a schema coordinate; use "Type" or "Type.field"',
     cause: "A key of `server.graphql.cost` is not a type name or a `Type.field` pair of the schema.",
     fix: 'Write each key as `"Type"` or `"Type.field"`.',
   },
