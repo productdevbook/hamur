@@ -29,8 +29,7 @@ export function shownTaskFile(rootDir: string, file: string): string {
 
 /** `hamur:` names are Hamur's own. */
 export function checkTaskPrefix(name: string, shown: string): void {
-  if (name.startsWith("hamur:"))
-    throw new ScanError("HAMUR_E1254", `task names starting "hamur:" are Hamur's own`, { at: shown })
+  if (name.startsWith("hamur:")) throw new ScanError("HAMUR_E1254", diagnostic("HAMUR_E1254", {}), { at: shown })
 }
 
 /** A name segment that breaks the rule, if any. */

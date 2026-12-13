@@ -274,7 +274,13 @@ async function pageComponents(
     if (found) components[name] = found
     else
       buildLogger("markdown").warn(
-        `${shown}: ${diagnostic("HAMUR_W1223", `no component for "${name}" (${shownPath(hamur.options.rootDir, join(hamur.options.srcDir, "components", "content", pascal))}.<ext>)`)}`,
+        `${shown}: ${diagnostic(
+          "HAMUR_W1223",
+          diagnostic("HAMUR_W1223", {
+            name,
+            file: shownPath(hamur.options.rootDir, join(hamur.options.srcDir, "components", "content", pascal)),
+          }),
+        )}`,
       )
   }
   return components

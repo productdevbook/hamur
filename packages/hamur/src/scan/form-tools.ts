@@ -139,7 +139,11 @@ export function checkFormTools({ rootDir, routes, layouts, appRoot, tools }: For
     const tool = tools.find(({ name }) => name === occurrence.name)
     return tool
       ? [
-          `Form toolname "${occurrence.name}" (${shown(occurrence)}) has the name of the WebMCP tool ${slashPath(relative(rootDir, tool.path))}; the browser keeps whichever registers first`,
+          diagnostic("HAMUR_W1203", {
+            name: occurrence.name,
+            where: shown(occurrence),
+            tool: slashPath(relative(rootDir, tool.path)),
+          }),
         ]
       : []
   })

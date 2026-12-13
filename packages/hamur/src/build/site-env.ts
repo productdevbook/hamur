@@ -1,4 +1,5 @@
 import { wasSet } from "../config/explicit.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import type { ResolvedConfig } from "../config/types.ts"
 import { resolveSite, type SiteConfig } from "../shared/site.ts"
 
@@ -16,5 +17,5 @@ export function modeNoindexWarning(
     return undefined
   }
   if (site.indexable || site.url === undefined || site.env !== options.mode) return undefined
-  return `site.env is ${JSON.stringify(site.env)} (from --mode), so every page is noindex unless HAMUR_SITE_ENV changes it at run time; set site.env: "production" or HAMUR_SITE_ENV=production for a production deploy`
+  return diagnostic("HAMUR_W1243", { env: JSON.stringify(site.env) })
 }

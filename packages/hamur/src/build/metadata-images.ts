@@ -9,7 +9,7 @@ import { imageSize } from "./image-size.ts"
 import { pagesDirs } from "./layers.ts"
 import { ignoreOf, type Ignore } from "../scan/ignore.ts"
 import { publicPath } from "./shared.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const IMAGE_FILE = /^(opengraph|twitter)-image\.(png|jpe?g|gif)$/
 const TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif" }
@@ -116,13 +116,18 @@ export function metadataImageWarnings(hamur: HamurContext, images: MetadataImage
   if (!images.length) return []
   const lines: string[] = []
   if (hamur.options.site.url === undefined && !process.env.HAMUR_SITE_URL)
-    lines.push(diagnostic("HAMUR_W1221", "og:image needs site.url for an absolute URL; the path is written"))
+    lines.push(diagnostic("HAMUR_W1221", diagnostic("HAMUR_W1221", {})))
   for (const image of images) {
     if (image.bytes.length <= LIMITS[image.kind]) continue
     lines.push(
       diagnostic(
         "HAMUR_W1222",
-        `${shownPath(hamur.options.rootDir, image.file)} is ${(image.bytes.length / 1024 / 1024).toFixed(1)} MB, over the ${LIMITS[image.kind] / 1024 / 1024} MB limit of ${image.kind === "opengraph" ? "Open Graph" : "Twitter"} images`,
+        diagnostic("HAMUR_W1222", {
+          file: shownPath(hamur.options.rootDir, image.file),
+          size: (image.bytes.length / 1024 / 1024).toFixed(1),
+          limit: LIMITS[image.kind] / 1024 / 1024,
+          kind: image.kind === "opengraph" ? "Open Graph" : "Twitter",
+        }),
       ),
     )
   }

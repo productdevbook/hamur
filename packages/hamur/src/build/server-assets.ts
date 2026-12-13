@@ -2,6 +2,7 @@ import { cp, mkdir, readdir, stat } from "node:fs/promises"
 import { dirname, join, sep } from "node:path"
 import { kitState } from "../kit/context.ts"
 import { runtimeName } from "../presets/index.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import type { HamurContext } from "./context.ts"
 import { sourceDirs } from "./layers.ts"
 
@@ -125,7 +126,5 @@ export async function serverAssetsWarning(hamur: HamurContext): Promise<string |
   if (runtimeName(hamur.options.preset) !== "cloudflare") return undefined
   let total = 0
   for (const mount of serverAssetMounts(hamur)) for (const file of await scanServerAssets(mount)) total += file.size
-  return total > CLOUDFLARE_WARN
-    ? `server assets add ${(total / MiB).toFixed(1)} MiB to the worker; Workers allow 64 MiB uncompressed`
-    : undefined
+  return total > CLOUDFLARE_WARN ? diagnostic("HAMUR_W1187", { size: (total / MiB).toFixed(1) }) : undefined
 }

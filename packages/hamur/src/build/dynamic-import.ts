@@ -9,7 +9,7 @@ import { fromRealPath, importPath, realPath } from "./paths.ts"
 import { applyEdits, findCalls, mask, members, type Edit } from "./source-scan.ts"
 import type { ChainStep } from "./transform-chain.ts"
 import type { BuildTarget } from "./vfs.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const RUNTIME = join(import.meta.dir, "../runtime/dynamic.ts")
 const SCRIPT = /\.[cm]?[jt]sx?$/
@@ -19,7 +19,6 @@ const CALL = /\bimport\s*\(/
 const IGNORE = /\/\*\s*@(?:hamur|vite)-ignore\s*\*\//
 const EXTENSION = /\.[A-Za-z0-9]+$/
 const DIRECTORY = /^(?:\.{1,2}\/)+/
-const WARNING = "import() with a computed specifier is not bundled; it loads at run time from the page's URL"
 
 export interface ComputedImport {
   line: number
@@ -96,7 +95,7 @@ function dynamicState(hamur: HamurContext): DynamicState {
 
 function warnOnce(hamur: HamurContext, file: string, at: ComputedImport): void {
   const { warned } = dynamicState(hamur)
-  const message = formatPosition(hamur.options.rootDir, diagnostic("HAMUR_W1218", WARNING), {
+  const message = formatPosition(hamur.options.rootDir, diagnostic("HAMUR_W1218", diagnostic("HAMUR_W1218", {})), {
     file: fromRealPath([hamur.options.rootDir])(file),
     ...at,
   })

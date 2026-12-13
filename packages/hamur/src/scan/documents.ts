@@ -57,9 +57,7 @@ export async function unknownDocuments(
       )
       for (const match of source.matchAll(DOCUMENT_KEY)) {
         if (!known.has(match[2]!))
-          warnings.push(
-            `Page ${slashPath(relative(rootDir, route.file))} uses document "${match[2]}", which is not in app/documents`,
-          )
+          warnings.push(diagnostic("HAMUR_W1191", { file: slashPath(relative(rootDir, route.file)), name: match[2]! }))
       }
       await visit(route.children)
     }

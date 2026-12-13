@@ -16,7 +16,7 @@ import {
   type ImportStatement,
 } from "./source-scan.ts"
 import type { ChainStep } from "./transform-chain.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 /** The globals a moved handler may name besides its own bindings and the file's imports. */
 export const HANDLER_GLOBALS: ReadonlySet<string> = new Set([
@@ -792,7 +792,7 @@ export function extractAsyncDataHandlers(code: string, options: ExtractOptions):
     const verdict = analyzeHandler(text, scope)
     if (!verdict.inline) continue
     const line = (reason: string) =>
-      `${options.shown}: ${diagnostic("HAMUR_W1216", `useAsyncData(${JSON.stringify(key.quasis[0])}) handler is not extracted: ${reason}`)}`
+      `${options.shown}: ${diagnostic("HAMUR_W1216", diagnostic("HAMUR_W1216", { key: JSON.stringify(key.quasis[0]), reason }))}`
     if (!verdict.moved) {
       refused.push(line(verdict.reason))
       continue

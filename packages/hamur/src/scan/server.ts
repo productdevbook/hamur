@@ -157,7 +157,11 @@ export function ambiguousRoutes(pages: RouteRecord[], serverRoutes: ServerRouteR
     const page = byShape.get(shapeOf(route.path))
     if (!page) continue
     warnings.push(
-      `Server route ${slashPath(relative(rootDir, route.file))} and page ${slashPath(relative(rootDir, page.file))} share the path ${route.path}: GET requests accepting text/html render the page`,
+      diagnostic("HAMUR_W1194", {
+        route: slashPath(relative(rootDir, route.file)),
+        page: slashPath(relative(rootDir, page.file)),
+        path: route.path,
+      }),
     )
   }
   return warnings

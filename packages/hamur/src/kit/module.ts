@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { realpathSync } from "node:fs"
 import { dirname, relative, resolve, sep } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -13,7 +13,6 @@ import { buildLogger, setBuildLogSink, type LogSinkFactory } from "../log/index.
 import { isPlainObject, merge } from "../shared/merge.ts"
 import pkg from "../../package.json" with { type: "json" }
 import { kitState, useHamur, withHamur } from "./context.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
 import { importSource, isPackageSpecifier, packageNameOf, readImportSources } from "../config/imports.ts"
 
 export interface ModuleMeta {
@@ -410,7 +409,10 @@ function checkCompatibility(hamur: HamurContext, loaded: Loaded): void {
     )
   if (wants.hamur && !Bun.semver.satisfies(pkg.version, wants.hamur))
     buildLogger("hamur").warn(
-      diagnostic("HAMUR_W1235", `Module "${loaded.label}" needs hamur ${wants.hamur}; this is ${pkg.version}`),
+      diagnostic(
+        "HAMUR_W1235",
+        diagnostic("HAMUR_W1235", { loaded: loaded.label, wants: wants.hamur, version: pkg.version }),
+      ),
     )
 }
 
@@ -535,7 +537,10 @@ async function run(hamur: HamurContext, loaded: Loaded, extra?: unknown): Promis
   }
   if (entryInfo.duration > SLOW_SETUP)
     log.warn(
-      diagnostic("HAMUR_W1236", `Module "${loaded.label}" setup took ${(entryInfo.duration / 1000).toFixed(1)} s`),
+      diagnostic(
+        "HAMUR_W1236",
+        diagnostic("HAMUR_W1236", { loaded: loaded.label, seconds: (entryInfo.duration / 1000).toFixed(1) }),
+      ),
     )
   else log.debug(`Module "${loaded.label}" setup took ${Math.round(entryInfo.duration)} ms`)
   if (hookCount(hamur.hooks, "prerender:page") > pageHooks)
@@ -635,7 +640,7 @@ export function moduleRuleKeys(hamur: HamurContext): ReadonlyMap<string, RouteRu
 export async function installModule(entry: ModuleEntry, inlineOptions?: Record<string, unknown>): Promise<void> {
   const hamur = useHamur()
   if (Object.isFrozen(hamur.options))
-    throw new DiagnosticError("HAMUR_E1270", "hamur/kit: installModule() needs the config unfrozen; call it in setup")
+    throw new DiagnosticError("HAMUR_E1270", diagnostic("HAMUR_E1270", { function: "installModule" }))
   const { loaded } = await loadEntry(hamur, entry)
   if (loaded.ran) {
     buildLogger("hamur").debug(`Module "${loaded.label}" is already installed`)
