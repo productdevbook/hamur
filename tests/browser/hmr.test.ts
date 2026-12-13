@@ -253,6 +253,20 @@ browserDescribe("dev", () => {
         )
 
         browserTest(
+          "every edit of the util the page imports by its # name shows, with one document request",
+          target,
+          async (page) => {
+            await page.goto("/aliased")
+            for (const value of ["aliased one", "aliased two"]) {
+              await editFileAtomically(server.root, "app/utils/format.ts", () => util(value))
+              await page.waitForText(`Label: ${value}`, HOT_MS)
+            }
+            expect(page.documents).toHaveLength(1)
+            expect(page.problems()).toEqual([])
+          },
+        )
+
+        browserTest(
           "a template edit keeps Count 3; every util edit shows, also after a page edit, with one document request",
           target,
           async (page) => {

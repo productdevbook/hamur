@@ -8,6 +8,7 @@ import { DiagnosticError, diagnostic } from "hamur/kit"
 import { mergeMappings, type MapPiece } from "hamur/adapter/dev"
 
 const STYLE_NAMESPACE = "hamur-vue-style"
+const HASH_NAMESPACE = "hamur-vue-hash"
 
 /**
  * SFC hot hashes. Every version of the module shares one class-map object, so the registered component sees a new map;
@@ -59,29 +60,50 @@ const NOT_A_MODULE =
 /**
  * `__dependencies` gives what changes with the app modules the script imports. A relative import gives its namespace: a new one
  * means that module ran again. Bun runs an import that a plugin's `onResolve` matched again on every update, as it does each `#`
- * import, so that one gives the hash of its file, and a package or a plugin's virtual module gives nothing.
+ * import, and can run the component again without compiling it, so any other import that resolves to an app file gives the
+ * hash of that file, read when the update runs by a module of `HASH_NAMESPACE`. A package or a plugin's virtual module gives
+ * nothing.
  */
-async function dependencyLines(script: string, loader: "ts" | "js", file: string): Promise<string> {
+function dependencyLines(
+  script: string,
+  loader: "ts" | "js",
+  file: string,
+  appModule: (path: string) => string | undefined,
+): string {
   const paths = new Bun.Transpiler({ loader })
     .scanImports(script)
-    .filter(({ kind, path }) => kind === "import-statement" && /^[./#]/.test(path) && !NOT_A_MODULE.test(path))
+    .filter(({ kind, path }) => kind === "import-statement" && !NOT_A_MODULE.test(path))
     .map(({ path }) => path)
   const imports: string[] = []
-  const values: string[] = []
   for (const path of new Set(paths)) {
-    if (path.startsWith("#")) values.push(JSON.stringify(await fileHash(path, file)))
+    const name = `__hamurDep${imports.length}`
+    if (/^[./]/.test(path)) imports.push(`import * as ${name} from ${JSON.stringify(path)};`)
     else {
-      const name = `__hamurDep${imports.length}`
-      imports.push(`import * as ${name} from ${JSON.stringify(path)};`)
-      values.push(name)
+      const target = appFile(path, file, appModule)
+      if (target !== undefined)
+        imports.push(`import { hash as ${name} } from ${JSON.stringify(`${HASH_NAMESPACE}:${target}`)};`)
     }
   }
+  const values = imports.map((_, index) => `__hamurDep${index}`)
   return [...imports, `_sfc_main.__dependencies = () => [${values.join(", ")}];`].join("\n")
 }
 
-async function fileHash(specifier: string, importer: string): Promise<string> {
+function appFile(
+  specifier: string,
+  importer: string,
+  appModule: (path: string) => string | undefined,
+): string | undefined {
   try {
-    return Bun.hash(await Bun.file(Bun.resolveSync(specifier, dirname(importer))).text()).toString(16)
+    const path = Bun.resolveSync(specifier, dirname(importer))
+    return appModule(path) === undefined ? undefined : path
+  } catch {
+    return undefined
+  }
+}
+
+async function fileHash(path: string): Promise<string> {
+  try {
+    return Bun.hash(await Bun.file(path).text()).toString(16)
   } catch {
     return ""
   }
@@ -340,7 +362,7 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
             template: hash(templateCode),
             cssModules: hash(JSON.stringify(cssModules)),
           }
-          parts.push({ text: await dependencyLines(script.content, loader, path) })
+          parts.push({ text: dependencyLines(script.content, loader, path, appModule) })
           parts.push({ text: hmrFooter(id, hashes, descriptor.styles.length) })
         }
 
@@ -369,6 +391,16 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
         path: path.slice(STYLE_NAMESPACE.length + 1),
         namespace: STYLE_NAMESPACE,
       }))
+      if (ctx.hmr && !ssr) {
+        build.onResolve({ filter: new RegExp(`^${HASH_NAMESPACE}:`) }, ({ path }) => ({
+          path: path.slice(HASH_NAMESPACE.length + 1),
+          namespace: HASH_NAMESPACE,
+        }))
+        build.onLoad({ filter: /.*/, namespace: HASH_NAMESPACE }, async ({ path }) => ({
+          contents: `export const hash = ${JSON.stringify(await fileHash(path))};`,
+          loader: "js",
+        }))
+      }
       build.onLoad({ filter: /.*/, namespace: STYLE_NAMESPACE }, async ({ path }) => {
         if (ctx.dev) return { contents: await devBlock(path), loader: "css" }
         const block = blocks.get(path)
