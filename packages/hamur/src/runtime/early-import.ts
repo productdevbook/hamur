@@ -27,7 +27,7 @@ export function earlyImport(name: string, graph: string, prefix: string): void {
     if (loading) return loading
     if (attempts >= 2) return Promise.reject(failure)
     attempts++
-    loading = import(graph).then(
+    loading = import(/* @hamur-ignore */ graph).then(
       (module: { default: { keys: string[]; files: string[] } }) => module.default,
       (error: unknown) => {
         loading = undefined
@@ -39,10 +39,10 @@ export function earlyImport(name: string, graph: string, prefix: string): void {
   }
   globals[name] = (specifier: string): Promise<unknown> =>
     mapped(specifier)
-      ? import(specifier)
+      ? import(/* @hamur-ignore */ specifier)
       : chunks().then(({ keys, files }) => {
           const at = specifier.startsWith(prefix) ? keys.indexOf(specifier.slice(prefix.length)) : -1
           if (at < 0) throw new Error(`[hamur] The chunk ${specifier} is not in this build's chunk graph`)
-          return import(`${folder}${files[at]}.js${query}`)
+          return import(/* @hamur-ignore */ `${folder}${files[at]}.js${query}`)
         })
 }

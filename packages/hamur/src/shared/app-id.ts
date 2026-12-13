@@ -1,4 +1,4 @@
-import { stripBase } from "./url.ts"
+import { stripBase } from "./strip-base.ts"
 
 export const DEFAULT_APP_ID = "hamur"
 

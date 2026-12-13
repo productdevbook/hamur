@@ -42,7 +42,13 @@ import {
 import { discoversLazily } from "./route-manifest.ts"
 import { assetsPath, defines, plugins, publicPath, runBuild } from "./shared.ts"
 import { pageComponentFile } from "./server-only-pages.ts"
-import { buildsIslandPages, foreignIslands, islandChunkEntries, islandServerDir } from "./islands.ts"
+import {
+  buildsIslandPages,
+  foreignIslands,
+  islandAppLibraries,
+  islandChunkEntries,
+  islandServerDir,
+} from "./islands.ts"
 import { registrationEntries } from "./service-worker.ts"
 import { buildWorkers } from "./workers.ts"
 import {
@@ -348,6 +354,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     publicPath: publicPath(hamur),
     pageFile: (route) => pageComponentFile(hamur, route, "client"),
     islands,
+    islandAppLibraries: islandAppLibraries(hamur),
     ...(registration[0] ? { registration: registration[0].file } : {}),
     plugins: pluginsFor(hamur.plugins, "client").map((plugin) => plugin.src),
     chunkURLs: urls,

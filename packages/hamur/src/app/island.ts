@@ -2,30 +2,20 @@ import type { AppContext } from "./app.ts"
 import type { ComponentRenderContext } from "../adapter/types.ts"
 import type { HydrateOn } from "./hydrate-on.ts"
 import { parse, stringify, type TaintCheck } from "../shared/serialize.ts"
-import { appGlobal, chunkPrefix, islandElement } from "../shared/app-id.ts"
+import { appGlobal, chunkPrefix } from "../shared/app-id.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { logClient } from "./client-log.ts"
+import { BUILT_IN_DIRECTIVES, DIRECTIVE_CHUNKS, ISLAND_ELEMENT, LIBRARY_CHUNKS, SLOT_UID } from "./island-keys.ts"
 
-/** The element around each island's server HTML, `<appId>-island`. */
-export const ISLAND_ELEMENT = islandElement()
-
-/** The element around an island's children, rendered on the server and never hydrated. */
-export const SLOT_ELEMENT = "hamur-slot"
-
-/** The attribute of an island given children, naming its slot element's `uid`, `s<uid>`; only the server writes it. */
-export const SLOT_UID = "slot-uid"
-
-/** The chunk keys of the directive modules, built-in and added by modules, `island-directives/<name>`. */
-export const DIRECTIVE_CHUNKS = "island-directives/"
-
-/** The chunk keys of the island entries of the second libraries, `island-libraries/<library>`. */
-export const LIBRARY_CHUNKS = "island-libraries/"
-
-/** The chunk key of the islands' app on an island page (`src/runtime/island-app.ts`), which its first island to start loads. */
-export const ISLAND_APP_CHUNK = "island-app"
-
-/** The built-in directives that have a module, `src/runtime/island-<name>.ts`; `media` and `time` take the text after `<name>:` as their options. */
-export const BUILT_IN_DIRECTIVES = ["idle", "visible", "interaction", "media", "time"] as const
+export {
+  BUILT_IN_DIRECTIVES,
+  DIRECTIVE_CHUNKS,
+  ISLAND_APP_CHUNK,
+  ISLAND_ELEMENT,
+  LIBRARY_CHUNKS,
+  SLOT_ELEMENT,
+  SLOT_UID,
+} from "./island-keys.ts"
 
 /** Every name `addIslandDirective` refuses. */
 export const RESERVED_DIRECTIVES: ReadonlySet<string> = new Set([...BUILT_IN_DIRECTIVES, "load", "only", "never"])

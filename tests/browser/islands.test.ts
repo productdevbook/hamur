@@ -322,6 +322,39 @@ browserDescribe("html islands", () => {
         .filter((key) => key.startsWith("islands/"))
         .map((key) => islandChunkURL(server!, key))
       expect(chunks.filter((url) => page.requests.includes(url))).toEqual([counter])
+      expect(page.requests).not.toContain(islandChunkURL(server!, "island-app"))
+      expect(page.problems()).toEqual([])
+    },
+  )
+})
+
+browserDescribe("a React island beside an html island", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("islands-only", "islands-only")
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "islands-only", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  const counts = (page: Page, id: string, start: string) =>
+    page.waitFor(
+      () =>
+        page.evaluate<string | null>(
+          `(() => { const button = document.getElementById(${JSON.stringify(id)}); if (!button) return null; button.click(); return button.textContent; })()`,
+        ),
+      (text) => text !== null && text !== start,
+      `${id} to count from ${start}`,
+    )
+
+  browserTest(
+    "the React island reads useState through the islands' app, and the html island hydrates",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/mixed")
+      await counts(page, "shared", "Shared 5")
+      await counts(page, "shown-html", "Shown html 1")
+      expect(page.requests).toContain(islandChunkURL(server!, "island-app"))
+      expect(page.console.filter((entry) => /mismatch|hydrat/i.test(entry.text))).toEqual([])
       expect(page.problems()).toEqual([])
     },
   )

@@ -92,6 +92,17 @@ export function ownIslandLibrary(hamur: HamurContext): Array<{ name: string; fil
   return [{ name, file: Bun.resolveSync(islandEntry, hamur.options.rootDir) }]
 }
 
+/**
+ * The libraries with islands in the build, the app's own included, whose adapter reads `IslandContext.app` (`islandApp` is not
+ * `false`): an island of any other starts without the islands' app, and the document preloads the app only beside theirs.
+ */
+export function islandAppLibraries(hamur: HamurContext): string[] {
+  const adapters = [hamur.adapter, ...islandLibraries(hamur)]
+  return [...ownIslandLibrary(hamur), ...usedIslandLibraries(hamur)]
+    .map(({ name }) => name)
+    .filter((name) => adapters.find((adapter) => adapter.name === name)?.islandApp !== false)
+}
+
 /** `meta.hydrate` needs `experimental.islands`, and an island page an adapter with `islandEntry`. */
 export function checkIslandPages(routes: RouteRecord[], adapter: Adapter, options: ResolvedConfig): void {
   for (const route of records(routes)) {
@@ -246,7 +257,7 @@ export function islandsRuntimeFile(hamur: HamurContext): string {
       `import { app } from "#hamur/config";`,
       `import { defineIslands as define } from ${q(DEFINE_ISLANDS)};`,
       `export function defineIslands(options) {`,
-      `  define({ ...options, libraries: ${q(libraries.map(({ name }) => name))}, baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir });`,
+      `  define({ ...options, libraries: ${q(libraries.map(({ name }) => name))}, appLibraries: ${q(islandAppLibraries(hamur))}, baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir });`,
       `}`,
       "",
     ].join("\n"),
@@ -298,18 +309,28 @@ export const islandPayloadOption = (hamur: HamurContext): string[] => {
 /**
  * `#hamur/islands`, the islands runtime: one custom element, the transport and the app's client plugins, no app entry and no
  * library: the island entry of each library, the app's own included, is a chunk loaded when the first island of that library starts.
+ * The chunk graph is imported only for a chunk the page's island chunk table does not name.
  */
 export function islandsRuntimeModule(hamur: HamurContext): string {
   const libraries = [...ownIslandLibrary(hamur), ...usedIslandLibraries(hamur)]
   const plugins = pluginsFor(hamur.plugins ?? [], "client").length > 0
+  const options = [
+    `libraries: ${q(libraries.map(({ name }) => name))}`,
+    `appLibraries: ${q(islandAppLibraries(hamur))}`,
+    "baseURL: app.baseURL",
+    "buildAssetsDir: app.buildAssetsDir",
+    ...(hamur.options.dev ? [] : [`chunkGraph: () => import("#hamur/chunk-graph")`]),
+    ...serverIslandsOption(hamur),
+    "viewTransition: app.viewTransition",
+    ...(plugins ? ["plugins"] : []),
+  ]
   return [
-    ...(hamur.options.dev ? [] : [`import "#hamur/chunk-graph";`]),
     `import "#hamur/transport";`,
     `import { app } from "#hamur/config";`,
     `import { startIslands } from ${q(RUNTIME)};`,
     ...(plugins ? [`import plugins from "#hamur/plugins";`] : []),
     ...serverIslandsImport(hamur),
-    `startIslands({ ${[`libraries: ${q(libraries.map(({ name }) => name))}`, "baseURL: app.baseURL", "buildAssetsDir: app.buildAssetsDir", ...serverIslandsOption(hamur), "viewTransition: app.viewTransition", ...(plugins ? ["plugins"] : [])].join(", ")} });`,
+    `startIslands({ ${options.join(", ")} });`,
     "",
   ].join("\n")
 }
