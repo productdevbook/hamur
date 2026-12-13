@@ -2,7 +2,6 @@ import cluster from "node:cluster"
 import { createServer, type IncomingMessage, type RequestListener, type Server, type ServerResponse } from "node:http"
 import { createServer as createSecureServer } from "node:https"
 import { Readable, type Duplex } from "node:stream"
-import { inspect } from "node:util"
 import type { CompressOptions } from "../config/types.ts"
 import { blockedHostHeader, blockedHostResponse, previewHosts, withPreviewHosts } from "../dev/hosts.ts"
 import { startSchedules, type ScheduledTask } from "../server/cron.ts"
@@ -22,6 +21,7 @@ import {
   type TlsMaterial,
 } from "./listen.ts"
 import { clusterSize, drainOnMessage, isHamurWorker, runPrimary } from "./node-cluster.ts"
+import { failStart } from "./node-start.ts"
 import { compressing } from "./encode.ts"
 import { nodeWebSockets, writeRawResponse } from "./node-ws.ts"
 
@@ -305,14 +305,6 @@ export function refuseOldNode(version: string = process.versions.node): void {
   process.stderr.write(`${refusal.message}\n`)
   process.exit(1)
 }
-
-/** Prints a start error as `inspect` does and exits with 1: Node's own report leads with the throw site's source line, which in a bundle can pass a pipe's 64 KiB and cut the message off. */
-function failStart(error: unknown): void {
-  process.exitCode = 1
-  process.stderr.write(`${inspect(error)}\n`, () => process.exit(1))
-}
-
-if (isMain()) process.on("uncaughtException", failStart)
 
 /** Starts a `node:http` (`node:https` with `tls`) server on `PORT || 3000` and `HOST` or on a Unix socket, with keep-alive above common load balancer idle timeouts. */
 export function listenNode(

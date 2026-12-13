@@ -17,7 +17,7 @@ function files(): Record<string, string> {
     "POST /submit": `export default () => new Response("submitted");\n`,
     "GET /url": `import { getRequestURL } from "hamur/server";\nexport default (event) => new Response(getRequestURL(event).href);\n`,
     "GET /go": `import { sendRedirect } from "hamur/server";\nexport default (event) => sendRedirect(event, "https://example.com/x");\n`,
-    "plugin failStart": `export default () => { if (process.env.FAIL_START) throw ((globalThis.__pad = "${"x".repeat(100_000)}"), new Error("a plugin failed at start")); };\n`,
+    "plugin failStart": `if (process.env.FAIL_LOAD) throw ((globalThis.__pad = "${"x".repeat(100_000)}"), new Error("a plugin failed at load"));\nexport default () => { if (process.env.FAIL_START) throw ((globalThis.__pad = "${"x".repeat(100_000)}"), new Error("a plugin failed at start")); };\n`,
   }
 }
 
@@ -91,6 +91,13 @@ for (const runtime of ["bun", "node"] as const) {
       test("a start error thrown on a line longer than a pipe holds prints its message and exits with 1", async () => {
         await expect(serveOutput(app.root, runtime, { FAIL_START: "1" })).rejects.toThrow(
           /exited with 1:[\s\S]*Error: a plugin failed at start/,
+        )
+      }, 60_000)
+
+    if (runtime === "node")
+      test("an app module that throws at load on a line longer than a pipe holds prints its message and exits with 1", async () => {
+        await expect(serveOutput(app.root, runtime, { FAIL_LOAD: "1" })).rejects.toThrow(
+          /exited with 1:[\s\S]*Error: a plugin failed at load/,
         )
       }, 60_000)
   })
