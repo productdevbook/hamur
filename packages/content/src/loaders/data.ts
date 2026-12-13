@@ -1,5 +1,5 @@
 import { ContentError } from "../error.ts"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 
 export interface CsvOptions {
   delimiter: string
@@ -135,7 +135,11 @@ export function parseCsv(text: string, options: CsvOptions, shown: string): Arra
     if (names && fields.length !== names.length)
       throw new ContentError(
         "HAMUR_E5360",
-        `row has ${fields.length} ${fields.length === 1 ? "field" : "fields"}, the header has ${names.length}`,
+        diagnostic("HAMUR_E5360", {
+          count: fields.length,
+          noun: fields.length === 1 ? "field" : "fields",
+          header: names.length,
+        }),
         { at: `${shown}:${line}:1` },
       )
     return Object.fromEntries(fields.map((value, index) => [names ? names[index]! : String(index), value]))

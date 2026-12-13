@@ -1,4 +1,4 @@
-import { addTemplate, DiagnosticError, type HamurContext } from "hamur/kit"
+import { addTemplate, DiagnosticError, diagnostic, type HamurContext } from "hamur/kit"
 import { QUEUE_DEFAULTS, type QueueOptions } from "../runtime/queue.ts"
 import type { DbSetup } from "../types.ts"
 
@@ -20,7 +20,7 @@ export const setupQueue: DbSetup = (options, hamur) => {
   if (queue && !Object.hasOwn(options.connections, queue.connection))
     throw new DiagnosticError(
       "HAMUR_E5521",
-      `tasks.queue.connection ${JSON.stringify(queue.connection)} is not in db.connections; set db.connections.${queue.connection} in hamur.config.ts`,
+      diagnostic("HAMUR_E5521", { connection: JSON.stringify(queue.connection), name: queue.connection }),
     )
   addTemplate({
     filename: "db/queue",

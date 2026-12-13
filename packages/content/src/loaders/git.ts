@@ -1,3 +1,4 @@
+import { diagnostic } from "hamur/kit"
 import { mkdir, readdir, readFile, rename, rm, stat } from "node:fs/promises"
 import { join } from "node:path"
 import type { Logger } from "hamur/server"
@@ -59,7 +60,7 @@ export function parseRepository(repository: string): Repository {
     segments.every((segment) => segment !== "" && segment !== "." && segment !== "..") &&
     (host === "github" ? segments.length === 2 : segments.length >= 2)
   if (!plain || host === undefined || !shaped)
-    throw new ContentError("HAMUR_E5361", `content: ${shownOf(repository)} is not a GitHub or GitLab repository URL`)
+    throw new ContentError("HAMUR_E5361", diagnostic("HAMUR_E5361", { repository: shownOf(repository) }))
   return { host, path }
 }
 
@@ -154,13 +155,12 @@ async function unpack(
     if (error instanceof ContentError) throw error
     throw new ContentError(
       "HAMUR_E5363",
-      `content: cannot read the archive of ${shown} (${error instanceof Error ? error.message : String(error)})`,
+      diagnostic("HAMUR_E5363", { shown, error: error instanceof Error ? error.message : String(error) }),
     )
   }
   let total = 0
   for (const [name, file] of files) {
-    if (unsafe(name))
-      throw new ContentError("HAMUR_E5364", `content: ${shown}: archive entry "${name}" leaves the repository`)
+    if (unsafe(name)) throw new ContentError("HAMUR_E5364", diagnostic("HAMUR_E5364", { shown, name }))
     total += file.size
   }
   if (total > maxUnpacked)
@@ -219,7 +219,7 @@ export async function fetchRepository(
   const shown = shownOf(source.repository)
   const repository = parseRepository(source.repository)
   if (source.branch !== undefined && source.tag !== undefined)
-    throw new ContentError("HAMUR_E5365", `content: ${shown}: set branch or tag, not both`)
+    throw new ContentError("HAMUR_E5365", diagnostic("HAMUR_E5365", { shown }))
   const ref =
     source.branch !== undefined
       ? { kind: "branch" as const, name: source.branch }
@@ -235,10 +235,7 @@ export async function fetchRepository(
   const fallback = async (reason: string): Promise<string> => {
     const version = await currentVersion(base)
     if (version === undefined || !(await isDirectory(join(base, version)))) {
-      throw new ContentError(
-        "HAMUR_E5366",
-        `content: cannot fetch ${shown} and no cached copy exists (${redact(reason)})`,
-      )
+      throw new ContentError("HAMUR_E5366", diagnostic("HAMUR_E5366", { shown, reason: redact(reason) }))
     }
     logger?.warn(`using the cached copy of ${shown}`)
     return join(base, version)
@@ -248,7 +245,8 @@ export async function fetchRepository(
   try {
     const response = await globalThis.fetch(url, { headers })
     if (response.status >= 500 || response.status === 429) return await fallback(String(response.status))
-    if (!response.ok) throw new ContentError("HAMUR_E5367", `content: cannot fetch ${shown} (${response.status})`)
+    if (!response.ok)
+      throw new ContentError("HAMUR_E5367", diagnostic("HAMUR_E5367", { shown, status: response.status }))
     bytes =
       Number(response.headers.get("content-length") ?? 0) > maxBytes
         ? undefined
