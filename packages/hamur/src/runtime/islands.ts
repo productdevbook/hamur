@@ -353,7 +353,7 @@ export function startIslands(
   if (graph) {
     chunkGraph = graph
     const url = graphURL()
-    if (url !== undefined) earlyImport(appGlobal("_import"), url, chunkPrefix(), crossOrigin || null)
+    if (url !== undefined) earlyImport(appGlobal("_import"), url, chunkPrefix(), payloadId(), crossOrigin || null)
   }
   const loadIslandApp = () => load(ISLAND_APP_SPECIFIER) as Promise<unknown> as Promise<IslandAppModule>
   let text: string | null | undefined = document.getElementById(payloadId())?.textContent

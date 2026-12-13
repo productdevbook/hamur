@@ -10,6 +10,7 @@ import { BUILTIN_CACHE_PROFILES, PROFILE_NAME } from "../server/cache-profile.ts
 import { isRedisUrl } from "../server/storage/resp.ts"
 import { DRIVER_FUNCTIONS, isStorageMount, mountLayers } from "../storage/built-in.ts"
 import { isEnvRef } from "../shared/env-ref.ts"
+import { cdnURLOf, sourcesAllow } from "../shared/public-url.ts"
 import {
   cachesAnswers,
   cookieKeyConflicts,
@@ -939,6 +940,15 @@ export function configWarnings(config: HamurConfig): string[] {
           ),
         )
   }
+  const cdn = cdnURLOf(at("app.cdnURL"))
+  const connect = isObject(directives) ? directives["connect-src"] : undefined
+  if (cdn && at("server.csp") && Array.isArray(connect) && !sourcesAllow(connect, new URL(cdn).origin))
+    warnings.push(
+      diagnostic(
+        "HAMUR_W0260",
+        `server.csp.directives["connect-src"] does not allow ${new URL(cdn).origin}, the origin of app.cdnURL: the client reads the chunk graph from there with fetch, and a blocked read reloads the page`,
+      ),
+    )
   warnings.push(...routeRuleWarnings(at("routeRules")))
   return warnings
 }

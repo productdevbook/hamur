@@ -300,6 +300,25 @@ test("server.csp is false or { mode, directives, strictDynamic, reportOnly }; a 
   ])
 })
 
+test("an own connect-src that does not allow the origin of app.cdnURL warns, since the client reads the chunk graph from there with fetch", () => {
+  const warned = (connect: string[], cdnURL = "https://cdn.test/assets/") =>
+    configWarnings({ app: { cdnURL }, server: { csp: { directives: { "connect-src": connect } } } } as never)
+  expect(warned(["'self'", "https://api.test"])).toEqual([
+    diagnostic(
+      "HAMUR_W0260",
+      `server.csp.directives["connect-src"] does not allow https://cdn.test, the origin of app.cdnURL: the client reads the chunk graph from there with fetch, and a blocked read reloads the page`,
+    ),
+  ])
+  for (const allowed of [["'self'", "https://cdn.test"], ["https:"], ["*"]]) expect(warned(allowed)).toEqual([])
+  expect(configWarnings({ app: { cdnURL: "https://cdn.test/" }, server: { csp: {} } } as never)).toEqual([])
+  expect(
+    configWarnings({ server: { csp: { directives: { "connect-src": ["'self'"] } } } } as never),
+  ).toEqual([])
+  expect(
+    configWarnings({ app: { cdnURL: "https://cdn.test/" }, server: { csp: false } } as never),
+  ).toEqual([])
+})
+
 test("server.csp resolves to the base policy with directives merged over it", () => {
   expect(resolveCsp(undefined)).toBe(false)
   expect(resolveCsp(false)).toBe(false)

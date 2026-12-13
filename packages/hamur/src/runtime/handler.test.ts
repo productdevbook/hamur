@@ -6946,7 +6946,7 @@ describe("a resumable adapter's document", () => {
       ...resumedManifest,
       importMap: { ...resumedManifest.importMap, "#hamur-chunk/graph": "/_hamur/g.js" },
     }
-    const early = `(${EARLY})("__hamur_import","/_hamur/g.js","#hamur-chunk/")`
+    const early = `(${EARLY})("__hamur_import","/_hamur/g.js","#hamur-chunk/","__hamur_payload")`
     const graphPrefetch = (integrity?: string) =>
       JSON.stringify({ url: "/_hamur/g.js", as: "fetch", ...(integrity ? { integrity } : {}) })
     const graphHandler = (options: Partial<Parameters<typeof createAppHandler>[0]> = {}) =>

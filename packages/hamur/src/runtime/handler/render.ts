@@ -1072,7 +1072,7 @@ export async function pageResponse(
         ? triggerText
         : ""
     const pageChunks =
-      unscripted || islandPage !== undefined || triggered
+      unscripted || islandPage !== undefined
         ? undefined
         : chunkTable(
             manifest,

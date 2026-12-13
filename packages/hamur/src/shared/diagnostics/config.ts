@@ -1832,4 +1832,13 @@ export const DIAGNOSTICS = {
       "A key of a route rule in `routeRules`, `addRouteRules` or a page's `meta.rules` is neither one of Hamur's rule keys nor a key an installed module declares in its `routeRuleKeys`. The rule keeps it, and `getRouteRules` returns it, but nothing in Hamur reads it.",
     fix: "Fix the spelling, install the module that declares the key, or remove it. The message names the closest known key.",
   },
+  HAMUR_W0260: {
+    title: "server.csp.directives connect-src does not allow the CDN",
+    messages: [
+      'server.csp.directives["connect-src"] does not allow <origin>, the origin of app.cdnURL: the client reads the chunk graph from there with fetch, and a blocked read reloads the page',
+    ],
+    cause:
+      "`app.cdnURL` serves the client files, and the client reads the chunk graph's JSON file from there with `fetch`, which `connect-src` governs. Hamur adds the CDN's origin to a `connect-src` it makes, never to one the app writes.",
+    fix: "Add the origin of `app.cdnURL` to `server.csp.directives[\"connect-src\"]`.",
+  },
 } as const satisfies Record<string, DiagnosticRow>
