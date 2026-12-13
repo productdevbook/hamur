@@ -64,7 +64,7 @@ test('build.clientBundle "single" fails on an app with islands, which each load 
       preset: "static",
       config: { build: { clientBundle: "single" }, app: { history: "hash" } },
     }),
-  ).rejects.toThrow('HAMUR_E1439 build.clientBundle "single" cannot build islands')
+  ).rejects.toThrow('HAMUR_E1440 build.clientBundle "single" cannot build islands')
 }, 120_000)
 
 test('build.clientBundle "single" fails on a worker imported by URL, which needs a script file of its own', async () => {
@@ -82,6 +82,6 @@ test('build.clientBundle "single" fails on a worker imported by URL, which needs
       prepare,
     }),
   ).rejects.toThrow(
-    'HAMUR_E1438 build.clientBundle "single" cannot bundle the worker app/worker.ts: a worker URL loads a script file of its own; import it with ?worker&inline',
+    'HAMUR_E1439 build.clientBundle "single" cannot bundle the worker app/worker.ts: a worker URL loads a script file of its own; import it with ?worker&inline',
   )
 }, 120_000)

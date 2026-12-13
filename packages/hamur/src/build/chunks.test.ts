@@ -953,7 +953,7 @@ describe("stableChunks", () => {
       config.modulePreload = true
     })
     expect(buildClient(hamur)).rejects.toThrow(
-      "HAMUR_E1441 build:client:config set modulePreload; Hamur preloads client chunks itself.",
+      "HAMUR_E1442 build:client:config set modulePreload; Hamur preloads client chunks itself.",
     )
   }, 60_000)
 })

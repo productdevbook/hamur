@@ -724,8 +724,8 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     const chained = links.join(" → ")
     const [code, text] = found.replaced
       ? ([
-          "HAMUR_E1367",
-          diagnostic("HAMUR_E1367", {
+          "HAMUR_E1368",
+          diagnostic("HAMUR_E1368", {
             label: found.label,
             kind: found.reason,
             specifier: JSON.stringify(found.specifier),
@@ -733,15 +733,15 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
           }),
         ] as const)
       : internal
-        ? (["HAMUR_E1368", diagnostic("HAMUR_E1368", { label: found.label, chain: chained })] as const)
+        ? (["HAMUR_E1369", diagnostic("HAMUR_E1369", { label: found.label, chain: chained })] as const)
         : found.rule
           ? ([
-              "HAMUR_E1369",
-              diagnostic("HAMUR_E1369", { label: found.label, rule: found.rule, target, chain: chained }),
+              "HAMUR_E1370",
+              diagnostic("HAMUR_E1370", { label: found.label, rule: found.rule, target, chain: chained }),
             ] as const)
           : ([
-              "HAMUR_E1370",
-              diagnostic("HAMUR_E1370", {
+              "HAMUR_E1371",
+              diagnostic("HAMUR_E1371", {
                 label: found.label,
                 only,
                 reason: found.reason,
@@ -761,13 +761,13 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
 
   /** The private env module is refused in client code by name, whatever `importProtection` lists. */
   function envRefusal(importer: string | undefined): never {
-    const text = diagnostic("HAMUR_E1371", { module: JSON.stringify(ENV_PRIVATE), public: JSON.stringify(ENV_PUBLIC) })
+    const text = diagnostic("HAMUR_E1372", { module: JSON.stringify(ENV_PRIVATE), public: JSON.stringify(ENV_PUBLIC) })
     let position: ReturnType<typeof importPosition>
     try {
       position =
         importer && isAbsolute(importer) ? importPosition(readFileSync(importer, "utf8"), ENV_PRIVATE) : undefined
     } catch {}
-    throw new ImportGuardError("HAMUR_E1371", text, placeOf(rootDir, importer, position))
+    throw new ImportGuardError("HAMUR_E1372", text, placeOf(rootDir, importer, position))
   }
 
   const baseDirs = [...srcDirs, ...sharedDirs]
@@ -848,8 +848,8 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       : []
     if (named.length)
       throw new ImportGuardError(
-        "HAMUR_E1372",
-        diagnostic("HAMUR_E1372", {
+        "HAMUR_E1373",
+        diagnostic("HAMUR_E1373", {
           file: shownPath(rootDir, entry.file),
           names: named.map((name) => JSON.stringify(name)).join(", "),
         }),
@@ -942,14 +942,14 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     if (path === ENV_PRIVATE && target === "client") envRefusal(real ?? importer)
     if (path === SERVICE_WORKER_MODULE && real !== undefined && !isServiceWorkerFile(hamur.options, real)) {
       throw new ImportGuardError(
-        "HAMUR_E1373",
-        diagnostic("HAMUR_E1373", { module: SERVICE_WORKER_MODULE, importer: shownPath(rootDir, real) }),
+        "HAMUR_E1374",
+        diagnostic("HAMUR_E1374", { module: SERVICE_WORKER_MODULE, importer: shownPath(rootDir, real) }),
       )
     }
     if (target === "client" && isServerTemplate(path)) {
       throw new ImportGuardError(
-        "HAMUR_E1374",
-        diagnostic("HAMUR_E1374", {
+        "HAMUR_E1375",
+        diagnostic("HAMUR_E1375", {
           path,
           importer: real ? shownPath(rootDir, real) : (importer ?? "the build entry"),
         }),
@@ -964,7 +964,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
 
     if (path === "#server") {
       const door = doorOf(doorDirs, real)
-      if (!isFile(door.door)) throw new ImportGuardError("HAMUR_E1375", diagnostic("HAMUR_E1375", { door: door.shown }))
+      if (!isFile(door.door)) throw new ImportGuardError("HAMUR_E1376", diagnostic("HAMUR_E1376", { door: door.shown }))
       return { path: door.door }
     }
     if (
@@ -973,7 +973,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       mapped(path, resolveDir || rootDir) === path &&
       !doorDirs.some(({ specifier }) => specifier === path)
     ) {
-      throw new ImportGuardError("HAMUR_E1376", diagnostic("HAMUR_E1376", { path }), {
+      throw new ImportGuardError("HAMUR_E1377", diagnostic("HAMUR_E1377", { path }), {
         ...(real ? { at: shownPath(rootDir, real) } : {}),
       })
     }
@@ -1032,7 +1032,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
         if (middleware === true) return undefined
         if (typeof middleware === "number") {
           const line = text.slice(0, middleware).split("\n").length
-          throw new ImportGuardError("HAMUR_E1377", diagnostic("HAMUR_E1377", {}), {
+          throw new ImportGuardError("HAMUR_E1378", diagnostic("HAMUR_E1378", {}), {
             at: `${shownPath(rootDir, file)}:${line}`,
           })
         }

@@ -645,6 +645,8 @@ export default defineTask({ run: (payload) => { const seen = (globalThis.__vq678
 export default defineTask({ run: async () => { await globalThis.__vq678.gate; globalThis.__vq678.runs.push("slow"); } });`,
         "POST /api/send": `import { enqueue } from "hamur/server";
 export default async (event) => { const { payload, delay, task = "echo" } = await event.request.json(); const value = payload?.at ? { ...payload, at: new Date(payload.at) } : payload; await enqueue(task, value, delay === undefined ? {} : { delay }); return "queued"; };`,
+        "POST /api/caught": `import { enqueue } from "hamur/server";
+export default async () => { try { await enqueue("echo", {}); } catch (error) { return error.message; } return "queued"; };`,
         "plugin errors": `export default (server) => { server.hooks.hook("task:error", (error, info) => { (globalThis.__vq678 ??= { runs: [], errors: [] }).errors.push([info.name, info.trigger, error.message]); }); };`,
       },
       `export default { framework: "fake", preset: "vercel", vercel: { functions: { maxDuration: 300 } }, tasks: { queue: { name: "jobs" } } };`,
@@ -677,6 +679,22 @@ export default async (event) => { const { payload, delay, task = "echo" } = awai
     }
     await new Promise((resolve) => server.close(resolve))
     await app.cleanup()
+  })
+
+  test("a region that is not a Vercel region code and a missing OIDC token are refused with their codes", async () => {
+    const caught = async () => (await entry.fetch(new Request("http://x/api/caught", { method: "POST" }))).text()
+    process.env.VERCEL_REGION = "Not A Region"
+    try {
+      expect(await caught()).toContain('HAMUR_E2163 Vercel Queues region "Not A Region" is not a Vercel region code')
+    } finally {
+      delete process.env.VERCEL_REGION
+    }
+    delete process.env.VERCEL_OIDC_TOKEN
+    try {
+      expect(await caught()).toContain("HAMUR_E2164 Vercel Queues needs the OIDC token")
+    } finally {
+      process.env.VERCEL_OIDC_TOKEN = TOKEN
+    }
   })
 
   test("the consumer is its own function with the queue trigger for tasks.queue.name; __hamur.func and the routes have none", async () => {
@@ -1173,6 +1191,31 @@ export default async (event) => { const { path, url } = await event.request.json
     expect(heads).toEqual([])
   })
 
+  test("a revalidation without VERCEL_URL is reported with its code", async () => {
+    const lines: string[] = []
+    const write = process.stderr.write
+    process.stderr.write = ((chunk: string | Uint8Array) => {
+      lines.push(String(chunk))
+      return true
+    }) as typeof process.stderr.write
+    delete process.env.VERCEL_URL
+    try {
+      const response = await entry.fetch(
+        new Request("http://x/api/revalidate", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ path: "/blog/hello" }),
+        }),
+      )
+      expect(await response.text()).toBe("ok")
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    } finally {
+      process.env.VERCEL_URL = HOST
+      process.stderr.write = write
+    }
+    expect(lines.some((line) => line.includes("HAMUR_E2165 ISR revalidation needs VERCEL_URL"))).toBe(true)
+  })
+
   test("with VERCEL_AUTOMATION_BYPASS_SECRET the HEAD passes Deployment Protection; without it a 401 warns once and names the variable", async () => {
     const revalidate = async (path: string) => {
       const response = await entry.fetch(
@@ -1368,7 +1411,7 @@ describe("HAMUR_ISR_BYPASS_TOKEN", () => {
 
   test("one shorter than 32 characters fails the build", async () => {
     await expect(builtWith("x".repeat(12))).rejects.toThrow(
-      "HAMUR_ISR_BYPASS_TOKEN must be at least 32 characters (got 12)",
+      "HAMUR_E2151 HAMUR_ISR_BYPASS_TOKEN must be at least 32 characters (got 12)",
     )
   })
 

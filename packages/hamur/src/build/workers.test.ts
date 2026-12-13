@@ -84,7 +84,7 @@ test("other forms are left as written: a variable, a template with a part, optio
 test('type: "classic" fails at its value with the module-worker message', async () => {
   const { hamur, page } = await rewriting()
   const code = `const w = new Worker(new URL("../workers/w.ts", import.meta.url), {\n  name: "w",\n  type: "classic",\n});`
-  expect(() => rewriteWorkers(code, page, false, hamur)).toThrow(`app/pages/x.ts:3:9: HAMUR_E1451 ${CLASSIC}`)
+  expect(() => rewriteWorkers(code, page, false, hamur)).toThrow(`app/pages/x.ts:3:9: HAMUR_E1452 ${CLASSIC}`)
 })
 
 const HELPER = `(globalThis as Record<string, unknown>).helperMarker = "helper-marker";\nexport const double = (n: number) => n * 2;\n`
@@ -179,7 +179,7 @@ test("a cycle of workers fails with the chain of files", async () => {
     "app/pages/index.ts": `export const start = () => new Worker(new URL("../workers/a.ts", import.meta.url));\nexport default () => typeof start;`,
   })
   await expect(buildClient(await createContext({ rootDir: root }))).rejects.toThrow(
-    "HAMUR_E1453 Worker cycle: app/workers/a.ts → app/workers/b.ts → app/workers/a.ts",
+    "HAMUR_E1454 Worker cycle: app/workers/a.ts → app/workers/b.ts → app/workers/a.ts",
   )
 }, 60_000)
 
@@ -190,7 +190,7 @@ test("a worker that imports CSS fails", async () => {
     "app/pages/index.ts": `export const start = () => new Worker(new URL("../workers/w.ts", import.meta.url));\nexport default () => typeof start;`,
   })
   await expect(buildClient(await createContext({ rootDir: root }))).rejects.toThrow(
-    "HAMUR_E1452 app/workers/w.ts imports app/x.css; a worker has no document to style",
+    "HAMUR_E1453 app/workers/w.ts imports app/x.css; a worker has no document to style",
   )
 }, 60_000)
 

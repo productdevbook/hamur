@@ -142,6 +142,6 @@ test("a transform that throws fails the build, naming the transform and the file
     "app/pages/index.tsx": `export default function Page() {\n  return <p>x</p>;\n}\n`,
   }
   await expect(buildApp("react", files, [boom])).rejects.toThrow(
-    'HAMUR_E1394 transform "boom" failed on app/pages/index.tsx: nope',
+    'HAMUR_E1395 transform "boom" failed on app/pages/index.tsx: nope',
   )
 }, 120_000)

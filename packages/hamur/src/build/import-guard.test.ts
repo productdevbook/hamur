@@ -468,12 +468,12 @@ async function guardRefusal(
 }
 
 test.each([
-  ["HAMUR_E1368", "server", "hamur/server/internal", "is internal to Hamur", undefined],
-  ["HAMUR_E1369", "client", "pg", "is refused by importProtection.client.deny", `{ client: { deny: ["pg"] } }`],
-  ["HAMUR_E1370", "client", "node:fs", "is server-only (node built-in)", undefined],
-  ["HAMUR_E1371", "client", "#hamur/env/private", "is server-only; read a public variable from", undefined],
-  ["HAMUR_E1373", "client", "#hamur/service-worker", "can be imported only by the service worker", undefined],
-  ["HAMUR_E1375", "client", "#server", "#server needs server/index.ts", undefined],
+  ["HAMUR_E1369", "server", "hamur/server/internal", "is internal to Hamur", undefined],
+  ["HAMUR_E1370", "client", "pg", "is refused by importProtection.client.deny", `{ client: { deny: ["pg"] } }`],
+  ["HAMUR_E1371", "client", "node:fs", "is server-only (node built-in)", undefined],
+  ["HAMUR_E1372", "client", "#hamur/env/private", "is server-only; read a public variable from", undefined],
+  ["HAMUR_E1374", "client", "#hamur/service-worker", "can be imported only by the service worker", undefined],
+  ["HAMUR_E1376", "client", "#server", "#server needs server/index.ts", undefined],
 ] as const)(
   "the import guard refuses with %s: %s imports %s",
   async (code, target, path, text, protection) => {
@@ -493,7 +493,7 @@ test.each([
 )
 
 test(
-  "a #server/ specifier that names no door is refused with HAMUR_E1376",
+  "a #server/ specifier that names no door is refused with HAMUR_E1377",
   async () => {
     const error = await guardRefusal(
       { "server/q.ts": `export const q = 1;`, "server/utils/db.ts": `export const db = 1;` },
@@ -501,9 +501,9 @@ test(
       "#server/utils/db",
       "server/q.ts",
     )
-    expect(error.code).toBe("HAMUR_E1376")
+    expect(error.code).toBe("HAMUR_E1377")
     expect(error.message).toContain(
-      "server/q.ts: HAMUR_E1376 #server/utils/db is not a door; import it by a relative path",
+      "server/q.ts: HAMUR_E1377 #server/utils/db is not a door; import it by a relative path",
     )
   },
   LOAD_TIMEOUT,
@@ -531,8 +531,8 @@ test(
       source,
     }).catch((error: ImportGuardError) => error)
     expect(failure).toBeInstanceOf(ImportGuardError)
-    expect((failure as ImportGuardError).code).toBe("HAMUR_E1370")
-    expect((failure as ImportGuardError).message).toStartWith("app/pages/index.ts:1:20: HAMUR_E1370 ")
+    expect((failure as ImportGuardError).code).toBe("HAMUR_E1371")
+    expect((failure as ImportGuardError).message).toStartWith("app/pages/index.ts:1:20: HAMUR_E1371 ")
     expect((failure as ImportGuardError).message).toContain('1 | import { db } from "../../server/utils/db.ts";')
   },
   LOAD_TIMEOUT,

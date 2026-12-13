@@ -431,7 +431,7 @@ describe("build-time checks", () => {
       try {
         const hamur = await createContext({ rootDir: app.root })
         await expect(build(hamur)).rejects.toThrow(
-          `app/pages/index.ts:2:25: HAMUR_E1371 "#hamur/env/private" is server-only; read a public variable from "#hamur/env/public"`,
+          `app/pages/index.ts:2:25: HAMUR_E1372 "#hamur/env/private" is server-only; read a public variable from "#hamur/env/public"`,
         )
       } finally {
         await app.cleanup()

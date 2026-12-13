@@ -50,7 +50,7 @@ test('css-imports: the webpack form @import "~pkg/x.css" fails with the file and
     prepare: (root) => writeFile(join(root, "app/main.css"), `@import "~modern-normalize/modern-normalize.css";\n`),
   })
   await expect(failed).rejects.toThrow(
-    'app/main.css:1: HAMUR_E1387 remove the ~ from "~modern-normalize/modern-normalize.css"',
+    'app/main.css:1: HAMUR_E1388 remove the ~ from "~modern-normalize/modern-normalize.css"',
   )
 }, 120_000)
 

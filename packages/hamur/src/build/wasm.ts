@@ -260,8 +260,8 @@ function moduleText(
     const target = resolveAsset(hamur, specifier, dirname(file))
     if (!target)
       throw new DiagnosticError(
-        "HAMUR_E1449",
-        diagnostic("HAMUR_E1449", {
+        "HAMUR_E1450",
+        diagnostic("HAMUR_E1450", {
           file: shownPath(rootDir, file),
           specifier: q(specifier),
           dir: shownPath(rootDir, dirname(file)),
@@ -323,7 +323,7 @@ export function wasmPlugin(
         if (fromFile && kind === "import-statement" && (await importsDefault(importer, path))) {
           if (side === "server" && build.config.target === "browser" && importer.split(sep).includes("node_modules"))
             return { path: namespacePath(rootDir, `${file}?module`), namespace: WASM_NAMESPACE }
-          throw new DiagnosticError("HAMUR_E1450", diagnostic("HAMUR_E1450", { path: q(path) }), {
+          throw new DiagnosticError("HAMUR_E1451", diagnostic("HAMUR_E1451", { path: q(path) }), {
             at: shownPath(rootDir, importer),
           })
         }

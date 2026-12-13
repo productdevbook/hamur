@@ -3862,7 +3862,7 @@ export default async () => ({ value: await useStorage("pkg").getItem("any") });`
       apps.push(app)
       const hamur = await createContext({ rootDir: app.root })
       await expect(build(hamur)).rejects.toThrow(
-        `HAMUR_E1389 Cannot find storage driver ${JSON.stringify(driver)} for mount "y"`,
+        `HAMUR_E1390 Cannot find storage driver ${JSON.stringify(driver)} for mount "y"`,
       )
     }
   })

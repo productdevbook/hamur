@@ -637,113 +637,114 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1364](/errors/HAMUR_E1364) | A module's route rule key is not a camelCase name |  |
 | [HAMUR_E1365](/errors/HAMUR_E1365) | A row of a module's routeRuleKeys is not an object |  |
 | [HAMUR_E1366](/errors/HAMUR_E1366) | A service worker is built but no page registers it |  |
-| [HAMUR_E1367](/errors/HAMUR_E1367) | An import names a file the build replaces without its full path |  |
-| [HAMUR_E1368](/errors/HAMUR_E1368) | Code outside Hamur imports an internal entry |  |
-| [HAMUR_E1369](/errors/HAMUR_E1369) | An import is refused by an importProtection list |  |
-| [HAMUR_E1370](/errors/HAMUR_E1370) | Server code is imported from client code, or the reverse |  |
-| [HAMUR_E1371](/errors/HAMUR_E1371) | Client code imports the private env module |  |
-| [HAMUR_E1372](/errors/HAMUR_E1372) | A client-only component exports more than its default |  |
-| [HAMUR_E1373](/errors/HAMUR_E1373) | The service worker module is imported outside the service worker |  |
-| [HAMUR_E1374](/errors/HAMUR_E1374) | Client code imports a server template |  |
-| [HAMUR_E1375](/errors/HAMUR_E1375) | #server is imported and the door file is missing |  |
-| [HAMUR_E1376](/errors/HAMUR_E1376) | A #server/ specifier names no door |  |
-| [HAMUR_E1377](/errors/HAMUR_E1377) | A middleware file client code imports holds server code |  |
-| [HAMUR_E1378](/errors/HAMUR_E1378) | public and app both hold a favicon |  |
-| [HAMUR_E1379](/errors/HAMUR_E1379) | public and app both define the web manifest |  |
-| [HAMUR_E1380](/errors/HAMUR_E1380) | The app holds the version file Hamur writes |  |
-| [HAMUR_E1381](/errors/HAMUR_E1381) | serviceWorker.generate and app/sw.ts both define the service worker |  |
-| [HAMUR_E1382](/errors/HAMUR_E1382) | public/sw.js and another service worker both define the service worker |  |
-| [HAMUR_E1383](/errors/HAMUR_E1383) | The service worker imports a module it may not |  |
-| [HAMUR_E1384](/errors/HAMUR_E1384) | The service worker loads code with import() |  |
-| [HAMUR_E1385](/errors/HAMUR_E1385) | SOURCE_DATE_EPOCH is not a valid time |  |
-| [HAMUR_E1386](/errors/HAMUR_E1386) | feature() is called with something other than a string literal |  |
-| [HAMUR_E1387](/errors/HAMUR_E1387) | A CSS import starts with ~ |  |
-| [HAMUR_E1388](/errors/HAMUR_E1388) | Two files define one transport |  |
-| [HAMUR_E1389](/errors/HAMUR_E1389) | A storage driver cannot be found |  |
-| [HAMUR_E1390](/errors/HAMUR_E1390) | A storage driver names both a built-in driver and a package |  |
-| [HAMUR_E1391](/errors/HAMUR_E1391) | A chain check returned a result |  |
-| [HAMUR_E1392](/errors/HAMUR_E1392) | A transform returned no code |  |
-| [HAMUR_E1393](/errors/HAMUR_E1393) | A transform returned a loader Bun does not have |  |
-| [HAMUR_E1394](/errors/HAMUR_E1394) | A transform failed on a module |  |
-| [HAMUR_E1395](/errors/HAMUR_E1395) | The version of a transform is not a function |  |
-| [HAMUR_E1396](/errors/HAMUR_E1396) | A prerender entries function throws |  |
-| [HAMUR_E1397](/errors/HAMUR_E1397) | A prerender entries function does not return an array of params |  |
-| [HAMUR_E1398](/errors/HAMUR_E1398) | A prerender entry holds a key next to params |  |
-| [HAMUR_E1399](/errors/HAMUR_E1399) | A prerender entry has a cacheKey that is not a string |  |
-| [HAMUR_E1400](/errors/HAMUR_E1400) | A prerender entry lacks a param of the page |  |
-| [HAMUR_E1401](/errors/HAMUR_E1401) | A prerender entry names a param the page does not have |  |
-| [HAMUR_E1402](/errors/HAMUR_E1402) | A prerender entry holds a param of the wrong type |  |
-| [HAMUR_E1403](/errors/HAMUR_E1403) | A prerender entry holds a param its matcher refuses |  |
-| [HAMUR_E1404](/errors/HAMUR_E1404) | A prerender entry holds a key that is neither a param nor a search key |  |
-| [HAMUR_E1405](/errors/HAMUR_E1405) | A prerender entry holds a query value of the wrong type |  |
-| [HAMUR_E1406](/errors/HAMUR_E1406) | A prerender entry lists a query for a page that declares no searchKeys |  |
-| [HAMUR_E1407](/errors/HAMUR_E1407) | A prerender path holds the segment _search |  |
-| [HAMUR_E1408](/errors/HAMUR_E1408) | A prerender query is too long for a file name |  |
-| [HAMUR_E1409](/errors/HAMUR_E1409) | prerender.routes() throws |  |
-| [HAMUR_E1410](/errors/HAMUR_E1410) | prerender.routes() does not return an array |  |
-| [HAMUR_E1411](/errors/HAMUR_E1411) | prerender.routes() returns a path that does not start with / |  |
-| [HAMUR_E1412](/errors/HAMUR_E1412) | A prerendered file would sit below a file |  |
-| [HAMUR_E1413](/errors/HAMUR_E1413) | A prerendered file would sit above other files |  |
-| [HAMUR_E1414](/errors/HAMUR_E1414) | A prerendered page has no payload script |  |
-| [HAMUR_E1415](/errors/HAMUR_E1415) | prerender.cacheKey returns something other than a string |  |
-| [HAMUR_E1416](/errors/HAMUR_E1416) | defineMiddleware is used without being called in client code |  |
-| [HAMUR_E1417](/errors/HAMUR_E1417) | A module re-exports a helper of hamur/app |  |
-| [HAMUR_E1418](/errors/HAMUR_E1418) | defineMiddleware in client code holds server code |  |
-| [HAMUR_E1419](/errors/HAMUR_E1419) | A package module that defines function middleware holds other code |  |
-| [HAMUR_E1420](/errors/HAMUR_E1420) | An import has a query and a type attribute |  |
-| [HAMUR_E1421](/errors/HAMUR_E1421) | The adapter has no svgComponent |  |
-| [HAMUR_E1422](/errors/HAMUR_E1422) | An import has a query Hamur does not know |  |
-| [HAMUR_E1423](/errors/HAMUR_E1423) | A file is imported with two types |  |
-| [HAMUR_E1424](/errors/HAMUR_E1424) | Bun.Image could not decode a file |  |
-| [HAMUR_E1425](/errors/HAMUR_E1425) | A stylesheet needs the css module |  |
-| [HAMUR_E1426](/errors/HAMUR_E1426) | A file has no loader |  |
-| [HAMUR_E1427](/errors/HAMUR_E1427) | The client bundle imports a sqlite database |  |
-| [HAMUR_E1428](/errors/HAMUR_E1428) | composes is used outside a single-class rule |  |
-| [HAMUR_E1429](/errors/HAMUR_E1429) | composes from names a package or absolute path |  |
-| [HAMUR_E1430](/errors/HAMUR_E1430) | MDX is imported and the compiler is missing |  |
-| [HAMUR_E1431](/errors/HAMUR_E1431) | A highlight language is not a tokenizer language |  |
-| [HAMUR_E1432](/errors/HAMUR_E1432) | A Markdown page names an image that does not exist |  |
-| [HAMUR_E1433](/errors/HAMUR_E1433) | The reroute file exports load |  |
-| [HAMUR_E1434](/errors/HAMUR_E1434) | The reroute file exports neither input nor output |  |
-| [HAMUR_E1435](/errors/HAMUR_E1435) | The link checker found broken links |  |
-| [HAMUR_E1436](/errors/HAMUR_E1436) | An insights file is not JSON |  |
-| [HAMUR_E1437](/errors/HAMUR_E1437) | An insights file holds no list of reports |  |
-| [HAMUR_E1438](/errors/HAMUR_E1438) | build.clientBundle cannot bundle a worker URL |  |
-| [HAMUR_E1439](/errors/HAMUR_E1439) | build.clientBundle cannot build islands |  |
-| [HAMUR_E1440](/errors/HAMUR_E1440) | The client entry imports CSS |  |
-| [HAMUR_E1441](/errors/HAMUR_E1441) | A build:client:config hook sets modulePreload |  |
-| [HAMUR_E1442](/errors/HAMUR_E1442) | A virtual module id lacks the prefix |  |
-| [HAMUR_E1443](/errors/HAMUR_E1443) | A virtual module id has an empty or dot segment |  |
-| [HAMUR_E1444](/errors/HAMUR_E1444) | hamur package finds no valid package.json |  |
-| [HAMUR_E1445](/errors/HAMUR_E1445) | The typescript package has no tsc binary |  |
-| [HAMUR_E1446](/errors/HAMUR_E1446) | hamur package finds no src/lib folder |  |
-| [HAMUR_E1447](/errors/HAMUR_E1447) | hamur package finds no files in src/lib |  |
-| [HAMUR_E1448](/errors/HAMUR_E1448) | A library the package ships is not a peer dependency |  |
-| [HAMUR_E1449](/errors/HAMUR_E1449) | A WebAssembly module imports something that does not resolve |  |
-| [HAMUR_E1450](/errors/HAMUR_E1450) | A WebAssembly file is imported as a default |  |
-| [HAMUR_E1451](/errors/HAMUR_E1451) | A worker is created as a classic worker |  |
-| [HAMUR_E1452](/errors/HAMUR_E1452) | A worker imports CSS |  |
-| [HAMUR_E1453](/errors/HAMUR_E1453) | Workers create each other in a cycle |  |
-| [HAMUR_E1454](/errors/HAMUR_E1454) | A file is not a PNG |  |
-| [HAMUR_E1455](/errors/HAMUR_E1455) | A file is not a JPEG |  |
-| [HAMUR_E1456](/errors/HAMUR_E1456) | A file is not an ICO |  |
-| [HAMUR_E1457](/errors/HAMUR_E1457) | A file is not an SVG |  |
-| [HAMUR_E1458](/errors/HAMUR_E1458) | A file is not a GIF |  |
-| [HAMUR_E1459](/errors/HAMUR_E1459) | A file is not a WebP |  |
-| [HAMUR_E1460](/errors/HAMUR_E1460) | A file is not an AVIF |  |
-| [HAMUR_E1461](/errors/HAMUR_E1461) | An SVG has no size |  |
-| [HAMUR_E1462](/errors/HAMUR_E1462) | No size reader exists for an image type |  |
-| [HAMUR_E1463](/errors/HAMUR_E1463) | --openapi is not name=source@baseURL |  |
-| [HAMUR_E1464](/errors/HAMUR_E1464) | A typescript.openapi name is not a lower-case name |  |
-| [HAMUR_E1465](/errors/HAMUR_E1465) | An OpenAPI document is not valid JSON or YAML |  |
-| [HAMUR_E1466](/errors/HAMUR_E1466) | An OpenAPI document cannot be fetched |  |
-| [HAMUR_E1467](/errors/HAMUR_E1467) | An OpenAPI document answers with an error |  |
-| [HAMUR_E1468](/errors/HAMUR_E1468) | An OpenAPI file does not exist |  |
-| [HAMUR_E1469](/errors/HAMUR_E1469) | An OpenAPI document has an unsupported version |  |
-| [HAMUR_E1470](/errors/HAMUR_E1470) | An OpenAPI document has a remote $ref |  |
-| [HAMUR_E1471](/errors/HAMUR_E1471) | An OpenAPI document is not an object |  |
-| [HAMUR_E1472](/errors/HAMUR_E1472) | The listing of a function's inputs fails during the prerender |  |
-| [HAMUR_E1473](/errors/HAMUR_E1473) | build.clientBundle "inline" leaves files no document inlines |  |
+| [HAMUR_E1367](/errors/HAMUR_E1367) | addAppPlugin is given islands for a plugin that runs only on the server |  |
+| [HAMUR_E1368](/errors/HAMUR_E1368) | An import names a file the build replaces without its full path |  |
+| [HAMUR_E1369](/errors/HAMUR_E1369) | Code outside Hamur imports an internal entry |  |
+| [HAMUR_E1370](/errors/HAMUR_E1370) | An import is refused by an importProtection list |  |
+| [HAMUR_E1371](/errors/HAMUR_E1371) | Server code is imported from client code, or the reverse |  |
+| [HAMUR_E1372](/errors/HAMUR_E1372) | Client code imports the private env module |  |
+| [HAMUR_E1373](/errors/HAMUR_E1373) | A client-only component exports more than its default |  |
+| [HAMUR_E1374](/errors/HAMUR_E1374) | The service worker module is imported outside the service worker |  |
+| [HAMUR_E1375](/errors/HAMUR_E1375) | Client code imports a server template |  |
+| [HAMUR_E1376](/errors/HAMUR_E1376) | #server is imported and the door file is missing |  |
+| [HAMUR_E1377](/errors/HAMUR_E1377) | A #server/ specifier names no door |  |
+| [HAMUR_E1378](/errors/HAMUR_E1378) | A middleware file client code imports holds server code |  |
+| [HAMUR_E1379](/errors/HAMUR_E1379) | public and app both hold a favicon |  |
+| [HAMUR_E1380](/errors/HAMUR_E1380) | public and app both define the web manifest |  |
+| [HAMUR_E1381](/errors/HAMUR_E1381) | The app holds the version file Hamur writes |  |
+| [HAMUR_E1382](/errors/HAMUR_E1382) | serviceWorker.generate and app/sw.ts both define the service worker |  |
+| [HAMUR_E1383](/errors/HAMUR_E1383) | public/sw.js and another service worker both define the service worker |  |
+| [HAMUR_E1384](/errors/HAMUR_E1384) | The service worker imports a module it may not |  |
+| [HAMUR_E1385](/errors/HAMUR_E1385) | The service worker loads code with import() |  |
+| [HAMUR_E1386](/errors/HAMUR_E1386) | SOURCE_DATE_EPOCH is not a valid time |  |
+| [HAMUR_E1387](/errors/HAMUR_E1387) | feature() is called with something other than a string literal |  |
+| [HAMUR_E1388](/errors/HAMUR_E1388) | A CSS import starts with ~ |  |
+| [HAMUR_E1389](/errors/HAMUR_E1389) | Two files define one transport |  |
+| [HAMUR_E1390](/errors/HAMUR_E1390) | A storage driver cannot be found |  |
+| [HAMUR_E1391](/errors/HAMUR_E1391) | A storage driver names both a built-in driver and a package |  |
+| [HAMUR_E1392](/errors/HAMUR_E1392) | A chain check returned a result |  |
+| [HAMUR_E1393](/errors/HAMUR_E1393) | A transform returned no code |  |
+| [HAMUR_E1394](/errors/HAMUR_E1394) | A transform returned a loader Bun does not have |  |
+| [HAMUR_E1395](/errors/HAMUR_E1395) | A transform failed on a module |  |
+| [HAMUR_E1396](/errors/HAMUR_E1396) | The version of a transform is not a function |  |
+| [HAMUR_E1397](/errors/HAMUR_E1397) | A prerender entries function throws |  |
+| [HAMUR_E1398](/errors/HAMUR_E1398) | A prerender entries function does not return an array of params |  |
+| [HAMUR_E1399](/errors/HAMUR_E1399) | A prerender entry holds a key next to params |  |
+| [HAMUR_E1400](/errors/HAMUR_E1400) | A prerender entry has a cacheKey that is not a string |  |
+| [HAMUR_E1401](/errors/HAMUR_E1401) | A prerender entry lacks a param of the page |  |
+| [HAMUR_E1402](/errors/HAMUR_E1402) | A prerender entry names a param the page does not have |  |
+| [HAMUR_E1403](/errors/HAMUR_E1403) | A prerender entry holds a param of the wrong type |  |
+| [HAMUR_E1404](/errors/HAMUR_E1404) | A prerender entry holds a param its matcher refuses |  |
+| [HAMUR_E1405](/errors/HAMUR_E1405) | A prerender entry holds a key that is neither a param nor a search key |  |
+| [HAMUR_E1406](/errors/HAMUR_E1406) | A prerender entry holds a query value of the wrong type |  |
+| [HAMUR_E1407](/errors/HAMUR_E1407) | A prerender entry lists a query for a page that declares no searchKeys |  |
+| [HAMUR_E1408](/errors/HAMUR_E1408) | A prerender path holds the segment _search |  |
+| [HAMUR_E1409](/errors/HAMUR_E1409) | A prerender query is too long for a file name |  |
+| [HAMUR_E1410](/errors/HAMUR_E1410) | prerender.routes() throws |  |
+| [HAMUR_E1411](/errors/HAMUR_E1411) | prerender.routes() does not return an array |  |
+| [HAMUR_E1412](/errors/HAMUR_E1412) | prerender.routes() returns a path that does not start with / |  |
+| [HAMUR_E1413](/errors/HAMUR_E1413) | A prerendered file would sit below a file |  |
+| [HAMUR_E1414](/errors/HAMUR_E1414) | A prerendered file would sit above other files |  |
+| [HAMUR_E1415](/errors/HAMUR_E1415) | A prerendered page has no payload script |  |
+| [HAMUR_E1416](/errors/HAMUR_E1416) | prerender.cacheKey returns something other than a string |  |
+| [HAMUR_E1417](/errors/HAMUR_E1417) | defineMiddleware is used without being called in client code |  |
+| [HAMUR_E1418](/errors/HAMUR_E1418) | A module re-exports a helper of hamur/app |  |
+| [HAMUR_E1419](/errors/HAMUR_E1419) | defineMiddleware in client code holds server code |  |
+| [HAMUR_E1420](/errors/HAMUR_E1420) | A package module that defines function middleware holds other code |  |
+| [HAMUR_E1421](/errors/HAMUR_E1421) | An import has a query and a type attribute |  |
+| [HAMUR_E1422](/errors/HAMUR_E1422) | The adapter has no svgComponent |  |
+| [HAMUR_E1423](/errors/HAMUR_E1423) | An import has a query Hamur does not know |  |
+| [HAMUR_E1424](/errors/HAMUR_E1424) | A file is imported with two types |  |
+| [HAMUR_E1425](/errors/HAMUR_E1425) | Bun.Image could not decode a file |  |
+| [HAMUR_E1426](/errors/HAMUR_E1426) | A stylesheet needs the css module |  |
+| [HAMUR_E1427](/errors/HAMUR_E1427) | A file has no loader |  |
+| [HAMUR_E1428](/errors/HAMUR_E1428) | The client bundle imports a sqlite database |  |
+| [HAMUR_E1429](/errors/HAMUR_E1429) | composes is used outside a single-class rule |  |
+| [HAMUR_E1430](/errors/HAMUR_E1430) | composes from names a package or absolute path |  |
+| [HAMUR_E1431](/errors/HAMUR_E1431) | MDX is imported and the compiler is missing |  |
+| [HAMUR_E1432](/errors/HAMUR_E1432) | A highlight language is not a tokenizer language |  |
+| [HAMUR_E1433](/errors/HAMUR_E1433) | A Markdown page names an image that does not exist |  |
+| [HAMUR_E1434](/errors/HAMUR_E1434) | The reroute file exports load |  |
+| [HAMUR_E1435](/errors/HAMUR_E1435) | The reroute file exports neither input nor output |  |
+| [HAMUR_E1436](/errors/HAMUR_E1436) | The link checker found broken links |  |
+| [HAMUR_E1437](/errors/HAMUR_E1437) | An insights file is not JSON |  |
+| [HAMUR_E1438](/errors/HAMUR_E1438) | An insights file holds no list of reports |  |
+| [HAMUR_E1439](/errors/HAMUR_E1439) | build.clientBundle cannot bundle a worker URL |  |
+| [HAMUR_E1440](/errors/HAMUR_E1440) | build.clientBundle cannot build islands |  |
+| [HAMUR_E1441](/errors/HAMUR_E1441) | The client entry imports CSS |  |
+| [HAMUR_E1442](/errors/HAMUR_E1442) | A build:client:config hook sets modulePreload |  |
+| [HAMUR_E1443](/errors/HAMUR_E1443) | A virtual module id lacks the prefix |  |
+| [HAMUR_E1444](/errors/HAMUR_E1444) | A virtual module id has an empty or dot segment |  |
+| [HAMUR_E1445](/errors/HAMUR_E1445) | hamur package finds no valid package.json |  |
+| [HAMUR_E1446](/errors/HAMUR_E1446) | The typescript package has no tsc binary |  |
+| [HAMUR_E1447](/errors/HAMUR_E1447) | hamur package finds no src/lib folder |  |
+| [HAMUR_E1448](/errors/HAMUR_E1448) | hamur package finds no files in src/lib |  |
+| [HAMUR_E1449](/errors/HAMUR_E1449) | A library the package ships is not a peer dependency |  |
+| [HAMUR_E1450](/errors/HAMUR_E1450) | A WebAssembly module imports something that does not resolve |  |
+| [HAMUR_E1451](/errors/HAMUR_E1451) | A WebAssembly file is imported as a default |  |
+| [HAMUR_E1452](/errors/HAMUR_E1452) | A worker is created as a classic worker |  |
+| [HAMUR_E1453](/errors/HAMUR_E1453) | A worker imports CSS |  |
+| [HAMUR_E1454](/errors/HAMUR_E1454) | Workers create each other in a cycle |  |
+| [HAMUR_E1455](/errors/HAMUR_E1455) | A file is not a PNG |  |
+| [HAMUR_E1456](/errors/HAMUR_E1456) | A file is not a JPEG |  |
+| [HAMUR_E1457](/errors/HAMUR_E1457) | A file is not an ICO |  |
+| [HAMUR_E1458](/errors/HAMUR_E1458) | A file is not an SVG |  |
+| [HAMUR_E1459](/errors/HAMUR_E1459) | A file is not a GIF |  |
+| [HAMUR_E1460](/errors/HAMUR_E1460) | A file is not a WebP |  |
+| [HAMUR_E1461](/errors/HAMUR_E1461) | A file is not an AVIF |  |
+| [HAMUR_E1462](/errors/HAMUR_E1462) | An SVG has no size |  |
+| [HAMUR_E1463](/errors/HAMUR_E1463) | No size reader exists for an image type |  |
+| [HAMUR_E1464](/errors/HAMUR_E1464) | --openapi is not name=source@baseURL |  |
+| [HAMUR_E1465](/errors/HAMUR_E1465) | A typescript.openapi name is not a lower-case name |  |
+| [HAMUR_E1466](/errors/HAMUR_E1466) | An OpenAPI document is not valid JSON or YAML |  |
+| [HAMUR_E1467](/errors/HAMUR_E1467) | An OpenAPI document cannot be fetched |  |
+| [HAMUR_E1468](/errors/HAMUR_E1468) | An OpenAPI document answers with an error |  |
+| [HAMUR_E1469](/errors/HAMUR_E1469) | An OpenAPI file does not exist |  |
+| [HAMUR_E1470](/errors/HAMUR_E1470) | An OpenAPI document has an unsupported version |  |
+| [HAMUR_E1471](/errors/HAMUR_E1471) | An OpenAPI document has a remote $ref |  |
+| [HAMUR_E1472](/errors/HAMUR_E1472) | An OpenAPI document is not an object |  |
+| [HAMUR_E1473](/errors/HAMUR_E1473) | The listing of a function's inputs fails during the prerender |  |
+| [HAMUR_E1474](/errors/HAMUR_E1474) | build.clientBundle "inline" leaves files no document inlines |  |
 
 ## Server (2001 – 2999)
 
@@ -878,6 +879,46 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2127](/errors/HAMUR_E2127) | std.literal or std.enum is given a value it does not take |  |
 | [HAMUR_E2128](/errors/HAMUR_E2128) | std.object, std.array, std.optional or std.nullable is given something that is not a Standard Schema |  |
 | [HAMUR_E2129](/errors/HAMUR_E2129) | A std schema is asked for a JSON Schema target it does not write |  |
+| [HAMUR_E2130](/errors/HAMUR_E2130) | The app's staticwebapp.config.json is not an object |  |
+| [HAMUR_E2131](/errors/HAMUR_E2131) | A preset name is not known |  |
+| [HAMUR_E2132](/errors/HAMUR_E2132) | wrangler.json has a compatibility_date that is not a date |  |
+| [HAMUR_E2133](/errors/HAMUR_E2133) | tasks.queue.name is not the queue the app's producer sends to |  |
+| [HAMUR_E2134](/errors/HAMUR_E2134) | tasks.queue.binding is a binding of the app's wrangler config already |  |
+| [HAMUR_E2135](/errors/HAMUR_E2135) | A Durable Object class needs a binding name the app's wrangler config uses |  |
+| [HAMUR_E2136](/errors/HAMUR_E2136) | A Durable Object class has no migration |  |
+| [HAMUR_E2137](/errors/HAMUR_E2137) | The binding of the WebSocket object is taken by the app's wrangler config |  |
+| [HAMUR_E2138](/errors/HAMUR_E2138) | The WebSocket object has no migration |  |
+| [HAMUR_E2139](/errors/HAMUR_E2139) | A Cloudflare path pattern excludes paths a route rule protects |  |
+| [HAMUR_E2140](/errors/HAMUR_E2140) | The app's staticwebapp.config.json is not valid JSON |  |
+| [HAMUR_E2141](/errors/HAMUR_E2141) | staticwebapp.config.json is larger than Azure Static Web Apps takes |  |
+| [HAMUR_E2142](/errors/HAMUR_E2142) | The app's web.config has no configuration root |  |
+| [HAMUR_E2143](/errors/HAMUR_E2143) | The Netlify config file is not a JSON object |  |
+| [HAMUR_E2144](/errors/HAMUR_E2144) | gitlabPages.publicDir would overwrite a folder |  |
+| [HAMUR_E2145](/errors/HAMUR_E2145) | A cloudflarePages route entry is too long |  |
+| [HAMUR_E2146](/errors/HAMUR_E2146) | cloudflarePages.routes has more rules than Cloudflare takes |  |
+| [HAMUR_E2147](/errors/HAMUR_E2147) | cloudflarePages.routes would serve paths without the worker |  |
+| [HAMUR_E2148](/errors/HAMUR_E2148) | A route rule has a line break in a header or a target |  |
+| [HAMUR_E2149](/errors/HAMUR_E2149) | A route rule has white space where _headers or _redirects cannot |  |
+| [HAMUR_E2150](/errors/HAMUR_E2150) | A route rule target starts with a wildcard |  |
+| [HAMUR_E2151](/errors/HAMUR_E2151) | HAMUR_ISR_BYPASS_TOKEN is too short |  |
+| [HAMUR_E2152](/errors/HAMUR_E2152) | A Lambda handler is called with an event it does not take |  |
+| [HAMUR_E2153](/errors/HAMUR_E2153) | awsLambda.streaming runs where Lambda has no awslambda global |  |
+| [HAMUR_E2154](/errors/HAMUR_E2154) | WebSocketPair is not defined where cloudflare WebSockets run |  |
+| [HAMUR_E2155](/errors/HAMUR_E2155) | A stateless Worker socket takes no topics |  |
+| [HAMUR_E2156](/errors/HAMUR_E2156) | A WebSocket peer's topics are too large for a Cloudflare socket attachment |  |
+| [HAMUR_E2157](/errors/HAMUR_E2157) | A queue message arrives for a queue no hook takes |  |
+| [HAMUR_E2158](/errors/HAMUR_E2158) | HAMUR_CLUSTER_WORKERS is not a worker count |  |
+| [HAMUR_E2159](/errors/HAMUR_E2159) | A file named by server.https cannot be read |  |
+| [HAMUR_E2160](/errors/HAMUR_E2160) | server.https has a key without a cert, or the cert without a key |  |
+| [HAMUR_E2161](/errors/HAMUR_E2161) | A boolean environment variable is not 1, true, 0 or false |  |
+| [HAMUR_E2162](/errors/HAMUR_E2162) | A WebSocket close reason is too long |  |
+| [HAMUR_E2163](/errors/HAMUR_E2163) | A Vercel Queues region is not a region code |  |
+| [HAMUR_E2164](/errors/HAMUR_E2164) | Vercel Queues has no OIDC token |  |
+| [HAMUR_E2165](/errors/HAMUR_E2165) | ISR revalidation has no VERCEL_URL |  |
+| [HAMUR_E2166](/errors/HAMUR_E2166) | A host resolves to no address or to a private one |  |
+| [HAMUR_E2167](/errors/HAMUR_E2167) | A key of the app's staticwebapp.config.json has the wrong type |  |
+| [HAMUR_E2168](/errors/HAMUR_E2168) | The app's web.config has more than one system.webServer element |  |
+| [HAMUR_E2169](/errors/HAMUR_E2169) | A route rule target has ** right after its host |  |
 | [HAMUR_E2170](/errors/HAMUR_E2170) | A stage of hamur/pipeline is called outside the server's fetch |  |
 | [HAMUR_E2171](/errors/HAMUR_E2171) | pipeline() is given something that is not a stage |  |
 

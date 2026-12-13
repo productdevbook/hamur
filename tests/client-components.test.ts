@@ -93,7 +93,7 @@ describe("client-only components", () => {
     expect(
       String((failed as { message?: string } | undefined)?.message ?? failed) +
         JSON.stringify((failed as { errors?: unknown } | undefined)?.errors ?? []),
-    ).toContain("HAMUR_E1372")
+    ).toContain("HAMUR_E1373")
     expect(
       String((failed as { message?: string } | undefined)?.message ?? failed) +
         JSON.stringify((failed as { errors?: unknown } | undefined)?.errors ?? []),

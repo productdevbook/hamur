@@ -1,6 +1,6 @@
 import { markSettled, settledOf, type Settled } from "./deferred.ts"
 import { DiagnosticError } from "./diagnostic-link.ts"
-import { HAMUR_E1388 } from "./diagnostics/build/HAMUR_E1388.ts"
+import { HAMUR_E1389 } from "./diagnostics/build/HAMUR_E1389.ts"
 
 type Segment = string | number | { entry: number } | { value: number } | { type: string }
 
@@ -86,7 +86,7 @@ export function setTransport(sources: ReadonlyArray<readonly [file: string, tran
     for (const name of Object.keys(entries ?? {})) {
       assertPayloadTypeName(name)
       const entry = entries![name]!
-      if (files.has(name)) throw new DiagnosticError(HAMUR_E1388, { key: name, owner: files.get(name)!, shown: file })
+      if (files.has(name)) throw new DiagnosticError(HAMUR_E1389, { key: name, owner: files.get(name)!, shown: file })
       if (typeof entry?.encode !== "function" || typeof entry.decode !== "function")
         throw new TypeError(`transport "${name}" in ${file} needs encode and decode functions`)
       files.set(name, file)

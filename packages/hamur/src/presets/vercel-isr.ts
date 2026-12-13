@@ -17,7 +17,7 @@ import {
   type RuleKey,
 } from "../shared/route-rules.ts"
 import { isrSeedDir } from "./isr-seeds.ts"
-import { diagnostic } from "../shared/diagnostics/index.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 
 /** The query parameter, and the named group of the route's `src`, that carries the request path to a prerender function. */
 export const ISR_ROUTE_PARAM = "__isr_route"
@@ -32,8 +32,7 @@ export function isrBypassToken(hamur: HamurContext): string | undefined {
   const given = process.env.HAMUR_ISR_BYPASS_TOKEN
   let token: string
   if (given) {
-    if (given.length < 32)
-      throw new Error(`HAMUR_ISR_BYPASS_TOKEN must be at least 32 characters (got ${given.length})`)
+    if (given.length < 32) throw new DiagnosticError("HAMUR_E2151", diagnostic("HAMUR_E2151", { length: given.length }))
     token = given
   } else {
     token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url")

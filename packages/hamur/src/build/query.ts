@@ -192,7 +192,7 @@ export function queryPlugin(
         if (WASM_FORMS.has(name) && extension !== "wasm") throw fail(importer, shown, `?${name} takes .wasm files`)
         const typed = read(importer, namespace, path)?.find((use) => use.type !== "file")
         if (typed)
-          throw new DiagnosticError("HAMUR_E1420", diagnostic("HAMUR_E1420", { name }), {
+          throw new DiagnosticError("HAMUR_E1421", diagnostic("HAMUR_E1421", { name }), {
             at: `${shownPath(rootDir, importer)}:${typed.line}:${typed.column}`,
           })
         if (name === "meta" || name === "placeholder")
@@ -200,8 +200,8 @@ export function queryPlugin(
         if (name === "component") {
           if (!hamur.adapter.svgComponent) {
             throw new DiagnosticError(
-              "HAMUR_E1421",
-              diagnostic("HAMUR_E1421", { adapter: adapterLabelOf(hamur), specifier: JSON.stringify(specifier) }),
+              "HAMUR_E1422",
+              diagnostic("HAMUR_E1422", { adapter: adapterLabelOf(hamur), specifier: JSON.stringify(specifier) }),
               importer ? { at: shownPath(rootDir, importer) } : undefined,
             )
           }
@@ -287,8 +287,8 @@ export function queryGuard(hamur: HamurContext): Bun.BunPlugin {
         const name = query.split("&")[0]!
         if (CLAIMED.has(name)) return undefined
         throw new DiagnosticError(
-          "HAMUR_E1422",
-          diagnostic("HAMUR_E1422", { path: JSON.stringify(path), query, list: UNKNOWN_LIST }),
+          "HAMUR_E1423",
+          diagnostic("HAMUR_E1423", { path: JSON.stringify(path), query, list: UNKNOWN_LIST }),
           importer ? { at: shownPath(hamur.options.rootDir, importer) } : undefined,
         )
       })

@@ -81,7 +81,7 @@ test("the rule table revalidates the version file, the app's own rule for the ke
 test("public/_version.json fails the build", async () => {
   const { root } = await app({ "public/_version.json": "{}\n" })
   await expect(build(await createContext({ rootDir: root }))).rejects.toThrow(
-    "HAMUR_E1380 public/_version.json is the version file Hamur writes; rename it",
+    "HAMUR_E1381 public/_version.json is the version file Hamur writes; rename it",
   )
 }, 60_000)
 

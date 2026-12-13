@@ -146,7 +146,7 @@ test("stack is dropped outside dev and kept when import.meta.dev is true", async
   const source = (await Bun.file(file).text()).replaceAll("(import.meta as { dev?: boolean }).dev", "true")
   const dir = `${(await import("node:os")).tmpdir()}/hamur-serialize-${crypto.randomUUID()}`
   await Bun.write(`${dir}/serialize.ts`, source)
-  for (const name of ["deferred.ts", "diagnostic-link.ts", "diagnostics/row.ts", "diagnostics/build/HAMUR_E1388.ts"])
+  for (const name of ["deferred.ts", "diagnostic-link.ts", "diagnostics/row.ts", "diagnostics/build/HAMUR_E1389.ts"])
     await Bun.write(`${dir}/${name}`, Bun.file(`${import.meta.dir}/${name}`))
   const dev = await import(`${dir}/serialize.ts`)
   expect(dev.parse(dev.stringify(err)).stack).toBe(err.stack)
@@ -423,7 +423,7 @@ test("transport names must match the identifier pattern, a key in two files thro
       ["app/transport.ts", moneyTransport],
       ["layers/base/app/transport.ts", moneyTransport],
     ]),
-  ).toThrow('HAMUR_E1388 transport "Money" is defined in app/transport.ts and layers/base/app/transport.ts')
+  ).toThrow('HAMUR_E1389 transport "Money" is defined in app/transport.ts and layers/base/app/transport.ts')
   setTransport([])
   const wire = { a: ["$P", "Money", { c: 1, a: "EUR" }], again: ["$R", 1] }
   const kept = parse(JSON.stringify(wire), undefined, KEEP_PAYLOAD_TYPES) as { a: ReducedValue; again: unknown }

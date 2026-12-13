@@ -2,6 +2,7 @@ import { basename, isAbsolute, join, relative } from "node:path"
 import { adapterLabel, loadAdapter, loadIslandLibraries } from "../adapter/load.ts"
 import type { Adapter } from "../adapter/types.ts"
 import type { ManifestRoute } from "../app/route-manifest.ts"
+import type { IslandPlugin } from "./islands.ts"
 import { loadConfig, type ConfigFlags } from "../config/load.ts"
 import type { HamurConfig, ResolvedConfig } from "../config/types.ts"
 import {
@@ -136,7 +137,7 @@ export interface Manifest {
   folderConfig?: Record<string, { js: string[]; css: string[] }>
   /** The assets of the pending component covering each route, by route name. */
   pending?: Record<string, { js: string[]; css: string[] }>
-  /** The chunks of the app plugins that run in the browser before the app mounts; every page preloads them with their static imports. Only when a plugin has its own chunk. */
+  /** The chunks of the app plugins that run in the browser before the app mounts; every fully hydrated page preloads them with their static imports, an island page only its island plugins' (`islands.plugins`). Only when a plugin has its own chunk. */
   plugins?: { js: string[]; css: string[] }
   /** The chunk of each shared loader (`x.load.ts`) the browser awaits at hydration, by route name and `layout:<name>` for a layout's; no CSS. */
   loaders?: Record<string, { js: string[]; css: string[] }>
@@ -145,12 +146,14 @@ export interface Manifest {
   /**
    * The islands runtime `#hamur/islands`, and the assets of each island chunk (`islands/Counter`) and directive module (`island-directives/visible`) by key;
    * only when an island page and an island exist. `appLibraries`: the libraries whose islands read the islands' app (`islandAppLibraries`).
+   * `plugins`: each client plugin and the islands that read it (`islandPluginTable`), from which the server chooses an island page's plugins.
    */
   islands?: {
     runtime?: string
     js: string[]
     chunks: Record<string, { js: string[]; css: string[] }>
     appLibraries: string[]
+    plugins?: IslandPlugin[]
   }
   /** The registration script of the service worker, `src/runtime/register-sw.ts`, which every document with scripts loads after its entry; only when the build registers or unregisters a worker. */
   registerSW?: string

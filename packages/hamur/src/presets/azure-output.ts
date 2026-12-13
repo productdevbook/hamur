@@ -7,7 +7,7 @@ import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "../runtime/
 import { hasConstraint, ruleSegments, sortRouteRules } from "../shared/route-rules.ts"
 import { checkPlatformServed, rateLimitInMemory } from "./access-rules.ts"
 import { IMMUTABLE, redirectOf, removedHeaderWarnings, ruleHeaders } from "./vercel-output.ts"
-import { diagnostic } from "../shared/diagnostics/index.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 
 const SWA_FILE = "staticwebapp.config.json"
 const SWA_LIMIT = 20 * 1024
@@ -126,9 +126,13 @@ async function ownConfig(hamur: HamurContext): Promise<Record<string, unknown>> 
     try {
       parsed = JSON.parse(await file.text())
     } catch (error) {
-      throw new Error(`${join(dir, SWA_FILE)} is not valid JSON: ${(error as Error).message}`)
+      throw new DiagnosticError(
+        "HAMUR_E2140",
+        diagnostic("HAMUR_E2140", { file: join(dir, SWA_FILE), reason: (error as Error).message }),
+      )
     }
-    if (!isRecord(parsed)) throw new Error(`${join(dir, SWA_FILE)} must hold a JSON object`)
+    if (!isRecord(parsed))
+      throw new DiagnosticError("HAMUR_E2130", diagnostic("HAMUR_E2130", { file: join(dir, SWA_FILE) }))
     return parsed
   }
   return {}
@@ -137,9 +141,14 @@ async function ownConfig(hamur: HamurContext): Promise<Record<string, unknown>> 
 /** The app's own `staticwebapp.config.json` with Hamur's keys added; every key of the app's file stays, its `routes` come first and its `navigationFallback`, `globalHeaders` entries and `platform.apiRuntime` win. */
 export async function swaConfig(hamur: HamurContext): Promise<{ config: Record<string, unknown>; warnings: string[] }> {
   const own = await ownConfig(hamur)
-  if (own.routes !== undefined && !Array.isArray(own.routes)) throw new Error(`${SWA_FILE} routes must be an array`)
+  if (own.routes !== undefined && !Array.isArray(own.routes))
+    throw new DiagnosticError(
+      "HAMUR_E2167",
+      diagnostic("HAMUR_E2167", { file: SWA_FILE, key: "routes", kind: "an array" }),
+    )
   for (const key of ["globalHeaders", "platform", "navigationFallback"])
-    if (own[key] !== undefined && !isRecord(own[key])) throw new Error(`${SWA_FILE} ${key} must be an object`)
+    if (own[key] !== undefined && !isRecord(own[key]))
+      throw new DiagnosticError("HAMUR_E2167", diagnostic("HAMUR_E2167", { file: SWA_FILE, key, kind: "an object" }))
   const { routes, warnings } = routeEntries(hamur)
   if (own.navigationFallback !== undefined)
     warnings.push(
@@ -176,9 +185,7 @@ export async function finalizeAzureSwa(hamur: HamurContext): Promise<void> {
   const text = `${JSON.stringify(config, null, 2)}\n`
   const size = new TextEncoder().encode(text).length
   if (size > SWA_LIMIT)
-    throw new Error(
-      `${SWA_FILE} is ${size} bytes; Azure Static Web Apps allows at most ${SWA_LIMIT} (20 KB); drop route rules or routes of the app's own file`,
-    )
+    throw new DiagnosticError("HAMUR_E2141", diagnostic("HAMUR_E2141", { file: SWA_FILE, size, limit: SWA_LIMIT }))
   const dir = join(hamur.options.outputDir, "public")
   await mkdir(dir, { recursive: true })
   await Bun.write(join(dir, SWA_FILE), text)

@@ -101,11 +101,11 @@ export function checkServiceWorkerRegistered(hamur: HamurContext): void {
 export function checkServiceWorkerConflict(hamur: HamurContext): void {
   const { srcDir, serviceWorker } = hamur.options
   const app = serviceWorkerEntry(srcDir) !== undefined
-  if (app && serviceWorker.generate !== false) throw new DiagnosticError("HAMUR_E1381", diagnostic("HAMUR_E1381", {}))
+  if (app && serviceWorker.generate !== false) throw new DiagnosticError("HAMUR_E1382", diagnostic("HAMUR_E1382", {}))
   if ((app || serviceWorker.generate !== false) && findPublicFile(hamur.options, SERVICE_WORKER_FILE) !== undefined)
     throw new DiagnosticError(
-      "HAMUR_E1382",
-      diagnostic("HAMUR_E1382", { other: app ? "app/sw.ts" : "serviceWorker.generate" }),
+      "HAMUR_E1383",
+      diagnostic("HAMUR_E1383", { other: app ? "app/sw.ts" : "serviceWorker.generate" }),
     )
 }
 
@@ -128,8 +128,8 @@ function refusedImport(hamur: HamurContext, specifier: string, importer: string)
 export function checkServiceWorkerImport(hamur: HamurContext, specifier: string, importer: string): void {
   if (!refusedImport(hamur, specifier, importer)) return
   throw new DiagnosticError(
-    "HAMUR_E1383",
-    diagnostic("HAMUR_E1383", { importer: shownPath(hamur.options.rootDir, importer), specifier }),
+    "HAMUR_E1384",
+    diagnostic("HAMUR_E1384", { importer: shownPath(hamur.options.rootDir, importer), specifier }),
   )
 }
 
@@ -151,8 +151,8 @@ export function serviceWorkerGuard(hamur: HamurContext): Bun.BunPlugin {
         for (const { path: specifier, kind } of imports) {
           if (kind === "dynamic-import")
             throw new DiagnosticError(
-              "HAMUR_E1384",
-              diagnostic("HAMUR_E1384", { file: shownPath(hamur.options.rootDir, path), specifier }),
+              "HAMUR_E1385",
+              diagnostic("HAMUR_E1385", { file: shownPath(hamur.options.rootDir, path), specifier }),
               { at: "app/sw.ts" },
             )
           if (STATIC_KINDS.has(kind)) checkServiceWorkerImport(hamur, specifier, path)

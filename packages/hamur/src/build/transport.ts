@@ -38,7 +38,7 @@ export async function transportFiles(hamur: HamurContext): Promise<TransportFile
   for (const { shown, keys } of files) {
     for (const key of keys) {
       const owner = owners.get(key)
-      if (owner) throw new DiagnosticError("HAMUR_E1388", diagnostic("HAMUR_E1388", { key, owner, shown }))
+      if (owner) throw new DiagnosticError("HAMUR_E1389", diagnostic("HAMUR_E1389", { key, owner, shown }))
       owners.set(key, shown)
     }
   }

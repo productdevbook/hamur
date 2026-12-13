@@ -230,7 +230,7 @@ export function createVfs(options: VfsOptions): Vfs {
 
   function assertId(id: string): void {
     if (!id.startsWith(PREFIX) || id.length === PREFIX.length) {
-      throw new DiagnosticError("HAMUR_E1442", diagnostic("HAMUR_E1442", { prefix: PREFIX, id }))
+      throw new DiagnosticError("HAMUR_E1443", diagnostic("HAMUR_E1443", { prefix: PREFIX, id }))
     }
     if (
       id
@@ -238,7 +238,7 @@ export function createVfs(options: VfsOptions): Vfs {
         .split("/")
         .some((segment) => segment === "" || segment === "." || segment === "..")
     )
-      throw new DiagnosticError("HAMUR_E1443", diagnostic("HAMUR_E1443", { id }))
+      throw new DiagnosticError("HAMUR_E1444", diagnostic("HAMUR_E1444", { id }))
   }
 
   const vfs: Vfs = {

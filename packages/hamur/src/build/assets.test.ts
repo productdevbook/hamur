@@ -281,17 +281,17 @@ test("two importers giving one file different types fail the build", async () =>
   apps.push(app)
   const hamur = await createContext({ rootDir: app.root })
   await expect(buildClient(hamur)).rejects.toThrow(
-    `HAMUR_E1423 app/a.svg is imported with type "text" and type "file"; Bun 1.4.4 loads a file once per build`,
+    `HAMUR_E1424 app/a.svg is imported with type "text" and type "file"; Bun 1.4.4 loads a file once per build`,
   )
 })
 
 test.each([
-  ["scss", `HAMUR_E1425 Sass needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules`],
-  ["sass", `HAMUR_E1425 Sass needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules`],
-  ["less", `HAMUR_E1425 Less needs the @hamur/css module: install @hamur/css and less and add "@hamur/css" to modules`],
+  ["scss", `HAMUR_E1426 Sass needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules`],
+  ["sass", `HAMUR_E1426 Sass needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules`],
+  ["less", `HAMUR_E1426 Less needs the @hamur/css module: install @hamur/css and less and add "@hamur/css" to modules`],
   [
     "styl",
-    `HAMUR_E1425 Stylus needs the @hamur/css module: install @hamur/css and stylus and add "@hamur/css" to modules`,
+    `HAMUR_E1426 Stylus needs the @hamur/css module: install @hamur/css and stylus and add "@hamur/css" to modules`,
   ],
 ] as const)(
   "an uncompiled .%s import fails the client and server builds and emits no file",
@@ -341,7 +341,7 @@ test("a file imported with type text and as a URL fails the build naming both ty
   apps.push(app)
   const hamur = await createContext({ rootDir: app.root })
   await expect(buildClient(hamur)).rejects.toThrow(
-    `HAMUR_E1423 app/a.svg is imported with type "text" and type "file"; Bun 1.4.4 loads a file once per build`,
+    `HAMUR_E1424 app/a.svg is imported with type "text" and type "file"; Bun 1.4.4 loads a file once per build`,
   )
 })
 
@@ -411,7 +411,7 @@ test("?meta of a 300x200 PNG is { src, width, height, format } in the client and
 test.each([
   [
     `import a from "../hero.png?size";`,
-    `app/pages/index.ts: HAMUR_E1422 "../hero.png?size": unknown query ?size (?raw, ?url, ?inline, ?worker, ?sharedworker; ?meta, ?placeholder, ?component for images; ?init, ?module for .wasm)`,
+    `app/pages/index.ts: HAMUR_E1423 "../hero.png?size": unknown query ?size (?raw, ?url, ?inline, ?worker, ?sharedworker; ?meta, ?placeholder, ?component for images; ?init, ?module for .wasm)`,
   ],
   [
     `import a from "../hero.png?meta&placeholder";`,
@@ -419,13 +419,13 @@ test.each([
   ],
   [
     `import a from "../hero.png?meta" with { type: "text" };`,
-    `app/pages/index.ts:1:1: HAMUR_E1420 use either ?meta or with { type }, not both`,
+    `app/pages/index.ts:1:1: HAMUR_E1421 use either ?meta or with { type }, not both`,
   ],
   [
     `import a from "../doc.pdf?meta";`,
     `app/pages/index.ts: "../doc.pdf?meta": ?meta takes PNG, JPEG, GIF, WebP, AVIF or SVG files`,
   ],
-  [`import a from "../bad.png?meta";`, `app/bad.png: HAMUR_E1454 not a PNG file (no IHDR chunk)`],
+  [`import a from "../bad.png?meta";`, `app/bad.png: HAMUR_E1455 not a PNG file (no IHDR chunk)`],
 ])("a bad ?meta import fails the build with the importer and the file named: %s", async (statement, message) => {
   const hamur = await metaApp({ "app/pages/index.ts": `${statement}\nexport default () => String(a);` })
   await expect(buildClient(hamur)).rejects.toThrow(message)
@@ -474,7 +474,7 @@ test.each([
     `import a from "../doc.pdf?placeholder";`,
     `app/pages/index.ts: "../doc.pdf?placeholder": ?placeholder takes PNG, JPEG, WebP or GIF files`,
   ],
-  [`import a from "../bad.png?placeholder";`, `app/bad.png: HAMUR_E1424 Bun.Image could not decode the file`],
+  [`import a from "../bad.png?placeholder";`, `app/bad.png: HAMUR_E1425 Bun.Image could not decode the file`],
 ])("a bad ?placeholder import fails the build with the file named: %s", async (statement, message) => {
   const hamur = await metaApp({ "app/pages/index.ts": `${statement}\nexport default () => String(a);` })
   await Bun.write(join(hamur.options.rootDir, "app/hero.avif"), new Uint8Array(40))
@@ -519,7 +519,7 @@ test("?component of an SVG loads the module the adapter's svgComponent gives for
 test.each([
   [
     `import a from "../logo.svg?component";`,
-    `app/pages/index.ts: HAMUR_E1421 @hamur/adapter-fake has no svgComponent; import "../logo.svg" for its URL`,
+    `app/pages/index.ts: HAMUR_E1422 @hamur/adapter-fake has no svgComponent; import "../logo.svg" for its URL`,
   ],
   [
     `import a from "../hero.png?component";`,
@@ -527,7 +527,7 @@ test.each([
   ],
   [
     `import a from "../logo.svg?component" with { type: "text" };`,
-    `app/pages/index.ts:1:1: HAMUR_E1420 use either ?component or with { type }, not both`,
+    `app/pages/index.ts:1:1: HAMUR_E1421 use either ?component or with { type }, not both`,
   ],
 ])("a bad ?component import fails the build with the importer named: %s", async (statement, message) => {
   const hamur = await metaApp({
@@ -602,7 +602,7 @@ test("model.glb without assetsInclude fails both builds with the has no loader m
   })
   apps.push(app)
   const hamur = await createContext({ rootDir: app.root })
-  const message = `app/pages/index.ts: HAMUR_E1426 "../model.glb" has no loader; add "glb" to build.assetsInclude for its URL, or import it with ?raw or ?url`
+  const message = `app/pages/index.ts: HAMUR_E1427 "../model.glb" has no loader; add "glb" to build.assetsInclude for its URL, or import it with ?raw or ?url`
   await expect(buildClient(hamur)).rejects.toThrow(message)
   await expect(buildServer(hamur)).rejects.toThrow(message)
 })
@@ -657,7 +657,7 @@ test("loaderGuard passes the files of the app adapter and of every island adapte
 })
 
 const sqliteError = (file: string, line: number) =>
-  `${file}:${line}:1: HAMUR_E1427 "../my.db" cannot be imported with { type: "sqlite" } in code the client bundle reaches; the "sqlite" loader needs target "bun", so open the database in server code`
+  `${file}:${line}:1: HAMUR_E1428 "../my.db" cannot be imported with { type: "sqlite" } in code the client bundle reaches; the "sqlite" loader needs target "bun", so open the database in server code`
 
 async function sqliteApp(framework: string, files: Record<string, string>, transforms: TransformOptions[] = []) {
   const app = await createApp(

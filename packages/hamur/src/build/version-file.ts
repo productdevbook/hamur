@@ -12,7 +12,7 @@ export const VERSION_FILE = "_version.json"
 /** A `public/_version.json` of the app would be overwritten by the one Hamur writes. */
 export function checkVersionFile(hamur: HamurContext): void {
   if (findPublicFile(hamur.options, VERSION_FILE) !== undefined)
-    throw new DiagnosticError("HAMUR_E1380", diagnostic("HAMUR_E1380", {}))
+    throw new DiagnosticError("HAMUR_E1381", diagnostic("HAMUR_E1381", {}))
 }
 
 const TIMES_FILE = "version-times.json"

@@ -124,10 +124,10 @@ export function readInsights(text: string, file: string): RouteInsight[] {
   try {
     parsed = JSON.parse(text)
   } catch {
-    throw new DiagnosticError("HAMUR_E1436", diagnostic("HAMUR_E1436", { file }))
+    throw new DiagnosticError("HAMUR_E1437", diagnostic("HAMUR_E1437", { file }))
   }
   const list = Array.isArray(parsed) ? parsed : (parsed as { reports?: unknown } | null)?.reports
-  if (!Array.isArray(list)) throw new DiagnosticError("HAMUR_E1437", diagnostic("HAMUR_E1437", { file }))
+  if (!Array.isArray(list)) throw new DiagnosticError("HAMUR_E1438", diagnostic("HAMUR_E1438", { file }))
   const routes = new Map<string, { loads: number; chunks: Map<string, number> }>()
   for (const report of list as Array<Record<string, unknown> | null>) {
     if (report?.type !== "chunks" || typeof report.route !== "string" || !Array.isArray(report.chunks)) continue

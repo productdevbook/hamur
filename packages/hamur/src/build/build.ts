@@ -260,8 +260,8 @@ async function checkLinksPass(hamur: HamurContext, preset: Preset, debug: boolea
   log.warn(diagnostic("HAMUR_W1201", formatLinkFindings(findings)))
   if (hamur.options.prerender.failOnError)
     throw new DiagnosticError(
-      "HAMUR_E1435",
-      diagnostic("HAMUR_E1435", { count: findings.length, plural: findings.length === 1 ? "" : "s" }),
+      "HAMUR_E1436",
+      diagnostic("HAMUR_E1436", { count: findings.length, plural: findings.length === 1 ? "" : "s" }),
     )
 }
 

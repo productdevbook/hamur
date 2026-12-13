@@ -3,8 +3,11 @@ import type { Manifest } from "../../build/context.ts"
 import { type LazyRoute, ROOT_NOT_FOUND_ID } from "../../app/routes.ts"
 import { chunkClosure } from "../chunk-closure.ts"
 import { chunkPrefix } from "../../shared/app-id.ts"
-import { ISLAND_APP_CHUNK, LIBRARY_CHUNKS } from "../../app/island.ts"
+import { ISLAND_APP_CHUNK, LIBRARY_CHUNKS, renderedIslands } from "../../app/island.ts"
+import { renderedServerIslands } from "../../app/server-island.ts"
+import type { AppContext } from "../../app/app.ts"
 import { importMapText } from "../document.ts"
+import { pluginsRan, type RanPlugin } from "../../app/plugin.ts"
 
 /** `lost`: the URL matches no page, so the not-found component in the `Outlet` of the chain's last route, or the root one, shows too. `slots`: what the slots render. */
 export function routeAssets(
@@ -43,22 +46,101 @@ export function routeAssets(
   }
 }
 
+/** What an island page's render showed the server, from which it chooses the page's island plugins. */
+export interface IslandPageRender {
+  /** The chunk keys of the islands it rendered (`renderedIslands`), the `on="only"` and lazy ones included. */
+  keys: readonly string[]
+  /** The library of each `on="only"` island. */
+  only: readonly string[]
+  /** An island's own render resolved a `Link`. */
+  linked: boolean
+  /** The page holds a server island, whose answer brings islands the page cannot know. */
+  serverIslands: boolean
+  /** The plugins the server ran on the page's app (`pluginsRan`), whose `dependsOn` adds the plugins they name. */
+  ran?: readonly RanPlugin[]
+}
+
+/** What the island page `app` rendered, for `islandPluginsOf`; `undefined` on any other page. */
+export function islandPageRender(app: AppContext): IslandPageRender | undefined {
+  const islands = renderedIslands(app)
+  if (!islands) return undefined
+  return {
+    keys: islands.keys,
+    only: islands.only,
+    linked: islands.linked,
+    serverIslands: renderedServerIslands(app).length > 0,
+    ran: pluginsRan(app),
+  }
+}
+
 /**
- * The islands runtime, the app's client plugins it runs, and the chunks an island page rendered, by chunk key; the JS of a
- * `lazy` key waits for its directive, and the islands' app (`island-app`) is preloaded only beside an island that starts at load
- * whose library reads it (`islands.appLibraries`).
+ * The page's island plugins, by `file` in `#hamur/plugins` order: each client plugin registered without `islands`; each whose
+ * `keys` holds an island the page rendered; each with `links` when an island rendered a `Link`, or the page holds an `on="only"`
+ * island of a library that reads the islands' app; each with `keys` or `links` when the page holds a server island; and each a
+ * listed plugin the server ran names in `dependsOn`.
+ */
+export function islandPluginsOf(islands: NonNullable<Manifest["islands"]>, page: IslandPageRender): string[] {
+  const table = islands.plugins ?? []
+  if (!table.length) return []
+  const unseen = page.only.some((library) => islands.appLibraries.includes(library))
+  const listed = new Set(
+    table
+      .filter(
+        ({ keys, links }) =>
+          !keys ||
+          keys.some((key) => page.keys.includes(key)) ||
+          (links && (page.linked || unseen)) ||
+          (page.serverIslands && (keys.length > 0 || links)),
+      )
+      .map(({ file }) => file),
+  )
+  const known = new Set(table.map(({ file }) => file))
+  const ran = page.ran ?? []
+  for (let added = true; added;) {
+    added = false
+    for (const plugin of ran) {
+      if (plugin.file === undefined || !listed.has(plugin.file)) continue
+      for (const other of ran)
+        if (
+          other.file !== undefined &&
+          !listed.has(other.file) &&
+          known.has(other.file) &&
+          plugin.dependsOn.includes(other.name)
+        ) {
+          listed.add(other.file)
+          added = true
+        }
+    }
+  }
+  return table.filter(({ file }) => listed.has(file)).map(({ file }) => file)
+}
+
+/** The `app.modulePayload` keys of the island plugins `plugins` names, which an island page's payload carries beside `authz`. */
+export function islandPayloadKeys(islands: NonNullable<Manifest["islands"]>, plugins: readonly string[]): string[] {
+  return [
+    ...new Set((islands.plugins ?? []).filter(({ file }) => plugins.includes(file)).flatMap(({ payload }) => payload)),
+  ]
+}
+
+/**
+ * The islands runtime, the chunks of the page's island plugins (`plugins`), and the chunks an island page rendered, by chunk
+ * key; the JS of a `lazy` key waits for its directive, and the islands' app (`island-app`) is preloaded when the page lists an
+ * island plugin, or beside an island that starts at load whose library reads it (`islands.appLibraries`).
  */
 export function islandAssets(
   manifest: Manifest,
   islands: NonNullable<Manifest["islands"]>,
   keys: string[],
   lazy: string[],
+  plugins: readonly string[] = [],
 ) {
   const chunks = keys.flatMap((key) => islands.chunks[key] ?? [])
   const eagerKeys = keys.filter((key) => !lazy.includes(key))
-  const readsApp = eagerKeys.some(
-    (key) => key.startsWith(LIBRARY_CHUNKS) && islands.appLibraries.includes(key.slice(LIBRARY_CHUNKS.length)),
-  )
+  const readsApp =
+    plugins.length > 0 ||
+    eagerKeys.some(
+      (key) => key.startsWith(LIBRARY_CHUNKS) && islands.appLibraries.includes(key.slice(LIBRARY_CHUNKS.length)),
+    )
   const eager = [...eagerKeys, ...(readsApp ? [ISLAND_APP_CHUNK] : [])].flatMap((key) => islands.chunks[key] ?? [])
   const { runtime = "" } = islands
   return {
@@ -66,7 +148,7 @@ export function islandAssets(
     js: chunkClosure(manifest, [
       runtime,
       ...islands.js,
-      ...(manifest.plugins?.js ?? []),
+      ...(islands.plugins ?? []).filter(({ file }) => plugins.includes(file)).flatMap(({ js }) => js),
       ...eager.flatMap((chunk) => chunk.js),
     ]).filter((url) => url !== runtime),
     css: chunks.flatMap((chunk) => chunk.css),
@@ -106,7 +188,7 @@ export function foreignIslandAssets(
 
 const FOREIGN_RUNTIME = "islands-runtime"
 
-/** An island page's `modules`: `authz` and the keys the client plugins read, the rest of the module data staying on the server. */
+/** An island page's `modules`: `authz` and the keys its island plugins read, the rest of the module data staying on the server. */
 export function islandModules(
   modulePayload: Record<string, unknown> | undefined,
   keys: readonly string[],

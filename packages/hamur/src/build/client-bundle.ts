@@ -20,8 +20,8 @@ export function bundlesOnce(hamur: HamurContext): boolean {
 
 export function islandsBundleError(hamur: HamurContext): DiagnosticError {
   return new DiagnosticError(
-    "HAMUR_E1439",
-    diagnostic("HAMUR_E1439", { mode: JSON.stringify(hamur.options.build.clientBundle) }),
+    "HAMUR_E1440",
+    diagnostic("HAMUR_E1440", { mode: JSON.stringify(hamur.options.build.clientBundle) }),
   )
 }
 
@@ -44,8 +44,8 @@ export async function checkBundleWorkers(
   if (file === undefined) return
   const shown = shownPath(hamur.options.rootDir, fromRealPath([hamur.options.rootDir])(file))
   throw new DiagnosticError(
-    "HAMUR_E1438",
-    diagnostic("HAMUR_E1438", { mode: JSON.stringify(hamur.options.build.clientBundle), shown }),
+    "HAMUR_E1439",
+    diagnostic("HAMUR_E1439", { mode: JSON.stringify(hamur.options.build.clientBundle), shown }),
   )
 }
 
@@ -166,8 +166,8 @@ export async function inlineDocuments(hamur: HamurContext): Promise<void> {
       )
       .sort()
     throw new DiagnosticError(
-      "HAMUR_E1473",
-      diagnostic("HAMUR_E1473", { dir: hamur.options.app.buildAssetsDir, files: shown.join(", ") }),
+      "HAMUR_E1474",
+      diagnostic("HAMUR_E1474", { dir: hamur.options.app.buildAssetsDir, files: shown.join(", ") }),
     )
   }
   await rm(outdir, { recursive: true, force: true })

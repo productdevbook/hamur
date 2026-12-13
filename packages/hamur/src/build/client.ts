@@ -46,6 +46,7 @@ import {
   foreignIslands,
   islandAppLibraries,
   islandChunkEntries,
+  islandPluginTable,
   islandServerDir,
 } from "./islands.ts"
 import { registrationEntries } from "./service-worker.ts"
@@ -268,7 +269,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       ? plugin
       : chainPlugin(checks, plugin, { target: "client", dev: options.dev, rootDir: options.rootDir })
   config.plugins = [...(config.plugins ?? []).map(checked), preprocessorGuard(), loaderGuard(hamur), queryGuard(hamur)]
-  if (config.modulePreload !== false) throw new DiagnosticError("HAMUR_E1441", diagnostic("HAMUR_E1441", {}))
+  if (config.modulePreload !== false) throw new DiagnosticError("HAMUR_E1442", diagnostic("HAMUR_E1442", {}))
   const output = await runBuild(
     once ? config : { ...config, minify: withoutIdentifiers(config.minify) },
     "client",
@@ -325,8 +326,8 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const cssError = entryCssError(output.metafile!, options.rootDir)
   if (cssError)
     throw new DiagnosticError(
-      "HAMUR_E1440",
-      diagnostic("HAMUR_E1440", { dependency: cssError.dependency, importer: cssError.importer }),
+      "HAMUR_E1441",
+      diagnostic("HAMUR_E1441", { dependency: cssError.dependency, importer: cssError.importer }),
     )
   await dropEntryCss(output.metafile!, config.outdir!)
   const render = options.dev ? undefined : renderImportsOf(hamur, output.metafile!)
@@ -366,6 +367,10 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       : {}),
   })
   if (held.size) warnStreamedIslands(hamur, held)
+  if (manifest.islands) {
+    const table = islandPluginTable(hamur, metafile, publicPath(hamur))
+    if (table.length) manifest.islands.plugins = table
+  }
   const graphURL = await writeChunkGraph(hamur, graph, cssKeys(manifest), config.outdir!, metafile)
   hamur.chunkURLs = withGraph(urls, options.appId, graphURL)
   hamur.entryImports = entryImports(metafile, urls, publicPath(hamur))

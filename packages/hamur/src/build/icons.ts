@@ -47,7 +47,7 @@ export function scanIcons(hamur: HamurContext): IconFile[] {
     return []
   }
   if (names.includes("favicon.ico") && findPublicFile(hamur.options, "favicon.ico") !== undefined)
-    throw new DiagnosticError("HAMUR_E1378", diagnostic("HAMUR_E1378", {}))
+    throw new DiagnosticError("HAMUR_E1379", diagnostic("HAMUR_E1379", {}))
   const order = (name: string) => {
     const [, base, digits] = ICON_FILE.exec(name)! as unknown as [string, keyof typeof RANK, string]
     return [RANK[base], digits === "" ? -1 : Number(digits)] as const

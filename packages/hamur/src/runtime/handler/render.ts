@@ -148,6 +148,9 @@ import {
   islandAssets,
   islandChunkTable,
   islandModules,
+  islandPageRender,
+  islandPayloadKeys,
+  islandPluginsOf,
   islandRoute,
   registrationOf,
   routeAssets,
@@ -222,7 +225,6 @@ export interface PageRenderContext {
   rootNotFound: (() => Promise<LayoutModule>) | undefined
   keepalive: KeepAliveOption | undefined
   islandDirectives: readonly string[]
-  islandPayload: readonly string[]
   spaLoader: { html: string; location: "body" | "within" } | undefined
   env: Record<string, unknown> | undefined
   runtime: RuntimeInfo
@@ -491,7 +493,6 @@ export async function pageResponse(
     adapterName,
     adapter,
     islandDirectives,
-    islandPayload,
     checkPayloadSecrets,
     checkSecrets,
     serverTiming,
@@ -808,6 +809,7 @@ export async function pageResponse(
     if (meta.layout !== metaLayout) payload.layout = meta.layout
     let result: RenderResult = { body: "" }
     let renderedTree: RenderTree | undefined
+    let islandPlugins: string[] | undefined
     const restorable = typeof formPost?.values === "object" && formPost.values !== null ? formPost.values : undefined
     const bare = !scripts || meta.scripts === false
     // An island page's runtime script, stylesheets and payload depend on the islands its whole render wrote.
@@ -1022,10 +1024,13 @@ export async function pageResponse(
           if ("error" in entry) asyncData[key] = { error: maskedValue(entry.error) }
         if (Object.keys(asyncData).length) data.$async = asyncData
         if (app.asyncData.hasDeferred()) data.$deferred = true
+        const rendered = islandPage && manifest.islands ? islandPageRender(app) : undefined
+        if (rendered) islandPlugins = islandPluginsOf(manifest.islands!, rendered)
         await app.hooks.callHook("app:rendered", {
           ...(typeof result.body === "string" ? { html: result.body } : {}),
           payload,
           route,
+          ...(islandPlugins ? { islandPlugins } : {}),
         })
       } catch (error) {
         if (typeof result.body !== "string") void result.body.cancel(error).catch(() => {})
@@ -1044,7 +1049,7 @@ export async function pageResponse(
     const usedServerIslands = app ? renderedServerIslands(app) : []
     const shipped =
       islands && (islands.keys.length > 0 || usedServerIslands.length > 0) && manifest.islands
-        ? islandAssets(manifest, manifest.islands, islands.keys, islands.lazy)
+        ? islandAssets(manifest, manifest.islands, islands.keys, islands.lazy, islandPlugins)
         : undefined
     const islandChunks =
       shipped && islands && manifest.islands ? islandChunkTable(manifest.islands, islands.keys, appId) : undefined
@@ -1146,7 +1151,11 @@ export async function pageResponse(
                   config: payload.config,
                   islands: true,
                   ...(islandChunks ? { islandChunks } : {}),
-                  ...islandModules(app?.modulePayload, islandPayload),
+                  ...(islandPlugins?.length ? { plugins: islandPlugins } : {}),
+                  ...islandModules(
+                    app?.modulePayload,
+                    islandPlugins && manifest.islands ? islandPayloadKeys(manifest.islands, islandPlugins) : [],
+                  ),
                   ...baseField,
                   ...originField(),
                 },

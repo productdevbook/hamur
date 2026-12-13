@@ -8,8 +8,8 @@ export function sourceDateEpoch(env: Record<string, string | undefined>): number
   if (value === undefined || value === "") return undefined
   if (!/^\d+$/.test(value) || Number(value) > MAX_EPOCH)
     throw new DiagnosticError(
-      "HAMUR_E1385",
-      diagnostic("HAMUR_E1385", { max: MAX_EPOCH, value: JSON.stringify(value) }),
+      "HAMUR_E1386",
+      diagnostic("HAMUR_E1386", { max: MAX_EPOCH, value: JSON.stringify(value) }),
     )
   return Number(value)
 }

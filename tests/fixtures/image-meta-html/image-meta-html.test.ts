@@ -142,6 +142,6 @@ test("readImageMeta reads a file of public/", async () => {
   const bytes = new Uint8Array(await Bun.file(join(fixture.root, "public/rotated.jpg")).arrayBuffer())
   expect(readImageMeta(bytes, "jpg", "public/rotated.jpg")).toEqual({ width: 20, height: 80, format: "jpeg" })
   expect(() => readImageMeta(bytes, "png", "public/rotated.jpg")).toThrow(
-    "public/rotated.jpg: HAMUR_E1454 not a PNG file (no IHDR chunk)",
+    "public/rotated.jpg: HAMUR_E1455 not a PNG file (no IHDR chunk)",
   )
 })

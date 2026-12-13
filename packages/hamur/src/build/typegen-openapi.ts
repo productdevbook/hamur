@@ -90,9 +90,9 @@ export function parseOpenApiFlag(text: string): { name: string; entry: OpenApiSo
   const equals = text.indexOf("=")
   const at = text.lastIndexOf("@")
   if (equals < 1 || at < equals + 2 || at === text.length - 1)
-    throw new DiagnosticError("HAMUR_E1463", diagnostic("HAMUR_E1463", { text: q(text) }))
+    throw new DiagnosticError("HAMUR_E1464", diagnostic("HAMUR_E1464", { text: q(text) }))
   const name = text.slice(0, equals)
-  if (!OPENAPI_NAME.test(name)) throw new DiagnosticError("HAMUR_E1464", diagnostic("HAMUR_E1464", { name: q(name) }))
+  if (!OPENAPI_NAME.test(name)) throw new DiagnosticError("HAMUR_E1465", diagnostic("HAMUR_E1465", { name: q(name) }))
   return { name, entry: { source: text.slice(equals + 1, at), baseURL: text.slice(at + 1) } }
 }
 
@@ -105,8 +105,8 @@ function parseDocument(name: string, text: string, yaml: boolean, shown: string)
     return yaml ? Bun.YAML.parse(text) : JSON.parse(text)
   } catch (error) {
     throw new DiagnosticError(
-      "HAMUR_E1465",
-      diagnostic("HAMUR_E1465", {
+      "HAMUR_E1466",
+      diagnostic("HAMUR_E1466", {
         name,
         shown,
         format: yaml ? "YAML" : "JSON",
@@ -127,12 +127,12 @@ export async function fetchOpenApi(
     signal: AbortSignal.timeout(30_000),
   }).catch((error) => {
     throw new DiagnosticError(
-      "HAMUR_E1466",
-      diagnostic("HAMUR_E1466", { name, source, message: error instanceof Error ? error.message : String(error) }),
+      "HAMUR_E1467",
+      diagnostic("HAMUR_E1467", { name, source, message: error instanceof Error ? error.message : String(error) }),
     )
   })
   if (!response.ok)
-    throw new DiagnosticError("HAMUR_E1467", diagnostic("HAMUR_E1467", { name, source, status: response.status }))
+    throw new DiagnosticError("HAMUR_E1468", diagnostic("HAMUR_E1468", { name, source, status: response.status }))
   const yaml = /yaml|yml/i.test(response.headers.get("content-type") ?? "") || /\.ya?ml(\?|#|$)/i.test(source)
   return parseDocument(name, await response.text(), yaml, source)
 }
@@ -161,7 +161,7 @@ export async function readOpenApiDocuments(options: {
       .text()
       .catch(() => undefined)
     if (text === undefined)
-      throw new DiagnosticError("HAMUR_E1468", diagnostic("HAMUR_E1468", { name, source: entry.source }))
+      throw new DiagnosticError("HAMUR_E1469", diagnostic("HAMUR_E1469", { name, source: entry.source }))
     documents.push([name, parseDocument(name, text, /\.ya?ml$/i.test(file), entry.source), entry])
   }
   return documents
@@ -315,14 +315,14 @@ class Converter {
 function checkVersion(name: string, document: Json): void {
   const version = document.openapi ?? document.swagger
   if (typeof version !== "string" || !VERSION.test(version))
-    throw new DiagnosticError("HAMUR_E1469", diagnostic("HAMUR_E1469", { name, version: q(String(version)) }))
+    throw new DiagnosticError("HAMUR_E1470", diagnostic("HAMUR_E1470", { name, version: q(String(version)) }))
 }
 
 function checkRefs(name: string, node: unknown, pointer: string): void {
   if (Array.isArray(node)) return node.forEach((item, index) => checkRefs(name, item, `${pointer}/${index}`))
   if (!isObject(node)) return
   if (typeof node.$ref === "string" && !node.$ref.startsWith("#"))
-    throw new DiagnosticError("HAMUR_E1470", diagnostic("HAMUR_E1470", { name, ref: q(node.$ref), pointer }))
+    throw new DiagnosticError("HAMUR_E1471", diagnostic("HAMUR_E1471", { name, ref: q(node.$ref), pointer }))
   for (const [field, value] of Object.entries(node)) checkRefs(name, value, `${pointer}/${escapePointer(field)}`)
 }
 
@@ -353,7 +353,7 @@ export function openApiTypes(
   baseURL: string,
   warn: (message: string) => void = warnOpenApi,
 ): string {
-  if (!isObject(input)) throw new DiagnosticError("HAMUR_E1471", diagnostic("HAMUR_E1471", { name }))
+  if (!isObject(input)) throw new DiagnosticError("HAMUR_E1472", diagnostic("HAMUR_E1472", { name }))
   checkVersion(name, input)
   checkRefs(name, input, "#")
   const converter = new Converter(name, input, warn)

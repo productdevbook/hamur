@@ -267,8 +267,8 @@ test("the overlay links the code's page above the message, which it shows withou
 test("a message with a source frame loses its link from the heading and keeps the frame", () => {
   const frame = '1 | import x from "./x.ts"\n  |          ^'
   const html = overlayMarkup({
-    message: `app/a.ts:1:10: HAMUR_E1370 not allowed; see https://server.hamur.dev/errors/HAMUR_E1370\n${frame}`,
-    code: "HAMUR_E1370",
+    message: `app/a.ts:1:10: HAMUR_E1371 not allowed; see https://server.hamur.dev/errors/HAMUR_E1371\n${frame}`,
+    code: "HAMUR_E1371",
   })
   expect(html).not.toContain("; see")
   expect(html).toContain("app/a.ts:1:10: not allowed\n1 | import x")

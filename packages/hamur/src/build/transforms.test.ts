@@ -51,7 +51,7 @@ test("an adapter step's version that is not a function fails with the adapter's 
       "@hamur/adapter-angular",
     )
   expect(() => step(1)).toThrow(
-    'HAMUR_E1395 @hamur/adapter-angular transforms(): "hamur-angular-compile" version must be a function (got number)',
+    'HAMUR_E1396 @hamur/adapter-angular transforms(): "hamur-angular-compile" version must be a function (got number)',
   )
   expect(() => step("v1")).toThrow('"hamur-angular-compile" version must be a function (got string)')
   expect(() => step(() => 1)).not.toThrow()

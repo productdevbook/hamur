@@ -78,8 +78,8 @@ function userStep({ name, filter = {}, version, transform }: TransformOptions, i
         return await transform(code, { id: module, loader, target, dev })
       } catch (error) {
         throw new DiagnosticError(
-          "HAMUR_E1394",
-          diagnostic("HAMUR_E1394", {
+          "HAMUR_E1395",
+          diagnostic("HAMUR_E1395", {
             name: JSON.stringify(name),
             file: shownPath(rootDir, module),
             message: error instanceof Error ? error.message : String(error),
@@ -99,8 +99,8 @@ export function adapterStep(
 ): ChainStep {
   if (version !== undefined && typeof version !== "function")
     throw new DiagnosticError(
-      "HAMUR_E1395",
-      diagnostic("HAMUR_E1395", {
+      "HAMUR_E1396",
+      diagnostic("HAMUR_E1396", {
         label,
         name: JSON.stringify(name),
         got: version === null ? "null" : typeof version,

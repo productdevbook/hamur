@@ -445,7 +445,7 @@ describe("an import guard refusal in json", () => {
   test("keeps its code, row and place, with the source line in the message", () => {
     const { out, stdout } = capture("json")
     const refusal = new PlacedError(
-      "HAMUR_E1370",
+      "HAMUR_E1371",
       "server/utils/db.ts is server-only code and cannot be imported by app code",
       {
         at: "app/pages/index.ts:1:20",
@@ -457,11 +457,11 @@ describe("an import guard refusal in json", () => {
     const [found] = JSON.parse(stdout.join("\n")).diagnostics
     expect(found).toMatchObject({
       severity: "error",
-      code: "HAMUR_E1370",
+      code: "HAMUR_E1371",
       file: "app/pages/index.ts",
       line: 1,
       column: 20,
     })
-    expect(found.docs).toEndWith("/errors/HAMUR_E1370")
+    expect(found.docs).toEndWith("/errors/HAMUR_E1371")
   })
 })

@@ -702,7 +702,7 @@ test("#server is the door in the config, the tsconfig paths and the build; #serv
   await app.write("server/q.ts", `${H}import { db } from "#server/utils/db";\n${fn("appOnly", "db")}`)
   await app.write("server/utils/db.ts", `export const db = "db";\n`)
   expect(await run(app, "server")).toContain(
-    `server/q.ts: HAMUR_E1376 #server/utils/db is not a door; import it by a relative path`,
+    `server/q.ts: HAMUR_E1377 #server/utils/db is not a door; import it by a relative path`,
   )
 }, 120_000)
 

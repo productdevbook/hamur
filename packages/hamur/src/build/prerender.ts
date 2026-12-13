@@ -531,16 +531,16 @@ async function entrySeeds(
       ),
     ) as { entries?: unknown; threw?: string }
     if (answer.threw !== undefined)
-      throw new DiagnosticError("HAMUR_E1396", diagnostic("HAMUR_E1396", { route: shown(route), threw: answer.threw }))
+      throw new DiagnosticError("HAMUR_E1397", diagnostic("HAMUR_E1397", { route: shown(route), threw: answer.threw }))
     const given = answer.entries
     if (!Array.isArray(given))
-      throw new DiagnosticError("HAMUR_E1397", diagnostic("HAMUR_E1397", { route: shown(route), got: describe(given) }))
+      throw new DiagnosticError("HAMUR_E1398", diagnostic("HAMUR_E1398", { route: shown(route), got: describe(given) }))
     const matchers = matchersOf(route.matchers) ?? {}
     return given.map((entry: unknown): Entry => {
       if (typeof entry !== "object" || entry === null || Array.isArray(entry))
         throw new DiagnosticError(
-          "HAMUR_E1397",
-          diagnostic("HAMUR_E1397", { route: shown(route), got: `${describe(entry)} in the array` }),
+          "HAMUR_E1398",
+          diagnostic("HAMUR_E1398", { route: shown(route), got: `${describe(entry)} in the array` }),
         )
       const { params } = entry as { params?: unknown }
       const wrapped = typeof params === "object" && params !== null && !Array.isArray(params)
@@ -548,10 +548,10 @@ async function entrySeeds(
       if (wrapped) {
         for (const name of Object.keys(entry))
           if (name !== "params" && name !== "cacheKey")
-            throw new DiagnosticError("HAMUR_E1398", diagnostic("HAMUR_E1398", { route: shown(route), name }))
+            throw new DiagnosticError("HAMUR_E1399", diagnostic("HAMUR_E1399", { route: shown(route), name }))
         const key = (entry as { cacheKey?: unknown }).cacheKey
         if (key !== undefined && typeof key !== "string")
-          throw new DiagnosticError("HAMUR_E1399", diagnostic("HAMUR_E1399", { route: shown(route), key: show(key) }))
+          throw new DiagnosticError("HAMUR_E1400", diagnostic("HAMUR_E1400", { route: shown(route), key: show(key) }))
         cacheKey = key as string | undefined
       }
       const given = (wrapped ? params : entry) as EntryParams
@@ -564,8 +564,8 @@ async function entrySeeds(
         }
         if (!route.searchKeys.includes(name))
           throw new DiagnosticError(
-            "HAMUR_E1404",
-            diagnostic("HAMUR_E1404", {
+            "HAMUR_E1405",
+            diagnostic("HAMUR_E1405", {
               route: shown(route),
               name,
               path: route.path,
@@ -575,8 +575,8 @@ async function entrySeeds(
         if (value === undefined) continue
         if (!(typeof value === "string" || (Array.isArray(value) && value.every((item) => typeof item === "string"))))
           throw new DiagnosticError(
-            "HAMUR_E1405",
-            diagnostic("HAMUR_E1405", { route: shown(route), name, value: JSON.stringify(value) }),
+            "HAMUR_E1406",
+            diagnostic("HAMUR_E1406", { route: shown(route), name, value: JSON.stringify(value) }),
           )
         for (const item of [value].flat()) query.append(name, item)
       }
@@ -586,12 +586,12 @@ async function entrySeeds(
           (set[info.name] === undefined ||
             (info.array && Array.isArray(set[info.name]) && set[info.name]!.length === 0))
         )
-          throw new DiagnosticError("HAMUR_E1400", diagnostic("HAMUR_E1400", { route: shown(route), name: info.name }))
+          throw new DiagnosticError("HAMUR_E1401", diagnostic("HAMUR_E1401", { route: shown(route), name: info.name }))
       for (const name of Object.keys(set))
         if (!own.some((info) => info.name === name))
           throw new DiagnosticError(
-            "HAMUR_E1401",
-            diagnostic("HAMUR_E1401", { route: shown(route), name, path: route.path }),
+            "HAMUR_E1402",
+            diagnostic("HAMUR_E1402", { route: shown(route), name, path: route.path }),
           )
       for (const info of own) {
         const value = set[info.name]
@@ -601,8 +601,8 @@ async function entrySeeds(
           : typeof value === "string"
         if (!valid)
           throw new DiagnosticError(
-            "HAMUR_E1402",
-            diagnostic("HAMUR_E1402", {
+            "HAMUR_E1403",
+            diagnostic("HAMUR_E1403", {
               route: shown(route),
               name: info.name,
               value: JSON.stringify(value),
@@ -612,8 +612,8 @@ async function entrySeeds(
         for (const item of [value].flat()) {
           if (matchers[info.name]?.(item) === false)
             throw new DiagnosticError(
-              "HAMUR_E1403",
-              diagnostic("HAMUR_E1403", {
+              "HAMUR_E1404",
+              diagnostic("HAMUR_E1404", {
                 route: shown(route),
                 name: info.name,
                 value: JSON.stringify(item),
@@ -640,8 +640,8 @@ async function entrySeeds(
     const missing = loaders.find((loader) => !loader.keys)
     if (missing)
       throw new DiagnosticError(
-        "HAMUR_E1406",
-        diagnostic("HAMUR_E1406", { route: shown(route), file: shownFile(missing.file) }),
+        "HAMUR_E1407",
+        diagnostic("HAMUR_E1407", { route: shown(route), file: shownFile(missing.file) }),
       )
     return loaders.flatMap((loader) => loader.keys!)
   }
@@ -676,7 +676,7 @@ async function entrySeeds(
     const distinct = [...new Set(paths)]
     for (const path of distinct)
       if (path.split("/").includes("_search"))
-        throw new DiagnosticError("HAMUR_E1407", diagnostic("HAMUR_E1407", { path }))
+        throw new DiagnosticError("HAMUR_E1408", diagnostic("HAMUR_E1408", { path }))
     let listed = 0
     const narrowedAt: string[] = sets.map(() => "")
     if (sets.some((entry) => entry.query)) {
@@ -694,8 +694,8 @@ async function entrySeeds(
           const length = queryFolder(narrowed).length
           if (length > QUERY_FOLDER_MAX)
             throw new DiagnosticError(
-              "HAMUR_E1408",
-              diagnostic("HAMUR_E1408", { route: shown(route), length, path: paths[index]!, max: QUERY_FOLDER_MAX }),
+              "HAMUR_E1409",
+              diagnostic("HAMUR_E1409", { route: shown(route), length, path: paths[index]!, max: QUERY_FOLDER_MAX }),
             )
           const known = queries.get(path) ?? new Set()
           if (!known.has(narrowed)) listed++
@@ -775,14 +775,14 @@ async function routeList(hamur: HamurContext, records: RouteRecord[]): Promise<s
     result = await given({ staticPaths })
   } catch (error) {
     throw new DiagnosticError(
-      "HAMUR_E1409",
-      diagnostic("HAMUR_E1409", { message: error instanceof Error ? error.message : String(error) }),
+      "HAMUR_E1410",
+      diagnostic("HAMUR_E1410", { message: error instanceof Error ? error.message : String(error) }),
     )
   }
-  if (!Array.isArray(result)) throw new DiagnosticError("HAMUR_E1410", diagnostic("HAMUR_E1410", { got: show(result) }))
+  if (!Array.isArray(result)) throw new DiagnosticError("HAMUR_E1411", diagnostic("HAMUR_E1411", { got: show(result) }))
   for (const path of result)
     if (typeof path !== "string" || !path.startsWith("/"))
-      throw new DiagnosticError("HAMUR_E1411", diagnostic("HAMUR_E1411", { got: show(path) }))
+      throw new DiagnosticError("HAMUR_E1412", diagnostic("HAMUR_E1412", { got: show(path) }))
   return result
 }
 
@@ -1089,10 +1089,10 @@ async function prerenderRoutes(
     const parts = name.split("/")
     for (let i = 1; i < parts.length; i++) {
       const parent = parts.slice(0, i).join("/")
-      if (claimed.has(parent)) throw new DiagnosticError("HAMUR_E1412", diagnostic("HAMUR_E1412", { name, parent }))
+      if (claimed.has(parent)) throw new DiagnosticError("HAMUR_E1413", diagnostic("HAMUR_E1413", { name, parent }))
     }
     const inner = below.get(name)
-    if (inner) throw new DiagnosticError("HAMUR_E1413", diagnostic("HAMUR_E1413", { name, inner }))
+    if (inner) throw new DiagnosticError("HAMUR_E1414", diagnostic("HAMUR_E1414", { name, inner }))
     claimed.add(name)
     for (let i = 1; i < parts.length; i++) {
       const parent = parts.slice(0, i).join("/")
@@ -1256,7 +1256,7 @@ async function prerenderRoutes(
       const registration = hamur.manifest.registerSW
       const scripted = registration ? html.replace(`<script type="module" src="${registration}"`, "") : html
       if (!everything || !scripted.includes('<script type="module"')) return
-      throw new DiagnosticError("HAMUR_E1414", diagnostic("HAMUR_E1414", { id: payloadId(options.appId) }))
+      throw new DiagnosticError("HAMUR_E1415", diagnostic("HAMUR_E1415", { id: payloadId(options.appId) }))
     }
     const {
       route,
@@ -1580,7 +1580,7 @@ async function prerenderRoutes(
     } catch {}
     const key: unknown = keyOf({ path, params })
     if (key === undefined || typeof key === "string") return key
-    throw new DiagnosticError("HAMUR_E1415", diagnostic("HAMUR_E1415", { got: show(key) }))
+    throw new DiagnosticError("HAMUR_E1416", diagnostic("HAMUR_E1416", { got: show(key) }))
   }
 
   /** Copies the stored files of a path whose key and bundle are unchanged and crawls its stored links; false when it must render. */
@@ -1711,7 +1711,7 @@ async function prerenderRoutes(
             const listed = await call(fn.id, { [PRERENDER_INPUTS_HEADER]: "inputs" })
             const body = parse(answerText(listed), undefined, KEEP_PAYLOAD_TYPES) as { value?: unknown }
             if (new Headers(listed.headers).get("x-hamur-fn") !== "value" || !Array.isArray(body.value))
-              throw new DiagnosticError("HAMUR_E1472", diagnostic("HAMUR_E1472", { status: listed.status }))
+              throw new DiagnosticError("HAMUR_E1473", diagnostic("HAMUR_E1473", { status: listed.status }))
             for (const input of body.value) {
               try {
                 add(stringify(input, "input"))

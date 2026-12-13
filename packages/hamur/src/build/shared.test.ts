@@ -72,7 +72,7 @@ test(
       "app/utils/secret.server.ts": `export const load = () => 1;`,
     })
     expect(message).toContain(
-      "app/utils/a.ts:1:22: HAMUR_E1370 app/utils/secret.server.ts is server-only (.server file) and cannot be imported from client code: app/pages/index.ts → app/utils/a.ts → app/utils/secret.server.ts",
+      "app/utils/a.ts:1:22: HAMUR_E1371 app/utils/secret.server.ts is server-only (.server file) and cannot be imported from client code: app/pages/index.ts → app/utils/a.ts → app/utils/secret.server.ts",
     )
     expect(message).toContain('import { load } from "./secret.server.ts";')
   },
@@ -300,7 +300,7 @@ test(
     })
     await linkPackages(app.root)
     expect(await run("client")).toContain(
-      "server/limits.ts:2: HAMUR_E1377 a function middleware file that client code imports may hold only imports",
+      "server/limits.ts:2: HAMUR_E1378 a function middleware file that client code imports may hold only imports",
     )
   },
   LOAD_TIMEOUT,
@@ -724,7 +724,7 @@ test(
         "app/utils/a.ts": `import "${marker}";\nexport const a = 1;`,
       })
       expect(message).toContain(
-        `app/utils/a.ts:1:8: HAMUR_E1370 app/utils/a.ts is server-only (server-only marker) and cannot be imported from client code: app/pages/index.ts → app/utils/a.ts`,
+        `app/utils/a.ts:1:8: HAMUR_E1371 app/utils/a.ts is server-only (server-only marker) and cannot be imported from client code: app/pages/index.ts → app/utils/a.ts`,
       )
     }
   },

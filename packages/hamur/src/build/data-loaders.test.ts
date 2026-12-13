@@ -12,8 +12,8 @@ afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
 })
 
-const JSONL_ERROR = `app/pages/index.ts: HAMUR_E1426 "../rows.jsonl" has no loader; add "jsonl" to build.assetsInclude for its URL, or import it with ?raw or ?url`
-const SQLITE_ERROR = `app/pages/index.ts:1:1: HAMUR_E1427 "../my.db" cannot be imported with { type: "sqlite" } in code the client bundle reaches; the "sqlite" loader needs target "bun", so open the database in server code`
+const JSONL_ERROR = `app/pages/index.ts: HAMUR_E1427 "../rows.jsonl" has no loader; add "jsonl" to build.assetsInclude for its URL, or import it with ?raw or ?url`
+const SQLITE_ERROR = `app/pages/index.ts:1:1: HAMUR_E1428 "../my.db" cannot be imported with { type: "sqlite" } in code the client bundle reaches; the "sqlite" loader needs target "bun", so open the database in server code`
 
 async function appWith(files: Record<string, string>) {
   const app = await createApp(files)

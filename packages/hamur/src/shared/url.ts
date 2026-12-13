@@ -1,5 +1,8 @@
 import { stripBase } from "./strip-base.ts"
 
+import { DiagnosticError } from "./diagnostic-link.ts"
+import { HAMUR_E2169 } from "./diagnostics/server/HAMUR_E2169.ts"
+
 export { stripBase }
 
 /** The values of `app.trailingSlash`. */
@@ -160,8 +163,6 @@ export function assertWildcardHost(to: string, kind: "Redirect" | "Proxy" = "Red
     ? !/^https?:\/\/[^/?#\\]+[/?#]/i.test(prefix)
     : kind === "Proxy" && /^[\\/]{2}/.test(raw) && !/^[\\/]+[^/?#\\]+[/?#]/.test(raw)
   if (open) {
-    throw new TypeError(
-      `${kind} target ${JSON.stringify(to)} has ** right after the host, so the request could extend the host; put a / before **`,
-    )
+    throw new DiagnosticError(HAMUR_E2169, { kind, to: JSON.stringify(to) })
   }
 }

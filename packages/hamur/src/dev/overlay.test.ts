@@ -404,10 +404,10 @@ test("the server overlay takes the code of the thrown value or of its cause", as
 })
 
 test("the overlay shows the code of an import guard refusal", async () => {
-  const error = new ImportGuardError("HAMUR_E1370", "server/utils/db.ts is server-only (server/)", {
+  const error = new ImportGuardError("HAMUR_E1371", "server/utils/db.ts is server-only (server/)", {
     at: "app/pages/index.ts:1:20",
   })
   const info = await serverOverlayInfo(createError({ status: 500, cause: error }))
-  expect(info.code).toBe("HAMUR_E1370")
-  expect(info.message).toContain("HAMUR_E1370 server/utils/db.ts is server-only")
+  expect(info.code).toBe("HAMUR_E1371")
+  expect(info.message).toContain("HAMUR_E1371 server/utils/db.ts is server-only")
 })

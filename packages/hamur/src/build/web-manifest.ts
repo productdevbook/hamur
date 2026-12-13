@@ -14,5 +14,5 @@ export async function checkManifest({ options }: HamurContext): Promise<void> {
       (info) => info.isFile(),
       () => false,
     ))
-  if (file) throw new DiagnosticError("HAMUR_E1379", diagnostic("HAMUR_E1379", {}))
+  if (file) throw new DiagnosticError("HAMUR_E1380", diagnostic("HAMUR_E1380", {}))
 }

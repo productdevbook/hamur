@@ -36,8 +36,8 @@ export interface IslandsOptions {
   /** Config `app.viewTransition`, for swaps. */
   viewTransition?: ViewTransitionOption
   /**
-   * The app's plugins (`#hamur/plugins`), only when it has client plugins: they run once on the islands' app, which then loads
-   * at start, and the islands hydrate once they ran or `pluginWait` passed.
+   * The app's plugins (`#hamur/plugins`), only when it has client plugins. Those the page's payload lists in `plugins` run once
+   * on the islands' app, which then loads at start, and the islands hydrate once they ran or `pluginWait` passed.
    */
   plugins?: AppPluginRecord[]
   /** The longest the islands wait on the plugins, and a swap's islands on its `page:start`, in ms; default `PLUGIN_WAIT`. */
@@ -81,7 +81,7 @@ export interface SwapHost {
   /** The elements the server wrote (`serverMarked`): those of the first document, read before any island renders, and those of each document swapped in. */
   marked: WeakSet<Element>
   baseURL: string
-  viewTransition?: ViewTransitionOption
+  viewTransition?: ViewTransitionOption | undefined
   /** Islands that connect after this call read the route of the payload's text and the state keys the store does not hold yet; `sent` is the number its request was sent with (`noteCall`). */
   adopt(payload: string | null | undefined, sent: number): void
   /** Gives a kept island's live root new props, through the `updateIsland` of the adapter entry that hydrated it; a no-op for an entry without it. */
@@ -99,6 +99,8 @@ export interface IslandPayload {
   config?: AppConfigs
   modules?: { authz?: AuthzDecisions } & Record<string, unknown>
   islandChunks?: Record<string, string>
+  /** The page's island plugins, by `file`: the client plugins its islands can read, which run on the islands' app. */
+  plugins?: string[]
 }
 
 export type SharedIslandContext = Omit<IslandContext, "idPrefix" | "slots">
@@ -318,14 +320,16 @@ type IslandAppModule = typeof import("./island-app.ts")
 export interface SwapRuntime {
   marked: WeakSet<Element>
   baseURL: string
-  viewTransition?: ViewTransitionOption
+  viewTransition?: ViewTransitionOption | undefined
   pluginWait: number
   /** Makes `text` the page's payload: its island chunk table, and the text an islands' app made later is made from; `sent` as `SwapHost.adopt`'s. */
   adopt(text: string | null | undefined, sent: number): IslandPayload
-  /** The islands' app context, once something made it. */
-  app(): SharedIslandContext | Promise<SharedIslandContext> | undefined
+  /** The islands' app context, once something made it; `make` makes it from the last payload adopted when nothing did. */
+  app(make?: boolean): SharedIslandContext | Promise<SharedIslandContext> | undefined
   /** Makes `next` the islands' app context. */
   settle(next: Promise<SharedIslandContext>): Promise<SharedIslandContext>
+  /** The app's client plugins, as `IslandsOptions.plugins`. */
+  plugins: AppPluginRecord[]
   loadIslandApp(): Promise<IslandAppModule>
   /** Islands that start after this call wait on what `next` returns from what they waited on until now. */
   hold(next: (waited: Promise<void>) => Promise<void>): void
@@ -383,9 +387,9 @@ export function startIslands(
       loadIslandApp().then(({ islandContext }) =>
         islandContext(text, {
           baseURL,
-          ...(buildAssetsDir ? { buildAssetsDir } : {}),
+          buildAssetsDir,
           document: document as unknown as HeadDocument,
-          ...(sentCalls === undefined ? {} : { sent: sentCalls }),
+          sent: sentCalls,
         }),
       ),
     )
@@ -417,12 +421,13 @@ export function startIslands(
     const waited = ready
     return (): Promise<AdapterIslandEntry> => waited.then(() => libraryEntry(name))
   }
-  // The plugins and `app:mounted` wait on the islands' app, so a page without client plugins does not load it at start.
-  if (plugins.some((plugin) => plugin.load)) {
+  // The plugins and `app:mounted` wait on the islands' app, so a page that lists no island plugin does not load it at start.
+  const listed = payload.plugins
+  if (listed?.length) {
     const made = Promise.all([contextOf(), loadIslandApp()])
     // `app:mounted` is called before `ready` settles, so it runs before the islands that wait on `ready` hydrate.
     ready = bounded(
-      made.then(([{ app }, { runIslandPlugins }]) => runIslandPlugins(plugins, app)),
+      made.then(([{ app }, { runIslandPlugins }]) => runIslandPlugins(plugins, app, listed)),
       pluginWait,
     )
       .then(() => made)
@@ -462,15 +467,16 @@ export function startIslands(
   const runtime: SwapRuntime = {
     marked,
     baseURL,
-    ...(viewTransition === undefined ? {} : { viewTransition }),
+    viewTransition,
     pluginWait,
     adopt(next, sent) {
       text = next
       sentCalls = sent
       return (payload = adoptIslandChunks(next))
     },
-    app: () => current ?? shared,
+    app: (make) => (make ? contextOf() : (current ?? shared)),
     settle,
+    plugins,
     loadIslandApp,
     hold(next) {
       ready = next(ready)

@@ -21,7 +21,7 @@ import { usesSocketObject, usesAssetsBinding } from "../../presets/cloudflare-ou
 import { kitState } from "../../kit/context.ts"
 import { ENV_SOURCE, envEntryImports, envOption } from "../env.ts"
 import { SERVER_COMPONENTS_MODULE } from "../import-guard.ts"
-import { islandDirectivesOption, islandPayloadOption } from "../islands.ts"
+import { islandDirectivesOption } from "../islands.ts"
 import { withTrustedTypes } from "../../runtime/csp.ts"
 import { scopedApp } from "../../shared/app-id.ts"
 import type { McpMetadataRecord } from "../../server/mcp/metadata.ts"
@@ -302,7 +302,6 @@ export function serverEntryOptions(hamur: HamurContext): { imports: string[]; op
       "serverComponents",
       "serverIslands",
       ...islandDirectivesOption(hamur),
-      ...islandPayloadOption(hamur),
       `server: ${q({ ...server, csp: server.csp && withTrustedTypes(server.csp, hamur.adapter.trustedTypesPolicies, hamur.options.dev) })}`,
       ...(speculationRules ? [`speculationRules: ${q(speculationRules)}`] : []),
       ...(speculationRules || hamur.options.dev ? ["paths"] : []),

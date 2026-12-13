@@ -145,9 +145,9 @@ test.each([
   ],
   [
     `\nimport a from "../a.svg?raw" with { type: "text" };`,
-    `app/pages/index.ts:2:1: HAMUR_E1420 use either ?raw or with { type }, not both`,
+    `app/pages/index.ts:2:1: HAMUR_E1421 use either ?raw or with { type }, not both`,
   ],
-  [`import a from "../a.png?size";`, `app/pages/index.ts: HAMUR_E1422 "../a.png?size": unknown query ?size (${LIST})`],
+  [`import a from "../a.png?size";`, `app/pages/index.ts: HAMUR_E1423 "../a.png?size": unknown query ?size (${LIST})`],
 ])("a bad query import fails the build with the importer named: %s", async (statement, message) => {
   const { hamur } = await queryApp(`${statement}\nexport default () => String(a);`)
   await expect(buildClient(hamur)).rejects.toThrow(message)

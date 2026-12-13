@@ -160,8 +160,8 @@ export function rewriteWorkers(code: string, file: string, jsx: boolean, hamur: 
     const classic = options.find((option) => option.key === "type" && option.value === "classic")
     if (classic)
       throw new PlacedError(
-        "HAMUR_E1451",
-        diagnostic("HAMUR_E1451", {}),
+        "HAMUR_E1452",
+        diagnostic("HAMUR_E1452", {}),
         placeOf(rootDir, shown, position(code, classic.at)),
       )
     const rest = args[1] ? `, ...${code.slice(args[1].start, args[1].end).trim()}` : ""
@@ -264,8 +264,8 @@ export async function runWorkerBuild(
   if (css) {
     const sheet = inputs.find((input) => input.endsWith(".css"))
     throw new DiagnosticError(
-      "HAMUR_E1452",
-      diagnostic("HAMUR_E1452", { file: shown(file), sheet: sheet ? shown(sheet) : "CSS", kind }),
+      "HAMUR_E1453",
+      diagnostic("HAMUR_E1453", { file: shown(file), sheet: sheet ? shown(sheet) : "CSS", kind }),
     )
   }
   const entry = output.outputs.find((artifact) => artifact.kind === "entry-point")
@@ -339,8 +339,8 @@ export async function buildWorkers(
     if (file === undefined) throw new Error(`The client build holds the placeholder of an unknown worker (${key}).`)
     if (stack.includes(key))
       throw new DiagnosticError(
-        "HAMUR_E1453",
-        diagnostic("HAMUR_E1453", {
+        "HAMUR_E1454",
+        diagnostic("HAMUR_E1454", {
           cycle: [...stack.slice(stack.indexOf(key)), key].map((step) => shown(keys.get(step)!)).join(" → "),
         }),
       )

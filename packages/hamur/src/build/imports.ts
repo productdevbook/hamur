@@ -208,7 +208,7 @@ export function importsPlugin(rootDir: string): Bun.BunPlugin {
       build.onResolve({ filter: /^~[^/]/ }, ({ path, importer, kind }) => {
         if (kind !== "import-rule") return undefined
         const from = rootDir && importer ? slashPath(relative(rootDir, importer)) : importer
-        throw new DiagnosticError("HAMUR_E1387", diagnostic("HAMUR_E1387", { specifier: path }), { at: from })
+        throw new DiagnosticError("HAMUR_E1388", diagnostic("HAMUR_E1388", { specifier: path }), { at: from })
       })
       build.onResolve({ filter: /^#/ }, ({ path, importer, kind }) => {
         if (kind !== "import-rule" || !importer) return undefined

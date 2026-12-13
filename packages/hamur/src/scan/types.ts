@@ -106,6 +106,8 @@ export interface AppPlugin {
   mode?: "client" | "server" | "all"
   /** The `app.modulePayload` keys the plugin reads in the browser: an island page's payload carries only its plugins' keys. */
   payload?: string[]
+  /** How an island reads the plugin (`addAppPlugin`); absent, the plugin runs on every island page. */
+  islands?: { files: string[]; links: boolean }
 }
 
 export interface ToolEntry {

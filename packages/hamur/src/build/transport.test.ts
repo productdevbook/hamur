@@ -61,7 +61,7 @@ test("a key in two transport files fails with both files", async () => {
     },
     LAYERED,
   )
-  const message = 'HAMUR_E1388 transport "Money" is defined in app/transport.ts and layers/base/app/transport.ts'
+  const message = 'HAMUR_E1389 transport "Money" is defined in app/transport.ts and layers/base/app/transport.ts'
   await expect(transportFiles(hamur)).rejects.toThrow(message)
   await expect(buildClient(hamur)).rejects.toThrow(message)
 })

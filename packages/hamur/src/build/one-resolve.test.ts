@@ -1122,7 +1122,7 @@ test(
     expect(now.refused).toContain(
       `app/islands/Counter.ts is an island, which the build replaces only where the import's last segment names its file, and "@widgets/counter-island" does not; import it by its path: app/pages/aliased.ts → app/islands/Counter.ts`,
     )
-    expect(now.code).toBe("HAMUR_E1367")
+    expect(now.code).toBe("HAMUR_E1368")
   },
   TIMEOUT,
 )

@@ -10,7 +10,7 @@ import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import { findWasmFiles, readWasmInterface, wasmDeclarations } from "./wasm.ts"
 
-const DEFAULT_IMPORT = `app/pages/index.ts: HAMUR_E1450 "../add.wasm" has no default export; import its exports by name, or use ?init or ?module`
+const DEFAULT_IMPORT = `app/pages/index.ts: HAMUR_E1451 "../add.wasm" has no default export; import its exports by name, or use ?init or ?module`
 
 const apps: FakeApp[] = []
 const servers: ServedOutput[] = []
@@ -181,7 +181,7 @@ test("a .wasm that is not WebAssembly and an import module name that does not re
     { "app/quad.wasm": quadWasm("./host.js") },
   )
   await expect(build(await createContext({ rootDir: missing.root }))).rejects.toThrow(
-    `HAMUR_E1449 app/quad.wasm imports "./host.js", which does not resolve from app/`,
+    `HAMUR_E1450 app/quad.wasm imports "./host.js", which does not resolve from app/`,
   )
 })
 

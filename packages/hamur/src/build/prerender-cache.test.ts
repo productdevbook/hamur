@@ -131,7 +131,7 @@ test("a prerender.cacheKey that returns a number fails the build", async () => {
   reset()
   const { root } = await app(files, config("{ cache: true, cacheKey: () => 1 }"))
   await expect(generate(root)).rejects.toThrow(
-    diagnostic("HAMUR_E1415", "prerender.cacheKey must return a string or undefined (got 1)"),
+    diagnostic("HAMUR_E1416", "prerender.cacheKey must return a string or undefined (got 1)"),
   )
 })
 
@@ -233,11 +233,11 @@ test("an entry's cacheKey must be a string, and an entry with params has no othe
     }
   }
   expect(await failure(`[{ params: { slug: "a" }, cacheKey: 1 }]`)).toBe(
-    diagnostic("HAMUR_E1399", `entries of app/pages/blog/[slug].load.ts returned cacheKey: 1; a cacheKey is a string`),
+    diagnostic("HAMUR_E1400", `entries of app/pages/blog/[slug].load.ts returned cacheKey: 1; a cacheKey is a string`),
   )
   expect(await failure(`[{ params: { slug: "a" }, extra: "x" }]`)).toBe(
     diagnostic(
-      "HAMUR_E1398",
+      "HAMUR_E1399",
       `entries of app/pages/blog/[slug].load.ts returned "extra" next to params; an entry is { params, cacheKey }`,
     ),
   )

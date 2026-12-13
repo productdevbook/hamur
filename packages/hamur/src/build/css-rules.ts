@@ -206,7 +206,7 @@ export function cssImportsStep(rootDir: string): ChainStep {
       for (const entry of cssImportsOf(code)) {
         const specifier = entry.text
         if (/^~[^/]/.test(specifier))
-          throw new DiagnosticError("HAMUR_E1387", diagnostic("HAMUR_E1387", { specifier }), {
+          throw new DiagnosticError("HAMUR_E1388", diagnostic("HAMUR_E1388", { specifier }), {
             at: `${shownPath(rootDir, path)}:${code.slice(0, entry.start).split("\n").length}`,
           })
         const target = specifier.startsWith("#") ? mapImport(specifier, dir) : specifier

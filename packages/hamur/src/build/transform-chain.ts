@@ -204,7 +204,7 @@ async function runChecks(checks: readonly ChainStep[], code: string, ctx: StepCo
   for (const check of checks) {
     if (check.code && !matches(check.code, source)) continue
     if ((await check.transform(code, { ...ctx, source })) !== undefined)
-      throw new DiagnosticError("HAMUR_E1391", diagnostic("HAMUR_E1391", { name: JSON.stringify(check.name) }))
+      throw new DiagnosticError("HAMUR_E1392", diagnostic("HAMUR_E1392", { name: JSON.stringify(check.name) }))
   }
 }
 
@@ -260,15 +260,15 @@ async function apply(
       typeof result === "string" ? { code: result } : result
     if (typeof next.code !== "string")
       throw new DiagnosticError(
-        "HAMUR_E1392",
-        diagnostic("HAMUR_E1392", { name: JSON.stringify(step.name), id: ctx.id }),
+        "HAMUR_E1393",
+        diagnostic("HAMUR_E1393", { name: JSON.stringify(step.name), id: ctx.id }),
       )
     trace.push({ name: step.name, loader: received, code: next.code, ms })
     if (next.loader !== undefined && next.loader !== loader) {
       if (!LOADERS.includes(next.loader))
         throw new DiagnosticError(
-          "HAMUR_E1393",
-          diagnostic("HAMUR_E1393", {
+          "HAMUR_E1394",
+          diagnostic("HAMUR_E1394", {
             name: JSON.stringify(step.name),
             loader: JSON.stringify(next.loader),
             loaders: LOADERS.join(", "),

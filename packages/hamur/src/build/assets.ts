@@ -60,7 +60,7 @@ const NAMESPACE = "hamur-asset"
 
 const clashError = (shown: string, types: Iterable<string>) => {
   const [first, second] = [...types].sort((a, b) => Number(a === "file") - Number(b === "file") || a.localeCompare(b))
-  return new DiagnosticError("HAMUR_E1423", diagnostic("HAMUR_E1423", { shown, first: first!, second: second! }))
+  return new DiagnosticError("HAMUR_E1424", diagnostic("HAMUR_E1424", { shown, first: first!, second: second! }))
 }
 
 export function sha256Hex(data: string | Uint8Array): string {
@@ -214,7 +214,7 @@ export function assetPlugin(
               data = await new Bun.Image(readFileSync(file)).placeholder()
             } catch (error) {
               const code = (error as { code?: string }).code
-              throw new DiagnosticError("HAMUR_E1424", diagnostic("HAMUR_E1424", { code: code ? ` (${code})` : "" }), {
+              throw new DiagnosticError("HAMUR_E1425", diagnostic("HAMUR_E1425", { code: code ? ` (${code})` : "" }), {
                 at: shown,
               })
             }
@@ -312,7 +312,7 @@ export function preprocessorGuard(): Bun.BunPlugin {
     setup(build) {
       build.onLoad({ filter: /\.(?:scss|sass|less|styl)$/ }, ({ path }) => {
         const [language, library] = PREPROCESSORS[extname(path).slice(1).toLowerCase()]!
-        throw new DiagnosticError("HAMUR_E1425", diagnostic("HAMUR_E1425", { language, library }))
+        throw new DiagnosticError("HAMUR_E1426", diagnostic("HAMUR_E1426", { language, library }))
       })
     },
   }
@@ -348,8 +348,8 @@ export function loaderGuard(hamur: HamurContext): Bun.BunPlugin {
           if (known.has(extension) || read(importer, namespace, path)?.some((use) => use.type !== "file"))
             return undefined
           throw new DiagnosticError(
-            "HAMUR_E1426",
-            diagnostic("HAMUR_E1426", { path: JSON.stringify(path), extension: JSON.stringify(extension) }),
+            "HAMUR_E1427",
+            diagnostic("HAMUR_E1427", { path: JSON.stringify(path), extension: JSON.stringify(extension) }),
             importer ? { at: shownPath(hamur.options.rootDir, importer) } : undefined,
           )
         },
@@ -376,8 +376,8 @@ export function sqliteGuardStep(hamur: HamurContext): ChainStep {
         const use = uses.find((entry) => entry.type === "sqlite")
         if (use)
           throw new DiagnosticError(
-            "HAMUR_E1427",
-            diagnostic("HAMUR_E1427", { specifier: JSON.stringify(specifier) }),
+            "HAMUR_E1428",
+            diagnostic("HAMUR_E1428", { specifier: JSON.stringify(specifier) }),
             { at: `${shownPath(hamur.options.rootDir, path)}:${use.line}:${use.column}` },
           )
       }

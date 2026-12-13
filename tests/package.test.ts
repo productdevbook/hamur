@@ -97,14 +97,14 @@ test("with typescript installed the declarations are written and listed under ty
 test("a library of .svelte or .vue files fails without its peer dependency", async () => {
   const svelte = await project({ "package.json": manifest(), ...SVELTE_LIB })
   await expect(packageLibrary(svelte, () => {})).rejects.toThrow(
-    'HAMUR_E1448 package.json needs "svelte" in peerDependencies; dist/ holds .svelte files',
+    'HAMUR_E1449 package.json needs "svelte" in peerDependencies; dist/ holds .svelte files',
   )
   const vue = await project({
     "package.json": manifest({ peerDependencies: { react: "^19" } }),
     "src/lib/Card.vue": "<template><p>x</p></template>\n",
   })
   await expect(packageLibrary(vue, () => {})).rejects.toThrow(
-    'HAMUR_E1448 package.json needs "vue" in peerDependencies; dist/ holds .vue files',
+    'HAMUR_E1449 package.json needs "vue" in peerDependencies; dist/ holds .vue files',
   )
   expect(existsSync(join(vue, "dist"))).toBe(false)
 })
