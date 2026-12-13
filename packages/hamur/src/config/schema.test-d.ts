@@ -100,7 +100,7 @@ export type DeclaredOnce = [
   Expect<Equal<keyof NonNullable<HamurConfig["netlify"]>, keyof typeof NETLIFY_CONFIG>>,
   Expect<Equal<Pick<ResolvedConfig["netlify"], "edge">, { edge?: boolean }>>,
   Expect<Equal<keyof NonNullable<HamurConfig["cloudflare"]>, keyof typeof CLOUDFLARE_CONFIG>>,
-  Expect<Equal<ResolvedConfig["cloudflare"]["websocket"], "durable" | "worker">>,
+  Expect<Equal<ResolvedConfig["cloudflare"]["websocket"], "durable" | "worker" | undefined>>,
   Expect<Equal<keyof NonNullable<HamurConfig["cloudflarePages"]>, keyof typeof CLOUDFLARE_PAGES_CONFIG>>,
   Expect<Equal<keyof NonNullable<HamurConfig["bunCompile"]>, keyof typeof BUN_COMPILE_CONFIG>>,
   Expect<Equal<Pick<ResolvedConfig["bunCompile"], "target">, { target?: Bun.Build.CompileTarget }>>,
