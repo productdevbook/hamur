@@ -1,4 +1,3 @@
-import { DiagnosticError } from "../../shared/diagnostics/index.ts"
 import { expect, test } from "bun:test"
 import { memoryDriver } from "./drivers/memory.ts"
 import { createStorage, useStorage, type Storage } from "./index.ts"

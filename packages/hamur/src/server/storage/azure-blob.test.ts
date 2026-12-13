@@ -1,4 +1,3 @@
-import { DiagnosticError } from "../../shared/diagnostics/index.ts"
 import { afterAll, describe, expect, test } from "bun:test"
 import { createHmac } from "node:crypto"
 import {

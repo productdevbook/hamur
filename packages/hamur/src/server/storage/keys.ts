@@ -1,4 +1,6 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2228 } from "../../shared/diagnostics/server/HAMUR_E2228.ts"
+import { HAMUR_E2229 } from "../../shared/diagnostics/server/HAMUR_E2229.ts"
 import { HAMUR_E2235 } from "../../shared/diagnostics/server/HAMUR_E2235.ts"
 import { HAMUR_E2236 } from "../../shared/diagnostics/server/HAMUR_E2236.ts"
 import { HAMUR_E2238 } from "../../shared/diagnostics/server/HAMUR_E2238.ts"
@@ -11,6 +13,8 @@ const REFUSED_KEY = new Set<string>([
   HAMUR_E2237.code,
   HAMUR_E2238.code,
   HAMUR_E2239.code,
+  HAMUR_E2228.code,
+  HAMUR_E2229.code,
 ])
 
 /** The text of the error that a refused key or prefix throws; `undefined` for any other error. */
