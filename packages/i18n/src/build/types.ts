@@ -91,21 +91,24 @@ export async function analyzeLocales(
       const where = own.origin[key] ?? file
       for (const tag of own.tags[key] ?? []) {
         if (!base.tags[key]?.includes(tag))
-          throw new DiagnosticError(
-            "HAMUR_E5827",
-            `${where} ${JSON.stringify(key)}: tag <${tag}> is not in the default locale's message`,
-          )
+          throw new DiagnosticError("HAMUR_E5827", diagnostic("HAMUR_E5827", { where, key: JSON.stringify(key), tag }))
       }
       for (const [name, kind] of Object.entries(args)) {
         if (!Object.hasOwn(expected, name))
           throw new DiagnosticError(
             "HAMUR_E5828",
-            `${where} ${JSON.stringify(key)}: argument ${JSON.stringify(name)} is not in the default locale's message`,
+            diagnostic("HAMUR_E5828", { where, key: JSON.stringify(key), name: JSON.stringify(name) }),
           )
         if (expected[name] !== kind)
           throw new DiagnosticError(
             "HAMUR_E5829",
-            `${where} ${JSON.stringify(key)}: argument ${JSON.stringify(name)} is ${kind}, the default locale's message has ${expected[name]}`,
+            diagnostic("HAMUR_E5829", {
+              where,
+              key: JSON.stringify(key),
+              name: JSON.stringify(name),
+              kind,
+              expected: String(expected[name]),
+            }),
           )
       }
     }
@@ -147,7 +150,7 @@ export const setupTypes: I18nSetup = async (options: ResolvedI18nOptions, hamur:
   const roots = [rootDir, ...layers.map((layer) => layer.rootDir)]
   const log = useLogger("hamur")
   const analysis = await analyzeLocales(options, roots, rootDir)
-  for (const text of analysis.warnings) log.warn(diagnostic("HAMUR_W5830", `i18n: ${text}`))
+  for (const text of analysis.warnings) log.warn(diagnostic("HAMUR_W5830", diagnostic("HAMUR_W5830", { text })))
   addTypeTemplate({
     filename: "i18n.d.ts",
     getContents: async () =>

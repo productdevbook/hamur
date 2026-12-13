@@ -5,7 +5,7 @@ import type { ResolvedI18nOptions } from "../types.ts"
 import { keepMatcher } from "./drop.ts"
 import { flattenMessages, mergeLocaleFiles, scanLocaleFiles } from "./messages.ts"
 import { readKeys } from "./split.ts"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 
 const SCANNED = /\.(?:ts|tsx|js|mjs|vue|svelte)$/
 const KEY_ORDER = ["missing", "unused", "dynamic"] as const
@@ -53,7 +53,7 @@ async function readCatalog(path: string, rootDir: string): Promise<Catalog> {
   try {
     json = JSON.parse(text)
   } catch (error) {
-    throw new DiagnosticError("HAMUR_E5812", "invalid JSON (" + (error as Error).message + ")", { at: file })
+    throw new DiagnosticError("HAMUR_E5812", diagnostic("HAMUR_E5812", { as: (error as Error).message }), { at: file })
   }
   const keys = Object.keys(flattenMessages(json, file))
   return {
@@ -69,9 +69,7 @@ async function readCatalog(path: string, rootDir: string): Promise<Catalog> {
 function insert(json: Record<string, unknown>, key: string, file: string): void {
   const parts = key.split(".")
   if (parts.some((part) => part === ""))
-    throw new DiagnosticError("HAMUR_E5822", "key " + JSON.stringify(key) + " must not have an empty segment", {
-      at: file,
-    })
+    throw new DiagnosticError("HAMUR_E5822", diagnostic("HAMUR_E5822", { key: JSON.stringify(key) }), { at: file })
   let node = json
   for (let i = 0; i < parts.length - 1; i++) {
     const next = node[parts[i]!]
@@ -80,18 +78,16 @@ function insert(json: Record<string, unknown>, key: string, file: string): void 
     else
       throw new DiagnosticError(
         "HAMUR_E5823",
-        JSON.stringify(parts.slice(0, i + 1).join(".")) +
-          " is a message, so " +
-          JSON.stringify(key) +
-          " cannot be added",
+        diagnostic("HAMUR_E5823", {
+          parts: JSON.stringify(parts.slice(0, i + 1).join(".")),
+          key: JSON.stringify(key),
+        }),
         { at: file },
       )
   }
   const last = parts.at(-1)!
   if (Object.hasOwn(node, last))
-    throw new DiagnosticError("HAMUR_E5824", JSON.stringify(key) + " is a group of messages, not a message", {
-      at: file,
-    })
+    throw new DiagnosticError("HAMUR_E5824", diagnostic("HAMUR_E5824", { key: JSON.stringify(key) }), { at: file })
   node[last] = key
 }
 
@@ -119,8 +115,7 @@ export async function extract(
   flags: ExtractFlags,
   out: (line: string) => void,
 ): Promise<number> {
-  if (flags.check && flags.prune)
-    throw new DiagnosticError("HAMUR_E5825", "--check and --prune cannot be used together")
+  if (flags.check && flags.prune) throw new DiagnosticError("HAMUR_E5825", diagnostic("HAMUR_E5825", {}))
   const { rootDir, srcDir, serverDir, layers } = hamur.options
   const local = layers.filter((layer) => !layer.rootDir.includes(sep + "node_modules" + sep))
   const codes = options.locales.map((locale) => locale.code)
@@ -178,8 +173,7 @@ export async function extract(
       skipped,
   )
 
-  if (flags.prune && dynamic.length > 0)
-    throw new DiagnosticError("HAMUR_E5826", "--prune needs every key to be static; fix the dynamic keys above")
+  if (flags.prune && dynamic.length > 0) throw new DiagnosticError("HAMUR_E5826", diagnostic("HAMUR_E5826", {}))
   if (flags.check) return missing.length > 0 || unused.length > 0 ? 1 : 0
 
   if (missing.length > 0) {

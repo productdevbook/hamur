@@ -20,7 +20,7 @@ export function unmountedStorage(name: string, preset: string): string {
     name === "session" && preset === "cloudflare"
       ? 'add a kv_namespaces entry with binding "SESSION" to the wrangler config, or set storage.session'
       : `set storage.${name}`
-  return `auth.session.storage ${JSON.stringify(name)} has no mount on the ${preset} preset; ${hint}`
+  return diagnostic("HAMUR_E5102", { name: JSON.stringify(name), preset, hint })
 }
 
 /** The session endpoint door, its hooks, the app-key check, typegen and the build checks. */
@@ -31,12 +31,7 @@ export function setupSession(options: ResolvedAuthOptions, hamur: HamurContext):
   ;(client.deny ??= []).push(SERVER)
 
   if (typeof session.password === "string") {
-    useLogger("auth").warn(
-      diagnostic(
-        "HAMUR_W5104",
-        'auth.session.password is a literal in the config file, which ends up in the repository; use env("NAME")',
-      ),
-    )
+    useLogger("auth").warn(diagnostic("HAMUR_W5104", diagnostic("HAMUR_W5104", {})))
   }
   if (hamur.options.dev) ensureDevKey(hamur.options.rootDir)
 

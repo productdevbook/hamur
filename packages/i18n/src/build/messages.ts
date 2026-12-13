@@ -85,11 +85,11 @@ export function flattenMessages(value: unknown, file: string): Record<string, st
       else if (child !== null && typeof child === "object" && !Array.isArray(child))
         walk(child as Record<string, unknown>, `${key}.`)
       else
-        throw new DiagnosticError("HAMUR_E5810", `${JSON.stringify(key)} must be a string or an object`, { at: file })
+        throw new DiagnosticError("HAMUR_E5810", diagnostic("HAMUR_E5810", { key: JSON.stringify(key) }), { at: file })
     }
   }
   if (value === null || typeof value !== "object" || Array.isArray(value))
-    throw new DiagnosticError("HAMUR_E5811", "must be a JSON object", { at: file })
+    throw new DiagnosticError("HAMUR_E5811", diagnostic("HAMUR_E5811", {}), { at: file })
   walk(value as Record<string, unknown>, "")
   return out
 }
@@ -114,10 +114,15 @@ export async function mergeLocaleFiles(files: string[], rootDir: string): Promis
     try {
       json = JSON.parse(text)
     } catch (error) {
-      throw new DiagnosticError("HAMUR_E5812", `invalid JSON (${(error as Error).message})`, { at: file })
+      throw new DiagnosticError("HAMUR_E5812", diagnostic("HAMUR_E5812", { as: (error as Error).message }), {
+        at: file,
+      })
     }
     const twice = duplicateKey(text)
-    if (twice) throw new DiagnosticError("HAMUR_E5813", `${JSON.stringify(twice)} is defined twice`, { at: file })
+    if (twice)
+      throw new DiagnosticError("HAMUR_E5813", diagnostic("HAMUR_E5813", { twice: JSON.stringify(twice) }), {
+        at: file,
+      })
     for (const [key, message] of Object.entries(flattenMessages(json, file))) {
       if (Object.hasOwn(messages, key)) continue
       messages[key] = message
@@ -156,7 +161,7 @@ export const setupMessages: I18nSetup = async (options: ResolvedI18nOptions, ham
   const warn = (text: string) => {
     if (warned.has(text)) return
     warned.add(text)
-    log.warn(diagnostic("HAMUR_W5831", `i18n: ${text}`))
+    log.warn(diagnostic("HAMUR_W5831", diagnostic("HAMUR_W5831", { text })))
   }
   const { byCode, ignored } = await scanLocaleFiles(
     [rootDir, ...layers.map((layer) => layer.rootDir)],
