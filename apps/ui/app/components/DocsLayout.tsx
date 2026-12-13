@@ -96,6 +96,7 @@ const overview = (fw: string): NavEntry[] => [
   { label: 'Quick start' },
   { label: 'Accessibility' },
   { label: 'Frameworks' },
+  { label: 'Nuxt', href: '/nuxt' },
   { label: 'Compare', href: '/compare' },
   { label: 'Blog', href: `/blog?framework=${fw}` },
   { label: 'MCP', href: '/mcp' },

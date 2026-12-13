@@ -47,6 +47,7 @@ export const llms = defineHandler({
       `- [Privacy and terms](${ORIGIN}/privacy)`,
       `- [Brand](${ORIGIN}/brand): the logo, colors, type and images`,
       `- [MCP server](${ORIGIN}/mcp): the components' docs for coding agents, at ${ORIGIN}/api/mcp`,
+      `- [Nuxt](${ORIGIN}/nuxt): the Nuxt module, @hamur/ui-nuxt, which auto-imports the Vue components`,
       '',
     ].join('\n')
     return new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
