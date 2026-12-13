@@ -78,6 +78,17 @@ export function usedIslandLibraries(hamur: HamurContext): Array<{ name: string; 
   )
 }
 
+/**
+ * The app's own library, when an island page may render one of its islands: its island entry is a client chunk of its own,
+ * `island-libraries/<name>`, as a second library's is, so a page whose islands are all of other libraries never loads it.
+ */
+export function ownIslandLibrary(hamur: HamurContext): Array<{ name: string; file: string }> {
+  const { islandEntry, name } = hamur.adapter
+  if (!islandEntry || !buildsIslandPages(hamur) || !hamur.islands?.some((island) => island.library === undefined))
+    return []
+  return [{ name, file: Bun.resolveSync(islandEntry, hamur.options.rootDir) }]
+}
+
 /** `meta.hydrate` needs `experimental.islands`, and an island page an adapter with `islandEntry`. */
 export function checkIslandPages(routes: RouteRecord[], adapter: Adapter, options: ResolvedConfig): void {
   for (const route of records(routes)) {
@@ -146,7 +157,8 @@ export const islandDirectivesOption = (hamur: HamurContext): string[] => {
 }
 
 /**
- * The client build's entries beside `#hamur/islands`, by chunk key: each island file, each island library's island entry, each
+ * The client build's entries beside `#hamur/islands`, by chunk key: each island file, the island entry of the app's own library
+ * (`ownIslandLibrary`) and of each second library, each
  * built-in directive module, the swap module, each module's directive and, with an island of a library folder, `islands-runtime`;
  * empty unless `buildsIslands`.
  */
@@ -155,7 +167,10 @@ export function islandChunkEntries(hamur: HamurContext): Array<{ key: string; fi
   return [
     ...(foreignIslands(hamur).length ? [{ key: ISLANDS_RUNTIME, file: islandsRuntimeFile(hamur) }] : []),
     ...(hamur.islands ?? []),
-    ...usedIslandLibraries(hamur).map(({ name, file }) => ({ key: `${LIBRARY_CHUNKS}${name}`, file })),
+    ...[...ownIslandLibrary(hamur), ...usedIslandLibraries(hamur)].map(({ name, file }) => ({
+      key: `${LIBRARY_CHUNKS}${name}`,
+      file,
+    })),
     ...BUILT_IN_DIRECTIVES.map((name) => ({
       key: `${DIRECTIVE_CHUNKS}${name}`,
       file: join(import.meta.dir, `../runtime/island-${name}.ts`),
@@ -252,19 +267,21 @@ export const islandPayloadOption = (hamur: HamurContext): string[] => {
   return keys.length ? [`islandPayload: ${q(keys)}`] : []
 }
 
-/** `#hamur/islands`, the islands runtime: one custom element, the adapter's island entry, the transport and the app's client plugins, no app entry. */
-export function islandsRuntimeModule(hamur: HamurContext, islandEntry: string): string {
-  const libraries = usedIslandLibraries(hamur)
+/**
+ * `#hamur/islands`, the islands runtime: one custom element, the transport and the app's client plugins, no app entry and no
+ * library: the island entry of each library, the app's own included, is a chunk loaded when the first island of that library starts.
+ */
+export function islandsRuntimeModule(hamur: HamurContext): string {
+  const libraries = [...ownIslandLibrary(hamur), ...usedIslandLibraries(hamur)]
   const plugins = pluginsFor(hamur.plugins ?? [], "client").length > 0
   return [
     ...(hamur.options.dev ? [] : [`import "#hamur/chunk-graph";`]),
     `import "#hamur/transport";`,
     `import { app } from "#hamur/config";`,
-    `import * as adapter from ${q(islandEntry)};`,
     `import { startIslands } from ${q(RUNTIME)};`,
     ...(plugins ? [`import plugins from "#hamur/plugins";`] : []),
     ...serverIslandsImport(hamur),
-    `startIslands({ ${["adapter", ...(libraries.length ? [`libraries: ${q(libraries.map(({ name }) => name))}`] : []), "baseURL: app.baseURL", "buildAssetsDir: app.buildAssetsDir", ...serverIslandsOption(hamur), "viewTransition: app.viewTransition", ...(plugins ? ["plugins"] : [])].join(", ")} });`,
+    `startIslands({ ${[`libraries: ${q(libraries.map(({ name }) => name))}`, "baseURL: app.baseURL", "buildAssetsDir: app.buildAssetsDir", ...serverIslandsOption(hamur), "viewTransition: app.viewTransition", ...(plugins ? ["plugins"] : [])].join(", ")} });`,
     "",
   ].join("\n")
 }

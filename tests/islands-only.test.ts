@@ -28,6 +28,34 @@ const sources = (files: Map<string, string>) =>
     .filter(([name]) => name.endsWith(".map"))
     .flatMap(([, body]) => (JSON.parse(body) as { sources: string[] }).sources)
 
+const REACT = /react\.transitional\.element/
+
+/** Every client JS file the document's scripts and preloads reach through static imports, as text. */
+async function staticGraph(root: string, html: string): Promise<string[]> {
+  const map = (
+    JSON.parse(/<script type="importmap"[^>]*>([^<]*)<\/script>/.exec(html)?.[1] ?? '{"imports":{}}') as {
+      imports: Record<string, string>
+    }
+  ).imports
+  const queue = [...html.matchAll(/<script type="module" src="([^"]+)"|<link rel="modulepreload" href="([^"]+)"/g)].map(
+    (match) => match[1] ?? match[2]!,
+  )
+  const seen = new Set<string>()
+  const codes: string[] = []
+  while (queue.length) {
+    const url = queue.shift()!
+    if (seen.has(url)) continue
+    seen.add(url)
+    const code = await readFile(join(root, ".output/public", url), "utf8")
+    codes.push(code)
+    for (const [, specifier] of code.matchAll(/(?:^|[;\s}])(?:import|export)\s*(?:[\w*{}\s,$]*from\s*)?"([^"]+)"/g)) {
+      const next = map[specifier!] ?? (specifier!.startsWith("/") ? specifier : undefined)
+      if (next) queue.push(next)
+    }
+  }
+  return codes
+}
+
 const VUE_SERVER = /@vue\/server-renderer\//
 const SVELTE_SERVER = /svelte\/src\/(?:internal\/)?server\//
 
@@ -115,6 +143,19 @@ describe("islands that render only in the browser · a React app with four islan
       "island html/Clock keeps its server code: app/pages/debug.tsx uses it with on={mode} at app/pages/debug.tsx:19",
       "island solid/Ticker keeps its server code: app/pages/debug.tsx reaches it through import.meta.glob",
     ])
+  })
+
+  test("an island page whose islands are all of other libraries loads no React, and the page with a React island preloads its entry", async () => {
+    const visible = await app.html("/visible")
+    expect((await staticGraph(app.root, visible)).some((code) => REACT.test(code))).toBe(false)
+    const own = await app.html("/own")
+    const table = JSON.parse(
+      /<script type="application\/json" id="__hamur_payload"[^>]*>([^<]*)<\/script>/.exec(own)![1]!,
+    ) as { islandChunks: Record<string, string> }
+    expect(own).toContain(
+      `<link rel="modulepreload" href="${table.islandChunks["#hamur-chunk/island-libraries/react"]}"`,
+    )
+    expect((await staticGraph(app.root, own)).some((code) => REACT.test(code))).toBe(true)
   })
 
   test("an only island's element is the fallback and the attributes the module would give", async () => {
